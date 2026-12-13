@@ -2,7 +2,6 @@
 line, which the knowledge graph takes as the new node (*MovedInGraph* ``added_at``)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -10,6 +9,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP_FILE = "story-map.md"
 _STORY_MAP = (
@@ -25,7 +25,7 @@ _STORY_MAP = (
 
 with description("a story map file as it reads now"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
         self.graph = Graph()
         self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])

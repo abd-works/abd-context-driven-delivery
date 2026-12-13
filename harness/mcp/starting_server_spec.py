@@ -3,7 +3,6 @@ Its process, its ping and the clock are doubles; its heartbeat is a real file in
 a real process, launcher and socket is slow_server_start_heavy_spec.py."""
 import json
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.mcp.front_door import Heartbeat
 from harness.mcp.starting_server import StartingServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _LANE_PORT = 47800
 _PRIVATE_PORT = 63426
@@ -50,7 +50,7 @@ class _StartingServerPinged(StartingServer):
 
 with description("a cdd server just started behind a lane's front door") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-starting-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="starting-"))
         self.heartbeat = Heartbeat(self.folder / "beat.json")
         self.process = _Process()
         self.clock = _Clock()

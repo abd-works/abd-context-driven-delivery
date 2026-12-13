@@ -1,7 +1,6 @@
 """Mamba spec for a Claude Design canvas: pages and boards become canvas.json; artboards land under project/."""
 
 import json
-import tempfile
 from pathlib import Path
 
 from mamba import description, context, it, before
@@ -9,6 +8,7 @@ from expects import contain, equal, expect, have_keys, raise_error
 
 from harness.design_canvas.canvas import Artboard, CanvasJsonUnreadable, DesignCanvas, Place, artboard_stem, text_on_canvas
 from harness.annotations.name import Name
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _LOOK = {"fill": "#000", "stroke": "#111", "color": "#fff", "size": 12, "weight": 400, "font": "Inter", "extra": ""}
 
@@ -46,7 +46,7 @@ with description("Design canvas") as self:
 
 with description("a design canvas made with its project folder"):
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-canvas-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="canvas-"))
         (self.project / "screens").mkdir()
         (self.project / "screens" / "plan.dc.html").write_text(
             '<script src="./support.js"></script>\n<link rel="stylesheet" href="../styles/app.css">\n'
@@ -95,7 +95,7 @@ def _redrawn(project: Path) -> dict:
 
 with description("a design canvas drawn again over a canvas.json people edited"):
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-canvas-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="canvas-"))
         (self.project / "screens").mkdir()
         (self.project / "screens" / "plan.dc.html").write_text("<plan>", encoding="utf-8")
         (self.project / "screens" / "removed.dc.html").write_text("<removed>", encoding="utf-8")
@@ -144,7 +144,7 @@ with description("a design canvas drawn again over a canvas.json people edited")
 
 with description("a design canvas drawn over a project whose canvas.json cannot be read"):
     with it("should stop, naming the file, rather than draw over the edits it may hold"):
-        project = Path(tempfile.mkdtemp(prefix="cdd-canvas-"))
+        project = Path(SPEC_FOLDERS.made(prefix="canvas-"))
         (project / "canvas.json").write_text("{", encoding="utf-8")
         expect(lambda: _redrawn(project)).to(raise_error(CanvasJsonUnreadable, contain(str(project / "canvas.json"))))
 

@@ -1,5 +1,4 @@
 """The one contract every format's adapter meets, and what a render answers."""
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,6 +21,7 @@ from harness.installation.data_class import data_of
 import json
 
 from harness.markdown.format import Format, SourceDocument
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Lines(FormatAdapter):
@@ -46,7 +46,7 @@ class _Lines(FormatAdapter):
 
 with description("a format's adapter") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp())
+        self.project = Path(SPEC_FOLDERS.made())
         (self.project / "notes").mkdir()
         self.file = self.project / "notes" / "cart.lines"
         self.file.write_text("add a book\ncheck out\n", encoding="utf-8")
@@ -396,7 +396,7 @@ with description("a fidelity's example taken to one of its formats and back") as
 
 with description("the example a fidelity names in its practice document") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "_examples" / "cart").mkdir(parents=True)
         (self.folder / "_examples" / "cart.md").write_text("# Cart\n", encoding="utf-8")
         (self.folder / "_examples" / "cart" / "cart.py").write_text("class Cart: ...\n", encoding="utf-8")

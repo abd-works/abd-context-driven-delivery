@@ -9,6 +9,7 @@ from mamba import before, context, description, it
 from harness.whiteboard.whiteboard import Arrow, Section, Shape, Whiteboard
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map import WhiteboardBoundedContextMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _EXAMPLES = Path(__file__).resolve().parent.parent / "_examples" / "expected"
 _MAP = (_EXAMPLES / "bounded-context-map.md").read_text(encoding="utf-8")
@@ -198,12 +199,11 @@ _TWO_CONTEXTS = """# Domain Model
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
-    import tempfile
     from cdd_guidance.actions.render.rendered_file import RenderedFile
     from harness.guidance.practice_formats import Rendered
     from harness.markdown.format import Format
 
-    file = Path(tempfile.mkdtemp(prefix="board-title-")) / name
+    file = Path(SPEC_FOLDERS.made(prefix="board-title-")) / name
     RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
     return Whiteboard.from_text(file.read_text(encoding="utf-8"))
 

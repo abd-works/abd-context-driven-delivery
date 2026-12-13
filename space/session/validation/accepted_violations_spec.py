@@ -3,7 +3,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -16,6 +15,7 @@ from mamba import after, before, context, description, it
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations, AcceptedViolationsUnreadable
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_MAP = ".context/story-map.md"
 STORY_MAP_TEXT = "# Check Out Order\n\n## Payment\n\n- Enter Card Details\n- Handle Payment\n- Confirm Order\n"
@@ -34,7 +34,7 @@ def judged(message: str = "`Handle Payment`: no source names this story.", line:
 
 with description("a project's accepted violations"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.map = self.root / STORY_MAP
         self.map.parent.mkdir(parents=True)
         self.map.write_text(STORY_MAP_TEXT, encoding="utf-8")

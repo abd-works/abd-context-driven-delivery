@@ -34,6 +34,7 @@ from harness.graph.rules_owed import RulesOwed
 from harness.process.process import RunningProcess
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # The first check after the worker starts sends it the graph's saved file; the edit checked after it is the one timed. The
@@ -105,7 +106,7 @@ class _CheckOfOneFile:
     def __init__(self) -> None:
         for folder in _folders_of_ended_runs():
             _removed(folder)
-        self.kept = Path(tempfile.mkdtemp(prefix=f"{_PREFIX}{os.getpid()}-"))
+        self.kept = Path(SPEC_FOLDERS.made(prefix=f"{_PREFIX}{os.getpid()}-"))
         self.graph = Graph()
         try:
             self._timed()

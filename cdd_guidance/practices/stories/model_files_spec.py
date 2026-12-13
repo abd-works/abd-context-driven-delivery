@@ -3,7 +3,6 @@ types it writes, and a hand edit of the story map or a scenarios file is refused
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -16,6 +15,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.stories.stories import Stories
 from harness.hooks.hook_server import HookPayload
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_MAP = ".context/story-map.md"
 SCENARIOS = "story_tests/sell-books/fill-cart/add-book-to-cart/add_book_to_cart_story.test.md"
@@ -24,7 +24,7 @@ STORY_TEST = "story_tests/sell-books/fill-cart/add-book-to-cart/add_book_to_cart
 
 def _project(refuses: bool) -> str:
     """A project of its own whose `.context/config.json` refuses hand edits, or says nothing of them."""
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     (root / ".context").mkdir()
     (root / ".context" / "config.json").write_text(json.dumps({"refuse_hand_edits": True} if refuses else {}), encoding="utf-8")
     return str(root)

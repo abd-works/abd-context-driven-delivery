@@ -45,6 +45,7 @@ from harness.agent_tools._examples.super_delegation.super_delegation_demo import
     SuperBase,
 )
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetMembers, ToolsetReference, agent_tool as _tool, tool_subject, tools, instructions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 Car = ToolsetReference.parsed("cdd_guidance.practices._examples.car.car:Car").toolset_class
 
@@ -1589,9 +1590,8 @@ with description("a domain class whose constructor takes collaborators"):
 with description("a toolset reference"):
     with context("to a module in a hyphenated folder under a folder on the import path"):
         with before.all:
-            import tempfile
 
-            self.root = Path(tempfile.mkdtemp(prefix="toolset-reference-spec-"))
+            self.root = Path(SPEC_FOLDERS.made(prefix="toolset-reference-spec-"))
             folder = self.root / "hyphen-tools"
             folder.mkdir()
             (folder / "found_tool.py").write_text(

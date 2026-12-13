@@ -3,7 +3,6 @@
 import json
 import shutil
 import sys
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
@@ -45,6 +44,7 @@ from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from harness.whiteboard import UnreadableBoard, Whiteboard
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REF = "cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering"
 _STORIES = "cdd_guidance.practices.stories.stories:Stories"
@@ -282,14 +282,14 @@ with description("Render"):
         expect(str(results[0].content)).to(contain("mxGraphModel"))
 
     with it("should read a sketch from a file path and leave the document body off the call"):
-        folder = Path(tempfile.mkdtemp(prefix="render-paths-"))
+        folder = Path(SPEC_FOLDERS.made(prefix="render-paths-"))
         sketch = folder / "orders-sketch.md"
         sketch.write_text(_STORY_MAP, encoding="utf-8")
         results = Render().render(_STORIES, format="markdown", paths=[str(sketch)], source="sketch")
         expect(Path(results[0].path).read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
 
     with it("should read the sketches in a folder"):
-        folder = Path(tempfile.mkdtemp(prefix="render-folder-"))
+        folder = Path(SPEC_FOLDERS.made(prefix="render-folder-"))
         (folder / "orders-sketch.md").write_text(_STORY_MAP, encoding="utf-8")
         results = Render().render(_STORIES, format="markdown", paths=str(folder), source="sketch")
         expect(Path(results[0].path).read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
@@ -297,7 +297,7 @@ with description("Render"):
     # A render draws the story tests on their map from the knowledge graph of the session its practice works in.
     with context("rendering the story tests in a folder under their story map"):
         with before.all:
-            folder = Path(tempfile.mkdtemp(prefix="render-story-tests-"))
+            folder = Path(SPEC_FOLDERS.made(prefix="render-story-tests-"))
             (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
             story_test = folder / "story_tests" / "manage-customer-orders" / "place-new-order" / "browse-product-catalog"
             story_test.mkdir(parents=True)
@@ -311,7 +311,7 @@ with description("Render"):
 
     # Every link comes from a session's knowledge graph, so a render in no session has none to draw, and says so.
     with it("should draw a story map rendered in no session without links, and say so"):
-        folder = Path(tempfile.mkdtemp(prefix="render-links-"))
+        folder = Path(SPEC_FOLDERS.made(prefix="render-links-"))
         story_map = folder / "story-map.md"
         story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         story_file = folder / "orders" / "browse_product_catalog_story.test.md"
@@ -323,7 +323,7 @@ with description("Render"):
 
 with description("Render publishing a whiteboard file to its board in Claude") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="render-board-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="render-board-"))
         self.file = self.folder / "story-map.whiteboard"
         self.file.write_text(Whiteboard("Story Map").save(), encoding="utf-8")
 
@@ -460,7 +460,7 @@ def _written_ids(result: dict) -> list:
 def _folder_with_story_map() -> Path:
     """A .context folder of its own holding the story map, for an example, or for a context whose one render serves
     every example."""
-    folder = Path(tempfile.mkdtemp(prefix="render-beside-")) / ".context"
+    folder = Path(SPEC_FOLDERS.made(prefix="render-beside-")) / ".context"
     folder.mkdir()
     (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
     return folder
@@ -612,7 +612,7 @@ with description("Render saving what it makes beside its source") as self:
         # The card is moved down its column, where the board still reads as the map: a card moved out from under its
         # sub-epic would read back as another map, which the render lays out afresh, as a drawing's does.
         with before.all:
-            kept = Path(tempfile.mkdtemp(prefix="render-kept-board-")) / ".context"
+            kept = Path(SPEC_FOLDERS.made(prefix="render-kept-board-")) / ".context"
             kept.mkdir()
             story_map = kept / "story-map.md"
             story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
@@ -647,12 +647,12 @@ with description("Render saving what it makes beside its source") as self:
     # real board's address, so an agent publishing the render would have overwritten the person's real board.
     with context("a story map whose published whiteboard file is in another checkout under the same CDD home"):
         with before.all:
-            published = Path(tempfile.mkdtemp(prefix="render-real-board-")) / ".context"
+            published = Path(SPEC_FOLDERS.made(prefix="render-real-board-")) / ".context"
             published.mkdir()
             (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
             Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
             Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
-            worktree = Path(tempfile.mkdtemp(prefix="render-worktree-board-")) / ".context"
+            worktree = Path(SPEC_FOLDERS.made(prefix="render-worktree-board-")) / ".context"
             shutil.copytree(published, worktree)
             self.results = Render().render(_STORIES, format="whiteboard", paths=[str(worktree / "story-map.md")], source="markdown")
 
@@ -662,12 +662,12 @@ with description("Render saving what it makes beside its source") as self:
     # Exploratory testing, quill-05: "we never want test to overwrite real boards".
     with context("a story map whose published whiteboard file was copied into a sandbox with its own CDD home"):
         with before.all:
-            published = Path(tempfile.mkdtemp(prefix="render-real-board-")) / ".context"
+            published = Path(SPEC_FOLDERS.made(prefix="render-real-board-")) / ".context"
             published.mkdir()
             (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
             Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
             Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
-            copied = Path(tempfile.mkdtemp(prefix="render-copied-board-")) / ".context"
+            copied = Path(SPEC_FOLDERS.made(prefix="render-copied-board-")) / ".context"
             shutil.copytree(published, copied)
             self.copied_file = copied / "story-map.whiteboard"
             sandbox = UserHome()
@@ -772,7 +772,7 @@ with description("Render asked for a path, in a session") as self:
 
     with context("that is outside the session's root"):
         with before.each:
-            self.outside = Path(tempfile.mkdtemp(prefix="render-outside-")) / "story-map.md"
+            self.outside = Path(SPEC_FOLDERS.made(prefix="render-outside-")) / "story-map.md"
             self.outside.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
             self.render = lambda: self.action.render("stories-story-map", format="drawio", paths=[str(self.outside)], source="markdown")
 

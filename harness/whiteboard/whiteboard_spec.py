@@ -5,7 +5,6 @@ from mamba import after, before, context, description, it
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Label, Section, Shape, UnreadableBoard, Whiteboard, WhiteboardNode
@@ -13,6 +12,7 @@ from harness.markdown.format import Format, SourceDocument
 from harness.installation.data_class import data_of
 from harness.mcp.spec_support import UserHome
 from harness.whiteboard.whiteboard import STORE_RECORD_BYTES, StoreWrite
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class CardNode(WhiteboardNode):
@@ -378,7 +378,7 @@ with description("a practice's whiteboard format that keeps the document a board
 
 with description("a whiteboard file's board in Claude") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "story-map.whiteboard"
         self.file.write_text(Whiteboard("Story Map").save(), encoding="utf-8")
 
@@ -406,7 +406,7 @@ with description("a whiteboard file's board in Claude") as self:
         # quill-05 follow-up: a board belongs to the CDD home that published it, so a worktree or another checkout of
         # the repository under that home keeps its board.
         with it("should answer the address for the file in another checkout under the same CDD home"):
-            worktree = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+            worktree = Path(SPEC_FOLDERS.made()) / "story-map.whiteboard"
             shutil.copy(self.file, worktree)
             expect(Whiteboard.board_of(worktree)).to(equal("https://claude.ai/artifact/StoryMapBoard"))
 
@@ -425,7 +425,7 @@ with description("a whiteboard file's board in Claude") as self:
                 self.sandbox.leave()
 
             with it("should answer no address for a copy of the file"):
-                copy = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+                copy = Path(SPEC_FOLDERS.made()) / "story-map.whiteboard"
                 shutil.copy(self.file, copy)
                 expect(Whiteboard.board_of(copy)).to(equal(""))
 
@@ -434,7 +434,7 @@ with description("a whiteboard file's board in Claude") as self:
 
     with context("that the first quill-05 fix published, with the path it was published from"):
         with before.each:
-            self.repository = Path(tempfile.mkdtemp())
+            self.repository = Path(SPEC_FOLDERS.made())
             (self.repository / ".git").mkdir()
             self.file = self.repository / ".context" / "story-map.whiteboard"
             self.file.parent.mkdir()

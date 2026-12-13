@@ -28,7 +28,6 @@ import json
 import shutil
 import statistics
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -42,6 +41,7 @@ from expects import be_above, be_below, contain, equal, expect
 from mamba import after, before, description, _it, it
 
 from harness.mcp.spec_support import SpecServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The practices register with the catalogue when this toolset's module is imported, before the graph is made.
 _TOOLSETS = ("cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering", "harness.graph.graph:Graph")
@@ -271,7 +271,7 @@ class PracticeRootsLoad:
 
     def __init__(self, server: SpecServer) -> None:
         self.server = server
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-practice-roots-")) / "bookshop"
+        self.project = Path(SPEC_FOLDERS.made(prefix="practice-roots-")) / "bookshop"
         shutil.copytree(_BOOKSHOP, self.project)
         book = self.project / "catalogue" / "book" / "book.py"
         book.parent.mkdir(parents=True)
@@ -392,14 +392,14 @@ def _classes_saved(saved: Path) -> int:
 
 
 def _project(role: str) -> Path:
-    return Path(tempfile.mkdtemp(prefix=f"cdd-{role}-"))
+    return Path(SPEC_FOLDERS.made(prefix=f"{role}-"))
 
 
 def _practices_copy() -> Path:
     """A copy of ``cdd_guidance/practices`` in a folder of its own, which the shared graph is loaded from and saved in;
     the examples and the repository story map snapshot a spec edits are left out, whose deep folders pass the longest
     path Windows takes."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-shared-graph-")) / "practices"
+    folder = Path(SPEC_FOLDERS.made(prefix="shared-graph-")) / "practices"
     shutil.copytree(_REPO_ROOT / "cdd_guidance" / "practices", folder, ignore=shutil.ignore_patterns("_examples", "repository-story-map", "node_modules", "__pycache__"))
     return folder
 

@@ -1,6 +1,5 @@
 """Mamba spec: a thin slice rendered to a drawing draws the story map's increments."""
 
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from harness.drawio import DrawioFile
 from harness.markdown.format import Format
 from space.session import Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_MAP = """# Story Map — Bookshop
 
@@ -123,7 +123,7 @@ def _lanes(read) -> list:
 def _written(spec) -> None:
     """A project of its own for spec's context, holding the story map and the thin slice beside it, and the story map
     fidelity working in a session of it: a render draws the thin slice the knowledge graph of that session holds."""
-    project = Path(tempfile.mkdtemp())
+    project = Path(SPEC_FOLDERS.made())
     spec.context = project / ".context"
     spec.context.mkdir()
     (spec.context / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")

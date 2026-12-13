@@ -4,7 +4,6 @@ What a person wrote around the scenarios, which no step or example holds, comes 
 story's kind, the link to the story map, the domain terms and the sentences under the story's heading, each domain
 term's link in the steps, and the realization under a Given and under a When."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -13,6 +12,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory, MarkdownStoryMap
 from cdd_guidance.practices.stories.model.python.python_story_map import PythonStoryMap
 from cdd_guidance.practices.stories.model.typescript.typescript_story_map import TypeScriptStoryMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _ADD_BOOK = Path(__file__).resolve().parent / "fixtures" / "bookshop" / "story_tests" / "fill-cart" / "add-books" / "add_book_to_cart_story.test.md"
 _CHANGE_QUANTITY = _ADD_BOOK.with_name("change_cart_line_quantity_story.test.md")
@@ -33,7 +33,7 @@ _GIVEN_REALIZATION = (
 def _with_given_realization() -> Path:
     """The Add Book To Cart scenarios file with a realization under its Background's Givens, written in a folder of
     its own."""
-    written = Path(tempfile.mkdtemp()) / _ADD_BOOK.name
+    written = Path(SPEC_FOLDERS.made()) / _ADD_BOOK.name
     text = _ADD_BOOK.read_text(encoding="utf-8")
     written.write_text(text.replace(_EMPTY_CART_GIVEN, _EMPTY_CART_GIVEN + _GIVEN_REALIZATION), encoding="utf-8")
     return written

@@ -2,18 +2,18 @@
 the wait. The lock is held by the operating system for the process that took it, so it ends with that process."""
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.installation.install_lock import InstallAlreadyRunning, InstallLock
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("an IDE folder an install is running in") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="install-lock-")) / ".claude"
+        self.folder = Path(SPEC_FOLDERS.made(prefix="install-lock-")) / ".claude"
         self.lock = InstallLock(self.folder, wait_seconds=0)
         self.second = InstallLock(self.folder, wait_seconds=0)
         self.lock_file = self.folder / InstallLock.NAME

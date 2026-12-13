@@ -3,7 +3,6 @@ number the thin slice writes, the numbers its notes mention among them, so a new
 file already uses for another."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -13,6 +12,7 @@ from harness.graph.graph import Graph
 from cdd_guidance.practices.stories.model.markdown.increment_node_lines import IncrementNodeLines
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP_FILE = ".context/story-map.md"
 _SLICE_FILE = ".context/thin-slice.md"
@@ -25,7 +25,7 @@ def _thin_slice(notes: str) -> str:
 
 with description("a thin slice with an increment put in after its last"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / ".context").mkdir()
         (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
 
@@ -59,7 +59,7 @@ _GAPPED_SLICE = (
 
 with description("a thin slice whose increment numbers skip the number of an increment merged into another"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / ".context").mkdir()
         (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
         (self.root / _SLICE_FILE).write_text(_GAPPED_SLICE, encoding="utf-8")

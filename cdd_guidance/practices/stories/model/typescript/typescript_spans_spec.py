@@ -4,7 +4,6 @@ written again over the comment lines that carry them, a step saying something ne
 among the parts of the block that holds it, a step chained onto another, parts moved, and a block or a chained call
 taken out, only the lines the edit changed written, every other line of the file left as it was."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect, raise_error
@@ -14,6 +13,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.stories.model.story_map import Scenario, Step, StepType, Story
 from harness.graph.graph import Graph
 from harness.graph.persistent_node import OwnLinesNotWritten
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.ts"
 STORY_TEST_TEXT = '''import { scenario, story } from "../../story-test";
@@ -63,7 +63,7 @@ def _changed(was: str, now: str) -> list:
 
 with description("the block a TypeScript story test writes a node as, rendered through the TypeScript adapter") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / STORY_TEST).parent.mkdir(parents=True)
         (self.root / STORY_TEST).write_text(STORY_TEST_TEXT, encoding="utf-8")
         self.graph = _read(self.root)

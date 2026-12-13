@@ -2,7 +2,6 @@
 (*MapsAsRead*): the file read by itself in its format's classes, keeping the lines the graph keeps no node for, so a save
 changes only what the edit changes. The Story UI asks the reading for it; no view reads a Stories file itself."""
 
-import tempfile
 from pathlib import Path
 
 from expects import be_none, be_true, equal, expect
@@ -12,6 +11,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.rule_fixture import RuleFixture
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_MAP = """# Story Map — Bookshop
 
@@ -80,7 +80,7 @@ with description("the maps as read the Stories reading keeps") as self:
         with before.all:
             story_map = StoryMap()
             story_map.epics.append(Epic("Move Work On Board", 1))
-            board = Path(tempfile.mkdtemp()) / "story-map.whiteboard"
+            board = Path(SPEC_FOLDERS.made()) / "story-map.whiteboard"
             board.write_text(WhiteboardStoryMap().render(story_map), encoding="utf-8")
             self.read = self.maps.of(board, board.parent)
 

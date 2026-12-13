@@ -2,7 +2,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +20,7 @@ from harness.catalog_generator.git_citation import GitCitation
 from harness.catalog_generator.catalog_practice import CatalogPractice
 from harness.catalog_generator.project_approach import ExampleClassifier, ProjectApproach, ProjectFiles
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PRACTICES = CatalogPractice.load_all()
 
@@ -75,7 +75,7 @@ with description("a project's approach page"):
     # Writing the page loads every practice's format readers, so it is written once and the example only reads it.
     with context("written from a project with staged examples"):
         with before.all:
-            self.project_dir, self.out_dir = tempfile.mkdtemp(), tempfile.mkdtemp()
+            self.project_dir, self.out_dir = SPEC_FOLDERS.made(), SPEC_FOLDERS.made()
             root = Path(self.project_dir)
             files = {
                 "stories/.context/story-map.drawio": "<mxfile></mxfile>",
@@ -106,17 +106,17 @@ with description("a project's approach page"):
             expect("story-map.drawio" in html or "catalog-drawio-frame" in html).to(be_true)
 
     with it("should link no repository for a project that is not a git checkout"):
-        with tempfile.TemporaryDirectory() as project_dir:
+        with SPEC_FOLDERS.temporary() as project_dir:
             expect(ProjectApproach.for_project(ProjectFiles.load(project_dir, _PRACTICES)).repo_url).to(equal(""))
 
     with it("should take its title from the project's folder when none is saved"):
-        with tempfile.TemporaryDirectory() as parent:
+        with SPEC_FOLDERS.temporary() as parent:
             project = Path(parent) / "demo-shop"
             project.mkdir()
             expect(ProjectApproach.for_project(ProjectFiles.load(project, _PRACTICES)).project_title).to(equal("Demo Shop"))
 
     with it("should put the examples a JSON mapping names over the ones it found"):
-        with tempfile.TemporaryDirectory() as project_dir:
+        with SPEC_FOLDERS.temporary() as project_dir:
             chosen = ProjectApproach.for_project(ProjectFiles.load(project_dir, _PRACTICES)).with_examples_json('{"examples": {"ddd": {"discovery": "map.md"}}}')
             placed = {_place_of(shown): path for shown, path in chosen.examples.items()}
             expect(placed[("ddd", "discovery")]).to(equal((Path(project_dir) / "map.md").resolve()))

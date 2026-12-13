@@ -8,7 +8,6 @@ import stat
 from types import SimpleNamespace
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -26,6 +25,7 @@ from harness.mcp.front_door import FrontDoorScript
 from harness.mcp.cdd_home_checkout_examples import BOARD_MOD, QUEUE_MOD, checkout_with_board_mod
 from harness.mcp.runtime_build import BuildNotChecked
 from harness.mcp.server_lanes import ServerLanes
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 def _plugin_names(home: CddHome) -> list[str]:
     marketplace = json.loads((home.marketplace.folder / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
@@ -70,7 +70,7 @@ class _HeldFile:
 
 def _in_new_home(example) -> None:
     """Give example a cdd home of its own, in a folder of its own."""
-    example.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+    example.root = Path(SPEC_FOLDERS.made(prefix="home-"))
     example.home = CddHome(example.root / ".cdd")
 
 
@@ -289,7 +289,7 @@ with description("a cdd home's Claude Code plugins") as self:
 
 with description("a cdd home's runtime record") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="home-"))
         self.home = CddHome(self.root / ".cdd")
 
     with after.each:
@@ -317,7 +317,7 @@ with description("a cdd home's runtime record") as self:
 
 with description("a cdd home's server environment") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="home-"))
         self.home = CddHome(self.root / ".cdd")
         self.checkout = checkout_with_board_mod(self.root)
         self.home.serve_from(self.checkout)
@@ -338,7 +338,7 @@ def _pinned_from(home: CddHome, worktree: Path) -> None:
 
 with description("a lane's served feature") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="home-"))
         self.stable = CddHome(self.root / ".cdd")
         self.dev = ServerLanes(self.stable).dev.home
         self.worktree = self.root / "checkout-feature"
@@ -396,7 +396,7 @@ def _build(home: CddHome, checkout: Path, is_checked: bool) -> SimpleNamespace:
 
 with description("a lane switched to a build") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="home-"))
         self.home = CddHome(self.root / ".cdd")
         self.checkout = checkout_with_board_mod(self.root)
         self.home.serve_from(self.checkout)

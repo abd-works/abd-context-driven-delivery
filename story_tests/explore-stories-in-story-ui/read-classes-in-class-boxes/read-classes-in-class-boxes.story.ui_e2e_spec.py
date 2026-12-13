@@ -8,7 +8,6 @@ The Right, with a chain of associations and a long class name, Fold A Class Box'
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 from explorer_in_browser import write_explorer_page
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, DOMAIN_MODEL, LINE_CARD, LinkedTermsProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 SHOWN_MILLISECONDS = 5000
 # The explorer is never narrower than 1100px; a wider window shows the dock stop at its right-hand edge.
@@ -49,7 +49,7 @@ class ExplorerInBrowser:
 
     def __init__(self, project_kind: type = LinkedTermsProject) -> None:
         self._project = project_kind()
-        self._folder = Path(tempfile.mkdtemp(prefix="cdd-explorer-e2e-"))
+        self._folder = Path(SPEC_FOLDERS.made(prefix="explorer-e2e-"))
         page_file = write_explorer_page(self._project.explorer(), self._folder, self._project.graph_script())
         self._playwright = sync_playwright().start()
         self._browser = self._playwright.chromium.launch()

@@ -5,7 +5,6 @@ file, which still has its path, so its link is written."""
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -23,6 +22,7 @@ from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E4
 from cdd_guidance.practices.ux.model.nodes import Interaction, Screen  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_map import UxMap  # noqa: E402
 from harness.graph.graph import Graph  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _STORY_FILE = "story_tests/choose-lines/display-plans/display_plans_story.test.md"
 _STORY_MAP = f"# (E) Choose Lines\n## (S) Customer --> [Display Plans](../{_STORY_FILE}#story-display-plans)\n"
@@ -69,7 +69,7 @@ def _graph_of(root: Path) -> Graph:
 
 with description("an outline's step whose whole text is an example column, shown on a screen of a UX map kept as the graph's slice") as self:
     with before.all:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         root = Path(self._folder.name).resolve()
         _write(root, ".context/story-map.md", _STORY_MAP)
         _write(root, _STORY_FILE, _SCENARIOS)

@@ -4,7 +4,6 @@ program holding its port. The server is a double that starts no process and open
 runs the real one."""
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, raise_error
@@ -14,6 +13,7 @@ from harness.process.capped_log_file import CappedLogFile
 from harness.process.launcher import LaunchedProcess
 from harness.process.process import RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon, ServerDidNotStart, ServerFolderMissing, ServerPortHeldByAnother
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # The process ids the doubles name: the server already running, and the one a start spawns.
@@ -99,7 +99,7 @@ def _lines_logged(log: CappedLogFile) -> list[str]:
 
 with description("a long-running server") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="server-daemon-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="server-daemon-"))
         self.log = CappedLogFile(self.folder / "server.log")
         self.holder = _RecordingProcess()
 
@@ -235,7 +235,7 @@ class _DaemonOfAGoneFolder(ServerDaemon):
 # Windows refused the start with "NotADirectoryError: [WinError 267]", which names no folder (Crate-04).
 with description("a long-running server whose folder to run in no longer exists") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="server-daemon-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="server-daemon-"))
         self.gone = self.folder / "deleted-checkout"
         self.daemon = _DaemonOfAGoneFolder(CappedLogFile(self.folder / "server.log"), self.gone)
 

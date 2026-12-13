@@ -4,7 +4,6 @@ on it before. Each refresh here also records every node's facts before and after
 reach to having noted every kept node whose facts changed (card 2f5349326f11)."""
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_above, equal, expect
@@ -14,6 +13,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph.graph import Graph
 from harness.graph.rule_reach import RuleReach
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
@@ -70,7 +70,7 @@ class _EveryRecordKept:
 
 with describe("a refresh of a code file every practice reads, whose reach records only the nodes whose facts are set"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp()) / "input"
+        self.root = Path(SPEC_FOLDERS.made()) / "input"
         shutil.copytree(_SAMPLE, self.root)
         graph = Graph()
         graph.load_working_copy(str(self.root), {key: "." for key in _EVERY_PRACTICE}, force=True)

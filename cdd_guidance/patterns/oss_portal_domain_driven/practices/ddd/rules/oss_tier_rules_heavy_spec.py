@@ -2,13 +2,13 @@
 repaired fixture passes, so the overlay, the schema, and the rule are checked together."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import description, it
 
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PATTERN = Path(__file__).resolve().parents[3]
 _AGGREGATE = "src/summer-camp-service/camp-application"
@@ -34,7 +34,7 @@ def _fixture(rule, kind):
 
 def _violations(rule, kind):
     """slug -> messages, from a graph loaded the way validate loads one, over the base aggregate and the fixture."""
-    root = Path(tempfile.mkdtemp(prefix="oss-rules-"))
+    root = Path(SPEC_FOLDERS.made(prefix="oss-rules-"))
     for relative, text in _BASE.items():
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)

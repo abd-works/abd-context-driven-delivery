@@ -1,6 +1,5 @@
 """Mamba spec: a story map written to story-graph.json reads back as the same map."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect, raise_error
@@ -12,6 +11,7 @@ from cdd_guidance.practices.stories.model.node_links import NodeLinks
 from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles
 from cdd_guidance.practices.stories.model.story_map import StoryMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a story map saved as story-graph.json") as self:
@@ -54,7 +54,7 @@ with description("a story map saved as story-graph.json") as self:
 
     with context("that is corrupt on disk"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp())
+            self.folder = Path(SPEC_FOLDERS.made())
             (self.folder / "story-graph.json").write_text("{not json", encoding="utf-8")
 
         with it("should fail naming the file rather than read as no story map"):
@@ -62,4 +62,4 @@ with description("a story map saved as story-graph.json") as self:
 
     with context("that a folder does not hold"):
         with it("should read as no story map"):
-            expect(StoryMapFiles(Path(tempfile.mkdtemp())).story_graph()).to(equal(None))
+            expect(StoryMapFiles(Path(SPEC_FOLDERS.made())).story_graph()).to(equal(None))

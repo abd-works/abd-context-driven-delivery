@@ -2,7 +2,6 @@
 publishes their mods as real files, which takes longer than a unit example may."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,6 +17,7 @@ from harness.mcp.cdd_home_checkout_examples import QUEUE_MOD, checkout_with_boar
 from harness.mcp.mcp_address import McpAddress
 from harness.mcp.mcp_server import McpChannelServer, McpHost
 from harness.mcp.server_lanes import ServerLanes
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STABLE_QUEUE = "export default { queue: true }\n"
 FEATURE_QUEUE = "export default { feature: true }\n"
@@ -43,7 +43,7 @@ class ServersSwapped:
 
 with description("a cdd home's Claude Code plugins") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="home-"))
         self.home = CddHome(self.root / ".cdd")
 
     with after.each:

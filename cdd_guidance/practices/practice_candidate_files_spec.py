@@ -3,7 +3,6 @@ key every one of them by its content hash: the documents a practice keeps in a `
 scan of code never enters, and never a file in a folder no read enters, or the saved graph itself."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
@@ -14,6 +13,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 from harness.graph.graph import Graph
 from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.practice_reading import PracticeReading
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILES = {
     "src/cart.py": "class Cart:\n    pass\n",
@@ -33,7 +33,7 @@ _FILES = {
 
 
 def _project() -> Path:
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     for name, text in _FILES.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)

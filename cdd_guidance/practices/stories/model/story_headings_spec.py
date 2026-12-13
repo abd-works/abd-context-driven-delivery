@@ -2,7 +2,6 @@
 the graph keeps it on the story's or sub-epic's node, so a view opens that file at the heading without reading the file
 again to look for the node's name."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -19,13 +18,14 @@ from cdd_guidance.practices.stories.model.fixtures.scenario_layouts import (
     SUB_EPIC_FILE,
     SUB_EPIC_FILE_HOLDING_BOTH,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Layout:
     """One project written in a layout, read into a graph as a session's graph reads it."""
 
     def __init__(self, files: dict[str, str]) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name)
         (self.root / ".git").mkdir()
         for name, text in files.items():

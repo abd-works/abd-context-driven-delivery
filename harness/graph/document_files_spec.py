@@ -4,7 +4,6 @@ to what each link it writes reaches, so the Files app folds headings and opens l
 
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -13,6 +12,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = "board/.context/story-map.md"
 _READING = "notes/reading.md"
@@ -55,7 +55,7 @@ def _links(graph: Graph, root: Path, name: str) -> list:
 
 with description("the File node the graph holds for a file a view opens"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         for name, text in ((_MAP, _MAP_TEXT), (_READING, _READING_TEXT), (_PLAIN, _PLAIN_TEXT), (_TEST, _TEST_TEXT), (_TICKET, _TICKET_TEXT)):
             _write(self.root, name, text)
         self.graph = Graph()

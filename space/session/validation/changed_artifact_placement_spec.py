@@ -4,7 +4,6 @@ development, so its check runs development's rules alone, though the pattern bot
 spec."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -14,6 +13,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
 _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        expect(1).to(equal(1))\n'
@@ -22,7 +22,7 @@ _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\
 with description("a BDD spec checked after an edit gives its examples bodies") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="changed-placement-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="changed-placement-")).resolve()
         (self.repo / ".git").mkdir()
         work = self.repo / "work"
         (work / "basket").mkdir(parents=True)

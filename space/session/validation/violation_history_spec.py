@@ -3,7 +3,6 @@ later validate no longer finds."""
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_len, raise_error
@@ -14,6 +13,7 @@ from harness.graph.violation import FoundBy, FoundOn, Violation
 from space.repo.mock_repo import MockGit
 from space.session.validation.validation_report import ValidationReport
 from space.session.validation.violation_history import FoundLine, HistoryLine, ViolationHistory
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FIRST = "clean-engineering-code-20261116T075749.md"
 _SECOND = "clean-engineering-code-20261116T163159.md"
@@ -80,7 +80,7 @@ class _Session:
     """A session's folder with its reports folder, in a checkout on a commit."""
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-history-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="history-"))
         held = MockGit(self.root)
         held.make_clone()
         self.checkout = held.serve(self.root)
@@ -264,7 +264,7 @@ with description("a session's violation history") as self:
 
     with context("that is kept in a folder git does not know"):
         with before.each:
-            folder = Path(tempfile.mkdtemp(prefix="cdd-history-loose-"))
+            folder = Path(SPEC_FOLDERS.made(prefix="history-loose-"))
             self.loose = folder
             history = ViolationHistory(folder / "violation-history.jsonl", MockGit(folder).serve(folder))
             (folder / _FIRST).write_text("# Graph rule validation\n", encoding="utf-8")

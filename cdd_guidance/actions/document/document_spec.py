@@ -1,7 +1,6 @@
 """BDD spec for the Document action: the paths it is asked to scan."""
 
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -17,6 +16,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.agent_tools.recipe import RecipeLineFailed
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_MAP = """# (E) Manage Customer Orders
 
@@ -49,6 +49,6 @@ with description("Document asked to scan paths, in a session") as self:
 
     with context("one of which is outside the session's root"):
         with it("should refuse that path by name"):
-            outside = Path(tempfile.mkdtemp(prefix="document-outside-")) / "outside.md"
+            outside = Path(SPEC_FOLDERS.made(prefix="document-outside-")) / "outside.md"
             outside.write_text(_STORY_MAP, encoding="utf-8")
             expect(lambda: self.documented([str(outside)])).to(raise_error(RecipeLineFailed, contain("NamedPathNotFoundError: nothing under the session's root")))

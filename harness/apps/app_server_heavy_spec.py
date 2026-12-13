@@ -3,7 +3,6 @@ running one on the code it just wrote. These start real node servers on free por
 import shutil
 import socket
 import subprocess
-import tempfile
 import time
 from urllib.request import urlopen
 from pathlib import Path
@@ -13,6 +12,7 @@ from mamba import after, before, context, description, it
 
 from harness.apps.app import AppServer, NodeScript, PortProbe
 from harness.process.process import ExclusivePort
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STARTED_WITHIN_SECONDS = 15
 
@@ -38,7 +38,7 @@ def answering(port: int) -> None:
 
 with description("an app's server") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.port = free_port()
         # The server reads the version it serves once, when it starts, as a built server keeps the code it started with.
         (self.folder / "serve.js").write_text(

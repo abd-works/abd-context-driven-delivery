@@ -11,6 +11,7 @@ from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 
 from cdd_guidance.practices.session_folders import SessionFolders
 from cdd_guidance.practices.stories.stories import Stories
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TESTS_MAP = "# (E) Take Orders\n## (S) Customer --> Place Order\n"
 _SYSTEMS_MAP = "# (E) Take Orders\n## (S) Clerk --> Reserve Stock\n# (E) Ship Orders\n## (S) Clerk --> Pack Order\n"
@@ -18,7 +19,7 @@ _SYSTEMS_MAP = "# (E) Take Orders\n## (S) Clerk --> Reserve Stock\n# (E) Ship Or
 
 def _project() -> tuple[tempfile.TemporaryDirectory, Path]:
     """A project with two sessions' story maps: tests' and systems'."""
-    folder = tempfile.TemporaryDirectory()
+    folder = SPEC_FOLDERS.temporary()
     root = Path(folder.name).resolve()
     for relative, text in {"tests/.context/story-map.md": _TESTS_MAP, "systems/.context/story-map.md": _SYSTEMS_MAP}.items():
         (root / relative).parent.mkdir(parents=True, exist_ok=True)

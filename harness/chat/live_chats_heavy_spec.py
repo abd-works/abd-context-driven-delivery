@@ -3,7 +3,6 @@ runs, and a message refused by a chat whose turn had started. Heavy: real check-
 import json
 import os
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from expects import be_below, be_empty, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.chat.chat import CHAT_GONE_SECONDS, FORGOTTEN_SECONDS, REDELIVER_SECONDS, STATE_FILE, Chat, ChatNotConnectedError, Chats
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 NO_COMPOSER = "the prompt box did not take it (no_composer)"
 REAL_CLOCK = time.time
@@ -32,8 +32,8 @@ def _clock_moved(seconds: float) -> None:
 
 with description("live chats") as self:
     with before.each:
-        self.chats = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
-        self.claude_config = Path(tempfile.mkdtemp(prefix="claude-config-"))
+        self.chats = Path(SPEC_FOLDERS.made(prefix="chats-"))
+        self.claude_config = Path(SPEC_FOLDERS.made(prefix="claude-config-"))
         (self.claude_config / "sessions").mkdir()
         os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.claude_config)

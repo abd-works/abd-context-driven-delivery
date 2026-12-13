@@ -3,7 +3,6 @@
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -19,6 +18,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Five parameters, over the three limit-operation-parameters allows.
 _OVER_LIMIT = "export class {name} {{\n  place(a: string, b: string, c: string, d: string, e: string): void {{}}\n}}\n"
@@ -74,7 +74,7 @@ def _write(root: Path, relative: str, text: str) -> None:
 
 
 def _working_copy() -> Path:
-    root = Path(tempfile.mkdtemp(prefix="cdd-scan-"))
+    root = Path(SPEC_FOLDERS.made(prefix="scan-"))
     _write(root, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
     _write(root, "src/orders/.context/module-context.md", _CARD.format(name="orders", cls="Order"))
     _write(root, "src/billing/invoice.ts", _WITHIN_LIMIT.format(name="Invoice"))

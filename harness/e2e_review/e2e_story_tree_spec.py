@@ -1,6 +1,5 @@
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, have_len
@@ -10,6 +9,7 @@ import cdd_guidance.practices  # noqa: F401  (registers the practices the fixtur
 from cdd_guidance.practices.stories.stories import Stories
 from harness.e2e_review.e2e_story_tree import E2eStoryTree
 from harness.graph.rule_fixture import RuleFixture
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = ("# (E) Sell Books\n## (E) Take Orders\n"
         "### (S) Customer --> Gift Order\n### (S) Customer --> Return Order\n")
@@ -39,7 +39,7 @@ with description("the story tree of the end-to-end runs, read from the knowledge
         in_graph = self.fixture.practice.reading.in_graph
         self.step = next(node for node in in_graph.nodes("When"))
         self.graph.edges.relate("shownOn", self.step, next(node for node in in_graph.nodes("Story") if node.name == "Return Order"))
-        self.results = Path(tempfile.mkdtemp(prefix="e2e-tree-"))
+        self.results = Path(SPEC_FOLDERS.made(prefix="e2e-tree-"))
         self.written = E2eStoryTree(self.graph, self.fixture.root).write(self.results)
         self.tree = json.loads(self.written.read_text(encoding="utf-8"))
         self.sub_epic = self.tree["sub_epics"][0]

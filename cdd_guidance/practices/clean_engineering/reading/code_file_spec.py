@@ -4,7 +4,6 @@ BDD's observations ask, so an invokes edge means the same member whichever pract
 import gc
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from cdd_guidance.practices.clean_engineering.model.python.python_class_model im
 from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel  # noqa: E402
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, MemberAnswers  # noqa: E402
 from cdd_guidance.practices.source_code import ClassReference  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _CART = """\
 from typing import Any
@@ -243,7 +243,7 @@ def _named(members) -> list[str]:
 
 with description("a file of the code read"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         for path, text in _FILES.items():
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / path).write_text(text, encoding="utf-8")
@@ -451,7 +451,7 @@ with description("a file of the code read"):
     with context("whose code holds many classes, each declaring a member of the same name"):
         with before.all:
             def classes_read(count: int):
-                folder = Path(tempfile.mkdtemp())
+                folder = Path(SPEC_FOLDERS.made())
                 (folder / "tills").mkdir()
                 text = "".join(f"class Till{each}:\n    def total(self) -> int:\n        return {each}\n\n\n" for each in range(count))
                 (folder / "tills" / "tills.py").write_text(text, encoding="utf-8")
@@ -533,7 +533,7 @@ with description("a file of the code read"):
     # nothing, where a whole read, asking the second first, typed it: the refresh dropped the second's aggregation.
     with context("whose constructor assigns two fields, each read with what the other is"):
         with before.all:
-            folder = Path(tempfile.mkdtemp())
+            folder = Path(SPEC_FOLDERS.made())
             (folder / "library").mkdir()
             (folder / "library" / "library.py").write_text(_LIBRARY, encoding="utf-8")
             graph = Graph()

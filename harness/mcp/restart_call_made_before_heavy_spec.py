@@ -9,7 +9,6 @@ answered once more by the new one (front_door_heavy_spec). Heavy: a real front d
 from a throwaway cdd home, restarted by the chat's own cdd.restart."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -17,6 +16,7 @@ from mamba import after, before, description, it
 
 from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
 from space.session import Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _GENERATE = "cdd_guidance.actions.generate.generate:Generate"
 # How long the restart lets the server it replaces finish its calls here, in place of the person's thirty seconds.
@@ -27,7 +27,7 @@ with description("a call on a project with a session open, made before a restart
     with before.all:
         self.user_home = UserHome()
         self.user_home.enter()
-        self.project = Path(tempfile.mkdtemp(prefix="mcp-call-before-restart-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="mcp-call-before-restart-"))
         (self.project / ".git").mkdir()
         sessions = Sessions(self.project)
         sessions.opened.open(sessions.create("alpha", self.project), "")

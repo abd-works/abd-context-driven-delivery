@@ -1,5 +1,4 @@
 import os
-import tempfile
 from pathlib import Path
 
 from expects import be_above_or_equal, equal, expect
@@ -8,11 +7,12 @@ from mamba import after, before, context, description, it
 from harness.graph.file_lines import WINDOWS_PATH_LIMIT, BuildReads, FileLines, extended_length_form, plain_form
 from harness.graph.graph import Source
 from harness.graph.location import Location
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("the lines a graph build reads of a file") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "story.ts"
         self.file.write_text("story('one', () => {\n  scenario('a');\n});\n", encoding="utf-8")
 
@@ -112,7 +112,7 @@ with description("a folder the working copy's walk lists") as self:
         from harness.graph import file_lines
 
         self.file_lines = file_lines
-        self.top = Path(tempfile.mkdtemp(prefix="walked-"))
+        self.top = Path(SPEC_FOLDERS.made(prefix="walked-"))
         (self.top / "shop").mkdir()
         (self.top / "shop" / "cart.py").write_text("class Cart: ...\n", encoding="utf-8")
         (self.top / "build").mkdir()

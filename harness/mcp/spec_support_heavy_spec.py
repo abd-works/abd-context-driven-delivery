@@ -2,7 +2,6 @@
 chats. Each context installs one server, with no server started, before its examples, which read what it named."""
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -13,6 +12,7 @@ from expects import be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.spec_support import CHATS_FOLDER_ENV, SpecServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _install(spec) -> None:
@@ -48,7 +48,7 @@ with description("a spec's cdd server") as self:
     # A spec that names its own chats folder reads the chats the server writes there.
     with context("installed for a spec that names its own chats folder"):
         with before.all:
-            self.own = tempfile.mkdtemp(prefix="spec-chats-")
+            self.own = SPEC_FOLDERS.made(prefix="spec-chats-")
             os.environ[CHATS_FOLDER_ENV] = self.own
             _install(self)
             self.server.stop()

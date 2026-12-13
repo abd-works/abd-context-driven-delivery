@@ -7,7 +7,6 @@ slower again fails here, and says how long it took. The budget comes down to the
 
 import os
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from mamba import after, before, description, it
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
@@ -30,7 +30,7 @@ class _LoadOfTheGraph:
     that took. The copy is about 200 MB, so the folder goes as soon as the graph is open."""
 
     def __init__(self) -> None:
-        self.kept = Path(tempfile.mkdtemp(prefix=f"cdd-graph-load-{os.getpid()}-"))
+        self.kept = Path(SPEC_FOLDERS.made(prefix=f"graph-load-{os.getpid()}-"))
         try:
             shutil.copyfile(_SAVED, self.kept / "graph.json")
             self.graph = Graph()

@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import tempfile
 import threading
 from pathlib import Path
 
@@ -24,6 +23,7 @@ from harness.graph.explorer import PracticeInventory
 from harness.graph.pattern_overlays import PatternOverlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _ROOT = _HERE
 _SAMPLE = _ROOT / "_examples" / "input"
@@ -212,7 +212,7 @@ with description("a graph"):
         with before.all:
             self.graph = Graph()
             roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.graph.load_working_copy(str(_ROOT), roots, database=tempfile.mkdtemp(prefix="cdd-graph-spec-"), force=True))
+            data_of(self.graph.load_working_copy(str(_ROOT), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True))
 
         with context("with clean engineering"):
             with before.all:
@@ -964,7 +964,7 @@ with description("a graph"):
         with before.all:
             self.full = Graph()
             roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.full.load_working_copy(str(_ROOT), roots, database=tempfile.mkdtemp(prefix="cdd-graph-spec-"), force=True))
+            data_of(self.full.load_working_copy(str(_ROOT), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True))
 
         with context("with an edited entity root"):
             with before.all:
@@ -1138,9 +1138,8 @@ with description("a step"):
 
 with description("a scenario row with only a start line"):
     with before.each:
-        import tempfile
 
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = SPEC_FOLDERS.temporary()
         relative = "story.story.shared.ts"
         body = "\n".join(
             [
@@ -1166,9 +1165,8 @@ with description("a scenario row with only a start line"):
 
 with description("a scenario in a Python shared story with only its decorator's line"):
     with before.each:
-        import tempfile
 
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = SPEC_FOLDERS.temporary()
         relative = "remove-tickets.story.shared.py"
         body = "\n".join(
             [
@@ -1217,9 +1215,8 @@ with description("a scenario in a Python shared story with only its decorator's 
 
 with description("an example a story test imports"):
     with before.each:
-        import tempfile
 
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = SPEC_FOLDERS.temporary()
         root = Path(self.temp.name)
         files = {
             "examples/account.examples.ts": "\n".join(
@@ -1450,9 +1447,8 @@ with description("a node's rules"):
 
 with description("a graph opened on a folder"):
     with before.each:
-        import tempfile
 
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.session_folder = self.folder / ".sessions" / "main"
         (self.folder / "src").mkdir()
         self.source = self.folder / "src" / "order.py"
@@ -1576,7 +1572,7 @@ with description("the language of a node's file"):
 with description("a graph a validate judges on") as self:
     with context("that was opened on a folder with nothing saved"):
         with before.all:
-            self.folder = Path(tempfile.mkdtemp(prefix="cdd-graph-whole-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="graph-whole-"))
             shutil.copytree(_SAMPLE, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".context"))
             self.graph = Graph()
             self.graph.reads.open(self.folder)
@@ -1642,7 +1638,7 @@ with description("the Graph app") as self:
 
 with description("a pattern overlay asked for in a folder that holds no practices") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)

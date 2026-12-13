@@ -11,6 +11,7 @@ from harness.mcp.front_door import CHAT_SESSION_HEADER
 from harness.mcp.mcp_address import PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_server import BUILTIN_PING_TOOL, ChatProjects, ChatRequest, ProjectIsClaudeSettings, ProjectNotNamed
 from harness.process.claude_chat_process import claude_config_folder
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SETTINGS = Path(tempfile.gettempdir()) / "claude-settings"
 _CHAT = "chat-8cc00724"
@@ -21,7 +22,7 @@ _OTHER_CHAT = "chat-73d09a40"
 with description("a chat's request to the cdd server") as self:
     with context("that names its project"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="chat-request-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="chat-request-"))
             self.request = ChatRequest({PROJECT_HEADER: str(self.project)}, None, _SETTINGS, ChatProjects())
 
         with it("should work on that project"):
@@ -35,7 +36,7 @@ with description("a chat's request to the cdd server") as self:
 
     with context("that a view sends, such as the Story editor through the board server"):
         with before.each:
-            self.request = ChatRequest({PROJECT_HEADER: str(Path(tempfile.mkdtemp(prefix="chat-request-"))), VIEW_HEADER: "true"}, None, _SETTINGS, ChatProjects())
+            self.request = ChatRequest({PROJECT_HEADER: str(Path(SPEC_FOLDERS.made(prefix="chat-request-"))), VIEW_HEADER: "true"}, None, _SETTINGS, ChatProjects())
 
         with it("should make calls a view sent, so an edit it makes is a person's on the view"):
             expect(self.request.tool_request("story.rename", None).from_a_view).to(equal(True))
@@ -71,7 +72,7 @@ with description("a chat's request to the cdd server") as self:
 
     with context("that names the folder its chat works in, as the chat bar does when its session opens"):
         with before.each:
-            self.worktree = Path(tempfile.mkdtemp(prefix="chat-worktree-"))
+            self.worktree = Path(SPEC_FOLDERS.made(prefix="chat-worktree-"))
             self.held = ChatProjects()
             self.opening = {"chat_folder": str(self.worktree), "conversation_id": _CHAT}
 
@@ -88,7 +89,7 @@ with description("a chat's request to the cdd server") as self:
                 expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
 
             with it("should keep the held folder over a project header naming the main checkout"):
-                checkout = Path(tempfile.mkdtemp(prefix="chat-checkout-"))
+                checkout = Path(SPEC_FOLDERS.made(prefix="chat-checkout-"))
                 request = ChatRequest({PROJECT_HEADER: str(checkout)}, None, _SETTINGS, self.held)
                 expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
 
@@ -111,7 +112,7 @@ with description("a chat's request to the cdd server") as self:
         with context("with the chat moved to another folder"):
             with it("should hold the folder its newest opening names"):
                 ChatRequest({}, None, _SETTINGS, self.held).project_for("chat.check_in", self.opening)
-                moved = Path(tempfile.mkdtemp(prefix="chat-moved-"))
+                moved = Path(SPEC_FOLDERS.made(prefix="chat-moved-"))
                 ChatRequest({}, None, _SETTINGS, self.held).project_for("chat.check_in", {"chat_folder": str(moved), "conversation_id": _CHAT})
                 request = ChatRequest({}, None, _SETTINGS, self.held)
                 expect(request.project_for("session.show", {"conversation_id": _CHAT})).to(equal(moved))
@@ -134,7 +135,7 @@ class _FrontDoorHolding:
 # old one held back from the front door, so the chat's project is never guessed again (card 4ab1f362931c).
 with description("a chat's project held with the lane's front door") as self:
     with before.each:
-        self.worktree = Path(tempfile.mkdtemp(prefix="chat-worktree-"))
+        self.worktree = Path(SPEC_FOLDERS.made(prefix="chat-worktree-"))
         self.front_door = _FrontDoorHolding()
         ChatRequest(_CONNECTION, None, _SETTINGS, ChatProjects(self.front_door)).project_for(
             "chat.check_in", {"chat_folder": str(self.worktree), "conversation_id": _CHAT}

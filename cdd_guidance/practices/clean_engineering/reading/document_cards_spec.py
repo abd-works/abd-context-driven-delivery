@@ -3,7 +3,6 @@ reworded document reads again the code of only the classes whose card changed, a
 fresh build of the files leaves."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL = """# Shop model
 
@@ -42,7 +42,7 @@ class _Shop:
     """A shop's code and its model document in a folder of their own, read into a graph."""
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-cards-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="cards-"))
         (self.root / "src" / ".context").mkdir(parents=True)
         self.document = self.root / "src" / ".context" / "shop-model.md"
         self.document.write_text(_MODEL, encoding="utf-8")
@@ -54,7 +54,7 @@ class _Shop:
     def loaded(self) -> Graph:
         """A graph built afresh from the shop's files."""
         graph = Graph()
-        graph.kept_in = Path(tempfile.mkdtemp(prefix="cdd-cards-kept-", dir=self.root))
+        graph.kept_in = Path(SPEC_FOLDERS.made(prefix="cards-kept-", dir=self.root))
         graph.load_files(str(self.root), ["clean_engineering"], ["src"])
         return graph
 

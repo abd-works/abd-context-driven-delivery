@@ -5,7 +5,6 @@ front door and real cdd servers on a free port, from a throwaway cdd home, and r
 
 import http.client
 import json
-import tempfile
 import time
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from harness.mcp.front_door import FrontDoorScript
 from harness.mcp.mcp_daemon import CONNECT_SCRIPT
 from harness.mcp.mcp_address import PROJECT_HEADER
 from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -42,7 +42,7 @@ def _started_on_older_door(spec) -> None:
     older.write_text(older.read_text(encoding="utf-8") + _OLDER, encoding="utf-8")
     spec.server.daemon.ensure()
     spec.server.daemon.servers.restart_wait_seconds = _RESTART_WAIT_SECONDS
-    spec.project = tempfile.mkdtemp(prefix="cdd-older-door-project-")
+    spec.project = SPEC_FOLDERS.made(prefix="older-door-project-")
     spec.session = _opened_session(spec)
     spec.chat = SpecChat(spec.server, Path(spec.project))
     spec.chat.answer("call-outcomes.balance")

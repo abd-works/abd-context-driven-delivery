@@ -2,7 +2,6 @@
 code, its story tests, shared stories, and screen specs, never from a story test written in markdown; a story no code
 holds has no scenarios there."""
 
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
@@ -10,6 +9,7 @@ from mamba import after, before, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = """\
 # Story Map — Checkout
@@ -71,7 +71,7 @@ def _scenarios(practice, story: str) -> list[str]:
 
 with description("the stories a graph reads at acceptance tests"):
     with before.all:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         root = Path(self.folder.name)
         files = {
             "story-map.md": _MAP,

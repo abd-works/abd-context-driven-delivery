@@ -17,7 +17,6 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -32,6 +31,7 @@ from harness.mcp.mcp_server import ProjectToolsets
 from space.kanban.editor_apps_examples import AppExample, ThrowawayApp, ThrowawayPorts
 from space.kanban.session_board_examples import SessionsProject
 from space.session.sessions import Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = ("harness.apps.app:App", "harness.diagnostics.server_health:ServerHealth")
 # As long as the chat bar waits for a server it started to answer, and how often it looks.
@@ -107,7 +107,7 @@ class ServerTier:
     name = "cdd tools"
 
     def open(self) -> SimpleNamespace:
-        project = Path(tempfile.mkdtemp(prefix="editor-apps-"))
+        project = Path(SPEC_FOLDERS.made(prefix="editor-apps-"))
         server = ProjectToolsets(project=project)
         server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         chat = ChatLaunch()

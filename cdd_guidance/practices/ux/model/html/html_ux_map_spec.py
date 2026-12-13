@@ -16,6 +16,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap, UxMapNotEmbedded
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap, outline
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def explorer_tree_in(page):
@@ -156,11 +157,10 @@ with description("a UX map written as an HTML mockup"):
     with context("with a story map and story tests read from markdown, on a graph opened again from its save"):
         with before.all:
             import shutil
-            import tempfile
 
             from harness.graph.graph import Graph
 
-            self.working_copy = Path(tempfile.mkdtemp())
+            self.working_copy = Path(SPEC_FOLDERS.made())
             shutil.copytree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
             fresh = Graph()
             fresh.load_working_copy(str(self.working_copy), {"stories": "."})

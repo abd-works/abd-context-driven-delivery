@@ -3,7 +3,6 @@ import json
 import os
 import sys
 import shutil
-import tempfile
 from unittest.mock import patch
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from harness.chat.chat import CHATS_FOLDER
 from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.mcp.spec_support import SpecChat, SpecServer
 from tools.prompt_queue.prompt_queue import Queue, QueueFileUnreadable
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = tuple(f"tools.prompt_queue.prompt_queue:{toolset}" for toolset in ("Queue", "Bot", "Item", "ItemStep"))
 
@@ -31,10 +31,10 @@ with description("a chat's prompt queue through the cdd server") as self:
     with before.all:
         # Chat folders go to a throwaway folder, never the person's own ~/.claude/cdd-chats.
         self.prior_chats = os.environ.get("CDD_CHATS_FOLDER")
-        os.environ["CDD_CHATS_FOLDER"] = tempfile.mkdtemp(prefix="queue-chats-")
+        os.environ["CDD_CHATS_FOLDER"] = SPEC_FOLDERS.made(prefix="queue-chats-")
         self.server = SpecServer(TOOLSETS)
         self.server.start()
-        self.project = Path(tempfile.mkdtemp(prefix="queue-project-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="queue-project-"))
         self.chat = SpecChat(self.server, self.project)
 
     with after.all:
@@ -192,7 +192,7 @@ with description("a chat's prompt queue through the cdd server") as self:
 # in memory (tools/prompt_queue/in_memory_json_file.py), so the real file's behaviour is checked here.
 with description("a chat's prompt queue kept in its real file") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="queue-real-file-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="queue-real-file-"))
         self.file = self.folder / "prompt-queue.json"
         self.queue = Queue("chat-1", self.file)
         self.queue.new_item("Write the scenarios", title="Write the scenarios")

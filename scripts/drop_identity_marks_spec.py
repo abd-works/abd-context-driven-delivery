@@ -7,12 +7,12 @@ joins the step it shows (card a4bbd6153448)."""
 import importlib.util
 import io
 import shutil
-import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SCRIPT = Path(__file__).resolve().parent / "drop_identity_marks.py"
 _MARKED = (
@@ -59,7 +59,7 @@ def _script():
 
 with description("dropping identity marks from a project's markdown") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="drop-marks-spec-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="drop-marks-spec-"))
         self.marked = self.project / "story_tests" / "choose-lines" / "display_plans_story.test.md"
         self.marked.parent.mkdir(parents=True)
         self.marked.write_bytes(_MARKED.encode("utf-8"))

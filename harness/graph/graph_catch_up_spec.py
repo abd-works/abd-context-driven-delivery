@@ -5,7 +5,6 @@ files behind, since a swapped-out server never saved it, and every restart and e
 
 import json
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -21,6 +20,7 @@ from harness.graph.graph_manifest import GraphManifest
 from harness.graph.rules_owed import RulesOwed
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Enough files kept as saved that the two changed are under a quarter of them, which a current reads whole instead.
 _KEPT = [f"shop/{name}.py" for name in ("cart", "till", "shelf", "stock", "price", "offer", "order", "refund")]
@@ -56,7 +56,7 @@ def _graph() -> Graph:
 
 def _saved_shop() -> Path:
     """A shop read whole and saved with its manifest, as a cdd server leaves a session's graph."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-catch-up-"))
+    folder = Path(SPEC_FOLDERS.made(prefix="catch-up-"))
     for path in [*_KEPT, _CHANGED]:
         _class_file(folder, path)
     graph = _graph()

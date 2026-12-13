@@ -4,7 +4,6 @@ in story_screen_heavy_spec.py."""
 
 import re
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -13,6 +12,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import AppPageMarkup, ComponentPropsUnreadable, PortedCanvasMarkup, StoryScreen, WrittenMarkup
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 APP_PAGE = """<!doctype html>
@@ -134,7 +134,7 @@ with description("a story's prototype screen") as self:
 
     with context("with a ported component whose file declares the props it takes"):
         with before.all:
-            self.folder = Path(tempfile.mkdtemp(prefix="cdd-story-screen-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="story-screen-"))
             component = self.folder / "Flow.dc.html"
             component.write_text("""<x-dc></x-dc><script type="text/x-dc" data-dc-script data-props='{"cart":{"editor":null},"scenario":{"editor":null},"states":{"editor":null},"page":{"editor":null}}'></script>""", encoding="utf-8")
             self.declared_html = screen(PortedCanvasMarkup(component="flow", inputs=("cart",), files=ScreenFiles(component=component))).html

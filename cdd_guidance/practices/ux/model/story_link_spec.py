@@ -19,6 +19,7 @@ from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.story_link import HalfStepPair, StepPair, StepPlaceOutOfRange, StepServedAlone, StoryLink, StoryLinkWithoutTarget
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOOKSHOP = _REPO / "cdd_guidance/practices/stories/model/fixtures/bookshop"
 
@@ -44,9 +45,8 @@ class BookshopCopy:
 
     def __init__(self) -> None:
         import shutil
-        import tempfile
 
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         shutil.copytree(_BOOKSHOP, self.folder, dirs_exist_ok=True)
         self.graph = Graph()
         self.graph.load_working_copy(str(self.folder), {"stories": "."})
@@ -252,9 +252,8 @@ with description("a link a format reads to a story, a scenario or a step"):
 with description("a screen showing stories read from the story map and a story test written in markdown"):
     with before.all:
         import shutil
-        import tempfile
 
-        self.working_copy = Path(tempfile.mkdtemp())
+        self.working_copy = Path(SPEC_FOLDERS.made())
         shutil.copytree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
         self.graph = Graph()
         self.graph.load_working_copy(str(self.working_copy), {"stories": "."})

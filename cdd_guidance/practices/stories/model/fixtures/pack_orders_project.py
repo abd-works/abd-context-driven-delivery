@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import functools
 import re
-import tempfile
 from pathlib import Path
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
@@ -15,6 +14,7 @@ from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TESTS_ROOT = "story_tests"
 # The link every step of Pack Orders writes before the example of an Order it names, so the step observes that example.
@@ -407,7 +407,7 @@ class StoryTestProject:
     def __init__(self, format_name: str, files: dict[str, str], story_map: str = PACK_ORDERS_STORY_MAP) -> None:
         self.format_name = format_name
         self.files = {**({".context/story-map.md": story_map} if story_map else {}), **files}
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         for file, text in self.files.items():
             path = self.root / file
@@ -498,7 +498,7 @@ class StoryTestProject:
 def _read(practice: Stories, format_name: str, files: dict[str, str]):
     """The story model the files give when read in the format called format_name."""
     if format_name == "markdown":
-        folder = tempfile.TemporaryDirectory()
+        folder = SPEC_FOLDERS.temporary()
         for file, text in files.items():
             path = Path(folder.name) / file
             path.parent.mkdir(parents=True, exist_ok=True)

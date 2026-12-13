@@ -1,13 +1,13 @@
 """The CDD architecture's own nodes, edges, and rules, proven through the graph a validate run loads: each practice of a
 working copy and the files that make it up, and the code that reads a model without asking the knowledge graph."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PRACTICE_CLASS = "from harness.guidance.guidance import PracticeGuidance\n\n\nclass Widget(PracticeGuidance):\n    pass\n"
 _WHOLE_DOCUMENT = "## Overview\n\nWidgets.\n\n## Guidance\n\nMake them.\n\n## Shared rules\n\n- **`one`** — One.\n\n## Fidelities\n\n### sketch\n"
@@ -31,7 +31,7 @@ def _write(root, files):
 
 def _graph(files):
     """A graph loaded the way validate loads one, over a working copy holding files."""
-    root = Path(tempfile.mkdtemp(prefix="architecture-rules-"))
+    root = Path(SPEC_FOLDERS.made(prefix="architecture-rules-"))
     _write(root, files)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}

@@ -1,7 +1,6 @@
 """Repo.make_repository - a plain folder a session works in made a git repository on main, with real git."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -14,6 +13,7 @@ from mamba import after, before, context, description, it
 from harness.git.git import Git
 from space.repo.new_repository import FolderInsideARepositoryError, NewRepository
 from space.repo.repo import Repo
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _plain_folder(folder: Path) -> Path:
@@ -39,7 +39,7 @@ def _with_own_files(folder: Path) -> Path:
 
 with description("a plain folder a session works in") as self:
     with before.each:
-        self.folder = _plain_folder(Path(tempfile.mkdtemp(prefix="cdd-plain-")).resolve())
+        self.folder = _plain_folder(Path(SPEC_FOLDERS.made(prefix="plain-")).resolve())
         self.repo = Repo(self.folder)
 
     with after.each:
@@ -82,7 +82,7 @@ with description("a plain folder a session works in") as self:
 
 with description("a folder made a git repository") as self:
     with before.each:
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-new-repo-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="new-repo-")).resolve()
 
     with after.each:
         shutil.rmtree(self.top, ignore_errors=True)

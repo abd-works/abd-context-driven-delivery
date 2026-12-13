@@ -4,7 +4,6 @@ given and leaves after its last then, so what a scenario opens is closed when it
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -15,6 +14,7 @@ from mamba.runnable import ExecutionContext
 
 sys.path.insert(0, str(Path(__file__).parent / "templates" / "py"))
 import story_test  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _FIXTURES = '''import contextlib
 from pathlib import Path
@@ -72,7 +72,7 @@ def _ran(folder: Path, given: str, failure: str = "pass") -> list[str]:
 
 with description("a story test's scenario"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-story-fixtures-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="story-fixtures-"))
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)

@@ -3,7 +3,6 @@ order the server writes carries the manifest the server made, hashed before the 
 are written together by the worker and the server never serialises the graph."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -18,6 +17,7 @@ from harness.graph.graph_sources import GraphSources
 from harness.graph.saved_graph import SavedGraph, SavedGraphFile
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _graph_on(folder: Path) -> Graph:
@@ -35,7 +35,7 @@ def _order_read_back(graph: Graph) -> BuildOrder:
 with description("a build order"):
 
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "src").mkdir()
         (self.folder / "src" / "cart.py").write_bytes(b"class Cart:\n    pass\n")
         sources = GraphSources(_graph_on(self.folder))
@@ -90,7 +90,7 @@ def _root_of(graph: Graph):
 with description("a build order to read the working copy"):
 
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "src").mkdir()
         (self.folder / "src" / "cart.py").write_bytes(b"class Cart:\n    def total(self):\n        return 0\n")
         graph = _graph_on(self.folder)

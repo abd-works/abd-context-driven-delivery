@@ -4,7 +4,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import be_false, contain, equal, expect, raise_error
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.process.lock_file import LockFile, LockFileHeld
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 # Another process that claims the lock file it is given, says so, and holds it until it is killed.
@@ -31,7 +31,7 @@ FREED_SECONDS = 10
 
 with description("a lock file two processes claim") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="lock-file-heavy-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="lock-file-heavy-"))
         self.path = self.folder / "test-runs.claim"
         self.holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(self.path)], stdin=subprocess.DEVNULL,
                                        stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": str(REPOSITORY)})

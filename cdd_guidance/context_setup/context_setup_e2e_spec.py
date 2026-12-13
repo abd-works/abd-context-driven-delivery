@@ -26,6 +26,7 @@ from cdd_guidance.context_setup.live_app_capture import CaptureResult, PageCaptu
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.tool_call import ToolCall
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -86,7 +87,7 @@ class SpecFixture:
         self.session_root = Path()
 
     def temporary_folder(self) -> Path:
-        folder = tempfile.TemporaryDirectory()
+        folder = SPEC_FOLDERS.temporary()
         self._folders.append(folder)
         return Path(folder.name)
 

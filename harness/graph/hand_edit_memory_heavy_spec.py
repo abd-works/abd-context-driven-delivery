@@ -23,7 +23,6 @@ import os
 import shutil
 import subprocess
 import tarfile
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -36,6 +35,7 @@ from harness.graph.graph import Graph
 from harness.graph.rules_owed import RulesOwed
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # What the copy leaves out: the sessions, about 520 MB, and the design canvas's versions, about 400 MB, which no edit
@@ -157,7 +157,7 @@ class _HandEditsOfTheRepository:
     edited by hand and put back, each read again as it is edited, then the rules of every node owed and paid."""
 
     def __init__(self) -> None:
-        self._folder = Path(tempfile.mkdtemp(prefix="cdd-hand-edit-memory-"))
+        self._folder = Path(SPEC_FOLDERS.made(prefix="hand-edit-memory-"))
         self.copy = self._folder / "repository"
         self.memory = _ProcessMemory()
         self.graph = Graph()

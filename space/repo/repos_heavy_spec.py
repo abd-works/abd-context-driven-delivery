@@ -2,7 +2,6 @@
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,6 +16,7 @@ from harness.mcp.cdd_home import CddHome
 from harness.git.git import Git
 from space.repo.new_repository import FolderIsAWorktreeError
 from space.repo.repos import CddConfig, InstallFailedError, NotAReposFolderError, PublishFailedError, Repos, RepoNameRequiredError, UnknownVisibilityError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _repository(folder: Path) -> Path:
@@ -31,7 +31,7 @@ def _repository(folder: Path) -> Path:
 
 with description("Repos") as self:
     with before.each:
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-repos-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="repos-")).resolve()
         self.home = CddHome(self.top / ".cdd")
         self.here = _repository(self.top / "abd-cdd")
         self.repos = Repos(self.here, CddConfig.in_home(self.home))

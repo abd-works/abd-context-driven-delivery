@@ -8,7 +8,6 @@ Card ff7965954e8a (8b: no link by matching names or words)."""
 
 import functools
 import shutil
-import tempfile
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +23,7 @@ from cdd_guidance.practices.ux.model.nodes import Region, Screen, StoryDemoContr
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made, path_of
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 SHOWN_MILLISECONDS = 5000
 _PRACTICES = Path(__file__).resolve().parents[2]
@@ -112,7 +112,7 @@ class MockupInBrowser:
     def __init__(self) -> None:
         graph = Graph()
         self.story_map = _story_map(graph)
-        self._folder = Path(tempfile.mkdtemp(prefix="cdd-story-demo-e2e-"))
+        self._folder = Path(SPEC_FOLDERS.made(prefix="story-demo-e2e-"))
         (self._folder / "shop.html").write_text(_mockup(self.story_map, graph), encoding="utf-8")
         (self._folder / _STORY_MODULE).parent.mkdir(parents=True)
         (self._folder / _STORY_MODULE).write_text(_module(self.story_map), encoding="utf-8")

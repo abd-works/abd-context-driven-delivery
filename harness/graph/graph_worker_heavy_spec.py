@@ -3,7 +3,6 @@ interpreter keeps answering every other chat, and the graph then holds what a bu
 call says where its build runs; a call made in process builds in its own process."""
 
 import shutil
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -24,6 +23,7 @@ from harness.mcp import tool_calls
 from harness.mcp.tool_calls import _StillRunning, _ToolCalls
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
 _WALLET = "export class Wallet {\n  pay(a, b, c, d, e) { return a; }\n}\n"
@@ -139,7 +139,7 @@ def _each_file(state: dict) -> dict[str, dict]:
 
 with description("a graph built for a chat's call"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         self.here = _CountingReads()
@@ -227,7 +227,7 @@ with description("a graph built for a chat's call"):
 
     with context("that holds DDD beside the Clean Engineering practice it extends"):
         with before.all:
-            self.domain = Path(tempfile.mkdtemp())
+            self.domain = Path(SPEC_FOLDERS.made())
             (self.domain / "cart").mkdir()
             # The folder is a bounded context, so DDD reads the classes' names as the building blocks they name.
             (self.domain / ".context").mkdir()
@@ -276,7 +276,7 @@ with description("a graph built for a chat's call"):
     # Engineering's class fields), so a validate's result hung on which practices other chats had loaded first.
     with context("that holds every practice of a working copy, opened again from its saved graph"):
         with before.all:
-            self.every = Path(tempfile.mkdtemp()) / "input"
+            self.every = Path(SPEC_FOLDERS.made()) / "input"
             shutil.copytree(_SAMPLE, self.every)
             practices = {key: "." for key in _EVERY_PRACTICE}
             fresh = Graph()
@@ -320,7 +320,7 @@ with description("a graph built for a chat's call"):
         # stopped every chat's answers for seconds at a time while validators ran (B10).
         with context("that a validate checks in a worker, after another validate refreshed it"):
             with before.all:
-                checked = Path(tempfile.mkdtemp())
+                checked = Path(SPEC_FOLDERS.made())
                 file = _READ_BY_EACH_PRACTICE[0]
                 here = Graph()
                 here.reads.open_saved(self.every)
@@ -409,7 +409,7 @@ with description("a graph built for a chat's call"):
 
     with context("that holds no practice, as the graph of a session with every practice turned off does"):
         with before.all:
-            self.folder = Path(tempfile.mkdtemp(prefix="cdd-graph-no-practice-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="graph-no-practice-"))
             (self.folder / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
             self.none_held = Graph([])
 
@@ -420,7 +420,7 @@ with description("a graph built for a chat's call"):
 
 with description("a session's graph that a worker process saves"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         self.session = self.root / ".sessions" / "checkout-flow"
@@ -449,7 +449,7 @@ _RENDER_BUDGET_SECONDS = 0.5
 # thread only waiting on the worker process's build, and its chat was told it held the interpreter.
 with description("a render's call that waits past the budget on the worker process refreshing the file it wrote"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         graph = Graph()
@@ -520,7 +520,7 @@ def _stories_of(graph: Graph, sub_epic: str) -> list[str]:
 
 with description("a story map's graph built for a chat's call"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / ".context").mkdir()
         self.map = self.root / ".context" / "story-map.md"
         self.map.write_text(_STORY_MAP, encoding="utf-8")

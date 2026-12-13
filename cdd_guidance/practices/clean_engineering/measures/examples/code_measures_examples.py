@@ -8,7 +8,6 @@ milliseconds; `measures/code_measures_heavy_spec.py` runs the same behaviour wit
 """
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from cdd_guidance.practices.clean_engineering.measures.code_measures import (
@@ -25,6 +24,7 @@ from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import MEASURES_CHOSEN, example_asset_paths, practice_from_files
 from harness.installation.data_class import data_of
 from harness.graph.rule_fixture import RuleFixture, RulePair
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: the shop project's cart file, and the file a validate names.
 CART_FILE = "shop/cart.py"
@@ -147,7 +147,7 @@ def code_files(project: RuleFixture) -> list[Path]:
 
 def checked_graph_file() -> Path:
     """Seed: where the refresh a validate asks for saves the graph it checked."""
-    return Path(tempfile.mkdtemp(prefix="cdd-checked-")) / "checked.json"
+    return Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
 
 
 def node_of(project: RuleFixture, kind: str, name: str):

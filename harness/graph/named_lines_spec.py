@@ -1,11 +1,11 @@
 from pathlib import Path
-import tempfile
 
 from expects import equal, expect
 from mamba import describe, it, before
 
 from harness.graph.file_texts import FileTexts
 from harness.graph.named_lines import NamedLines
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_TEST = '# Story: Add Book\nwith story("Add Book"):\n    with scenario("Add Book again"):\n# Story: Add Booking\n'
 SHAPES = ('story("{name}")', "# Story: {name}")
@@ -13,7 +13,7 @@ SHAPES = ('story("{name}")', "# Story: {name}")
 
 with describe(NamedLines):
     with before.each:
-        self.file = Path(tempfile.mkdtemp()) / "add_book_story.test.py"
+        self.file = Path(SPEC_FOLDERS.made()) / "add_book_story.test.py"
         self.file.write_text(STORY_TEST, encoding="utf-8")
         self.lines = NamedLines(FileTexts())
 

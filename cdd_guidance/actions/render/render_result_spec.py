@@ -1,5 +1,4 @@
 """What the Render action answers for one guidance, written as the fields an agent reads."""
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -20,6 +19,7 @@ from cdd_guidance.actions.render.render_result import DECIDE_EACH
 from harness.guidance.practice_formats import UNLINKED, Rendered
 from harness.installation.data_class import data_of
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILE = Path("docs/story-map.drawio")
 
@@ -49,7 +49,7 @@ with description("a render's result") as self:
         expect(data_of(result)["migrate"]).to(equal([{"file": str(_FILE), "dropped": "cart 'Cart', drawn again as cart-2"}]))
 
     with it("should name each cell the render left out of the drawing it saved onto"):
-        drawing = Path(tempfile.mkdtemp()) / "model.drawio"
+        drawing = Path(SPEC_FOLDERS.made()) / "model.drawio"
         cell = '<mxCell id="{0}" value="Cart" vertex="1" parent="1"><mxGeometry x="20" y="40" width="120" height="60" as="geometry" /></mxCell>'
         page = '<mxfile><diagram name="Model" id="model"><mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" />{0}</root></mxGraphModel></diagram></mxfile>'
         drawing.write_text(page.format(cell.format("cart")), encoding="utf-8")
@@ -113,7 +113,7 @@ with description("a render's result") as self:
 with description("a render that joined one of the nodes it wrote to no node of the file it was saved over") as self:
     with context("saved onto that file"):
         with it("should name the node in migrate as unjoined, with the file"):
-            file = Path(tempfile.mkdtemp(prefix="render-unjoined-")) / "story-map.md"
+            file = Path(SPEC_FOLDERS.made(prefix="render-unjoined-")) / "story-map.md"
             file.write_text("# (E) Sell Books\n", encoding="utf-8")
             saved = RenderedFile(file, Format("markdown")).save(Rendered("markdown", "# (E) Sell Books\n", unjoined=("Pay For Order",)))
             expect(data_of(saved)["migrate"]).to(equal([data_of(UnjoinedNode(file, "Pay For Order"))]))

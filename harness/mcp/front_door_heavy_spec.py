@@ -8,7 +8,6 @@ import json
 import os
 import shutil
 import socket
-import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,6 +22,7 @@ from harness.mcp.lane_front_door import LaneFrontDoor
 from harness.mcp.mcp_address import McpAddress
 from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
 _NEWS_WAIT = "harness.mcp._examples.news_wait.news_wait:NewsWait"
@@ -43,7 +43,7 @@ def _started(spec) -> None:
     spec.server = SpecServer((_CALL_OUTCOMES, _NEWS_WAIT))
     spec.server.start()
     spec.server.daemon.servers.restart_wait_seconds = _RESTART_WAIT_SECONDS
-    spec.chat = SpecChat(spec.server, Path(tempfile.mkdtemp(prefix="cdd-front-door-project-")))
+    spec.chat = SpecChat(spec.server, Path(SPEC_FOLDERS.made(prefix="front-door-project-")))
     spec.chat.answer("call-outcomes.balance")
 
 
@@ -153,7 +153,7 @@ with description("a chat restarting its lane's cdd server while another chat wai
     with before.all:
         _started(self)
         self.old_server = _server_behind(self)
-        waiting_chat = SpecChat(self.server, Path(tempfile.mkdtemp(prefix="cdd-front-door-waiting-")))
+        waiting_chat = SpecChat(self.server, Path(SPEC_FOLDERS.made(prefix="front-door-waiting-")))
         _on_a_thread(lambda: waiting_chat.call("news-wait.news_after", version=1))
         time.sleep(1)
         restarting = time.monotonic()
@@ -190,7 +190,7 @@ def _closed_port() -> int:
 
 with description("a cdd server whose port answers nothing and whose heartbeat is stale") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-heartbeat-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="heartbeat-"))
         heartbeat = self.folder / "server.json"
         heartbeat.write_text(json.dumps({"pid": os.getpid(), "port": 1, "at": time.time() - HEARTBEAT_STALE_SECONDS - 1}), encoding="utf-8")
         self.server = BackServer(_closed_port(), os.getpid(), heartbeat)
@@ -251,7 +251,7 @@ def _door_before(back: _CountingServer, folder: Path) -> tuple[FrontDoorServer, 
 
 def _asked_in_a_row(spec, back: _CountingServer) -> None:
     """A chat's requests, one after another, through a front door before back; each answer it got is kept."""
-    spec.folder = Path(tempfile.mkdtemp(prefix="cdd-front-door-"))
+    spec.folder = Path(SPEC_FOLDERS.made(prefix="front-door-"))
     spec.back = back
     threading.Thread(target=back.serve_forever, daemon=True).start()
     spec.door, port = _door_before(back, spec.folder)

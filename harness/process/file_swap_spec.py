@@ -5,7 +5,6 @@ open a file to write it while a process maps it into memory, as ``git diff`` map
 import mmap
 import shutil
 import stat
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -14,6 +13,7 @@ from expects import be_a, be_below, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.process.file_swap import FileSwap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # How long a reader keeps the file mapped before it lets go, as a git diff does for one file.
 _MAPPED_SECONDS = 0.03
@@ -37,7 +37,7 @@ class _MappedFile:
 
 with description("a file written whole by staging its text beside it") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-file-swap-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="file-swap-"))
         self.file = self.folder / "edited-graph.json"
         self.file.write_text("before", encoding="utf-8")
 

@@ -21,9 +21,13 @@ import time
 from pathlib import Path
 from typing import IO
 
-# The names of the folders a reaper removes: those spec_support makes (throwaway_project.py). A path of any other name
-# is never removed, so a reaper handed a wrong path cannot touch anything else in the temporary folder.
-REAPED_PREFIXES = ("cdd-p-", "cdd-spec-home-", "cdd-example-home-")
+# The start of the name of every folder a spec makes for itself through SPEC_FOLDERS (spec_folders.py), before the
+# prefix the spec gives it.
+SPEC_FOLDER_PREFIX = "cdd-s-"
+
+# The names of the folders a reaper removes: those spec_support makes (throwaway_project.py, spec_folders.py). A path of
+# any other name is never removed, so a reaper handed a wrong path cannot touch anything else in the temporary folder.
+REAPED_PREFIXES = ("cdd-p-", "cdd-spec-home-", "cdd-example-home-", SPEC_FOLDER_PREFIX)
 
 # How long a reaper keeps trying to remove a folder after its process ended: the ended process's own children, such as
 # a kept graph worker reading a pipe of that process, let go of the folder's files only once they end too.

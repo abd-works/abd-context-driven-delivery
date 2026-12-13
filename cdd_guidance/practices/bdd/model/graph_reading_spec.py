@@ -3,7 +3,6 @@ properties it drives, each describe to the class it describes."""
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -16,6 +15,7 @@ if str(_REPO) not in sys.path:
 from harness.graph.graph import Graph  # noqa: E402
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _BOOK = """\
 class Book:
@@ -255,7 +255,7 @@ def _linked(graph: Graph, kind: str, spec: str, block: str) -> list[str]:
 
 with description("a spec read into the graph beside the code it drives"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         for path, text in _FILES.items():
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / path).write_text(text, encoding="utf-8")
@@ -335,7 +335,7 @@ with description("a shelf"):
 
 with description("a describe that writes observations and states in turn, read into the graph"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "shelf_spec.py").write_text(_STATES_AND_OBSERVATIONS_IN_TURN, encoding="utf-8")
         self.graph = Graph()
         self.graph.load_files(str(self.folder), ["bdd"], ["shelf_spec.py"])
@@ -350,7 +350,7 @@ with description("a describe that writes observations and states in turn, read i
 
 with description("a spec saved with a byte that is not UTF-8, read into the graph"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "cafe_spec.py").write_bytes(
             b"# caf\xe9 menu\nfrom mamba import description, it\n\nwith description('a menu'):\n    with it('should list a dish'):\n        pass\n"
         )
@@ -385,7 +385,7 @@ def _lines_of(nodes, holder) -> list:
 
 with description("a describe of a spec on the knowledge graph, edited through its own lines"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "shelf_spec.py").write_text(_SHELF, encoding="utf-8")
         self.graph = Graph()
         self.graph.load_files(str(self.folder), ["bdd"], ["shelf_spec.py"])
@@ -443,7 +443,7 @@ with description("a describe of a spec on the knowledge graph, edited through it
 
 with description("a spec file as it reads once an edit put a block's lines in it"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "shelf_spec.py").write_text(_SHELF, encoding="utf-8")
         self.graph = Graph()
         self.graph.load_files(str(self.folder), ["bdd"], ["shelf_spec.py"])

@@ -2,7 +2,6 @@
 
 import shutil
 import sys
-import tempfile
 import threading
 from pathlib import Path
 
@@ -19,10 +18,11 @@ from space.repo.mock_repo import MockGit
 from space.session import Sessions
 from space.session.open_sessions import UnknownSessionError
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _project() -> Path:
-    root = Path(tempfile.mkdtemp(prefix="cdd-current-session-"))
+    root = Path(SPEC_FOLDERS.made(prefix="current-session-"))
     (root / ".git").mkdir()
     return root.resolve()
 
@@ -112,7 +112,7 @@ with description("the session a tool call opens"):
             # The project and its worktree held in memory: which branch each checkout has out is all this asks git.
             held = MockGit(self.first)
             held.make_clone()
-            self.worktree = Path(tempfile.mkdtemp()).resolve() / "pet-visits"
+            self.worktree = Path(SPEC_FOLDERS.made()).resolve() / "pet-visits"
             held.add_worktree("pet-visits", self.worktree)
             (self.worktree / "docs").mkdir()
 

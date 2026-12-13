@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -27,6 +26,7 @@ from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.graph.graph import Graph
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # The path of the epics the spec's stories are under.
@@ -177,7 +177,7 @@ with description("a Claude Design story map") as self:
             expect((story_map.count('src="shots/plan-catalog.png"'), "No screenshot" in story_map)).to(equal((0, True)))
 
         with it("draws the thumbnail from the screen's image once the canvas's project holds it"):
-            workspace = Path(tempfile.mkdtemp(prefix="cdd-story-shot-"))
+            workspace = Path(SPEC_FOLDERS.made(prefix="story-shot-"))
             try:
                 (workspace / "project" / "shots").mkdir(parents=True)
                 (workspace / "project" / "shots" / "plan-catalog.png").write_bytes(bytes(20000))
@@ -348,7 +348,7 @@ with description("a Claude Design story map") as self:
 
     with context("rendered from a story map and its scenarios file"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-"))
+            self.root = Path(SPEC_FOLDERS.made(prefix="story-canvas-"))
             for file, text in _STORY_FILES.items():
                 (self.root / file).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / file).write_text(text, encoding="utf-8")
@@ -613,7 +613,7 @@ with description("a Claude Design story map") as self:
 
     with context("rendered into a project whose prototype screen loads its design system's scripts"):
         with before.each:
-            workspace = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-"))
+            workspace = Path(SPEC_FOLDERS.made(prefix="story-canvas-"))
             screens = workspace / "project" / "screens"
             screens.mkdir(parents=True)
             (screens / "plan-catalog.dc.html").write_text(
@@ -635,7 +635,7 @@ with description("a Claude Design story map") as self:
 
     with context("rendered into a project whose story screen is a phone screen"):
         with before.all:
-            self.workspace = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-size-"))
+            self.workspace = Path(SPEC_FOLDERS.made(prefix="story-canvas-size-"))
             screens = self.workspace / "project" / "screens"
             screens.mkdir(parents=True)
             phone = StoryScreen(title="Plan catalog", story="Choose Plan", markup=WrittenMarkup(head="", body="<main></main>"),

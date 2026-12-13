@@ -2,13 +2,13 @@
 no hand edit for the graph to keep, and a write refuses it as a file that cannot be read (card 84a709f18acd)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.drawn_file import DrawnFile
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DRAWING = '<mxfile><diagram><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>'
 _BOARD = '{"elements": {"story.user.1": {}}}'
@@ -23,7 +23,7 @@ def _cannot_be_read(folder: Path, name: str, text: str) -> bool:
 with description("a file a format draws a practice's nodes in"):
 
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-drawn-file-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="drawn-file-"))
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)

@@ -4,13 +4,13 @@ graph."""
 
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.imported_modules import ImportedModules
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _write(path: Path, text: str) -> Path:
@@ -26,7 +26,7 @@ def _named(code: Path, files: set[Path]) -> list[str]:
 with description("the modules a graph build imports"):
     with context("of a project whose graph code imports its shared code"):
         with before.all:
-            self.code = Path(tempfile.mkdtemp(prefix="cdd-imported-modules-"))
+            self.code = Path(SPEC_FOLDERS.made(prefix="imported-modules-"))
             _write(self.code / "pkg" / "__init__.py", "")
             _write(self.code / "pkg" / "graph" / "__init__.py", "")
             self.graph = _write(
@@ -94,7 +94,7 @@ with description("the modules a graph build imports"):
 
     with context("of a module that does not parse"):
         with before.all:
-            self.code = Path(tempfile.mkdtemp(prefix="cdd-imported-modules-"))
+            self.code = Path(SPEC_FOLDERS.made(prefix="imported-modules-"))
             self.broken = _write(self.code / "pkg" / "broken.py", "def broken(:\n")
 
         with after.all:

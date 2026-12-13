@@ -4,7 +4,6 @@ Hierarchy 1:1 with harness/guidance/.context/practice-guidance-sketch.md
 theme: behaviors.
 """
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +28,7 @@ from harness.agent_tools.agent_tools import ToolsetReference
 Car = ToolsetReference.parsed("cdd_guidance.practices._examples.car.car:Car").toolset_class
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.stories import Stories
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CLASS_MARKDOWN = """\
 # Shop
@@ -214,7 +214,7 @@ with description("a practice"):
         # content.
         with context("with a tool whose context lives in the code layer"):
             with before.all:
-                self.root = Path(tempfile.mkdtemp(prefix="story-code-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-code-"))
                 leaf = (
                     self.root
                     / "story_tests"

@@ -2,7 +2,6 @@
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +14,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools import chat_pointer
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHAT_ID = "4f1c2b3a-1111-2222-3333-444455556666"
 
@@ -27,7 +27,7 @@ def record_folders(transcript: Path, *folders: Path) -> None:
 # (E) Record Session Log
 with description("a chat pointer"):
     with before.each:
-        self.config = Path(tempfile.mkdtemp())
+        self.config = Path(SPEC_FOLDERS.made())
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
         self.missed_seconds = getattr(chat_pointer, "MISSED_TRANSCRIPT_SECONDS", 30.0)

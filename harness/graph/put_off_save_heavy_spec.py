@@ -7,7 +7,6 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -17,6 +16,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.graph import Graph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _CLASSES = 4
@@ -56,7 +56,7 @@ graph.refresh([str(folder / "src" / "item_3.py")])
 
 
 def _working_copy() -> Path:
-    folder = Path(tempfile.mkdtemp(prefix="put-off-save-"))
+    folder = Path(SPEC_FOLDERS.made(prefix="put-off-save-"))
     (folder / "src").mkdir()
     for number in range(_CLASSES):
         _write(folder, f"src/item_{number}.py", f"class Item{number}:\n    pass\n")

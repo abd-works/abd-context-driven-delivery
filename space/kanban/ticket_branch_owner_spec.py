@@ -2,7 +2,6 @@
 says why, and opening or closing it is refused before anything changes, so it never commits, pushes, merges or deletes
 another ticket's work."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -11,6 +10,7 @@ from mamba import after, before, context, description, it
 from space.kanban.session_board_examples import SessionSeed
 from space.kanban.session_board_tiers import DomainTier
 from space.kanban.ticket_checkout import TicketBranchNotOwnedError, TicketWorktreeAstrayError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TIER = DomainTier()
 
@@ -50,7 +50,7 @@ with description("a ticket's branch and worktree, as its card shows them") as se
         project.seed_git_checkout()
         project.seed_session(SessionSeed("alpha", "Alpha"))
         project.seed_session(SessionSeed("gamma", "Gamma"))
-        self.others = Path(tempfile.mkdtemp()).resolve()
+        self.others = Path(SPEC_FOLDERS.made()).resolve()
 
     with after.each:
         _TIER.close(self.world)

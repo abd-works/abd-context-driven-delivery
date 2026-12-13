@@ -3,7 +3,6 @@ them: the class model its file holds, the graph Clean Engineering reads from it,
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from cdd_guidance.actions.render.rendered_code import RenderedCode
@@ -11,6 +10,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from harness.guidance.practice_formats import RenderRequest
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PYTHON = '''\
 class CartLine:
@@ -83,7 +83,7 @@ class OrderingProject:
         self._relative, self._text = ORDERING_FILES[language]
         self._fixture = practice_from_files({self._relative: self._text})
         self._fidelity = CleanEngineering(fidelity="model").fidelities.current
-        self._saved = tempfile.TemporaryDirectory()
+        self._saved = SPEC_FOLDERS.temporary()
 
     @property
     def _model(self):

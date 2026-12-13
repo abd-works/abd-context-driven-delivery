@@ -15,6 +15,7 @@ from harness.installation.json_file import JsonFile
 import tools.prompt_queue.prompt_queue as prompt_queue_module
 from tools.prompt_queue.in_memory_json_file import InMemoryJsonFile
 from harness.chat.chat import ChatNotConnectedError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 def stored_json(path):
     return InMemoryJsonFile.json_of(path)
 
@@ -51,10 +52,9 @@ with describe(Queue):
 
     with before.each:
         InMemoryJsonFile.forget_all()
-        import tempfile
         from pathlib import Path
 
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.new_item("Write the scenarios", title="Write the scenarios")
         self.queue.new_item("Run the unit tier", title="Run the unit tier")
@@ -2157,9 +2157,8 @@ with describe("the robots' official CDD tool list"):
 with describe("a robot's runs"):
 
     with before.each:
-        import tempfile
 
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.ids = self.queue.new_bot("Sparky", "Scenarios", [{"text": "Write the scenarios", "title": "Write the scenarios"}, {"text": "Validate them", "title": "Validate them"}])["ids"]
 

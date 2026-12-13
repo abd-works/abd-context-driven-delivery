@@ -3,7 +3,6 @@ session that has been validated for weeks holds hundreds of reports, so the fold
 to it, and a fidelity's latest report is found by reading from the newest back, never by opening every report."""
 
 import os
-import tempfile
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +14,7 @@ from mamba import before, context, description, it
 from space.kanban.report import ReportFile
 from space.session.validation import validation_report
 from space.session.validation.validation_report import ValidationReports
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Older than the moment a folder's time is trusted from, so a listing kept for it is used again.
 SETTLED_SECONDS = 60
@@ -99,7 +99,7 @@ with description("a session's validation reports folder holding many reports") a
     with before.each:
         counts.clear()
         opened.clear()
-        self.folder = Path(tempfile.mkdtemp()) / "validation-reports"
+        self.folder = Path(SPEC_FOLDERS.made()) / "validation-reports"
         self.folder.mkdir()
         for slug in SLUGS:
             for number in range(1, REPORTS_PER_FIDELITY + 1):
@@ -227,7 +227,7 @@ class _NamedWhileAnotherReadingAsks(Path):
 
 with description("the report readings kept for the board, while another reading asks about a report as the removed ones are forgotten") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.readings = validation_report.ReportReadings()
         self.removed = _NamedWhileAnotherReadingAsks(_report(self.folder, "stories-scenarios", 1))
         self.readings.answer(self.removed, "is_finished", lambda: True)

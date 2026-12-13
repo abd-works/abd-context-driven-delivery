@@ -5,7 +5,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -27,6 +26,7 @@ from harness.hooks.fixtures.older_layout_daemon import OlderLayoutDaemon
 from harness.hooks.hook_daemon import HookDaemon
 from harness.hooks.hook_server import HandlerCatalog, HookResult, HookServer
 from harness.installation.repository_toolsets import RepositoryToolsets
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a hook daemon"):
@@ -34,7 +34,7 @@ with description("a hook daemon"):
     with it("should hold one daemon when several start for the same checkout"):
         from harness.hooks.hook_daemon import HookDaemon
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with SPEC_FOLDERS.temporary() as tmp:
             repo = Path(tmp)
             marker = HookDaemon(repo).address_file.path
             inner = HookServer(repo, HandlerCatalog([], repo))
@@ -64,7 +64,7 @@ with description("a hook daemon"):
                 self.release.wait(10)
                 return HookResult()
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with SPEC_FOLDERS.temporary() as tmp:
             root = Path(tmp)
             daemon = HookDaemon(root)
             blocking = _BlockingServer()
@@ -112,7 +112,7 @@ with description("a checkout whose hook port the daemon of the older layout hold
         from harness.hooks.fixtures.older_layout_daemon import OlderLayoutDaemon
         from harness.hooks.hook_daemon import HookDaemon
 
-        self.repo = Path(tempfile.mkdtemp(prefix="older-hook-daemon-"))
+        self.repo = Path(SPEC_FOLDERS.made(prefix="older-hook-daemon-"))
         self.daemon = HookDaemon(self.repo)
         self.older = OlderLayoutDaemon(self.repo, self.daemon.port).start()
         # The started daemon imports harness from this checkout, whatever folder it runs in.
@@ -147,7 +147,7 @@ def _free_port() -> int:
 with description("a checkout's hook daemon") as self:
 
     with before.each:
-        self.repo = Path(tempfile.mkdtemp(prefix="hook-daemon-"))
+        self.repo = Path(SPEC_FOLDERS.made(prefix="hook-daemon-"))
         self.port = _free_port()
         self.daemon = HookDaemon(self.repo, port=self.port)
         self.listener = None

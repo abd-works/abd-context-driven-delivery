@@ -18,7 +18,6 @@ import functools
 import json
 import os
 import shutil
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +37,7 @@ from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from harness.chat.chat import Chat  # noqa: E402
 from space.session import Session, Sessions  # noqa: E402
 from cdd_guidance.actions.validate.validate import Validate  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 TOOLSETS = (
     "space.kanban.board:Board",
@@ -93,7 +93,7 @@ class ThrowawayChats:
     _NAMED = {"CDD_CHATS_FOLDER": ".", "CLAUDE_CONFIG_DIR": "claude"}
 
     def __init__(self) -> None:
-        self._folder = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
+        self._folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
         self._before = {name: os.environ.get(name) for name in self._NAMED}
         for name, below in self._NAMED.items():
             os.environ[name] = str((self._folder / below).resolve())

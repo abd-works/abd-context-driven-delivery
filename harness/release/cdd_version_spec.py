@@ -2,7 +2,6 @@
 
 Git is stubbed at the one boundary *CddVersion* runs it through, so this spec reaches no network."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
@@ -12,6 +11,7 @@ from harness.mcp.mcp_annotations import LongCall
 from harness.release.cdd_version import CddVersion, VersionAlreadySet, VersionNotAfterRelease, VersionNotValid
 from harness.release.project_version import VersionStanding
 from harness.git.git import RepoConnectError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def pyproject(version: str) -> str:
@@ -37,7 +37,7 @@ class OriginStub:
 
 with description("the CDD version a chat runs") as self:
     with before.each:
-        self.checkout = Path(tempfile.mkdtemp(prefix="cdd-version-"))
+        self.checkout = Path(SPEC_FOLDERS.made(prefix="version-"))
         (self.checkout / "pyproject.toml").write_text(pyproject("0.1.0"), encoding="utf-8")
 
     with after.each:
@@ -144,7 +144,7 @@ with description("the CDD version a chat runs") as self:
 
 with description("the next CDD version") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-next-version-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="next-version-"))
         (self.project / "pyproject.toml").write_text(pyproject("0.1.0") + '\n[tool.setuptools]\npackages = []\n', encoding="utf-8")
         self.project_git = OriginStub("0.1.0", folder=self.project)
         self.subject = CddVersion(OriginStub("0.1.0", folder=self.project), self.project_git)

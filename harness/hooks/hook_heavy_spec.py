@@ -2,7 +2,6 @@
 first one's daemon takes the start-up poll to answer."""
 import os
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -13,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from expects import equal, expect
 from mamba import description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("hook process helpers"):
@@ -34,7 +34,7 @@ with description("hook process helpers"):
                 calls.append(time.time())
                 return RunningProcess(os.getpid())
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with SPEC_FOLDERS.temporary() as tmp:
             repo = Path(tmp)
             errors: list[BaseException] = []
 

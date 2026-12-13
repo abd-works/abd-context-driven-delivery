@@ -4,7 +4,6 @@ a refresh, or a validate holding it whole, rebuilds the whole graph from the wor
 partial graph. A load whose saved graph cannot be used reads the working copy and names the reason."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, raise_error
@@ -17,6 +16,7 @@ from harness.graph.load_scope import LoadScope
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.saved_graph import SavedGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _FailingRefresh:
@@ -67,7 +67,7 @@ def _reported(read) -> tuple[object, list[str]]:
 
 with description("a graph whose refresh failed"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-stale-graph-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="stale-graph-"))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -134,7 +134,7 @@ with description("a graph whose refresh failed"):
 
 with description("a graph whose refresh worked"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-stale-graph-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="stale-graph-"))
         self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
         self.graph.reads.open(self.folder)
         self.build = self.graph.build = _FailingRefresh()
@@ -153,7 +153,7 @@ with description("a graph whose refresh worked"):
 
 with description("a load whose saved graph cannot be used"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-unsaved-graph-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="unsaved-graph-"))
         self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
         self.graph.reads.open(self.folder)
         self.build = self.graph.build = _FailingRefresh()
@@ -174,7 +174,7 @@ with description("a load whose saved graph cannot be used"):
 
 with description("a load asked to read the working copy again"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-forced-graph-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="forced-graph-"))
         self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
         self.graph.reads.open(self.folder)
         self.build = self.graph.build = _FailingRefresh()

@@ -1,13 +1,13 @@
 """A workspace story map reads scenario files once while attaching them."""
 
 from pathlib import Path
-import tempfile
 
 from expects import be, contain, equal, expect, have_len
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario, MarkdownStoryMap
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFiles
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _stories(model):
@@ -26,7 +26,7 @@ def _stories(model):
 with description("a markdown story map loaded from a workspace") as self:
     with context("that has several stories and one scenario file"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text(
                 "\n".join(
@@ -98,7 +98,7 @@ with description("a markdown story map loaded from a workspace") as self:
 
     with context("whose stories are written as headings"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text(
                 "\n".join(["# Shop", "", "## Checkout", "", "### Pay By Card", "", "## Story: Refund Order", ""]),
@@ -128,7 +128,7 @@ with description("a markdown story map loaded from a workspace") as self:
 
     with context("whose thin slicing sits only in a folder a scan never enters"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text("(E) Shop\n    (S) Customer --> Pay By Card\n", encoding="utf-8")
             vendored = root / "node_modules" / "kit"
@@ -143,7 +143,7 @@ with description("a markdown story map loaded from a workspace") as self:
 
     with context("whose thin slicing names its stories"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             root = Path(self.folder.name)
             (root / "story-map.md").write_text("(E) Shop\n    (S) Customer --> Pay By Card\n", encoding="utf-8")
             (root / "thin-slicing.md").write_text(

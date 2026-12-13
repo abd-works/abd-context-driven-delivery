@@ -11,7 +11,6 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 import shutil
-import tempfile
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
@@ -27,6 +26,7 @@ from harness.mcp.mcp_server import ProjectToolsets
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session can overlay
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _made_for(project):
@@ -85,7 +85,7 @@ with description("a generate action on practice guidance") as self:
 
     with context("with no named session on the project"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="generate-"))
             (self.project / ".git").mkdir()
             self.action = _made_for(self.project)
 
@@ -98,7 +98,7 @@ with description("a generate action on practice guidance") as self:
 
     with context("with a session open"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="generate-"))
             (self.project / ".git").mkdir()
             sessions = Sessions(self.project)
             sessions.opened.open(sessions.create("alpha", self.project), "")
@@ -156,7 +156,7 @@ with description("a generate action on practice guidance") as self:
         with context("that generates two fidelities TDD supplements"):
             # One project for every example: the generate takes most of an example's time budget.
             with before.all:
-                self.supplements_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                self.supplements_project = Path(SPEC_FOLDERS.made(prefix="generate-"))
                 (self.supplements_project / ".git").mkdir()
                 sessions = Sessions(self.supplements_project)
                 sessions.opened.open(sessions.create("alpha", self.supplements_project), "")
@@ -203,7 +203,7 @@ with description("a generate action on practice guidance") as self:
         with context("that generates acceptance tests in each code language"):
             # One project for every example: each generate takes most of an example's time budget.
             with before.all:
-                self.languages_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                self.languages_project = Path(SPEC_FOLDERS.made(prefix="generate-"))
                 (self.languages_project / ".git").mkdir()
                 sessions = Sessions(self.languages_project)
                 sessions.opened.open(sessions.create("alpha", self.languages_project), "")
@@ -330,7 +330,7 @@ with description("a generate action on practice guidance") as self:
         with context("that generates BDD development for a module the session writes its specs under"):
             # One project for both examples: the generate takes most of an example's time budget.
             with before.all:
-                self.tiers_project = Path(tempfile.mkdtemp(prefix="cdd-generate-"))
+                self.tiers_project = Path(SPEC_FOLDERS.made(prefix="generate-"))
                 (self.tiers_project / ".git").mkdir()
                 sessions = Sessions(self.tiers_project)
                 sessions.opened.open(sessions.create("alpha", self.tiers_project), "")

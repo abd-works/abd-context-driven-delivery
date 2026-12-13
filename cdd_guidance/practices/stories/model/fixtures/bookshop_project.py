@@ -6,11 +6,11 @@ never enters a ``fixtures`` folder."""
 from __future__ import annotations
 
 import shutil
-import tempfile
 from pathlib import Path
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOOKSHOP = Path(__file__).resolve().parent / "bookshop"
 # Every file and folder of the project a load of the whole project names.
@@ -23,7 +23,7 @@ class BookshopProject:
     the project does."""
 
     def __init__(self, files: tuple[str, ...] = WHOLE_PROJECT, practices: tuple[str, ...] = PRACTICES) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve() / "bookshop"
         shutil.copytree(_BOOKSHOP, self.root)
         self.graph = Graph()

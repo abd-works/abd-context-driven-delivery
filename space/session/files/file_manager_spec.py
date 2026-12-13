@@ -3,7 +3,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -21,6 +20,7 @@ from space.session.files.file_manager import FileManager, PathOutsideRootsError
 from space.session.files.working_copy_files import WorkingCopyFiles
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 ORDER = b"export class Order {}\n"
 
@@ -50,7 +50,7 @@ class ListedByGit(WorkingCopyFiles):
 with description("a session's file manager"):
 
     with before.each:
-        self.workpath = Path(tempfile.mkdtemp()).resolve()
+        self.workpath = Path(SPEC_FOLDERS.made()).resolve()
         (self.workpath / "src").mkdir()
         (self.workpath / "src" / "order.ts").write_bytes(ORDER)
         (self.workpath / "README.md").write_bytes(b"# Orders\n")
@@ -91,7 +91,7 @@ with description("a session's file manager"):
         with before.each:
             sessions = Sessions(self.workpath)
             sessions.opened.open(sessions.create("orders", self.workpath / "src"), "")
-            self.other = Path(tempfile.mkdtemp()).resolve()
+            self.other = Path(SPEC_FOLDERS.made()).resolve()
             (self.other / "notes.md").write_bytes(b"# Notes\n")
 
         with after.each:

@@ -3,7 +3,6 @@ server in its own process, and an install stands up every toolset the repository
 import asyncio
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS, Throwawa
 from harness.diagnostics.agent_tools_diagnostics import AgentToolsDiagnostics
 from harness.mcp.mcp_server import McpInstallation
 from harness.mcp.spec_support import SpecServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _AGENT_TOOLS_DIAGNOSTICS_REF = "harness.diagnostics.agent_tools_diagnostics:AgentToolsDiagnostics"
 _DIAGNOSTICS_SECONDS = 150
@@ -47,7 +47,7 @@ async def _timed_diagnostics(server: SpecServer, project: Path) -> tuple[float, 
 
 with description("mcp tools diagnostics"):
     with it("should install agent-tools-diagnostics as slash command with MCP invoke"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         try:
             mcp = Installer.create(ide="Cursor", path=tree, repo=_REPO_ROOT).install(
                 [AgentToolsDiagnostics()]

@@ -3,13 +3,13 @@ the pattern's module after the project was first served answers once a chat rest
 real front door and cdd servers from a throwaway cdd home, and the restart starts a new server behind the door."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A project that keeps acme_domain_driven in its guidelines folder and lists it.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
@@ -30,7 +30,7 @@ with description("a cdd server restarted after a project's own pattern changed")
     with before.all:
         self.user_home = UserHome()
         self.user_home.enter()
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-pattern-restart-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="pattern-restart-"))
         self.project = self.folder / "acme"
         shutil.copytree(_ACME, self.project)
         self.server = SpecServer((_LERN,))

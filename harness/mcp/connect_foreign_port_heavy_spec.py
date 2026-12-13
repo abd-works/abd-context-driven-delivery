@@ -6,7 +6,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -18,6 +17,7 @@ from mamba import after, before, context, description, it
 
 from harness.mcp.mcp_address import McpAddress
 from harness.mcp.spec_support import SpecServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _NotFoundPage(BaseHTTPRequestHandler):
@@ -51,7 +51,7 @@ with description("the cdd connect script, while another program answers 404 on t
         self.port = self.page.server_address[1]
         self.server = SpecServer(port=self.port)
         self.server.install()
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-connect-foreign-")).resolve()
+        self.project = Path(SPEC_FOLDERS.made(prefix="connect-foreign-")).resolve()
         self.done = subprocess.run(
             [sys.executable, str(self.server.home.connect_script), "--start"],
             cwd=self.project, capture_output=True, text=True, timeout=120,

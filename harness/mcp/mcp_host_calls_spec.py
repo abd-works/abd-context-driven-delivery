@@ -6,7 +6,6 @@ import os
 import shutil
 import socket
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,6 +24,7 @@ from harness.mcp.front_door import CALLER_PORT_HEADER
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_address import LONG_CALL_SECONDS
 from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
 _MOVED_CHAT = "7a2d9c4e-1111-2222-3333-444455556666"
@@ -66,7 +66,7 @@ with description("a cdd server answering a chat's tool calls") as self:
         self.host = McpHost.from_refs((_CALL_OUTCOMES,), repo=str(_REPO), project=str(self.project))
         self.chat = ChatProtocol(self.host)
         self.own_config = os.environ.get("CLAUDE_CONFIG_DIR")
-        os.environ["CLAUDE_CONFIG_DIR"] = tempfile.mkdtemp()
+        os.environ["CLAUDE_CONFIG_DIR"] = SPEC_FOLDERS.made()
 
     with after.each:
         OPEN_PROJECTS.close_all()
@@ -95,7 +95,7 @@ with description("a cdd server answering a chat's tool calls") as self:
 
     with context("from a Claude Code chat that moved to another checkout after it started"):
         with before.each:
-            self.config = Path(tempfile.mkdtemp())
+            self.config = Path(SPEC_FOLDERS.made())
             self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
             os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
             self.moved_to = ThrowawayProject().root
@@ -116,7 +116,7 @@ with description("a cdd server answering a chat's tool calls") as self:
 
     with context("from a Claude Code chat process whose session moved out of the spare folder it started in"):
         with before.each:
-            self.config = Path(tempfile.mkdtemp())
+            self.config = Path(SPEC_FOLDERS.made())
             self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
             os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
             self.moved_to = ThrowawayProject().root
@@ -141,7 +141,7 @@ with description("a cdd server answering a chat's tool calls") as self:
     # already records the folder it moved to.
     with context("from a Claude Code chat process still recorded in a desktop spare folder"):
         with before.each:
-            self.config = Path(tempfile.mkdtemp())
+            self.config = Path(SPEC_FOLDERS.made())
             self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
             os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
             self.spare = self.config / "spares" / "spare-AbCdEf"
@@ -173,7 +173,7 @@ with description("a cdd server answering a chat's tool calls") as self:
     # process, and Claude Code keeps the headers it sent then for the whole connection.
     with context("from a Claude Code chat whose connection named only the spare folder it started in"):
         with before.each:
-            self.config = Path(tempfile.mkdtemp())
+            self.config = Path(SPEC_FOLDERS.made())
             self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
             os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
             self.spare = self.config / "spares" / "spare-MnOpQr"
@@ -204,7 +204,7 @@ with description("a cdd server answering a chat's tool calls") as self:
 
     with context("from a chat that names only a desktop spare folder"):
         with before.each:
-            self.config = Path(tempfile.mkdtemp())
+            self.config = Path(SPEC_FOLDERS.made())
             self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
             os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
             self.spare = self.config / "spares" / "spare-GhIjKl"

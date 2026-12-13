@@ -5,10 +5,10 @@ Scenarios: story_tests/queue-prompts-for-later/, one folder per story.
 """
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from tools.prompt_queue.prompt_queue import QUEUE_FILE, PromptStep, Queue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: the chat whose queue the stories work on.
 CHAT = "chat-1"
@@ -56,7 +56,7 @@ def three_steps_pending() -> list[PromptStep]:
 
 def seed_queue(*texts: str) -> Queue:
     """CHAT's queue in a folder of its own, holding texts in order."""
-    return seed_queue_in(Path(tempfile.mkdtemp()), *texts)
+    return seed_queue_in(Path(SPEC_FOLDERS.made()), *texts)
 
 
 def seed_queue_in(folder: Path, *texts: str) -> Queue:

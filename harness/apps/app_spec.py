@@ -18,6 +18,7 @@ from harness.git.folder_deletion import FolderDeletion
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.data_class import data_of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def free_port() -> int:
@@ -48,7 +49,7 @@ def package_in(folder: Path, scripts: dict[str, str]) -> None:
 
 with description("an app") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="app-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
         self.port = free_port()
         self.ports = MachinePorts()
         self.app = App("Throwaway", AppPackage(self.folder), AppPage(AppServer(NodeScript(self.folder, "serve.js"), (self.port,), self.ports), "/story-map"))
@@ -185,8 +186,8 @@ class RunningServer(AppServer):
 
 with description("an app installed again") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="app-"))
-        self.imported = Path(tempfile.mkdtemp(prefix="adapter-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
+        self.imported = Path(SPEC_FOLDERS.made(prefix="adapter-"))
         self.npm = RecordingNpm()
         package_in(self.folder, {"build": "vite build"})
         (self.folder / "main.tsx").write_text("export {}", encoding="utf-8")
@@ -336,7 +337,7 @@ with description("an app's server"):
 
     with context("in this checkout, with its lane serving a copy that holds its script"):
         with before.each:
-            self.served = Path(tempfile.mkdtemp(prefix="served-"))
+            self.served = Path(SPEC_FOLDERS.made(prefix="served-"))
             (self.served / "space" / "kanban" / "app").mkdir(parents=True)
             (self.served / "space" / "kanban" / "app" / "serve.js").write_text("", encoding="utf-8")
 
@@ -361,7 +362,7 @@ with description("an app's server"):
 with description("the registry of apps") as self:
     with before.each:
         self.held = APPS.registered
-        self.folder = Path(tempfile.mkdtemp(prefix="app-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="app-"))
 
     with after.each:
         for app in self.held:
@@ -436,8 +437,8 @@ with description("the app servers an install stops") as self:
 with description("an app whose server another app's package runs") as self:
     with before.each:
         self.held = APPS.registered
-        self.board_folder = Path(tempfile.mkdtemp(prefix="board-"))
-        self.editor_folder = Path(tempfile.mkdtemp(prefix="editor-"))
+        self.board_folder = Path(SPEC_FOLDERS.made(prefix="board-"))
+        self.editor_folder = Path(SPEC_FOLDERS.made(prefix="editor-"))
         for folder in (self.board_folder, self.editor_folder):
             package_in(folder, {})
         self.npm = RecordingNpm()
@@ -475,8 +476,8 @@ with description("an app whose server another app's package runs") as self:
 # that pins installs each app's packages in that runtime before the chats move to it.
 with description("the apps installed into a build of the checkout") as self:
     with before.each:
-        self.checkout = Path(tempfile.mkdtemp(prefix="checkout-"))
-        self.build = Path(tempfile.mkdtemp(prefix="runtime-"))
+        self.checkout = Path(SPEC_FOLDERS.made(prefix="checkout-"))
+        self.build = Path(SPEC_FOLDERS.made(prefix="runtime-"))
         self.npm = RecordingNpm()
         self.apps = Apps()
         for label in ("Kanban", "Graph"):
@@ -508,10 +509,10 @@ with description("the apps installed into a build of the checkout") as self:
     # packages for each fingerprint of its package files, and a build links to it.
     with context("that share the packages of every build of the lane"):
         with before.each:
-            self.shared = SharedPackages(Path(tempfile.mkdtemp(prefix="packages-")))
+            self.shared = SharedPackages(Path(SPEC_FOLDERS.made(prefix="packages-")))
             self.apps.install_into(self.checkout, self.build, self.shared)
             self.npm.calls.clear()
-            self.next_build = Path(tempfile.mkdtemp(prefix="runtime-"))
+            self.next_build = Path(SPEC_FOLDERS.made(prefix="runtime-"))
             (self.next_build / "Kanban").mkdir()
             package_in(self.next_build / "Kanban", {})
 

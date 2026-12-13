@@ -2,7 +2,6 @@
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -13,11 +12,12 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from harness.installation.context_config import ContextConfig, GuidelinesNotAList, MalformedContextConfigError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a project's context configuration"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="context-config-spec-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="context-config-spec-"))
         self.config = ContextConfig(self.root)
 
     with after.each:

@@ -4,13 +4,13 @@ another project."""
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.installation.project_guidelines import HeldProjectGuidelines
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class ShippedLern:
@@ -54,7 +54,7 @@ def _config(root: Path, config: dict) -> Path:
 def _project(guidelines: list[str] | None, folder: str | None = "guidelines", own: tuple[str, ...] = ("acme_domain_driven",)) -> Path:
     """A project whose config lists guidelines (no list when None) and names folder, which holds a pattern module for
     each of own."""
-    root = Path(tempfile.mkdtemp(prefix="cdd-project-guidelines-"))
+    root = Path(SPEC_FOLDERS.made(prefix="project-guidelines-"))
     _config(root, {**({"guidelines": guidelines} if guidelines is not None else {}), **({"guidelines_folder": folder} if folder else {})})
     for name in own:
         pattern = root / (folder or "guidelines") / name
@@ -65,7 +65,7 @@ def _project(guidelines: list[str] | None, folder: str | None = "guidelines", ow
 
 with description("a project's guidelines"):
     with before.each:
-        self.cdd = Path(tempfile.mkdtemp(prefix="cdd-own-config-"))
+        self.cdd = Path(SPEC_FOLDERS.made(prefix="own-config-"))
         self.held = HeldProjectGuidelines(self.cdd)
         self.roots: list[Path] = [self.cdd]
 

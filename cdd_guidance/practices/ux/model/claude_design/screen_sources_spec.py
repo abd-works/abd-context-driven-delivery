@@ -1,17 +1,17 @@
 """Mamba spec for the record of where a canvas version's screen files come from (screen-sources.json)."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, description, it
 
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("the record of where a canvas version's screen files come from") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         self.sources = ScreenSources(self.root / "ux" / "design-canvas" / "version-1" / "project")
         self.sources.record({"ds/app": self.root / "packages" / "app" / "assets", "flow.js": self.root / "ux" / "prototype" / "flow.js"}, self.root)

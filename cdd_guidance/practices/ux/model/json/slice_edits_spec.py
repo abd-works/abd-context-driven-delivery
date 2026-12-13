@@ -5,7 +5,6 @@ json format writes, and a read of the slice again holding what the edit made."""
 
 import inspect
 import json
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
@@ -16,6 +15,7 @@ from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_s
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import PartNotMovable
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
 _SCENARIO = f"{_BROWSE}/pick-a-book"
@@ -47,7 +47,7 @@ class _SlicedShop:
     one graph from each practice's own folder, as pml-web's render reads them."""
 
     def __init__(self) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         for relative, text in {**_FILES, _MAP_FILE: JsonUxMap().parse(json.dumps(_MAP)).save()}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,6 @@ hook_daemon_heavy_spec.py: each starts a daemon process."""
 import shutil
 import socket
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -18,6 +17,7 @@ from mamba import after, before, context, description, it
 
 from harness.hooks.hook_daemon import HookDaemon, HookPortTaken
 from harness.hooks.hook_server import HandlerCatalog, HookServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 def _free_port() -> int:
     with socket.socket() as probe:
@@ -28,7 +28,7 @@ def _free_port() -> int:
 with description("a checkout's hook daemon") as self:
 
     with before.each:
-        self.repo = Path(tempfile.mkdtemp(prefix="hook-daemon-"))
+        self.repo = Path(SPEC_FOLDERS.made(prefix="hook-daemon-"))
         self.port = _free_port()
         self.daemon = HookDaemon(self.repo, port=self.port)
         self.listener = None

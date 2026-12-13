@@ -2,7 +2,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +19,7 @@ from mamba import description, it
 from harness.diagnostics.guidance_probe import GuidanceProbe
 from harness.diagnostics.guidance_diagnostics import GuidanceDiagnostics
 from harness.mcp.mcp_server import McpInstallation
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _installer(tree: Path, payload: dict) -> Installer:
@@ -31,7 +31,7 @@ def _installer(tree: Path, payload: dict) -> Installer:
 
 with description("guidance diagnostics install"):
     with it("should probe render with explicit paths and format parameters"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         installer = _installer(
             tree,
             {
@@ -61,7 +61,7 @@ with description("guidance diagnostics install"):
     # The probe makes each action for no session, so the paths it names (a temp file, the practices' own folders) are
     # read as given; an action made for a session refuses a path outside that session's root.
     with it("should probe document with the practices' folders as its paths, and show it passing"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         installer = _installer(
             tree,
             {
@@ -79,7 +79,7 @@ with description("guidance diagnostics install"):
         expect((item["mcp"], item["color"])).to(equal(("document.document", "green")))
 
     with it("should install guidance-diagnostics as a slash command with MCP invoke"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         try:
             mcp = Installer.create(ide="Cursor", path=tree, repo=_REPO_ROOT).install([GuidanceDiagnostics()]).of(McpInstallation)
             command_path = tree / "commands" / "harness" / "diagnostics" / "guidance-diagnostics.md"

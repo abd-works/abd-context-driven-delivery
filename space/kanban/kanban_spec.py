@@ -2,7 +2,6 @@
 import gc
 import json
 import os
-import tempfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -37,6 +36,7 @@ from space.kanban.ticket import StageWork, Ticket  # noqa: E402
 from space.kanban.ticket_tree import ClosedTicketTakesNoChildError, ParentMovesWithChildrenError  # noqa: E402
 from space.kanban.ticket_checkout import TicketCheckout, UnknownLeavingStepError  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 class SessionsFolder:
@@ -175,7 +175,7 @@ with description("a board") as self:
             worktree_git = self.checkout / ".git" / "worktrees" / "pet-visits"
             worktree_git.mkdir(parents=True)
             (worktree_git / "commondir").write_text("../..\n", encoding="utf-8")
-            self.worktree = Path(tempfile.mkdtemp(prefix="kanban-worktree-"))
+            self.worktree = Path(SPEC_FOLDERS.made(prefix="kanban-worktree-"))
             (self.worktree / ".git").write_text(f"gitdir: {worktree_git}\n", encoding="utf-8")
             (self.worktree / "docs").mkdir()
 

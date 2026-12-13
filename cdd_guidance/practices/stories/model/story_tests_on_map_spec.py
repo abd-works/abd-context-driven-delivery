@@ -2,7 +2,6 @@
 scenarios every one of its story tests holds, each step keeps the code its story test gives it, and each example the
 story test uses is in the graph."""
 
-import tempfile
 
 from expects import contain, equal, expect, have_key
 from mamba import before, context, description, it
@@ -14,6 +13,7 @@ from harness.graph.rule_fixture import SchemaRuleRun
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, WHOLE_PROJECT, BookshopProject
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.rules import BY_SLUG
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PACK_ORDER = "story_tests/fulfil-order/pack-order/pack_order_story.test.py"
 _SHARED_CANCEL = "story_tests/check-out/confirm-order/confirm-order.story.shared.ts"
@@ -115,7 +115,7 @@ def _whole_working_copy() -> tuple[BookshopProject, Graph]:
     """The Bookshop project, and a graph that loaded its whole working copy with every practice rooted at the project."""
     project = BookshopProject((".context/story-map.md",), ("stories",))
     graph = Graph()
-    graph.load_working_copy(str(project.root), {key: "." for key in PRACTICES}, database=tempfile.mkdtemp(prefix="bookshop-graph-"), force=True)
+    graph.load_working_copy(str(project.root), {key: "." for key in PRACTICES}, database=SPEC_FOLDERS.made(prefix="bookshop-graph-"), force=True)
     return project, graph
 
 

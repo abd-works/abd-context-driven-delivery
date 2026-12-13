@@ -4,7 +4,6 @@ indexes that file alone (card 2f5349326f11)."""
 
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.measures import copied_blocks
 from cdd_guidance.practices.clean_engineering.measures.copied_blocks import CopiedBlocks
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BLOCK = "".join(f"total_{index} = price_{index} * quantity_{index} + tax_{index} - discount_{index}\n" for index in range(6))
 
@@ -46,7 +46,7 @@ with description("the copied blocks of a set of code files"):
     with before.each:
         copied_blocks.KEPT_LINES.forget()
         copied_blocks.WRITTEN_WINDOWS.forget()
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "cart.py").write_text(_BLOCK, encoding="utf-8")
         (self.folder / "till.py").write_text(_BLOCK, encoding="utf-8")
         self.first, _read = _blocks(self.folder)

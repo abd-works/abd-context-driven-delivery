@@ -9,7 +9,6 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from harness.mcp.lane_front_door import FrontDoorStatus
 from harness.mcp.servers_behind import ServersBehind
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.server_daemon import ServerDidNotStart
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _LANE_PORT = 47997
 # The waits the spec gives a new server: for its heartbeat and first answer, and at most while its heartbeat is fresh.
@@ -109,7 +109,7 @@ class _Lane:
 
 
 def _checkout_running_a_slow_server() -> Path:
-    checkout = Path(tempfile.mkdtemp(prefix="cdd-slow-checkout-"))
+    checkout = Path(SPEC_FOLDERS.made(prefix="slow-checkout-"))
     (checkout / "harness" / "mcp").mkdir(parents=True)
     (checkout / "harness" / "__init__.py").write_text("", encoding="utf-8")
     (checkout / "harness" / "mcp" / "__init__.py").write_text("", encoding="utf-8")
@@ -118,7 +118,7 @@ def _checkout_running_a_slow_server() -> Path:
 
 
 def _home_serving(checkout: Path) -> CddHome:
-    home = CddHome(tempfile.mkdtemp(prefix="cdd-slow-home-"))
+    home = CddHome(SPEC_FOLDERS.made(prefix="slow-home-"))
     runtime = {"source": str(checkout), "mode": "checkout", "python": sys.executable}
     (home.folder / "runtime.json").write_text(json.dumps(runtime), encoding="utf-8")
     return home

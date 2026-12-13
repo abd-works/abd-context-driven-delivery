@@ -4,7 +4,6 @@ the file is called, once the session's knowledge graph has read it. A drawing or
 another practice's drawing in an epic's .context, is no UX fidelity's, though UX's patterns name it."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -19,6 +18,7 @@ from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FIDELITIES = ("ia", "mockup")
 
@@ -65,7 +65,7 @@ def _held(session, work: Path, name: str) -> list[str]:
 with description("the files UX's fidelities list in a session working in a folder of its own") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="ux-fidelity-file-lists-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="ux-fidelity-file-lists-")).resolve()
         (self.repo / ".git").mkdir()
         self.work = self.repo / "work"
         for name, text in _files().items():

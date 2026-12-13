@@ -2,7 +2,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -27,6 +26,7 @@ from space.session.sessions import SERVED_SESSIONS, Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The first practices a process makes read and parse their guidance for every later one; made once here, before any
 # example, so no example pays for that first read.
@@ -53,7 +53,7 @@ with description("a session loop"):
 
     with context("whose log line points at a chat"):
         with it("should place the transcript text under that line"):
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             work = repo / "work"
             work.mkdir()
             transcript = work / "chat.jsonl"
@@ -73,10 +73,10 @@ with description("a session loop"):
     # folder made again under the worktree's name would stop the next ticket.activate from adding the worktree there.
     with context("whose ticket's worktree was removed"):
         with before.each:
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             Sessions(repo).switch("alpha", repo, create=True)
             self.session = Sessions(repo).current()
-            self.worktree = Path(tempfile.mkdtemp()) / "cdd-alpha"
+            self.worktree = Path(SPEC_FOLDERS.made()) / "cdd-alpha"
             self.session.work_folder = self.worktree / ".sessions" / "alpha"
             self.session.log.record(LogLine("move", subject="alpha Discovery"))
 
@@ -85,7 +85,7 @@ with description("a session loop"):
 
     with context("whose graph a chat's call rebuilt whole"):
         with it("should keep a graph line naming the reason and the chat"):
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             transcript = repo / "chat.jsonl"
             transcript.write_text("{}\n", encoding="utf-8")
             call = ToolCall.sent({"conversation_id": "chat-g", "transcript_path": str(transcript)}, repo)
@@ -96,7 +96,7 @@ with description("a session loop"):
 
     with context("marked by a tool call a chat sent"):
         with it("should point its next loop marker at that chat"):
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             transcript = repo / "chat.jsonl"
             transcript.write_text("{}\n", encoding="utf-8")
             call = ToolCall.sent({"conversation_id": "chat-b", "transcript_path": str(transcript)}, repo)
@@ -106,7 +106,7 @@ with description("a session loop"):
     # One board answer asks each ticket's log for its progress, moves, marks, and last activity.
     with context("read while its sessions give an answer"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             (self.repo / ".git").mkdir()
             sessions = Sessions(self.repo)
             sessions.switch("alpha", self.repo, create=True)
@@ -134,7 +134,7 @@ with description("a session loop"):
 
     with context("read by two calls from two chats"):
         with it("should be one session object, which holds no chat of either"):
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             (repo / ".git").mkdir()
             Sessions(repo).switch("alpha", repo, create=True, call=ToolCall.sent({"conversation_id": "chat-2"}, repo))
             first = ToolCall.sent({"conversation_id": "chat-1"}, repo).session_named(".sessions/alpha/session.json")
@@ -146,7 +146,7 @@ with description("a session loop"):
         # Both chats open the session once, and every example reads what the calls after them were answered.
         with before.all:
             self.naming_home = ExampleHome()
-            self.repo = Path(tempfile.mkdtemp()).resolve()
+            self.repo = Path(SPEC_FOLDERS.made()).resolve()
             (self.repo / ".git").mkdir()
             (self.repo / "docs").mkdir()
             for chat in ("chat-1", "chat-2"):
@@ -174,7 +174,7 @@ with description("a session loop"):
 
     with context("whose practice a call reaches"):
         with it("should be the practice's own session, the one the call opened"):
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             (repo / ".git").mkdir()
             Sessions(repo).switch("alpha", repo, create=True)
             call = ToolCall.sent({"conversation_id": "chat-v"}, repo)
@@ -186,7 +186,7 @@ with description("a session loop"):
         # The server marks the loop once, and every example reads what that one call answered and wrote.
         with before.all:
             self.marking_home = ExampleHome()
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             (self.repo / ".git").mkdir()
             Sessions(self.repo).switch("alpha", self.repo, create=True)
             Sessions(self.repo).switch("main")
@@ -211,7 +211,7 @@ with description("a session loop"):
     # A session's log is written on every tool call; capped, it cannot grow until it fills the disk.
     with context("whose log reached its size limit"):
         with before.each:
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             Sessions(repo).switch("alpha", repo, create=True)
             self.session = Sessions(repo).current()
             self.session.log.record(LogLine("---", subject="3", chat=ChatPointer("chat-a")))
@@ -230,7 +230,7 @@ with description("a session loop"):
 
     with context("whose error file reached its size limit"):
         with before.each:
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             Sessions(repo).switch("alpha", repo, create=True)
             self.session = Sessions(repo).current()
             self.folder = repo / ".sessions" / "alpha"
@@ -245,7 +245,7 @@ with description("a session loop"):
 
     with context("noted through the session tool a chat calls with the session named"):
         with it("should point the note at the chat that called it"):
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             (repo / ".git").mkdir()
             Sessions(repo).switch("alpha", repo, create=True)
             transcript = repo / "chat.jsonl"
@@ -284,7 +284,7 @@ with description("a hook log"):
 
     with context("of a session that two hooks append to"):
         with before.each:
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             (repo / ".git").mkdir()
             Sessions(repo).switch("alpha", repo, create=True)
             session = Sessions(repo).current()
@@ -300,7 +300,7 @@ with description("a hook log"):
 
     with context("that reached its size limit"):
         with before.each:
-            repo = Path(tempfile.mkdtemp())
+            repo = Path(SPEC_FOLDERS.made())
             (repo / ".git").mkdir()
             Sessions(repo).switch("alpha", repo, create=True)
             logs = repo / ".sessions" / "alpha" / "logs"
@@ -320,7 +320,7 @@ with description("a hook log"):
 with description("a session a chat switches to"):
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp())
+        self.repo = Path(SPEC_FOLDERS.made())
         (self.repo / ".git").mkdir()
 
     with after.each:
@@ -417,7 +417,7 @@ def _append_to_log(path: Path, text: str) -> None:
 # to main's log of four megabytes, and each board read parsed the whole log again.
 with description("a session log read again"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.path = self.folder / "session.log"
         self.parsed = ParsedLog(self.path)
         _write_log(self.path, "2026-12-12T00:00:01Z --- 1 no-chat", "2026-12-12T00:00:02Z move Discovery no-chat")

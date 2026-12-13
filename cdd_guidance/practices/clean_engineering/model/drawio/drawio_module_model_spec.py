@@ -1,6 +1,5 @@
 """BDD specs for a Draw.io modules diagram and a Draw.io class diagram."""
 import re
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Tuple
@@ -24,6 +23,7 @@ from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_mode
     MarkdownCleanEngineeringModel,
 )
 from harness.guidance.practice_formats import Written
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODULES_MD = '# checks\n\nFoundation check resolution.\n\n- **Purpose:** Resolve d20 + trait against difficulty.\n- **Seam (terms):** Trait, Check, CheckResult\n- **Dependencies (one-way):** *(none)*\n\n# character\n\nOwns the hero sheet and ISource.\n\n- **Purpose:** Character sheet ownership and ISource.\n- **Seam (terms):** Character, Ability, ISource\n- **Dependencies (one-way):** checks\n'
 _NESTED_POWERS_MD = '# powers\n\nOwns Effect shared base.\n\n- **Purpose:** Shared Effect seam on the parent.\n- **Seam (terms):** Effect\n- **Dependencies (one-way):** character, checks\n\n# powers/attack\n\nAttack-typed effects.\n\n- **Purpose:** Specialize Effect for attack-type powers.\n- **Seam (terms):** AttackEffect\n- **Dependencies (one-way):** powers, checks\n\n# checks\n\nFoundation.\n\n- **Purpose:** Resolve checks.\n- **Seam (terms):** Trait, Check\n- **Dependencies (one-way):** *(none)*\n\n# character\n\nSheet.\n\n- **Purpose:** Sheet ownership.\n- **Seam (terms):** Character, ISource\n- **Dependencies (one-way):** checks\n'
@@ -446,7 +446,7 @@ with description('Drawio creating a diagram'):
     with context('that keeps positioning'):
         with context('with an existing diagram at the output path'):
             with before.all:
-                self.tmp = tempfile.TemporaryDirectory()
+                self.tmp = SPEC_FOLDERS.temporary()
                 self.path = str(Path(self.tmp.name) / 'shop.drawio')
                 first = DrawIOCleanEngineeringModel().render(_shop_model())
                 Path(self.path).write_text(_set_cell_xy(first, _CART, 500, 300), encoding='utf-8')
@@ -464,14 +464,14 @@ with description('Drawio creating a diagram'):
 
         with context('with no existing diagram at the output path'):
             with it('should create a new diagram file'):
-                with tempfile.TemporaryDirectory() as tmp:
+                with SPEC_FOLDERS.temporary() as tmp:
                     path = str(Path(tmp) / 'fresh.drawio')
                     md = MarkdownCleanEngineeringModel(name='', sequential_order=1).render(_shop_model())
                     _create_kept(md, path)
                     expect(Path(path).exists()).to(be_true)
 
             with it('should place the cart class in that new diagram'):
-                with tempfile.TemporaryDirectory() as tmp:
+                with SPEC_FOLDERS.temporary() as tmp:
                     path = str(Path(tmp) / 'fresh.drawio')
                     md = MarkdownCleanEngineeringModel(name='', sequential_order=1).render(_shop_model())
                     _create_kept(md, path)

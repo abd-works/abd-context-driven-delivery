@@ -3,7 +3,6 @@ under it, which a move puts before another heading and a removal takes out, whil
 the lines a read of the file would name it at."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -14,6 +13,7 @@ from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.node_lines import NodeLines
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL_FILE = "ledger/.context/ledger-model.md"
 _MODEL = (
@@ -55,14 +55,14 @@ with description("the lines a node headed in a markdown file is written on"):
     # The process's first graph reads the practices' guidance and imports their readers, 60-90 ms the first example
     # paid; read once here, every example's graph reads only its file.
     with before.all:
-        first = Path(tempfile.mkdtemp())
+        first = Path(SPEC_FOLDERS.made())
         (first / "ledger" / ".context").mkdir(parents=True)
         (first / _MODEL_FILE).write_text(_MODEL, encoding="utf-8")
         _read(first)
         shutil.rmtree(first, ignore_errors=True)
 
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "ledger" / ".context").mkdir(parents=True)
         self.path = self.root / _MODEL_FILE
         self.path.write_text(_MODEL, encoding="utf-8")
@@ -209,7 +209,7 @@ def _map_lines_named(graph: Graph) -> list:
 
 with description("the lines an epic headed on a story map is written on"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / ".context").mkdir(parents=True)
         self.path = self.root / _MAP_FILE
         self.path.write_text(_MAP, encoding="utf-8")

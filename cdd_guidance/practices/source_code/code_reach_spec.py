@@ -18,6 +18,7 @@ from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFil
 from harness.graph.graph import Graph
 from harness.graph.kept_scans import KeptScans
 from harness.graph.rule_fixture import RuleFixture
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The project's ways of reaching code, one of each kind, as its config names them.
 _WAYS = {
@@ -458,9 +459,8 @@ with description("the ways a project reaches code") as self:
 # one, is dropped, and past its size the file asked for longest ago goes.
 with description("the code files kept for a graph") as self:
     with before.each:
-        import tempfile
 
-        self.folder = Path(tempfile.mkdtemp(prefix="kept-code-files-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="kept-code-files-"))
         self.cart = self.folder / "shop" / "cart.py"
         self.cart.parent.mkdir()
         self.cart.write_text("class Cart:\n    pass\n", encoding="utf-8")

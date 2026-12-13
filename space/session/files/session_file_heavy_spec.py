@@ -6,7 +6,6 @@ again, fifteen minutes and more on this repository, and held the Graph app's nex
 import json
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from harness.graph.graph_build import BuildStep
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PRACTICE_CATALOGUE.create_all()
 
@@ -38,7 +38,7 @@ FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 
 def _bookshop_session():
     """The main session of a copy of the Bookshop project, its practices working in their own folders."""
-    project = Path(tempfile.mkdtemp(prefix="cdd-folds-")) / "bookshop"
+    project = Path(SPEC_FOLDERS.made(prefix="folds-")) / "bookshop"
     shutil.copytree(_BOOKSHOP, project)
     (project / ".git").mkdir()
     record = project / ".sessions" / "main"
@@ -96,7 +96,7 @@ def _code_of(number: int) -> str:
 
 def _session_of_many_files():
     """A session working in work/, whose code folder holds many code files, with only Clean Engineering on."""
-    repo = Path(tempfile.mkdtemp(prefix="cdd-many-folds-"))
+    repo = Path(SPEC_FOLDERS.made(prefix="many-folds-"))
     (repo / ".git").mkdir()
     code = repo / "work" / "code"
     code.mkdir(parents=True)

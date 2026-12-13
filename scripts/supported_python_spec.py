@@ -6,11 +6,11 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODULE = Path(__file__).resolve().parent / "supported_python.py"
 _spec = importlib.util.spec_from_file_location("cdd_supported_python", _MODULE)
@@ -44,7 +44,7 @@ def _exit_code(call) -> int:
 
 with description("the supported Python check") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="supported-python-")).resolve()
+        self.folder = Path(SPEC_FOLDERS.made(prefix="supported-python-")).resolve()
         self.repo = self.folder / "checkout"
         self.home = self.folder / "home"
         self.repo.mkdir()

@@ -3,7 +3,7 @@
 What a spec works in; only specs import it.
 
 - **Purpose:** Give every spec that runs actions a project and a cdd home of its own.
-- **Seam (terms):** ThrowawayProject, ExampleHome, OPEN_PROJECTS
+- **Seam (terms):** ThrowawayProject, ExampleHome, OPEN_PROJECTS, HeldFolders, FolderReaper, SpecFolders, SPEC_FOLDERS, FoldersMadeAlone
 - **Dependencies (one-way):** harness/mcp
 
 ## ThrowawayProject
@@ -30,3 +30,20 @@ A process of its own that outlives a spec process: reads the folders it made unt
 
 + FolderReaper(folders_told: IO[str])
 + run(): None
+
+## SpecFolders
+
+A spec's own temporary folders, made as tempfile makes them, each named `cdd-s-` then the spec's prefix and held, so the process's reaper removes it once the process ends.
+
++ SpecFolders(held: FolderHolder)
+----
++ made(prefix: str = '', dir: str | Path | None = None): str
++ temporary(prefix: str = '', dir: str | Path | None = None): TemporaryDirectory
+
+## FoldersMadeAlone
+
+The spec files of a repository that make a temporary folder with tempfile themselves, which no reaper removes when their process ends early.
+
++ FoldersMadeAlone(root: Path)
+----
++ files(): list[str]

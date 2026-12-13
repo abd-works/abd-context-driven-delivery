@@ -2,7 +2,6 @@
 project's code, a value is not a collaborator, and a factory is not a misplaced static."""
 
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -29,6 +28,7 @@ from cdd_guidance.practices.clean_engineering.rules.rule_examples import (
     python_example_pair,
     rule_pair,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _fixture(source: str, filename: str = "example.py"):
@@ -136,7 +136,7 @@ _PRODUCTION_FILES = (
 
 
 # A project's test code, read by name for files that are not there: a project with no config, in an empty folder.
-_NAMED = ProjectTestCode(Path(tempfile.mkdtemp()), [])
+_NAMED = ProjectTestCode(Path(SPEC_FOLDERS.made()), [])
 # A pytest file outside a folder of tests, which holds a test function, and a helper there that takes six parameters.
 _PYTEST_FILE = (
     "def helper(first, second, third, fourth, fifth, sixth):\n    return first\n\n\n"

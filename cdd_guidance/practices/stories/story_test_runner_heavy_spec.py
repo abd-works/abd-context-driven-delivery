@@ -8,11 +8,11 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[3]
 _RUNNER = _REPOSITORY / "cdd_guidance" / "practices" / "stories" / "templates" / "py"
@@ -95,7 +95,7 @@ def _run(story_file: Path) -> subprocess.CompletedProcess:
 with description("a story test run through the story_test runner"):
     with context("whose scenarios each build a graph in its kept worker, under the story_tests tree's shared fixtures"):
         with before.all:
-            self.folder = Path(tempfile.mkdtemp(prefix="cdd-story-run-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="story-run-"))
             self.run = _run(_story_test(self.folder))
             counts = self.folder / "kept.json"
             self.counts = json.loads(counts.read_text(encoding="utf-8")) if counts.exists() else []

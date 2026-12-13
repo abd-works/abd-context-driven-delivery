@@ -1,4 +1,3 @@
-import tempfile
 from pathlib import Path
 
 from mamba import before, context, describe, it
@@ -7,6 +6,7 @@ from expects import be_none, equal, expect, raise_error
 from harness.installation.data_class import data_of
 from space.kanban.ticket_checkout import UnknownLeavingStepError
 from tools.prompt_queue.prompt_queue import Queue, RobotSession, RobotSessionNotFound
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # The session the person gave Bolt from its session list: a ticket opened on its own branch in its own worktree.
@@ -22,7 +22,7 @@ class NoSessionCall:
 
 with describe("a robot's session"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.new_bot("Bolt", "Robot controls", [{"text": "Add the pause button", "title": "Add the pause button", "steps": ["Write the code", "[human review] Look at the pause button"]}])
 

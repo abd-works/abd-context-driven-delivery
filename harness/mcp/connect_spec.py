@@ -5,7 +5,6 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 import threading
 from pathlib import Path
 
@@ -26,6 +25,7 @@ _spec.loader.exec_module(connect)
 # for its record and the runtime's own modules rather than the standard library's HTTP client and the toolset framework.
 import http.client  # noqa: E402,F401
 import harness.process.claude_chat_process  # noqa: E402,F401
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 with description("the project a chat's connect script names"):
@@ -83,7 +83,7 @@ with description("what a chat's connect script prints") as self:
 with description("the pinned runtime a chat's connect script imports") as self:
     with before.each:
         self.prior = (connect.HOME, connect.RUNTIME_SWAP_SECONDS, connect.RUNTIME_RETRY_SECONDS)
-        self.home = Path(tempfile.mkdtemp())
+        self.home = Path(SPEC_FOLDERS.made())
         connect.HOME = self.home
         connect.RUNTIME_RETRY_SECONDS = 0.005
 

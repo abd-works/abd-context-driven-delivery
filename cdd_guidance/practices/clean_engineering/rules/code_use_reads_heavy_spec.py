@@ -1,7 +1,6 @@
 """Each check of how code is used reads of the code no more than it declares (``_CodeUseRule.reads``), so a refresh that
 changed none of that, and left what the project's ways reach as it was, may keep what it found (card 2f5349326f11)."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -15,6 +14,7 @@ from cdd_guidance.practices.source_code.code_reach import CodeReach
 from harness.graph.earlier_reads_recorder import EarlierReadsRecorder
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A TypeScript working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parents[4] / "harness" / "graph" / "_examples" / "input"
@@ -65,7 +65,7 @@ def _nothing_beyond() -> dict[str, list[str]]:
 
 with describe("a check of how code is used"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp()) / "input"
+        self.root = Path(SPEC_FOLDERS.made()) / "input"
         shutil.copytree(_SAMPLE, self.root)
         graph = Graph()
         graph.load_working_copy(str(self.root), {"clean_engineering": "."}, force=True)

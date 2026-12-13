@@ -4,11 +4,11 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import be_below_or_equal, contain, equal, expect
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TEST_SCRIPT = Path(__file__).resolve().parent / "test.ps1"
 PASSING_SPEC = 'from mamba import description, it\n\nwith description("a planted spec"):\n    with it("should pass"):\n        assert True\n'
@@ -22,7 +22,7 @@ UNRECORDED = {**os.environ, "CDD_TEST_RUN_RECORDED": "1"}
 
 with description("the heavy tier run by test.ps1") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-heavy-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-heavy-"))
         planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"), "good/good_heavy_spec.py": PASSING_SPEC,
                    "my specs/space_heavy_spec.py": FAILING_SPEC, "empty/empty_heavy_spec.py": "# no example yet\n"}
         for name, text in planted.items():
@@ -56,15 +56,16 @@ with description("the heavy tier run by test.ps1") as self:
 
 
 # A unit spec that makes a temporary folder and never removes it, as tens of thousands of spec runs did in %TEMP%.
-LEAVING_SPEC = ('import tempfile\nfrom mamba import description, it\n\nwith description("a spec that leaves a folder"):\n'
-                '    with it("should pass"):\n        tempfile.mkdtemp(prefix="left-behind-")\n')
+LEAVING_SPEC = ('import os\nimport tempfile\nfrom mamba import description, it\n\n'
+                'with description("a spec that leaves a folder"):\n    with it("should pass"):\n'
+                '        os.mkdir(os.path.join(tempfile.gettempdir(), f"left-behind-{os.getpid()}"))\n')
 UNNAMED_SPEC = FAILING_SPEC.replace("the spec in the spaced folder ran", "a spec nobody named ran")
 UNIT_GUARD = TEST_SCRIPT.parent / "unit_guard" / "budget_formatter.py"
 
 
 with description("named spec files run by test.ps1 -Path") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-path-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-path-"))
         planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
                    "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
                    "leaves/leaves_spec.py": LEAVING_SPEC, "good/good_heavy_spec.py": PASSING_SPEC,
@@ -103,7 +104,7 @@ with description("named spec files run by test.ps1 -Path") as self:
 
 with description("a spec file named by its whole path to test.ps1 -Path") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-whole-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-whole-"))
         planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
                    "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
                    "good/good_heavy_spec.py": PASSING_SPEC}
@@ -135,7 +136,7 @@ RUN_FOLDER_AND_BATCH_FOLDER = len("\\cdd-run-xxxx") + len("\\bN")
 
 with description("the temporary folder a spec of a run gets") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-depth-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-depth-"))
         planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
                    "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
                    "depth/depth_spec.py": DEPTH_SPEC}

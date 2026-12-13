@@ -5,13 +5,13 @@ starts a real Python process and has it end, one by a fault in C code."""
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, expect
 from mamba import after, before, description, it
 
 from harness.mcp.front_door import FAULT_FILE, BackServer, FaultFile
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHECKOUT = Path(__file__).resolve().parents[2]
 # The server's own start, as harness/mcp/__main__.py makes it, then a pause the front door holds the process in.
@@ -30,7 +30,7 @@ def _died(folder: Path, ending: str) -> BackServer:
 
 with description("a cdd server whose process has ended, as the front door that held it says why") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-server-death-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="server-death-"))
         self.faults = FaultFile(self.folder / FAULT_FILE)
         self.exited = _died(self.folder, "import os; os._exit(3)").death(self.faults)
         self.crashed = _died(self.folder, "import faulthandler; faulthandler._sigsegv()").death(self.faults)

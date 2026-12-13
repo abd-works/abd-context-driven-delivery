@@ -16,6 +16,7 @@ from harness.whiteboard.whiteboard import UnreadableBoard, Whiteboard
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramIncrement
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStory, WhiteboardStoryMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a story map drawn on a Claude whiteboard") as self:
@@ -197,9 +198,8 @@ with description("a story map's thin slice drawn on a Claude whiteboard") as sel
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
-    import tempfile
 
-    file = Path(tempfile.mkdtemp(prefix="board-title-")) / name
+    file = Path(SPEC_FOLDERS.made(prefix="board-title-")) / name
     RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
     return Whiteboard.from_text(file.read_text(encoding="utf-8"))
 

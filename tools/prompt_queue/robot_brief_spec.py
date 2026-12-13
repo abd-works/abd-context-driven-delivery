@@ -1,6 +1,5 @@
 import os
 import shutil
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -13,6 +12,7 @@ from harness.installation.project_guidelines import CDD_ROOT
 from space.session.files.file_manager import PathOutsideRootsError
 from space.session.spec_support.throwaway_project import ExampleHome
 from tools.prompt_queue.robot_brief import BriefLevel, BriefLevelKeptNowhere, RobotBrief
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The standing rules the queue ships, which every robot's brief starts with.
 SHIPPED_BRIEF = Path(__file__).parent / "hooks" / "queue" / "robot-brief.md"
@@ -32,7 +32,7 @@ def written(brief: RobotBrief, name: str, text: str) -> None:
 
 with describe(RobotBrief):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "standing.md").write_text("# Robot brief\n\nPlan the card's steps.\n", encoding="utf-8")
         self.levels = [BriefLevel("global", self.folder / "home" / "robot-brief.md"),
                        BriefLevel("project", self.folder / "repo" / ".cdd" / "robot-brief.md"),

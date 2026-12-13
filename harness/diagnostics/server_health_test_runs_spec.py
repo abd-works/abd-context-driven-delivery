@@ -1,6 +1,5 @@
 """The server health report's test runs: reading it starts none, since the slow tiers run only when asked for."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -9,6 +8,7 @@ from mamba import after, before, context, description, it
 from harness.diagnostics.server_health import ServerHealth
 from harness.release.test_run_examples import NOON, Clock, GitStub, RunnerStub
 from harness.release.test_runs import TestCadence, TestRunRecord, TestTier
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class SlowStartRunner(RunnerStub):
@@ -25,7 +25,7 @@ class SlowStartRunner(RunnerStub):
 
 with description("the server health report's test runs") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="health-runs-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="health-runs-"))
         self.record = TestRunRecord(self.folder, self.folder)
         self.runner = RunnerStub(self.record)
         self.health = ServerHealth(self.folder, cadence=TestCadence(self.record, self.runner, GitStub(), Clock(NOON)))

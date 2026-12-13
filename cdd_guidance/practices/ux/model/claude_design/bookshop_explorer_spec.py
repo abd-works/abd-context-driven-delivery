@@ -4,7 +4,6 @@ a request to open the file that writes it (``f``, ``path:line``): a scenario at 
 line that names it, so a scenario two files write is opened in each file's own."""
 
 import json
-import tempfile
 from pathlib import Path
 
 from expects import be_above, equal, expect
@@ -14,6 +13,7 @@ from cdd_guidance.practices.stories.model.fixtures.bookshop_project import Books
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import EXPLORER_FILE, CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures, ProjectStoryCanvas
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CONFIRM_ORDER = "story_tests/check-out/confirm-order"
 
@@ -23,7 +23,7 @@ def _drawn_tree(project: BookshopProject) -> list:
     tests."""
     canvas = ProjectStoryCanvas(project.root, project.root / "ux", project.root, project.graph, NoCanvasFixtures([]))
     page = canvas.drawn(JsonUxMap().parse({"screens": []})).files()[f"project/{EXPLORER_FILE}"]
-    with tempfile.TemporaryDirectory() as folder:
+    with SPEC_FOLDERS.temporary() as folder:
         written = Path(folder) / EXPLORER_FILE
         written.parent.mkdir(parents=True)
         written.write_text(page, encoding="utf-8")

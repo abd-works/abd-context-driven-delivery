@@ -3,7 +3,6 @@ the scan holds as they are takes the kept files, and one that names a file made 
 (card 2f5349326f11)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be, equal, expect
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph
 from harness.graph.kept_scans import KeptScans
 from harness.graph.load_scope import LoadScope
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SUFFIXES = {".py"}
 
@@ -28,7 +28,7 @@ class _Scanned:
     no practice: a graph of every practice needs the practices registered, which a spec run alone has not done."""
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-kept-scans-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="kept-scans-")).resolve()
         self.cart = _made(self.root, "shop/cart.py")
         _made(self.root, "shop/till.py")
         self.note = _made(self.root, "shop/notes.md")

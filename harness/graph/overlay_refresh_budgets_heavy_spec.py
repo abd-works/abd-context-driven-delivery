@@ -11,7 +11,6 @@ plan's budget, with a margin for a loaded machine: an overlay that reads more th
 refresh, which is what made them slow, fails here in seconds, without a whole read of this repository on each run."""
 
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from mamba import after, before, description, it
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # Code files of the graph's module with their specs, its module card, and the project's config and module card.
@@ -63,7 +63,7 @@ class _OverlaysTimed:
 
 with description("an overlaid graph of a few of this repository's code files, one of them changed") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-ov-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="ov-"))
         for path in _COPIED:
             target = self.root / path
             target.parent.mkdir(parents=True, exist_ok=True)

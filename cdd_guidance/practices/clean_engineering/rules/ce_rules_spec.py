@@ -4,7 +4,6 @@ Each fixture builds a graph, so every context builds its fixtures and pairs once
 the rule on them."""
 
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -47,6 +46,7 @@ from cdd_guidance.practices.clean_engineering.rules.rule_examples import (
     python_example_pair,
     rule_pair,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _LANGS = ("python", "typescript", "javascript")
 # A toolset whose operation takes four arguments, published as an MCP tool when its decorator is filled in.
@@ -578,7 +578,7 @@ export class NumberExamples {
     with context("named-seam-and-constraint"):
         # Each card is written and its project read once, before the examples, which only run the rule on its node.
         with before.all:
-            self.cards = tempfile.TemporaryDirectory()
+            self.cards = SPEC_FOLDERS.temporary()
             self.bounded_context_hits = _named_seam_hits(
                 Path(self.cards.name) / "bounded-context",
                 "src/customer/.context/bounded-context.md",

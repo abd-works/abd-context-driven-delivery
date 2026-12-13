@@ -10,6 +10,7 @@ from mamba import before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CODE_LANGUAGES = ["javascript", "python", "typescript"]
 # The formats a fidelity writes that are no programming language.
@@ -47,7 +48,7 @@ story("Pay For Order", () => {
 
 def _shop_with_story_test(extension: str) -> tempfile.TemporaryDirectory:
     """A project with a story map and one story test written with extension."""
-    folder = tempfile.TemporaryDirectory()
+    folder = SPEC_FOLDERS.temporary()
     root = Path(folder.name)
     (root / ".context").mkdir()
     (root / ".context" / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")

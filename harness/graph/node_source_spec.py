@@ -3,7 +3,6 @@ the File node of its file (*DocumentFiles*), so the source view folds by them in
 itself."""
 
 import shutil
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,6 +18,7 @@ from harness.graph.saved_graph import NodeIdentity
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: a story map Stories reads: the epic on line 3 holds a code block with a line that reads as a heading, and the
 # sub-epic on line 9.
@@ -35,7 +35,7 @@ def source_of(file: str, text: str, start_line: int) -> NodeSource:
 with description("a node's source"):
     with context("that is the whole of a markdown file the graph reads"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             (self.root / STORY_MAP).parent.mkdir(parents=True)
             (self.root / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
             self.graph = Graph()
@@ -50,7 +50,7 @@ with description("a node's source"):
 
     with context("whose lines are written in a file"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             (self.root / STORY_MAP).parent.mkdir(parents=True)
             (self.root / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
             self.graph = Graph()
@@ -135,7 +135,7 @@ with description("a node read from no file"):
 # JSON format named no extension it reads by, so places.get('json') found nothing.
 with description("a node read from a file its practice finds by path, as UX finds its map at ux.json"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-node-source-spec-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="node-source-spec-"))
         (self.root / "shop").mkdir()
         (self.root / "shop" / "ux.json").write_text('{"name": "Shop", "screens": [{"name": "Shelf"}]}', encoding="utf-8")
         self.graph = Graph()

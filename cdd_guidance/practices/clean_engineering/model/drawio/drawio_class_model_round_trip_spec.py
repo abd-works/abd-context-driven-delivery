@@ -1,6 +1,5 @@
 """A class model drawn as a Draw.io class diagram and read back from it."""
 import re
-import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -14,6 +13,7 @@ from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_mode
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from harness.guidance.practice_formats import Written
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _shop() -> CleanEngineeringModel:
@@ -91,7 +91,7 @@ with description("a class model drawn as a Draw.io class diagram"):
 
     with context("that is loaded from a file"):
         with before.each:
-            self.path = Path(tempfile.mkdtemp()) / "shop.drawio"
+            self.path = Path(SPEC_FOLDERS.made()) / "shop.drawio"
             self.path.write_text(DrawIOCleanEngineeringModel().render(_shop()), encoding="utf-8")
             self.loaded = DrawIOCleanEngineeringModel().parse(self.path.read_text(encoding="utf-8"))
 
@@ -103,7 +103,7 @@ with description("a class model where several classes derive from one base"):
     with context("that is drawn"):
         with before.each:
             self.rendered = DrawIOCleanEngineeringModel().render(_payments())
-            self.path = Path(tempfile.mkdtemp()) / "billing.drawio"
+            self.path = Path(SPEC_FOLDERS.made()) / "billing.drawio"
             self.path.write_text(self.rendered, encoding="utf-8")
 
         with it("should draw one inheritance arrow for each derived class"):
@@ -239,7 +239,7 @@ with description("a class diagram drawn from the knowledge graph in the folder t
         expect(self.links["Order"]).to(equal("shop-model.md#order-aggregate-root"))
 
     with it("should leave a class drawn from text, which no node of the graph made, unlinked"):
-        text = DrawIOCleanEngineeringModel().render(_shop(), Written(folder=Path(tempfile.mkdtemp())))
+        text = DrawIOCleanEngineeringModel().render(_shop(), Written(folder=Path(SPEC_FOLDERS.made())))
         expect(_linked_by_name(text)).to(equal({}))
 
     with it("should read a linked card back as its class"):

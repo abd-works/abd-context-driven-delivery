@@ -4,7 +4,6 @@
 778073e66383)."""
 
 import json
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -12,6 +11,7 @@ from mamba import before, description, it
 
 from harness.graph.change_log import NodeChange
 from harness.graph.removal_places import RemovalPlaces
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Drawn:
@@ -23,7 +23,7 @@ class _Drawn:
 
 with description("the places a removal's change keeps of a node besides its own file"):
     with before.all:
-        root = Path(tempfile.mkdtemp())
+        root = Path(SPEC_FOLDERS.made())
         self.places = RemovalPlaces.of(root, drawings={"drawio": _Drawn()}, code={"python": [root / "shop/ledger.py"], "typescript": []}, cards={"markdown": root / "shop/.context/shop-model.md"}, other_drawings={"thin slice": {"drawio": _Drawn()}, "nothing drawn": {}})
 
     with it("should keep each code format's files that declared the node, from the project's root"):

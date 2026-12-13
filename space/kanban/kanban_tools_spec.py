@@ -5,7 +5,6 @@ import inspect
 import json
 import re
 import shutil
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -50,6 +49,7 @@ from space.session.session import NotAPatternError, UnknownPracticeError  # noqa
 
 from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, root_files_listed, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # Every example works in the file's one shared project, put back to its empty sessions folder first
@@ -862,7 +862,7 @@ with description("the board tools") as self:
         # (S) Person --> List Ticket Files
         with context("with a work folder outside the repository"):
             with before.each:
-                self.outside = Path(tempfile.mkdtemp())
+                self.outside = Path(SPEC_FOLDERS.made())
                 (self.outside / "src").mkdir()
                 (self.outside / "src" / "visits_spec.py").write_text("", encoding="utf-8")
                 (self.project.sessions / "pet-visits" / "session.json").write_text(json.dumps({"name": "pet-visits", "workpath": str(self.outside)}), encoding="utf-8")
@@ -1721,7 +1721,7 @@ with description("the board tools") as self:
 
         # A person adds an idea from the chat with /backlog, as the + on the board's Backlog column does.
         with it("should install adding a backlog item as the backlog slash command"):
-            installed = tempfile.mkdtemp()
+            installed = SPEC_FOLDERS.made()
             CommandInstallation.into(InstallTarget(IdeLayout("Claude"), installed)).install(ToolsetReference.of(BacklogItem).made().tools["create"])
             expect([file.name for file in Path(installed).rglob("*.md")]).to(equal(["backlog.md"]))
 

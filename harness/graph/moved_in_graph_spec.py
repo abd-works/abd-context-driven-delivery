@@ -3,7 +3,6 @@ the graph holds the file's nodes at the lines a fresh read of the file names the
 ending where that read ends it."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -15,6 +14,7 @@ from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL_FILE = "shop/.context/domain-model.md"
 _MODEL = (Path(__file__).resolve().parents[2] / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")
@@ -34,7 +34,7 @@ def _lines_named(graph: Graph) -> list:
 
 with description("a building block put after the last card of its aggregate, before the next bounded context"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "shop" / ".context").mkdir(parents=True)
         (self.root / _MODEL_FILE).write_text(_MODEL, encoding="utf-8")
         self.graph = _read(self.root)
@@ -61,7 +61,7 @@ _CARDS = "# Shop Model\n\n## Ledger\n\nKeeps entries.\n\n------\n+ total: int\n-
 
 with description("a class card taken off the graph with its parts"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "shop" / ".context").mkdir(parents=True)
         (self.root / _CARDS_FILE).write_text(_CARDS, encoding="utf-8")
         self.graph = Graph()
@@ -93,7 +93,7 @@ with description("a class card taken off the graph with its parts"):
 # the card ending on the line above it (card 987711de48dd).
 with description("the file's last class card taken off the graph once its lines are taken out of its file"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "shop" / ".context").mkdir(parents=True)
         (self.root / _CARDS_FILE).write_text(_CARDS, encoding="utf-8")
         self.graph = Graph()
@@ -124,7 +124,7 @@ def _children_as_read(graph: Graph) -> dict:
 # value object's members with it (card 600be26ce4d8).
 with description("a building block moved before its aggregate's root, which hangs under the aggregate by another kind of edge"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "shop" / ".context").mkdir(parents=True)
         (self.root / _MODEL_FILE).write_text(_MODEL, encoding="utf-8")
         self.graph = _read(self.root)

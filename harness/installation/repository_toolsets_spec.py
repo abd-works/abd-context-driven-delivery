@@ -1,6 +1,5 @@
 """The toolsets one repository defines, found by reading its source."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -9,6 +8,7 @@ from mamba import after, before, context, description, it
 from harness.annotations.annotation import Destination
 from harness.installation.repository_toolsets import RepositoryToolsets, ToolsetUnloadable
 from harness.mcp.mcp_annotations import Mcp  # noqa: F401 - defining Mcp makes `mcp` a name install reads, as the installer's process does
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class Ledger(Destination):
@@ -25,7 +25,7 @@ def _texts(references: list) -> list[str]:
 
 with description("a repository's toolsets") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="repository-toolsets-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="repository-toolsets-"))
         (self.root / "shop").mkdir()
 
     with after.each:
@@ -133,7 +133,7 @@ with description("a repository's toolsets") as self:
 # 'launch_in_play'"). The server now imports every guidance module when it starts.
 with description("a repository's guidance modules, which a cdd server imports when it starts") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="repository-guidance-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="repository-guidance-"))
         files = {
             "cdd_guidance/practices/shop/shop.py": "",
             "cdd_guidance/practices/shop/__init__.py": "",

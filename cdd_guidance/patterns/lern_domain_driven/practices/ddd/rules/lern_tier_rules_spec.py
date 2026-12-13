@@ -1,6 +1,5 @@
 """LERN tier rules flag the faulty shape and pass the repaired one — reading the tier facts the recorder sets."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_len
@@ -33,6 +32,7 @@ from cdd_guidance.practices.clean_engineering.rules.no_prototype_swapping import
 from harness.graph.graph import Graph, Node, Source
 from harness.graph.saved_graph import NodeIdentity
 from harness.graph.pattern_overlays import PatternOverlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def checks(practice, *patterns):
@@ -126,7 +126,7 @@ with description("the lern_domain_driven pattern rules"):
 
     with description("one-home-for-web-paths and reset-every-repository"):
         with before.each:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             self.folder = "src/revenue/subscription"
             folder = self.root / self.folder
             folder.mkdir(parents=True)

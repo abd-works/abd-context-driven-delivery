@@ -2,7 +2,6 @@
 import json
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -27,6 +26,7 @@ from harness.diagnostics.agent_tools_probe import (
     AGENT_TOOLS_PROBE_SECTION,
     AgentToolsProbe,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _AGENT_TOOLS_DIAGNOSTICS_REF = (
     "harness.diagnostics.agent_tools_diagnostics:AgentToolsDiagnostics"
@@ -70,7 +70,7 @@ with description("mcp tools diagnostics"):
             "harness.diagnostics.guidance_diagnostics:GuidanceDiagnostics",
             "harness.guidance_actions.guidance_actions:GuidanceAction",
         ]
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         try:
             probe = AgentToolsProbe(_installer(tree, [], toolset_items=[*left_out, *covered]))
             expect(probe.toolset_refs).to(equal(tuple(covered)))
@@ -90,7 +90,7 @@ with description("mcp tools diagnostics"):
         expect(tool.kind).to(equal("tool"))
 
     with it("should never publish nested diagnostics tools as workspace probe targets"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         try:
             installer = _installer(
                 tree,
@@ -109,7 +109,7 @@ with description("mcp tools diagnostics"):
             shutil.rmtree(tree, ignore_errors=True)
 
     with it("should list repo.push_commit in published workspace MCP names"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         try:
             installer = _installer(
                 tree,
@@ -123,7 +123,7 @@ with description("mcp tools diagnostics"):
             shutil.rmtree(tree, ignore_errors=True)
 
     with it("should write agent_tools with ping and invoke sections"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         try:
             installer = _installer(
                 tree,
@@ -143,7 +143,7 @@ with description("mcp tools diagnostics"):
 
     with context("with a tool that does not answer within the probe's time limit"):
         with before.each:
-            self.tree = Path(tempfile.mkdtemp())
+            self.tree = Path(SPEC_FOLDERS.made())
             installer = _installer(self.tree, ["call-outcomes.close_month"], toolset_items=[_CALL_OUTCOMES])
             self.limit = agent_tools_probe._DISPATCH_SECONDS
             agent_tools_probe._DISPATCH_SECONDS = 0.02

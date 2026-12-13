@@ -1,7 +1,6 @@
 """BDD spec for harness/graph/violation: where a broken rule is marked in its file."""
 
 import shutil
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,6 +11,7 @@ from harness.graph.file_lines import BuildReads, FileLines
 from harness.graph.graph import Source
 from harness.graph.location import Location
 from harness.graph.violation import Finding, FoundBy, NodeViolation, Violation
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _rule_on_class_at(start_line: int, end_line: int) -> SimpleNamespace:
@@ -49,7 +49,7 @@ def _order_file(folder: Path, first_line: str) -> Path:
 # read of the file that may have changed since.
 with description("a violation quoted from its node's source"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.violation = Violation(FoundBy("one-job"), "Class 'Order' has two jobs.", Location("src/order.py", 5, 5))
 
     with after.each:

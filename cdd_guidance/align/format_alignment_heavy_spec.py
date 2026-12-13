@@ -6,7 +6,6 @@ are in format_alignment_spec.py."""
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +21,7 @@ from harness.mcp.spec_support import SpecChat, SpecServer
 from space.session import Sessions
 from cdd_guidance.align.format_alignment import SessionAlignment
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = ("space.session.session:Session", "space.session.practices.practice_session_output:FidelitySessionOutput", "space.session.sessions:Sessions", "cdd_guidance.actions.render.render:Render", "cdd_guidance.align.format_alignment:FormatAlignment")
 STORY_MAP = ".context/story-map.md"
@@ -92,7 +92,7 @@ CARD = r'<UserObject label="{name}".*?</UserObject>'
 
 def _project() -> Path:
     """A git project whose story map is written as markdown alone."""
-    project = Path(tempfile.mkdtemp(prefix="cdd-format-alignment-"))
+    project = Path(SPEC_FOLDERS.made(prefix="format-alignment-"))
     subprocess.run(["git", "init", "-b", "main"], cwd=project, capture_output=True, text=True, check=True)
     (project / ".context").mkdir()
     (project / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")

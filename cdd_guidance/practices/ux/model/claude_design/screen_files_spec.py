@@ -3,13 +3,13 @@ folder it names copied into the version's project folder, and the component file
 screens with its links repointed at those copies and the links it names to drop removed."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles, ScreenViewMissing, ScreenViewRefused
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 COMPONENT = """<!doctype html><html><head>
 <script src="./vendor/react.js"></script>
@@ -30,7 +30,7 @@ def write(root: Path, path: str, text: str) -> Path:
 
 with description("the files a prototype screen's markup source needs in a canvas version") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-screen-files-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="screen-files-"))
         self.component = write(self.root, "ux/prototype/flow/Main.dc.html", COMPONENT)
         write(self.root, "ux/prototype/flow/domain.js", "window.Domain = {};")
         write(self.root, "assets/ds/tokens.css", ":root{}")
@@ -109,7 +109,7 @@ PORTED_COMPONENT = """<!doctype html><html><head>
 
 with description("a ported screen's stylesheets, copied into a canvas version") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-screen-files-css-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="screen-files-css-"))
         component = write(self.root, "prototype/Main.dc.html", PORTED_COMPONENT)
         write(self.root, "prototype/ds/bundle.css", PORTED_STYLESHEET)
         project = self.root / "version-1" / "project"
@@ -163,7 +163,7 @@ PANEL_VIEW = """<x-dc><helmet><link rel="stylesheet" href="../ds/bundle.css"><st
 def _ported_page(example) -> None:
     """Give example a ported page of its own, in a folder of its own: the page, the views it imports from the folder
     named for it and from its own folder, and the design system's stylesheet they link."""
-    example.root = Path(tempfile.mkdtemp(prefix="cdd-screen-views-"))
+    example.root = Path(SPEC_FOLDERS.made(prefix="screen-views-"))
     example.page = write(example.root, "ux/GuidancePage.dc.html", PAGE)
     write(example.root, "ux/ds/bundle.css", ":root{}")
     write(example.root, "ux/guidance-page/PanelView.dc.html", PANEL_VIEW)

@@ -4,7 +4,6 @@ before any line is written when the pair is no When→Then pair of the story map
 
 import inspect
 import json
-import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, have_key, raise_error
@@ -17,6 +16,7 @@ from cdd_guidance.practices.ux.model.nodes import (Control, InteractionNameShare
 from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
 _SCENARIO = f"{_BROWSE}/pick-a-book"
@@ -65,7 +65,7 @@ class _Shop:
     """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
 
     def __init__(self, reopened: bool = False, map_written: str = _MAP_WRITTEN, files: dict = _FILES) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         for relative, text in {**files, _MAP_FILE: map_written}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)

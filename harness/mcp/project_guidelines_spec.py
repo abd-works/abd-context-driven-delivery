@@ -3,7 +3,6 @@
 the same server answers is served."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -11,6 +10,7 @@ from mamba import after, before, context, description, it
 
 import harness.hooks  # noqa: F401 - registers the hook channel with the installer, as the server does
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
@@ -21,7 +21,7 @@ _ACME_INSTRUCTIONS = "acme-domain-driven.instructions"
 
 with description("the guidelines the cdd server serves a project"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-served-guidelines-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="served-guidelines-"))
         self.acme = self.folder / "acme"
         shutil.copytree(_ACME, self.acme)
         self.other = self.folder / "other"

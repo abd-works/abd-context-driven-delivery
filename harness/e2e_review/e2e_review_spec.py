@@ -1,12 +1,12 @@
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 from harness.e2e_review.e2e_review import E2eReview, E2eReviewRefused, ScheduledReview
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TARGET = "move-work-forward-on-session-board/maintain-tickets"
 GIVEN = "Tag Ticket Session › Tag a ticket › 1 Given the ticket pet-visits has no tags"
@@ -69,7 +69,7 @@ def changed(key: str) -> dict:
 
 with description("the end-to-end screen review of a project") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="e2e-review-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="e2e-review-"))
         (self.project / "story_tests" / TARGET).mkdir(parents=True)
         self.tool = ReportToolStub()
         self.starter = StarterStub()
@@ -210,7 +210,7 @@ with description("the end-to-end screen review of a project") as self:
 
 with description("the scheduled e2e run's screen review") as self:
     with before.each:
-        self.checkout = Path(tempfile.mkdtemp(prefix="scheduled-review-"))
+        self.checkout = Path(SPEC_FOLDERS.made(prefix="scheduled-review-"))
         self.tool = ReportToolStub()
         self.prompts: list[str] = []
         self.review = E2eReview(self.checkout, "scheduled", tool=self.tool)

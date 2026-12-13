@@ -5,7 +5,6 @@ server swapped out makes, keeps each of them as the manifest kept it before; and
 ended puts them back so, since the graph never took its answer (card 4f01d4c31b2c)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -13,6 +12,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph_manifest import GraphKey, GraphManifest, content_hash
 from harness.graph.reads_ahead import ReadsAhead
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _written(folder: Path, name: str, text: str) -> Path:
@@ -29,7 +29,7 @@ def _hash_of(manifest: GraphManifest, path: Path) -> str | None:
 with description("a graph's manifest while a refresh's worker reads its files"):
 
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-reads-ahead-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="reads-ahead-"))
         self.cart = _written(self.folder, "cart.py", "class Cart:\n    pass\n")
         self.till = _written(self.folder, "till.py", "class Till:\n    pass\n")
         self.before = GraphManifest.made(self.folder, GraphKey(1, {}, []), [self.cart, self.till])

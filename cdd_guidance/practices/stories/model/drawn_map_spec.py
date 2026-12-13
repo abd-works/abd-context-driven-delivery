@@ -5,7 +5,6 @@ added, moved or given another actor or kind, drawn from the epic at the top of t
 
 import json
 import re
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -20,6 +19,7 @@ from harness.graph.drawn_again import DrawnAgain
 from harness.graph.file_texts import FileTexts
 from harness.graph.spec_support import GraphOfModel
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SELL, _FILL = "Sell Books", "Fill Cart"
 _RENDERS = {
@@ -101,7 +101,7 @@ def _drawn_twice(formats: _WholeMaps, format: str, sliced: bool, node: str) -> t
     """The drawing after node is renamed, and after it is renamed back, and what the drawing is keyed by then."""
     was, name, now = _RENAMES[node]
     wrapped = ThinSlicedMap if sliced else lambda story_map: story_map
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     file, drawing = root / "map.md", root / f"map.{format}"
     graph = GraphOfModel(wrapped(_bookshop()))
     again = DrawnAgain(FileTexts(), drawing, Format(format))
@@ -178,7 +178,7 @@ def _as_drawn(drawings: list[str]) -> list[object]:
 def _drawn_after_edits(formats: _WholeMaps, format: str, edits: tuple, spread: bool = True) -> list[str]:
     """The story map's drawing in format after the first of edits, then after both; Stock Books moved right by a person
     first when spread, leaving Sell Books room to grow."""
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     file, drawing = root / "map.md", root / f"map.{format}"
     graph = GraphOfModel(_bookshop())
     again = DrawnAgain(FileTexts(), drawing, Format(format))
@@ -255,7 +255,7 @@ with description("a removal of a story, a sub-epic and an epic, its cells found 
         for drawing, (format, sliced) in _RENDERS.items():
             graph = GraphOfModel(ThinSlicedMap(_bookshop()) if sliced else _bookshop())
             for node, (path, *_) in _RENAMES.items():
-                root = Path(tempfile.mkdtemp())
+                root = Path(SPEC_FOLDERS.made())
                 alone, whole = (kept(DrawnAgain(FileTexts(), root / f"map.{format}", Format(format)), wrapped, GraphOfModel(graph.model), root / "map.md", root, path)
                                 for kept, wrapped in ((DrawnAgain.before_removal, _PartsOfMaps(formats)), (DrawnAgain.before, _WholeMaps(formats))))
                 found[f"{node} on {drawing}"] = (alone.of_its_node(), whole.of_its_node())

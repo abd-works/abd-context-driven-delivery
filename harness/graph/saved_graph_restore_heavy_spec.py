@@ -15,7 +15,6 @@ this thread answers board.overview again and again, each answer counted as past 
 
 import json
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -30,6 +29,7 @@ from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The budget of a call answered beside the warm read: board.overview's.
 _CALL_BUDGET_SECONDS = 0.1
@@ -174,7 +174,7 @@ def _overviews_answered_while(restores: _RestoresAtOnce, root: Path) -> list[flo
 
 with description("a saved graph of tens of megabytes restored by a warm read in the background") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-restore-heavy-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="restore-heavy-"))
         self.size = _saved_shop_copies(self.folder, _COPIES)
         self.graph = Graph()
         self.calls = _CallsBeside(self.folder)
@@ -207,7 +207,7 @@ with description("a saved graph of tens of megabytes restored by a warm read in 
 
 with description("the saved graphs of three open sessions, each over 60 MB, restored as the server starts") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-restores-heavy-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="restores-heavy-"))
         self.folders = _sessions_saved(self.root)
         self.sizes = [(folder / ".context" / "graph.json").stat().st_size for folder in self.folders]
         self.restores = _RestoresAtOnce(self.folders)
@@ -233,7 +233,7 @@ with description("the saved graphs of three open sessions, each over 60 MB, rest
 
 with description("a session's saved graph of over 60 MB restored beside board.overview past its first second") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-restore-old-call-heavy-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="restore-old-call-heavy-"))
         folder = self.root / "session0"
         self.size = _saved_shop_copies(folder, _SESSION_COPIES)
         _board_written(self.root)

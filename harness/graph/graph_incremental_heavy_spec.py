@@ -10,7 +10,6 @@ runs in a worker, as the cdd server runs them for a chat, so the edits run side 
 import os
 import shutil
 import stat
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # Every practice, each read from the project's root, as a session that has them all reads them.
@@ -47,7 +47,7 @@ class _Project:
         """A throwaway copy of the project, its folder new."""
         # A short folder name: the slice's deepest story test is 194 characters from the root, and Windows refuses a path
         # over 260, which "cdd-graph-incremental-…/project" under the user's temp folder took it to (card 53ff8f50755c).
-        root = Path(tempfile.mkdtemp(prefix="cgi-")) / "p"
+        root = Path(SPEC_FOLDERS.made(prefix="cgi-")) / "p"
         for target, source in self._copies.items():
             origin = _REPOSITORY / source
             if origin.is_dir():

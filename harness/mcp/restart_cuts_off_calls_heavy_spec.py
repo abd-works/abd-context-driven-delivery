@@ -4,7 +4,6 @@ by the restart and that it can call it again, and the worker process the call st
 a worker process the server keeps between calls. Heavy: these start a real cdd server on a free port, real worker
 processes, and restart the server."""
 
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -15,6 +14,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.mcp_address import PROJECT_HEADER, McpAddress
 from harness.mcp.spec_support import SpecServer, UserHome
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
 # How long the restart waits for the running calls here, in place of the person's thirty seconds.
@@ -64,7 +64,7 @@ def _restarted_with_calls_running(spec, tool: str) -> None:
     spec.server = SpecServer((_CALL_OUTCOMES,))
     spec.server.start()
     spec.server.daemon.servers.restart_wait_seconds = _WAIT_SECONDS
-    spec.project = tempfile.mkdtemp(prefix="cdd-cut-off-project-")
+    spec.project = SPEC_FOLDERS.made(prefix="cut-off-project-")
     pid_file = Path(spec.project) / "worker.pid"
     spec.outcome = {}
     connection = spec.server.held_connection({PROJECT_HEADER: spec.project})

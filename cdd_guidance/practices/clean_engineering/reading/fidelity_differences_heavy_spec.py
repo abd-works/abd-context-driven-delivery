@@ -23,6 +23,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MODEL_ONLY_CLASSES = "Classes the model describes that no code declares"
 MODEL_ONLY_MEMBERS = "Members the model declares that the code lacks"
@@ -86,7 +87,7 @@ with description("the repository's report of where its model and its code disagr
     with context("with this repository loaded whole"):
         with before.all:
             graph = Graph()
-            self.database = tempfile.mkdtemp(prefix="cdd-fidelity-")
+            self.database = SPEC_FOLDERS.made(prefix="fidelity-")
             graph.load_working_copy(str(_REPO), {"clean_engineering": "."}, database=self.database, force=True)
             in_graph = graph.practices.named("clean_engineering").reading.in_graph
             self.classes = list(in_graph.nodes("OoadClass"))

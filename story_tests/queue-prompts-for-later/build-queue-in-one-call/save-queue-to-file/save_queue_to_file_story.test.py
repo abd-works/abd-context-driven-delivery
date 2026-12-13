@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 
 from tools.prompt_queue.examples.prompt_queue_examples import RUN_IT, RUN_THE_HEAVY_TIER, RUNS_THE_TIERS, SAVED_QUEUE, SPARK, id_of, seed_queue, steps
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Queue Prompts For Later
 # Sub-epic: Build Queue In One Call
@@ -23,7 +23,7 @@ with story("Save Queue To File"):
             self.queue = seed_queue()
             self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER, "steps": [RUN_IT], "title": RUN_THE_HEAVY_TIER}])
             self.queue.item(id_of(self.queue, RUN_THE_HEAVY_TIER)).step(1).done()
-            self.saved = Path(tempfile.mkdtemp()) / SAVED_QUEUE
+            self.saved = Path(SPEC_FOLDERS.made()) / SAVED_QUEUE
         with when("the agent saves the queue to SAVED_QUEUE"):
             # Agent -> queue.save_to_file -> Queue.save_to_file(path)
             self.answered = self.queue.save_to_file(str(self.saved))

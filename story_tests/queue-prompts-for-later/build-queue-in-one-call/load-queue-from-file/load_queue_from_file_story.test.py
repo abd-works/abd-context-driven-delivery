@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -18,6 +17,7 @@ from tools.prompt_queue.examples.prompt_queue_examples import (
 )
 from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, SavedQueueNotFound
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Queue Prompts For Later
 # Sub-epic: Build Queue In One Call
@@ -33,10 +33,10 @@ with story("Load Queue From File"):
         with given("another chat saved its queue, holding RUN_THE_HEAVY_TIER given to SPARK, whose theme is RUNS_THE_TIERS, to SAVED_QUEUE"):
             other = seed_queue()
             other.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER, "title": RUN_THE_HEAVY_TIER}])
-            self.saved = Path(tempfile.mkdtemp()) / SAVED_QUEUE
+            self.saved = Path(SPEC_FOLDERS.made()) / SAVED_QUEUE
             other.save_to_file(str(self.saved))
         with and_("the chat's prompt queue holds WRITE_THE_SCENARIOS"):
-            self.folder = Path(tempfile.mkdtemp())
+            self.folder = Path(SPEC_FOLDERS.made())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS)
         with when("the agent loads the queue from SAVED_QUEUE"):
             # Agent -> queue.load_from_file -> Queue.load_from_file(path)
@@ -52,7 +52,7 @@ with story("Load Queue From File"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with when("the agent loads the queue from MISSING_FILE, which is not there"):
-            self.loading = lambda: self.queue.load_from_file(str(Path(tempfile.mkdtemp()) / MISSING_FILE))
+            self.loading = lambda: self.queue.load_from_file(str(Path(SPEC_FOLDERS.made()) / MISSING_FILE))
         with then("the queue refuses it, naming MISSING_FILE"):
             expect(self.loading).to(raise_error(SavedQueueNotFound, contain(MISSING_FILE)))
         with and_("the queue still holds only WRITE_THE_SCENARIOS"):

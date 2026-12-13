@@ -3,7 +3,6 @@ the Stories reading of the working copy, on the real disk: on a machine with lon
 that such a file is not there, though git wrote it, and the whole read stopped on it (#162)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_above_or_equal, contain, equal, expect
@@ -12,6 +11,7 @@ from mamba import after, before, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from harness.graph.file_lines import long_path
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOOKSHOP = Path(__file__).resolve().parents[1] / "fixtures" / "bookshop"
 _STORY_TEST = "change_cart_line_quantity_story.test.md"
@@ -24,7 +24,7 @@ _LONGEST = 270
 
 with description("a story test whose whole path is longer than Windows opens plainly") as self:
     with before.all:
-        self.folder = tempfile.mkdtemp()
+        self.folder = SPEC_FOLDERS.made()
         self.root = Path(self.folder).resolve() / "bookshop"
         shutil.copytree(_BOOKSHOP, self.root)
         deep = self.root / _ADD_BOOKS / _DEEP_FOLDER / _DEEP_FOLDER

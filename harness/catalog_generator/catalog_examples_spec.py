@@ -1,5 +1,4 @@
 """BDD specs for the example files the catalog shows for a fidelity."""
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,6 +8,7 @@ from mamba import before, context, description, it
 from harness.catalog_generator.catalog_examples import CatalogFidelity, ExampleFile, ExampleMarkdown
 from harness.catalog_generator.catalog_practice import CatalogPractice
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
@@ -17,7 +17,7 @@ _PNG = bytes.fromhex(
 
 
 def _examples(files: dict) -> Path:
-    examples = Path(tempfile.mkdtemp()) / "catalog-examples"
+    examples = Path(SPEC_FOLDERS.made()) / "catalog-examples"
     examples.mkdir()
     for file_name, content in files.items():
         if isinstance(content, bytes):

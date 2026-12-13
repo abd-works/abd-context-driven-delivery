@@ -1,6 +1,5 @@
 """The linked worktrees of the repository a checkout's sessions work in, as git lists them (CheckoutWorktrees)."""
 import shutil
-import tempfile
 import threading
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +12,7 @@ from space.session import checkout_worktrees
 from space.session.checkout_worktrees import CheckoutWorktrees
 from space.session.sessions import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class Clock:
@@ -35,10 +35,10 @@ def on_another_thread(work) -> None:
 with description("the linked worktrees of a repository") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp()).resolve()
+        self.repo = Path(SPEC_FOLDERS.made()).resolve()
         self.held = MockGit(self.repo)
         self.held.make_clone()
-        self.worktree = Path(tempfile.mkdtemp()).resolve() / "alpha"
+        self.worktree = Path(SPEC_FOLDERS.made()).resolve() / "alpha"
         self.held.add_worktree("alpha", self.worktree)
         self.sessions = Sessions(self.repo)
         self.worktrees = self.sessions.worktrees

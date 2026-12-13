@@ -2,7 +2,6 @@
 declares for it, keeping a code file that is already there and differs. The Render action that calls it is in
 render_spec.py."""
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -18,6 +17,7 @@ from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.practice_formats import Rendered, Reshaped
 from harness.installation.data_class import data_of
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 AGGREGATE_FILE = "{bounded_context}/{aggregate}/{aggregate}.py"
 # A domain model rendered to Python: one text, each aggregate under a banner naming its bounded context and itself.
@@ -51,7 +51,7 @@ def _placement(outputs: dict[str, list[str]]) -> RenderPlacement:
 
 with description("a render to code that is saved") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-rendered-code-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="rendered-code-"))
 
     with context("with one text holding a section for each aggregate"):
         with before.each:

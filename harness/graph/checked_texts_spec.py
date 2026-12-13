@@ -2,7 +2,6 @@
 2f5349326f11), compared with the text of the graph saved with only those files."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -12,6 +11,7 @@ from harness.graph.checked_texts import CheckedTexts
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { try { return 1; } catch (e) { } }\n}\n"
 _GROWN = _CART.replace("}\n}", "}\n  count() { return 2; }\n}")
@@ -19,7 +19,7 @@ _GROWN = _CART.replace("}\n}", "}\n  count() { return 2; }\n}")
 
 with description("the text of one checked file"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-checked-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="checked-"))
         (self.root / "src").mkdir()
         self.cart, self.till = self.root / "src" / "cart.ts", self.root / "src" / "till.ts"
         self.cart.write_text(_CART, encoding="utf-8")

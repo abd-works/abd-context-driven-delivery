@@ -1,16 +1,16 @@
 """The document a call names, read from the files at the paths it names."""
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import before, description, it
 
 from harness.guidance.documents import load_document
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a document named by a folder") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "story.md").write_bytes(b"# Story\n")
         (self.folder / "map.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
 

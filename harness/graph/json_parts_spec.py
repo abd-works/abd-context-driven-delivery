@@ -4,7 +4,6 @@ and the order the server sends it: the file holds what json.dumps wrote, and no 
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_above, be_below, equal, expect, raise_error
@@ -13,6 +12,7 @@ from mamba import after, before, context, description, it
 from harness.graph import json_parts
 from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.saved_graph import GraphChanges, SavedGraph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SEPARATORS = (",", ":")
 
@@ -62,7 +62,7 @@ class _Writes:
 
 with description("a JSON document written a part at a time"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-json-parts-spec-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="json-parts-spec-"))
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)

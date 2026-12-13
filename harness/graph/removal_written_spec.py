@@ -2,7 +2,6 @@
 node and the nodes under it taken off, every other cell as it was; a drawing that drew none of them passes, and any
 format but a drawing is not written here (cards 598d3cd7d4cb, 6c070de9e1fc, b3e79d76700a)."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -14,6 +13,7 @@ from harness.graph.drawn_again import DrawnBefore
 from harness.graph.file_texts import FileTexts
 from harness.graph.removal_places import RemovalPlaces
 from harness.graph.removal_written import RemovalWritten
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DRAWING = (
     '<mxfile><diagram id="model" name="Model"><mxGraphModel><root>\n'
@@ -36,7 +36,7 @@ def _removal(drawings: dict) -> NodeChange:
 
 with description("a removal written in a drawing from what its change keeps") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "model.drawio").write_text(_DRAWING, encoding="utf-8")
         self.texts = FileTexts()
         self.kept = DrawnBefore("model.drawio", "model.md", _DRAWN, "m/order").said()

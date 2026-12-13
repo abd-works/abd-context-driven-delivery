@@ -5,7 +5,6 @@ write with ``OSError [Errno 22] Invalid argument``, and a write the system still
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -16,11 +15,12 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile, CanvasFileNotWritten  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 with description("a file of a story canvas version") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-canvas-file-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="canvas-file-"))
         self.page = self.folder / "project" / "screens" / "work-in-a-session-1.dc.html"
 
     with after.each:

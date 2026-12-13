@@ -4,13 +4,13 @@ Engineering's, that both practices ask."""
 from expects import be_false, be_true, expect
 from mamba import context, description, it
 
-import tempfile
 from pathlib import Path
 
 from cdd_guidance.practices.source_code import ProjectTestCode
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A project's test code, read by name for files that are not there: a project with no config, in an empty folder.
-_NAMED = ProjectTestCode(Path(tempfile.mkdtemp()), [])
+_NAMED = ProjectTestCode(Path(SPEC_FOLDERS.made()), [])
 
 with description("a file in a working copy BDD reads"):
     with context("that is an end-to-end spec"):

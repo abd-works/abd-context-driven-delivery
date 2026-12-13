@@ -3,7 +3,6 @@
 change and the one after it, written out and compared node by node and edge by edge."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
@@ -13,6 +12,7 @@ from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILES = {
     "src/cart.ts": "export class Cart {\n  total() { return this.tax(); }\n  tax() { return 1; }\n}\n",
@@ -29,7 +29,7 @@ class _Shop:
     """A shop's graph, answered once, then read again as its files change."""
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-answered-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="answered-"))
         for file, text in _FILES.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")

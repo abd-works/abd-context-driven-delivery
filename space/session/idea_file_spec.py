@@ -1,10 +1,10 @@
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
 from space.session.idea_file import IdeaFile
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _TICKET = """# Maintain Tickets On Board
 
@@ -27,7 +27,7 @@ _TICKET = """# Maintain Tickets On Board
 
 
 def _idea_file() -> IdeaFile:
-    file = Path(tempfile.mkdtemp()) / "ticket.md"
+    file = Path(SPEC_FOLDERS.made()) / "ticket.md"
     file.write_text(_TICKET, encoding="utf-8")
     return IdeaFile(file)
 
@@ -60,4 +60,4 @@ with description("an idea file") as self:
 
     with context("that is not there"):
         with it("should link no stories"):
-            expect(IdeaFile(Path(tempfile.mkdtemp()) / "missing.md").story_paths).to(equal([]))
+            expect(IdeaFile(Path(SPEC_FOLDERS.made()) / "missing.md").story_paths).to(equal([]))

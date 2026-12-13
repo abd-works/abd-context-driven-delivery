@@ -3,7 +3,6 @@ changes: written in the text the graph keeps of each file, taken by the graph on
 
 import ast
 import shutil
-import tempfile
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +14,7 @@ import harness.graph.opened_model as opened_model_module
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.location import Location
 from harness.graph.opened_model import LinesEdit, OpenedModel
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FILE = "notes.md"
 # The notes file as it was before any edit.
@@ -95,7 +95,7 @@ def _renamed_line(texts: FileTexts, path: Path, line: int, name: str) -> bool:
 
 with description("a model opened from one file in a session"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp()).resolve()
+        self.root = Path(SPEC_FOLDERS.made()).resolve()
         self.path = self.root / _FILE
         self.path.write_text("# First\n\nsome words\n# Second\n", encoding="utf-8")
         (self.root / "other.md").write_text("# First\n", encoding="utf-8")

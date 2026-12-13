@@ -4,7 +4,6 @@ folder that its .context/config.json lists, read for that project alone."""
 import os
 import shutil
 import stat
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -16,6 +15,7 @@ from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
@@ -36,7 +36,7 @@ def _ddd():
 
 with description("the patterns a graph overlays for a project"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-project-patterns-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="project-patterns-"))
         self.acme = self.folder / "acme"
         _copied_acme(self.acme)
         self.other = self.folder / "other"

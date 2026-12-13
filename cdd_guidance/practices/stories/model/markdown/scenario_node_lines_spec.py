@@ -3,7 +3,6 @@ part each scenario from the next stay between them, and every node of the file s
 it."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -13,6 +12,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 from harness.graph.graph import Graph
 from harness.graph.node_lines import NodeLines
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MAP_FILE = "story-map.md"
 STORY_MAP = "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n"
@@ -54,7 +54,7 @@ def _lines_held(graph: Graph) -> list:
 
 with description("the lines a scenarios document writes a scenario on, moved before another scenario") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / SCENARIOS_FILE).parent.mkdir(parents=True)
         (self.root / MAP_FILE).write_text(STORY_MAP, encoding="utf-8")
         (self.root / SCENARIOS_FILE).write_text(SCENARIOS, encoding="utf-8")
@@ -118,7 +118,7 @@ def _step_lines(graph: Graph, scenario: str, held: str) -> tuple:
 
 with description("the lines a scenarios document writes a scenario on, a step of it taken out") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / SCENARIOS_FILE).parent.mkdir(parents=True)
         (self.root / MAP_FILE).write_text(STORY_MAP, encoding="utf-8")
         (self.root / SCENARIOS_FILE).write_text(BROKEN_SCENARIOS, encoding="utf-8")

@@ -8,7 +8,6 @@ the whole read."""
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -22,6 +21,7 @@ import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
 from harness.graph.graph import Graph  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _STORY_MAP = "# (E) Sell Books\n## (S) Customer --> Browse Book List\n"
 _STORY_FILE = "story_tests/sell-books/browse-book-list/browse_book_list_story.test.md"
@@ -95,7 +95,7 @@ def _paired(graph: Graph, kind: str) -> list:
 
 with description("a UX map kept as the graph's slice, read again after the steps its interaction pairs were reworded in their places") as self:
     with before.all:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         root = Path(self._folder.name).resolve()
         before_graph = _kept_as_slice(root)
         self.old_when = _step(before_graph, "when the Customer opens the book list").node_id
@@ -129,7 +129,7 @@ with description("a UX map kept as the graph's slice, read again after the steps
 
 with description("a UX map kept as the graph's slice, read again after a story change that leaves its interaction's pair no When→Then pair") as self:
     with before.each:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         _kept_as_slice(self.root)
 
@@ -155,7 +155,7 @@ _DESCRIBED = _SCENARIOS.replace("# Story: Browse Book List\n", "# Story: Browse 
 
 with description("a UX map kept as the graph's slice, after a refresh of the story file whose steps its interaction pairs") as self:
     with before.all:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         root = Path(self._folder.name).resolve()
         _kept_as_slice(root)
         self.graph = _graph_of(root)
@@ -192,7 +192,7 @@ def _fields_alone(graph: Graph) -> list:
 
 with description("a UX map whose screen and control still serve steps alone, read into the graph") as self:
     with before.all:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         root = Path(self._folder.name).resolve()
         _write(root, ".context/story-map.md", _STORY_MAP)
         _write(root, _STORY_FILE, _SCENARIOS)

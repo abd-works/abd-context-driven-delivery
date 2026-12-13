@@ -1,6 +1,5 @@
 """Pattern overlays extend practice query packs without replacing them."""
 
-import tempfile
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -16,6 +15,7 @@ from harness.graph.saved_graph import NodeIdentity
 from harness.graph.pattern_overlays import GraphOverlay, PatternOverlays
 from harness.graph.practice_rule import PracticeGraphRule
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _sample_copy() -> Path:
@@ -23,7 +23,7 @@ def _sample_copy() -> Path:
     shared sample that other specs, such as validate's, copy and read back."""
     import shutil
 
-    copy = Path(tempfile.mkdtemp(prefix="cdd-graph-spec-")) / "input"
+    copy = Path(SPEC_FOLDERS.made(prefix="graph-spec-")) / "input"
     shutil.copytree(_HERE / "_examples" / "input", copy, ignore=shutil.ignore_patterns("graph.json"))
     return copy
 

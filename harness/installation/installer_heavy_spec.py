@@ -13,6 +13,7 @@ if str(_REPO_ROOT) not in sys.path:
 from harness.mcp.claude_plugins import ClaudePlugins, PluginInstall
 from harness.agent_tools.agent_tools import InstalledName, ToolsetReference
 from harness.installation.installer import Installer, ToolsetInstallFailed
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Published:
@@ -39,8 +40,8 @@ class _ScriptedClaude(ClaudePlugins):
     OWN_FOLDER = str(Path("own") / "chat-ui" / "pane")
 
     def __init__(self, listed: str) -> None:
-        self.claude_folder = Path(tempfile.mkdtemp(prefix="cdd-claude-settings-"))
-        self.home_folder = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.claude_folder = Path(SPEC_FOLDERS.made(prefix="claude-settings-"))
+        self.home_folder = Path(SPEC_FOLDERS.made(prefix="home-"))
         super().__init__(CddHome(self.home_folder), claude_folder=self.claude_folder)
         for plugin in (_BOARD, _CDD, _QUEUE):
             plugin.folder.mkdir(parents=True, exist_ok=True)
@@ -223,7 +224,7 @@ def _last_logged_install(path: Path) -> dict:
 
 def _publish_with_orphan(spec) -> None:
     """Publish the sample agent toolset into a folder of the spec's own, beside a skill no install published."""
-    spec._tmp = tempfile.mkdtemp()
+    spec._tmp = SPEC_FOLDERS.made()
     spec.tree = Path(spec._tmp)
     spec.installer = Installer.create(ide="Cursor", path=spec.tree, repo=_REPO_ROOT)
     spec.installer.install([SampleAgenticOps()])
@@ -263,7 +264,7 @@ with description("an agent toolset") as self:
         # (S) Installer --> Generate skills and commands from Agent Toolset
         with context("that are annotated as skills and commands"):
             with before.all:
-                self._tmp = tempfile.mkdtemp()
+                self._tmp = SPEC_FOLDERS.made()
                 self.tree = Path(self._tmp)
                 self.installer = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)
                 self.installer.install([SampleAgenticOps()])
@@ -304,7 +305,7 @@ with description("an agent toolset") as self:
 
             with context("also annotated for MCP"):
                 with before.all:
-                    self._branch_tmp = tempfile.mkdtemp()
+                    self._branch_tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._branch_tmp)
                     self.installer = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)
                     self.mcp = self.installer.install([SampleMcpOps()]).of(McpInstallation)
@@ -374,7 +375,7 @@ with description("an agent toolset") as self:
             # (S) Installer --> Register Agent Toolsets as Cursor hooks
             with context("that are annotated as Cursor hooks"):
                 with before.all:
-                    self._branch_tmp = tempfile.mkdtemp()
+                    self._branch_tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._branch_tmp)
                     self.installer = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)
                     self.run = self.installer.install([SampleHookOps()])
@@ -405,7 +406,7 @@ with description("an agent toolset") as self:
 
             with context("that are not annotated as Cursor hooks and a hooks manifest is already on the IDE path"):
                 with before.each:
-                    self._branch_tmp = tempfile.mkdtemp()
+                    self._branch_tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._branch_tmp)
                     prior = self.tree / "hooks.json"
                     prior.write_text(
@@ -424,7 +425,7 @@ with description("an agent toolset") as self:
 
     with context("that is a Guidance toolset"):
         with before.all:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             self.tree = Path(self._tmp)
             self.tool = SampleGuidance(format="markdown")
             self.installer = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)
@@ -550,7 +551,7 @@ with description("an agent toolset") as self:
 
             with context("that has a prior publish of MCP tools on the IDE path"):
                 with before.each:
-                    self._tmp = tempfile.mkdtemp()
+                    self._tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._tmp)
                     Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install([SampleMcpOps()])
 
@@ -598,7 +599,7 @@ with description("an agent toolset") as self:
                         + "\n",
                         encoding="utf-8",
                     )
-                    self._tmp = tempfile.mkdtemp()
+                    self._tmp = SPEC_FOLDERS.made()
                     self.project = Path(self._tmp)
                     self.cursor = self.project / ".cursor"
                     self.cursor.mkdir()
@@ -623,7 +624,7 @@ with description("an agent toolset") as self:
             # (S) Installer --> Generate Installer Skill
             with context("with the installer toolset as the only deploy subject"):
                 with before.all:
-                    self._tmp = tempfile.mkdtemp()
+                    self._tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._tmp)
                     self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
                         [Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)]
@@ -666,7 +667,7 @@ with description("an agent toolset") as self:
                     expect(names).not_to(contain("installer.clean"))
 
                 with it("should install only itself via install_self"):
-                    tree = Path(tempfile.mkdtemp())
+                    tree = Path(SPEC_FOLDERS.made())
                     try:
                         Installer.create(ide="Cursor", path=tree, repo=_REPO_ROOT).install_self()
                         path = InstalledTree(tree).command_path("install")
@@ -684,7 +685,7 @@ with description("an agent toolset") as self:
             # (S) Installer --> Raise Error on Install Failure
             with context("that is given a toolset reference that cannot be instantiated"):
                 with it("should raise instead of skipping the toolset"):
-                    tree = Path(tempfile.mkdtemp())
+                    tree = Path(SPEC_FOLDERS.made())
                     try:
 
                         def run():
@@ -699,7 +700,7 @@ with description("an agent toolset") as self:
             # (S) Installer --> Diagnose the finished install
             with context("with a previous install on the diagnostics log"):
                 with before.each:
-                    self._branch_tmp = tempfile.mkdtemp()
+                    self._branch_tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._branch_tmp)
                     self.installer = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)
                     self.log = self.tree / "diagnostics.json"
@@ -831,7 +832,7 @@ with description("an agent toolset") as self:
                 with it("should not record a temp install path in the shared install state"):
                     shared = Path(__file__).resolve().parent / ".install-state.json"
                     before = shared.read_text(encoding="utf-8") if shared.is_file() else ""
-                    tmp = tempfile.mkdtemp()
+                    tmp = SPEC_FOLDERS.made()
                     try:
                         Installer.create(ide="Cursor", path=tmp, repo=self.repo).install([])
                         after = shared.read_text(encoding="utf-8") if shared.is_file() else ""
@@ -855,7 +856,7 @@ with description("a practice guidance class") as self:
     # (S) Installer --> Deploy Practice guidance instructions
     with context("with instructions"):
         with before.all:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             self.tree = Path(self._tmp)
             self.tool = SamplePracticeGuidance(format="markdown")
             self.installer = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)
@@ -904,7 +905,7 @@ with description("a practice guidance class") as self:
             with before.each:
                 from harness.installation.files import RulesInstallation
 
-                self._own_tmp = tempfile.mkdtemp()
+                self._own_tmp = SPEC_FOLDERS.made()
                 self.tree = Path(self._own_tmp)
                 self.text = "See [tools](../../references/language-tools.md); follow `practices/ddd/ddd-model.mdc`."
                 self.dest = self.tree / "rules" / "practices" / "ddd" / "ddd-model.md"
@@ -927,7 +928,7 @@ with description("a practice guidance class") as self:
 
         with context("with an always-on rule in cdd_guidance/rules"):
             with before.each:
-                self._own_tmp = tempfile.mkdtemp()
+                self._own_tmp = SPEC_FOLDERS.made()
                 self.tree = Path(self._own_tmp)
                 self.source = self.tree / "source" / "coding.mdc"
                 self.source.parent.mkdir(parents=True)
@@ -981,7 +982,7 @@ with description("a practice guidance class") as self:
     # (S) Installer --> Deploy Practice guidance rules
     with context("with rules"):
         with before.all:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             self.tree = Path(self._tmp)
             self.tool = SamplePracticeGuidance(format="markdown")
             self.installer = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT)
@@ -1013,7 +1014,7 @@ with description("a practice guidance class") as self:
                 from cdd_guidance.practices.bdd.bdd import Bdd
                 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
-                self._branch_tmp = tempfile.mkdtemp()
+                self._branch_tmp = SPEC_FOLDERS.made()
                 self.tree = Path(self._branch_tmp)
                 Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
                     [Bdd(), CleanEngineering()]
@@ -1053,7 +1054,7 @@ with description("a practice guidance class") as self:
                 Car = ToolsetReference.parsed("cdd_guidance.practices._examples.car.car:Car").toolset_class
                 from cdd_guidance.actions._examples.car_story.car_story import CarStory
 
-                self._branch_tmp = tempfile.mkdtemp()
+                self._branch_tmp = SPEC_FOLDERS.made()
                 self._car_tree = Path(self._branch_tmp)
                 Installer.create(ide="Cursor", path=self._car_tree, repo=_REPO_ROOT).install(
                     [Car(), CarStory()]
@@ -1080,7 +1081,7 @@ with description("a practice guidance class") as self:
     # (S) Installer --> Deploy Practice guidance fidelities
     with context("with fidelities"):
         with before.all:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             self.tree = Path(self._tmp)
             self.tool = SamplePracticeWithFidelities(format="markdown")
             self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install([self.tool]).of(McpInstallation)
@@ -1149,7 +1150,7 @@ with description("a practice guidance class") as self:
                 with before.all:
                     from cdd_guidance.practices.stories.stories import Stories
 
-                    self._branch_tmp = tempfile.mkdtemp()
+                    self._branch_tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._branch_tmp)
                     self.tool = Stories()
                     self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
@@ -1170,7 +1171,7 @@ with description("a practice guidance class") as self:
 
             with context("that has been installed for VS Code"):
                 with before.all:
-                    self._branch_tmp = tempfile.mkdtemp()
+                    self._branch_tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._branch_tmp)
                     Installer.create(ide="VS Code", path=self.tree, repo=_REPO_ROOT).install(
                         [SamplePracticeWithFidelities(format="markdown")]
@@ -1218,7 +1219,7 @@ with description("lifecycle actions annotated for installation") as self:
                     from cdd_guidance.actions.satisfy.satisfy import Satisfy
                     from cdd_guidance.actions.sketch.sketch import Sketch
 
-                    self._tmp = tempfile.mkdtemp()
+                    self._tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._tmp)
                     self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
                         [
@@ -1272,7 +1273,7 @@ with description("lifecycle actions annotated for installation") as self:
                 with before.all:
                     from cdd_guidance.actions.improvement.improvement import Improvement
 
-                    self._tmp = tempfile.mkdtemp()
+                    self._tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._tmp)
                     self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
                         [Improvement()]
@@ -1294,7 +1295,7 @@ with description("lifecycle actions annotated for installation") as self:
                 with before.all:
                     from cdd_guidance.actions.generate.generate import Generate
 
-                    self._tmp = tempfile.mkdtemp()
+                    self._tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._tmp)
                     self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
                         [Generate()]
@@ -1321,7 +1322,7 @@ with description("lifecycle actions annotated for installation") as self:
                     from cdd_guidance.actions.improvement.improvement import Improvement
                     from cdd_guidance.actions.validate.validate import Validate
 
-                    self._tmp = tempfile.mkdtemp()
+                    self._tmp = SPEC_FOLDERS.made()
                     self.tree = Path(self._tmp)
                     self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
                         [Improvement(), Validate()]
@@ -1356,7 +1357,7 @@ with description("guidance agents"):
         self.machine.leave()
 
     with it("should install the agents from cdd_guidance/agents"):
-        tree = Path(tempfile.mkdtemp())
+        tree = Path(SPEC_FOLDERS.made())
         try:
             InstallRun(Installer.create(ide="Cursor", path=tree, repo=_REPO_ROOT), [], replace=False)._install_agents()
             installed = sorted(path.name for path in (tree / "agents").glob("*.md"))
@@ -1407,7 +1408,7 @@ with description("toolsets installed for Claude Code") as self:
         self.machine.leave()
 
     with before.all:
-        self._branch_tmp = tempfile.mkdtemp()
+        self._branch_tmp = SPEC_FOLDERS.made()
         self.project = Path(self._branch_tmp)
         self.tree = self.project / ".claude"
         self.tree.mkdir()
@@ -1555,7 +1556,7 @@ with description("toolsets installed for Claude Code") as self:
 
     with context("finding Claude Code in the desktop app"):
         with before.each:
-            self.local = Path(tempfile.mkdtemp(prefix="cdd-local-app-data-"))
+            self.local = Path(SPEC_FOLDERS.made(prefix="local-app-data-"))
             self.saved = {name: os.environ.get(name) for name in ("APPDATA", "LOCALAPPDATA")}
             os.environ["APPDATA"] = str(self.local / "Roaming")
             os.environ["LOCALAPPDATA"] = str(self.local)
@@ -1601,7 +1602,7 @@ with description("Repo branch commands installed into Cursor") as self:
         self.machine.leave()
 
     with before.all:
-        self._tmp = tempfile.mkdtemp()
+        self._tmp = SPEC_FOLDERS.made()
         self.tree = Path(self._tmp)
         self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
             [ToolsetReference.parsed("space.repo.repo:Repo")]

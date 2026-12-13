@@ -22,6 +22,7 @@ from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _import_format_adapters() -> None:
@@ -53,8 +54,7 @@ with description("Sketch toolset") as self:
 
     with context("find_template tool"):
         with it("returns the agent-dir template when agent_dir was set at construction"):
-            import tempfile
-            with tempfile.TemporaryDirectory() as agent_dir:
+            with SPEC_FOLDERS.temporary() as agent_dir:
                 templates_dir = Path(agent_dir) / "templates"
                 templates_dir.mkdir()
                 template_path = templates_dir / "test-sketch.md"
@@ -69,8 +69,7 @@ with description("Sketch toolset") as self:
             expect(content).to(contain("heading-and-indent notation"))
 
         with it("returns the agent's own *-sketch.* when the templates directory contains one"):
-            import tempfile
-            with tempfile.TemporaryDirectory() as agent_dir:
+            with SPEC_FOLDERS.temporary() as agent_dir:
                 templates_dir = Path(agent_dir) / "templates"
                 templates_dir.mkdir()
                 template_path = templates_dir / "demo-sketch.md"
@@ -93,8 +92,7 @@ with description("Sketch toolset") as self:
             expect(content).to(contain("project agent template"))
 
         with it("reads the agent_dir the sketch was made with when the call names none"):
-            import tempfile
-            with tempfile.TemporaryDirectory() as agent_dir:
+            with SPEC_FOLDERS.temporary() as agent_dir:
                 (Path(agent_dir) / "templates").mkdir()
                 (Path(agent_dir) / "templates" / "made-sketch.md").write_text("# made-with template\n", encoding="utf-8")
                 content = Sketch(agent_dir=agent_dir).find_template()

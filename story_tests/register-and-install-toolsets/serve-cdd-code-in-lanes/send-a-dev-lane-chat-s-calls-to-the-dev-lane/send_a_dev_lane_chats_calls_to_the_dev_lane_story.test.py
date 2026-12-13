@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, have_len, raise_error
@@ -9,6 +8,7 @@ from expects import be_empty, contain, equal, expect, have_len, raise_error
 from harness.mcp.server_lanes import LaneCallFailed
 from harness.mcp.examples.server_lanes_examples import DevLaneInProcess, FEATURE_TOOL, LEDGER_FOLDER_TOOL, LEDGER_IS_LOCKED, LOCKED_LEDGER_TOOL, seed_feature_host, seed_host, seed_main_checkout, seed_stable_lane_routing, seed_ticket_worktree
 from story_test import and_, but_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Register And Install Toolsets
 # Sub-epic: Serve CDD Code In Lanes
@@ -22,7 +22,7 @@ from story_test import and_, but_, given, scenario, story, then, when
 with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
     with scenario("Answer a ticket worktree's call on the served feature"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree"):
-            root = Path(tempfile.mkdtemp())
+            root = Path(SPEC_FOLDERS.made())
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
             self.dev_lane = DevLaneInProcess(seed_host(self.worktree))
             self.lanes, self.stable_host = seed_stable_lane_routing(root, self.dev_lane)
@@ -37,7 +37,7 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             expect(self.dev_lane.handed_over).to(have_len(1))
     with scenario("Answer a main chat's call on the stable lane"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree"):
-            root = Path(tempfile.mkdtemp())
+            root = Path(SPEC_FOLDERS.made())
             worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
             self.dev_lane = DevLaneInProcess(seed_host(worktree))
             self.lanes, self.stable_host = seed_stable_lane_routing(root, self.dev_lane)
@@ -51,7 +51,7 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             expect(self.dev_lane.handed_over).to(be_empty)
     with scenario("Run dev-lane chats on main until a feature is served"):
         with given("checkout-flow's worktree seed_ticket_worktree"):
-            root = Path(tempfile.mkdtemp())
+            root = Path(SPEC_FOLDERS.made())
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
             self.dev_lane = DevLaneInProcess(seed_host(self.worktree))
             self.lanes, self.stable_host = seed_stable_lane_routing(root, self.dev_lane)
@@ -65,7 +65,7 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             expect(self.dev_lane.handed_over).to(be_empty)
     with scenario("Show the chat the failure the dev lane met"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree"):
-            root = Path(tempfile.mkdtemp())
+            root = Path(SPEC_FOLDERS.made())
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
             self.lanes, self.stable_host = seed_stable_lane_routing(root, DevLaneInProcess(seed_host(self.worktree)))
             self.lanes.dev.home.serve_from(self.worktree)
@@ -77,7 +77,7 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
     # has, because the stable lane listed its own tools to every chat.
     with scenario("List the served feature's tools to a dev-lane chat"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree on a feature that adds FEATURE_TOOL"):
-            root = Path(tempfile.mkdtemp())
+            root = Path(SPEC_FOLDERS.made())
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "dev-side"))
             self.dev_lane = DevLaneInProcess(seed_feature_host(self.worktree))
             self.lanes, self.stable_host = seed_stable_lane_routing(root, self.dev_lane)
@@ -93,7 +93,7 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
     # Answered 2026-11-23 (bolt-15): once the served feature's worktree is gone, the dev lane falls back to main and says so.
     with scenario("Run dev-lane chats on main once the served feature's worktree is gone"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree"):
-            root = Path(tempfile.mkdtemp())
+            root = Path(SPEC_FOLDERS.made())
             self.main = seed_main_checkout(root / "dev-side")
             served = seed_ticket_worktree(root / "dev-side", self.main)
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root / "other-side"))

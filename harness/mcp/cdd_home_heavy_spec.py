@@ -7,7 +7,6 @@ import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +19,7 @@ from mamba import after, before, context, description, it
 from harness.git.folder_deletion import FolderDeletion
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.cdd_home_checkout_examples import BOARD_MOD, QUEUE_MOD, checkout_with_board_mod
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # One install's publishing in a process of its own, repeated so the processes overlap however they start.
 _PUBLISH_IN_ITS_OWN_PROCESS = (
@@ -60,7 +60,7 @@ def _start_publishing(home: CddHome) -> subprocess.Popen:
 
 with description("a cdd home's Claude Code plugins") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="home-"))
         self.home = CddHome(self.root / ".cdd")
         self.home.folder.mkdir(parents=True)
         # The home serves this checkout pinned, so publishing reads the mods here and writes nothing back into it.

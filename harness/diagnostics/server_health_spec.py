@@ -5,7 +5,6 @@ The chat bar draws this report as its server health mark, panel and toasts (`har
 have no plugin test yet: the TypeScript tests of the same names were removed in 8c56ab052."""
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_none, equal, expect
@@ -19,13 +18,14 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from harness.diagnostics.server_health import ServerHealth  # noqa: E402
 from harness.release.test_runs import TestCadence, TestRunRecord  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 STEP = "Delete Ticket › Refuse to delete a ticket the board does not have › 3 Then the board says no ticket named 'no-such-ticket' on the board"
 
 
 with description("server health") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="server-health-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="server-health-"))
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)

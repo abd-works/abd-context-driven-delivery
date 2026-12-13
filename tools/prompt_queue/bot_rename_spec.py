@@ -1,4 +1,3 @@
-import tempfile
 from pathlib import Path
 
 from mamba import before, context, describe, it
@@ -6,11 +5,12 @@ from expects import equal, expect, raise_error
 
 from harness.installation.json_file import JsonFile
 from tools.prompt_queue.prompt_queue import Queue, RobotNameTaken
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with describe("a robot renamed from the queue band"):
     with before.each:
-        self.queue = Queue("chat-1", Path(tempfile.mkdtemp()) / "prompt-queue.json")
+        self.queue = Queue("chat-1", Path(SPEC_FOLDERS.made()) / "prompt-queue.json")
         self.queue.new_bot("Gears", "The band's view", [{"text": "Write the scenarios", "title": "Write the scenarios"}, {"text": "Run the unit tier", "title": "Run the unit tier"}])
         self.queue.new_bot("Sparky", "", [{"text": "Write the brief", "title": "Write the brief"}])
 

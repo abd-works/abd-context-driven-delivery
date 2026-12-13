@@ -1,12 +1,12 @@
 """Specs for the values an owner's code holds and its markdown names by a marker: the markdown is filled from them as it
 is read, so a number a check holds is typed in the code alone."""
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
 from harness.markdown.markdown import Markdown, MarkdownScope
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Cart:
@@ -15,7 +15,7 @@ class _Cart:
 
 with description("markdown whose owner holds a value its text names by a marker") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="markdown-values-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="markdown-values-"))
         (self.folder / "cart.md").write_text("## Overview\n\nA cart holds {{cart.most_lines}} lines, and {{ticket}} names it.\n", encoding="utf-8")
 
     with context("read in a scope that holds the value"):

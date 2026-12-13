@@ -2,7 +2,6 @@
 model."""
 
 import shutil
-import tempfile
 from pathlib import Path
 from expects import be_above, be_false, be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
@@ -20,6 +19,7 @@ from cdd_guidance.practices.clean_engineering.model.field_types import Relations
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model import BoardArrowRouter, ClassBoard, WhiteboardCleanEngineeringModel
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _class_with(name: str, sequential_order: int, properties: list) -> OoadClass:
@@ -463,7 +463,7 @@ with description("a modules view drawn on a Claude whiteboard") as self:
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
-    folder = Path(tempfile.mkdtemp(prefix="board-title-"))
+    folder = Path(SPEC_FOLDERS.made(prefix="board-title-"))
     try:
         file = folder / name
         RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))

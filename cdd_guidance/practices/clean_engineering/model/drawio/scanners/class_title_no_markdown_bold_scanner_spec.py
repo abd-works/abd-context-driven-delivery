@@ -1,5 +1,4 @@
 """BDD: class-title-no-markdown-bold — `**` must not appear in class titles."""
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -8,6 +7,7 @@ from mamba import context, description, it
 from cdd_guidance.practices.clean_engineering.model.drawio.scanners.class_title_no_markdown_bold_scanner import (
     ClassTitleNoMarkdownBoldScanner,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FAULTY = """\
 <mxfile host="test">
@@ -44,7 +44,7 @@ _CLEAN = """\
 
 class _ScannerExample(ClassTitleNoMarkdownBoldScanner):
     def scan_xml(self, xml: str):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(SPEC_FOLDERS.made())
         path = tmp / "model.drawio"
         path.write_text(xml, encoding="utf-8")
         files = self.collect_drawio_files(tmp)

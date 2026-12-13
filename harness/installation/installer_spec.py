@@ -1,7 +1,6 @@
 """The installer's diagnose-install instructions, as a skill or an MCP client asks for them."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -16,13 +15,14 @@ from harness.installation.repository_toolsets import RepositoryToolsets, Toolset
 from harness.mcp.cdd_home import RuntimeRecordUnreadable
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the cdd server does
 import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's installation with the Installer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO = Path(__file__).resolve().parents[2]
 
 
 with description("the installer's diagnose-install instructions"):
     with before.each:
-        installer = Installer.create(ide="Claude", path=tempfile.mkdtemp(prefix="installer-diagnose-"), repo=_REPO)
+        installer = Installer.create(ide="Claude", path=SPEC_FOLDERS.made(prefix="installer-diagnose-"), repo=_REPO)
         self.text = AgentInstructions.for_callable(Installer.diagnose_install, installer).expand({}).instructions
 
     with it("should say how the install compares with the last one, asked with no arguments"):
@@ -58,7 +58,7 @@ def _written_skill_in(folder: Path) -> Path:
 
 def _folder_with_a_last_install(self) -> None:
     """An IDE folder holding one skill the last install wrote, listed in the folder's record."""
-    self.folder = Path(tempfile.mkdtemp(prefix="installer-last-install-"))
+    self.folder = Path(SPEC_FOLDERS.made(prefix="installer-last-install-"))
     self.installer = Installer.create(ide="Claude", path=self.folder, repo=_REPO)
     self.skill = _written_skill_in(self.folder)
     self.installer.record.track(self.skill)
@@ -125,7 +125,7 @@ class _CddArchitecture:
 
 with description("the installer of a project whose config lists a guideline CDD renamed"):
     with before.each:
-        project = Path(tempfile.mkdtemp(prefix="installer-old-guideline-"))
+        project = Path(SPEC_FOLDERS.made(prefix="installer-old-guideline-"))
         (project / ".context").mkdir()
         (project / ".context" / "config.json").write_text('{"guidelines": ["cdd_web_domain_access"]}', encoding="utf-8")
         self.installer = Installer.create(ide="Claude", path=project / ".claude", repo=_REPO)
@@ -149,7 +149,7 @@ def _repository_at(self, commit: str) -> None:
 
 with description("an IDE folder's commands, skills and rules once the repository it was installed from moves on"):
     with before.each:
-        self.sandbox = Path(tempfile.mkdtemp(prefix="installer-stale-"))
+        self.sandbox = Path(SPEC_FOLDERS.made(prefix="installer-stale-"))
         self.repo = self.sandbox / "cdd"
         self.folder = self.repo / ".claude"
         self.folder.mkdir(parents=True)
@@ -196,7 +196,7 @@ with description("an IDE folder's commands, skills and rules once the repository
 
 with description("an install record that adds to the last install"):
     with it("should keep the commit the last full install was written from, so a refresh of two commands hides no stale text"):
-        folder = Path(tempfile.mkdtemp(prefix="installer-keep-commit-"))
+        folder = Path(SPEC_FOLDERS.made(prefix="installer-keep-commit-"))
         record = InstallRecord(InstallTarget(IdeLayout("Claude"), folder))
         record.commit = _EARLIER
         record.save()

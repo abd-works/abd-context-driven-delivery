@@ -2,7 +2,6 @@
 import json
 import os
 import sys
-import tempfile
 import time
 from unittest.mock import patch
 from pathlib import Path
@@ -22,6 +21,7 @@ from harness.mcp.tool_calls import HeldCall
 from harness.installation.json_file import JsonFile
 from harness.chat.chat import CHECKED_IN_FOLDER, FORGOTTEN_SECONDS, STATE_FILE, SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
 from harness.installation.data_class import data_of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHAT = "ad6c04ab-chat"
 WORKTREE = "C:\\dev\\pets-checkout-flow"
@@ -93,8 +93,8 @@ def _prompt_of(link: str) -> str:
 
 with description("a chat") as self:
     with before.each:
-        self.chats = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
-        self.claude_config = Path(tempfile.mkdtemp(prefix="claude-config-"))
+        self.chats = Path(SPEC_FOLDERS.made(prefix="chats-"))
+        self.claude_config = Path(SPEC_FOLDERS.made(prefix="claude-config-"))
         self.projects = self.claude_config / "projects"
         self.projects.mkdir()
         os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
@@ -288,7 +288,7 @@ with description("a chat") as self:
                 with before.each:
                     transcript = self.projects / "C--dev-repo" / f"{CHAT}.jsonl"
                     transcript.write_text(transcript.read_text(encoding="utf-8") + _titled("Renamed review") + "\n", encoding="utf-8")
-                    moved = Path(tempfile.mkdtemp(prefix="claude-config-moved-"))
+                    moved = Path(SPEC_FOLDERS.made(prefix="claude-config-moved-"))
                     os.environ["CLAUDE_CONFIG_DIR"] = str(moved)
                     CLOCK[0] += 31
                     Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
@@ -565,7 +565,7 @@ with description("a chat") as self:
 
 with description("a new chat's link") as self:
     with before.each:
-        self.link = Chats(Path(tempfile.mkdtemp()), RecordedChatOpener(Path(tempfile.mkdtemp()) / "opened.txt")).new_chat(WORKTREE, NEW_CHAT_PROMPT).link
+        self.link = Chats(Path(SPEC_FOLDERS.made()), RecordedChatOpener(Path(SPEC_FOLDERS.made()) / "opened.txt")).new_chat(WORKTREE, NEW_CHAT_PROMPT).link
         self.prompt = parse_qs(urlsplit(self.link).query)["q"][0]
 
     with it("should keep the prompt it was given first"):

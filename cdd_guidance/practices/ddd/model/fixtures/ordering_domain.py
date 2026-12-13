@@ -4,7 +4,6 @@ saves."""
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from cdd_guidance.actions.render.rendered_code import RenderedCode
@@ -13,6 +12,7 @@ from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedConte
 from harness.graph.rule_fixture import RuleFixture
 from harness.guidance.practice_formats import RenderRequest
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MARKER = "# Ordering\n\nWhere a customer fills a cart and submits it as an order.\n"
 
@@ -124,7 +124,7 @@ class OrderingDomain:
         self._code = ORDERING_FILES[language]
         self._fixture = RuleFixture(Ddd, {"ordering/.context/bounded-context.md": _MARKER, **self._code})
         self._fidelity = Ddd(fidelity="model").fidelities.current
-        self._saved = tempfile.TemporaryDirectory()
+        self._saved = SPEC_FOLDERS.temporary()
 
     @property
     def _text(self) -> str:

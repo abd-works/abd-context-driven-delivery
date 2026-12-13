@@ -4,7 +4,6 @@ package from the registry and vite builds the page, which takes minutes, so this
 other scenario of the editor apps stubs npm at the boundary *App* calls (``ThrowawayNpm``)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, equal, expect
@@ -13,6 +12,7 @@ from mamba import after, before, description, it
 from harness.apps.app import App, AppPackage, AppPage, AppServer, AppStatus, NodeScript, Npm
 from space.kanban.board_app import APP_FOLDER
 from space.kanban.editor_apps_examples import free_port
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # npm install fetches every package of the board app; on a slow machine it and the build each take minutes.
 _INSTALL_SECONDS = 900
@@ -26,7 +26,7 @@ _BESIDE = (Path(".claude") / "language-adapters" / "typescript", Path("harness")
 
 with description("the CDD Kanban installed with real npm") as self:
     with before.all:
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-kanban-e2e-"))
+        self.top = Path(SPEC_FOLDERS.made(prefix="kanban-e2e-"))
         self.folder = self.top / APP_FOLDER.relative_to(_CHECKOUT)
         shutil.copytree(APP_FOLDER, self.folder, ignore=_LEFT_OUT)
         for beside in _BESIDE:

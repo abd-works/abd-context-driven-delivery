@@ -1,7 +1,6 @@
 """Writing an operation's skill or slash-command markdown at install."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -14,6 +13,7 @@ from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_mark import InstallMark
 from harness.installation.install_target import InstallTarget
 from harness.installation.repository_toolsets import RepositoryToolsets
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 @agent_toolset
@@ -47,7 +47,7 @@ with description("an operation installed as a slash command"):
     with context("with instructions that fail when they are read"):
         with before.each:
             self.tool = _UnreadableInstructions().tools["instructions"]
-            self.installation = CommandInstallation.into(InstallTarget(IdeLayout("Claude"), tempfile.mkdtemp()))
+            self.installation = CommandInstallation.into(InstallTarget(IdeLayout("Claude"), SPEC_FOLDERS.made()))
 
         with it("should stop the install instead of writing the docstring as the command"):
             expect(lambda: self.installation.install(self.tool)).to(raise_error(InstructionsUnreadableAtInstall))
@@ -63,7 +63,7 @@ with description("an operation installed as a slash command"):
 
     with context("run by the repository's own script"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp(prefix="files-spec-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="files-spec-"))
             self.checkout = self.folder / "cdd"
             (self.checkout / "scripts").mkdir(parents=True)
             (self.checkout / "scripts" / "install.py").write_text("", encoding="utf-8")
@@ -92,7 +92,7 @@ with description("an operation installed as a slash command"):
 
 with description("a file an install writes"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="files-spec-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="files-spec-"))
         self.installation = CommandInstallation.into(InstallTarget(IdeLayout("Claude"), self.folder))
         self.installation.install(_Installs().tools["install"])
         self.written = next(self.folder.rglob("install.md"))
@@ -123,7 +123,7 @@ def _described(writer, overview: str) -> str:
 
 with description("a skill's description, which every chat's start-up lists for each skill"):
     with before.each:
-        self.writer = SkillInstallation.into(InstallTarget(IdeLayout("Claude"), tempfile.mkdtemp()))
+        self.writer = SkillInstallation.into(InstallTarget(IdeLayout("Claude"), SPEC_FOLDERS.made()))
 
     with context("with an overview whose first paragraph runs to many sentences"):
         with it("should describe the skill with its first sentence alone, as the body holds the rest"):

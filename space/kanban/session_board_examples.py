@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import shutil
-import tempfile
 from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
@@ -32,6 +31,7 @@ from space.kanban.board import Board
 from space.repo.mock_repo import MockGit
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from space.work_state import WorkState
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STAMP = "2026-11-01T10:00:00Z"
 STORY_MAP_FILE = ".context/story-map.md"
@@ -241,7 +241,7 @@ LEAVE_SESSION_COMMIT = "checkout-flow: leave session"
 def _empty_repository() -> Path:
     """An empty git repository on main, with the spec's committer in its config and no sample hooks, made once for the
     process: every example that needs a checkout copies its .git folder rather than starting git to make one."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-empty-repository-"))
+    folder = Path(SPEC_FOLDERS.made(prefix="empty-repository-"))
     Git(folder).run("init", "-q", "-b", "main", "--template=")
     with (folder / ".git" / "config").open("a", encoding="utf-8") as config:
         config.write("[user]\n\tname = Story Spec\n\temail = story-spec@example.invalid\n")

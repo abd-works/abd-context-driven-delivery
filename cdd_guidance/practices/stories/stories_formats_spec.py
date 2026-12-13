@@ -3,7 +3,6 @@ in code and scenarios files rendered to code are drawn on their map, under every
 drawn as a diagram is drawn from the increments the graph holds of the map beside it. No render reads the files for a
 story map of its own."""
 
-import tempfile
 from pathlib import Path
 
 from expects import be_a, contain, equal, expect
@@ -14,6 +13,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
 from harness.guidance.practice_formats import RenderRequest
 from space.session import Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_MAP = """# Story Map — Bookshop
 
@@ -55,7 +55,7 @@ _THIN_SLICE = """# Thin slicing
 
 
 def _project(files: dict) -> Path:
-    project = Path(tempfile.mkdtemp())
+    project = Path(SPEC_FOLDERS.made())
     for file, text in files.items():
         path = project / file
         path.parent.mkdir(parents=True, exist_ok=True)

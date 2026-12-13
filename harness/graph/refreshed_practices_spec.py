@@ -4,7 +4,6 @@ it holds, so a refresh of one story map runs none of Clean Engineering's passes 
 bb30815d0a97)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_MAP = ".context/story-map.md"
 CART = "shop/cart.py"
@@ -53,7 +53,7 @@ class ReadsCounted:
 
 with description("a graph's refresh") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refreshed-practices-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="refreshed-practices-"))
         _project(self.folder)
         self.graph = Graph()
         self.graph.load_working_copy(str(self.folder), {"stories": ".", "clean_engineering": "."}, force=True)

@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import uuid
 from pathlib import Path
 
@@ -19,6 +18,7 @@ from expects import be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.spec_support import SpecChat, SpecServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = (
     "space.kanban.board:Board",
@@ -46,7 +46,7 @@ class TicketClone:
     """A bare origin, the clone a person works in, and another clone that pushes from elsewhere."""
 
     def __init__(self) -> None:
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-ticket-work-"))
+        self.top = Path(SPEC_FOLDERS.made(prefix="ticket-work-"))
         self.origin = self.top / "origin.git"
         self.work = self.top / "work"
         self.other = self.top / "other"
@@ -110,7 +110,7 @@ def board_tickets(board: dict) -> set[str]:
 
 with description("a ticket's work through the cdd server") as self:
     with before.all:
-        self.config = Path(tempfile.mkdtemp(prefix="cdd-claude-config-"))
+        self.config = Path(SPEC_FOLDERS.made(prefix="claude-config-"))
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
         self.server = SpecServer(TOOLSETS)

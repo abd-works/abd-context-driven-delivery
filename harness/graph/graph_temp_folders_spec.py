@@ -5,7 +5,6 @@ stopped from outside on a restart leaves its graph's answers folder and the fold
 
 import os
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -13,6 +12,7 @@ from expects import be_false, be_true, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, BUILD_PREFIX, GraphTempFolders
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # No process runs with an id this large, so a folder named for it is one an ended process left behind.
 _ENDED_PROCESS = 999_999_999
@@ -30,7 +30,7 @@ def _folder(root: Path, name: str, touched: float | None = None) -> Path:
 
 with description("the temp folders of a process's graph builds"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-graph-temp-folders-spec-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="graph-temp-folders-spec-"))
         self.folders = GraphTempFolders(self.root)
 
     with after.each:

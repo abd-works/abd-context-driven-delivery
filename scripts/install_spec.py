@@ -17,6 +17,7 @@ import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's install
 from harness.installation.json_file import JsonFileUnreadable
 from harness.mcp.cdd_home import CddHome
 from harness.process.claude_chat_process import claude_config_folder
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SCRIPT = Path(__file__).resolve().parent / "install.py"
 _spec = importlib.util.spec_from_file_location("cdd_install_script", _SCRIPT)
@@ -159,7 +160,7 @@ with description("an install stopped by a file a person keeps that cannot be rea
         self.errors = io.StringIO()
         try:
             with redirect_stderr(self.errors):
-                folder = str(Path(tempfile.mkdtemp(prefix="install-unreadable-")) / ".claude")
+                folder = str(Path(SPEC_FOLDERS.made(prefix="install-unreadable-")) / ".claude")
                 self.exit = install._install(install._parser().parse_args(["--ide", "Claude", "--path", folder]))
         finally:
             install._install_in_full = installed_in_full
@@ -184,7 +185,7 @@ class _InstallingInstaller:
 
 with description("an install whose cdd home serves a checkout that no longer exists"):
     with before.each:
-        folder = Path(tempfile.mkdtemp(prefix="install-gone-checkout-"))
+        folder = Path(SPEC_FOLDERS.made(prefix="install-gone-checkout-"))
         self.gone = folder / "gone-checkout"
         (folder / "runtime.json").write_text(
             json.dumps({"source": str(self.gone), "mode": CddHome.CHECKOUT, "python": sys.executable}), encoding="utf-8"

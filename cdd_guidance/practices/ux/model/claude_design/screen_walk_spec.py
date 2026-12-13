@@ -1,7 +1,6 @@
 """The walk of a story canvas's screens, without rendering: the values a step names, whether a screen's text shows
 them, and the report the walk writes."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -27,6 +26,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import (
     _unchanging_plays,
     _Stop,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _written(text: str) -> list:
@@ -337,7 +337,7 @@ def _cart_map(epic_name: str) -> StoryMap:
 
 with description("a walk of an explorer listing a scenario of the same name as one the story map holds, but another node") as self:
     with before.all:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         version = CanvasVersions(Path(self.folder.name) / "design-canvas").start_next()
         screen = Screen("Cart", 1)
         screen.prototype = "cart.dc.html"

@@ -5,7 +5,6 @@ for every page this spec asks for."""
 import json
 import re
 import subprocess
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, equal, expect, have_length
@@ -14,6 +13,7 @@ from mamba import after, before, description, it
 import cdd_guidance.practices  # noqa: F401  (registers the practices with PRACTICE_CATALOGUE)
 from cdd_guidance.practices.ux.model.claude_design.step_paths import StepPaths
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PAGE = Path(__file__).parent / "GuidancePage.dc.html"
 RESTRICT = "interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/"
@@ -92,7 +92,7 @@ class PageRuns:
 
     def __init__(self, page: Path):
         self.text = page.read_text(encoding="utf-8")
-        self.folder = Path(tempfile.mkdtemp(prefix="guidance-page-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="guidance-page-"))
         logic = "class DCLogic { constructor(props) { this.props = props || {}; } setState(next) { this.state = Object.assign({}, this.state, next); } }\n"
         (self.folder / "page.js").write_text(logic + _script(self.text) + SCRIPTED, encoding="utf-8")
         (self.folder / "drive.js").write_text(DRIVER, encoding="utf-8")

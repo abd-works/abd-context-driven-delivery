@@ -5,7 +5,6 @@ nothing; cdd.restart then swapped only the server behind the door, and the door 
 every session at the swap (card fe762bc7ebbd). The front door and the servers are doubles here, so this spec starts and
 stops no process and opens no socket."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -19,6 +18,7 @@ from harness.mcp.mcp_daemon import McpDaemon
 from harness.mcp.mcp_daemon_doubles import NoFrontDoor, PortStub
 from harness.mcp.servers_behind import ServersBehind
 from harness.process.capped_log_file import CappedLogFile
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PORT = 47998
 THIS_SERVER = BackServer(50001, 101, Path("this.json"))
@@ -92,7 +92,7 @@ _WATCHED_SECONDS = 0.05
 
 with description("cdd.restart asked of the server behind a lane's front door") as self:
     with before.each:
-        self.home = CddHome(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
         self.story: list[str] = []
 
     with after.each:
@@ -135,7 +135,7 @@ with description("cdd.restart asked of the server behind a lane's front door") a
 
 with description("a lane's front door") as self:
     with before.each:
-        self.home = CddHome(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
         self.home.folder.mkdir(parents=True, exist_ok=True)
         self.home.front_door_script.write_text("# the front door's code as the lane's folder holds it\n", encoding="utf-8")
         self.current = FrontDoorScript(self.home.front_door_script).version

@@ -3,7 +3,6 @@ never ends a process it did not start. The launcher is a stub that starts nothin
 starts and stops a real one."""
 import json
 import os
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_none, be_true, equal, expect, raise_error
@@ -12,11 +11,12 @@ from mamba import before, context, description, it
 from harness.process.examples.outside_job_examples import SERVER_COMMAND, SERVER_ENVIRONMENT, SERVER_FOLDER, SERVER_NAME, STARTED_PID, LauncherStub
 from harness.process.launcher import LaunchedProcess, PidFileUnreadable
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a process CDD keeps under a name") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.pid_file = self.folder / "server.pid"
         self.server = LaunchedProcess(SERVER_NAME, self.pid_file, LauncherStub())
 

@@ -2,7 +2,6 @@
 over the declaration's own lines: the declaration read into the one class it declares, the edit made on that class, and
 the declaration rendered before and after it; and the lines a declaration spans in its file (card f2d570bfcb78)."""
 
-import tempfile
 from difflib import SequenceMatcher
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +13,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
 from harness.graph.file_texts import FileTexts
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PYTHON = [
     "@dataclass",
@@ -76,7 +76,7 @@ def _changed(before: list[str], after: list[str]) -> list[str]:
 
 def _spanned(language: str, lines: list[str], line: int) -> list[str]:
     """The lines the declaration of the class read at line spans in a file that holds lines under one blank line."""
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     (root / "change_log.code").write_text("\n".join(["", *lines]) + "\n", encoding="utf-8")
     node = SimpleNamespace(source=SimpleNamespace(file="change_log.code", start_line=line + 1, end_line=len(lines) + 1), practice=SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(source_root=str(root)))))
     kind = CleanEngineering().formats.adapter_class(language)().class_type

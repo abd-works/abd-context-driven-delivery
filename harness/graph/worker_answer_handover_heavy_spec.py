@@ -5,7 +5,6 @@ graph took last, so the refresh starts from the graph itself instead of naming a
 beside it, and every such failure left the graph stale, so the next refresh read the whole graph, issue #186)."""
 
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -17,6 +16,7 @@ from harness.graph.graph import Graph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CHECKED = "shop/cart.py"
 _REFRESHED = "shop/till.py"
@@ -56,7 +56,7 @@ class _RefreshWhileCheckWaits:
     edit, built in the worker too."""
 
     def __init__(self) -> None:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-worker-answer-handover-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="worker-answer-handover-"))
         self.graph = _shop(self.folder)
         self.failure: Exception | None = None
         self.check_failure: Exception | None = None

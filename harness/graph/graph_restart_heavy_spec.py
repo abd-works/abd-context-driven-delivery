@@ -5,7 +5,6 @@ call, saves it, then opens a new graph on the same folder, as a restarted server
 
 import json
 import shutil
-import tempfile
 import threading
 from pathlib import Path
 
@@ -20,6 +19,7 @@ from harness.graph.spec_support import graph_state, state_differences
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
 # A call the cdd server answers for a chat, whose builds run in a worker process.
@@ -73,7 +73,7 @@ class _RestartedServer:
 
 
 def _working_copy() -> Path:
-    folder = Path(tempfile.mkdtemp(prefix="cdd-restart-")) / "input"
+    folder = Path(SPEC_FOLDERS.made(prefix="restart-")) / "input"
     shutil.copytree(_SAMPLE, folder)
     return folder
 
@@ -129,7 +129,7 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
             _change(self.folder)
             self.restarted = _RestartedServer(self.folder)
             # A whole read of the working copy as it is now, made in a copy of it, so its save leaves the server's file be.
-            self.copy = Path(tempfile.mkdtemp(prefix="cdd-restart-fresh-")) / "input"
+            self.copy = Path(SPEC_FOLDERS.made(prefix="restart-fresh-")) / "input"
             shutil.copytree(self.folder, self.copy)
             _saved_file(self.copy).unlink()
             self.fresh = Graph()

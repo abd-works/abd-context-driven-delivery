@@ -2,7 +2,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +18,7 @@ from harness.hooks.hook_server import HookPayload
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
 import tools.prompt_log.prompt_log as pl  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _CURSOR = _REPO_ROOT / ".cursor"
 _RULE = _CURSOR / "rules" / "character-driven-development.mdc"
@@ -60,7 +60,7 @@ with description("a prompt log hook"):
 
     with context("that handles a beforeSubmitPrompt with rule and skill attachments"):
         with it("should record both attachment kinds in the log"):
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 log_file = Path(tmp) / "prompt-log.txt"
                 payload = HookPayload({
                     "hook_event_name": "beforeSubmitPrompt",
@@ -84,7 +84,7 @@ with description("a prompt log hook"):
 
     with context("that handles a beforeReadFile for a rule file"):
         with it("should record the rule path and content size"):
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 log_file = Path(tmp) / "prompt-log.txt"
                 content = _BEHAVIOR_RULE_CONTENT
                 payload = HookPayload({
@@ -108,7 +108,7 @@ with description("a prompt log hook"):
 
     with context("that handles a preToolUse Read of a skill file"):
         with it("should record the skill path"):
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 log_file = Path(tmp) / "prompt-log.txt"
                 payload = HookPayload({
                     "hook_event_name": "preToolUse",
@@ -127,7 +127,7 @@ with description("a prompt log hook"):
 
     with context("that handles a preToolUse Task with a subagent prompt"):
         with it("should record the task prompt text"):
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 log_file = Path(tmp) / "prompt-log.txt"
                 payload = HookPayload({
                     "hook_event_name": "preToolUse",
@@ -149,7 +149,7 @@ with description("a prompt log hook"):
 
     with context("that handles a subagentStart event"):
         with it("should record the subagent task"):
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 log_file = Path(tmp) / "prompt-log.txt"
                 payload = HookPayload({
                     "hook_event_name": "subagentStart",
@@ -168,7 +168,7 @@ with description("a prompt log hook"):
 
     with context("that is invoked from a Cursor payload"):
         with it("should record the prompt and attachments"):
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 log_file = Path(tmp) / "prompt-log.txt"
                 payload = HookPayload({
                     "hook_event_name": "beforeSubmitPrompt",
@@ -201,7 +201,7 @@ with description("a prompt log hook"):
     with context("that has been installed to Cursor") as self:
         # Both examples only read what the install wrote, so it runs once for them.
         with before.all:
-            self._tmp = tempfile.mkdtemp()
+            self._tmp = SPEC_FOLDERS.made()
             self.tree = Path(self._tmp)
             Installer.create(ide="Cursor", path=self.tree, repo=Path(__file__).resolve().parents[2]).install([pl.PromptLog()])
 

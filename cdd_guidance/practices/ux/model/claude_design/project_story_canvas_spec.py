@@ -7,7 +7,6 @@ import dataclasses
 import io
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key, raise_error, be_false, be_true
@@ -33,6 +32,7 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
 from harness.annotations.name import Name
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_MAP = """# (E) Place Order
 ## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
@@ -174,7 +174,7 @@ def graph_of(root: Path) -> Graph:
 
 with description("a project's story canvas rendered in one call") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-canvas-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(UX_MAP, indent=2))
@@ -439,7 +439,7 @@ with description("a project's story canvas rendered in one call") as self:
 
     with context("with a UX map whose scope links one of the story map's two epics"):
         with before.all:
-            self.scoped_root = Path(tempfile.mkdtemp(prefix="cdd-scoped-canvas-")).resolve()
+            self.scoped_root = Path(SPEC_FOLDERS.made(prefix="scoped-canvas-")).resolve()
             write(self.scoped_root, "tests/.context/story-map.md", STORY_MAP + RETURN_EPIC)
             write(self.scoped_root, _SCENARIOS_FILE, SCENARIOS)
             write(self.scoped_root, "tests/story_tests/return-order/return-item/return_item_story.test.md", RETURN_SCENARIOS)
@@ -465,7 +465,7 @@ with description("a project's story canvas rendered in one call") as self:
 
     with context("with a UX map whose scope links an increment of the thin slice"):
         with before.all:
-            self.increment_root = Path(tempfile.mkdtemp(prefix="cdd-increment-canvas-")).resolve()
+            self.increment_root = Path(SPEC_FOLDERS.made(prefix="increment-canvas-")).resolve()
             write(self.increment_root, "tests/.context/story-map.md", STORY_MAP + RETURN_EPIC)
             write(self.increment_root, "tests/.context/thin-slice.md", THIN_SLICE)
             write(self.increment_root, _SCENARIOS_FILE, SCENARIOS)
@@ -707,7 +707,7 @@ PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)",
 
 with description("a project's story screens, placed from the UX map on the knowledge graph") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-screens-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-screens-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
@@ -767,7 +767,7 @@ _STATELESS_FIRST_PAIR = {**PLACED_UX_MAP, "screens": [
 
 with description("a project's story screen whose first step group keeps no state of its own") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-screens-givens-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-screens-givens-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(_STATELESS_FIRST_PAIR, indent=2))
@@ -787,7 +787,7 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-slice-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-slice-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
@@ -831,7 +831,7 @@ with description("a project's story canvas whose ux.json pairs steps reworded si
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-reworded-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-reworded-")).resolve()
         scenarios = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, scenarios, PLACED_SCENARIOS)
@@ -880,7 +880,7 @@ with description("a project's story screen whose ux.json links its steps by ids 
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-stale-links-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-stale-links-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         stateless = {**PLACED_UX_MAP, "screens": [{**PLACED_UX_MAP["screens"][0], "state": {},
@@ -922,7 +922,7 @@ with description("a project's story canvas whose ux.json pairs steps only a stor
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-unwritten-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="story-unwritten-")).resolve()
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.py", _CODE_ONLY_STORY_TEST)
@@ -959,7 +959,7 @@ CONFIGURED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-orde
 
 
 def configured_root(prefix: str, ux_map: dict) -> Path:
-    root = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
+    root = Path(SPEC_FOLDERS.made(prefix=prefix)).resolve()
     write(root, "tests/.context/story-map.md", STORY_MAP)
     write(root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
     write(root, "proto/Main.dc.html", PROTOTYPE)

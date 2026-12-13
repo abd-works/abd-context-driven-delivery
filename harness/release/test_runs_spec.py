@@ -9,7 +9,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from harness.release.test_runs import (RunOutcome, TestCadence, TestRun, TestRun
 from harness.git.git import RepoConnectError
 from harness.process.lock_file import LockFile
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A process id that is never running.
 GONE = 2 ** 22 + 7
@@ -34,7 +34,7 @@ atexit.register(ANOTHER_PROCESS.kill)
 
 with description("the test cadence") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="test-runs-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="test-runs-"))
         self.record = TestRunRecord(self.folder / "home", self.folder)
         self.runner = RunnerStub(self.record)
         self.clock = Clock(NOON)
@@ -385,7 +385,7 @@ with description("the test cadence") as self:
 
 with description("a run's worktree") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="run-worktree-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="run-worktree-"))
         self.record = TestRunRecord(self.folder / "home", self.folder)
         self.tier_folder = self.record.folder / "test-run-worktrees" / "heavy"
         self.daemons = HookDaemonsStub()
@@ -436,7 +436,7 @@ with description("a run's worktree") as self:
 
 with description("the main checkout the cadence runs in") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="main-checkout-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="main-checkout-"))
         (self.folder / "scripts").mkdir()
         (self.folder / "scripts" / "test.ps1").write_text("exit 0", encoding="utf-8")
 
@@ -462,7 +462,7 @@ with description("the main checkout the cadence runs in") as self:
 
 with description("the record of test runs") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="test-runs-record-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="test-runs-record-"))
         self.record = TestRunRecord(self.folder, self.folder / "main")
         self.failed = TestRun(TestTier.HEAVY, "abc123", NOON - timedelta(hours=1), RunOutcome.FAILED)
 

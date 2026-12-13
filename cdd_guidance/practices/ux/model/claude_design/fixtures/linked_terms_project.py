@@ -12,13 +12,13 @@ shows Choose Plan. The project sits in a folder of its own, which goes when the 
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CART_LANGUAGE = "A cart holds the lines a Customer picks."
 LINE_LANGUAGE = "A line on a plan."
@@ -138,7 +138,7 @@ class LinkedTermsProject:
     domain_model = DOMAIN_MODEL
 
     def __init__(self) -> None:
-        self._folder = tempfile.TemporaryDirectory(prefix="cdd-linked-terms-")
+        self._folder = SPEC_FOLDERS.temporary(prefix="linked-terms-")
         self.root = Path(self._folder.name).resolve()
         self._write(DOMAIN_MODEL_FILE, self.domain_model)
         self._write(".context/story-map.md", STORY_MAP)

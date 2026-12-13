@@ -14,7 +14,6 @@ import json
 import os
 import stat
 import shutil
-import tempfile
 import threading
 from datetime import datetime, timezone
 
@@ -36,6 +35,7 @@ from cdd_guidance.actions.validate.validate_examples import ENTITY_ROOT_FILE, SP
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a session can overlay
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 
@@ -108,7 +108,7 @@ class _StoryMapFolder:
 
     def __init__(self, root: str = "", declared: bool = False, drawio: bool = False, story_map: str = _STORY_MAP) -> None:
         self.project = ThrowawayProject()
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-validate-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="validate-"))
         _write(self.folder, self._MAP, story_map)
         if drawio:
             _write(self.folder, "board/.context/story-map.drawio", _EMPTY_DRAWIO)
@@ -269,7 +269,7 @@ with description("a validate action on practice guidance") as self:
 
     with context("with a clean-engineering-violations.json left in the session and no saved graph"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp(prefix="cdd-validate-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="validate-"))
             self.action = Validate(session=working_in(self.project, self.folder, self.folder))
             self.session = Path(self.action.session.work_folder)
             self.session.mkdir(parents=True, exist_ok=True)
@@ -287,7 +287,7 @@ with description("a validate action on practice guidance") as self:
     with context("with the edited files"):
         with before.all:
             self.edited_project = ThrowawayProject()
-            self.edited = Path(tempfile.mkdtemp(prefix="cdd-validate-"))
+            self.edited = Path(SPEC_FOLDERS.made(prefix="validate-"))
             _write(self.edited, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
             _write(self.edited, "src/billing/invoice.ts", _OVER_LIMIT.format(name="Invoice"))
             action = Validate(session=working_in(self.edited_project, self.edited, self.edited))
@@ -319,7 +319,7 @@ with description("a validate action on practice guidance") as self:
     with context("with an edited file the graph reads no node from"):
         with before.all:
             self.unread_project = ThrowawayProject()
-            self.unread = Path(tempfile.mkdtemp(prefix="cdd-validate-"))
+            self.unread = Path(SPEC_FOLDERS.made(prefix="validate-"))
             _write(self.unread, "specs/bookshop-sketch.md", _BDD_SKETCH)
             _write(self.unread, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
             action = Validate(session=working_in(self.unread_project, self.unread, self.unread))
@@ -711,7 +711,7 @@ with description("a validate action on practice guidance") as self:
     with context("with code written under the practice's root and no paths named"):
         with before.all:
             self.written_project = ThrowawayProject()
-            self.written = Path(tempfile.mkdtemp(prefix="cdd-validate-"))
+            self.written = Path(SPEC_FOLDERS.made(prefix="validate-"))
             _write(self.written, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
             session = working_in(self.written_project, self.written, self.written)
             self.session_graph_report = Validate(session=session).validate(guidance=["clean-engineering-code"], graph=True)

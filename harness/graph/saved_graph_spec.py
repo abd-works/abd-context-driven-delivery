@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_a, be_none, contain, equal, expect, raise_error
@@ -22,6 +21,7 @@ from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
 # A till handed the cart it charges: its dependency on the cart is an edge that keeps how the till reaches it.
@@ -60,7 +60,7 @@ def _violations(graph: Graph) -> list[tuple]:
 
 with description("a saved graph"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         (self.root / "src" / "till.ts").write_text(_TILL, encoding="utf-8")

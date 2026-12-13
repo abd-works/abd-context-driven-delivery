@@ -4,7 +4,6 @@ starts no server and opens no socket; front_door_heavy_spec.py pings a real clos
 import json
 import os
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -12,6 +11,7 @@ from expects import be_false, be_none, be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.front_door import HEARTBEAT_STALE_SECONDS, STATE_FILE, BackServer, FaultFile, FrontDoor, Heartbeat, _SessionRecord
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Unanswering(BackServer):
@@ -28,7 +28,7 @@ def _written(heartbeat: Heartbeat, seconds_ago: float) -> None:
 
 with description("a cdd server's heartbeat") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-heartbeat-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="heartbeat-"))
         self.heartbeat = Heartbeat(self.folder / "server.json")
 
     with after.each:
@@ -54,7 +54,7 @@ with description("a cdd server's heartbeat") as self:
 
 with description("a cdd server behind the front door") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-heartbeat-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="heartbeat-"))
         self.heartbeat_path = self.folder / "server.json"
 
     with after.each:
@@ -80,7 +80,7 @@ with description("a cdd server behind the front door") as self:
 # its exit code or a Python fault. A server writes its faults to the lane's fault file under a line naming its pid.
 with description("the lane's fault file, which each cdd server writes its Python fault to as it dies") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-faults-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="faults-"))
         self.faults = FaultFile(self.folder / "server-faults.log")
 
     with after.each:
@@ -107,7 +107,7 @@ with description("the lane's fault file, which each cdd server writes its Python
 
 with description("a dead cdd server, as the front door says why it died") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-faults-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="faults-"))
         self.faults = FaultFile(self.folder / "server-faults.log")
 
     with after.each:
@@ -174,7 +174,7 @@ with description("a chat's request that opens a session on the cdd server, as th
 
 with description("a front door keeping many chats' sessions, swapping to a new cdd server") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-front-door-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="front-door-"))
         self.old = _Opening(1, self.folder / "old.json")
         self.new = _Opening(2, self.folder / "new.json")
         self.door = _door_keeping(self.folder, self.old, _SESSIONS_KEPT)

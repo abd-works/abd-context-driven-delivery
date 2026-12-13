@@ -1,6 +1,5 @@
 """Specs for the project a tool call works on, which follows the folder its chat works in now."""
 import sys
-import tempfile
 import threading
 from pathlib import Path
 
@@ -12,12 +11,13 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, SessionOpening, SessionsNotLoaded, ToolCall
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a tool call a chat sent"):
     with before.each:
-        self.connected_from = Path(tempfile.mkdtemp(prefix="spare-"))
-        self.worktree = Path(tempfile.mkdtemp(prefix="worktree-"))
+        self.connected_from = Path(SPEC_FOLDERS.made(prefix="spare-"))
+        self.worktree = Path(SPEC_FOLDERS.made(prefix="worktree-"))
 
     with context("that names the folder its chat works in now"):
         with before.each:
@@ -39,7 +39,7 @@ with description("a tool call one lane's server hands the other's"):
         from harness.agent_tools.chat_pointer import ChatPointer
         from harness.agent_tools.tool_call import ToolRequest
 
-        self.project = Path(tempfile.mkdtemp(prefix="project-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="project-"))
         chat = ChatPointer("0b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
         self.host = object()
         self.sent = ToolCall({"path": "cart.py"}, self.project, ToolRequest(chat, "graph.refresh")).as_sent()

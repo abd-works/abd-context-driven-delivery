@@ -3,7 +3,6 @@ and an agent's file-comments.fix do to one ticket's session (ember-04): every co
 import json
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 from space.session import Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 SESSION = "book-pet-visits"
 PROCESSES = 4
@@ -44,7 +44,7 @@ print(json.dumps({"refused": refused}))
 
 def project_with_session() -> Path:
     """A plain folder holding the session book-pet-visits, with no comment yet."""
-    project = Path(tempfile.mkdtemp(prefix="comment-processes-"))
+    project = Path(SPEC_FOLDERS.made(prefix="comment-processes-"))
     folder = project / ".sessions" / SESSION
     folder.mkdir(parents=True)
     (folder / "session.json").write_text(json.dumps({"name": SESSION, "title": "Book pet visits"}), encoding="utf-8")

@@ -3,7 +3,6 @@ import os
 import shutil
 import stat
 import subprocess
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect
@@ -14,6 +13,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 from space.repo.repo import Repo  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 def _git(root: Path, *args: str) -> str:
@@ -31,7 +31,7 @@ class _Workplace:
     folders and records a hand clear-up leaves behind."""
 
     def __init__(self) -> None:
-        self.top = Path(tempfile.mkdtemp(prefix="clear-worktrees-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="clear-worktrees-")).resolve()
         self.clone = self.top / "clone"
         self.clone.mkdir()
         _git(self.clone, "init", "-q", "-b", "main")

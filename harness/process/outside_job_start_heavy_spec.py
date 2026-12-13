@@ -17,7 +17,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -27,6 +26,7 @@ from mamba import after, before, description, it
 
 from harness.process.launcher import LAUNCHER_ANSWER_SECONDS, LaunchedProcess, OutsideJobLauncher
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 REPO = Path(__file__).resolve().parents[2]
 # A job whose processes all end when its last handle closes, and which lets none of them break away.
@@ -114,7 +114,7 @@ class ChatJob:
 def _launcher_folder() -> Path:
     """A launcher folder in the home folder, as the user's launcher has: Windows gives a packaged app, such as the
     Claude desktop app, a private copy of the local application data, which Task Scheduler does not see."""
-    return Path(tempfile.mkdtemp(prefix=".cdd-launcher-spec-", dir=Path.home()))
+    return Path(SPEC_FOLDERS.made(prefix=".cdd-launcher-spec-", dir=Path.home()))
 
 
 def _wait_for(done, seconds: float) -> bool:
@@ -142,7 +142,7 @@ with description("a background start from a chat's Windows job that refuses brea
         self.windows = sys.platform == "win32"
         if self.windows:
             self.launcher_folder = _launcher_folder()
-            self.folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="outside-job-"))
             command = [sys.executable, "-c", f"import os,time; print(os.environ['CDD_PROBE'], os.getcwd(), flush=True); time.sleep({_RUN_SECONDS})"]
             self.job, self.starter, self.answer = _start_from_a_chat_job(self.launcher_folder, self.folder, command)
             self.started = RunningProcess(self.answer.get("pid", 0))
@@ -187,7 +187,7 @@ with description("a background start from a chat's job, in a folder that is not 
         self.windows = sys.platform == "win32"
         if self.windows:
             self.launcher_folder = _launcher_folder()
-            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            folder = Path(SPEC_FOLDERS.made(prefix="outside-job-"))
             job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"], folder / "not-there")
             job.close()
 
@@ -207,7 +207,7 @@ with description("a background start from a chat's job, through a launcher whose
         self.windows = sys.platform == "win32"
         if self.windows:
             self.launcher_folder = _launcher_folder()
-            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            folder = Path(SPEC_FOLDERS.made(prefix="outside-job-"))
             gone = str(folder / "no-python" / "pythonw.exe")
             job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"], python=gone)
             job.close()
@@ -237,7 +237,7 @@ with description("a background start from a chat's job, through a launcher whose
             OutsideJobLauncher(self.launcher_folder, _TEST_TASK).ensure()
             OutsideJobLauncher(self.other_folder, _TEST_TASK).ensure()
             shutil.rmtree(self.other_folder, ignore_errors=True)
-            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            folder = Path(SPEC_FOLDERS.made(prefix="outside-job-"))
             job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"])
             job.close()
 
@@ -261,7 +261,7 @@ with description("a background start from a chat's Windows job that allows break
         self.windows = sys.platform == "win32"
         if self.windows:
             self.launcher_folder = _launcher_folder()
-            self.folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            self.folder = Path(SPEC_FOLDERS.made(prefix="outside-job-"))
             command = [sys.executable, "-c", f"import time; time.sleep({_RUN_SECONDS})"]
             self.job, self.starter, self.answer = _start_from_a_chat_job(self.launcher_folder, self.folder, command, allows_breakaway=True)
             self.started = RunningProcess(self.answer.get("pid", 0))

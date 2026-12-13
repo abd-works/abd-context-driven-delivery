@@ -19,7 +19,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.parse
 from pathlib import Path
@@ -34,6 +33,7 @@ from harness.apps.app import Npm
 from harness.mcp.spec_support import SpecServer
 from space.kanban.board_app import APP_FOLDER, BOARD_SERVER, STORY_UI_FOLDER
 from space.kanban.editor_apps_examples import free_port
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MAP_FILE = ".context/story-map.md"
 FIXTURE_MAP = STORY_UI_FOLDER.parent / "model" / "fixtures" / "repository-story-map" / "story-map.md"
@@ -124,7 +124,7 @@ def _story_card(page, name: str):
 
 with description("Story: Switch Format On And Synch It") as self:
     with before.all:
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-badges-e2e-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="badges-e2e-")).resolve()
         self.project = self.top / "project"
         (self.project / ".context").mkdir(parents=True)
         shutil.copy(FIXTURE_MAP, self.project / MAP_FILE)

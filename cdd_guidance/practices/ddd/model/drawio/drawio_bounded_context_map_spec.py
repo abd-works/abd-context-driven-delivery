@@ -2,7 +2,6 @@
 diagram: contexts and aggregates as nested modules, building blocks as classes with their stereotypes."""
 
 import html
-import tempfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -13,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.scanners._drawio_base
 from harness.drawio import CellStyle, DrawioCell
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOAggregateCell, DrawIOBoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _EXAMPLES = Path(__file__).resolve().parent.parent / "_examples" / "expected"
 _MAP = (_EXAMPLES / "bounded-context-map.md").read_text(encoding="utf-8")
@@ -70,7 +70,7 @@ def _overlapping(boxes):
 
 
 def _layout_violations(xml):
-    with tempfile.TemporaryDirectory() as folder:
+    with SPEC_FOLDERS.temporary() as folder:
         path = Path(folder) / "model.drawio"
         path.write_text(xml, encoding="utf-8")
         return [

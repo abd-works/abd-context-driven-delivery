@@ -1,4 +1,3 @@
-import tempfile
 from pathlib import Path
 
 from mamba import before, context, describe, it
@@ -6,11 +5,12 @@ from expects import be_false, be_true, equal, expect, raise_error
 
 from harness.installation.data_class import data_of
 from tools.prompt_queue.prompt_queue import Queue, RobotNotFound
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with describe("a robot the person pauses"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.switch_sub_agent_mode_on()
         self.queue.new_bot("Bolt", "The queue band", [{"text": "Add the pause button", "title": "Add the pause button", "steps": ["Write the scenarios", "Write the code"]}])

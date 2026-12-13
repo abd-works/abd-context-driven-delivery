@@ -1,7 +1,6 @@
 """BDD spec — a validation report links each graph hit to its file."""
 
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -19,6 +18,7 @@ from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
 from space.session import Session, Sessions
 from cdd_guidance.actions.validate.report_text import ReportText
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _CheckedGraph:
@@ -46,7 +46,7 @@ class _CheckedGraph:
 with description("a validation report"):
     with context("with a session report folder under the workspace"):
         with before.each:
-            self.temp = tempfile.TemporaryDirectory()
+            self.temp = SPEC_FOLDERS.temporary()
             self.root = Path(self.temp.name)
             self.session_dir = self.root / ".sessions" / "LERN alignment"
             self.session_dir.mkdir(parents=True)

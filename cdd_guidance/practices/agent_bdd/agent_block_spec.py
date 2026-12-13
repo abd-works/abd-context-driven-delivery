@@ -2,7 +2,6 @@
 
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
@@ -13,6 +12,7 @@ from cdd_guidance.practices.agent_bdd.agent import agent
 from cdd_guidance.practices.agent_bdd.agent_block import AgentBlock
 from cdd_guidance.practices.agent_bdd.agent_chat_bdd import ChatAgentBlock
 from cdd_guidance.practices.agent_bdd.agent_cli_bdd import AGENT_RUNS_OFF, AgentRunsOff
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class ScriptedAgentBlock(AgentBlock):
@@ -34,7 +34,7 @@ class RefusingJudgeBlock(ScriptedAgentBlock):
 
 with description("an agent a spec drives") as self:
     with before.each:
-        self.workspace = Path(tempfile.mkdtemp(prefix="cdd-agent-block-"))
+        self.workspace = Path(SPEC_FOLDERS.made(prefix="agent-block-"))
         self.session_file = self.workspace / ".agent_bdd_sessions" / "trip.json"
 
     with after.each:

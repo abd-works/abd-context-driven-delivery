@@ -6,7 +6,6 @@ against a real closed port and a real port that never answers. The cdd server pr
 and when it ends, so a server that stopped answering and was started again can be traced (issue 112)."""
 import os
 import shutil
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,6 +16,7 @@ from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout, ServingProcess
 from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, RecordingProcess, SilentAddress, StartedProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PORT = 47999
 SERVED = Path("C:/dev/served")
@@ -31,7 +31,7 @@ def _lines_logged(home: CddHome) -> list[str]:
 with description("the cdd server stopped") as self:
     with before.each:
         self.address = SilentAddress(PORT)
-        self.home = CddHome(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
 
     with after.each:
         shutil.rmtree(self.home.folder, ignore_errors=True)
@@ -60,7 +60,7 @@ with description("the cdd server stopped") as self:
 # server from before its lane had a front door is stopped once its calls end, and the front door takes the port.
 with description("the cdd server restarted, from before its lane had a front door") as self:
     with before.each:
-        self.home = CddHome(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
 
     with after.each:
         shutil.rmtree(self.home.folder, ignore_errors=True)
@@ -95,7 +95,7 @@ with description("the cdd server restarted, from before its lane had a front doo
 
 with description("the cdd server process") as self:
     with before.each:
-        self.home = CddHome(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
         self.serving = ServingProcess(self.home, McpAddress(PORT))
 
     with after.each:

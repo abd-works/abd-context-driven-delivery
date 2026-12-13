@@ -3,7 +3,6 @@ which holds each node read from it, so a view asks the graph which nodes a file 
 again. A code file a practice reads gets none, since its classes and modules already stand for it."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP_FILE = "board/.context/story-map.md"
 _STORY_MAP = (
@@ -26,7 +26,7 @@ _CART = "export class Cart {\n  total() { return 1; }\n}\n"
 
 with description("a markdown file a practice reads"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
         (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
         (self.root / "src").mkdir()

@@ -4,7 +4,6 @@ so the board, the explorer and the violation history all name the node a judged 
 hit's."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, equal, expect
@@ -15,6 +14,7 @@ from harness.graph.saved_graph import SavedGraph, SavedNode, SavedPractice
 from harness.graph.violation import FoundBy, FoundOn, Violation
 from space.session.validation.judged_findings import JudgedFindings
 from space.session.validation.validation_report import ValidationReport
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _GRAPH_SECTION = "# Graph rule validation\n\n### `limit-function-lines`\n\n- [X] **ERROR** **[graph rule]** - `src/shelf.py`: too long\n\n"
 _JUDGMENT = (
@@ -49,7 +49,7 @@ def _on_nodes(findings: list[Violation]) -> list[tuple[str, str, int | None]]:
 
 with description("the findings of a judged validation report") as self:
     with before.each:
-        self.top = Path(tempfile.mkdtemp(prefix="judged-findings-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="judged-findings-")).resolve()
         reports = self.top / ".sessions" / "alpha" / "validation-reports"
         reports.mkdir(parents=True)
         self.report = ValidationReport(reports / "clean-engineering-code-20261203T100000.md", _Fidelity("clean-engineering-code"))

@@ -4,7 +4,6 @@ the sub-epic's folder beside them. The story tests in code are no map of their o
 scenarios again: the graph reads each story, scenario and step from the markdown files, with the bodies the code gives
 the steps, as a validate of one of them reads it, so every scenario graph rule runs on them."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -13,6 +12,7 @@ from mamba import after, before, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = """\
 # Story Map — Paradise Mobile
@@ -101,7 +101,7 @@ def _scenarios(graph: Graph, story: str) -> list[str]:
 
 with description("a project's markdown story files beside a shared story file in code, at the scenarios fidelity") as self:
     with before.all:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         root = Path(self.folder.name)
         _write(root, {"tests/.context/story-map.md": _MAP, _DISPLAY_PLANS: _DISPLAY_PLANS_TEXT, _ADD_LINE: _ADD_LINE_TEXT, _SHARED: _SHARED_TEXT})
         self.graph = Graph()

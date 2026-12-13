@@ -3,13 +3,13 @@ story test file belongs to the epic whose folder holds it, and a Playwright spec
 sits in the spec's own folder; neither is ever found by matching a name."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_MAP = "# (E) checkout\n## (S) Customer --> Browse Book List\n## (S) Customer --> Find Book\n"
 _SCENARIOS = "# Story: Browse Book List\n\n#### Scenario: List every book\n\n*When* the Customer opens the book list\n"
@@ -25,7 +25,7 @@ def _write(root: Path, files: dict) -> None:
 
 with description("the LERN overlay's story test files on the graph") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="lern-overlay-")).resolve()
+        self.root = Path(SPEC_FOLDERS.made(prefix="lern-overlay-")).resolve()
         _write(self.root, {
             ".context/story-map.md": _STORY_MAP,
             "story_tests/books/browse-book-list/browse_book_list_story.test.md": _SCENARIOS,

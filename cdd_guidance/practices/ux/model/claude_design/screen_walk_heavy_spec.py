@@ -1,7 +1,6 @@
 """The walk of a story canvas's screens: each screen the explorer plays, rendered in Node at the step before its
 scenario's first Then and at its last Then, with the values each step names found or left out. Heavy: runs Node."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -15,6 +14,7 @@ from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
 from harness.design_canvas.versions import CanvasVersions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A component the screen imports from the global scope, as a design system's bundle defines one: it uses hooks.
 _SHOP_JS = """
@@ -258,7 +258,7 @@ def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = No
 
 with description("a walk of a story canvas's screens") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
 
     with after.each:
@@ -338,7 +338,7 @@ with description("a walk of a story canvas's screens") as self:
 
 with description("a walk of a production view beside the prototype it stands in for") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
 
     with after.each:

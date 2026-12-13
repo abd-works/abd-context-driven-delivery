@@ -11,7 +11,6 @@ import asyncio
 import json
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +23,7 @@ from mamba import after, before, description, it
 from harness.git.folder_deletion import FolderDeletion
 from harness.mcp.spec_support import SpecServer
 from space.session.spec_support.throwaway_project import SPEC_RUN_HOME
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SESSIONS = "space.session.sessions:Sessions"
 _GRAPH = "harness.graph.graph:Graph"
@@ -72,7 +72,7 @@ async def _graph_saved(server: SpecServer, worktree: Path) -> str:
 with description("a cdd server serving a git worktree of a project") as self:
     with before.all:
         SPEC_RUN_HOME.ensure()
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-worktree-graph-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="worktree-graph-")).resolve()
         self.main, self.worktree = _main_checkout_with_worktree(self.top)
         self.server = SpecServer((_SESSIONS, _GRAPH))
         self.server.start()

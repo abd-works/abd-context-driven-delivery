@@ -1,6 +1,5 @@
 """Specs for a story file in code, read once by the kind its language's model picks: block by block, or from its text
 alone when its blocks cannot be read."""
-import tempfile
 from pathlib import Path
 
 from expects import be_a, be_none, equal, expect
@@ -12,6 +11,7 @@ from cdd_guidance.practices.stories.model.python.shared_story_file import Shared
 from cdd_guidance.practices.stories.model.python.story_file import PythonStoryFile
 from cdd_guidance.practices.stories.model.screen_spec_file import ScreenSpecFile
 from cdd_guidance.practices.stories.model.typescript.typescript_story_map import TypeScriptStoryMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PYTHON = 'with story("Pay by card"):\n    with scenario("the card is charged"):\n        with given("a basket"):\n            pass\n'
 _BROKEN_PYTHON = 'with story("Pay by card"):\n    with scenario("the card is charged"):\n        with given("a basket"):\n            basket.add(\n'
@@ -121,7 +121,7 @@ def _told_steps(project) -> list:
 
 with description("a screen spec whose step words name a message its examples module exports"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.steps = _told_steps(Path(self.folder.name))
 
     with after.each:

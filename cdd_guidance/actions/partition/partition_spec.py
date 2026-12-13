@@ -25,6 +25,7 @@ from harness.markdown import Markdown
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CAR_CHRONICLE_TOOLSET = (
     "cdd_guidance.patterns.cdd_architecture._examples.car_chronicle.car_chronicle:CarChronicle"
@@ -117,7 +118,7 @@ with description("a partition action"):
 
     with context("that names an out_root"):
         with it("should index the corpus under that folder"):
-            folder = Path(tempfile.mkdtemp())
+            folder = Path(SPEC_FOLDERS.made())
             reply = Partition().index(paths="README.md", out_root=str(folder))
             expect(f"under {folder.resolve().as_posix()}/.context/" in reply).to(be_true)
 
@@ -146,7 +147,7 @@ with description("a partition action"):
 
     with context("that an agent calls on a fidelity with an out_root"):
         with before.each:
-            self.folder = Path(tempfile.mkdtemp()).resolve().as_posix()
+            self.folder = Path(SPEC_FOLDERS.made()).resolve().as_posix()
             operation = Partition()._discover_instruction_members()["partition"]
             arguments = {"guidance": "stories-story-map", "paths": "README.md", "context": "", "mode": "one_go", "out_root": self.folder}
             self.reply = operation.invoke(arguments, project=self.project)
@@ -461,7 +462,7 @@ with description("a PartitionIndex"):
     with context("found near a segment"):
         with context("that finds an index in a parent .context directory"):
             with before.all:
-                self._tmpdir = tempfile.mkdtemp()
+                self._tmpdir = SPEC_FOLDERS.made()
                 _ctx = Path(self._tmpdir) / ".context"
                 _ctx.mkdir()
                 (_ctx / "corpus-index.md").write_text("# Index\n")
@@ -478,7 +479,7 @@ with description("a PartitionIndex"):
 
         with context("that finds no index nearby"):
             with before.all:
-                self._tmpdir2 = tempfile.mkdtemp()
+                self._tmpdir2 = SPEC_FOLDERS.made()
                 _seg2 = Path(self._tmpdir2) / "no-index-segment.md"
                 _seg2.write_text("# Segment\n")
                 self._not_found = PartitionIndex.near(_seg2)
@@ -509,7 +510,7 @@ with description("Partition verifying segment completeness"):
 
     with context("that segment has no expected-entries marker"):
         with before.all:
-            _dir = tempfile.mkdtemp()
+            _dir = SPEC_FOLDERS.made()
             _path = Path(_dir) / "no-marker-segment.md"
             _path.write_text(_SEGMENT_NO_MARKER)
             self._result = Partition().verify_segment_completeness(
@@ -524,7 +525,7 @@ with description("Partition verifying segment completeness"):
 
     with context("that segment has all entries OK"):
         with before.all:
-            _dir = tempfile.mkdtemp()
+            _dir = SPEC_FOLDERS.made()
             _path = Path(_dir) / "ok-segment.md"
             _path.write_text(_SEGMENT_ALL_OK)
             self._result = Partition().verify_segment_completeness(
@@ -536,7 +537,7 @@ with description("Partition verifying segment completeness"):
 
     with context("that segment has incomplete entries"):
         with before.all:
-            _dir = tempfile.mkdtemp()
+            _dir = SPEC_FOLDERS.made()
             _path = Path(_dir) / "stub-segment.md"
             _path.write_text(_SEGMENT_WITH_STUB)
             self._result = Partition().verify_segment_completeness(
@@ -555,7 +556,7 @@ with description("a partition that is given files") as self:
         self.throwaway.close()
 
     with it("should name the file and leave the corpus out of the result"):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(SPEC_FOLDERS.made())
         corpus = folder / "corpus.md"
         corpus.write_text("a very long corpus that must stay on disk\n", encoding="utf-8")
         result = Partition(session=_session_of(self.throwaway.root)).partition("corpus note", paths=str(corpus))

@@ -17,7 +17,6 @@ from harness.whiteboard.whiteboard import Box, UnreadableBoard, Whiteboard  # no
 
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, Transition  # noqa: E402
 # Imported with the spec, not in the example, so the first load of the render action is not timed as the example.
-import tempfile  # noqa: E402
 from cdd_guidance.actions.render.rendered_file import RenderedFile  # noqa: E402
 from harness.guidance.practice_formats import Rendered  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
@@ -25,6 +24,7 @@ from cdd_guidance.practices.ux.model.ux_map import UxMap  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made  # noqa: E402
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap  # noqa: E402
 from harness.guidance.practice_formats import Written
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
 _SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
@@ -219,7 +219,7 @@ with description("a board that draws no UX screen"):
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
-    file = Path(tempfile.mkdtemp(prefix="board-title-")) / name
+    file = Path(SPEC_FOLDERS.made(prefix="board-title-")) / name
     RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
     return Whiteboard.from_text(file.read_text(encoding="utf-8"))
 

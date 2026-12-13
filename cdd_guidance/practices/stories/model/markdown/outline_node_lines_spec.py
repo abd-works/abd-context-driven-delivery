@@ -3,7 +3,6 @@ described or given an actor by rendering the one node through the markdown adapt
 the edit changed written, every other line of the file left as it was."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -14,6 +13,7 @@ from cdd_guidance.practices.stories.model.markdown.outline_node_lines import Out
 from cdd_guidance.practices.stories.model.story_map import Epic, Story
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP_FILE = "board/.context/story-map.md"
 _STORY_MAP = (
@@ -41,7 +41,7 @@ _STORY_MAP = (
 
 with description("the heading and description an outline story map writes a node on"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
         self.path = self.root / _MAP_FILE
         self.path.write_text(_STORY_MAP, encoding="utf-8")
@@ -175,7 +175,7 @@ _LISTED_STORIES = (
 
 with description("a story an outline story map lists on the line after another's heading"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
         self.path = self.root / _MAP_FILE
         self.path.write_text(_LISTED_STORIES, encoding="utf-8")
@@ -244,7 +244,7 @@ _LISTED_EPICS = (
 
 with description("a story on the last line of an outline story map that lists every heading on the line after another's"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
         self.path = self.root / _MAP_FILE
         self.path.write_text(_LISTED_EPICS, encoding="utf-8")
@@ -281,7 +281,7 @@ _EPIC_ADDED_LAST = (
 
 with description("an epic just added on the last line of an outline story map, after the blank line that parts it"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
         self.path = self.root / _MAP_FILE
         self.path.write_text(_EPIC_ADDED_LAST, encoding="utf-8")

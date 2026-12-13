@@ -3,13 +3,13 @@ path names, a markdown file's relative links rewritten to reach what they reache
 c2d6d17c39bf)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_false, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_folder_moved import StoryFolderMoved, links_to_moved_files
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A scenarios file that links a model document above story_tests, a scenarios file of another sub-epic, and one beside it.
 SCENARIOS = (
@@ -24,7 +24,7 @@ SCENARIOS = (
 
 with description("story files moved to the folder an epic's new path names"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.story_tests = self.root / "story_tests"
         for file, text in (("sell/fill-cart/fill_cart_story.test.md", SCENARIOS), ("sell/fill-cart/notes.md", "notes\n")):
             (self.story_tests / file).parent.mkdir(parents=True, exist_ok=True)

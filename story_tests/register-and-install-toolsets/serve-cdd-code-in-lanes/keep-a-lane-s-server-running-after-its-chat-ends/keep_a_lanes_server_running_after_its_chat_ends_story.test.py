@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, raise_error
@@ -16,6 +15,7 @@ from harness.process.examples.outside_job_examples import (
 )
 from harness.process.launcher import LaunchedProcess, OutsideJobStartFailed
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Register And Install Toolsets
 # Sub-epic: Serve CDD Code In Lanes
@@ -32,7 +32,7 @@ with story("Keep A Lane's Server Running After Its Chat Ends"):
     with scenario("Start a lane's server through the CDD launcher"):
         with given("the CDD launcher, LauncherStub, and the lane's cdd server, not yet started"):
             self.launcher = LauncherStub()
-            folder = Path(tempfile.mkdtemp())
+            folder = Path(SPEC_FOLDERS.made())
             self.log_path = folder / "server.log"
             self.server = LaunchedProcess(SERVER_NAME, folder / "server.pid", self.launcher)
         with when("the CDD Server starts the lane's server SERVER_COMMAND"):
@@ -52,7 +52,7 @@ with story("Keep A Lane's Server Running After Its Chat Ends"):
             expect(self.server.running.pid).to(equal(STARTED_PID))
     with scenario("The CDD launcher cannot start the server"):
         with given("a launcher that Task Scheduler does not run, and the lane's cdd server, not yet started"):
-            folder = Path(tempfile.mkdtemp())
+            folder = Path(SPEC_FOLDERS.made())
             self.server = LaunchedProcess(SERVER_NAME, folder / "server.pid", LauncherStub(refusing=True))
             self.log_path = folder / "server.log"
         with when("the CDD Server starts the lane's server SERVER_COMMAND"):

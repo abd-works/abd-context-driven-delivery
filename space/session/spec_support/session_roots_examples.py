@@ -3,7 +3,6 @@ beside Payment's in a small project, one folder per aggregate, package and sub-e
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -12,6 +11,7 @@ from space.session import Sessions
 from space.session.practices.practice_session_output import FidelitySessionOutput
 from space.session.session import Session
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PRACTICE_CATALOGUE.create_all()
 
@@ -64,7 +64,7 @@ class RefundOrderSession:
 
     def __init__(self, changed: tuple[str, ...] = ()) -> None:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="refund-order-"))
+        self.repo = Path(SPEC_FOLDERS.made(prefix="refund-order-"))
         for file, source in REFUND_ORDER_FILES.items():
             (self.repo / file).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / file).write_text(source, encoding="utf-8")

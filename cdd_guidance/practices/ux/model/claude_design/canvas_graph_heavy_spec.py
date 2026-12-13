@@ -4,7 +4,6 @@ without it and the story explorer's class cards could not open. The graph is the
 nothing of the session's is written, and made current with the files as they read now."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_below, expect
@@ -17,6 +16,7 @@ from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCR
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import GRAPH_FILE_NAME
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO = Path(__file__).resolve().parents[5]
 _UX_ROOT = _REPO / "harness" / ".context" / "ux"
@@ -26,7 +26,7 @@ _PUBLISH_LIMIT = 32 * 1024 * 1024
 
 with description("this repository's design canvas, drawn from its whole knowledge graph") as self:
     with before.all:
-        self.kept = Path(tempfile.mkdtemp(prefix="cdd-canvas-graph-"))
+        self.kept = Path(SPEC_FOLDERS.made(prefix="canvas-graph-"))
         saved = _REPO / ".sessions" / "main" / GRAPH_FILE_NAME
         if saved.is_file():
             shutil.copy(saved, self.kept / GRAPH_FILE_NAME)

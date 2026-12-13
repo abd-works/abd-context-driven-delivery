@@ -4,7 +4,6 @@ development, though the patterns both fidelities declare name every spec. A file
 the pattern its fidelity declares, so no file a fidelity writes is left out before the graph reads it."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -16,6 +15,7 @@ from space.session import Sessions
 from space.session.files.file_manager import FileEntry
 from space.session.practices.guidance_selection import FormatGroup
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SIGNATURES = 'from mamba import description, it\n\nwith description("a basket"):\n    with it("should total its lines"):\n        # BDD: SIGNATURE\n        pass\n'
 _BODIES = 'from expects import equal, expect\nfrom mamba import description, it\n\nwith description("a shelf"):\n    with it("should count its books"):\n        expect(1).to(equal(1))\n'
@@ -35,7 +35,7 @@ def _holds(session, fidelity: str, file: Path) -> bool:
 with description("the specs a BDD fidelity lists in a session working in a folder of its own") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="fidelity-file-lists-")).resolve()
         (self.repo / ".git").mkdir()
         work = self.repo / "work"
         (work / "shop").mkdir(parents=True)
@@ -74,7 +74,7 @@ with description("the specs a BDD fidelity lists in a session working in a folde
 with description("the specs a BDD fidelity lists in a session whose graph reads BDD from a folder below its own") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-below-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="fidelity-file-lists-below-")).resolve()
         (self.repo / ".git").mkdir()
         work = self.repo / "work"
         (work / "shop").mkdir(parents=True)
@@ -100,7 +100,7 @@ with description("the specs a BDD fidelity lists in a session whose graph reads 
 with description("the story tests the Stories scenarios fidelity lists in a session") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-once-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="fidelity-file-lists-once-")).resolve()
         (self.repo / ".git").mkdir()
         work = self.repo / "work"
         story_test = work / "story_tests" / "fill-cart" / "add-books" / "add_book_to_cart_story.test.md"
@@ -125,7 +125,7 @@ with description("the story tests the Stories scenarios fidelity lists in a sess
 with description("the story map files a Discovery session lists while its other fidelities chose other formats") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-formats-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="fidelity-file-lists-formats-")).resolve()
         (self.repo / ".git").mkdir()
         work = self.repo / "work"
         work.mkdir()
@@ -165,7 +165,7 @@ with description("the story map files a Discovery session lists while its other 
 with description("the code a fidelity that writes a folder for each module lists in a session working at the repository's top") as self:
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="fidelity-file-lists-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="fidelity-file-lists-")).resolve()
         (self.repo / ".git").mkdir()
         (self.repo / "shop").mkdir()
         (self.repo / "shop" / "basket.py").write_text("class Basket:\n    pass\n", encoding="utf-8")

@@ -1,7 +1,6 @@
 """A checkout is the folder git marks as one: which checkout holds a folder, whether it is the main clone or a linked
 worktree, and where its facts are read from."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_a, equal, expect
@@ -9,6 +8,7 @@ from mamba import after, before, context, description, it
 
 from harness.git.checkout import Checkout
 from harness.git.git_facts import AskedOfGit, GitFolder, NoGitFacts
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _main_clone(top: Path) -> Path:
@@ -23,7 +23,7 @@ def _main_clone(top: Path) -> Path:
 
 with description("a checkout") as self:
     with before.each:
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-checkout-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="checkout-")).resolve()
 
     with after.each:
         shutil.rmtree(self.top, ignore_errors=True)

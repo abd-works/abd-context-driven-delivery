@@ -1,13 +1,13 @@
 """The change log of a knowledge graph: every edit kept the moment it is made, with where each format has written up to."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, FidelityFormat, NodeChange
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
@@ -22,7 +22,7 @@ def _change(name: str, practice: str = "stories") -> NodeChange:
 
 with description("the change log a graph keeps its edits in"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "change-log.jsonl"
         self.log = ChangeLog(self.file)
 

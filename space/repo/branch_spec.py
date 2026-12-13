@@ -1,17 +1,17 @@
 """A branch answers where it is checked out, and saves the work of the checkout that has it."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be, be_false, be_none, be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from space.repo.mock_repo import MockGit
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a branch of a repository") as self:
     with before.each:
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-branch-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="branch-")).resolve()
         self.clone = self.top / "clone"
         self.clone.mkdir()
         self.held = MockGit(self.clone)

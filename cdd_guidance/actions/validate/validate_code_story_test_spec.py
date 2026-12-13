@@ -4,7 +4,6 @@ run on them for the story test too, in Python and TypeScript, beside one markdow
 
 import re
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, expect, equal
@@ -25,6 +24,7 @@ from cdd_guidance.practices.stories.model.fixtures.scenario_layouts import (
 )
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _NOTHING_READ = "No graph rule ran on"
 # Pay by card in the sub-epic's markdown file with its Given written as a code identifier, which plain-english-gwt-steps reports.
@@ -39,7 +39,7 @@ class _ValidatedStoryTest:
 
     def __init__(self, files: dict[str, str], story_test: str, rule: str = "and-chaining") -> None:
         self._project = ThrowawayProject()
-        self._folder = Path(tempfile.mkdtemp(prefix="cdd-layout-"))
+        self._folder = Path(SPEC_FOLDERS.made(prefix="layout-"))
         for name, text in files.items():
             (self._folder / name).parent.mkdir(parents=True, exist_ok=True)
             (self._folder / name).write_text(text, encoding="utf-8")

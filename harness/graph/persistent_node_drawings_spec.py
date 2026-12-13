@@ -20,6 +20,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 class _GraphNode:
@@ -78,7 +79,7 @@ def _renamed(kept: dict | None) -> NodeChange:
 
 with description("a persistent node drawn in the drawing beside its file") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.file, self.drawing = self.root / "cart.md", self.root / "cart.drawio"
         self.file.write_text("# Cart\n", encoding="utf-8")
         self.formats = DrawingFormats()
@@ -170,7 +171,7 @@ def _class_written_in(root: Path, files: list[str]) -> OoadNode:
 # drawing and holding a server thread for over a minute.
 with description("the drawing a persistent node's edit draws again, in the module its code sits in") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         context_folder = self.root / "m" / ".context"
         context_folder.mkdir(parents=True)
         for name in ("m-model.drawio", "m-model.md", "other-model.md"):

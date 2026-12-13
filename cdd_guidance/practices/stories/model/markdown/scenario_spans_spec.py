@@ -4,7 +4,6 @@ heading renamed, and an increment of the thin slice renamed, only the lines the 
 of the file left as it was; an edit the format does not write fails by name, the file left as it was."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
@@ -19,6 +18,7 @@ from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownInc
 from cdd_guidance.practices.stories.model.story_map import Epic, Example, Increment, Scenario, Story
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP_FILE = "story-map.md"
 _STORY_MAP = (
@@ -78,7 +78,7 @@ def _with_line(text: str, old: str, new: str) -> str:
 
 with description("the lines a scenarios file writes a node on, rendered through the markdown adapter"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / _SCENARIOS_FILE).parent.mkdir(parents=True)
         (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
         (self.root / _SCENARIOS_FILE).write_text(_SCENARIOS, encoding="utf-8")

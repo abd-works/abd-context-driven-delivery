@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -9,6 +8,7 @@ from expects import equal, expect
 from tools.prompt_queue.examples.prompt_queue_examples import RUN_THE_HEAVY_TIER, RUN_THE_UNIT_TIER, RUNS_THE_TIERS, SPARK, WRITE_THE_SCENARIOS, id_of, seed_queue_in
 from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Queue Prompts For Later
 # Map: ../../../../.context/story-map.md#s-person----flush-prompt-queue
@@ -27,7 +27,7 @@ def archived_texts(folder: Path) -> list[list[str]]:
 with story("Flush Prompt Queue"):
     with scenario("Flush takes off only the finished cards, keeping every open card"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS (a), done, then RUN_THE_UNIT_TIER (b), given to SPARK, whose theme RUNS_THE_TIERS says it runs the test tiers"):
-            self.folder = Path(tempfile.mkdtemp())
+            self.folder = Path(SPEC_FOLDERS.made())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS)
             self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).done()
             self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_UNIT_TIER, "title": RUN_THE_UNIT_TIER}])
@@ -40,7 +40,7 @@ with story("Flush Prompt Queue"):
             expect(archived_texts(self.folder)).to(equal([[WRITE_THE_SCENARIOS]]))
     with scenario("Flush takes nothing off when no card is done"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS (a), then RUN_THE_UNIT_TIER (b), neither done"):
-            self.folder = Path(tempfile.mkdtemp())
+            self.folder = Path(SPEC_FOLDERS.made())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS, RUN_THE_UNIT_TIER)
         with when("the person flushes the queue"):
             self.queue.flush()
@@ -50,7 +50,7 @@ with story("Flush Prompt Queue"):
             expect(archived_texts(self.folder)).to(equal([]))
     with scenario("Flush one robot's finished cards, keeping its open cards and every other card"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS (a), done, then RUN_THE_UNIT_TIER (b) and RUN_THE_HEAVY_TIER, done, both given to SPARK"):
-            self.folder = Path(tempfile.mkdtemp())
+            self.folder = Path(SPEC_FOLDERS.made())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS)
             self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).done()
             self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_UNIT_TIER, "title": RUN_THE_UNIT_TIER}, {"text": RUN_THE_HEAVY_TIER, "title": RUN_THE_HEAVY_TIER}])

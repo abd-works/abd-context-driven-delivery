@@ -4,7 +4,6 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import shutil
-import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -22,6 +21,7 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.installation.json_file import JsonFileBusy
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _where_built(graph: Graph) -> list[str]:
@@ -150,7 +150,7 @@ class _EndedWorker:
 # its order and took the worker's whole graph back, both in the server's turn, instead of the few changes it made.
 with describe("the file of the last answer a worker gave a graph"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.answer = HeldAnswer(_EndedWorker())
         self.file = self.folder / "answer-1.json"
         self.file.write_text("{}", encoding="utf-8")
@@ -211,7 +211,7 @@ def _answered_another(answer: HeldAnswer, exit_code: int) -> None:
     graph = Graph()
     build = WorkerBuild(graph, _AnsweringWorker(exit_code), threading.Lock(), None, answer)
     build._take_answer = lambda answer_file, changes_file: None
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     try:
         build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), folder / "answer-2.json")
     except GraphBuildFailed:
@@ -246,7 +246,7 @@ class _ReplacedUntilCleared(list):
 with describe("an answer on disk that the graph replaces with a newer one"):
     with before.each:
         self.answer = HeldAnswer(_LiveWorker())
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.replaced = _answer_on_disk(self.folder, "answer-1.json")
         self.answer.keep(self.replaced)
         self.answer.keep(_answer_on_disk(self.folder, "answer-2.json"))
@@ -279,7 +279,7 @@ with describe("an answer on disk that the graph replaces with a newer one"):
 with describe("a worker's order that starts from an answer on disk"):
     with before.each:
         graph = Graph()
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.state_file = self.folder / "answer-1.json"
         self.state_file.write_text(SavedGraph.from_graph(graph).text, encoding="utf-8")
         self.order = BuildOrder.from_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), self.state_file).text)
@@ -306,7 +306,7 @@ def _saved_file_in(folder: Path, text: str = "{}") -> Path:
 # saved file on disk held exactly that graph.
 with describe("the graph's saved file, holding what the graph holds"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.answer = HeldAnswer(_LiveWorker())
         self.saved = _saved_file_in(self.folder)
         self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
@@ -384,7 +384,7 @@ with describe("a copy of the saved file's bytes a restarted server opened the gr
 
 with describe("the graph's saved file, saved while a worker's answer stands for the graph"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.answer = HeldAnswer(_LiveWorker())
         self.answered = self.folder / "answer-1.json"
         self.answer.worker_gave(self.answered)
@@ -417,7 +417,7 @@ with describe("the graph's saved file, saved while a worker's answer stands for 
 
 with describe("the graph's saved file, saved at a count of changes the graph has gone past since"):
     with it("does not stand for the graph"):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(SPEC_FOLDERS.made())
         try:
             answer = HeldAnswer(_LiveWorker())
             saved = _saved_file_in(folder)
@@ -436,7 +436,7 @@ def _practice_saved(name: str) -> SavedPractice:
 with describe("a worker's order that starts from the graph's saved file"):
     with before.each:
         self.graph = Graph()
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         held = sorted(self.graph.practices.held)
         # The file keeps a practice the graph does not hold, as a save keeps the practices on disk another load read.
         self.saved = self.folder / "graph.json"
@@ -467,7 +467,7 @@ with describe("a worker's order that starts from the graph's saved file"):
 with describe("the answer a kept worker holds alone, as it holds a refresh's, with no file on disk"):
     with before.each:
         self.answer = HeldAnswer(_LiveWorker())
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "answer-1.json"
         self.answer.worker_gave(self.file)
         self.answer.keep(self.file)
@@ -569,12 +569,11 @@ def _class_read_again(graph: Graph, read: list[str], file: str, name: str):
 # the whole working copy's code again, for over three minutes in a worker while validate calls waited on the graph.
 with describe("a refresh of the files an action wrote, on a graph that holds the whole working copy"):
     with before.all:
-        import tempfile
         from pathlib import Path
 
         from harness.graph.load_scope import LoadScope
 
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refresh-reads-")).resolve()
+        self.folder = Path(SPEC_FOLDERS.made(prefix="refresh-reads-")).resolve()
         (self.folder / ".context").mkdir()
         (self.folder / ".context" / "bounded-context-map.drawio").write_text('<mxfile><diagram name="Contexts"/></mxfile>\n', encoding="utf-8")
         (self.folder / ".context" / "story-map.md").write_text("# Story Map\n", encoding="utf-8")
@@ -728,7 +727,7 @@ def _carried_out(graph: Graph, build: WorkerBuild) -> threading.Thread:
         changing.take()
         changing.take()
         try:
-            build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), Path(tempfile.mkdtemp()) / "answer.json")
+            build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), Path(SPEC_FOLDERS.made()) / "answer.json")
         finally:
             changing.release()
             changing.release()
@@ -844,7 +843,7 @@ class _WorkerFindingItsAnswerGone(_LiveWorker):
 # validate failed with GraphBuildFailed.
 with describe("a worker's build whose order starts from an answer removed before the worker read it"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         graph = Graph()
         held = HeldAnswer(_LiveWorker())
         removed = self.folder / "answers" / "answer-11.json"
@@ -953,7 +952,7 @@ def _loaded(root: Path) -> Graph:
 # practice's tree as the answer was taken still held the server's turn 1.7 s after a start, for a tree no one had read.
 with describe("a build carried out apart, on a graph whose explorer trees are still to place"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         self.graph = _loaded(self.root)
@@ -993,7 +992,7 @@ with describe("a build carried out apart, on a graph whose explorer trees are st
 # repository, for trees the refresh never read.
 with describe("a refresh in this process, on a graph whose explorer trees are still to place"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         self.graph = _loaded(self.root)
@@ -1062,7 +1061,7 @@ def _built_apart(graph: Graph, answered: Callable[[WorkerBuild], None]) -> None:
 # of a one-file check on this repository, for the few nodes the worker's changes replaced.
 with describe("the heap after a build carried out apart"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         self.graph = _loaded(self.root)
@@ -1096,7 +1095,7 @@ with describe("the heap after a build carried out apart"):
 # map again and left every object it made outside the frozen graph, for each full collection after it to walk.
 with describe("the heap after a refresh in this process"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         self.graph = _loaded(self.root)
@@ -1143,7 +1142,7 @@ def _checked_twice(graph: Graph, folder: Path, between: Callable[[], None]) -> i
 # each on this repository's graph.
 with describe("the checked files a check writes, asked for twice"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-checked-twice-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="checked-twice-"))
         self.graph = Graph()
 
     with after.each:

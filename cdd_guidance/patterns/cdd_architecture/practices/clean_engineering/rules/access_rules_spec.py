@@ -1,12 +1,12 @@
 """The CDD architecture's web access rules, proven through the graph a validate run loads, so a rule the schema does not allow cannot pass."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FAULTY_ROUTE = "routes.post('/x', async () => { await cdd.call('ticket.move_next', {}) })\n"
 _FAULTY_NODE = "import { TicketAdapter } from '@cdd/space/kanban/ticket'\nimport { Low } from 'lowdb'\nexport class TicketNode extends TicketAdapter {\n  go() { return this.cdd.call<string>('ticket.close', {}) }\n}\n"
@@ -27,7 +27,7 @@ def _write(root, files):
 
 def _violations(files):
     """slug -> messages, from a graph loaded the way validate loads one."""
-    root = Path(tempfile.mkdtemp(prefix="access-rules-"))
+    root = Path(SPEC_FOLDERS.made(prefix="access-rules-"))
     _write(root, files)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}

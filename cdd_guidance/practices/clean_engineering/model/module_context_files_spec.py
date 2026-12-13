@@ -1,12 +1,12 @@
 """The module card next to a code folder."""
 
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleContext
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _EXAMPLES = Path(__file__).resolve().parent / "python" / "_examples"
 
@@ -36,7 +36,7 @@ with description("the module card of a code folder"):
 
     with context("read once and then changed on disk"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             card = Path(self.folder.name) / ".context" / "module-context.md"
             card.parent.mkdir()
             card.write_text("# Cart\n\n**Seam (terms):** Cart\n\n## Order : Cart\n", encoding="utf-8")
@@ -58,7 +58,7 @@ with description("the module card of a code folder"):
 
     with context("copied from the template, with its guidance comment kept"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             card = Path(self.folder.name) / ".context" / "module-context.md"
             card.parent.mkdir()
             card.write_text("<!--\n  Do not write `*is a type of*`, and no `------` dumps.\n-->\n\n# Cart\n*Cart* holds lines.\n", encoding="utf-8")

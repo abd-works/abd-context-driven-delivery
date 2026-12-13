@@ -3,7 +3,6 @@ than it declares, so a refresh that changed none of that may keep what it found,
 2f5349326f11). The checks of how code is used are held to theirs by code_use_reads_heavy_spec, which also sets apart
 what the project's ways reach."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, equal, expect
@@ -17,6 +16,7 @@ from harness.graph.earlier_reads_recorder import EarlierReadsRecorder
 from harness.graph.graph import Graph
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A TypeScript working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parents[2] / "harness" / "graph" / "_examples" / "input"
@@ -59,7 +59,7 @@ def _reads_beyond(practice) -> dict[str, list[str]]:
 
 with describe("a check over a whole practice that declares what it reads"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp()) / "input"
+        self.root = Path(SPEC_FOLDERS.made()) / "input"
         shutil.copytree(_SAMPLE, self.root)
         graph = Graph()
         graph.load_working_copy(str(self.root), {key: "." for key in _EVERY_PRACTICE}, force=True)

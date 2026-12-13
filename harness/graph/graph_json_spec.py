@@ -3,7 +3,6 @@
 import json
 import os
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CLASS = "export class Cart {\n  total() { return 1; }\n}\n"
 
@@ -37,7 +37,7 @@ def _stamp_saved(root: Path, name: str, stamp: float) -> None:
 with description("a graph"):
     with context("that has loaded a folder"):
         with before.each:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             source = self.root / "src"
             source.mkdir()
             self.source_file = source / "cart.ts"

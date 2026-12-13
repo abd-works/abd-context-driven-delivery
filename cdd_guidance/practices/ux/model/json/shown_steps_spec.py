@@ -5,7 +5,6 @@ link to the Then itself, which the interaction of the screen's button already ca
 
 import inspect
 import json
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -19,6 +18,7 @@ from cdd_guidance.practices.ux.model.nodes import LinkNotShown, LinkReachesNothi
 from cdd_guidance.practices.ux.model.slice_links import SliceLinks
 from harness.graph.change_log import NodeChange
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY = "place-order/pay-and-subscribe"
 _DONE = f"{_STORY}/onboarding-is-already-done"
@@ -59,7 +59,7 @@ class _Shop:
     path, as pml-web's map holds them, or as the nested document."""
 
     def __init__(self, sliced: bool = True) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         for relative, text in {**_FILES, "ux/ux.json": JsonUxMap().parse(json.dumps(_MAP)).save()}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)

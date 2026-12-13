@@ -6,7 +6,6 @@ asked, since each drawing written runs the drawio_ux command line in Node."""
 from __future__ import annotations
 
 import json
-import tempfile
 import time
 from functools import cache
 from pathlib import Path
@@ -25,6 +24,7 @@ from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = (
     "cdd_guidance.practices.ux.model.ux_map:UxMap",
@@ -150,7 +150,7 @@ class StaleSlice:
     written with no place, and then that step reworded in the scenarios: the When's old id names no step the graph holds."""
 
     def __init__(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
+        with SPEC_FOLDERS.temporary() as folder:
             root = Path(folder).resolve()
             for file in (".context/story-map.md", "story_tests/sell-books/browse-books/browse_books_story.test.md", MAP_FILE):
                 (root / file).parent.mkdir(parents=True, exist_ok=True)

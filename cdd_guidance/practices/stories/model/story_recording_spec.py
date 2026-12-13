@@ -1,7 +1,6 @@
 """A story map recorded on a graph supplies rule-ready step and scenario fields."""
 
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -15,11 +14,12 @@ from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
 from cdd_guidance.practices.stories.model.story_recording import imported_modules_of  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, Scenario, Step, StepType, Story, StoryMap  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 
 with description("a story map recorded on a graph"):
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         self.root = Path(self.tmp.name)
         story = Story("Submit Order")
         scenario = Scenario("Happy path")
@@ -61,7 +61,7 @@ with description("a story map recorded on a graph"):
 
 with description("a merged story map whose two maps each hold a story a story test specifies"):
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         model = StoryMap()
         for order, file in enumerate(["story-map.md", "story-map.drawio"], start=1):
             story = Story("Submit Order")
@@ -89,7 +89,7 @@ with description("a merged story map whose two maps each hold a story a story te
 
 with description("a sub-epic a story map writes, holding only a story its story test alone holds"):
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         root = Path(self.tmp.name)
         (root / ".context").mkdir()
         (root / ".context" / "story-map.md").write_text("# (E) Check Out\n\n## (E) Confirm Order\n", encoding="utf-8")
@@ -135,7 +135,7 @@ def _imports_of(root: Path, file: str, text: str) -> dict:
 
 with description("a story read from a story test that imports its examples"):
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         self.root = Path(self.tmp.name)
 
     with after.each:

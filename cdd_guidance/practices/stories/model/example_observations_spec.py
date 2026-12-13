@@ -6,13 +6,13 @@ reads the example's identifier, imported from the examples module. Words that sp
 a domain term's link or anywhere else, link nothing."""
 
 import time
-from tempfile import mkdtemp
 from types import SimpleNamespace
 
 from expects import be_below, be_empty, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A refresh links every step of the map whatever files it read, so linking a map this size has to stay well inside
 # the time one unit example may take.
@@ -55,7 +55,7 @@ class _Edges:
 
 class _InGraph:
     def __init__(self, examples: list[_Node]) -> None:
-        self.source_root = mkdtemp()
+        self.source_root = SPEC_FOLDERS.made()
         self._by_path = {f"shop/pay/pay-order/paid-order-{n}": example for n, example in enumerate(examples)}
 
     def node_at_path(self, path: str):

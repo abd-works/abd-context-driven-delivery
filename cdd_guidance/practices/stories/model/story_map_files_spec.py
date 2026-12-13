@@ -1,13 +1,13 @@
 """Where story maps and story files sit: one locator walks a folder for both, entering the folders documents are kept
 in and none a scan never enters, so the map search and the story-file search find the same files."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = "# Story Map\n"
 _STORY = "# Submit Order\n"
@@ -25,7 +25,7 @@ def _named(root: Path, paths: list) -> list:
 
 with description("the story files of a folder"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         _write(self.root, "shop/.context/story-map.md", _MAP)
         _write(self.root, "node_modules/kit/story-map.md", _MAP)
@@ -47,7 +47,7 @@ with description("the story files of a folder"):
 
 with description("the thin slicing of a folder"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
 
     with after.each:
@@ -80,7 +80,7 @@ with description("the thin slicing of a folder"):
 
 with description("the nearest story map of a folder"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         _write(self.root, "story-map.md", _MAP)
         (self.root / "project" / "tests" / "place-order").mkdir(parents=True)
@@ -122,7 +122,7 @@ with description("the nearest story map of a folder"):
 
 with description("the story files of a project's .context"):
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name)
         _write(self.root, ".context/story-map.md", _MAP)
         _write(self.root, "story_tests/manage-orders/place-order/submit_order_story.test.md", _STORY)

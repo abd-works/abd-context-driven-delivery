@@ -6,7 +6,6 @@ git on a throwaway repository of its own."""
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -18,6 +17,7 @@ from mamba import after, before, context, description, it
 
 from space.session.files.file_manager import FileManager
 from space.session.files.working_copy_files import WorkingCopyFiles
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 ORDER = "class Order:\n    pass\n"
 # Seed: a generated folder .gitignore leaves out, holding many files of the kind a fidelity's pattern names.
@@ -32,7 +32,7 @@ def _git(folder: Path, *args: str) -> str:
 with description("a file manager on a git checkout") as self:
 
     with before.each:
-        self.repo = Path(tempfile.mkdtemp(prefix="cdd-file-manager-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="file-manager-")).resolve()
         _git(self.repo, "init", "-b", "main")
         _git(self.repo, "config", "user.email", "board@example.com")
         _git(self.repo, "config", "user.name", "Board")

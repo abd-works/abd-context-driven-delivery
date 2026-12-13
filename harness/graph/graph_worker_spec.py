@@ -8,7 +8,6 @@ import io
 import json
 import shutil
 import sys
-import tempfile
 import weakref
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.project_guidelines import PACKAGE_PREFIX
 import cdd_guidance.practices  # noqa: F401 - registers the practices a kept worker makes a graph of its own of
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 GONE_OVERLAY = f"{PACKAGE_PREFIX}74bbc24bd904.pml_lern_domain_driven"
 
@@ -41,7 +41,7 @@ def _kept_worker_files_in_a_removed_folder(build_folder_gone: bool) -> tuple[boo
     """Have a kept worker carry out an order whose answers folder, and its build folder when build_folder_gone, were
     removed since the server named its answer file and changes file, as a temp folder clean-up removes them; whether
     each was written."""
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     graph = Graph([])
     order = folder / "order.json"
     state = folder / "answer-0.json"
@@ -69,7 +69,7 @@ def _kept_worker_failing(errors_at: str, folder_in_its_place: bool = False) -> t
     """Have a kept worker serve one order that fails, whose errors file is errors_at in a new folder, with a folder in
     its place when folder_in_its_place, as a write refused for any reason but a missing folder; what the worker printed
     and whether the errors were written."""
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     errors = folder / errors_at
     if folder_in_its_place:
         errors.mkdir(parents=True)
@@ -107,7 +107,7 @@ with description("a kept graph worker whose order fails and whose errors file ca
 def _kept_worker_serving_an_order_whose_answer_is_gone() -> str:
     """Have a kept worker serve an order that starts from an answer whose folder was removed after the server named it,
     as a temp folder clean-up removes it; what the worker printed."""
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     graph = Graph([])
     state = folder / "answers" / "answer-11.json"
     order = folder / "order.json"
@@ -231,7 +231,7 @@ def _kept_worker_given_the_whole_graph_after_its_answer(step: BuildStep, held: l
     the whole graph again, as the server sends one once a change no file read again accounts for changed its graph, of
     the practices held names when given, or that names the graph's saved file when from_saved_file, as the server's
     order names it once the graph was saved; whether that order's whole answer and what it changed were written."""
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     graph, kept = Graph([]), KeptGraph()
     saved = folder / "graph.json"
     saved.write_text(SavedGraph.from_graph(graph).text, encoding="utf-8")
@@ -278,7 +278,7 @@ def _first_order_holding_the_whole_graph(step: BuildStep) -> tuple[bool, bool]:
     """Have a kept worker that holds no graph yet carry out an order of step holding the whole graph, as the server sends
     the first refresh after it opened its saved graph; whether the order's whole answer and what it changed were
     written."""
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     graph, kept = Graph([]), KeptGraph()
     try:
         (folder / "order.json").write_text(BuildOrder.from_graph(graph, BuildTask(step, checks=False), SavedGraph.from_graph(graph)).text, encoding="utf-8")

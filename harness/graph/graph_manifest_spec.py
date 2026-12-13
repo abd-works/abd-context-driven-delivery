@@ -6,7 +6,6 @@ added or removed by its content hash, or the reasons the whole graph must be mad
 import hashlib
 import os
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -14,12 +13,13 @@ from expects import be_empty, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_manifest import FileKey, GitKey, GraphKey, GraphManifest, GraphManifestUnreadable
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _HOUR_NS = 3_600 * 1_000_000_000
 
 
 def _project() -> Path:
-    return Path(tempfile.mkdtemp())
+    return Path(SPEC_FOLDERS.made())
 
 
 def _write(path: Path, text: str) -> Path:

@@ -1,6 +1,5 @@
 """The explorer names the practice, file, and rule while a working copy loads."""
 
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -9,6 +8,7 @@ from mamba import before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
 _PRACTICES = ["clean_engineering", "stories", "ddd", "bdd", "ux"]
@@ -21,7 +21,7 @@ with description("a working copy load"):
             self.messages = []
             roots = {name: str(_SAMPLE) for name in _PRACTICES}
             with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=self.messages.append)):
-                self.graph.load_working_copy(str(_SAMPLE), roots, database=tempfile.mkdtemp(prefix="cdd-graph-spec-"), force=True)
+                self.graph.load_working_copy(str(_SAMPLE), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-"), force=True)
 
         with it("should name the saved-graph check first"):
             expect(self.messages[0]).to(equal("Checking the saved graph"))

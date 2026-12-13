@@ -1,0 +1,107 @@
+"""A spec's own temporary folders are made as tempfile makes them, each held for the process's reaper, and the spec files
+of this repository make none with tempfile themselves (card 968f322736bd)."""
+
+import subprocess
+from pathlib import Path
+
+from expects import be_false, be_true, contain, equal, expect, start_with
+from mamba import after, before, description, it
+
+from space.session.spec_support.folder_reaper import remove_folder
+from space.session.spec_support.spec_folders import SPEC_FOLDERS, FoldersMadeAlone, SpecFolders
+
+_REPOSITORY = Path(__file__).resolve().parents[3]
+
+# The files of a small repository, one for each kind of file the check reads.
+_FILES = {
+    "shop/cart_spec.py": "import tempfile\n\nfolder = tempfile.mkdtemp(prefix='cart-')\n",
+    "shop/till_spec.py": "from tempfile import TemporaryDirectory\n\nwith TemporaryDirectory() as folder:\n    pass\n",
+    "shop/shelf_spec.py": "from space.session.spec_support.spec_folders import SPEC_FOLDERS\n\nfolder = SPEC_FOLDERS.made('shelf-')\n",
+    "shop/receipt_examples.py": "import tempfile\n\nwith tempfile.TemporaryDirectory() as folder:\n    pass\n",
+    "story_tests/sell/buy_story.test.py": "import tempfile\n\nfolder = tempfile.mkdtemp()\n",
+    "shop/cart.py": "import tempfile\n\nfolder = tempfile.mkdtemp(prefix='orders-')\n",
+}
+
+
+class _HeldFolders:
+    """Keeps the folders it is told to hold, in place of the reaper."""
+
+    def __init__(self) -> None:
+        self.held: list[Path] = []
+
+    def hold(self, folder: Path) -> None:
+        self.held.append(folder)
+
+
+with description("the temporary folders a spec makes for itself") as self:
+    with before.each:
+        self.held = _HeldFolders()
+        self.folders = SpecFolders(self.held)
+
+    with description("a folder made"):
+        with before.each:
+            self.folder = Path(self.folders.made("cart-"))
+
+        with after.each:
+            remove_folder(self.folder)
+
+        with it("should be named as spec support names the folders its reaper removes, then the spec's prefix"):
+            expect(self.folder.name).to(start_with("cdd-s-cart-"))
+
+        with it("should be held for the reaper"):
+            expect(self.held.held).to(equal([self.folder]))
+
+    with description("a temporary folder whose with block has ended"):
+        with before.each:
+            # Mamba reads a with block on an attribute of an attribute as its own, so the folder is named first.
+            temporary = self.folders.temporary("till-")
+            with temporary as folder:
+                self.folder = Path(folder)
+                self.existed = self.folder.is_dir()
+
+        with it("should be there inside the block"):
+            expect(self.existed).to(be_true)
+
+        with it("should be held for the reaper"):
+            expect(self.held.held).to(equal([self.folder]))
+
+        with it("should be gone"):
+            expect(self.folder.exists()).to(be_false)
+
+
+with description("the spec files of a repository that make temporary folders"):
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made("made-alone-"))
+        for name, text in _FILES.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        self.files = FoldersMadeAlone(self.root).files()
+
+    with after.all:
+        # remove_folder clears the read-only files git keeps its objects in, which rmtree leaves.
+        remove_folder(self.root)
+
+    with it("should name a spec calling tempfile.mkdtemp itself"):
+        expect(self.files).to(contain("shop/cart_spec.py"))
+
+    with it("should name a spec importing TemporaryDirectory from tempfile"):
+        expect(self.files).to(contain("shop/till_spec.py"))
+
+    with it("should name the examples a spec imports, and a story test"):
+        expect(self.files).to(contain("shop/receipt_examples.py", "story_tests/sell/buy_story.test.py"))
+
+    with it("should name neither a spec making its folders through spec support nor production code"):
+        expect(self.files).to(equal(sorted([
+            "shop/cart_spec.py", "shop/receipt_examples.py", "shop/till_spec.py", "story_tests/sell/buy_story.test.py",
+        ])))
+
+
+with description("the spec files of this repository"):
+    with before.all:
+        # Searched once, outside the example's time: git grep over the whole repository takes about a tenth of a second.
+        self.files = FoldersMadeAlone(_REPOSITORY).files()
+
+    with it("should name none making a temporary folder with tempfile itself"):
+        expect(self.files).to(equal([]))

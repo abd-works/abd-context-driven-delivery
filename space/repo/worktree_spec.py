@@ -1,13 +1,13 @@
 """BDD spec: the folder a branch's worktree gets beside the main clone. Git is the in-memory *MockGit*, so no example
 starts git; worktree_heavy_spec.py proves the same rule against real git."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
 from mamba import after, before, context, description, it
 
 from space.repo.mock_repo import MockGit
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 MONTHLY = "customer-order-history-export-monthly"
 WEEKLY = "customer-order-history-export-weekly"
@@ -15,7 +15,7 @@ WEEKLY = "customer-order-history-export-weekly"
 
 with description("the folder a branch's worktree gets") as self:
     with before.each:
-        self.tmp = Path(tempfile.mkdtemp(prefix="worktree-folder-"))
+        self.tmp = Path(SPEC_FOLDERS.made(prefix="worktree-folder-"))
         self.clone = self.tmp / "clone"
         self.clone.mkdir()
         self.held = MockGit(self.clone)

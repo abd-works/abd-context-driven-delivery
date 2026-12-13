@@ -1,7 +1,6 @@
 """The code measures the reader keeps as facts: the tool and limit a project chooses for each measure, the facts a read
 of named files leaves on each function, class and module, and the limit rules that read them. The outside tool, lizard,
 is stood in for here, at the one place the practice asks a tool; code_measures_heavy_spec.py runs the real ones."""
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
@@ -35,6 +34,7 @@ from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.code_measure_limits import MEASURE_LIMIT_RULES
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import MEASURES_CHOSEN, measured, measured_example_pair, measured_module_example_pair, practice_from_files
 from harness.graph.saved_graph import SavedGraph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = '''class Cart:
     """A customer's cart."""
@@ -360,7 +360,7 @@ with description("the tools a project chooses for its code measures") as self:
 
     with context("read from a project's top folder"):
         with before.all:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-chosen-tools-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="chosen-tools-"))
             (self.project / ".context").mkdir()
             (self.project / ".context" / "config.json").write_text('{"code_measures": {"limits": {"code_lines": 80}}}', encoding="utf-8")
             (self.project / "src" / "shop").mkdir(parents=True)
@@ -527,7 +527,7 @@ with description("the code measures the reader keeps of the files a read names")
             self.fixture = practice_from_files({**MEASURES_CHOSEN, "shop/cart.py": _CART})
             reading = self.fixture.practice.reading
             reading.measuring_tools.update(_STAND_INS)
-            self.checked = Path(tempfile.mkdtemp(prefix="cdd-checked-")) / "checked.json"
+            self.checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
             reading.graph.reads.refreshed(["shop/cart.py"], self.checked)
 
         with it("should keep each function's measures on the node the refresh read"):
@@ -551,7 +551,7 @@ def _refreshed_measures(files: dict, refreshed: str, tools: dict, kept: bool = T
     if not kept:
         for module in fixture.practice.reading.in_graph.nodes("Module"):
             module.forget_fact(FILES_MEASURED_FACT)
-    checked = Path(tempfile.mkdtemp(prefix="cdd-checked-")) / "checked.json"
+    checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
     fixture.practice.reading.graph.reads.refreshed([refreshed], checked)
     return fixture
 
@@ -613,7 +613,7 @@ with description("the methods one call into a class can set off") as self:
             self.before = _kept(self.fixture, "OoadClass", "Bill", ["methods_set_off"])
             tax = self.fixture.root / "shop/tax.py"
             tax.write_text(files["shop/tax.py"].replace("rate", "levy"), encoding="utf-8")
-            checked = Path(tempfile.mkdtemp(prefix="cdd-checked-")) / "checked.json"
+            checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
             self.fixture.practice.reading.graph.reads.refreshed([str(tax)], checked)
 
         with it("should have counted the method of the other file"):

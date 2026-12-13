@@ -7,7 +7,6 @@ rest of a pair a stale link broke is written back as it was, so the relink finds
 
 import inspect
 import json
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -21,6 +20,7 @@ from cdd_guidance.practices.ux.rules.screen_rules import StepLinksReachAStep
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import SchemaRuleRun
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY_MAP = "# (E) Sell Books\n## (S) Customer --> Browse Book List\n"
 _STORY_FILE = "story_tests/sell-books/browse-book-list/browse_book_list_story.test.md"
@@ -64,7 +64,7 @@ class _OldSlice:
     reworded, so neither link names a step the graph holds."""
 
     def __init__(self) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         _write(self.root, ".context/story-map.md", _STORY_MAP)
         _write(self.root, _STORY_FILE, _SCENARIOS)

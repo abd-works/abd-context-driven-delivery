@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect
 
 from tools.prompt_queue.prompt_queue import QUEUE_FILE, Queue
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Queue Prompts For Later
 # Sub-epic: Share Queue Among Robots
@@ -52,7 +52,7 @@ def step_at(queue: Queue, card: str) -> str:
 with story("Start And Pause Robot"):
     with scenario("The person pauses a robot"):
         with given("Bolt is on step WRITE_THE_SCENARIOS of its card ADD_THE_PAUSE_BUTTON, with WRITE_THE_CODE still to come, and Sparky is working its own card"):
-            self.queue = queue_with_bolt_and_sparky(Path(tempfile.mkdtemp()))
+            self.queue = queue_with_bolt_and_sparky(Path(SPEC_FOLDERS.made()))
             self.handed = {BOLT: card_of(self.queue, BOLT), SPARKY: card_of(self.queue, SPARKY)}
             self.queue.item(self.handed[BOLT]).step(1).on()
         with when("the person pauses Bolt on its line in the queue band"):
@@ -69,7 +69,7 @@ with story("Start And Pause Robot"):
 
     with scenario("The person starts a paused robot"):
         with given("Bolt is paused at step WRITE_THE_CODE of its card ADD_THE_PAUSE_BUTTON"):
-            self.queue = queue_with_bolt_and_sparky(Path(tempfile.mkdtemp()))
+            self.queue = queue_with_bolt_and_sparky(Path(SPEC_FOLDERS.made()))
             self.queue.item(card_of(self.queue, BOLT)).step(1).done()
             self.queue.bot(BOLT).pause()
         with when("the person starts Bolt on its line"):
@@ -83,7 +83,7 @@ with story("Start And Pause Robot"):
 
     with scenario("A paused robot stays paused after a reload"):
         with given("the person has paused Bolt"):
-            self.folder = Path(tempfile.mkdtemp())
+            self.folder = Path(SPEC_FOLDERS.made())
             queue_with_bolt_and_sparky(self.folder).bot(BOLT).pause()
         with when("the chat restarts and its queue is read again"):
             self.queue = Queue(CHAT, self.folder / QUEUE_FILE)

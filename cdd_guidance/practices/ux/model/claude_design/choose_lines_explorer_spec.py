@@ -10,7 +10,6 @@ file (``choose_lines.examples.md``) is read into no Example node, so its rows, s
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -22,6 +21,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import N
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import CanvasVersions
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _PROJECT = Path(__file__).resolve().parents[5] / "test-area" / "pml-web"
 _EXPECTED = Path(__file__).with_name("choose_lines_explorer.expected.json")
@@ -51,7 +51,7 @@ def _drawn_tree() -> tuple:
     """The explorer's tree as the story canvas draws it from the knowledge graph of the project's story map, scenario
     files, domain model and UX map, read from a copy of the project in a folder of its own, and the example rows of
     each class it holds."""
-    with tempfile.TemporaryDirectory() as folder:
+    with SPEC_FOLDERS.temporary() as folder:
         root = (Path(folder) / "pml-web").resolve()
         shutil.copytree(_PROJECT, root)
         graph = Graph()

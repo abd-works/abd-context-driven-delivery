@@ -5,7 +5,6 @@ kept whose target was read again links to the target's new File node, and a file
 links to it."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -14,6 +13,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOARD = "board/.context/story-map.md"
 _SHELF = "shelf/.context/story-map.md"
@@ -61,7 +61,7 @@ def _write(root: Path, name: str, text: str) -> None:
 
 with description("a markdown link between two files the graph reads"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         for name, text in ((_BOARD, _BOARD_MAP), (_SHELF, _SHELF_MAP), (_MODEL, _BOARD_MODEL)):
             _write(self.root, name, text)
         self.graph = _read(self.root)
@@ -126,7 +126,7 @@ def _folder_read(root: Path) -> Graph:
 
 with description("a markdown link between two model documents in the .context of a folder the graph loads"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         for name, text in ((_LANES, _LANES_MODEL), (_COLUMNS, _COLUMNS_MODEL), ("board/board.ts", "export class Board {\n  constructor() {}\n}\n")):
             _write(self.root, name, text)
         self.graph = _folder_read(self.root)
@@ -177,7 +177,7 @@ def _missing_links(graph: Graph) -> list:
 
 with description("a markdown link to a heading of a file the graph reads"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         for name, text in ((_BOARD, _LINKING_MAP), (_STOCK, _SHELF_MAP)):
             _write(self.root, name, text)
         self.graph = _read(self.root)

@@ -2,13 +2,13 @@
 a project's scenario files, each scenario binding the example rows its steps link."""
 
 import json
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.patterns.cdd_architecture.cdd_architecture import CddArchitecture
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_PATH = "arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane"
 SCENARIOS = """# Choose Panes To Show
@@ -53,7 +53,7 @@ def bundle_data(text: str) -> dict:
 
 with description("a CDD project's canvas fixtures") as self:
     with before.each:
-        self.workspace = Path(tempfile.mkdtemp())
+        self.workspace = Path(SPEC_FOLDERS.made())
         folder = self.workspace / "story_tests" / "arrange-panes" / "choose-panes-to-show"
         folder.mkdir(parents=True)
         (folder / "choose_panes_to_show_story.test.md").write_text(SCENARIOS, encoding="utf-8")

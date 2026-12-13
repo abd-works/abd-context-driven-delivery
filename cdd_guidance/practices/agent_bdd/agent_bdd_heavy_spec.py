@@ -3,11 +3,11 @@
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -28,7 +28,7 @@ with description("the agent bdd practice"):
     with context("that runs an agent for a spec"):
         # The secrets file is each checkout's own and often absent, so the spec writes one and loads it.
         with it("should load the agent's secrets"):
-            with tempfile.TemporaryDirectory() as folder:
+            with SPEC_FOLDERS.temporary() as folder:
                 secrets = Path(folder) / ".secrets"
                 secrets.write_text("CURSOR_API_KEY=spec-key\n", encoding="utf-8")
                 statement = (

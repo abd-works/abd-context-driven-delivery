@@ -6,7 +6,6 @@ import json
 import os
 import shutil
 import sys
-import tempfile
 import threading
 from unittest import mock
 import time
@@ -24,6 +23,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import LaneConnectionReset, LaneReply, McpAddress
 from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DEV_PORT = 47901
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
@@ -144,7 +144,7 @@ def _runtime_files_opened_by(read) -> int:
 # once the file changes (#189).
 with description("the stable lane asked whether the dev lane answers a project's calls") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-lanes-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="lanes-"))
         self.stable = CddHome(self.root / ".cdd")
         self.lanes = ServerLanes(self.stable, McpAddress(47990))
         self.feature = self.root / "feature"

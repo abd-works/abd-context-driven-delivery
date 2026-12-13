@@ -1,5 +1,4 @@
 """A Draw.io layout scanner: which files it reads, and what the whole set of scanners reports."""
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect
@@ -9,6 +8,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.scanners._drawio_base
 from cdd_guidance.practices.clean_engineering.model.drawio.scanners.prefer_short_routes_scanner import (
     PreferShortRoutesScanner,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FAR_APART = """\
 <mxfile host="test">
@@ -66,14 +66,14 @@ _ASSOCIATION_HEAD = "endArrow=open;endSize=12;"
 
 
 def _rules_reported(head: str) -> list:
-    path = Path(tempfile.mkdtemp()) / "payments.drawio"
+    path = Path(SPEC_FOLDERS.made()) / "payments.drawio"
     path.write_text(_TWO_EDGES_TO_ONE_POINT.replace("{head}", head), encoding="utf-8")
     report = DrawioScanner(scan_root=path.parent).run_report([str(path)])
     return [item["rule"] for item in report["violations"] if item["rule"] in ("distinct-anchor-points", "edges-do-not-overlap-edges")]
 
 
 def _diagram_in_examples() -> Path:
-    folder = Path(tempfile.mkdtemp()) / "examples"
+    folder = Path(SPEC_FOLDERS.made()) / "examples"
     folder.mkdir()
     path = folder / "model.drawio"
     path.write_text(_FAR_APART, encoding="utf-8")

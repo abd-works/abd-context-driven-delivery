@@ -4,13 +4,13 @@ import json
 import re
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.ux.model.claude_design.fixture_screen import FixtureScreen, ScenarioSource
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # Runs a screen's typing replay on a stand-in page: an email, a password, and a code split over three one-character
@@ -68,7 +68,7 @@ with description("a fixture-driven screen") as self:
 
     with context("with its script read as JavaScript"):
         with it("should parse"):
-            script = Path(tempfile.mkdtemp()) / "screen.js"
+            script = Path(SPEC_FOLDERS.made()) / "screen.js"
             script.write_text("class DCLogic {}\n" + self.script, encoding="utf-8")
             checked = subprocess.run([shutil.which("node") or "node", "--check", str(script)], capture_output=True, text=True)
             expect(checked.stderr).to(equal(""))

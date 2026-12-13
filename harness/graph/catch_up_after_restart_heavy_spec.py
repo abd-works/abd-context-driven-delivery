@@ -9,7 +9,6 @@ examples run real reads in a real kept worker for a chat's call, on a copy of th
 code that the files changed are under the quarter a restart reads whole."""
 
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -23,6 +22,7 @@ from harness.graph.graph_manifest import content_hash
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.process.process_ending import PROCESS_ENDING
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
 # Code files added to the Bookshop before its graph is saved, so the files changed after are under a quarter of those the
@@ -50,7 +50,7 @@ def _shelf(folder: Path, path: str, books: int) -> None:
 def _saved_bookshop() -> Path:
     """A copy of the Bookshop with its shelves, read whole and saved with its manifest, as a cdd server leaves a
     session's graph."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-catch-up-after-restart-")) / "bookshop"
+    folder = Path(SPEC_FOLDERS.made(prefix="catch-up-after-restart-")) / "bookshop"
     shutil.copytree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
     for path in _SHELVES:
         _shelf(folder, path, 1)
@@ -71,7 +71,7 @@ def _checked_while_catching_up(graph: Graph, folder: Path) -> tuple[float, list[
     deadline = time.monotonic() + _STARTED_SECONDS
     while not graph.build.running_apart and time.monotonic() < deadline:
         time.sleep(0.01)
-    checked = Path(tempfile.mkdtemp(prefix="cdd-catch-up-checked-")) / "checked.json"
+    checked = Path(SPEC_FOLDERS.made(prefix="catch-up-checked-")) / "checked.json"
     started = time.perf_counter()
     try:
         with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):

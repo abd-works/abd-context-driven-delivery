@@ -1,7 +1,6 @@
 """The .gitignore a new repository starts with: what CDD writes into a project, and nothing of the person's own."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -14,11 +13,12 @@ from mamba import after, before, context, description, it
 from space.repo.cdd_written import CDD_WRITTEN
 from space.repo.new_repository import CDD_WRITTEN_PATTERNS, FolderInsideARepositoryError, NewRepository
 from space.repo.repo import Repo
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a plain folder a session works in") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-plain-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="plain-"))
         self.new = NewRepository(Repo(self.folder))
 
     with after.each:
@@ -73,7 +73,7 @@ with description("a plain folder a session works in") as self:
 
 with description("a plain folder inside another repository's checkout") as self:
     with before.each:
-        self.outer = Path(tempfile.mkdtemp(prefix="cdd-outer-")).resolve()
+        self.outer = Path(SPEC_FOLDERS.made(prefix="outer-")).resolve()
         # A .git folder holding a HEAD is how a checkout's top is known; no git runs.
         (self.outer / ".git").mkdir()
         (self.outer / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")

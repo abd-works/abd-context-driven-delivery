@@ -4,7 +4,6 @@ lines its block carries them on, or put in first in it; a scenario of a shared s
 a step or a scenario put in among the parts of the block that holds it, and a block taken out, only the lines the edit
 changed written, every other line of the file left as it was."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, equal, expect, raise_error
@@ -15,6 +14,7 @@ from cdd_guidance.practices.stories.model.story_map import Scenario, Step, StepT
 from harness.graph.graph import Graph
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.stories import Stories
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.py"
 STORY_TEST_TEXT = '''from story_test import and_, scenario, story, then, when
@@ -61,7 +61,7 @@ def _changed(was: str, now: str) -> list:
 
 with description("the block a story test writes a node as, rendered through the Python adapter") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / STORY_TEST).parent.mkdir(parents=True)
         (self.root / STORY_TEST).write_text(STORY_TEST_TEXT, encoding="utf-8")
         self.graph = Graph()
@@ -287,7 +287,7 @@ def _(s):
 # Python adapter read as no scenario, so none of its edits was written there.
 with description("the function a shared story file writes a scenario as, rendered through the Python adapter") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / SHARED_STORY_TEST).parent.mkdir(parents=True)
         (self.root / SHARED_STORY_TEST).write_text(SHARED_STORY_TEST_TEXT, encoding="utf-8")
         graph = Graph()
@@ -341,7 +341,7 @@ def _(s):
 # the scenario's function and the scenario's span found no part to put a step after.
 with description("the steps of a scenario a shared story file writes, rendered through the Python adapter") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / SHARED_STORY_TEST).parent.mkdir(parents=True)
         (self.root / SHARED_STORY_TEST).write_text(SHARED_STEPS_TEXT, encoding="utf-8")
         self.graph = Graph()

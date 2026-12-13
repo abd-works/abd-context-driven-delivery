@@ -2,7 +2,6 @@
 check-ins on disk, from two threads."""
 import os
 import sys
-import tempfile
 from pathlib import Path
 from threading import Barrier, Thread
 
@@ -15,6 +14,7 @@ from expects import be_empty, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.chat.chat import Chat, Chats
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHAT = "ad6c04ab-chat"
 CLOCK = [1000.0]
@@ -35,8 +35,8 @@ def _check_in_repeatedly(name: str, failures: list[Exception]) -> None:
 
 with description("a chat") as self:
     with before.each:
-        self.chats = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
-        self.claude_config = Path(tempfile.mkdtemp(prefix="claude-config-"))
+        self.chats = Path(SPEC_FOLDERS.made(prefix="chats-"))
+        self.claude_config = Path(SPEC_FOLDERS.made(prefix="claude-config-"))
         (self.claude_config / "projects").mkdir()
         os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.claude_config)

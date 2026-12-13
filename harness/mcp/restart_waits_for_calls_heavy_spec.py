@@ -2,7 +2,6 @@
 for the call, so the chat gets its answer, and a long call such as a validate is never cut off half way. Heavy: these
 start a real cdd server on a free port, and restart it."""
 
-import tempfile
 import threading
 import time
 
@@ -11,6 +10,7 @@ from mamba import after, before, context, description, it
 
 from harness.mcp.mcp_address import PROJECT_HEADER
 from harness.mcp.spec_support import SpecServer, UserHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
 # How long the call waits for month end, as the example toolset says, less a margin for the call reaching the server.
@@ -41,7 +41,7 @@ with description("a cdd server restarted while a chat's call runs on it") as sel
         self.server.start()
         self.first_server = self.server.daemon.front_door.status().back
         self.outcome = {}
-        connection = self.server.held_connection({PROJECT_HEADER: tempfile.mkdtemp(prefix="cdd-restart-project-")})
+        connection = self.server.held_connection({PROJECT_HEADER: SPEC_FOLDERS.made(prefix="restart-project-")})
         calling = _call_in_flight(connection, self.outcome)
         time.sleep(_RESTART_AFTER_SECONDS)
         started = time.monotonic()

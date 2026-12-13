@@ -19,7 +19,6 @@ import queue
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import uuid
 from pathlib import Path
@@ -34,6 +33,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.mcp_address import CHAT_HEADER
 from harness.mcp.spec_support import SpecChat, SpecServer
 from harness.mcp.claude_plugins import ClaudePlugins
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOOLSETS = tuple(f"tools.prompt_queue.prompt_queue:{toolset}" for toolset in ("Queue", "Bot", "Item", "ItemStep"))
 PLUGIN_FOLDER = _REPO_ROOT / "tools" / "prompt_queue"
@@ -116,7 +116,7 @@ class HeadlessChat:
 
     def __init__(self, server: SpecServer, allowed_tools: tuple[str, ...] = ()) -> None:
         self.id = str(uuid.uuid4())
-        self._project = Path(tempfile.mkdtemp(prefix="queue-plugin-project-"))
+        self._project = Path(SPEC_FOLDERS.made(prefix="queue-plugin-project-"))
         self._servers = self._project / ".mcp.json"
         self._servers.write_text(json.dumps({"mcpServers": {"cdd": {"type": "http", "url": server.url, "headers": {CHAT_HEADER: self.id}}}}), encoding="utf-8")
         self._queue = SpecChat(server, self._project, chat_id=self.id)
@@ -273,7 +273,7 @@ def _holds_viewer_state(title: str) -> bool:
 # (S) Person --> Interrupt The Queue From The Chat
 with description("a chat's prompt queue as the prompt-queue plugin keeps it in a headless Claude Code chat") as self:
     with before.all:
-        self.chats = Path(tempfile.mkdtemp(prefix="queue-plugin-chats-"))
+        self.chats = Path(SPEC_FOLDERS.made(prefix="queue-plugin-chats-"))
         self.prior_chats = os.environ.get("CDD_CHATS_FOLDER")
         os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
         self.server = SpecServer(TOOLSETS)

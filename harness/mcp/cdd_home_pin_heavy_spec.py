@@ -4,7 +4,6 @@ throwaway folder, and the server is a double that records a restart, so no real 
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,6 +18,7 @@ from harness.installation.cdd_code_examples import BROKEN_TOOLSET_MODULE, MISSIN
 from harness.installation.toolset_import_check import ToolsetsDoNotImport
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_daemon import ServedCheckout
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The global robot instructions, kept in the .cdd folder of the CDD a lane serves.
 GLOBAL_BRIEF = Path(".cdd") / "global-robot-brief.md"
@@ -34,7 +34,7 @@ def served_checkout(home: CddHome, checkout: Path) -> SimpleNamespace:
 
 with description("a lane pinned to a commit") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-pin-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="pin-"))
         self.checkout = cdd_checkout(self.root / "checkout")
         self.home = CddHome(self.root / ".cdd")
         self.lane = served_checkout(self.home, self.checkout)
@@ -113,7 +113,7 @@ with description("a lane pinned to a commit") as self:
 
 with description("a lane serving a checkout from disk") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-disk-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="disk-"))
         self.checkout = cdd_checkout(self.root / "checkout")
         self.home = CddHome(self.root / ".cdd")
         self.lane = served_checkout(self.home, self.checkout)
@@ -136,7 +136,7 @@ with description("a lane serving a checkout from disk") as self:
 # never writes an edit over a change the new commit made to the same file.
 with description("a lane pinned to a commit, with markdown the person edited in the build it serves") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-edits-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="edits-"))
         self.checkout = cdd_checkout(self.root / "checkout")
         self.shipped_brief = (_REPO / GLOBAL_BRIEF).read_text(encoding="utf-8")
         (self.checkout / GLOBAL_BRIEF).parent.mkdir(parents=True, exist_ok=True)

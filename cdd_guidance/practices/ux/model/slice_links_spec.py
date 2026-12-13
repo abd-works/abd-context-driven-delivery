@@ -19,7 +19,6 @@ the other form is read by its path and written back in that one."""
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -35,6 +34,7 @@ from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from space.session.spec_support.throwaway_project import ExampleHome  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _STORY_MAP = "# (E) Sell Books\n## (S) Customer --> Browse Book List\n"
 _SCENARIOS_ROOT = "tests"
@@ -138,7 +138,7 @@ def _bound_slice(property_id: str) -> dict:
 
 
 def _domain_project(session: dict | None) -> Path:
-    project = Path(tempfile.mkdtemp(prefix="cdd-slice-reroot-")).resolve()
+    project = Path(SPEC_FOLDERS.made(prefix="slice-reroot-")).resolve()
     (project / ".git").mkdir()
     if session is not None:
         _write(project, ".sessions/main/session.json", json.dumps(session))
@@ -165,7 +165,7 @@ with description("a UX map kept as the graph's slice") as self:
     with context("in a project whose scenarios are read from another folder than the Stories root"):
         with before.all:
             self.home = ExampleHome()
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-slice-links-")).resolve()
+            self.project = Path(SPEC_FOLDERS.made(prefix="slice-links-")).resolve()
             (self.project / ".git").mkdir()
             _write(self.project, ".sessions/main/session.json", json.dumps(_SESSION))
             _write(self.project, "tests/.context/story-map.md", _STORY_MAP)
@@ -279,7 +279,7 @@ with description("a UX map kept as the graph's slice") as self:
     with context("in a project whose config names the Stories practice's folder, as pml-web's names tests"):
         with before.all:
             self.home = ExampleHome()
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-slice-form-")).resolve()
+            self.project = Path(SPEC_FOLDERS.made(prefix="slice-form-")).resolve()
             (self.project / ".git").mkdir()
             _write(self.project, ".context/config.json", json.dumps({"practice_folders": {"stories": _SCENARIOS_ROOT}}))
             _write(self.project, ".sessions/main/session.json", json.dumps(_SESSION))

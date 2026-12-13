@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 import time
 from pathlib import Path
 
@@ -16,6 +15,7 @@ from tools.prompt_queue.prompt_queue import HANDOFF_QUEUE_SUFFIX, Queue
 from story_test import and_, given, scenario, story, then, when
 import cdd_guidance.practices  # noqa: F401 - registers the practices a session switch tells the chat about
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The first practices a process makes read their guidance for every later one; made once, before any example.
 PRACTICE_CATALOGUE.create_all()
@@ -36,7 +36,7 @@ RUN_THE_UNIT_TIER = "Run the unit tier"
 
 def _project() -> Path:
     """A throwaway project with session alpha open, its chats folder its own."""
-    project = Path(tempfile.mkdtemp())
+    project = Path(SPEC_FOLDERS.made())
     os.environ["CDD_CHATS_FOLDER"] = str(project / "chats")
     (project / "work").mkdir()
     Sessions(project).switch("alpha", project / "work", create=True)

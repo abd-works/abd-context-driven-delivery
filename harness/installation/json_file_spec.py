@@ -2,7 +2,6 @@
 
 import os
 import shutil
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +10,7 @@ from mamba import after, before, context, description, it
 
 from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileBusy, JsonFileUnreadable
 from harness.process.answer_reads import ServedAnswers
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 os_replace = os.replace
 
@@ -22,7 +22,7 @@ class _OwnersError(JsonFileUnreadable):
 
 with description("a JSON file"):
     with before.each:
-        self.path = Path(tempfile.mkdtemp(prefix="json-file-")) / "nested" / "settings.json"
+        self.path = Path(SPEC_FOLDERS.made(prefix="json-file-")) / "nested" / "settings.json"
         self.file = JsonFile(self.path, _OwnersError)
 
     with context("that is not there"):
@@ -143,7 +143,7 @@ with description("a JSON file"):
 
 with description("a JSON file held between reads"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-held-json-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="held-json-"))
         self.path = self.folder / "session.json"
         JsonFile(self.path).write({"stage": "Discovery"})
         self.held = HeldJsonFile(JsonFile(self.path))
@@ -182,7 +182,7 @@ class _Answers:
 
 with description("a JSON file held for the answer its reader gives"):
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-held-json-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="held-json-"))
         self.path = self.folder / "config.json"
         JsonFile(self.path).write({"practice_folders": {"stories": "docs"}})
         self.answers = _Answers()

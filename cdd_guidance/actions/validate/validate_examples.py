@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from cdd_guidance.actions.validate.validate import Validate
 from harness.agent_tools.tool_call import ToolCall
 from space.session import Session, Sessions
 from space.session.spec_support.throwaway_project import ThrowawayProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SAMPLE = _REPO_ROOT / "harness" / "graph" / "_examples" / "input"
@@ -32,7 +32,7 @@ class SampleWorkingCopy:
     validate that checks it in the throwaway project's session."""
 
     def __init__(self, throwaway: ThrowawayProject) -> None:
-        folder = Path(tempfile.mkdtemp()) / "input"
+        folder = Path(SPEC_FOLDERS.made()) / "input"
         shutil.copytree(_SAMPLE, folder)
         self.action = Validate(session=working_in(throwaway, folder, folder))
         self.session = Path(self.action.session.work_folder)

@@ -6,7 +6,6 @@ screen's links whose write on the other screen fails leaves every link on the sc
 
 import inspect
 import json
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -18,6 +17,7 @@ from cdd_guidance.practices.ux.model.nodes import InteractionNotFound, LinkReach
 from cdd_guidance.practices.ux.model.ux_node import FieldNotAMapping
 from harness.graph.graph import Graph
 from harness.graph.persistent_node import PersistentNode
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
 _PICK = f"{_BROWSE}/pick-a-book"
@@ -61,7 +61,7 @@ class _Shop:
     """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
 
     def __init__(self) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         for relative, text in {**_FILES, _MAP_FILE: _MAP}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)

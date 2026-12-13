@@ -4,7 +4,6 @@ a pin never writes the person's edit over the commit's change without saying so.
 commit holds for them, as git answers, so no repository is touched here; the heavy pin spec runs it on real builds."""
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -15,6 +14,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.runtime_build import KeptEdits
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The global robot instructions, kept in the .cdd folder of the CDD a lane serves.
 GLOBAL_BRIEF = ".cdd/global-robot-brief.md"
@@ -99,7 +99,7 @@ with description("the markdown the person edited, read from what git answers") a
 
     with context("copied into the build of the new commit"):
         with before.each:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             self.served = self.root / "served"
             self.build = self.root / "build"
             for folder, text in ((self.served, "as the person edited it\n"), (self.build, "as the commit ships it\n")):

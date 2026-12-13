@@ -3,7 +3,6 @@ them, changing only those lines of the file, while every other node of the file 
 file would name it at."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -17,6 +16,7 @@ from harness.graph.saved_graph import WRITTEN_IN_FACT
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP_FILE = "board/.context/story-map.md"
 _STORY_MAP = (
@@ -41,7 +41,7 @@ def _starts(stories) -> dict:
 
 with description("the lines a node of the graph is written on"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "board" / ".context").mkdir(parents=True)
         self.path = self.root / _MAP_FILE
         self.path.write_text(_STORY_MAP, encoding="utf-8")
@@ -160,7 +160,7 @@ def _start_of(graph: Graph, practice: str, name: str) -> int:
 
 with description("the lines a node is written on in a code file another practice reads too"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "ordering" / "order").mkdir(parents=True)
         (self.root / "ordering" / ".context").mkdir(parents=True)
         (self.root / _ORDER_CODE).write_text(_BOOKSHOP[:_BOOKSHOP.index("# === Catalog")], encoding="utf-8")

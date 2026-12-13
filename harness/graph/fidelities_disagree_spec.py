@@ -4,7 +4,6 @@ a violation, and cleared when generating that fidelity brings the folder in line
 e285a80e49b9)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, have_key
@@ -14,6 +13,7 @@ from harness.graph.fidelities_disagree import FIDELITIES_DISAGREE_FACT, Fideliti
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL_FILE = "ledger/.context/ledger-model.md"
 _MODEL = (
@@ -30,7 +30,7 @@ _KEPT_IN = "ledger/change_journal"
 
 with description("a node whose name a rename changed at one fidelity"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "ledger" / ".context").mkdir(parents=True)
         (self.root / _KEPT_IN).mkdir(parents=True)
         (self.root / _MODEL_FILE).write_text(_MODEL, encoding="utf-8")

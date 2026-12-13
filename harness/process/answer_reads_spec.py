@@ -2,7 +2,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +13,7 @@ from mamba import after, before, context, description, it
 
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import SPEC_RUN_HOME
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _written_by_another_process(session, **fields) -> None:
@@ -25,7 +25,7 @@ def _written_by_another_process(session, **fields) -> None:
 with description("a session's reads"):
     with before.each:
         SPEC_RUN_HOME.ensure()
-        self.repo = Path(tempfile.mkdtemp())
+        self.repo = Path(SPEC_FOLDERS.made())
         Sessions(self.repo).create("alpha", title="First title")
 
     with after.each:

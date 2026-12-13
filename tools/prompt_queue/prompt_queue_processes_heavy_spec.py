@@ -3,7 +3,6 @@ the dev lane's cdd server and each server's side-by-side calls do to one chat's 
 import json
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 from tools.prompt_queue.prompt_queue import Queue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CHAT = "chat-1"
 QUEUED_BEFORE = 20
@@ -80,7 +80,7 @@ def callers(file: Path, jobs: list[tuple[str, int]]) -> list[dict]:
 # (S) Agent --> Queue Prompts Through The Cdd Server
 with description("a chat's prompt queue changed by several processes at once") as self:
     with before.all:
-        self.file = Path(tempfile.mkdtemp(prefix="queue-processes-")) / CHAT / "prompt-queue.json"
+        self.file = Path(SPEC_FOLDERS.made(prefix="queue-processes-")) / CHAT / "prompt-queue.json"
         before = Queue(CHAT, self.file)
         for number in range(QUEUED_BEFORE):
             before.new_item(f"queued-before-{number}", title=f"queued-before-{number}")

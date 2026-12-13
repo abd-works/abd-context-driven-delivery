@@ -3,7 +3,6 @@ transition, with edges to the stories a screen shows and the domain terms it nam
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -20,6 +19,7 @@ import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
 from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _STORY_MAP = (
     "# (E) Sell Books\n## (E) Browse Books\n"
@@ -207,7 +207,7 @@ class Bookshop:
     """The bookshop project in a folder of its own, read into one graph by the practices named."""
 
     def __init__(self, practices: tuple[str, ...], more_files: dict[str, str] | None = None) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         for relative, text in {**_FILES, **(more_files or {})}.items():
             path = self.root / relative

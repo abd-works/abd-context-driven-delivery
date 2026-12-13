@@ -4,7 +4,6 @@ for each edit, and each check is still answered with the nodes of its own files.
 
 import os
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -23,6 +22,7 @@ from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 FIRST = "shop/cart.py"
@@ -238,8 +238,8 @@ def burst_behind_joined_build(graph: Graph, checked: Path) -> JoinedBuildLetting
 # each behind the graph's lock; with the graph held over a whole checkout each build took minutes.
 with description("a graph's after-edit refreshes") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-joined-refresh-"))
-        self.checked = Path(tempfile.mkdtemp(prefix="cdd-joined-checked-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="joined-refresh-"))
+        self.checked = Path(SPEC_FOLDERS.made(prefix="joined-checked-"))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -366,7 +366,7 @@ def counted(graph: Graph) -> HeldBuild:
 # a8f3f31312ab: a refresh on another thread dropped a story's scenarios while an edit added one.
 with description("a graph's refresh in this process with an edit in place made on another thread") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-edit-waits-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="edit-waits-"))
         graph = shop(self.folder)
         build = HeldBuild(graph)
         refresh = threading.Thread(target=graph.reads.refresh, args=([str(self.folder / FIRST)],), kwargs={"apart": False, "checks": False})
@@ -393,8 +393,8 @@ with description("a graph's refresh in this process with an edit in place made o
 
 with description("a graph's refresh of a file its last refresh read") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refreshed-again-"))
-        self.checked = Path(tempfile.mkdtemp(prefix="cdd-refreshed-checked-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="refreshed-again-"))
+        self.checked = Path(SPEC_FOLDERS.made(prefix="refreshed-checked-"))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -466,7 +466,7 @@ def rooted_shop(folder: Path) -> Graph:
 # repository took minutes, though nothing under the roots had changed since the last open.
 with description("a graph's load of its practices' session roots, made again") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-practice-roots-again-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="practice-roots-again-"))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -549,7 +549,7 @@ def classes_held(graph: Graph) -> set[str]:
 # story the files no longer held and the next edit refused the file as changed by hand.
 with description("a graph opened again from the graph saved for its folder") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-again-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-again-"))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -702,7 +702,7 @@ def increments_held(graph: Graph) -> list[str]:
 # UNASSIGNED until a graph.synch or an edit.
 with description("a graph's read of the files a view shows, one of them created by hand after the graph read its folder") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-created-by-hand-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="created-by-hand-"))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -754,7 +754,7 @@ with description("a graph's read of the files a view shows, one of them created 
 # every object of the cdd server for over a second while every call waited for the interpreter.
 with description("a graph opened from the graph saved for its folder, as a warm read opens it") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-settled-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-settled-"))
         saved_shop(self.folder)
         self.settles: list[str] = []
         patches = [
@@ -788,7 +788,7 @@ def first_order_starts_from(graph: Graph) -> str:
 # order, 2.8 s of the server's turn on this repository, though its saved file held exactly that graph.
 with description("a graph opened from the graph saved for its folder, whose next refresh runs in a worker") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-sends-saved-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-sends-saved-"))
         saved_shop(self.folder)
 
     with after.all:
@@ -825,7 +825,7 @@ def warm_refreshes(graph: Graph) -> list[tuple[BuildTask, list[Path]]]:
 # cold, about 13 s on this repository against about 3 s for the check after it; a start now warms the worker first.
 with description("a graph opened from the graph saved for its folder, as a start opens it, warming its worker") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-warms-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-warms-"))
         saved_shop(self.folder, written_last=WAITING[0])
 
     with after.all:
@@ -854,7 +854,7 @@ with description("a graph opened from the graph saved for its folder, as a start
     # file after it still parsed and compared code with every cache cold.
     with context("whose module card was written after its code"):
         with it("should refresh the code file written last, so the caches of the code's check warm"):
-            folder = Path(tempfile.mkdtemp(prefix="cdd-opened-warms-card-"))
+            folder = Path(SPEC_FOLDERS.made(prefix="opened-warms-card-"))
             try:
                 saved_shop(folder, written_last=WAITING[0], card_written_after=True)
                 runs = warm_refreshes(opened_again(folder))
@@ -870,7 +870,7 @@ with description("a graph opened from the graph saved for its folder, as a start
 
     with context("opened on a folder no graph was saved for"):
         with it("should warm nothing, since a whole read gives the worker the graph"):
-            empty = Path(tempfile.mkdtemp(prefix="cdd-opened-warms-none-"))
+            empty = Path(SPEC_FOLDERS.made(prefix="opened-warms-none-"))
             try:
                 expect(warm_refreshes(opened_again(empty))).to(equal([]))
             finally:
@@ -881,7 +881,7 @@ with description("a graph opened from the graph saved for its folder, as a start
 # the file back, about three seconds of a five-second validate on this repository.
 with description("a graph read as this process holds it") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-read-held-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="read-held-"))
         saved_shop(self.folder / "shop")
 
     with after.all:
@@ -910,7 +910,7 @@ def overlays_kept(folder: Path) -> tuple[list[str], list[str]]:
 # made with other overlays and read the whole repository again, for minutes, each time.
 with description("a graph opened again from the graph saved for its folder, then given other pattern overlays") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-overlaid-again-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="overlaid-again-"))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -975,7 +975,7 @@ class ReplayedLog:
 # the restart, read its changed files in the cdd server's own process while the tool's call waited minutes.
 with description("a graph opened again from the graph saved for its folder, replaying its Change Log as a view of another practice loads it") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-replayed-again-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="replayed-again-"))
         saved_shop(self.folder)
         (self.folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
         graph = opened_again(self.folder)
@@ -1023,7 +1023,7 @@ class NestedBuilds:
 # inside it, on the server's thread, which for a validate linked every call over the code index while chats waited.
 with description("a graph's refresh whose worker build other calls changed files beside") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-changed-meanwhile-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="changed-meanwhile-"))
         graph = shop(self.folder)
         self.builds = NestedBuilds(graph, [self.folder / WAITING[0]])
         graph.reads.refresh([FIRST], apart=False)
@@ -1077,8 +1077,8 @@ class BatchHoldingWrites:
 # during iteration" and lost links. A refresh writes the held writes only of a batch on its own thread.
 with description("a graph's refresh while a node batch on another thread holds its writes") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refresh-beside-batch-"))
-        self.checked = Path(tempfile.mkdtemp(prefix="cdd-refresh-beside-batch-checked-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="refresh-beside-batch-"))
+        self.checked = Path(SPEC_FOLDERS.made(prefix="refresh-beside-batch-checked-"))
         graph = shop(self.folder)
         counted(graph)
         self.file = self.folder / FIRST

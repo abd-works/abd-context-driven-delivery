@@ -2,7 +2,6 @@
 practice's roots is a real graph build, so it runs in the heavy tier. Its wiring, a write refreshing the graph only when
 a practice may read it, is held at the unit tier with fakes in harness/guidance_actions/guidance_actions_spec.py."""
 
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,6 +12,7 @@ from cdd_guidance.actions.grill_context.grill_context import GrillContext
 from harness.graph.graph import Graph
 from space.session import Session, Sessions
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _session_at(folder: Path) -> Session:
@@ -27,7 +27,7 @@ with description("GrillContext writing an answer") as self:
     # on a refresh of grill-answers.md, a file no practice reads, behind other calls' whole builds.
     with context("in a session whose graph holds the whole working copy"):
         with before.each:
-            self.tmp = tempfile.TemporaryDirectory()
+            self.tmp = SPEC_FOLDERS.temporary()
             self.root = Path(self.tmp.name)
             (self.root / ".context").mkdir()
             (self.root / ".context" / "story-map.md").write_text("# (E) Place Order\n\n### (S) Customer --> Browse Catalog\n", encoding="utf-8")

@@ -5,7 +5,6 @@ import os
 import shutil
 import sys
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
@@ -28,6 +27,7 @@ from harness.git.folder_deletion import FolderDeletion
 from space.repo.latest_release import LatestRelease
 from space.repo.repo import NothingToCommitError, Repo
 from space.repo.origin import MergeRefusedError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 # Seed: a file whose name git writes in quotes with octal escapes unless it is asked for NUL-ended entries.
@@ -277,7 +277,7 @@ with description("a Repo's worktrees"):
 
 with description("Repo dirty detection"):
     with it("should ignore events.log so session close is not blocked by the trail"):
-        tmp = Path(tempfile.mkdtemp(prefix="git_events_log_"))
+        tmp = Path(SPEC_FOLDERS.made(prefix="git_events_log_"))
         git = Git(tmp)
         git.run("init")
         git.run("config", "user.email", "test@example.com")

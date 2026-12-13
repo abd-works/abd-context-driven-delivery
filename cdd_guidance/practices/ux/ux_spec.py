@@ -3,7 +3,6 @@
 import inspect
 import shutil
 import sys
-import tempfile
 from types import SimpleNamespace
 from pathlib import Path
 
@@ -30,6 +29,7 @@ from harness.drawio import DrawioFile
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format, SourceDocument
 from harness.mcp.mcp_annotations import LongCall, Mcp
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A story map small enough to render in an example: one epic holding one story.
 _STORY_MAP = "# Story Map\n\n## Epic: Sign Up\n\n- Story: Enter Email\n"
@@ -207,7 +207,7 @@ with description("Ux ensure_javascript tool"):
 
     with context("with Ux working in a session"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-ux-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="ux-"))
             (self.project / ".git").mkdir()
             sessions = Sessions(self.project)
             self.session = sessions.opened.open(sessions.create("alpha", self.project), "")
@@ -296,7 +296,7 @@ with description("the UX practice's render_story_canvas on MCP"):
     # The server serves a Ux of its own that no session works in; each call works on the Ux of the call's session.
     with context("served to a call"):
         with before.each:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-ux-"))
+            self.project = Path(SPEC_FOLDERS.made(prefix="ux-"))
             (self.project / ".git").mkdir()
             sessions = Sessions(self.project)
             self.session = sessions.opened.open(sessions.create("alpha", self.project), "")

@@ -1,7 +1,6 @@
 """A language adapter: typed code for a CDD domain object, deployed by the installer like its other channels."""
 
 import json
-import tempfile
 from enum import Enum
 from pathlib import Path
 
@@ -35,6 +34,7 @@ from harness.installation.language_adapter import (  # noqa: E402
     MissingIdentityError,
     PublishedSchema,
 )
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _KANBAN = (
     "space.kanban.board:Board",
@@ -203,7 +203,7 @@ with description("a language adapter"):
 
     with description("the installation of an annotated toolset"):
         with before.all:
-            self.install_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+            self.install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
             self.adapters = _install(self.install_path)
             self.root = self.install_path / _ADAPTERS
             self.ticket = (self.root / "space/kanban/ticket.ts").read_text(encoding="utf-8")
@@ -246,7 +246,7 @@ with description("a language adapter"):
 
         with context("written whole over a folder that holds files it does not write, such as a copy left beside one"):
             with before.all:
-                self.whole_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+                self.whole_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
                 _install(self.whole_path)
                 whole_root = self.whole_path / _ADAPTERS
                 self.copy = whole_root / "space/kanban/ticket (1).ts"
@@ -270,7 +270,7 @@ with description("a language adapter"):
 
         with context("whose tools run on the one toolset a project holds, which no call loads by name"):
             with before.all:
-                install_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+                install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
                 _install(install_path, ("harness.graph.graph:Graph",))
                 self.graph = (install_path / _ADAPTERS / "harness/graph/graph.ts").read_text(encoding="utf-8")
 
@@ -282,7 +282,7 @@ with description("a language adapter"):
 
         with context("that has no annotation"):
             with it("should write nothing"):
-                install_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+                install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
                 _install(install_path, ("tools.echo.echo:Echo",))
                 expect((install_path / _ADAPTERS).exists()).to(be_false)
 
@@ -292,7 +292,7 @@ with description("a language adapter"):
                 named = getattr(ticket_class, _IDENTITY_FLAG)
                 delattr(ticket_class, _IDENTITY_FLAG)
                 try:
-                    expect(lambda: _install(Path(tempfile.mkdtemp(prefix="language-adapter-")))).to(raise_error(MissingIdentityError))
+                    expect(lambda: _install(Path(SPEC_FOLDERS.made(prefix="language-adapter-")))).to(raise_error(MissingIdentityError))
                 finally:
                     setattr(ticket_class, _IDENTITY_FLAG, named)
 
@@ -363,28 +363,28 @@ with description("a language adapter"):
 
             with context("with a field that takes one of a few named words"):
                 with it("should allow only those words"):
-                    install_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+                    install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
                     _install(install_path, ("harness.chat.chat:Chat",))
                     chat = (install_path / _ADAPTERS / "harness/chat/chat.ts").read_text(encoding="utf-8")
                     expect(chat).to(contain("  state: 'waiting' | 'taken' | 'shown' | 'done' | 'failed'\n"))
 
             with context("with a field that holds a member of an enumeration"):
                 with it("should allow only the enumeration's values"):
-                    install_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+                    install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
                     _install(install_path, ("harness.apps.app:App",))
                     app = (install_path / _ADAPTERS / "harness/apps/app.ts").read_text(encoding="utf-8")
                     expect(app).to(contain("  status: 'not installed' | 'not running' | 'running'\n"))
 
             with context("of a toolset with no data of its own, whose operation answers an object that has data"):
                 with it("should state the answered object's data"):
-                    install_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+                    install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
                     _install(install_path, ("space.repo.repo:Repo",))
                     repo = (install_path / _ADAPTERS / "space/repo/repo.ts").read_text(encoding="utf-8")
                     expect(repo).to(contain("export type CommitData = {"))
 
             with context("with a field holding records whose dataclass fields are their data"):
                 with before.all:
-                    install_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
+                    install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-"))
                     _install(install_path, ("space.repo.repo:Repo",))
                     self.repo_adapter = (install_path / _ADAPTERS / "space/repo/repo.ts").read_text(encoding="utf-8")
 
@@ -514,7 +514,7 @@ with description("a language adapter"):
 
     with description("the generated views of an annotated toolset"):
         with before.all:
-            install_path = Path(tempfile.mkdtemp(prefix="language-adapter-views-"))
+            install_path = Path(SPEC_FOLDERS.made(prefix="language-adapter-views-"))
             _install(install_path, ("harness.installation._examples.note:Note", "space.session.files.file_manager:FileManager"))
             root = install_path / _ADAPTERS
             self.note = (root / "harness/installation/_examples/note.ts").read_text(encoding="utf-8")
@@ -583,7 +583,7 @@ with description("a language adapter"):
 
     with description("the installation of a toolset whose objects are named, with an operation that names none"):
         with before.all:
-            out = Path(tempfile.mkdtemp(prefix="language-adapter-session-"))
+            out = Path(SPEC_FOLDERS.made(prefix="language-adapter-session-"))
             _install(out, ["space.session.session:Session"])
             self.session = (out / _ADAPTERS / "space/session/session.ts").read_text(encoding="utf-8")
 
@@ -626,7 +626,7 @@ with description("the TypeScript files of the kanban toolsets being written"):
 
         language_adapter._DataShape = CountedShape
         try:
-            _install(Path(tempfile.mkdtemp(prefix="adapter-shapes-")))
+            _install(Path(SPEC_FOLDERS.made(prefix="adapter-shapes-")))
         finally:
             language_adapter._DataShape = original
         self.shapes_made = made

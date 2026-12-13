@@ -2,7 +2,6 @@
 
 import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -16,6 +15,7 @@ if str(_REPO_ROOT) not in sys.path:
 from harness.git.git import RepoConnectError
 from space.repo.mock_repo import MockGit, MockOrigin, MockRepo
 from space.session.session_saves import DefaultBranchNotCheckedOut, SessionSaves
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _WAIT_SECONDS = 20
 # No settle: every example queues its one change before it waits, so nothing is left to gather into the commit.
@@ -58,7 +58,7 @@ class _RefusingOrigin(MockOrigin):
 # What the saves do with a change, on a repository held in memory: no example here depends on what git itself does.
 with description("the saves of a repository's session folders on main"):
     with before.each:
-        self.clone = Path(tempfile.mkdtemp(prefix="cdd-session-saves-")).resolve()
+        self.clone = Path(SPEC_FOLDERS.made(prefix="session-saves-")).resolve()
         (self.clone / "README.md").write_text("project\n", encoding="utf-8")
         self.held = MockGit(self.clone)
         self.held.make_clone()

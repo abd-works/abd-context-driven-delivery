@@ -6,7 +6,6 @@ later had removed on saving its report."""
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,6 +19,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.actions.validate.report_files import ReportFiles
 from space.repo.cdd_written import VALIDATION_REPORTS_FOLDER
 from space.session.validation.validation_report import ValidationReport
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FIDELITY = SimpleNamespace(slug="clean-engineering-code")
 _EARLIER = "20261213T123401"
@@ -30,7 +30,7 @@ class _Session:
     """A session's work folder, in a folder of its own, where validate calls claim their reports."""
 
     def __init__(self) -> None:
-        self.work_folder = Path(tempfile.mkdtemp(prefix="cdd-report-files-"))
+        self.work_folder = Path(SPEC_FOLDERS.made(prefix="report-files-"))
 
     def call(self, stamp: str) -> ReportFiles:
         """The report files of a validate call whose report is dated stamp, with its checked graph written."""

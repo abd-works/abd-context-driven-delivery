@@ -8,7 +8,6 @@ import json
 import os
 import shutil
 import socket
-import tempfile
 import threading
 import uuid
 from collections.abc import AsyncIterator
@@ -20,6 +19,7 @@ from harness.mcp.cdd_home import CDD_HOME_ENV, CddHome
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, SERVER_PORT_ENV, McpAddress
 from harness.mcp.mcp_daemon import CONNECT_SCRIPT, SERVER_OWNER_ENV, McpDaemon
 from harness.process.server_daemon import RunningServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _TOOLSET_REFS_ENV = "MCP_TOOLSET_REFS"
@@ -38,7 +38,7 @@ class UserHome:
     _KEYS = ("HOME", "USERPROFILE", "APPDATA", CDD_HOME_ENV)
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-user-home-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="user-home-"))
         self._prior = {key: os.environ.get(key) for key in self._KEYS}
 
     def enter(self) -> Path:
@@ -62,7 +62,7 @@ class SpecServer:
     with a throwaway ``~/.cdd`` that serves this checkout and only the toolsets a spec names."""
 
     def __init__(self, toolsets: tuple[str, ...] = (), home: Path | str | None = None, port: int | None = None) -> None:
-        self.home = CddHome(home or tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(home or SPEC_FOLDERS.made(prefix="home-"))
         self.daemon = McpDaemon(self.home, McpAddress(port or self._free_port()))
         self._toolsets = toolsets
         self._prior = {key: os.environ.get(key) for key in (CDD_HOME_ENV, SERVER_PORT_ENV, SERVER_OWNER_ENV, _TOOLSET_REFS_ENV, CHATS_FOLDER_ENV)}

@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -17,6 +16,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.claude_design.mounted_view import MountedViewBundle, MountedViewMarkup
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
 from cdd_guidance.practices.ux.model.claude_design.borrowed_node_modules import node_modules_with_esbuild
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _HERE = Path(__file__).resolve().parent
 _REPO = _HERE.parents[4]
@@ -174,7 +174,7 @@ def node(code: str, cwd: Path) -> str:
 
 with description("a production view mounted on the canvas, for real") as self:
     with before.all:
-        self.folder = tempfile.mkdtemp(prefix="cdd-mounted-view-")
+        self.folder = SPEC_FOLDERS.made(prefix="mounted-view-")
         root = Path(self.folder)
         link_folder(root / "node_modules", _NODE_MODULES)
         write(root, "tsconfig.json", json.dumps({"compilerOptions": {"jsx": "react-jsx", "baseUrl": ".", "paths": {"@src/*": ["src/*"]}}}))

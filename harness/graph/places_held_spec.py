@@ -3,7 +3,6 @@ whole working copy found a violation on (*ViolatedOverAll*), each looking again 
 2f5349326f11)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, equal, expect, have_length
@@ -12,6 +11,7 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph
 from harness.graph.location import Location
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { return 1; }\n}\n"
 
@@ -23,7 +23,7 @@ def _places(graph: Graph) -> dict:
 
 with description("the places a practice's nodes hold"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-places-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="places-"))
         (self.root / "src").mkdir()
         self.cart = self.root / "src" / "cart.ts"
         self.cart.write_text(_CART, encoding="utf-8")
@@ -56,7 +56,7 @@ with description("the places a practice's nodes hold"):
 
 with description("the nodes a rule over the whole working copy found a violation on"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-over-all-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="over-all-"))
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         self.graph = Graph()

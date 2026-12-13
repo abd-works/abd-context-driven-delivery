@@ -26,6 +26,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.process.process import RunningProcess
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
@@ -73,7 +74,7 @@ class _TreesPlacedAfterRestore:
     def __init__(self) -> None:
         for folder in _folders_of_ended_runs():
             _removed(folder)
-        self.kept = Path(tempfile.mkdtemp(prefix=f"{_PREFIX}{os.getpid()}-"))
+        self.kept = Path(SPEC_FOLDERS.made(prefix=f"{_PREFIX}{os.getpid()}-"))
         try:
             shutil.copyfile(_SAVED, self.kept / "graph.json")
             self.graph = Graph()

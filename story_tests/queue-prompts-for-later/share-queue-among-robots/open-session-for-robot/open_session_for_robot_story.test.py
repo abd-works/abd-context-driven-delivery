@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
 
 from tools.prompt_queue.prompt_queue import QUEUE_FILE, Queue, RobotSession
 from story_test import and_, given, scenario, story, then, when
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Epic: Queue Prompts For Later
 # Sub-epic: Share Queue Among Robots
@@ -31,7 +31,7 @@ HANDOFF_COMMIT_PUSH_MERGE = ["handoff", "commit", "push", "merge"]
 
 def queue_with_bolt() -> Queue:
     """CHAT's queue holding BOLT's card ADD_THE_PAUSE_BUTTON: write the code, then the person's review."""
-    queue = Queue(CHAT, Path(tempfile.mkdtemp()) / QUEUE_FILE)
+    queue = Queue(CHAT, Path(SPEC_FOLDERS.made()) / QUEUE_FILE)
     queue.new_bot(BOLT, "Robot controls", [{"text": ADD_THE_PAUSE_BUTTON, "title": ADD_THE_PAUSE_BUTTON, "steps": [WRITE_THE_CODE, LOOK_AT_THE_PAUSE_BUTTON]}])
     return queue
 

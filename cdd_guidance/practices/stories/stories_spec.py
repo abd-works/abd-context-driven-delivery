@@ -20,6 +20,7 @@ from harness.markdown.format import Format
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.installation.ide_layout import IdeLayout
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SAMPLE_MARKDOWN = """\
 (E) Manage Customer Orders
@@ -70,9 +71,8 @@ with description("Stories"):
         # must be one validate reads back onto its Story, or every generated test goes unchecked.
         with context("with a story test saved at its declared Python path below the story map"):
             with before.each:
-                import tempfile
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-layout-"))
                 (self.root / "story-map.md").write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
                 names = {"{epic}": "move-work-on-board", "{sub-epic}": "display-board", "{story}": "open-board", "{story_snake}": "open_board"}
                 self.filled = self.stories.fidelities.current.outputs["python"][0]
@@ -98,9 +98,8 @@ with description("Stories"):
         # in .context, beside the folders that hold the story tests rather than above them.
         with context("with a story test at its declared Python path and the story map at its declared path"):
             with before.each:
-                import tempfile
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-layout-"))
                 story_map = self.root / Stories(fidelity="story_map").fidelities.current.outputs["markdown"]
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
@@ -121,9 +120,8 @@ with description("Stories"):
         # it, so a rule that counts a sub-epic's stories counts the map's, not the one story whose test was named.
         with context("with a story test under story_tests read without the story map it names, whose sub-epic holds two stories"):
             with before.each:
-                import tempfile
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-layout-"))
                 story_map = self.root / ".context" / "story-map.md"
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text(
@@ -162,11 +160,10 @@ with description("Stories"):
         with context("that reads a story map named from its session's project, which the host does not run in"):
             # The map is read once; the examples only look at what was read.
             with before.all:
-                import tempfile
 
                 from space.session import Session, Sessions
 
-                self.root = Path(tempfile.mkdtemp(prefix="cdd-story-project-"))
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-project-"))
                 story_map = self.root / "tests" / "story-map.md"
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
@@ -279,7 +276,6 @@ with description("Stories"):
             expect(stories.instructions).to(contain("conforms to this schema"))
 
         with it("should include the stories schema in the practice skill"):
-            import tempfile
 
             from harness.installation.files import SkillInstallation
             from harness.installation.repository_toolsets import RepositoryToolsets
@@ -287,7 +283,7 @@ with description("Stories"):
 
             stories = Stories()
             tool = stories.tools["instructions"]
-            with tempfile.TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 SkillInstallation.into(InstallTarget(IdeLayout("Cursor"), tmp), RepositoryToolsets(_REPO_ROOT)).write(tool)
                 text = next(Path(tmp).rglob("SKILL.md")).read_text(encoding="utf-8")
             expect(text).to(contain("storyNode:"))
@@ -317,9 +313,8 @@ with description("Stories"):
 
     with context("whose transform tool converts markdown to typescript"):
         with before.each:
-            import tempfile
 
-            self.tempdir = tempfile.TemporaryDirectory()
+            self.tempdir = SPEC_FOLDERS.temporary()
             from space.session import Session, Sessions
 
             self.stories = Stories(fidelity="scenarios")

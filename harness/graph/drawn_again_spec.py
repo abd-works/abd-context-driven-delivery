@@ -2,7 +2,6 @@
 with the change, a rename's cells given their new ids where a person placed them, and a removal's cells taken off,
 every other cell as it was (cards b14c61cd51d9, 7d52fe62717c, 6c070de9e1fc, b3e79d76700a)."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -13,13 +12,14 @@ from harness.graph.drawn_ids import DrawnIds
 from harness.graph.file_texts import FileTexts
 from harness.graph.spec_support import DrawingFormats, DrawnModel, GraphOfModel, PartDrawingFormats
 from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DRAWIO = Format("drawio")
 
 
 with description("a drawing whose formats say the parts it draws") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.file, self.drawing = self.root / "model.md", self.root / "model.drawio"
         self.file.write_text("# Model\n", encoding="utf-8")
         self.formats = PartDrawingFormats()
@@ -69,7 +69,7 @@ with description("a drawing whose formats say the parts it draws") as self:
 
 with description("a drawing drawn again from the model the graph holds") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "model.md"
         self.file.write_text("# Model\n", encoding="utf-8")
         self.drawing = self.root / "model.drawio"
@@ -206,7 +206,7 @@ with description("a drawing drawn again from the model the graph holds") as self
 # since its last render (card 2f5349326f11): each drawing comes out as a render of the whole model writes it.
 with description("a drawing of a practice that says the parts its drawings show") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "model.md"
         self.file.write_text("# Model\n", encoding="utf-8")
         self.drawing = self.root / "model.drawio"
@@ -277,7 +277,7 @@ with description("a drawing of a practice that says the parts its drawings show"
 
 with description("a drawing of a practice that draws a part at the top of its model alone") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "model.md"
         self.file.write_text("# Model\n", encoding="utf-8")
         self.drawing = self.root / "model.drawio"

@@ -6,7 +6,6 @@ step.rename waited four minutes while a cold worker, sent the whole graph, read 
 story tests. These examples run real reads and a real worker for a chat's call, on a copy of the Bookshop project."""
 
 import shutil
-import tempfile
 import time
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from harness.graph.graph import Graph
 from harness.graph.graph_manifest import content_hash
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
 _NAMED = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
@@ -33,7 +33,7 @@ def _graph() -> Graph:
 
 def _saved_bookshop() -> Path:
     """A copy of the Bookshop read whole and saved with its manifest, as a cdd server leaves a session's graph."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-node-load-after-restart-")) / "bookshop"
+    folder = Path(SPEC_FOLDERS.made(prefix="node-load-after-restart-")) / "bookshop"
     shutil.copytree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
     graph = _graph()
     graph.reads.open_saved(folder)

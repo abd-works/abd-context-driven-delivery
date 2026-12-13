@@ -4,7 +4,6 @@ waits on it. The drawing it saves is the one a render in the server would have s
 worker process."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -16,6 +15,7 @@ from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.agent_tools.worker_process import WorkerProcess
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL = "clean-engineering-model"
 _CODE = '''\
@@ -81,7 +81,7 @@ def _render(action: Render, code: Path) -> list:
 
 with description("a class diagram rendered for a chat's call"):
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="render-worker-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="render-worker-"))
         here = _code_in_a_folder(self.root, "here")
         _render(Render(), here)
         self.drawn_here = _drawing_of(here).read_text(encoding="utf-8")

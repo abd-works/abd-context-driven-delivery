@@ -2,7 +2,6 @@
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +22,7 @@ from space.session.session import Session, SessionNotFoundError
 from space.session.sessions import Sessions
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from space.work_state import WorkState
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _open_session(root: Path, name: str = "my-session") -> Path:
@@ -74,7 +74,7 @@ with description("a session's handoff tools"):
 with description("a session writing a handoff"):
     with context("with a project whose current session is named"):
         with before.each:
-            self.tmp = tempfile.TemporaryDirectory()
+            self.tmp = SPEC_FOLDERS.temporary()
             self.root = Path(self.tmp.name)
             _save_current(self.root, "my-session")
             self.session = Sessions(self.root).current()
@@ -125,7 +125,7 @@ with description("a session writing a handoff"):
 
     with context("with a project that has no named current session"):
         with before.each:
-            self.tmp = tempfile.TemporaryDirectory()
+            self.tmp = SPEC_FOLDERS.temporary()
             self.root = Path(self.tmp.name)
 
         with after.each:
@@ -203,7 +203,7 @@ _HANDOFF = """# Handoff
 
 with description("a handoff a session wrote") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-handoff-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="handoff-"))
         (self.folder / "handoff-20261121T000000.md").write_text(_HANDOFF, encoding="utf-8")
         self.handoff = Handoffs(self.folder).latest
 

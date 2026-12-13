@@ -8,7 +8,6 @@ import gc
 import os
 import shutil
 import sys
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -40,6 +39,7 @@ from space.session.session_graph import IDLE_GRAPH_SECONDS
 from space.session.files.session_file import VIEWER_SHOWS_LINES, FileTooLongToShowError
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ExampleHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PRACTICE_CATALOGUE.create_all()
 
@@ -70,7 +70,7 @@ MANY_CLASSES_TEXT ="".join(f"class Board{number}:\n    def reread(self) -> None:
 
 def _session_with_code():
     """A session working in work/, whose kanban folder holds the ticket and board code, with only Clean Engineering on."""
-    repo = Path(tempfile.mkdtemp())
+    repo = Path(SPEC_FOLDERS.made())
     (repo / ".git").mkdir()
     (repo / "work" / "kanban").mkdir(parents=True)
     (repo / TICKET_FILE).write_text(TICKET_TEXT, encoding="utf-8")
@@ -138,7 +138,7 @@ def _workers_warmed(sessions: list, chats: dict) -> tuple[list[str], int]:
     """Warm the graph of each of sessions as a start does (``SessionGraph.warm``), the kept worker's warm only counted,
     with chats checked in now: each chat's id keyed to the folder it works in and the session it has open, None for
     none. Answers the folder of each session whose graph's worker was warmed, and the most warmed at once."""
-    chats_folder = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
+    chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
     by_reads = {id(session.session_graph.graph.reads): str(session.checkout.root) for session in sessions}
     warmed: list[str] = []
     at_once = [0, 0]
@@ -174,7 +174,7 @@ def _warmed_open_in_a_live_chat(session, warm_worker, rebuild=None, place_each_t
     open, so its kept worker is warmed: warm_worker stands for the worker's warm (``GraphReads.warm_worker``), given the
     graph's reads, and rebuild for a tree's placement (``NodeTree.rebuild``), given the tree, when given; place_each_tree
     stands for the warm's placing of every tree (``GraphPractices.place_each_tree``), given the graph's practices."""
-    chats_folder = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
+    chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
     patches = [patch.object(GraphReads, "warm_worker", autospec=True, side_effect=warm_worker)]
     if rebuild is not None:
         patches.append(patch.object(NodeTree, "rebuild", rebuild))
@@ -513,7 +513,7 @@ with description("a session's graph"):
             self.open_in_chat = _session_with_code()
             self.beside = _session_with_code()
             self.elsewhere = _session_with_code()
-            self.other_checkout = Path(tempfile.mkdtemp(prefix="cdd-other-checkout-"))
+            self.other_checkout = Path(SPEC_FOLDERS.made(prefix="other-checkout-"))
             main_of_beside = self.beside.sessions.named("main")
             self.warmed, _ = _workers_warmed([self.alone], {})
             self.warmed_open, _ = _workers_warmed([self.open_in_chat], {"chat-open": (self.open_in_chat.checkout.root, self.open_in_chat)})

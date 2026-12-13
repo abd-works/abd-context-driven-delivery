@@ -4,7 +4,6 @@ branch, while the stable lane keeps serving main. No server is started; the lane
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[4]
@@ -17,6 +16,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.examples import server_lanes_examples as examples
 from harness.installation.cdd_code_examples import cdd_checkout
 from harness.mcp.cdd_home import CddHome
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _git(folder: Path, *arguments: str) -> str:
@@ -43,7 +43,7 @@ def _seed_main_with_ticket_worktree(root: Path) -> tuple[Path, Path]:
 
 with description("Serve A Feature Branch On The Dev Lane") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.main, self.worktree = _seed_main_with_ticket_worktree(self.root)
         self.feature_commit = _commit(self.worktree, "harness/feature.py", "# checkout-flow's change\n")
         self.lanes = examples.seed_lanes(self.root)
@@ -82,7 +82,7 @@ with description("Serve A Feature Branch On The Dev Lane") as self:
 # and says so: its runtime record is withdrawn, so the stable lane answers its chats on main again.
 with description("Serve A Feature Branch On The Dev Lane, once the feature's worktree is removed") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.main, self.worktree = _seed_main_with_ticket_worktree(self.root)
         _commit(self.worktree, "harness/feature.py", "# checkout-flow's change\n")
         self.lanes = examples.seed_lanes(self.root)

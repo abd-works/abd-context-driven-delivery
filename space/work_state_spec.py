@@ -2,7 +2,6 @@
 
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -13,12 +12,13 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from space.work_state import OPEN_SESSIONS_NAME, WorkState
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a chat's work state"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
-        self.home = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
+        self.home = Path(SPEC_FOLDERS.made())
         self.state = lambda chat="": WorkState(self.root, chat, home=self.home)
 
     with after.each:
@@ -59,7 +59,7 @@ with description("a chat's work state"):
             self.state("chat-a").session = "self-care"
             self.state("chat-b").session = "main"
             self.state().session = "legacy-compare"
-            self.other = Path(tempfile.mkdtemp())
+            self.other = Path(SPEC_FOLDERS.made())
             WorkState(self.other, "chat-c", home=self.home).session = "elsewhere"
 
         with after.each:

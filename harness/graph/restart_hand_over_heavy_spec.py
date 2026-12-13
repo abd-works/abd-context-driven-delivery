@@ -13,7 +13,6 @@ beside them."""
 import json
 import logging
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -28,6 +27,7 @@ from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
 # A code file of the Bookshop the server it replaced changed and saved, and the restarted server's check reads again.
@@ -55,7 +55,7 @@ def _shelf(folder: Path, operation: str) -> None:
 def _saved_bookshop() -> Path:
     """A copy of the Bookshop with a shelf, read whole and saved with its manifest, as a cdd server leaves a session's
     graph."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-restart-hand-over-")) / "bookshop"
+    folder = Path(SPEC_FOLDERS.made(prefix="restart-hand-over-")) / "bookshop"
     shutil.copytree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
     _shelf(folder, "books")
     graph = _graph()
@@ -115,7 +115,7 @@ class _LongestHold:
 
 def _big_saved_shop() -> Path:
     """A project whose saved graph holds _COPIES copies of a shop of two classes, each in a folder of its own."""
-    root = Path(tempfile.mkdtemp(prefix="cdd-restart-big-save-"))
+    root = Path(SPEC_FOLDERS.made(prefix="restart-big-save-"))
     shop = root / "shop" / "src"
     shop.mkdir(parents=True)
     (shop / "cart.ts").write_text(_CART, encoding="utf-8")

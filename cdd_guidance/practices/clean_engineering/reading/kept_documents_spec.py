@@ -2,7 +2,6 @@
 no refresh wrote is read again only when it describes a class the refresh found in code or dropped."""
 
 import shutil
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIB
 from cdd_guidance.practices.clean_engineering.reading.graph_reading import ModelDocuments
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL = """# Shop model
 
@@ -36,7 +36,7 @@ _TILL = "export class Till {\n  ring() { return 2; }\n}\n"
 
 with description("a model document describing a class in code and one no code declares, its folder's code read again"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-documents-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="documents-"))
         (self.root / "src" / ".context").mkdir(parents=True)
         (self.root / "src" / ".context" / "shop-model.md").write_text(_MODEL, encoding="utf-8")
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")

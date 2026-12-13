@@ -1,15 +1,15 @@
-import tempfile
 from pathlib import Path
 
 from expects import be_none, equal, expect
 from mamba import before, context, description, it
 
 from harness.guidance_actions.patterns_file import PatternsFile
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a folder's patterns file") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.app = self.root / "space" / "kanban" / "app"
         (self.app / "src").mkdir(parents=True)
 

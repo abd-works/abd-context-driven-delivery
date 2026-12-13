@@ -3,7 +3,6 @@ applies: those are the same for every node of the practice, so the graph works t
 once for each node (ryder-03: a first load of a large working copy spent a seventh of its time on them)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_above, be_below, equal, expect
@@ -13,6 +12,7 @@ from harness.graph.graph import Graph
 from harness.graph.graph_rules_collection import GraphRulesCollection
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class CountedSupplements(list):
@@ -45,7 +45,7 @@ class CountedOverlays:
 with description("a practice's rules asked for by each node it holds"):
 
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         (self.folder / "src").mkdir()
         classes = "".join(f"class Item{index}:\n    def price(self):\n        return {index}\n\n" for index in range(20))
         (self.folder / "src" / "items.py").write_text(classes, encoding="utf-8")

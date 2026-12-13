@@ -6,7 +6,6 @@ answer says why. These examples run a recording build, so they say what is read,
 import json
 import os
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -22,6 +21,7 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A working copy of eight classes, so one changed file is far less than a quarter of what the graph reads.
 _CLASSES = [f"item_{number}" for number in range(8)]
@@ -86,7 +86,7 @@ class _RecordingBuild:
 
 
 def _working_copy() -> Path:
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     (folder / "src").mkdir()
     for name in _CLASSES:
         _write(folder, f"src/{name}.py", f"class {name.title().replace('_', '')}:\n    pass\n")

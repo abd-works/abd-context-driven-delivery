@@ -1,5 +1,4 @@
 """BDD: stereotype-above-class-name — <<Stereotype>> is above the name, not inside <b>."""
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -9,6 +8,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.scanners.stereotype_a
     StereotypeAboveClassNameScanner,
 )
 from cdd_guidance.practices.clean_engineering.model.drawio.diagram_node import DrawIOClass
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FAULTY = """\
 <mxfile host="test">
@@ -45,7 +45,7 @@ _CLEAN = """\
 
 class _ScannerExample(StereotypeAboveClassNameScanner):
     def scan_xml(self, xml: str):
-        tmp = Path(tempfile.mkdtemp())
+        tmp = Path(SPEC_FOLDERS.made())
         path = tmp / "model.drawio"
         path.write_text(xml, encoding="utf-8")
         files = self.collect_drawio_files(tmp)

@@ -3,7 +3,6 @@ tokens file and the practices' own colours, and the canvas source files drawn on
 
 import re
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, have_key
@@ -17,6 +16,7 @@ import cdd_guidance.practices  # noqa: F401  (registers the practices with PRACT
 from cdd_guidance.practices.ux.model.claude_design import look
 from cdd_guidance.practices.ux.model.claude_design.brand_tokens import BrandTokens
 from cdd_guidance.practices.ux.rules.canvas_source_rules import colours_in
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _UX = _REPO / "harness" / ".context" / "ux"
 _TOKENS_FILE = _REPO / "cdd_guidance" / "practices" / "ux" / "specifications" / "abd-works" / "abd-works-brand.css"
@@ -74,7 +74,7 @@ with description("the brand's named colours a view of the guidance page draws wi
 
     with context("with a view, and a folder holding another, copied into a canvas version"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             project = Path(self.folder.name)
             self.view = project / "screens" / "GuidancePage.dc.html"
             self.nested = project / "screens" / "guidance-page" / "PaneView.dc.html"

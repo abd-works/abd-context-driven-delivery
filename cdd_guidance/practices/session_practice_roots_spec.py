@@ -17,6 +17,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.session_folders import SessionFolders
 from cdd_guidance.practices.ux.ux import Ux
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DOMAIN_MODEL = (
     "# Domain Model — Shop\n\n## Sales | custom\n\n### {name}\n\n#### {name} <<Aggregate Root>> <<Entity>>\n\n------\n"
@@ -34,7 +35,7 @@ def _ux_map(name: str) -> str:
 def _project() -> tuple[tempfile.TemporaryDirectory, Path]:
     """A project whose session names the folder ``ours`` for every practice, beside a folder ``theirs`` another session
     writes, each holding a domain model, a UX map, a spec, and code."""
-    folder = tempfile.TemporaryDirectory()
+    folder = SPEC_FOLDERS.temporary()
     root = Path(folder.name).resolve()
     for place, name in (("ours", "Cart"), ("theirs", "Basket")):
         files = {
@@ -114,7 +115,7 @@ class Order:
 
 with description("a session that names src for Clean Engineering and ordering for DDD, whose tactics code is there") as self:
     with before.all:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name).resolve()
         for relative, text in (("src/shop.py", _CODE.format(name="Shop")), ("ordering/order/order.py", _TACTICS_CODE)):
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)

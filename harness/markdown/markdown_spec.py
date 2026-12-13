@@ -1,6 +1,5 @@
 """BDD spec — co-located markdown extract and HTML."""
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +21,7 @@ from harness.guidance.fixtures.sample_tool.sample_tool_host import (
 from harness.markdown import HTML, Markdown, MarkdownScope, MarkdownText, MarkdownTypeUnresolved, markdown
 from harness.markdown.front_matter import FrontMatter
 from harness.markdown.markdown import PARSED_TEXTS, AssetLocator, heading_anchor  # noqa: F401
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CLEAN_ENGINEERING_DIR = _REPO_ROOT / "cdd_guidance" / "practices" / "clean_engineering"
 _STORIES_DIR = _REPO_ROOT / "cdd_guidance" / "practices" / "stories"
@@ -210,7 +210,7 @@ prose
 
 with description("a markdown file with a settings block"):
     with before.each:
-        folder = Path(tempfile.mkdtemp(prefix="markdown-file-"))
+        folder = Path(SPEC_FOLDERS.made(prefix="markdown-file-"))
         self.path = folder / "agent.md"
         self.path.write_text("---\nname: reviewer\n---\n# Reviewer\n", encoding="utf-8")
 

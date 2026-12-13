@@ -27,6 +27,7 @@ from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode  #
 from cdd_guidance.practices.ddd.model.building_blocks import InvariantObject  # noqa: E402
 from cdd_guidance.practices.source_code.code_read_with import CodeReadWith  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_node import UxNode  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 # The node of each practice, made with the arguments its class takes.
 PRACTICE_NODES = {
@@ -626,8 +627,8 @@ def _loaded(file: str, call: SimpleNamespace) -> Exception | None:
 with description("a node a tool loads from a file") as self:
     with context("outside the project the call's session graph reads"):
         with before.all:
-            self.project = Path(tempfile.mkdtemp(prefix="cdd-own-project-"))
-            self.outside = Path(tempfile.mkdtemp(prefix="cdd-other-project-")) / "cart.py"
+            self.project = Path(SPEC_FOLDERS.made(prefix="own-project-"))
+            self.outside = Path(SPEC_FOLDERS.made(prefix="other-project-")) / "cart.py"
             self.outside.write_text("class Cart:\n    pass\n", encoding="utf-8")
             self.failure = _loaded(str(self.outside), _session_reading(self.project))
 

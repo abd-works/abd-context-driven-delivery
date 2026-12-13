@@ -45,6 +45,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 from space.session.spec_support.throwaway_project import ExampleHome, SPEC_RUN_HOME
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The first practices a process makes read and parse their guidance for every later one; made once here, before any
 # example, so no example pays for that first read.
@@ -79,7 +80,7 @@ def _chat_arguments(chat_id: str, transcript: Path) -> dict[str, str]:
 def read_beside_branch(spec, branch: str):
     """The closed session alpha read again, as a board reads it in a call of its own (a new answer), once another ticket
     works on branch in a worktree of its own, kept in ``spec.others``."""
-    spec.others = Path(tempfile.mkdtemp()).resolve()
+    spec.others = Path(SPEC_FOLDERS.made()).resolve()
     spec.held.add_worktree(branch, spec.others / branch.replace("/", "-"))
     spec.home.begin_answer()
     return spec.home.sessions(spec.repo).named("alpha")
@@ -95,7 +96,7 @@ with description("a session"):
     # (S) Session --> Persist Hook Session
     with context("that a hook event reads"):
         with before.each:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             self.event = lambda: HookPayload({"hook_event_name": "stop"}, self.root)
 
         with it("should be the main session until another is open on the repo"):
@@ -127,7 +128,7 @@ with description("a session"):
     # (S) Session --> Read Call Session
     with context("that a tool call reads"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             (self.repo / ".git").mkdir()
 
         with it("should be the main session until another is open on the repo"):
@@ -160,7 +161,7 @@ with description("a session"):
         with context("with a session created with a relative workpath, by a server working in another folder"):
             with before.each:
                 (self.repo / "systems").mkdir()
-                self.server_folder = Path(tempfile.mkdtemp(prefix="cdd-server-cwd-"))
+                self.server_folder = Path(SPEC_FOLDERS.made(prefix="server-cwd-"))
                 self.was = os.getcwd()
                 os.chdir(self.server_folder)
                 try:
@@ -175,7 +176,7 @@ with description("a session"):
     # The switch and the handoff's queue are made once; each example reads what they left, and the last switches again.
     with context("that a chat switches to it with a handoff written"):
         with before.all:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             # The chat's queue goes in a folder of the spec's own, never the person's ~/.claude/cdd-chats.
             self.chats_folder = os.environ.get("CDD_CHATS_FOLDER")
             os.environ["CDD_CHATS_FOLDER"] = str(self.repo / "chats")
@@ -206,7 +207,7 @@ with description("a session"):
     # (S:system) Cdd Server --> Keep Queue Across Handoff
     with context("that a chat writes a handoff while its prompt queue holds cards"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.chats_folder = os.environ.get("CDD_CHATS_FOLDER")
             os.environ["CDD_CHATS_FOLDER"] = str(self.repo / "chats")
             work = self.repo / "work"
@@ -281,7 +282,7 @@ with description("a session"):
     # checkout, at the same folder from its top, and saves that folder from the top (ryder-02).
     with context("whose session.json keeps an absolute workpath in another copy of the repository"):
         with before.each:
-            self.place = Path(tempfile.mkdtemp(prefix="cdd-copied-"))
+            self.place = Path(SPEC_FOLDERS.made(prefix="copied-"))
             self.first = self.place / "first"
             self.clone = self.place / "clone"
             for checkout in (self.first, self.clone):
@@ -335,7 +336,7 @@ with description("a session"):
     # (S) Session --> Open New Session
     with context("that is new"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -363,7 +364,7 @@ with description("a session"):
 
     with context("whose session.json holds a board ticket's title, scope, and parent"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -381,7 +382,7 @@ with description("a session"):
 
     with context("that is closed"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -398,7 +399,7 @@ with description("a session"):
     # Exploratory testing, gizmo-11: closing main answered nothing, while ticket.close refused it.
     with context("that is main and is closed"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
 
         with it("should refuse the close, saying main stays open"):
             main = self.home.sessions(self.repo).current()
@@ -407,7 +408,7 @@ with description("a session"):
     # (S) Session --> Select Existing Session
     with context("that is selected"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -418,7 +419,7 @@ with description("a session"):
                 self._prior_repo = os.environ.get("CDD_REPO")
                 self._prior_project = os.environ.get("CDD_PROJECT")
                 (self.repo / ".git").mkdir()
-                os.environ["CDD_REPO"] = str(Path(tempfile.mkdtemp()))
+                os.environ["CDD_REPO"] = str(Path(SPEC_FOLDERS.made()))
                 os.environ["CDD_PROJECT"] = str(self.repo / "other")
                 self.instructions = self.home.sessions(self.called).switch("alpha", create=True)
 
@@ -464,7 +465,7 @@ with description("a session"):
                 held = MockGit(self.repo.resolve())
                 held.make_clone()
                 self.home.sessions(self.repo).create("beta")
-                self.foreign = Path(tempfile.mkdtemp()).resolve() / "beta"
+                self.foreign = Path(SPEC_FOLDERS.made()).resolve() / "beta"
                 (self.foreign / ".sessions" / "beta").mkdir(parents=True)
                 self.home.sessions(self.repo).named("beta").record.update(lambda fields: setattr(fields, "worktree", str(self.foreign)), "worktree")
                 self.session = self.home.sessions(self.repo).named("beta")
@@ -486,7 +487,7 @@ with description("a session"):
                 self.held = held = MockGit(self.repo.resolve())
                 held.make_clone()
                 self.home.sessions(self.repo).create("alpha")
-                self.worktree = Path(tempfile.mkdtemp()).resolve() / "alpha"
+                self.worktree = Path(SPEC_FOLDERS.made()).resolve() / "alpha"
                 held.add_worktree("alpha", self.worktree)
                 self.home.begin_answer()
                 self.called = self.worktree
@@ -740,7 +741,7 @@ with description("a session"):
                 held.make_clone()
                 self.home.sessions(self.repo).create("beta")
                 self.home.sessions(self.repo).named("beta").folder.move_to_closed()
-                self.worktree = Path(tempfile.mkdtemp()).resolve() / "scratch"
+                self.worktree = Path(SPEC_FOLDERS.made()).resolve() / "scratch"
                 held.add_worktree("scratch", self.worktree)
                 self.home.begin_answer()
                 self.main = self.home.sessions(self.worktree).named("main")
@@ -792,7 +793,7 @@ with description("a session"):
     # (S) Session --> Open Session Loop
     with context("that opens a loop"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -807,7 +808,7 @@ with description("a session"):
 
     with context("that resumes loop numbering from session.log"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -821,7 +822,7 @@ with description("a session"):
     # A ticket's moves and marks are lines of its session's log, which the log answers rather than its readers scanning it.
     with context("whose log records moves and marks on the board's stages"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.home.sessions(self.repo).switch("alpha", self.repo, create=True)
             self.log = self.home.sessions(self.repo).current().log
             for verb, stage in (("move", "Discovery"), ("done", "Discovery"), ("move", "Specification"), ("in-progress", "Specification")):
@@ -840,7 +841,7 @@ with description("a session"):
     # (S) Session --> Record Session Error
     with context("that logs an error"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -866,7 +867,7 @@ with description("a session"):
 
     with context("that records MCP tool failures on dispatch"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -896,7 +897,7 @@ with description("a session"):
 
     with context("that logs enrolled MCP tools on dispatch"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -918,7 +919,7 @@ with description("a session"):
 
     with context("that records a loop correction note"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -949,7 +950,7 @@ with description("a session"):
     # (S) Session --> Record Session Action
     with context("that logs an action"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -962,7 +963,7 @@ with description("a session"):
         # Every tool call from a chat the server cannot name logs this way, so a note per line in session.err grew it without end.
         with context("with no chat known"):
             with before.each:
-                bare = Path(tempfile.mkdtemp())
+                bare = Path(SPEC_FOLDERS.made())
                 work = bare / "work"
                 work.mkdir()
                 self.home.sessions(bare).switch("alpha", work, create=True)
@@ -978,7 +979,7 @@ with description("a session"):
 
             with context("with the server's environment naming a chat"):
                 with before.each:
-                    transcript = Path(tempfile.mkdtemp()) / "other.jsonl"
+                    transcript = Path(SPEC_FOLDERS.made()) / "other.jsonl"
                     transcript.write_text("{}\n", encoding="utf-8")
                     os.environ.update(CDD_CONVERSATION_ID="other-chat", CDD_TRANSCRIPT_PATH=str(transcript))
                     self.bare_session.log.by(None).action("generate", [Path("y.py")])
@@ -1031,7 +1032,7 @@ with description("a session"):
     # (S) Session --> Select Existing Session
     with context("that is loaded from its folder"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             (self.repo / ".git").mkdir()
             self.work = self.repo / "work"
@@ -1047,7 +1048,7 @@ with description("a session"):
     # (S) Session --> Select Existing Session
     with context("with a workpath"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             (self.repo / ".git").mkdir()
             self.work = self.repo / "work"
@@ -1073,7 +1074,7 @@ with description("a loop"):
 
     with context("that is opened"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -1090,7 +1091,7 @@ with description("a loop"):
 
     with context("that has log entries"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -1144,7 +1145,7 @@ with description("an action"):
 
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp())
+        self.repo = Path(SPEC_FOLDERS.made())
         self.called = self.repo
         self.work = self.repo / "work"
         self.work.mkdir()
@@ -1257,7 +1258,7 @@ with description("a practice"):
 
     with context("that a practice has been invoked"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             # Marked as a project's root, so finding the checkout that holds it stops here instead of climbing the temp folder.
             (self.repo / ".git").mkdir()
             self.called = self.repo
@@ -1571,7 +1572,7 @@ with description("a practice"):
     with context("with a practice turned off"):
         with before.all:
             self.turned_off_home = ExampleHome()
-            self.turned_off_repo = Path(tempfile.mkdtemp())
+            self.turned_off_repo = Path(SPEC_FOLDERS.made())
             (self.turned_off_repo / ".git").mkdir()
             Sessions.of_project(self.turned_off_repo).switch("alpha", self.turned_off_repo, create=True)
             self.turned_off = Sessions.of_project(self.turned_off_repo).current()
@@ -1619,7 +1620,7 @@ with description("a practice"):
 
     with context("with harness/guidance as the tree for clean engineering, stories, and bdd"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
@@ -1645,7 +1646,7 @@ with description("a practice"):
 with description("a session with no folder of its own, on a project inside its checkout") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-root-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-root-")).resolve()
         (self.repo / ".git").mkdir()
         self.project = self.repo / "app"
         self.project.mkdir()
@@ -1666,7 +1667,7 @@ with description("a session with no folder of its own, on a project inside its c
 with description("a session working in a folder of its own, holding an aggregate's files") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-declared-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-declared-")).resolve()
         (self.repo / ".git").mkdir()
         self.work = self.repo / "work"
         for name in ("client.ts", "helpers.ts"):
@@ -1691,7 +1692,7 @@ with description("a session working in a folder of its own, holding an aggregate
 with description("a session working on the whole repository, whose story map is in a module's .context folder") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-whole-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-whole-")).resolve()
         (self.repo / ".git").mkdir()
         story_map = self.repo / "harness" / ".context" / "stories" / "story-map.md"
         story_map.parent.mkdir(parents=True)
@@ -1729,7 +1730,7 @@ with description("a session working on the whole repository, whose story map is 
 def _changed_code_repo() -> tuple[Path, Path, list[Path]]:
     """A repository whose folder work/ holds orders/ and billing/, with the files a branch changed in orders/ and one
     beside work/: the repository, its work folder, and the changed files."""
-    repo = Path(tempfile.mkdtemp(prefix="session-code-")).resolve()
+    repo = Path(SPEC_FOLDERS.made(prefix="session-code-")).resolve()
     (repo / ".git").mkdir()
     work = repo / "work"
     changed = [work / "orders" / "order.py", work / "orders" / "order_view.tsx", work / "orders" / "notes.md", work / "orders" / "order_spec.py", work / "orders" / "order-view.spec.tsx", repo / "elsewhere.py"]
@@ -1812,7 +1813,7 @@ with description("a session whose UX work has an information architecture, a pub
     # The examples only read what the front-end code reviews, so the session reads it once here.
     with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-ux-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-ux-")).resolve()
         (self.repo / ".git").mkdir()
         self.work = self.repo / "work"
         canvas = self.work / "ux" / "design-canvas"
@@ -1861,7 +1862,7 @@ def _publish(file: Path, board: str) -> None:
 with description("a session whose story map is drawn on a whiteboard") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-whiteboard-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-whiteboard-")).resolve()
         (self.repo / ".git").mkdir()
         self.work = self.repo / "work"
         (self.work / ".context").mkdir(parents=True)
@@ -1909,7 +1910,7 @@ class _GuidanceProject:
 
     def __init__(self) -> None:
         self._home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-guidance-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-guidance-")).resolve()
         (self.repo / ".git").mkdir()
         (self.repo / "work").mkdir()
         sessions = self._home.sessions(self.repo)
@@ -1927,7 +1928,7 @@ class _GuidanceProject:
 with description("a session's guidance selection") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-guidance-")).resolve()
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-guidance-")).resolve()
         (self.repo / ".git").mkdir()
         (self.repo / "work").mkdir()
         # One Sessions switches and answers the session, so its practices are made once, not again for a second Sessions.
@@ -2217,10 +2218,10 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
         self.home = ExampleHome()
         self._prior_repo = os.environ.get("CDD_REPO")
         self._prior_project = os.environ.get("CDD_PROJECT")
-        self.cdd = Path(tempfile.mkdtemp(prefix="cdd-checkout-"))
+        self.cdd = Path(SPEC_FOLDERS.made(prefix="checkout-"))
         (self.cdd / ".git").mkdir()
         self.home.sessions(self.cdd).switch("overlay", Path.home(), create=True)
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-project-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="project-"))
         (self.project / ".git").mkdir()
         os.environ["CDD_REPO"] = str(self.cdd)
         os.environ["CDD_PROJECT"] = str(self.project)
@@ -2306,7 +2307,7 @@ with description("a session switched to without a name"):
 
     with context("with nothing saved in .sessions/session.json"):
         with before.each:
-            self.repo = Path(tempfile.mkdtemp())
+            self.repo = Path(SPEC_FOLDERS.made())
             self.called = self.repo
 
         with after.each:
@@ -2394,10 +2395,10 @@ def unlinked(link: Path) -> None:
 with description("a ticket's session whose own branch is checked out in no worktree") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp()).resolve()
+        self.repo = Path(SPEC_FOLDERS.made()).resolve()
         self.held = MockGit(self.repo)
         self.held.make_clone()
-        self.others = Path(tempfile.mkdtemp()).resolve()
+        self.others = Path(SPEC_FOLDERS.made()).resolve()
         self.home.sessions(self.repo).create("alpha")
 
     with after.each:
@@ -2751,10 +2752,10 @@ with description("a ticket's session whose own branch is checked out in no workt
 with description("a chat in a worktree the desktop app made") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp()).resolve()
+        self.repo = Path(SPEC_FOLDERS.made()).resolve()
         self.held = MockGit(self.repo)
         self.held.make_clone()
-        self.others = Path(tempfile.mkdtemp()).resolve()
+        self.others = Path(SPEC_FOLDERS.made()).resolve()
         self.home.sessions(self.repo).create("alpha")
         self.home.sessions(self.repo).create("alpha-2")
 
@@ -2985,7 +2986,7 @@ with description("a chat in a worktree the desktop app made") as self:
 with description("the owners of a checkout's branches, while answers are served") as self:
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp()).resolve()
+        self.repo = Path(SPEC_FOLDERS.made()).resolve()
         MockGit(self.repo).make_clone()
         self.home.sessions(self.repo).create("alpha")
         self.sessions = self.home.sessions(self.repo)
@@ -3023,7 +3024,7 @@ with description("a session read for a board") as self:
 
     with before.each:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-board-"))
+        self.repo = Path(SPEC_FOLDERS.made(prefix="session-board-"))
         (self.repo / ".git").mkdir()
         self.home.sessions(self.repo).switch("alpha", self.repo, create=True)
         self.home.sessions(self.repo).create("beta", self.repo, title="Beta")
@@ -3059,7 +3060,7 @@ with description("a session read for a board") as self:
     with context("that is asked for through a link to its record folder"):
         with before.each:
             self.held = self.home.sessions(self.repo).held
-            self.link = Path(tempfile.mkdtemp(prefix="session-link-")) / "linked"
+            self.link = Path(SPEC_FOLDERS.made(prefix="session-link-")) / "linked"
 
         with after.each:
             shutil.rmtree(self.link.parent, ignore_errors=True)
@@ -3152,7 +3153,7 @@ with description("a session whose graph two calls first ask for at once"):
     # The two calls race once, made slow on purpose, and every example reads what that one race left.
     with before.all:
         SPEC_RUN_HOME.ensure()
-        self.repo = Path(tempfile.mkdtemp())
+        self.repo = Path(SPEC_FOLDERS.made())
         session = Sessions(self.repo).current()
         self.original = GraphReads.open_saved
         self.made: list[object] = []
@@ -3197,7 +3198,7 @@ with description("a session whose graph two calls first ask for at once"):
 with description("the sessions this process serves"):
     with before.each:
         self.home = ExampleHome()
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
         self.held = Sessions.of_project(self.folder)
 
     with after.each:

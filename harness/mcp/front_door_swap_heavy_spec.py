@@ -8,7 +8,6 @@ import http.client
 import json
 import os
 import shutil
-import tempfile
 import threading
 import time
 import uuid
@@ -19,6 +18,7 @@ from expects import be_below, contain, equal, expect
 from mamba import after, before, description, it
 
 from harness.mcp.front_door import MCP_PATH, SESSION_HEADER, STATE_FILE, BackServer, FrontDoor, _LocalPort, _Server as FrontDoorServer
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # How many sessions the front door keeps: as many as the stable lane kept on 2026-12-11, 266.
 _SESSIONS_KEPT = 300
@@ -112,7 +112,7 @@ def _posted(port: int, body: dict, session: str = "") -> tuple[int, str, dict]:
 
 with description("a front door keeping hundreds of chats' sessions, swapping to a new cdd server while a chat calls") as self:
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-front-door-swap-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="front-door-swap-"))
         self.old = _serving("old")
         self.new = _serving("new")
         kept = {uuid.uuid4().hex: {"initialize": json.dumps(_INITIALIZE), "headers": {}} for _ in range(_SESSIONS_KEPT)}

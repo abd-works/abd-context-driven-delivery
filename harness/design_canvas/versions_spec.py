@@ -1,13 +1,13 @@
 """Mamba spec for canvas versions: a regeneration starts the next version and never touches the ones before."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from mamba import description, context, it, before, after
 from expects import contain, equal, expect, be_none, raise_error
 
 from harness.design_canvas.versions import CanvasVersions, PublishedVersion, StaleSources, StaleWalk, UnshownStepValues
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class _Walk:
@@ -22,7 +22,7 @@ _CLEAN = _Walk()
 
 with description("Canvas versions") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
         self.versions = CanvasVersions(self.root)
 
@@ -205,7 +205,7 @@ with description("Canvas versions") as self:
 
 with description("the UX practice's canvas") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.repo = Path(self.folder.name)
 
     with after.each:
@@ -220,7 +220,7 @@ with description("the UX practice's canvas") as self:
 
 with description("a canvas version published before, rendered again") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.root = Path(self.folder.name) / "design-canvas"
         project = self.root / "version-1" / "project"
         (project / "screens").mkdir(parents=True)
@@ -246,7 +246,7 @@ with description("a canvas version published before, rendered again") as self:
 
 with description("a canvas version never published") as self:
     with it("should name every file of its project folder"):
-        folder = tempfile.TemporaryDirectory()
+        folder = SPEC_FOLDERS.temporary()
         project = Path(folder.name) / "design-canvas" / "version-1" / "project"
         project.mkdir(parents=True)
         (project / "canvas.json").write_text("{}", encoding="utf-8")
@@ -259,7 +259,7 @@ with description("a canvas version never published") as self:
 # content as the render drew it, and is stale once one of them changed.
 with description("a canvas version rendered from its sources") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         self.sources = Path(self.folder.name) / "ux"
         self.sources.mkdir()
         self.ux_map = self.sources / "ux.json"

@@ -5,7 +5,6 @@ and is told once, its format not synched again by the synch's later passes (issu
 synch over hundreds of changes held a server thread for over a minute, appending and syncing one line per change)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -23,6 +22,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices a graph opens
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _MARKDOWN = FidelityFormat("shop", "map", "markdown")
 _DRAWING = FidelityFormat("shop", "map", "drawio")
@@ -104,7 +104,7 @@ class _Syncs:
 
 with description("graph.synch over many changes of its change log"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp())
+        self.folder = Path(SPEC_FOLDERS.made())
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)

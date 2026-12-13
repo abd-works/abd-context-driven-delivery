@@ -3,7 +3,6 @@ worktree gets an entry naming the dev lane's server."""
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,6 +20,7 @@ from harness.mcp.server_lanes import ServerLanes
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 UNREADABLE = '{"mcpServers": {"notes": {"command": "notes-server"},'
 
@@ -34,7 +34,7 @@ def _placed(folder: Path) -> tuple[InstallTarget, InstallRecord]:
 
 with description("an MCP config that cdd writes its entry into") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="cdd-mcp-config-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="mcp-config-"))
         self.config = self.project / ".mcp.json"
         self.installation = McpInstallation.into(InstallTarget(IdeLayout("Claude"), self.project / ".claude"))
         self.installation.write(SimpleNamespace(is_published_to=lambda destination: True))
@@ -71,7 +71,7 @@ with description("an MCP config that cdd writes its entry into") as self:
 
 with description("a VS Code install tree's MCP config") as self:
     with before.each:
-        self.tree = Path(tempfile.mkdtemp(prefix="cdd-vscode-tree-")) / ".vscode"
+        self.tree = Path(SPEC_FOLDERS.made(prefix="vscode-tree-")) / ".vscode"
         self.installation = McpInstallation.into(InstallTarget(IdeLayout("VS Code"), self.tree))
         self.installation.write(SimpleNamespace(is_published_to=lambda destination: True))
         self.installation.cdd_entry.write()
@@ -86,7 +86,7 @@ with description("a VS Code install tree's MCP config") as self:
 
 with description("the cdd entry a checkout's chats reach its lane's server through") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-lane-entry-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="lane-entry-"))
         self.project = self.root / "checkout"
         self.project.mkdir()
         self.config = self.project / ".mcp.json"

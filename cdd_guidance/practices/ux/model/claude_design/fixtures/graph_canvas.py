@@ -5,7 +5,6 @@ stories, scenarios and steps it shows by its ``shownOn`` edges; and the folder g
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -18,6 +17,7 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.graph.graph import Graph
 from harness.guidance.practice_formats import Written
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_MAP_FILE = "story-map.md"
 STORY_TESTS_FOLDER = "story_tests"
@@ -36,7 +36,7 @@ class GraphCanvas:
     def of(cls, story_map: StoryMap, ux_map: Optional[UxMap] = None) -> "GraphCanvas":
         """The graph a session reads from story_map and ux_map (none: a UX map with no screens), written as files."""
         ux_map = ux_map if ux_map is not None else UxMap.create()
-        with tempfile.TemporaryDirectory(prefix="cdd-graph-canvas-") as folder:
+        with SPEC_FOLDERS.temporary(prefix="graph-canvas-") as folder:
             root = Path(folder).resolve()
             markdown = MarkdownStoryMap().copy_of(story_map)
             for file, text in markdown.scenarios_files(STORY_TESTS_FOLDER).items():

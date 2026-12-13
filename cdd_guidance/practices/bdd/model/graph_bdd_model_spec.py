@@ -3,7 +3,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key
@@ -17,6 +16,7 @@ from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.saved_graph import SavedGraph  # noqa: E402
 
 from cdd_guidance.practices.bdd.bdd import Bdd  # noqa: E402
+from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 # The code's class and the model's card for it are at one path, src/cart, the only way the card describes the class.
 _CART = """\
@@ -63,7 +63,7 @@ _CART_MODEL = """\
 def _saved_graph(spec, model: str) -> None:
     """Give spec, a context's state, a folder holding the cart's code, its spec and model, and the text of the graph
     saved from it."""
-    spec.folder = Path(tempfile.mkdtemp())
+    spec.folder = Path(SPEC_FOLDERS.made())
     (spec.folder / "src" / ".context").mkdir(parents=True)
     (spec.folder / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
     (spec.folder / "src" / "cart.spec.ts").write_text(_CART_SPEC, encoding="utf-8")

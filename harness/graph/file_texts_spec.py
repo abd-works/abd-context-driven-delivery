@@ -3,13 +3,13 @@ once the graph has read it again, and refused, as a hand edit, while it has not.
 
 import os
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside, FileTexts
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _touch_later(path: Path, text: str) -> None:
@@ -21,7 +21,7 @@ def _touch_later(path: Path, text: str) -> None:
 
 with description("the text a graph keeps of a file its nodes are written in"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         self.file = self.root / "map.md"
         self.file.write_bytes(b"# Map\r\n\r\n## One\r\n")
         self.texts = FileTexts()

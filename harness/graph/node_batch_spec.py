@@ -5,7 +5,6 @@ hand meanwhile told and left waiting. The server is faked at the MCP host the ca
 import os
 import shutil
 from contextlib import contextmanager
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,6 +18,7 @@ from harness.graph.node_batch import NodeBatch
 from harness.process.file_swap import FileSwap
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
 _DRAWIO = FidelityFormat("stories", "story_map", "drawio")
@@ -126,7 +126,7 @@ def _edit(name: str, tool: str = "story.rename") -> dict:
 
 with description("a batch of node edits made in one call"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp()).resolve()
+        self.root = Path(SPEC_FOLDERS.made()).resolve()
         (self.root / "map.md").write_text("", encoding="utf-8")
         (self.root / "map.drawio").write_text("", encoding="utf-8")
         self.graph = _EditedGraph()

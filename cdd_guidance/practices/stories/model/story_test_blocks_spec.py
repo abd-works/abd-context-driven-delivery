@@ -1,7 +1,6 @@
 """The block of code one node of a story map is written as in a story test: found where the knowledge graph places the
 node, down to its last line indented further in, and for a story the comment lines above it."""
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -12,6 +11,7 @@ from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWit
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph
 from harness.graph.location import Location
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.py"
 STORY_TEST_TEXT = '''from story_test import and_, scenario, story, then, when
@@ -30,7 +30,7 @@ with story("Add Book"):
 
 with description("the block a story map's node is written as in a story test") as self:
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / STORY_TEST).parent.mkdir(parents=True)
         (self.root / STORY_TEST).write_text(STORY_TEST_TEXT, encoding="utf-8")
         self.graph = Graph()

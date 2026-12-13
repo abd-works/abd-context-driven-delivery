@@ -4,7 +4,6 @@ rename the node tools write into the UX map reaches the page on the next render.
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
@@ -17,6 +16,7 @@ if str(_REPO) not in sys.path:
 import cdd_guidance.practices  # noqa: F401  (registers the practices with PRACTICE_CATALOGUE)
 from cdd_guidance.practices.ux.model.claude_design.step_paths import StepPaths
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SCENARIO = "sell-books/fill-cart/add-book-to-cart/add-one-book"
 _OTHER = "sell-books/fill-cart/add-book-to-cart/add-two-books"
@@ -95,7 +95,7 @@ with description("the paths of the When steps a page's acts carry out"):
 
     with context("with a page and a folder holding another, copied into a canvas version"):
         with before.each:
-            self.folder = tempfile.TemporaryDirectory()
+            self.folder = SPEC_FOLDERS.temporary()
             project = Path(self.folder.name)
             self.page = project / "screens" / "GuidancePage.dc.html"
             self.view = project / "screens" / "guidance-page" / "PaneView.dc.html"

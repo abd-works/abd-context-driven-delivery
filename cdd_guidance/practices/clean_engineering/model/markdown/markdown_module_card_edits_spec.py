@@ -3,7 +3,6 @@ over the card's lines: the card read into the module it writes, the edit made on
 after it, every line the module does not hold kept as written (card a837428e44a2)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_empty, equal, expect
@@ -14,6 +13,7 @@ from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 CARD = [
     "# src/shop",
@@ -80,7 +80,7 @@ with description("a module card rendered again for one edit of its module"):
 
 with description("a module whose card names it otherwise than its folder"):
     with before.each:
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(SPEC_FOLDERS.made())
         (self.root / "shop" / ".context").mkdir(parents=True)
         (self.root / "shop" / ".context" / "module-context.md").write_text("# store\n\n- **Purpose:** Sell books.\n", encoding="utf-8")
         (self.root / "shop" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")

@@ -4,7 +4,6 @@ answered at once rather than after the build, and the graph holds both files as 
 worker's answer (card efe516485ccf, where a graph.refresh of ux.json waited over ten minutes behind such checks)."""
 
 import shutil
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -16,6 +15,7 @@ from harness.graph.graph import Graph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CHECKED = "shop/cart.py"
 _REFRESHED = "shop/till.py"
@@ -42,7 +42,7 @@ class _CheckBesideRefresh:
     builds, a refresh of the till's file, changed by another edit, made on this thread."""
 
     def __init__(self) -> None:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refresh-beside-check-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="refresh-beside-check-"))
         self.graph = _shop(self.folder)
         (self.folder / _CHECKED).write_text(_class("Trolley"), encoding="utf-8")
         check = threading.Thread(target=self._checked, daemon=True)

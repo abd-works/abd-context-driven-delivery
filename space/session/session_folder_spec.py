@@ -1,7 +1,6 @@
 """BDD spec for removing a session's folder: SessionFolder.remove (session_folder.py)."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_false, be_true, equal, expect
@@ -10,6 +9,7 @@ from mamba import after, before, context, description, it
 from space.session import Sessions
 from space.session import session_folder
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # shutil.rmtree as Python answers it, put back after each example that stands in for Windows.
 REAL_RMTREE = shutil.rmtree
@@ -35,7 +35,7 @@ def _held_file(real_rmtree):
 
 with description("a session's folder that is removed") as self:
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         self.project = Path(self.tmp.name).resolve()
         Sessions(self.project).switch("pet-visits", self.project, create=True)
         self.session = Sessions(self.project).named("pet-visits")

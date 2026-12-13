@@ -6,7 +6,6 @@ is touched."""
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,6 +21,7 @@ from harness.installation.cdd_code_examples import cdd_checkout, commit_all
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_daemon import ServedCheckout
 from harness.mcp.runtime_build import BUILD_READYING
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 APP_FOLDER = Path("apps") / "tiny"
 
@@ -44,7 +44,7 @@ def served_checkout(home: CddHome, checkout: Path) -> ServedCheckout:
 
 with description("a lane pinned to a commit that holds an app") as self:
     with before.all:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-pin-apps-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="pin-apps-"))
         self.checkout = cdd_checkout(self.root / "checkout")
         folder = tiny_app_in(self.checkout)
         self.home = CddHome(self.root / ".cdd")

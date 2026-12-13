@@ -3,11 +3,11 @@ one graph rule finds in it. Every practice's rule specs check a rule this one wa
 
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 class RuleFixture:
@@ -18,7 +18,7 @@ class RuleFixture:
     keeps the folder, which goes when the fixture does."""
 
     def __init__(self, practice_class: type, files: dict[str, str], beside: tuple[type, ...] = ()) -> None:
-        self._folder = tempfile.TemporaryDirectory()
+        self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name)
         for relative, text in files.items():
             path = self.root / relative

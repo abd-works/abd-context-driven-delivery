@@ -6,25 +6,25 @@ Found by the hardening regression run (bolt-5): on the dev lane every e2e-review
 
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.e2e_review.e2e_review import REPORT_TOOL, E2eReviewRefused, ReportTool
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _copy_without_packages() -> Path:
     """The report tool's folder copied, its node_modules left out."""
-    folder = Path(tempfile.mkdtemp(prefix="cdd-e2e-report-")) / "report"
+    folder = Path(SPEC_FOLDERS.made(prefix="e2e-report-")) / "report"
     shutil.copytree(REPORT_TOOL, folder, ignore=shutil.ignore_patterns("node_modules"))
     return folder
 
 
 def _run_of_one_step() -> Path:
     """A sub-epic's run folder whose results.json holds one step, with no screenshot."""
-    run = Path(tempfile.mkdtemp(prefix="cdd-e2e-runs-")) / "an-epic" / "a-sub-epic" / "run-1"
+    run = Path(SPEC_FOLDERS.made(prefix="e2e-runs-")) / "an-epic" / "a-sub-epic" / "run-1"
     run.mkdir(parents=True)
     step = {"key": "A Story › A Scenario › 1 Given a step", "step": "Given a step", "screenshot": "", "by": "run by a test", "result": "passed"}
     (run / "results.json").write_text(json.dumps([step]), encoding="utf-8")

@@ -1,18 +1,18 @@
 """FailureFix: the stage the chat's fix of a failure has reached, kept by the failure's own words for the page that
 showed it."""
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect, raise_error
 from mamba import before, describe, it
 
 from tools.error_display.failure_fix import FailureFixes, FixStateUnknownError
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 FAILURE = "The code format was not changed: LastFormatLeftOut"
 
 with describe(FailureFixes):
     with before.each:
-        self.fixes = FailureFixes(Path(tempfile.mkdtemp()))
+        self.fixes = FailureFixes(Path(SPEC_FOLDERS.made()))
 
     with describe("a failure no chat has reported a fix for"):
         with it("should have no stage"):
@@ -47,7 +47,7 @@ with describe(FailureFixes):
 
     with describe("more fixes reported than are kept"):
         with before.each:
-            self.fixes = FailureFixes(Path(tempfile.mkdtemp()), kept=2)
+            self.fixes = FailureFixes(Path(SPEC_FOLDERS.made()), kept=2)
             for number in range(3):
                 self.fixes.report(f"failure {number}", "fixed", "", "")
 

@@ -8,7 +8,6 @@ import os
 import shutil
 import socket
 import sys
-import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, raise_error
@@ -17,6 +16,7 @@ from mamba import after, before, context, description, it
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.process import ExclusivePort, RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon, ServerRestartFailed
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _HOST = "127.0.0.1"
 # The server: it holds its port until it is stopped.
@@ -71,7 +71,7 @@ class _PortServer(ServerDaemon):
 
 with description("a lane's server restarted onto code that does not start") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="server-restart-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="server-restart-"))
         self.server = _PortServer(self.folder, _free_port())
         self.server.ensure()
         self.replaced_start = self.server.process.running

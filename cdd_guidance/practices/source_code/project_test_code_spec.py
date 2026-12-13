@@ -2,7 +2,6 @@
 ``.context/config.json`` names as test code under ``test_code``, such as spec support kept under a production name."""
 
 import json
-import tempfile
 import time
 from pathlib import Path
 
@@ -10,6 +9,7 @@ from expects import be_below, be_false, be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.source_code.test_files import ProjectTestCode
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: a project's spec support kept under a production name, and the config that names it as test code.
 _SUPPORT = "checks/template_checks.py"
@@ -21,7 +21,7 @@ _ASKED_SECONDS = 0.05
 
 
 def _project(config: dict | None) -> Path:
-    root = Path(tempfile.mkdtemp())
+    root = Path(SPEC_FOLDERS.made())
     if config is not None:
         (root / ".context").mkdir()
         (root / ".context" / "config.json").write_text(json.dumps(config), encoding="utf-8")

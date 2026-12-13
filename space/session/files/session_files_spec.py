@@ -3,7 +3,6 @@
 import json
 import os
 import stat
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -18,6 +17,7 @@ from space.session.files.file_deletion import ReadOnlyDeleteRefused
 from space.session.files.session_files import NamedPathNotFoundError, RootDeleteRefused
 from space.session.spec_support.attempts import attempted, raised
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Seed: the report the debug skill writes in a session's folder, named as it names it.
 DEBUG_REPORT = "debug/debug-20261116T225500.md"
@@ -81,7 +81,7 @@ with description("SessionFiles") as self:
 
     # The examples only name paths, and the two contexts that write make their own folders, so one project serves them all.
     with before.all:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         self.project = Path(self.tmp.name).resolve()
         (self.project / "board" / ".context").mkdir(parents=True)
         (self.project / "board" / ".context" / "story-map.md").write_text("# map\n", encoding="utf-8")
@@ -118,7 +118,7 @@ with description("SessionFiles") as self:
     with context("that writes into the session's record folder, kept outside the folder it works in"):
         # A ticket's session works in its worktree, while its record folder is in the main checkout's .sessions.
         with before.all:
-            self.main_checkout = tempfile.TemporaryDirectory()
+            self.main_checkout = SPEC_FOLDERS.temporary()
             self.session_folder = Path(self.main_checkout.name).resolve() / ".sessions" / "checkout-flow"
             session = _working_in(self.project, self.project / "board")
             session.record_folder = self.session_folder
@@ -140,7 +140,7 @@ with description("SessionFiles") as self:
         # Seen live 2026-11-17: the Files app opened a scenario whose example is declared in an examples module of the
         # worktree, outside the session's roots, and its range was refused.
         with before.all:
-            self.worktree_folder = tempfile.TemporaryDirectory()
+            self.worktree_folder = SPEC_FOLDERS.temporary()
             self.worktree = Path(self.worktree_folder.name).resolve()
             (self.worktree / "board").mkdir()
             (self.worktree / "space").mkdir()
@@ -291,7 +291,7 @@ class _KeptListing:
 
 with description("the files under a session's root, as the Files app lists them in a clone") as self:
     with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         self.project = Path(self.tmp.name).resolve()
         (self.project / "src").mkdir()
         (self.project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")
@@ -508,7 +508,7 @@ with description("session.delete_file") as self:
             self.of_record = self.deleting.attempt(".sessions/checkout-flow/session.json")
             self.of_record_folder = self.deleting.attempt(".sessions/checkout-flow")
             self.of_git = self.deleting.attempt(".git/config")
-            outside = tempfile.TemporaryDirectory()
+            outside = SPEC_FOLDERS.temporary()
             self.kept = Path(outside.name) / "kept.md"
             self.kept.write_text("kept", encoding="utf-8")
             self.outside = self.deleting.attempt(str(self.kept))
@@ -736,7 +736,7 @@ with description("session.all_files") as self:
 # shows each changed line against the branch's last commit; a commit clears the marks for the next pass's changes.
 with description("a file of the session's branch, as the viewer shows its changes") as self:
     with before.all:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = SPEC_FOLDERS.temporary()
         project = Path(self.tmp.name).resolve()
         (project / "src").mkdir()
         (project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")

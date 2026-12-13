@@ -22,7 +22,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -41,6 +40,7 @@ from harness.whiteboard import Whiteboard
 from space.session import Sessions
 from space.kanban.graph_view_rule_examples import VIOLATING_MAP_TEXT
 from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW, EXAMPLES_SCENARIOS, EXAMPLES_SCENARIOS_TEXT, SCENARIOS, SCENARIOS_TEXT, STEP_STORY, STEP_STORY_TEXT, STORY_MAP, STORY_MAP_WITH_REOPEN_TEXT, TICKET_EXAMPLES, TICKET_EXAMPLES_TEXT
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _APP = _REPO_ROOT / "harness" / "files_app" / "app"
 _NODE_TSX = _APP / "node_modules" / "tsx" / "dist" / "cli.mjs"
@@ -241,7 +241,7 @@ class FilesStack:
     def __init__(self, started_for: Path | None = None, seed=_seed_project) -> None:
         """started_for is the project the Files server is started for, the one a call naming no project is about; the
         seeded project when none is given. seed writes the project."""
-        self.top = Path(tempfile.mkdtemp(prefix="cdd-files-e2e-")).resolve()
+        self.top = Path(SPEC_FOLDERS.made(prefix="files-e2e-")).resolve()
         self.project = self.top / "project"
         self.project.mkdir()
         # The server's throwaway home first, so a whiteboard the seed publishes belongs to the home the server reads it under.

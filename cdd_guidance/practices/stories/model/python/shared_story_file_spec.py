@@ -11,6 +11,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.stories.model.python.python_story_map import PythonStoryMap
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _EXAMPLES = '''\
 from dataclasses import dataclass
@@ -83,7 +84,7 @@ _SHARED_FILE = "story_tests/move-work-forward/maintain-tickets/edit-ticket-text.
 def _project() -> tempfile.TemporaryDirectory:
     """A folder holding the shared story file, in the folder of its sub-epic under story_tests, which joins its story to
     the map's by path, its examples module, and its story map."""
-    folder = tempfile.TemporaryDirectory()
+    folder = SPEC_FOLDERS.temporary()
     root = Path(folder.name)
     (root / "shop").mkdir()
     (root / "shop" / "shop_examples.py").write_text(_EXAMPLES, encoding="utf-8")

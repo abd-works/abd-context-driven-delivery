@@ -1,7 +1,6 @@
 """Mamba spec for LERN canvas fixtures: the bundle entry imports every shared story and replays the named stories."""
 
 import json
-import tempfile
 from pathlib import Path
 
 from mamba import description, context, it, before, after
@@ -10,6 +9,7 @@ from expects import contain, equal, expect
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design import fixtures as fixtures_module
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.fixtures import LernCanvasFixtures
 from cdd_guidance.patterns.lern_domain_driven.practices.stories.model.claude_design.story_runtime import StoryRuntimeContract
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A shared story file under story_tests/select-plan, whose folder gives the epic of its stories, with an outline.
 _SHARED_FOLDER = ("tests", "story_tests", "select-plan")
@@ -42,7 +42,7 @@ shareStory('Create Customer', () => {
 
 with description("LERN canvas fixtures") as self:
     with before.each:
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = SPEC_FOLDERS.temporary()
         root = Path(self.folder.name)
         folder = root.joinpath(*_SHARED_FOLDER)
         folder.mkdir(parents=True)

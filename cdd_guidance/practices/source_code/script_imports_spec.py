@@ -3,7 +3,6 @@
 import json
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -14,6 +13,7 @@ from expects import contain, equal, expect
 from mamba import after, before, description, context, it
 
 from cdd_guidance.practices.source_code.script_imports import ClassReference, ScriptImports
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _ROOT = Path("/repo")
 
@@ -65,7 +65,7 @@ with description("script imports"):
 
     with context("with a TypeScript file under a tsconfig that names path aliases"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp())
+            self.root = Path(SPEC_FOLDERS.made())
             (self.root / "app").mkdir()
             paths = {"test-utils/*": ["./test-utils/*"], "@cdd/*": ["../.claude/adapters/*"], "react": ["./node_modules/@types/react"]}
             (self.root / "app" / "tsconfig.json").write_text(json.dumps({"compilerOptions": {"baseUrl": ".", "paths": paths}}), encoding="utf-8")

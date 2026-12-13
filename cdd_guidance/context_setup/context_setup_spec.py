@@ -6,7 +6,6 @@ a worker's order is carried out in this process. ``context_setup_heavy_spec.py``
 import contextlib
 import io
 import socket
-import tempfile
 from pathlib import Path
 from typing import IO
 from unittest.mock import patch
@@ -23,6 +22,7 @@ from cdd_guidance.context_setup import capture_worker
 from cdd_guidance.context_setup.context_index import ContextIndex
 from cdd_guidance.context_setup.context_setup import ContextSetup
 from cdd_guidance.context_setup.live_app_capture import CaptureFailed, LiveAppCapture
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The characters Windows refuses in a folder name, besides the control characters.
 _FORBIDDEN_IN_FOLDER_NAMES = '<>:"/\\|?*'
@@ -158,14 +158,14 @@ with description("a ContextSetup"):
 
     with context("that is made for no session and converts a folder"):
         with it("should refuse, naming the toolset that works in no session"):
-            expect(lambda: ContextSetup().convert(tempfile.mkdtemp())).to(raise_error(ActionWorksInNoSession))
+            expect(lambda: ContextSetup().convert(SPEC_FOLDERS.made())).to(raise_error(ActionWorksInNoSession))
 
     with context("whose smoke_test is given a capture repository and an unreachable app"):
         # Every example here only reads the one result, so the smoke test runs once for them all.
         with before.all:
             self.throwaway = ThrowawayProject()
-            self.app = Path(tempfile.mkdtemp())
-            self.capture = Path(tempfile.mkdtemp())
+            self.app = Path(SPEC_FOLDERS.made())
+            self.capture = Path(SPEC_FOLDERS.made())
             setup = ContextSetup().for_call(ToolCall(project=self.throwaway.root))
             self.result = setup.smoke_test(
                 repo_path=str(self.app),
@@ -264,13 +264,13 @@ with description("a ContextSetup"):
 with description("a LiveAppCapture"):
     with context("that is given no capture repository"):
         with it("should write under the app's own repository"):
-            app = Path(tempfile.mkdtemp())
+            app = Path(SPEC_FOLDERS.made())
             capture = LiveAppCapture(repo_path=str(app))
             expect(capture.stubs_root().resolve().as_posix()).to(contain(app.resolve().as_posix()))
 
     with context("that is given a capture repository"):
         with it("should write under the capture repository"):
-            app, other = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+            app, other = Path(SPEC_FOLDERS.made()), Path(SPEC_FOLDERS.made())
             capture = LiveAppCapture(repo_path=str(app), capture_repo=str(other))
             expect(capture.scout_root().resolve().as_posix()).to(contain(other.resolve().as_posix()))
 
@@ -278,7 +278,7 @@ with description("a LiveAppCapture"):
         # Each page is written to a folder named from its path, so a path's query string, fragment, and the characters
         # Windows refuses in a folder name must not reach that name: mkdir would refuse it and stop the capture there.
         with before.all:
-            self.app = Path(tempfile.mkdtemp())
+            self.app = Path(SPEC_FOLDERS.made())
             self.long_path = "/reports/" + "quarterly-sales-" * 20
             capture = LiveAppCapture(
                 repo_path=str(self.app),
@@ -312,7 +312,7 @@ with description("a LiveAppCapture"):
 
     with context("that smoke tests a desktop app on a computer whose process list cannot be read"):
         with it("should refuse, naming the command it listed processes with"):
-            app = Path(tempfile.mkdtemp())
+            app = Path(SPEC_FOLDERS.made())
             capture = LiveAppCapture(repo_path=str(app), surface="desktop")
             with patch("cdd_guidance.context_setup.live_app_capture.subprocess.check_output", side_effect=OSError("no process list here")):
                 expect(capture.smoke_test).to(raise_error(CaptureFailed, contain("Could not list running processes", "no process list here")))

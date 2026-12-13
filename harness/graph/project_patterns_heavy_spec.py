@@ -2,7 +2,6 @@
 in the process answering chats: the worker imports the project's pattern from that folder and checks the code with it."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import equal, expect
@@ -12,6 +11,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph import Graph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
@@ -37,7 +37,7 @@ def _violations(graph: Graph) -> list[tuple]:
 
 with description("a graph overlaying its project's own pattern"):
     with before.all:
-        self.folder = Path(tempfile.mkdtemp(prefix="cdd-worker-guidelines-"))
+        self.folder = Path(SPEC_FOLDERS.made(prefix="worker-guidelines-"))
         self.project = self.folder / "acme"
         shutil.copytree(_ACME, self.project)
         (self.project / "src").mkdir()

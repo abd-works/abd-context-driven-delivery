@@ -2,7 +2,6 @@
 candidate files whose content hashes it keeps, so a change to any file a full read of the graph reads is found."""
 
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -14,11 +13,12 @@ from harness.graph.saved_graph import SAVED_SHAPE_VERSION
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _folder() -> Path:
     """A working copy of one class, its spec, a model document, and a readme."""
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(SPEC_FOLDERS.made())
     (folder / "src").mkdir()
     (folder / "src" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
     (folder / "src" / "cart_spec.py").write_text("from src.cart import Cart\n", encoding="utf-8")

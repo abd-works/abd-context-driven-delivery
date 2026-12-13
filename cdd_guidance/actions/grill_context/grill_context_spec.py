@@ -2,7 +2,6 @@
 
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -23,6 +22,7 @@ from space.session import Session, Sessions
 from space.session.files.session_files import NamedPathNotFoundError
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 def _import_format_adapters() -> None:
@@ -67,7 +67,7 @@ with description("GrillContext toolset"):
     with context("explore_context_files tool"):
         with before.each:
             self.gc = GrillContext()
-            self.tmp = tempfile.TemporaryDirectory()
+            self.tmp = SPEC_FOLDERS.temporary()
             self.root = self.tmp.name
 
         with context("that names no folder"):
@@ -145,7 +145,7 @@ with description("GrillContext toolset"):
     # A served call always works in a session, which reads the path from its project and refuses one that is not there.
     with context("read_context_file tool"):
         with before.each:
-            self.tmp = tempfile.TemporaryDirectory()
+            self.tmp = SPEC_FOLDERS.temporary()
             self.gc = GrillContext(_session_at(Path(self.tmp.name)))
 
         with context("that reads a file that exists"):
@@ -177,7 +177,7 @@ with description("GrillContext toolset"):
             _import_format_adapters()
 
         with before.each:
-            self.tmp = tempfile.TemporaryDirectory()
+            self.tmp = SPEC_FOLDERS.temporary()
             self.root = self.tmp.name
             self.gc = GrillContext(_session_at(Path(self.root)))
 

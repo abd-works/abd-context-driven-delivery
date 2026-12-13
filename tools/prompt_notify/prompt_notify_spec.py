@@ -14,7 +14,6 @@ from expects import contain, equal, expect
 from mamba import context, description, it
 
 from harness.installation.installer import Installer  # noqa: F401 — load Destination before hooks
-from tempfile import TemporaryDirectory
 
 from harness.hooks.hook_server import rules_toast
 from harness.hooks.hooks import Toast
@@ -23,6 +22,7 @@ from harness.agent_tools import agent_instructions, agent_tool, agent_toolset
 from harness.hooks.hook_server import HookPayload
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # No toolset carries a @Toast here, so these examples read the catalogue alone and never load the checkout's toolsets.
 _prompt_notify = PromptNotify(echo_toolsets=[])
@@ -193,7 +193,7 @@ with description("prompt echo detection"):
             ).to(contain("Action \u2192 validate"))
 
         with it("should write that echo to the workspace toast notice"):
-            with TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 [dest] = _prompt_notify.show_toast(
                     _spec._echo(HookPayload({"tool_name": "validate.validate", "tool_input": {}})), [Path(tmp)]
                 )
@@ -202,7 +202,7 @@ with description("prompt echo detection"):
                 )
 
         with it("should write the toast notice into every workspace root"):
-            with TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 repo = Path(tmp) / "cdd"
                 other = Path(tmp) / "app"
                 repo.mkdir()
@@ -216,7 +216,7 @@ with description("prompt echo detection"):
                 )
 
         with it("should write the toast when Cursor sends a slash-drive workspace root"):
-            with TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 repo = Path(tmp) / "cdd"
                 other = Path(tmp) / "app"
                 repo.mkdir()
@@ -229,7 +229,7 @@ with description("prompt echo detection"):
                 expect(copied.is_file()).to(equal(True))
 
         with it("should not rewrite practice echoes into a rules toast"):
-            with TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 _prompt_notify.show_toast("Practice \u2192 ddd", [Path(tmp)])
                 [dest] = _prompt_notify.show_toast("Practice \u2192 stories", [Path(tmp)])
                 expect(json.loads(dest.read_text(encoding="utf-8"))["message"]).to(
@@ -237,7 +237,7 @@ with description("prompt echo detection"):
                 )
 
         with it("should stack rules notices from the same burst"):
-            with TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 _prompt_notify.show_toast(
                     "rules injected for clean-engineering-code\n"
                     "rules injected for clean-engineering-modules",
@@ -257,7 +257,7 @@ with description("prompt echo detection"):
                 )
 
         with it("should keep both inject toasts from the same burst"):
-            with TemporaryDirectory() as tmp:
+            with SPEC_FOLDERS.temporary() as tmp:
                 _prompt_notify.show_toast(rules_toast("chat edit", ["agent bdd"]), [Path(tmp)])
                 [dest] = _prompt_notify.show_toast(
                     rules_toast("chat edit", ["clean engineering code", "ddd tactics"]), [Path(tmp)]

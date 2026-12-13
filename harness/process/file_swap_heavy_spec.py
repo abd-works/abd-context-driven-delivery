@@ -5,7 +5,6 @@ and an edit's write of a story test file (card ff092ef022bc). Staged beside and 
 every write is made."""
 
 import subprocess
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -14,6 +13,7 @@ from expects import be_above, equal, expect
 from mamba import after, before, description, it
 
 from harness.process.file_swap import FileSwap
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # How long git diffs the file while it is written, and how large the file is: large enough that each diff maps it for
 # long enough to be met.
@@ -25,7 +25,7 @@ class _DiffedRepository:
     """A git repository holding one tracked file, which a thread diffs in a loop until it is stopped."""
 
     def __init__(self) -> None:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-diffed-"))
+        self.root = Path(SPEC_FOLDERS.made(prefix="diffed-"))
         self.file = self.root / "edited-graph.json"
         self._git("init", "-q")
         self.file.write_text("0" * _TEXT_SIZE, encoding="utf-8")

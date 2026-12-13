@@ -1,6 +1,5 @@
 """The graph's tools report the same practice counts as Graph, a node-type filter keeps that type, and a node opens on its source."""
 
-import tempfile
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -12,6 +11,7 @@ from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SAMPLE = _HERE / "_examples" / "input"
 _PRACTICES = ["clean_engineering", "stories", "ddd", "bdd", "ux"]
@@ -27,7 +27,7 @@ with description("an example graph"):
         with before.all:
             self.graph = Graph()
             roots = {name: str(_SAMPLE) for name in _PRACTICES}
-            data_of(self.graph.load_working_copy(str(_HERE), roots, database=tempfile.mkdtemp(prefix="cdd-graph-spec-")))
+            data_of(self.graph.load_working_copy(str(_HERE), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-")))
             self.inventory = data_of(self.graph.inventory())["practices"]
 
         with context("with clean engineering"):

@@ -2,7 +2,6 @@
 folder a checkout last installed into."""
 import json
 import shutil
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -12,6 +11,7 @@ from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_mark import EarlierCatalogues, InstallMark
 from harness.installation.install_record import InstallRecord, InstallRecordUnreadable, LastInstall
 from harness.installation.install_target import InstallTarget
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SKILL = "skills/generate/SKILL.md"
 
@@ -50,7 +50,7 @@ def _record_of(folder: Path, ide: str = "Cursor") -> InstallRecord:
 
 with description("an install record") as self:
     with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="install-record-"))
+        self.project = Path(SPEC_FOLDERS.made(prefix="install-record-"))
         self.folder = self.project / ".cursor"
         self.written = _written_skill(self.folder)
         self.record = _record_of(self.folder)
@@ -222,7 +222,7 @@ with description("an install record") as self:
 
 with description("the folder a checkout last installed into") as self:
     with before.each:
-        self.kept = Path(tempfile.mkdtemp(prefix="last-install-"))
+        self.kept = Path(SPEC_FOLDERS.made(prefix="last-install-"))
         self.last = LastInstall(self.kept / InstallRecord.NAME)
         # A project's own folder, outside the temporary folder; nothing is written into it.
         self.project_folder = Path.home() / ".claude-of-no-such-project"
@@ -274,7 +274,7 @@ with description("the folder a checkout last installed into") as self:
 
 with description("the folder a plain install goes to") as self:
     with before.each:
-        self.kept = Path(tempfile.mkdtemp(prefix="last-install-"))
+        self.kept = Path(SPEC_FOLDERS.made(prefix="last-install-"))
         self.last = LastInstall(self.kept / InstallRecord.NAME)
         # The checkout and another project, outside the temporary folder, as a person's are; created and removed here.
         self.sandbox = Path.home() / f".cdd-last-install-spec-{self.kept.name}"
