@@ -46,13 +46,11 @@ class ComparedFacts:
     operations'. After a refresh that read code files again, each part runs again only when what it reads changed
     (its *FactReads*), or a part run before it wrote a fact it reads; every other part gives the nodes read again the
     facts it wrote on the nodes of the same identities they replace, since it would find them again. A whole read, or
-    a refresh of anything but code files the graph held, runs every part. A refresh tells the facts it changed on the
-    nodes it held, but not on the practice's root, so the read tells the facts it changed there (changed_on_root), and
-    each part that reads one of them runs again, as for a fact a part run before it wrote."""
+    a refresh of anything but code files the graph held, runs every part. A fact set on the practice's root, such as
+    the imports of a script in no folder, counts among the facts the refresh changed, as on any node it held."""
 
-    def __init__(self, reading: "GraphReading", changed_on_root: frozenset[str]) -> None:
+    def __init__(self, reading: "GraphReading") -> None:
         self._reading = reading
-        self._changed_on_root = changed_on_root
         self._classes: ProductionClasses | None = None
         self._operations: list[Node] | None = None
 
@@ -80,7 +78,7 @@ class ComparedFacts:
             (CardDrift.reads, lambda: CardDrift(in_graph)),
         ]
         change = self._change({fact for reads, _made in parts for fact in reads.writes})
-        written: set[str] = set(self._changed_on_root)
+        written: set[str] = set()
         for reads, made in parts:
             if change is not None and reads.reached_by_own_alone(change, written, self._set_in_place):
                 reads.carry(change.pairs)

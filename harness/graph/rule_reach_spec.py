@@ -341,6 +341,20 @@ with description("what a refresh changed so far in a practice (ChangeSoFar)") as
         with it("should count the fact as changed"):
             expect(self.change.facts).to(equal({"weights"}))
 
+    # Card 81a03d844366: a root script's imports are kept on the practice's root (imported_classes_outside), which no
+    # list of nodes holds, and the code-use checks over the whole practice read them there.
+    with context("with a fact set to another value on the practice's root"):
+        with before.all:
+            held = practice_from_files(_SHOP)
+            root = held.practice.reading.in_graph.root
+            root.set_fact("imported_classes_outside", {"run.py": {"module": "", "classes": ["Cart"]}})
+            reach = _reach_kept_by_build(held)
+            root.set_fact("imported_classes_outside", {"run.py": {"module": "", "classes": ["Ledger"]}})
+            self.change = reach.so_far(held.practice)
+
+        with it("should count the fact as changed"):
+            expect(self.change.facts).to(equal({"imported_classes_outside"}))
+
 
 def _read_again(held: RuleFixture, node):
     """A node of node's identity and place, as a refresh reads a node again from its file, held in node's place."""
@@ -462,6 +476,24 @@ with description("a graph refreshed with a decorator written above a class nothi
         self.fresh = practice_from_files({**_SHOP, _LEDGER: _LEDGER_DECORATED})
 
     with it("should run the checks of how code is used again, since a way the project reaches code may read the decorator"):
+        expect(_checks_run(self.progress)).to(contain(_UNUSED_CLASS_CHECK))
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+# Card 81a03d844366: a script in no folder imports the classes it runs, and its imports are kept on the practice's root
+# (imported_classes_outside), which the checks of how code is used read.
+_RUN_SCRIPT = "run.py"
+_RUN_WITH_LEDGER = "from shop.ledger import Ledger\n\nLedger().record(1, 2, 3, 4, 5)\n"
+
+with description("a graph refreshed with a script in no folder that now imports a class nothing used"):
+    with before.all:
+        files = {**_SHOP, _RUN_SCRIPT: "from shop.cart import Cart\n\nprint(Cart)\n"}
+        self.held, self.progress = _refreshed(files, _RUN_WITH_LEDGER, _RUN_SCRIPT)
+        self.fresh = practice_from_files({**files, _RUN_SCRIPT: _RUN_WITH_LEDGER})
+
+    with it("should run the checks of how code is used again"):
         expect(_checks_run(self.progress)).to(contain(_UNUSED_CLASS_CHECK))
 
     with it("should hold the violations a fresh build of the changed files finds"):

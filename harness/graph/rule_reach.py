@@ -50,6 +50,10 @@ class RuleReach:
         # refresh took most of half a second on a graph of 100,000 nodes (card 2f5349326f11).
         # Kept by each practice from one refresh to the next (*PlacesHeld*).
         self._places_before = ChainMap(*(practice.reading.in_graph.places.before() for practice in opened))
+        # Each open practice's root, by its id: no list of nodes holds it, so it has no place kept, but a reading keeps
+        # facts about the practice as a whole there, such as the imports of a script in no folder, which a check over the
+        # whole practice reads (card 81a03d844366).
+        self._roots = {id(practice.reading.in_graph.root): practice for practice in opened if practice.reading.in_graph.is_open}
         # The record of each node held before whose facts a reading set, taken before the first of them, with the node.
         self._records_before: dict[int, str] = {}
         self._recorded: dict[PracticeGuidance, list[Node]] = {}
@@ -154,8 +158,15 @@ class RuleReach:
 
     def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
         """Note that node is about to hold fact under key in place of held: a fact set to another value on a node the
-        graph held before the refresh, as a folder's imports are set again when one of its files is read again."""
+        graph held before the refresh, as a folder's imports are set again when one of its files is read again. A fact set
+        on a practice's root is counted among the facts set in that practice (``facts_set_of``), so a check over the whole
+        practice that reads it runs again; the root is no node a node rule checks, so it is not recorded for the reach."""
         self._facts_noted += 1
+        root_of = self._roots.get(id(node))
+        if root_of is not None:
+            if held != fact and self._means_another(held, fact):
+                self._facts_set.setdefault(root_of, set()).add(key)
+            return
         if id(node) not in self._places_before:
             return
         changes = held != fact and self._means_another(held, fact)

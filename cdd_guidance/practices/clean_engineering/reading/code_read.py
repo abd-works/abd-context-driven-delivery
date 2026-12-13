@@ -5,7 +5,6 @@ read (``GraphReading.read_working_copy``), so nothing one read finds stays on th
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from functools import lru_cache
@@ -106,18 +105,9 @@ class CodeRead:
         # The digest of the text each file this read parsed was parsed from, by its resolved path (*KeptDocumentation*).
         self._parsed_texts: dict[Path, bytes] = {}
 
-    def read(self) -> frozenset[str]:
+    def read(self) -> None:
         """Parse the files, add the folders, classes, and members they hold, join or add each class a model document
-        describes, then link the types and the folders. The facts of the practice's root the read changed: a refresh
-        tells the facts it changed on the nodes it held from those it did not, but the root is no node it reads again,
-        so the parts that read the root's facts are told here (*ComparedFacts*)."""
-        root = self._reading.in_graph.root
-        outside_before = _as_saved(root.get_fact(OUTSIDE_FACT) if root.has_fact(OUTSIDE_FACT) else {})
-        self._read()
-        outside_now = _as_saved(root.get_fact(OUTSIDE_FACT) if root.has_fact(OUTSIDE_FACT) else {})
-        return frozenset({OUTSIDE_FACT} if outside_now != outside_before else ())
-
-    def _read(self) -> None:
+        describes, then link the types and the folders."""
         self._parse()
         self._record_public_sources()
         OutsideScope(self._reading, self._files).keep_imports()
@@ -264,12 +254,6 @@ class KeptDocumentation:
         """Drop what is kept for each file of directory but files, the ones still in it."""
         for gone in [file for file in self._kept if file.parent == directory and file not in files]:
             del self._kept[gone]
-
-
-def _as_saved(fact: object) -> str:
-    """The fact as the graph saves it, so a class reference read as a tuple and one read back from the saved graph as a
-    list compare as the same."""
-    return json.dumps(fact, sort_keys=True)
 
 
 def _digest_of(file: Path) -> bytes | None:
