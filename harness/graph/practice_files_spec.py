@@ -108,6 +108,24 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should answer no fidelity for it"):
             expect(self.files.fidelity_of("notes/readme.txt")).to(equal(""))
 
+    # Card 2036afa12ec7: an edit asks the fidelity of the file it writes, and working out every file's took 1.4 s of a
+    # class added to this repository's 60,500 Clean Engineering nodes, since each edit made the files worked out stale.
+    with context("asked the fidelity of the one file an edit writes"):
+        with before.all:
+            reading = self.fixture.practice.reading
+            asked: list[str] = []
+            shown = reading.fidelities_shown
+            reading.fidelities_shown = lambda node: (asked.append(node.source.file if node.source is not None else ""), shown(node))[1]
+            self.fidelity = reading.fidelity_written_at("src/shelf.py")
+            del reading.fidelities_shown
+            self.asked = sorted(set(asked))
+
+        with it("should answer the fidelity the file is written at"):
+            expect(self.fidelity).to(equal("code"))
+
+        with it("should read only the nodes that name the file's lines"):
+            expect(self.asked).to(equal(["src/shelf.py"]))
+
     # A story's recorded fidelity is how far its work has come in other files, so it never moves the story map's own file.
     with context("with a story map whose story has scenarios in a markdown file and a story test with bodies"):
         with before.all:

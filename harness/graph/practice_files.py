@@ -61,8 +61,14 @@ class PracticeFiles:
 
     def _raise_to(self, file: Path, fidelity: str) -> None:
         """Hold file at fidelity when that is higher, in the practice's order, than the fidelity it holds it at."""
-        if fidelity not in self._order:
-            return
-        held = self._fidelity_by_file.get(file, "")
-        if not held or self._order.index(fidelity) > self._order.index(held):
-            self._fidelity_by_file[file] = fidelity
+        higher = higher_fidelity(self._order, self._fidelity_by_file.get(file, ""), fidelity)
+        if higher:
+            self._fidelity_by_file[file] = higher
+
+
+def higher_fidelity(order: list[str], held: str, fidelity: str) -> str:
+    """The higher of held and fidelity in order, a practice's fidelities first to last: held when fidelity is none of
+    them, and empty when neither is."""
+    if fidelity not in order:
+        return held
+    return fidelity if not held or order.index(fidelity) > order.index(held) else held

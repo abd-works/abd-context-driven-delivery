@@ -291,7 +291,7 @@ class PersistentNode(ModelNode):
         place = node.places.get(format)
         if place is None:
             return self.fidelities_writing
-        at = node.practice.files.fidelity_of(Path(node.practice.reading.in_graph.source_root) / place.file)
+        at = node.practice.reading.fidelity_written_at(place.file)
         return [fidelity for fidelity in self.fidelities_writing if fidelity.name == at] or self.fidelities_writing
 
     @property

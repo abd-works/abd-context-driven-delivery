@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING, Callable
 
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under
-from harness.graph.practice_files import PracticeFiles
+from harness.graph.file_node import FILE_NODE_TYPE
+from harness.graph.practice_files import PracticeFiles, higher_fidelity
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT
 from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files
@@ -164,6 +165,21 @@ class PracticeReading:
         files = PracticeFiles(self)
         self._files = (revision, files)
         return files
+
+    def fidelity_written_at(self, file: str) -> str:
+        """The fidelity file, a path from the practice's source root, is written at, as ``files`` answers it, worked out
+        from the nodes that name its lines alone (*PracticeNodes* ``naming_lines_of``): an edit asks it of the one file
+        it writes, and working out every file's took 1.4 s of a class added to 60,500 Clean Engineering nodes, since each
+        edit leaves the files worked out before behind the graph (card 2036afa12ec7). Empty when the practice read no
+        node from it."""
+        if self.in_graph is None:
+            return ""
+        order = [fidelity.name for fidelity in self.practice.fidelities]
+        written_at = ""
+        for node in self.in_graph.naming_lines_of(file):
+            if node.type != FILE_NODE_TYPE:
+                written_at = higher_fidelity(order, written_at, self.fidelities_shown(node).get(file, ""))
+        return written_at
 
     def holds_none_of_its_model(self, file: Path) -> bool:
         """Whether file, one a format of this practice could be written in, holds none of the practice's model, so it is

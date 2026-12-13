@@ -1,7 +1,6 @@
 """A persistent node's edit drawn in the drawing beside its file, the node's place in a format besides the file its
 tools named it by (card b3e79d76700a), and the fidelities that write it in a format (card aac13bd4087f)."""
 
-import tempfile
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -25,16 +24,14 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 class _GraphNode:
     """The node of the knowledge graph a persistent node stands on: its path, where it is written by format, and its
-    practice, which places each of its files at a fidelity."""
+    practice, whose reading places each of its files, by its path from the practice's root, at a fidelity."""
 
     def __init__(self, path: str, places: dict[str, Location], fidelity_of: dict[str, str] | None = None) -> None:
         self.path = path
         self.places = places
-        root = Path(tempfile.gettempdir())
-        at = {root / file: fidelity for file, fidelity in (fidelity_of or {}).items()}
+        at = dict(fidelity_of or {})
         self.practice = type("Practice", (), {
-            "files": type("Files", (), {"fidelity_of": lambda files, file: at.get(file, "")})(),
-            "reading": type("Reading", (), {"in_graph": type("InGraph", (), {"source_root": str(root)})()})(),
+            "reading": type("Reading", (), {"fidelity_written_at": lambda reading, file: at.get(file, "")})(),
         })()
 
 
