@@ -1,6 +1,14 @@
-"""The check after an edit of one file, on a real-size project: this repository's own working copy, held from a copy
-of the main session's saved graph (about 94,000 nodes over five practices) and refreshed in a real kept worker, as
+"""The check after an edit of one file, on a real-size project: this repository's own working copy, its graph read
+whole for the spec in a worker with every rule run (about 94,000 nodes over five practices), saved in a folder of the
+spec's own and opened from there as a start opens a session's saved graph, then refreshed in a real kept worker, as
 ``session.check_changed_artifact`` refreshes it (GitHub #187 and #192, card e0f2a0c3ad2f).
+
+The graph is read for the spec, never taken from the main session's saved graph: that one can lag the working copy by
+hundreds of files a running server has not caught up yet, and owe the rules of thousands of nodes its refreshes with no
+rules reached (*RulesOwed*), which the first check then paid, so its budget measured whatever the live server last left:
+on 2026-12-13 the main session's graph owed Clean Engineering's 18 checks over the whole practice and the rules of 14,572
+nodes, and lagged 206 files, and the first check took 5.5 to 6 s on it against 2.7 to 2.9 s on a clean copy (card
+d1f1c8813eb8).
 
 A check refreshes the edited file's nodes and runs the rules the change reaches. On 2026-12-11 one such check of a
 Python file took about 75 s in the worker: the TDD overlay walked every test file's calls (about 22 s), Stories linked
@@ -18,27 +26,27 @@ import tempfile
 import time
 from pathlib import Path
 
-from expects import be_above, be_below, be_true, expect
+from expects import be_above, be_below, be_true, equal, expect
 from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
+from harness.graph.rules_owed import RulesOwed
 from harness.process.process import RunningProcess
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-_SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 # The first check after the worker starts sends it the graph's saved file; the edit checked after it is the one timed. The
-# first check also reads the checked file, so the timed check reads it as it stands in the saved graph: the main
-# session's saved graph can predate a change to it, and a check that catches up a class added since, with an
-# ``__init__`` and a ``document`` as json_parts.py's JsonPartsRead has, relinks every file naming either, 905 files and
-# 80 s, which times how stale the saved graph is rather than a check of one file (card 0691998bc64e).
+# first check also reads the checked file, so the timed check reads it as the graph then holds it: a file another chat
+# changes while the spec reads the graph is caught up before the check that is timed, and a check that catches up a class
+# added since, with an ``__init__`` and a ``document`` as json_parts.py's JsonPartsRead has, relinks every file naming
+# either, 905 files and 80 s, which times how stale the saved graph is rather than a check of one file (card 0691998bc64e).
 _CHECKED = "harness/graph/json_parts.py"
 # The first check after a start reads two of the graph's code files, these first: those the saved graph holds as they
-# are on disk (``_held_as_saved``), so it times a check with the worker's caches warm. A file changed since the main
-# session's graph was saved is caught up as it is checked, and the catch-up costs what the change reaches, not what a
-# warm check costs: on 2026-12-12, with saved_graph.py and json_parts.py both changed since, the first check took 12.4 s
-# where two files held as saved took 3.8 s (card 2f5349326f11).
+# are on disk (``_held_as_saved``), so it times a check with the worker's caches warm. A file changed since the graph was
+# saved, as another chat may change one while the spec reads it, is caught up as it is checked, and the catch-up costs
+# what the change reaches, not what a warm check costs: on 2026-12-12, with saved_graph.py and json_parts.py both changed
+# since, the first check took 12.4 s where two files held as saved took 3.8 s (card 2f5349326f11).
 _FIRST_CHECKED_FIRST = ["harness/graph/saved_graph.py", _CHECKED]
 _GRAPH_CODE = "harness/graph"
 _CHECK_BUDGET_SECONDS = 1.2
@@ -60,13 +68,11 @@ _STORY_TEST_BUDGET_SECONDS = 3.0
 # The warm itself runs in the background as a start restores the session's graph; on a copy of this repository it took
 # 24 s in the worker. A warm that reads far more than one file for each practice fails here.
 _WARM_BUDGET_SECONDS = 60.0
-# What Clean Engineering's root keeps of each test file's calls, in a graph saved by this code (*TestFileCalls*).
-_TEST_FILE_CALLS = "test_file_calls"
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 
 
-# Each run keeps a copy of the saved graph, about 200 MB, in a folder named by its process: a run that was stopped before
+# Each run keeps the graph it saves, about 200 MB, in a folder named by its process: a run that was stopped before
 # it removed its folder, by a timeout or a closed terminal, leaves it behind, and the next run removes it once that
 # process has ended, so the disk never fills with them (card ca56845f5b59).
 _PREFIX = "cdd-check-one-file-"
@@ -93,8 +99,8 @@ def _folders_of_ended_runs() -> list[Path]:
 
 
 class _CheckOfOneFile:
-    """The repository's graph held from a copy of its saved graph, with one file checked after the worker has the graph,
-    and how long that check took."""
+    """The repository's graph read whole and saved for the spec, then opened from that saved file as a start opens it,
+    with one file checked after the worker has the graph, and how long that check took."""
 
     def __init__(self) -> None:
         for folder in _folders_of_ended_runs():
@@ -109,17 +115,9 @@ class _CheckOfOneFile:
             raise
 
     def _timed(self) -> None:
-        if _SAVED.is_file():
-            shutil.copyfile(_SAVED, self.kept / "graph.json")
-        self.graph.kept_in = self.kept
-        self.graph.reads.open_saved(_REPOSITORY)
-        if self.held_nodes < _NODES_OF_THE_REPOSITORY:
-            # No saved graph, or one of an older shape, which is read as none: build the working copy, so the check is
-            # timed on the repository's whole graph, never on an empty one.
-            self.graph.reads.current(True)
-        if not self._keeps_test_file_calls():
-            self._saved_with_test_file_calls()
+        self._saved_for_the_spec()
         self.held = self.held_nodes
+        self.owed_at_start = self._owed()
         self.first_checked = self._held_as_saved()
         started = time.monotonic()
         self.graph.reads.warm_worker()
@@ -147,20 +145,21 @@ class _CheckOfOneFile:
         named = [*_FIRST_CHECKED_FIRST, *(path for path in others if path not in _FIRST_CHECKED_FIRST)]
         return [path for path in named if key.keeps_as_is(_REPOSITORY / path)][:2]
 
-    def _keeps_test_file_calls(self) -> bool:
-        """Whether the graph held keeps what each test file's code calls, as a graph this code saved keeps it."""
-        clean = self.graph.practices.opened.get("clean_engineering")
-        return clean is not None and bool(clean.reading.in_graph.root.facts.get(_TEST_FILE_CALLS))
-
-    def _saved_with_test_file_calls(self) -> None:
-        """Save the graph again once a refresh here has worked out what each test file calls, then open it as a start
-        opens it: the main session's saved graph can be one a server saved before it kept them, and a first check
-        timed on it would time the walk this code no longer makes after a start."""
-        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in _FIRST_CHECKED_FIRST], self.kept / "prepared.json", apart=False)
+    def _saved_for_the_spec(self) -> None:
+        """Read the working copy whole in a worker, every rule run on it, so it owes the rules nothing, save it in the
+        spec's own folder, then open it from there in a new graph, as a start opens the session's saved graph."""
+        self.graph.kept_in = self.kept
+        self.graph.reads.open_saved(_REPOSITORY)
+        self.graph.reads.current(True)
         self.graph.save_json()
+        self.graph.build.stop_worker()
         self.graph = Graph()
         self.graph.kept_in = self.kept
         self.graph.reads.open_saved(_REPOSITORY)
+
+    def _owed(self) -> list[str]:
+        """The practices whose rules owe anything."""
+        return sorted(key for key, practice in self.graph.practices.opened.items() if RulesOwed(practice.reading.in_graph.root).is_owed)
 
     @property
     def held_nodes(self) -> int:
@@ -193,6 +192,9 @@ with description("the check after an edit of one file, on this repository's grap
 
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
+
+    with it("should owe the rules nothing as the check starts"):
+        expect(self.run.owed_at_start).to(equal([]))
 
     with it("should find two code files the saved graph holds as they are, for the first check"):
         expect(len(self.run.first_checked)).to(be_above(1))
