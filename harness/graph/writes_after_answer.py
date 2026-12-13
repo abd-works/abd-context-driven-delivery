@@ -48,7 +48,12 @@ class WritesAfterAnswer:
     the edits were, and lets go of the graph while it renders a model drawn apart from it (``graph_let_go``), so the next
     edit is made meanwhile. No edit writes a drawing in its answer, so each drawing is still written in the order the
     edits were. A class diagram 44 arrows behind its model routed every one of them, 65 s, and the next edit waited for it
-    (card 31d9b81ec20e)."""
+    (card 31d9b81ec20e).
+
+    A drawing's write that fails is logged and the drawings after it are still drawn (``_drawn``), so ``write_waiting``
+    does not raise it: the chat hears of it through the graph's *WriteFailuresTold*, which the node's write after the
+    answer tells before the failure reaches this log (``PersistentNode._written_unchanging``), its change waiting in the
+    change log for ``graph.synch`` (card 875265a2c6b8)."""
 
     def __init__(self, log: ChangeLog) -> None:
         self._log = log
@@ -75,7 +80,8 @@ class WritesAfterAnswer:
     def write_waiting(self) -> None:
         """Make every write still waiting, the drawings' too, in the order they were added; a drawing another thread is
         drawing is waited for. Refused for a thread that holds the change log's turn (*DrawingsAwaitedInsideATurn*), since
-        the thread drawing takes the turn and the graph's reads back to write."""
+        the thread drawing takes the turn and the graph's reads back to write. A drawing that fails is not raised here: it
+        is told to the chat and logged (``_drawn``)."""
         if self._log.holds_turn:
             raise DrawingsAwaitedInsideATurn(self._log.file)
         self.write_waiting_before_an_edit()
@@ -120,7 +126,8 @@ class WritesAfterAnswer:
     def _drawn(self, drawing: Callable[[], None]) -> None:
         """Make drawing's write, logging a write that fails, with its error, so the drawings after it are still drawn:
         this thread is the last that could catch it, and one failure ended it with every later drawing left waiting
-        (card 5503fe95fede). A format's write that fails as a write tells it itself (*WriteFailuresTold*)."""
+        (card 5503fe95fede). The node's write has told the chat of it already (*WriteFailuresTold*,
+        ``PersistentNode._written_unchanging``)."""
         try:
             drawing()
         except Exception:  # noqa: BLE001 - the thread drawing after edits' answers logs what no caller is left to catch.

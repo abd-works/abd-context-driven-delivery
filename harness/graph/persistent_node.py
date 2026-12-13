@@ -1094,9 +1094,25 @@ class PersistentNode(ModelNode):
 
     def _written_unchanging(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
         """Write change after its answer (``_written_after_answer``) in its drawings' formats, with drawings, else in
-        every other, found and drawn while no read of files changes the graph."""
-        with self.persisted_on.reads.unchanging():
-            self._written_after_answer(change, call, drawings)
+        every other, found and drawn while no read of files changes the graph. A write that raises an error no write
+        names, such as a drawing's render failing, is told as a failed write in each of those formats still behind the
+        change, its change waiting in the log for ``graph.synch``, then raised again for the thread to log
+        (*WritesAfterAnswer*): no caller is left to hear it, so the chat hears it through *WriteFailuresTold* (card
+        875265a2c6b8)."""
+        try:
+            with self.persisted_on.reads.unchanging():
+                self._written_after_answer(change, call, drawings)
+        except Exception as error:
+            self._told_unwritten_after_answer(change, drawings, error)
+            raise
+
+    def _told_unwritten_after_answer(self, change: NodeChange, drawings: bool, error: Exception) -> None:
+        """Tell error as a failed write of change in each format of the pass after its answer (drawings or not) that a
+        fidelity switched on for it has not yet written."""
+        log = self.persisted_on.changes
+        for format in self._other_formats(drawings):
+            if any(log.position_of(written) < change.position for written in self.fidelity_formats_on(format)):
+                self._told_failed(FailedWrite(change, format, self.file_in(format), f"{type(error).__name__}: {error}"), log)
 
     def _written_after_answer(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
         """Write change in each active format but the node's own, after the edit was answered, on the node the graph

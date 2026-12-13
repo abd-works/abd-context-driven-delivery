@@ -185,6 +185,8 @@ def _edited_node(base: type, made) -> object:
         outcome.setdefault("drawn_by", []).append(id(self))
         if outcome.get("draws") is OSError:
             raise OSError("the drawing is open in another program")
+        if outcome.get("draws") is KeyError:
+            raise KeyError("cell cart-1 is drawn twice")
         return outcome.get("draws", False)
 
     kind = type(f"Edited{base.__name__}", (base,), {
@@ -390,6 +392,21 @@ with shared_context("a persistent node of a practice"):
 
         with it("should tell the chat the format failed once it is written after the answer"):
             expect([each.format for each in self.graph.failures_told.told]).to(equal(["drawio"]))
+
+    # Card 875265a2c6b8: a drawing's write after the answer that raised an error no write names was logged by the
+    # thread drawing it and dropped, so no chat heard of it, though no caller was left to catch it.
+    with context("that is renamed from a view, into a drawing whose write raises an error no write names"):
+        with before.each:
+            self.outcome["draws"] = KeyError
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should tell the chat the drawing failed, naming its error"):
+            expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "KeyError: 'cell cart-1 is drawn twice'")]))
+
+        with it("should keep the change waiting for the drawing"):
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
 
     with context("that is renamed in a file changed by hand"):
         with before.each:
