@@ -1,20 +1,25 @@
 """A graph's kept worker stopped once it has had no order for a while, freeing the whole graph it holds, and started
 again by the next order (card c890c6a84557)."""
 
+import logging
 import shutil
 import threading
+import time
 from pathlib import Path
 
-from expects import equal, expect
+from expects import be, be_true, contain, contain_exactly, equal, expect
 from mamba import after, before, context, describe, it
 
 from harness.graph.graph_build import HeldAnswer
-from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkerStop
+from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkers, IdleWorkerStop
 from harness.graph.saved_graph import file_stamp
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The moment, on the fake clock, the worker's last order ended.
 _ENDED_AT = 1000.0
+# How often the process's own thread looks for idle workers in these examples, and how long an example waits for a look.
+_SECONDS_BETWEEN_LOOKS = 0.002
+_SECONDS_A_LOOK_TAKES_AT_MOST = 0.05
 
 
 class _Worker:
@@ -26,6 +31,41 @@ class _Worker:
 
     def stop(self) -> None:
         self.is_alive = False
+
+
+class _WorkerFailingOnce(_Worker):
+    """A kept worker whose first stop fails, as a process that cannot be ended for a moment does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stops_tried = 0
+
+    def stop(self) -> None:
+        self.stops_tried += 1
+        if self.stops_tried == 1:
+            raise OSError("the worker's process could not be ended")
+        super().stop()
+
+
+class _LogsKept(logging.Handler):
+    """The messages logged while it is attached, each with its error."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(f"{record.getMessage()} {record.exc_info[1] if record.exc_info else ''}")
+
+
+def _until(done) -> bool:
+    """Whether done holds within the time a look takes at most, asked again until then."""
+    deadline = time.monotonic() + _SECONDS_A_LOOK_TAKES_AT_MOST
+    while not done():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(_SECONDS_BETWEEN_LOOKS)
+    return True
 
 
 class _Builds:
@@ -78,11 +118,101 @@ with describe("a graph's kept worker watched for having no order") as self:
                 self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
             expect(self.worker.is_alive).to(equal(True))
 
+    with context("stopped by the graph's holder before the idle time passed"):
+        with it("is not stopped again once the idle time has passed"):
+            self.idle.worker_stopped()
+            self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(self.stopped).to(equal([]))
+
     with context("given an order after the one the idle time counted from"):
         with it("keeps running until the idle time has passed since that order"):
             self.idle.order_ended(_ENDED_AT + IDLE_WORKER_SECONDS - 1)
             self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
             expect(self.worker.is_alive).to(equal(True))
+
+
+with describe("the kept workers of a process, looked at for having no order") as self:
+    with before.each:
+        # A clock that always reads long past every worker's last order.
+        self.workers = IdleWorkers(IDLE_WORKER_SECONDS, _SECONDS_BETWEEN_LOOKS, lambda: _ENDED_AT + IDLE_WORKER_SECONDS)
+        self.stopped = []
+
+    with after.each:
+        self.workers.close()
+
+    def watched(self, worker: _Worker) -> IdleWorkerStop:
+        idle = IdleWorkerStop(worker, threading.Lock(), lambda: False, lambda: self.stopped.append(worker), self.workers)
+        idle.order_ended(_ENDED_AT)
+        return idle
+
+    with context("with a worker idle past the idle time"):
+        with it("stops it at a look"):
+            self.worker = _Worker()
+            self.idle = self.watched(self.worker)
+            self.workers.stop_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(self.worker.is_alive).to(equal(False))
+
+    with context("with a worker whose stop fails"):
+        with before.each:
+            self.logs = _LogsKept()
+            logging.getLogger("harness.graph.idle_worker").addHandler(self.logs)
+            self.failing = _WorkerFailingOnce()
+            self.idle_failing = self.watched(self.failing)
+
+        with after.each:
+            logging.getLogger("harness.graph.idle_worker").removeHandler(self.logs)
+
+        with it("goes on to the next look"):
+            self.workers.stop_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(self.failing.stops_tried).to(equal(1))
+
+        with it("logs the failure with its error"):
+            self.workers.stop_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(self.logs.messages).to(contain_exactly(contain("the worker's process could not be ended")))
+
+        with it("tries the worker again at the next look, and stops it"):
+            self.workers.stop_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            self.workers.stop_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(self.failing.is_alive).to(equal(False))
+
+        with it("goes on looking on its own thread, and stops the worker at a later look"):
+            self.workers.close()
+            self.workers.open_again()
+            expect(_until(lambda: not self.failing.is_alive)).to(be_true)
+
+    with context("looking on its own thread"):
+        with it("starts its thread with the first worker watched"):
+            self.watched(_Worker())
+            expect(self.workers.looking.is_alive()).to(be_true)
+
+        with it("starts one thread however many workers it watches"):
+            self.watched(_Worker())
+            first = self.workers.looking
+            self.watched(_Worker())
+            expect(self.workers.looking).to(be(first))
+
+        with it("stops each worker idle past the idle time"):
+            self.worker = _Worker()
+            self.idle = self.watched(self.worker)
+            expect(_until(lambda: not self.worker.is_alive)).to(be_true)
+
+        with context("that is closed, as the server ends"):
+            with before.each:
+                self.idle = self.watched(_Worker())
+                self.thread = self.workers.looking
+                self.workers.close()
+
+            with it("ends its thread"):
+                expect(self.thread.is_alive()).to(equal(False))
+
+            with it("starts no thread for a worker watched after"):
+                self.watched(_Worker())
+                expect(self.workers.looking).to(equal(None))
+
+            with context("then opened again, as a stop that never came is called off"):
+                with it("looks again on a thread of its own"):
+                    self.workers.open_again()
+                    expect(self.workers.looking.is_alive()).to(be_true)
 
 
 with describe("the answer a graph stands on once its kept worker is stopped") as self:
