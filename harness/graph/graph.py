@@ -25,7 +25,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.drawn_file import DrawnFile
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
-from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
+from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
@@ -1309,7 +1309,8 @@ class GraphExplorer:
         opened = self.practices.opened
         shown = self.practices.shown
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
-        return [tree.opened() for practice in named if (tree := practice.reading.in_graph.root.tree.serialize().kept_by(wanted)) is not None]
+        level = ExplorerLevel(wanted)
+        return [tree for practice in named if (tree := level.opened(practice.reading.in_graph.root)) is not None]
 
     @mcp
     @agent_tool
@@ -1318,9 +1319,9 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        entry = node.tree.serialize(via=node.parent)
-        kept = entry.kept_by(Filter(self, filter))
-        return kept.opened() if kept is not None else ExplorerEntry(node, label=entry.label)
+        level = ExplorerLevel(Filter(self, filter))
+        kept = level.opened(node, node.parent)
+        return kept if kept is not None else ExplorerEntry(node, label=level.label_at(node, node.parent))
 
 
 class PracticeNodes:

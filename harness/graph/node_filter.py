@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import os
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Iterable, Iterator, TypedDict
+from typing import TYPE_CHECKING, Callable, Iterable, Iterator, TypedDict
 
-from harness.graph.explorer import FilteredNode
+from harness.graph.explorer import FilteredNode, answered_rules
 from harness.graph.node_metric import METRICS_GROUP
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.installation.data_class import data_field
 from harness.markdown.format import Format
 
@@ -149,6 +150,14 @@ class Filter:
         # Whether each node is listed or sits below a listed one, worked out once for this request by node id, since
         # every node below a node asks it again on its way up.
         self._listed_below: dict[str, bool] = {}
+        # Whether each file a node is read from is listed, by its source root and its file, worked out once for this
+        # request: naming each of about 190,000 nodes' file from the folder took most of a 16.5-19.5 s view of one file.
+        self._sources_listed: dict[tuple[str, str], bool] = {}
+        # The format group of each file suffix, worked out once for this request.
+        self._suffix_groups: dict[str, str] = {}
+        # The id of each node an edge of each kind starts or ends at, by the edge index and the kind, gathered once for
+        # this request rather than walking every edge of the kind for each node asked.
+        self._on_kind: dict[tuple[int, str], set[int]] = {}
         self.violations = bool(request.get("violations"))
         self.rules = list(request.get("rules") or [])
         self.relationships = list(request.get("relationships") or [])
@@ -219,15 +228,37 @@ class Filter:
         return listed
 
     def _own_file_listed(self, node: Node) -> bool:
-        return self._source_listed(node.source) or any(self._under_paths(place.file) for place in node.other_places)
+        return self._source_listed(node.source) or self._other_place_passes(node, self._under_paths)
 
     def _in_chosen_format(self, node: Node) -> bool:
         """Whether a file node was read from or is written in is of a format group the request chose."""
-        files = [node.source.file, *(place.file for place in node.other_places)]
-        return any(Format.from_extension(PurePosixPath(file).suffix).group in self.formats for file in files if file)
+        return self._of_chosen_format(node.source.file) or self._other_place_passes(node, self._of_chosen_format)
+
+    def _of_chosen_format(self, file: str) -> bool:
+        return bool(file) and self._group_of(PurePosixPath(file).suffix) in self.formats
+
+    def _other_place_passes(self, node: Node, passes: Callable[[str], bool]) -> bool:
+        """Whether the file of a place node is written in besides its own passes: looked for first among every file its
+        written-in fact names, and among its places (``Node.other_places``) only when one of those passes, since working
+        out the format of its own file, which places leave out, for each of about 94,000 nodes took most of a view of one
+        file."""
+        written = node.data.get(WRITTEN_IN_FACT)
+        if not written or not any(passes(place[0]) for place in written.values() if place):
+            return False
+        return any(passes(place.file) for place in node.other_places)
+
+    def _group_of(self, suffix: str) -> str:
+        group = self._suffix_groups.get(suffix)
+        if group is None:
+            group = self._suffix_groups[suffix] = Format.from_extension(suffix).group
+        return group
 
     def _source_listed(self, source: Source) -> bool:
-        return self._under_paths(source.file) or self._under_paths(self._named_from_folder(source))
+        key = (source.root, source.file)
+        listed = self._sources_listed.get(key)
+        if listed is None:
+            listed = self._sources_listed[key] = self._under_paths(source.file) or self._under_paths(self._named_from_folder(source))
+        return listed
 
     def _named_from_folder(self, source: Source) -> str | None:
         """source's file named from the graph's folder, as a viewer listing the folder names it: a practice that reads from
@@ -252,6 +283,10 @@ class Filter:
         return str(path or "").replace("\\", "/").strip("/")
 
     def _fails_selected_rule(self, node: Node) -> bool:
+        """Whether node fails a chosen rule: never a node whose rules were never made, which holds no finding, so asking
+        makes no rule for it."""
+        if not node.has_rules_made:
+            return False
         hits = node.failed_rules
         if not hits:
             return False
@@ -276,11 +311,16 @@ class Filter:
     def _on_relationship(self, node: Node) -> bool:
         if METRICS_GROUP in self.relationships and node.practice.reading.metrics_of(node):
             return True
-        for kind in self.relationships:
-            for edge in node.practice.reading.in_graph.edge_index.of(kind):
-                if edge.parent is node or edge.child is node:
-                    return True
-        return False
+        index = node.practice.reading.in_graph.edge_index
+        return any(id(node) in self._ends_of(index, kind) for kind in self.relationships)
+
+    def _ends_of(self, index, kind: str) -> set[int]:
+        """The id of each node an edge of kind in index starts or ends at."""
+        key = (id(index), kind)
+        ends = self._on_kind.get(key)
+        if ends is None:
+            ends = self._on_kind[key] = {id(end) for edge in index.of(kind) for end in (edge.parent, edge.child)}
+        return ends
 
 
 class _FilterWalk:
@@ -316,4 +356,4 @@ class _FilterWalk:
         """Keep node, with the nodes above it, when the filter matches it."""
         wanted = self._wanted
         if wanted.matches(node):
-            self.found.append(FilteredNode(node, ancestors, node.rules.chosen(wanted.violations, list(wanted.rules))))
+            self.found.append(FilteredNode(node, ancestors, answered_rules(node).chosen(wanted.violations, list(wanted.rules))))

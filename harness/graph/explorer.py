@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterator
 
 from harness.graph.edge import Edge
-from harness.graph.fidelities_disagree import FidelityWarning
-from harness.graph.graph_rules_collection import GraphRule
+from harness.graph.fidelities_disagree import FidelitiesDisagree, FidelityWarning
+from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_metric import NodeMetric
 from harness.graph.violation import Violation
@@ -252,6 +252,171 @@ class ExplorerEntry(NodeAnswer):
     def placed_by(self, edge: Edge) -> ExplorerEntry:
         """This entry as the relationship edge puts it at its place."""
         return ExplorerEntry(self._node, self._children, self._children_left_out, self._label, self._rules, self._metrics, edge, warnings=self._warnings)
+
+
+def answered_rules(node: Node) -> GraphRulesCollection:
+    """node's rules as an answer sends them: those it holds when its rules were made, else made for the answer alone and
+    kept by no one, since a node whose rules were never made holds no finding. A view that made and kept the rules of
+    every node it sent or passed held 190 MB of rule objects for one Clean Engineering tree (card 1e8d651968d6)."""
+    return node.rules if node.has_rules_made else GraphRulesCollection.from_node(node)
+
+
+class _Placed:
+    """One entry the top node of a walk writes at its home place: the node, the place it sits at, whether that is the
+    node's own home, where it lists its children, whether the filter keeps the node itself, and how many entries the
+    filter keeps below it."""
+
+    def __init__(self, node: Node, place: Node, at_home: bool, matched: bool) -> None:
+        self.node = node
+        self.place = place
+        self.at_home = at_home
+        self.matched = matched
+        self.kept_below = 0
+
+    @property
+    def kept(self) -> bool:
+        return self.matched or self.kept_below > 0
+
+
+class _KeptWalk:
+    """One walk down the entries a node writes at its home place, and theirs at their homes, in the order the explorer
+    tree writes them (``NodeTree.serialize``): a node is at its home the first time its own parent writes it and while
+    it is not already on the way down to it; anywhere else it is an entry with nothing below it. For each entry it
+    decides whether the filter keeps it: a node the filter matches, a practice's root, or a node with an entry kept
+    below it. It keeps only the top node's entries, counting what is kept below each. The walk keeps its own stack: a
+    chain of home places runs deeper than Python's call stack."""
+
+    def __init__(self, wanted: Filter, top: Node) -> None:
+        self._wanted = wanted
+        # Whether the filter keeps each node itself, by its id, asked once: a node an edge leads to from many others,
+        # such as an operation many invoke, sits at as many places.
+        self._matched: dict[int, bool] = {}
+        self.first_level: list[_Placed] = []
+        self.top_matched = self._keeps(top)
+        self.top_kept_below = self._walked(top)
+
+    def _keeps(self, node: Node) -> bool:
+        matched = self._matched.get(id(node))
+        if matched is None:
+            matched = self._matched[id(node)] = node.type == "Practice" or self._wanted.matches(node)
+        return matched
+
+    def _walked(self, top: Node) -> int:
+        """How many of top's entries the filter keeps, each of top's entries placed in ``first_level`` on the way."""
+        seen, on_the_way = {top.node_id}, {top.node_id}
+        frames: list[list] = [[top, _written_at_home(top), 0, None]]
+        while True:
+            frame = frames[-1]
+            entered = self._entered(frame, seen, on_the_way, len(frames) == 1)
+            if entered is not None:
+                frames.append(entered)
+                continue
+            frames.pop()
+            if not frames:
+                return frame[2]
+            on_the_way.discard(frame[0].node_id)
+            if frame[3] is not None:
+                frame[3].kept_below = frame[2]
+            frames[-1][2] += frame[2] > 0 or self._keeps(frame[0])
+
+    def _entered(self, frame: list, seen: set[str], on_the_way: set[str], at_top: bool) -> list | None:
+        """Count each of frame's entries the filter keeps until one is at its node's home, then the frame that walks it;
+        None once frame's entries are done. Each of the top's entries is placed in ``first_level``."""
+        keeps = self._keeps
+        for child, place in frame[1]:
+            node_id = child.node_id
+            at_home = node_id not in seen and node_id not in on_the_way and place is child.parent
+            placed = None
+            if at_top:
+                placed = _Placed(child, place, at_home, keeps(child))
+                self.first_level.append(placed)
+            if at_home:
+                seen.add(node_id)
+                on_the_way.add(node_id)
+                return [child, _written_at_home(child), 0, placed]
+            frame[2] += keeps(child)
+        return None
+
+
+def _written_at_home(node: Node) -> Iterator[tuple[Node, Node]]:
+    """Each node node writes under it at its home place, with the place it sits at: each child, and in place of the
+    child named for a relationship kind, each node an edge of that kind leads to, under that child."""
+    for child in node.children:
+        if not child.is_group:
+            yield child, node
+            continue
+        for part in child.children:
+            yield part, child
+
+
+class ExplorerLevel:
+    """The entry a filter keeps for a node at its home place in the explorer tree, opened one level: the entries below it
+    the filter keeps, each closed, with its rules, and counting the entries the filter keeps below it. It is the entry
+    the node's whole tree written out and then kept by the filter opens to (``NodeTree.serialize``,
+    ``ExplorerEntry.kept_by``), worked out by walking the nodes the tree writes at home (*_KeptWalk*) without making an
+    entry, a label or a rule for any node it does not send: writing out Clean Engineering's whole tree on every call took
+    6.5-8.7 s on this repository's graph, and a view of one file 16.5-19.5 s (card 1e8d651968d6)."""
+
+    def __init__(self, wanted: Filter) -> None:
+        self._wanted = wanted
+
+    def opened(self, node: Node, via: Node | None = None) -> ExplorerEntry | None:
+        """node's entry at via, its home parent, or at the top of its tree when none, opened one level as the filter
+        keeps it; None when the filter keeps nothing there or below it."""
+        walk = _KeptWalk(self._wanted, node)
+        if not (walk.top_matched or walk.top_kept_below):
+            return None
+        labels = _LevelLabels(node)
+        below = [self._closed(placed, labels) for placed in walk.first_level if placed.kept]
+        label = self.label_at(node, via)
+        if not walk.top_matched:
+            return ExplorerEntry(node, below, label=label, is_answer=True)
+        return ExplorerEntry(node, below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), is_answer=True, warnings=FidelitiesDisagree(node).warnings)
+
+    def label_at(self, node: Node, via: Node | None = None) -> str:
+        """The label node's entry reads at via, or at its home parent; its own name at the top of its tree."""
+        place = via if via is not None else node.parent
+        return PlaceLabels(place).of(node) if place is not None else node.name
+
+    def _closed(self, placed: _Placed, labels: _LevelLabels) -> ExplorerEntry:
+        node = placed.node
+        label, edge = labels.of(placed), labels.edge_of(placed)
+        if not placed.at_home:
+            return ExplorerEntry(node, label=label, edge=edge)
+        if not placed.matched:
+            return ExplorerEntry(node, children_left_out=placed.kept_below, label=label, edge=edge)
+        return ExplorerEntry(node, children_left_out=placed.kept_below, label=label, rules=self._rules(node), metrics=node.practice.reading.metrics_of(node), edge=edge, warnings=FidelitiesDisagree(node).warnings)
+
+    def _rules(self, node: Node) -> list[GraphRule]:
+        """The rules of node the filter shows at its home place; none for a practice's root or a group."""
+        if node.is_group or node.type == "Practice":
+            return []
+        return answered_rules(node).chosen(self._wanted.violations, list(self._wanted.rules))
+
+
+class _LevelLabels:
+    """The labels and edges of the entries one node writes at its home place, worked out once for each place they sit
+    at: the node itself, and each child named for a relationship kind, whose entries carry their edge."""
+
+    def __init__(self, node: Node) -> None:
+        self._node = node
+        # Each place's labels by node id, and the edge that puts each of its entries there by the entry's node, by the
+        # place's id; none for the node itself, whose entries sit straight under it.
+        self._places: dict[int, tuple[dict[str, str], dict[int, Edge] | None]] = {}
+
+    def of(self, placed: _Placed) -> str:
+        return self._at(placed.place)[0][placed.node.node_id]
+
+    def edge_of(self, placed: _Placed) -> Edge | None:
+        edges = self._at(placed.place)[1]
+        return None if edges is None else edges[id(placed.node)]
+
+    def _at(self, place: Node) -> tuple[dict[str, str], dict[int, Edge] | None]:
+        held = self._places.get(id(place))
+        if held is None:
+            edges = None if place is self._node else {id(edge.child): edge for edge in self._node.graph.edges.from_parent(place.name, self._node)}
+            held = self._places[id(place)] = (PlaceLabels(place).by_node_id(), edges)
+        return held
 
 
 class PlaceLabels:

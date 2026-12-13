@@ -72,7 +72,8 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 + source_members(): list[NodeSource]
 + return_nodes(filter: FilterRequest | None = None), explorer_trees(filter=None), explorer_branch(node_id, filter=None)
 	// @mcp. explorer_trees sends each root with the entries below it closed; explorer_branch sends one
-	// entry's next level, so the page reads only the levels a person opens
+	// entry's next level, so the page reads only the levels a person opens; each is an ExplorerLevel, built only
+	// for the level sent, the same answer as serialize(...).kept_by(filter).opened()
 
 ## GraphReads (graph_reads.py)
 
@@ -614,6 +615,7 @@ practice, node id, and subject are that rule's, its node's, and its practice's. 
 `explorer.py`. Each is a `NodeAnswer`: it holds the node it describes and sends the node's `node_id`, `name`, and `type` from it.
 
 - `ExplorerEntry` — one node at one place in the explorer tree, with the entries below it there and its `label`, what the tree shows for it there.
+- `ExplorerLevel` — the entry a filter keeps for a node at its home place, opened one level, as `explorer_trees` and `explorer_branch` answer it: the same answer as the node's whole tree written out (`NodeTree.serialize`) and kept by the filter (`ExplorerEntry.kept_by`), worked out by one walk down the entries the tree writes at home that decides for each whether the filter keeps it at or below it, making an entry, a label and the rules (`answered_rules`, made for the answer alone when the node's rules were never made) only for the entries it sends. Writing the whole tree on every call took 6.5-8.7 s for Clean Engineering and 16.5-19.5 s for the Files app's view of one file on this repository, and kept a rule object for every node it passed (card 1e8d651968d6).
 - `PlaceLabels` — the labels of the entries one place holds, decided together: a folder by its path from the folder above, entries sharing a label with their file, a link by its words.
 - `FilteredNode` — a node `return_nodes` matched, with its practice, ancestors, children, and rules.
 - `NodeSource` — a node's file, text, lines, owning class, and `files`, each file it is written in, one for each format, each member it calls and class it reaches on each line its `invokes` or `dependsOn` edge keeps (`reaches`, a *ReachedOn* each, from the edge's `named_on`), and for a node read from a markdown file its `heading_folds`, each heading's section by its anchor (*MarkdownText.sections*), which the source view folds by; the opened node also lists every class, operation, and property the loaded graph holds, each as its own `NodeSource`, so a call in it can be opened. The practices name those types in their `PracticeGuidance.class_types` and `member_types`.
