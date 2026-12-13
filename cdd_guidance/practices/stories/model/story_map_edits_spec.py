@@ -435,6 +435,58 @@ def _named_examples_project() -> tuple[StoryMapProject, dict]:
     return project, project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
 
 
+class ReadBesideAnEdit:
+    """Another call reading file of project again in this process, as the thread that reads what a restart found changed
+    does, its nodes dropped and not read again until it is let go. ``dropped_or_waiting`` starts it and answers once it
+    has dropped the nodes, or waits for the graph's reads an edit holds; ``let_go_once_waited_for`` lets it read on once
+    another call waits for those reads, or after a moment, since a call that does not wait has read by then."""
+
+    def __init__(self, project: StoryMapProject, file: str) -> None:
+        self._graph = ToolCall({}, project.root).session.graph
+        self._file = str(project.root / file)
+        self._reading: threading.Thread | None = None
+        self._came, self._asked, self._let_go = threading.Event(), threading.Event(), threading.Event()
+        build, changing = self._graph.build, self._graph.reads.changing
+        read_again, waited_for = build._read_again, changing._waited_for_holder
+
+        def held_once_dropped(files, changed):
+            self._came.set()
+            self._let_go.wait(10)
+            return read_again(files, changed)
+
+        def waiting():
+            (self._came if threading.current_thread() is self._reading else self._asked).set()
+            return waited_for()
+
+        self._patches = [patch.object(build, "_read_again", held_once_dropped), patch.object(changing, "_waited_for_holder", waiting)]
+
+    def __enter__(self) -> "ReadBesideAnEdit":
+        for each in self._patches:
+            each.start()
+        return self
+
+    def __exit__(self, *_failure) -> None:
+        self._let_go.set()
+        if self._reading is not None:
+            self._reading.join(30)
+        for each in self._patches:
+            each.stop()
+
+    def dropped_or_waiting(self) -> None:
+        # A file the last refresh read is read again only once the graph changed since.
+        self._graph.build.changed()
+        self._reading = threading.Thread(target=lambda: self._graph.reads.refresh([self._file], apart=False, checks=False))
+        self._reading.start()
+        self._came.wait(10)
+
+    def let_go_once_waited_for(self) -> None:
+        def let_go() -> None:
+            self._asked.wait(1)
+            self._let_go.set()
+
+        threading.Thread(target=let_go).start()
+
+
 # The paths of the spaced map's top epic and the sub-epic under it that holds its stories.
 _WORK_FORWARD = "move-work-forward-from-chat-bar"
 _EDITOR_APPS = f"{_WORK_FORWARD}/integrate-practice-content-editor-apps-in-chat-bar"
@@ -725,6 +777,67 @@ with description("a story map edited through its tools") as self:
         with it("should refuse, naming the scenarios file to name the scenario by"):
             expect(lambda: self.project.call("scenario.new_step", file=MAP_FILE, read_path=self.scenario, step_type="then", text="the board shows it")).to(
                 raise_error(StoryNodeNotFound, contain(f"name it by {SCENARIO_FILE}")))
+
+    # Card a8f3f31312ab, seen on the live server 2026-12-12: the first story call after a restart put the story test
+    # changed since off to a thread of its own, which dropped the story's scenarios to read them again while the call
+    # added one. The call was told the story is on no story map, and the same call again that its line cannot be written.
+    with context("with a scenario added to a story by the story map's file, the story's scenarios file read again beside it"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+            self.story = self.project.named("Open Story UI Side Panel From Chat Bar")
+
+        with context("once the edit has found its story on the map"):
+            with before.all:
+                with ReadBesideAnEdit(self.project, FIRST_SCENARIOS_FILE) as reading:
+                    added_on = OpenedStoryMap._scenario_added_on
+
+                    def read_then_added(opened, *arguments):
+                        reading.dropped_or_waiting()
+                        return added_on(opened, *arguments)
+
+                    reading.let_go_once_waited_for()
+                    with patch.object(OpenedStoryMap, "_scenario_added_on", read_then_added):
+                        self.adding = _failure(lambda: self.project.call_from_chat("story.new_scenario", **self.story, name="The read waits for the edit"))
+
+            with it("should add the scenario"):
+                _again(self.adding)
+
+            with it("should write it in the story's scenarios file"):
+                expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("Scenario: The read waits for the edit"))
+
+            with it("should leave the graph holding it with the story's other scenarios once the file is read"):
+                shown = self.project.call("story-map.show", file=FIRST_SCENARIOS_FILE)
+                names = [each["name"] for each in self.project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"]]
+                expect([len(names) > 1, "The read waits for the edit" in names]).to(equal([True, True]))
+
+        with context("before the edit finds its story"):
+            with before.all:
+                with ReadBesideAnEdit(self.project, FIRST_SCENARIOS_FILE) as reading:
+                    reading.dropped_or_waiting()
+                    reading.let_go_once_waited_for()
+                    self.adding = _failure(lambda: self.project.call_from_chat("story.new_scenario", **self.story, name="The edit waits for the read"))
+
+            with it("should add the scenario"):
+                _again(self.adding)
+
+            with it("should write it in the story's scenarios file"):
+                expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("Scenario: The edit waits for the read"))
+
+        with context("before a tool finds the scenario it edits by its scenarios file"):
+            with before.all:
+                shown = self.project.call("story-map.show", file=FIRST_SCENARIOS_FILE)
+                scenario = self.project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
+                with ReadBesideAnEdit(self.project, FIRST_SCENARIOS_FILE) as reading:
+                    reading.dropped_or_waiting()
+                    reading.let_go_once_waited_for()
+                    self.adding = _failure(lambda: self.project.call_from_chat("scenario.new_step", file=FIRST_SCENARIOS_FILE, read_path=scenario["read_path"], step_type="then", text="the step waits for the read"))
+
+            with it("should add the step"):
+                _again(self.adding)
+
+            with it("should write it in the scenarios file"):
+                expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("the step waits for the read"))
 
     with context("opened on story-map.md"):
         with before.all:

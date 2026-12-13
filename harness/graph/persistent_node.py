@@ -59,14 +59,15 @@ class NodeNotReplayable(LookupError):
 def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
     """edit, an edit tool of a persistent node, made to persist itself: kept in the graph's change log with the
     arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``) on
-    the node as the graph holds it now (``again``), while no other edit of the graph is made."""
+    the node as the graph holds it now (``again``), while no other edit of the graph is made and no read of files
+    changes it (``GraphReads.unchanging``)."""
 
     @functools.wraps(edit)
     def logged(read: PersistentNode, *arguments: Any, **named: Any) -> Answer:
         log = read.persisted_on.changes
         if log.is_making:
             return edit(read, *arguments, **named)
-        with log.taking_turns:
+        with read.persisted_on.reads.unchanging():
             # The writes still waiting from an earlier edit may read files again, which replaces the graph's nodes of
             # them, so the node is found again once they are made.
             WRITES_AFTER_ANSWER.of(log).write_waiting()
@@ -330,8 +331,14 @@ class PersistentNode(ModelNode):
         held = session.paths.path_named(file)
         graph = session.session_graph
         graph.current_of(graph.graph.practices.of(cls.practice_class).key, [held], call)
+        with graph.graph.reads.unchanging():
+            return cls._held_at(held, file, read_path, graph.graph)
+
+    @classmethod
+    def _held_at(cls, held: Path, file: str, read_path: str, graph: Graph) -> PersistentNode:
+        """The node at read_path that graph holds as read from held, the file a tool named file."""
         # The practice as the graph holds it once loaded, which a graph loaded from its saved JSON made anew.
-        practice = graph.graph.practices.of(cls.practice_class)
+        practice = graph.practices.of(cls.practice_class)
         in_graph = practice.reading.in_graph
         project = Path(in_graph.source_root).resolve()
         if not held.is_relative_to(project):
@@ -1037,17 +1044,11 @@ class PersistentNode(ModelNode):
         asked for, such as a replay, writes them before it answers."""
         log = self.persisted_on.changes
         writes = WRITES_AFTER_ANSWER.of(log)
-        with log.taking_turns, log.making():
+        with self.persisted_on.reads.unchanging(), log.making():
             writes.write_waiting()
             logged = change if replaying else log.append(self._with_places_kept(change))
             taken: list[bool] = []
-            # A build another call holds the graph's reads for would put back the nodes of the file as it was before
-            # the edit, so the file is noted to be read again once that build is held: before the edit, and after it
-            # for a build that took the noted files while it was made.
-            reads = self.persisted_on.reads
-            reads.noted_beside_build([self.written_file])
             answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
-            reads.noted_beside_build([self.written_file])
             if not taken and self._behind_in_own_format(logged):
                 # The graph does not hold a change its own format refused, so no other format can write it: each waits
                 # before it in the log with no failed write, and graph.synch writes it everywhere.
@@ -1055,7 +1056,7 @@ class PersistentNode(ModelNode):
             call = CALLS_BEING_ANSWERED.current
             if call is not None and not replaying:
                 call.edited = self
-                writes.add(lambda: self._written_after_answer(logged, call))
+                writes.add(lambda: self._written_unchanging(logged, call))
             else:
                 self._written_in_other_formats(logged)
             return answer
@@ -1066,6 +1067,12 @@ class PersistentNode(ModelNode):
         ``edit_description`` its story map, which reached nearly a million characters for one changed line; this node
         when the call edited none. A view's call is sent the whole model, which it reads back."""
         return call.edited if call.edited is not None else self
+
+    def _written_unchanging(self, change: NodeChange, call: ToolCall) -> None:
+        """Write change after its answer (``_written_after_answer``), found and drawn while no read of files changes the
+        graph."""
+        with self.persisted_on.reads.unchanging():
+            self._written_after_answer(change, call)
 
     def _written_after_answer(self, change: NodeChange, call: ToolCall) -> None:
         """Write change in each active format but the node's own, after the edit was answered, on the node the graph

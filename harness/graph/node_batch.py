@@ -156,7 +156,9 @@ class NodeBatch:
         so the batch names only the files its own edits wrote, never another edit's, such as a drawing of another
         practice (GitHub #193)."""
         log, taken = self._graph.changes, _WritesTaken()
-        with log.taking_turns:
+        # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
+        # batch still holds would take the batch's edits off the graph.
+        with self._graph.reads.unchanging():
             WRITES_AFTER_ANSWER.of(log).write_waiting()
             before = log.last_position
             with log.passes_held(taken.passed) as passes:

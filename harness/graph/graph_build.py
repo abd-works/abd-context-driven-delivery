@@ -166,15 +166,12 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, lets_reads_go: bool = False, stays_apart: bool = False, warms: bool = False) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
         self.apart = apart
         self.checks = checks
-        # Whether the graph's reads are let go of while a worker carries the task out (``GraphBuild.run``), as an
-        # after-edit check's refresh lets them go; the server keeps it, and a worker's order never says it.
-        self.lets_reads_go = lets_reads_go
         # Whether a worker carries the task out even when it reads only a few files with no rules to run, which otherwise
         # read in this process (``GraphBuild.run``): a few code files read in process link every call over the code index.
         self.stays_apart = stays_apart
@@ -185,10 +182,17 @@ class BuildTask:
 
     def reading_again(self) -> BuildTask:
         """The task that reads again, with no rules to run, the files other calls changed while this task's worker
-        built: in a worker however few the files, whenever a build for this call goes to one, and letting the reads go
-        as this task did, so a chat's call never reads them on a server thread, where a few code files link every call
-        over the code index (card b1069f11a6e8)."""
-        return BuildTask(BuildStep.REFRESH, apart=self.apart, checks=False, lets_reads_go=self.lets_reads_go, stays_apart=True)
+        built: in a worker however few the files, whenever a build for this call goes to one, so a chat's call never
+        reads them on a server thread, where a few code files link every call over the code index (card b1069f11a6e8)."""
+        return BuildTask(BuildStep.REFRESH, apart=self.apart, checks=False, stays_apart=True)
+
+    @property
+    def lets_reads_go(self) -> bool:
+        """Whether the graph's reads are let go of while a worker carries the task out (``GraphBuild.run``): every
+        refresh lets them go, so a call reads and changes the graph meanwhile, and whoever holds the reads knows nothing
+        changes the graph until it lets them go (``GraphReads.unchanging``). A read of the whole working copy and a run
+        of the rules on a saved graph keep them, as the graph holds nothing whole to read until they end."""
+        return self.step is BuildStep.REFRESH
 
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
@@ -727,8 +731,7 @@ class GraphBuild:
         self._watching: list[ChangedMeanwhile] = []
         self._read_again_after_build: list[Path] = []
         self._answer = HeldAnswer(self._worker)
-        # Whether a worker is building for this graph now, while the call that asked for it waits: the graph does not
-        # change until the worker answers, so an edit may change it in place meanwhile (``GraphReads.changed_in_place``).
+        # Whether a worker is building for this graph now, while the call that asked for it waits.
         self.running_apart = False
         # How many nodes builds replaced since the heap was last settled whole.
         self._replaced_since_settle = 0

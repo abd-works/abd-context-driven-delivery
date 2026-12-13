@@ -18,8 +18,6 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 # How often a call waiting for another tells its own caller what it waits on: a client hears nothing else while it
 # waits, and Claude Code gives up on a call it has heard nothing from for five minutes.
 WAIT_REPORT_SECONDS = 10.0
-# How often a call waiting for the lock unless something becomes true asks again whether it has (``taken_unless``).
-UNLESS_ASKED_SECONDS = 0.05
 # How many items a run in the background goes through between two pauses (``BackgroundRuns.through``), and how long it
 # pauses: a few milliseconds of Python, then a millisecond in which every thread waiting for the interpreter, such as a
 # call between two file reads, takes it. Without the pause each such thread waits out the switch interval, 5 ms, after
@@ -277,32 +275,21 @@ class WaitedLock:
         self._holder: ToolCall | None = None
 
     def __enter__(self) -> WaitedLock:
-        self.taken_unless(lambda: False)
+        self.take()
         return self
 
-    def taken_unless(self, stop: Callable[[], bool]) -> bool:
-        """Take the lock, waiting as ``with`` does, unless stop becomes true while this thread waits for it, which it is
-        asked every ``UNLESS_ASKED_SECONDS``: whether the lock was taken. A caller that took it releases it
-        (``release``). An edit waits so for the graph's reads, and stops waiting once the call holding them builds in a
-        worker, which it can make its change beside."""
+    def take(self) -> None:
+        """Take the lock, waiting for another holder, told to this thread's caller on every report interval
+        (``waited_for``). A caller that took it releases it (``release``)."""
         if not self._lock.acquire(blocking=False):
             with THREAD_WAITS.waiting():
-                if not self._waited_for_unless(stop):
-                    return False
+                self._waited_for_holder()
         self._taken()
-        return True
 
-    def _waited_for_unless(self, stop: Callable[[], bool]) -> bool:
-        """Wait for the lock until it is taken or stop is true, telling the caller what it waits on every report
-        interval; whether it was taken."""
-        reported = time.monotonic()
-        while not self._lock.acquire(timeout=min(UNLESS_ASKED_SECONDS, self._report_seconds)):
-            if stop():
-                return False
-            if time.monotonic() - reported >= self._report_seconds:
-                report_progress(self.waited_for)
-                reported = time.monotonic()
-        return True
+    def _waited_for_holder(self) -> None:
+        """Wait for the lock until it is taken, telling the caller what it waits on every report interval."""
+        while not self._lock.acquire(timeout=self._report_seconds):
+            report_progress(self.waited_for)
 
     def __exit__(self, *_exc: object) -> None:
         self.release()
@@ -331,7 +318,7 @@ class WaitedLock:
             yield
         finally:
             for _ in range(depth):
-                self.taken_unless(lambda: False)
+                self.take()
             self._holder = holder
 
     def release(self) -> None:

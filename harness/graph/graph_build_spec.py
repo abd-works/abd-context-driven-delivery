@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import threading
+import time
 from contextlib import contextmanager
 from unittest.mock import PropertyMock, patch
 
@@ -66,7 +67,7 @@ with describe("a graph build that does not ask for a worker process"):
         with it("runs in a worker process"):
             self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.py", "b.py"])
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
-                self.graph.build.run(BuildTask(BuildStep.REFRESH, lets_reads_go=True).reading_again())
+                self.graph.build.run(BuildTask(BuildStep.REFRESH).reading_again())
             expect(self.places).to(equal(["worker"]))
 
     with context("that reads again a few files other calls changed meanwhile, for a call made in process that answers no chat"):
@@ -677,7 +678,12 @@ class _ReadsTaken:
         threading.Thread(target=self._taken, args=(graph,), daemon=True).start()
 
     def _taken(self, graph: Graph) -> None:
-        if graph.reads.changing.taken_unless(lambda: True):
+        ends = time.monotonic() + 2
+        while not graph.reads.changing.take_if_free():
+            if time.monotonic() > ends:
+                return
+            time.sleep(0.005)
+        if True:
             self.taken.set()
             graph.build.changed_by([Path("shop/till.py")], graph.build.revision)
             graph.reads.changing.release()
@@ -694,8 +700,8 @@ def _worker_build(graph: Graph, worker: _HeldWorker, lets_reads_go: bool) -> Wor
 def _carried_out(graph: Graph, build: WorkerBuild) -> threading.Thread:
     def carried() -> None:
         changing = graph.reads.changing
-        changing.taken_unless(lambda: False)
-        changing.taken_unless(lambda: False)
+        changing.take()
+        changing.take()
         try:
             build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), Path(tempfile.mkdtemp()) / "answer.json")
         finally:

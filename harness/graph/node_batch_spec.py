@@ -4,6 +4,7 @@ hand meanwhile told and left waiting. The server is faked at the MCP host the ca
 
 import os
 import shutil
+from contextlib import contextmanager
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -37,11 +38,28 @@ class _FailuresHeard(WriteFailuresTold):
         self.hand_edits.append(edit)
 
 
+class _Reads:
+    """The graph's reads, held unchanging by taking the change log's turn, as no file is read into this graph."""
+
+    def __init__(self, changes: ChangeLog) -> None:
+        self._changes = changes
+
+    @contextmanager
+    def unchanging(self):
+        turns = self._changes.taking_turns
+        turns.acquire()
+        try:
+            yield
+        finally:
+            turns.release()
+
+
 class _EditedGraph:
     """The graph a batch edits: its change log kept in memory, the text of its files, and who hears its failures."""
 
     def __init__(self) -> None:
         self.changes = ChangeLog(None)
+        self.reads = _Reads(self.changes)
         self.file_texts = FileTexts()
         self.failures_told = _FailuresHeard()
         self.answers_put_off = False

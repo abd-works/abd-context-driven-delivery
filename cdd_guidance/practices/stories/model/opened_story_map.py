@@ -1173,9 +1173,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         graph reads no file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the
         chat when an edit meets it, never read over in silence."""
         self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)], call)
-        if self._still_as_saved:
-            return self._shown
-        return self._made_from_graph()
+        with self.graph.reads.unchanging():
+            return self._shown if self._still_as_saved else self._made_from_graph()
 
     def shown_with_hand_edits(self) -> StoryMap:
         """The map as shown, its file and the drawings and thin slice beside it first read again when a hand changed them
@@ -1227,7 +1226,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         does, whose heading's anchor a file may number by how many are named alike."""
         if edit.kind is None or self._model is not self._shown or not is_story_map_file(self._path):
             return self._shown_as_held()
-        with self._taking_turns:
+        with self.graph.reads.unchanging():
             return self._kept_for_next_call(self._showing(self._model)) if self._takes_in_place(edit) else self._shown_as_held()
 
     def _takes_in_place(self, edit: LinesEdit) -> bool:
@@ -1262,13 +1261,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
-        with self._taking_turns:
+        with self.graph.reads.unchanging():
             return self._showing(GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root).story_map())
 
     def _showing(self, shown: StoryMap) -> StoryMap:
         """shown, as the map the session's knowledge graph holds its file as now, taken as the map last shown, which the
         next edit is made on and compared with."""
-        with self._taking_turns:
+        with self.graph.reads.unchanging():
             shown.opened = self
             self._model = shown
             self._shown = shown

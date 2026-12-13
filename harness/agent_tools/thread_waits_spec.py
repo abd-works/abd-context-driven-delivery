@@ -139,8 +139,8 @@ with description("a lock whose taking counts as waiting"):
     with context("that this thread holds twice and lets go of wholly for a while"):
 
         with before.each:
-            self.lock.taken_unless(lambda: False)
-            self.lock.taken_unless(lambda: False)
+            self.lock.take()
+            self.lock.take()
             self.free_meanwhile = _free_while_let_go(self.lock)
             self.held_after = self.lock._lock._is_owned()
             self.lock.release()

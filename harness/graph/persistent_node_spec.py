@@ -3,6 +3,7 @@ made, then written in its own format, and in each other format active for it. Th
 each practice."""
 
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -84,11 +85,17 @@ class _Reads:
     def __init__(self) -> None:
         self.refreshed: list[list[str]] = []
         self.on_refresh = lambda: None
-        # Each list of files an edit noted to be read again after a build another call holds the reads for.
-        self.noted: list[list[Path]] = []
+        # Whether the graph is held unchanging now, and whether it was while each change was made.
+        self.held = False
+        self.held_as_changed: list[bool] = []
 
-    def noted_beside_build(self, files: list[Path]) -> None:
-        self.noted.append(list(files))
+    @contextmanager
+    def unchanging(self):
+        held, self.held = self.held, True
+        try:
+            yield
+        finally:
+            self.held = held
 
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> None:
         self.refreshed.append(paths)
@@ -157,6 +164,7 @@ def _edited_node(base: type, made) -> object:
     outcome = {"written": True, "drawn": 0}
 
     def rename(self, name: str) -> object:
+        graph.reads.held_as_changed.append(graph.reads.held)
         if outcome["written"] is FileChangedOutside:
             raise FileChangedOutside(Path("cart.md"), ["# Cart\n"], ["# Cart by hand\n"])
         if outcome["written"] is ValueError:
@@ -202,8 +210,9 @@ with shared_context("a persistent node of a practice"):
         with it("should record its own format passed the change"):
             expect(self.graph.changes.position_of(MARKDOWN)).to(equal(1))
 
-        with it("should note its file to be read again after a build another call holds the graph's reads for, before and after it is written"):
-            expect(self.graph.reads.noted).to(equal([[self.node.written_file], [self.node.written_file]]))
+        # Card a8f3f31312ab: a read of files on another thread dropped a story's scenarios while an edit added one.
+        with it("should be made while no read of files changes the graph"):
+            expect(self.graph.reads.held_as_changed).to(equal([True]))
 
     # Card 354188e4ae03: an edit tool answers its whole model, a story's its story map of nearly a million characters,
     # which a chat is sent only the node edited in place of.

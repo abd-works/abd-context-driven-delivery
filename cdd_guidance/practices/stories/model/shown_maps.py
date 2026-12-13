@@ -34,7 +34,7 @@ class ShownMaps:
     """*ShownMaps* holds, for each session, the story map ``StoryMap.open_in_session`` last answered. The Story UI asks
     for its map every two seconds, and making the map from the graph walks every story's files, so a map is answered
     again while the graph holds the same nodes and it was made within CHECKED_EVERY_SECONDS, and while an edit of the
-    session's graph is being made, so the poll never waits on one. An edit changes the graph's nodes, so it shows at
+    session's graph, or a read of files into it, is being made, so the poll never waits on one. An edit changes the graph's nodes, so it shows at
     once after."""
 
     def __init__(self) -> None:
@@ -52,6 +52,8 @@ class ShownMaps:
         if not turns.acquire(blocking=held is None):
             return held.shown
         try:
+            if held is not None and session.graph.reads.changing.is_held_elsewhere:
+                return held.shown
             shown = made()
         finally:
             turns.release()
