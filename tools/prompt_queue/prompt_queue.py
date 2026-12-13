@@ -516,6 +516,17 @@ class SavedQueueNotFound(FileNotFoundError):
         self.path = path
 
 
+class SavedOverHandoffQueue(FileExistsError):
+    """A call asked to save a queue over the queue a handoff kept beside it, which holds the cards the handoff took:
+    after the handoff this chat's own queue holds none of them, so the save would leave the next chat no card."""
+
+    def __init__(self, path: Path, handoff: str) -> None:
+        super().__init__(f"{path} is the queue the handoff {handoff} kept, with the cards it handed off; session.write_handoff alone writes it, "
+            "so nothing was saved over it. To keep a copy of this chat's queue, save it to another file")
+        self.path = path
+        self.handoff = handoff
+
+
 class PastedFile:
     """An image or document pasted in a queued draft: its file name, its media type, and its bytes in base64."""
 
@@ -1768,12 +1779,15 @@ class Queue:
     lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and
     no caller's change is lost. Only show answers the whole queue; every other tool answers only that it worked."""
 
-    def __init__(self, chat: str, file: Path, archive: Path | None = None) -> None:
+    def __init__(self, chat: str, file: Path, archive: Path | None = None, handed_off_with: str = "") -> None:
+        """handed_off_with names the handoff whose kept queue file is file, when this is the queue a handoff of chat
+        kept beside it rather than the chat's own: a change made to it answers that its card went with that handoff."""
         self._chat = chat
         self._folder = file.parent
         self._file = JsonFile(file, QueueFileUnreadable)
         self._archive_folder = archive or file.parent / ARCHIVE_FOLDER
         self._attachments_folder = file.parent / ATTACHMENTS_FOLDER
+        self._handed_off_with = handed_off_with
 
     @classmethod
     @tool_subject
@@ -1946,8 +1960,22 @@ class Queue:
         return {name: ask for name, ask in asking.items() if ask}
 
     def item(self, item: str) -> Item:
-        """The item whose id is item, refused with *PromptNotQueued* when the queue holds none."""
-        return self._found(self.prompts, item)
+        """The item whose id is item, refused with *PromptNotQueued* when the queue holds none. A card the chat's
+        latest handoff took is the card in the queue that handoff kept beside it, so a robot still working it writes
+        where it stopped there and the chat that takes the handoff up reads it; once that file is gone, the card is
+        refused with *PromptHandedOff*."""
+        held = self.prompts
+        handed = None if any(prompt.id == item for prompt in held) else self._handed_off_queue(item)
+        return handed.item(item) if handed is not None else self._found(held, item)
+
+    def _handed_off_queue(self, item: str) -> Queue | None:
+        """The queue the chat's latest handoff kept beside it, when that handoff took the card whose id is item and its
+        file is still there; none otherwise."""
+        handed_off = self._file.read().get(_HANDED_OFF, {})
+        kept = Path(handed_off.get("file", ""))
+        if item not in handed_off.get("cards", []) or not handed_off.get("file") or not kept.is_file():
+            return None
+        return Queue(self._chat, kept, self._archive_folder, handed_off["handoff"])
 
     def keep_robot_run(self, robot: str, card: str, tokens: int, seconds: int) -> dict:
         """One line beside the queue for a run of robot on the card whose id is card, with its outcome; a card that went
@@ -1973,10 +2001,9 @@ class Queue:
 
     def _run_outcome(self, card: str) -> str:
         """How a robot's run on the card whose id is card ended, read from the card as it stands, or handed off."""
-        try:
-            return self.item(card).run_outcome
-        except PromptHandedOff:
+        if card in self.handed_off_cards and not any(prompt.id == card for prompt in self.prompts):
             return HANDED_OFF_OUTCOME
+        return self.item(card).run_outcome
 
     def _kept_robot_runs(self) -> list[dict]:
         kept = self._folder / ROBOT_RUNS_FILE
@@ -2061,18 +2088,23 @@ class Queue:
     @mcp
     @agent_tool
     def save_to_file(self, path: str) -> dict:
-        """Save this chat's whole prompt queue, as its file holds it, to the file at path, whole path from the drive, in one call: every item with its bot, steps and states, the bots' themes and whether it is on. queue.load_from_file builds the queue again from it. Answers only that it worked."""
-        JsonFile(Path(path)).write(self._file.read())
+        """Save this chat's whole prompt queue, as its file holds it, to the file at path, whole path from the drive, in one call: every item with its bot, steps and states, the bots' themes and whether it is on. queue.load_from_file builds the queue again from it. The queue a handoff kept beside it (handoff-{timestamp}.prompt-queue.json) is never saved over: session.write_handoff alone writes it, with the cards it handed off, and a save there is refused. Answers only that it worked."""
+        saved = Path(path)
+        handoff = _handoff_keeping(saved)
+        if handoff:
+            raise SavedOverHandoffQueue(saved, handoff)
+        JsonFile(saved).write(self._file.read())
         return _ok()
 
     @mcp
     @agent_tool
     def load_from_file(self, path: str) -> dict:
-        """Build this chat's whole prompt queue in one call from the file at path, whole path from the drive: a file queue.save_to_file, queue.clear or a handoff wrote, or a queue archive copy of items taken off a queue. Its items, their bots, steps and states, and its bots' themes replace the queue's; whether the queue is on is kept unless the file says. A copy of the queue it replaces is kept in the chat's queue archive first. A file that is not there, or that holds no queue, is refused and nothing changes. Answers only that it worked."""
+        """Build this chat's whole prompt queue in one call from the file at path, whole path from the drive: a file queue.save_to_file, queue.clear or a handoff wrote, or a queue archive copy of items taken off a queue. Its items, their bots, steps and states, and its bots' themes replace the queue's; whether the queue is on is kept unless the file says. A copy of the queue it replaces is kept in the chat's queue archive first. Each card it loads that a handoff of this chat took is this chat's card again, so it comes off the cards handed off and no robot working it is told to stop. A file that is not there, or that holds no queue, is refused and nothing changes. Answers only that it worked."""
         loaded = self._saved_queue(Path(path))
         with self._file.held():
             self._copy_whole_file()
-            self._file.write({**self._file.read(), **loaded})
+            held = self._file.read()
+            self._file.write({**_without_handed_off(held, loaded["prompts"]), **loaded})
         return _ok()
 
     def keep_with_handoff(self, handoff: Handoff) -> Path | None:
@@ -2089,17 +2121,17 @@ class Queue:
                 return None
             saved = _queue_kept_with(handoff)
             JsonFile(saved).write(held)
-            self._stop_handed_off(held, handoff)
+            self._stop_handed_off(held, handoff, saved)
         return saved
 
-    def _stop_handed_off(self, held: dict, handoff: Handoff) -> None:
+    def _stop_handed_off(self, held: dict, handoff: Handoff, saved: Path) -> None:
         """Archive the whole queue held, take every card and theme off it, keeping their files, and switch it off,
-        counting handoff taken up and keeping which cards it took, so a call on one is refused as handed off; the caller
-        holds the queue's file. The one copy of the whole file is the archive:
+        counting handoff taken up and keeping which cards it took and saved, the file that keeps them beside it, so a
+        call on one changes it there; the caller holds the queue's file. The one copy of the whole file is the archive:
         queue.load_from_file builds the queue again from it, cards, themes and all."""
         self._copy_whole_file()
         taken_up = held.get(_QUEUED_SOURCES, [])
-        handed_off = {"handoff": handoff.name, "cards": [card["id"] for card in held["prompts"]]}
+        handed_off = {"handoff": handoff.name, "file": str(saved), "cards": [card["id"] for card in held["prompts"]]}
         self._file.write({**held, "prompts": [], _THEMES: {}, _KINDS: {}, _IS_ON: False, _HANDED_OFF: handed_off, _QUEUED_SOURCES: [*dict.fromkeys([*taken_up, handoff.name])]})
 
     def take_up_handoff(self, handoff: Handoff) -> int:
@@ -2309,7 +2341,7 @@ class Queue:
             held = self.prompts
             change(self._found(held, item))
             self._keep(held)
-        return _ok()
+        return _ok(handed_off=self._handed_off_with) if self._handed_off_with else _ok()
 
     def move_item(self, item: str, to: int) -> dict:
         """Move the item whose id is item to place to, counted from 0 among the items show answers."""
@@ -2612,6 +2644,27 @@ def _chat_folder(chat: str) -> Path:
 def _queue_kept_with(handoff: Handoff) -> Path:
     """The file the queue kept with handoff is saved in, beside it: handoff-{timestamp}.prompt-queue.json."""
     return handoff.path.with_name(handoff.path.stem + HANDOFF_QUEUE_SUFFIX)
+
+
+def _without_handed_off(held: dict, cards: list[dict]) -> dict:
+    """The queue file held with cards taken off the cards its latest handoff took, and the record of that handoff
+    taken off once it took none still off the queue."""
+    handed_off = held.get(_HANDED_OFF)
+    if not handed_off:
+        return held
+    loaded = {card["id"] for card in cards}
+    still_off = [card for card in handed_off.get("cards", []) if card not in loaded]
+    rest = {key: value for key, value in held.items() if key != _HANDED_OFF}
+    return {**rest, _HANDED_OFF: {**handed_off, "cards": still_off}} if still_off else rest
+
+
+def _handoff_keeping(saved: Path) -> str:
+    """The name of the handoff beside saved whose queue saved is, handoff-{timestamp}.md for
+    handoff-{timestamp}.prompt-queue.json; empty when saved is no handoff's queue."""
+    if not saved.name.endswith(HANDOFF_QUEUE_SUFFIX):
+        return ""
+    handoff = saved.with_name(saved.name[: -len(HANDOFF_QUEUE_SUFFIX)] + ".md")
+    return handoff.name if handoff.is_file() else ""
 
 
 def _keep_queue_with_handoff(handoff: Handoff, chat: str) -> None:

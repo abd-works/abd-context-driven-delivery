@@ -13,7 +13,7 @@ from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.chat.chat import ChatNotConnectedError
-from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
+from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedOverHandoffQueue, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
 
@@ -1264,13 +1264,60 @@ with describe(Queue):
         with it("answers which cards went with the handoff, so the band tells each robot working one to stop"):
             expect(data_of(self.queue.show_whole())["handed_off_cards"]).to(equal(self.handed))
 
-        with it("refuses a robot's call on a card that went with the handoff, saying so and telling it to stop"):
+        # Card f2b2db7458cd: a robot stopping on a handed-off card writes where it stopped, and the handoff carries it.
+        with context("that a robot still working a card that went with the handoff writes where it stopped"):
+            with before.each:
+                self.answer = self.queue.item(self.handed[1]).set_steps([{"text": "Run the specs", "state": "done"}, {"text": "Fix the failures: two left in story_map_spec.py", "state": "in_progress"}])
+                self.queue.item(self.handed[1]).step(2).edit("Fix the failures: one left in story_map_spec.py, uncommitted")
+
+            with it("keeps its steps on the card in the handoff's queue file"):
+                card = next(card for card in json.loads(self.saved.read_text(encoding="utf-8"))["prompts"] if card["id"] == self.handed[1])
+                expect([step["text"] for step in card["steps"]]).to(equal(["Run the specs", "Fix the failures: one left in story_map_spec.py, uncommitted"]))
+
+            with it("answers that the card went with the handoff, so the robot stops once it has written it"):
+                expect(self.answer).to(equal({"ok": True, "handed_off": self.handoff.name}))
+
+            with it("leaves the chat's own queue empty"):
+                expect(self.queue.prompts).to(equal([]))
+
+            with it("gives the next chat the card as the robot left it"):
+                self.next_queue.take_up_handoff(self.handoff)
+                card = next(prompt for prompt in self.next_queue.prompts if prompt.id == self.handed[1])
+                expect(card.handed_off_state).to(equal("[step 2 of 2: Fix the failures: one left in story_map_spec.py, uncommitted]"))
+
+        with it("refuses a robot's call on a card that went with a handoff whose queue file is gone, saying so and telling it to stop"):
+            self.saved.unlink()
             try:
                 self.queue.item(self.handed[1]).step(1).done()
                 refusal = ""
             except PromptNotQueued as refused:
                 refusal = str(refused)
             expect(refusal).to(contain(f"went with the handoff {self.handoff.name}", "stop its work"))
+
+        # Card f2b2db7458cd: the lead saved its emptied queue over the handoff's queue file, and the next chat got no card.
+        with context("that the chat saves its emptied queue over the handoff's queue file"):
+            with before.each:
+                self.refused = None
+                try:
+                    self.queue.save_to_file(str(self.saved))
+                except SavedOverHandoffQueue as refused:
+                    self.refused = refused
+
+            with it("refuses, naming the handoff that kept it"):
+                expect(str(self.refused)).to(contain(self.handoff.name, "session.write_handoff"))
+
+            with it("keeps the cards the handoff took in its queue file"):
+                expect(json.loads(self.saved.read_text(encoding="utf-8"))).to(equal(self.before_handoff))
+
+        with it("saves the emptied queue to a file no handoff kept"):
+            elsewhere = self.folder / "elsewhere.json"
+            self.queue.save_to_file(str(elsewhere))
+            expect(json.loads(elsewhere.read_text(encoding="utf-8"))["prompts"]).to(equal([]))
+
+        # Card f2b2db7458cd: the cards a queue loads are its own again, so the band stops no robot working one.
+        with it("takes the cards it loads back off the cards handed off"):
+            self.queue.load_from_file(str(self.saved))
+            expect(data_of(self.queue.show_whole())["handed_off_cards"]).to(equal([]))
 
         with it("keeps a robot's run on a card that went with the handoff, as handed off"):
             self.queue.bot("Spark").record_run(self.handed[1], 8000, 60)

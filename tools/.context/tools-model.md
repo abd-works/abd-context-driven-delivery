@@ -3,7 +3,7 @@
 *Tools* are standalone toolsets an agent or an application calls beside the practices: *SubAgent* hands work to a background sub-agent, *Echo* shows an action's instructions inside a do-not-follow fence, *Granola* files meeting notes and writes the ones that matter as `.context` files, *PromptLog* writes what crossed to the model into the open session's logs, *PromptNotify* shows a toast naming the guidance a tool call used, and the prompt queue (*Queue*, *Bot*, *Item*, *ItemStep*) keeps the work a chat has queued for itself and its robots. Each sits in its own package (`tools/sub_agent`, `tools/echo`, `tools/granola`, `tools/prompt_log`, `tools/prompt_notify`, `tools/prompt_queue`) and imports none of the others; they share one card, `tools/.context/module-context.md`. `tools/drawio_viewer` is a small local web server beside them, not a toolset, and imports nothing from the framework. Nothing in the framework imports this module. The whole model of PromptNotify, internals included, is `tools/prompt_notify/.context/prompt-notify-model.md`; that document is canonical for it.
 
 - **Purpose:** Hold the toolsets that are useful on their own, outside any one practice or action: delegating to a sub-agent, reading what an action instructs, filing meeting notes as context, and showing and logging what crosses to the model.
-- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable, PromptNotQueued, PromptHandedOff, RobotBrief, BriefLevel, CddDirection, CddGuidanceUnknown, RobotSession, ClosingSession, RobotCloseChoices, RobotSessionNotFound
+- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, SavedOverHandoffQueue, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable, PromptNotQueued, PromptHandedOff, RobotBrief, BriefLevel, CddDirection, CddGuidanceUnknown, RobotSession, ClosingSession, RobotCloseChoices, RobotSessionNotFound
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/chat, space/session, space/kanban (Leaving, the steps closing a ticket takes)
 
 ## SubAgent
@@ -180,7 +180,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + of_chat(chat: str, archive: Path | None = None): Queue
 	// a chat id is never a path: an empty one, or one holding a folder separator, a drive or two dots, raises ChatIdNotAnId
 + item(item: str): Item
-	// raises PromptNotQueued for an id the queue does not hold; PromptHandedOff for one the chat's latest handoff took, telling a robot still on it to stop
+	// a card the chat's latest handoff took is the card in the queue that handoff kept beside it, so a robot still on it writes where it stopped there, and each change answers {"ok": true, "handed_off": <handoff>}; raises PromptNotQueued for an id the queue does not hold; PromptHandedOff for one the handoff took once its queue file is gone, telling a robot still on it to stop
 + bot(bot: str): Bot
 	// matched with no regard to case or outer spaces, spelled as the queue first held it
 + show(): str
@@ -193,8 +193,9 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + new_bot(name: str, theme: str, items: list[NewItem], kind: str = ""): dict
 	// {"ok": true, "ids": [...]}; a bot with no name raises RobotNotNamed, a kind neither strategic nor tactical BotKindUnknown
 + save_to_file(path: str): dict
+	// a handoff's kept queue (handoff-{timestamp}.prompt-queue.json beside its handoff) raises SavedOverHandoffQueue and nothing is saved: session.write_handoff alone writes it
 + load_from_file(path: str): dict
-	// keeps a copy of the queue it replaces in the archive first; a missing file raises SavedQueueNotFound, a file holding no queue QueueFileUnreadable
+	// keeps a copy of the queue it replaces in the archive first; each card it loads comes off handed_off_cards, so the band stops no robot working it; a missing file raises SavedQueueNotFound, a file holding no queue QueueFileUnreadable
 + switch_on(): dict
 + switch_off(): dict
 + switch_sub_agent_mode_on(): dict
@@ -218,7 +219,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 	// the lead's MCP tool alone, never a button: keeps a copy of the whole file in the archive, then empties the queue, every item, open or done, and every bot's theme
 + hand_off(): str
 + keep_with_handoff(handoff: Handoff): Path | None
-	// registered with Handoffs.on_written: saves the whole queue file beside the handoff as handoff-{timestamp}.prompt-queue.json; nothing for a queue with no card; the writing chat counts the handoff taken up; once saved, the writing chat's queue stops: one copy of the whole file goes to its archive, every card and theme comes off, their attached files left for the next chat to read, and it is switched off, so only the chat that takes up the handoff works the cards
+	// registered with Handoffs.on_written: saves the whole queue file beside the handoff as handoff-{timestamp}.prompt-queue.json; nothing for a queue with no card; the writing chat counts the handoff taken up; once saved, the writing chat's queue stops: one copy of the whole file goes to its archive, every card and theme comes off, their attached files left for the next chat to read, and it is switched off, so only the chat that takes up the handoff works the cards; handed_off keeps the handoff, its saved file and the cards it took
 + take_up_handoff(handoff: Handoff): int
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
@@ -273,6 +274,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 ---<<raises>>--> QueueFileUnreadable
 ---<<raises>>--> ItemTextEmpty
 ---<<raises>>--> SavedQueueNotFound
+---<<raises>>--> SavedOverHandoffQueue
 ---<<raises>>--> RobotNotNamed
 ---<<raises>>--> RobotNameTaken
 ---<<raises>>--> FullRunTiersUnknown
@@ -788,6 +790,16 @@ A call asked to load a queue from a file that is not there.
 + path: Path
 ----
 
+## SavedOverHandoffQueue : FileExistsError
+
+A call asked to save a queue over the queue a handoff kept beside it (handoff-{timestamp}.prompt-queue.json), which holds the cards the handoff took: session.write_handoff alone writes it, so nothing is saved over it.
+
++ SavedOverHandoffQueue(path: Path, handoff: str)
+------
++ path: Path
++ handoff: str
+----
+
 ## RobotNotNamed : ValueError
 
 A call gave a theme or items to a bot with no name.
@@ -846,7 +858,7 @@ A call named an item the queue does not hold, such as one already sent or remove
 
 ## PromptHandedOff : PromptNotQueued
 
-A call named a card the chat's latest handoff took off its queue: the chat that takes the handoff up works it now, so the robot still on it is told to stop its work, keep what is done and report what it changed.
+A call named a card the chat's latest handoff took off its queue whose kept queue file is gone: the chat that takes the handoff up works it now, so the robot still on it is told to stop its work, keep what is done and report what it changed.
 
 + PromptHandedOff(prompt: str, chat: str, handoff: str)
 ------
