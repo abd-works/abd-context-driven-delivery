@@ -444,11 +444,14 @@ class PersistentNode(ModelNode):
         """change, kept with what each drawing beside a file this node is written in draws (*DrawnBefore*) and where
         each code format declared the node when it removes it (``NodeChange.written_at``), read while the graph still
         holds the node, so each format writes the removal then or, for a format switched off or failed now, later
-        (*RemovalWritten*), and with the name each node its arguments name by path had before the edit
-        (``names_before_edit``)."""
+        (*RemovalWritten*), with the name each node its arguments name by path had before the edit
+        (``names_before_edit``), and for a rename with the path the graph gives the node under its new name
+        (``NodeChange.new_path``), which the log's paths follow."""
         named = self.names_before_edit(change.operation, change.arguments)
         if named:
             change = replace(change, named_before=named)
+        if change.operation == "rename":
+            change = replace(change, new_path=self._path_named(change.arguments["name"]))
         if not self.keeps_drawn_before(change.operation):
             return change
         root = self._source_root
@@ -471,6 +474,14 @@ class PersistentNode(ModelNode):
         # declares, by its format.
         cards = {format: root / at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file}
         return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code=code, cards=cards, other_drawings=others))
+
+    def _path_named(self, name: str) -> str:
+        """The path the graph gives this node once named name (``Node.path_named``), read on the node the graph holds
+        by its node's id, since a node of a model opened apart from the graph, as a story map's, stands under no parent
+        there; on the node it stands on while the graph holds none of that id."""
+        node = self._graph_node
+        held = self.persisted_on.node(node.node_id)
+        return (node if held is None else held).path_named(name)
 
     def keeps_drawn_before(self, operation: str) -> bool:
         """Whether a change of operation keeps what each drawing drew before the graph takes it (*DrawnBefore*), since

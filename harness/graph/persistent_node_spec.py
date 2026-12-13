@@ -215,6 +215,10 @@ with shared_context("a persistent node of a practice"):
         with it("should keep the change in its graph's log"):
             expect([(change.operation, change.arguments) for change in self.graph.changes.after(0)]).to(equal([("rename", {"name": "Basket"})]))
 
+        # Card 4d716955f33b: the log followed a renamed node to a path made from its name argument.
+        with it("should keep on the change the path the graph gives it under its new name"):
+            expect([change.new_path for change in self.graph.changes.after(0)]).to(equal(["basket"]))
+
         with it("should make the change"):
             expect(self.node.name).to(equal("Basket"))
 

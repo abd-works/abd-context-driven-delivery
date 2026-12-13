@@ -512,9 +512,21 @@ class Node:
         children of the same kind, counted from 1 (``step-2``), since a step's words change far more often than it
         moves. The schema says so, not the parsed object, so a graph read back from ``graph.json`` names its nodes the
         same way; with no schema every node is named by its name."""
+        return self._local_name_of(self.name, schema)
+
+    def path_named(self, name: str) -> str:
+        """The node's path once it is named name, by its practice's schema: its path with its own local name the one
+        name gives it (``local_name_by``), in the same folder under the same parent; its path as it is for a node named
+        by its place. A rename's change keeps it, which the change log's paths follow (``NodeChange.new_path``)."""
+        schema = self.schema if self.practice is not None else None
+        path = self.path
+        return path[: len(path) - len(self.local_name_by(schema))] + self._local_name_of(name, schema)
+
+    def _local_name_of(self, name: str, schema: PracticeSchema | None) -> str:
+        """What names the node among its siblings while it is named name (``local_name_by``)."""
         named_by = schema.declaring(self.type, "named_by") if schema is not None else None
         if named_by is None or named_by.field("named_by") != "place":
-            return Name(self.name).kebab
+            return Name(name).kebab
         place = next((index for index, sibling in enumerate(self._place_in_tree()[1], 1) if sibling is self), 1)
         return f"{named_by.key}-{place}"
 

@@ -72,7 +72,10 @@ class NodeChange:
     read while the node was still on the graph, so a format that writes the removal later, such as through
     ``graph.synch``, finds what to take out without the node (*RemovalWritten*). An edit whose argument names another node by its path, such as a class's
     member, keeps that node's name as it was before the edit (named_before, by the argument), so a format written after
-    the graph took the edit, when the path leads nowhere, finds it on the node's own lines."""
+    the graph took the edit, when the path leads nowhere, finds it on the node's own lines. A rename keeps the path the
+    graph gives the node under its new name (new_path, ``Node.path_named``), worked out when it is logged, which the
+    paths after it follow (``path_after``), so the log and the graph join a node by one path however the graph names
+    it (card 4d716955f33b)."""
 
     node_type: str
     node_path: str
@@ -85,18 +88,19 @@ class NodeChange:
     practice: str = ""
     written_at: RemovalPlaces = field(default_factory=RemovalPlaces)
     named_before: dict[str, str] = field(default_factory=dict)
+    new_path: str = ""
 
     @property
     def line(self) -> str:
         """The change as one line of the log."""
         said = {"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name, "practice": self.practice}
-        kept = {name: value for name, value in (("written_at", self.written_at.said()), ("named_before", self.named_before)) if value}
+        kept = {name: value for name, value in (("written_at", self.written_at.said()), ("named_before", self.named_before), ("new_path", self.new_path)) if value}
         return json.dumps({**said, **kept}, ensure_ascii=False)
 
     @classmethod
     def from_line(cls, said: dict) -> "NodeChange":
         """The change one line of the log says."""
-        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]), RemovalPlaces.from_said(said.get("written_at", {})), {str(name): str(value) for name, value in said.get("named_before", {}).items()})
+        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]), RemovalPlaces.from_said(said.get("written_at", {})), {str(name): str(value) for name, value in said.get("named_before", {}).items()}, str(said.get("new_path", "")))
 
 
     def at(self, position: int) -> "NodeChange":
@@ -116,13 +120,16 @@ class NodeChange:
         return path if head is None else head + path[len(changed):]
 
     def _head(self) -> str | None:
-        """The path this change gives the node it renamed or moved: a rename its own name under the same parent
-        (``Name.kebab``), a move under another parent the parent it names, a move before another node that node's
-        parent; None for any other change, and for a node whose path its place gives, as a step's ``step-2``
-        (``PersistentNode.path_names_it``), which a rename or a move leaves as it was."""
+        """The path this change gives the node it renamed or moved: a rename the path it recorded (new_path), else, for
+        a rename logged before renames recorded one, its own name under the same parent (``Name.kebab``); a move under
+        another parent the parent it names, a move before another node that node's parent; None for any other change,
+        and for a node whose path its place gives, as a step's ``step-2`` (``PersistentNode.path_names_it``), which a
+        rename or a move leaves as it was."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
+        if self.operation == "rename" and self.new_path:
+            return self.new_path
         kind = PersistentNode.kinds.get(self.node_type)
         if kind is not None and not kind.path_names_it:
             return None

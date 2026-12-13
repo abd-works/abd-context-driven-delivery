@@ -281,6 +281,25 @@ with description("the change log a graph keeps its edits in"):
         with it("should keep the member's name on disk, read back by another log of the file"):
             expect(ChangeLog(self.file).after(0)[0].named_before).to(equal({"member": "append"}))
 
+    # Card 4d716955f33b: a rename's new path was made from its name argument, which breaks the join the day the graph
+    # names a node's path otherwise, as it names a step by its place.
+    with context("that a rename is appended with the path the graph gives the node under its new name"):
+        with before.each:
+            self.logged = self.log.append(NodeChange("cart.Then", "orders/place-order/step-2", "orders.md", "rename", {"name": "Then the order is paid"}, new_path="orders/place-order/step-2"))
+
+        with it("should keep the path on disk, read back by another log of the file"):
+            expect(ChangeLog(self.file).after(0)[0].new_path).to(equal("orders/place-order/step-2"))
+
+        with it("should follow the node to the path it recorded, not to the kebab case of its new name"):
+            expect(self.log.path_since("orders/place-order/step-2/note", 0)).to(equal("orders/place-order/step-2/note"))
+
+    with context("that a rename is read from a line logged before renames recorded their path"):
+        with before.each:
+            self.file.write_text(_change("Customer Orders").at(1).line + "\n", encoding="utf-8")
+
+        with it("should follow the node to the kebab case of its new name under the same parent"):
+            expect(ChangeLog(self.file).path_since("orders/place-order", 0)).to(equal("customer-orders/place-order"))
+
 
 with description("the turn the edits of one change log take"):
     with before.each:

@@ -54,6 +54,11 @@ with description("a node's path"):
         with it("should have the kebab case of its name as its local name"):
             expect(_named(self.in_graph, "Story", "Cancel Order").local_name).to(equal("cancel-order"))
 
+        # Card 4d716955f33b: a rename keeps the path the graph gives the node under its new name, which the change log's
+        # paths follow.
+        with it("should be named under the same sub-epic by the kebab case of a new name"):
+            expect(_named(self.in_graph, "Story", "Cancel Order").path_named("Refund Order")).to(equal("sell-books/take-orders/refund-order"))
+
     with context("of a scenario in the scenarios file of its sub-epic's folder"):
         with it("should go through the epics its story sits under on the map, the folder the file is in"):
             expect(_named(self.in_graph, "Scenario", "Order one book").path).to(equal("sell-books/take-orders/place-order/order-one-book"))
@@ -68,9 +73,15 @@ with description("a node's path"):
         with it("should follow its scenario's path"):
             expect(_steps(self.in_graph)[1].path).to(equal(f"{self.scenario.path}/step-2"))
 
+        with it("should keep its path under new words, since its place names it"):
+            expect(_steps(self.in_graph)[1].path_named("When the Customer pays")).to(equal(f"{self.scenario.path}/step-2"))
+
     with context("of an increment"):
         with it("should sit in the increments folder of the practice's root, beside the epics"):
             expect(_named(self.in_graph, "Increment", "Maybe Later").path).to(equal("increments/maybe-later"))
+
+        with it("should stay in the increments folder under a new name"):
+            expect(_named(self.in_graph, "Increment", "Maybe Later").path_named("First Slice")).to(equal("increments/first-slice"))
 
     with context("looked up"):
         with it("should find the node the path names"):
