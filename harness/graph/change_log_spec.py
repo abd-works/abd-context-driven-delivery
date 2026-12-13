@@ -122,6 +122,9 @@ with description("the change log a graph keeps its edits in"):
             with it("should say the change it failed at"):
                 expect(self.log.failed_at("drawio")).to(equal(1))
 
+            with it("should cover only the change it failed at"):
+                expect([self.log.failure_covers("drawio", position) for position in (1, 2)]).to(equal([True, False]))
+
             with it("should forget the failure once the format passes the change"):
                 self.log.passed(DRAWIO, 1)
                 expect(self.log.failure_of("drawio")).to(equal(""))

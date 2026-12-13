@@ -249,6 +249,12 @@ with description("a batch of node edits made in one call"):
         with it("should leave its format waiting for every edit of the batch"):
             expect(self.graph.changes.behind(_MARKDOWN)).to(equal(2))
 
+        with it("should hold the failure told for every change of the batch, so no later write tells it again"):
+            expect([self.graph.changes.failure_covers("markdown", position) for position in (1, 2)]).to(equal([True, True]))
+
+        with it("should not hold the failure told for a change after the batch"):
+            expect(self.graph.changes.failure_covers("markdown", 3)).to(equal(False))
+
         with it("should leave the format of the file written where it stood"):
             expect(self.graph.changes.behind(_DRAWIO)).to(equal(0))
 

@@ -194,7 +194,7 @@ class NodeBatch:
             return
         edit = HandEdit.of(log.after(missed[0] - 1)[0], refused, format)
         self._left_waiting(refused.path, format, missed, passes, last)
-        log.failed(format, edit.said, Path(edit.file), edit.change.position)
+        log.failed(format, edit.said, Path(edit.file), edit.change.position, through=last)
         self._graph.failures_told.hand_edit(edit)
 
     def _told_failed_write(self, path: Path, failure: OSError, missed: list[int], passes: HeldPasses, last: int) -> None:
@@ -206,7 +206,7 @@ class NodeBatch:
             return
         failed = FailedWrite(log.after(missed[0] - 1)[0], format, str(path), f"{type(failure).__name__}: {failure}")
         self._left_waiting(path, format, missed, passes, last)
-        log.failed(format, failed.said, path, failed.change.position)
+        log.failed(format, failed.said, path, failed.change.position, through=last)
         self._graph.failures_told.failed(failed)
 
     def _left_waiting(self, path: Path, format: str, missed: list[int], passes: HeldPasses, last: int) -> None:
