@@ -197,4 +197,12 @@ export function createFixtureRepo(root: string): void {
   commitAll(root)
 }
 
+// A run's end: the fixture repository goes, with the worktrees opened beside it. Only a folder that is a git repository is
+// removed, so a BOARD_FIXTURE_ROOT set to some other folder is never emptied.
+export function removeFixtureRepo(root: string): void {
+  if (!existsSync(join(root, '.git'))) return
+  removeWorktrees(root)
+  rmSync(root, { recursive: true, force: true, maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_MILLISECONDS })
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) createFixtureRepo(fixtureRoot)
