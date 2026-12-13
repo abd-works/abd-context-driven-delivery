@@ -213,7 +213,9 @@ export const BROWSE_CATALOGUE_SCENARIOS = `# Sub-epic: Browse Catalogue
 export function seedBookshopScenarios(): void {
   resetSessions(fixtureRoot)
   rmSync(join(fixtureRoot, 'story_tests'), { recursive: true, force: true })
-  rmSync(join(fixtureRoot, THIN_SLICE_FILE), { force: true })
+  // A thin slice with no increments rather than none: the server's graph holds the thin slice file the first show found,
+  // and does not see one a later spec creates by hand, so the increments specs would show no increment after these.
+  writeInto(join(fixtureRoot, THIN_SLICE_FILE), '# Thin slicing\n\n## Increments\n')
   writeInto(join(fixtureRoot, STORY_MAP_FILE), BOOKSHOP_STORY_MAP)
   writeInto(join(fixtureRoot, BROWSE_CATALOGUE_SCENARIOS_FILE), BROWSE_CATALOGUE_SCENARIOS)
   seedActive('checkout-flow')
