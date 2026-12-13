@@ -14,6 +14,7 @@
 | `harness/graph/.context/change-log-persistence-model.md` | the approved object model: *PersistentNode*, *ChangeLog*, *NodeChange*, `Graph.active_formats`, `graph.synch` |
 | commits `4d85fa9fb`, `9a45ce037`, `d2f166d87` | Observed for Stories markdown and the Story UI; every other practice and format is Intended |
 | commit `db6a10701` | Observed in the browser 2026-12-12: an edit on a file changed by hand is made on top of the hand edit; only one that conflicts with it waits, its badge red |
+| card `02de9f06659d` | Observed in the browser 2026-12-13: the status said *saved* for a rename waiting behind a hand edit, and a red badge clicked before the name was put back said only that no node was found and stayed red once it was |
 
 ---
 
@@ -99,7 +100,22 @@ story.persist(change)
 *Then* the markdown badge is red and shows *1*, its tooltip saying the file was changed by hand  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename  
   *And* `.context/story-map.md` is left as the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ wrote it  
-  *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++
+  *And* the **Person** is not asked to keep or overwrite the ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++  
+  *And* the status says the edit waits in the change log and to click its format's badge to write it, never that it is saved
+
+#### Scenario: Synching from a red badge while the conflict is still there keeps it red and says how to clear it
+
+*Given* the markdown badge is red, the rename of *Register Agent Operations* to *Register Operations Of An Agent* waiting behind a ++[Hand Edit](../../../../harness/graph/.context/change-log-persistence-model.md#handedit-value-object)++ that renamed the story *Register Agent Operations By Hand*  
+*When* the **Person** clicks the markdown badge
+
+```realization
+graph.synch()
+  -> graph.node_changed_by(change)
+```
+
+*Then* the markdown badge is still red and shows *1*  
+  *And* its tooltip says `.context/story-map.md` was changed by hand and no longer holds *Register Agent Operations*, and that putting that name back in the file writes the rename  
+  *And* the status says the edit waits in the change log
 
 #### Scenario: Synching from a red badge writes the edit once the conflict is gone
 

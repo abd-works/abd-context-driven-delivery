@@ -338,7 +338,7 @@ node.persist(change)
 
 *Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md` writes the repository *OrderRepository* as a block inside the card of its root *Order*, which markdown cannot rename yet  
 *When* the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`  
-*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and the code file  
+*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes  
   *And* `.context/domain-model.md` is as it was  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it
 
