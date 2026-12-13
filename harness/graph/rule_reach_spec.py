@@ -124,11 +124,16 @@ with description("a graph refreshed with one changed file") as self:
 
 def _refreshed_from_saved(files: dict[str, str], price_list: str) -> RuleFixture:
     """The files read whole, every node holding no violation then made to hold no rules, as a graph held from its saved
-    file holds them, then refreshed after the price list is written as price_list."""
+    file holds them, then refreshed after the price list is written as price_list, noting each node the refresh made
+    rules for (made): a check lets the rules of a node it found nothing on go again."""
     held = practice_from_files(files)
     for node in held.practice.reading.in_graph.nodes():
         if not node.rules.violations:
             node.forget_rules()
+    in_graph = held.practice.reading.in_graph
+    held.made = set()
+    made_before = in_graph.rules_made
+    in_graph.rules_made = lambda node: (held.made.add(id(node)), made_before(node))
     written = held.root / "shop/price_list.py"
     written.write_text(price_list, encoding="utf-8")
     held.practice.reading.graph.refresh([str(written)])
@@ -142,7 +147,7 @@ with description("a graph held from its saved file, refreshed with one changed f
         self.held = _refreshed_from_saved(_SHOP, _PRICE_LIST_IN_CENTS)
 
     with it("should make no rules on a node the change does not reach, whose type carries no rule it runs again"):
-        unmade = [(node.type, node.name) for node in self.held.practice.reading.in_graph.nodes() if node._rules is None]
+        unmade = [(node.type, node.name) for node in self.held.practice.reading.in_graph.nodes() if node._rules is None and id(node) not in self.held.made]
         expect(unmade).to(equal([("Operation", "__init__"), ("Parameter", "sku")]))
 
 

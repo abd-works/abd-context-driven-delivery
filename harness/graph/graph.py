@@ -686,6 +686,16 @@ class Node:
                 self.practice.reading.in_graph.rules_made(self)
         return self._rules
 
+    def let_rules_go_unless_found(self) -> None:
+        """Let this node's rules go when they found nothing here, as a check that ran them all leaves them: the next ask
+        makes them again, and a node holding no violation reads as one whose rules were never made. Paying the rules a
+        catch-up owed on 26 000 nodes kept about 95 MB of rule objects for good (card b0242b16771f)."""
+        if self._rules is None or self._rules.violations:
+            return
+        self._rules = None
+        if self.practice is not None and self.practice.reading.in_graph is not None:
+            self.practice.reading.in_graph.rules_let_go(self)
+
     @property
     def has_rules_made(self) -> bool:
         """Whether this node's rules were made, without which no violation is on it."""
@@ -1597,6 +1607,10 @@ class PracticeNodes:
         """Keep that node's rules were made (``Node.rules``)."""
         self._ruled[id(node)] = node
 
+    def rules_let_go(self, node: Node) -> None:
+        """Keep that node's rules were let go of (``Node.let_rules_go_unless_found``), so no violation is asked of it."""
+        self._ruled.pop(id(node), None)
+
     def ruled_nodes(self) -> list[Node]:
         """Every node the practice holds whose rules were made: every node holding a violation is one of them, and a
         refresh or a save that asked each of a hundred thousand nodes for its violations asks only these (card
@@ -2052,13 +2066,15 @@ class PracticeRuleRun:
         return kept
 
     def _check_node(self, node: Node, context: RuleCheckContext, covering: list, only: set[str] | None) -> None:
-        """Run on node each rule that runs there, or only the rules of only when given, and record what each finds."""
+        """Run on node each rule that runs there, or only the rules of only when given, and record what each finds; the
+        node keeps its rules only when one found something (``Node.let_rules_go_unless_found``)."""
         skipped = {slug for slugs, spans in covering for slug in slugs if self._inside(node, spans)}
         for rule in node.rules:
             if not rule.runs or rule.slug in skipped or (only is not None and rule.slug not in only):
                 continue
             for finding in rule.check(context):
                 rule.record(finding)
+        node.let_rules_go_unless_found()
 
     def _inside(self, node: Node, spans: dict[str, list[tuple[int, int]]]) -> bool:
         """Whether node's lines overlap one of the class spans of its file."""

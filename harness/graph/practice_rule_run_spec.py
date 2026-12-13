@@ -57,6 +57,20 @@ with description("a practice's rules asked for by each node it holds"):
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
+    with context("once its rules checked every node"):
+
+        with it("should keep no rules on a node they found nothing on"):
+            clean = [node.name for node in self.nodes if not node.violations]
+            expect([node.name for node in self.nodes if node.has_rules_made and not node.violations]).to(equal([]))
+            expect(clean).not_to(equal([]))
+
+        with it("should keep its rules on each node they found a violation on"):
+            expect(all(node.has_rules_made for node in self.nodes if node.violations)).to(equal(True))
+
+        with it("should keep a node they found nothing on out of the nodes a violation can be on"):
+            ruled = self.practice.reading.in_graph.ruled_nodes()
+            expect([node.name for node in ruled if not node.violations]).to(equal([]))
+
     with context("by a practice a supplement adds rules to"):
 
         with before.all:
