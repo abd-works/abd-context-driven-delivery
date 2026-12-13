@@ -20,7 +20,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
-from harness.mcp.tool_calls import SLOW_CALL_SECONDS, ThrottledReporter, _StillRunning, _ToolCalls
+from harness.mcp.tool_calls import SLOW_CALL_SECONDS, ThrottledReporter, _StillRunning, _ToolCalls, failed_line
 
 # Short enough that a held call outlives it; long enough that a released call finishes inside it.
 SHORT_SECONDS = 0.02
@@ -321,7 +321,7 @@ with description("tool calls on worker threads") as self:
         with after.each:
             logging.getLogger("harness.mcp.tool_calls").removeHandler(self.logged)
 
-        with it("should log the failure nobody heard"):
+        with it("should log the failure nobody heard, with what it raised on the line that says it failed"):
             failing = HeldWork(value=None)
 
             def fail_when_released(call: ToolCall, reporter) -> object:
@@ -340,7 +340,17 @@ with description("tool calls on worker threads") as self:
                         await anyio.sleep(0.001)
 
             anyio.run(cancel_the_caller)
-            expect(self.logged.messages).to(contain("MCP tool validate.validate failed after its caller stopped waiting"))
+            expect(self.logged.messages).to(contain("MCP tool validate.validate failed after its caller stopped waiting: ValueError: graph is corrupt"))
+
+
+# The server's log once said only "MCP tool step.rename failed" on the line a count of failures reads, its error many
+# lines below in the traceback, so 23 story node tools were counted as failing with no error (card d5c47813ab39).
+with description("the line a failed tool call is logged under"):
+    with it("should name the tool, the failure's type and what it says"):
+        failure = LookupError("no StoryNode 'sell/fill-cart/add-book/step-3' on its story map")
+        expect(failed_line("step.rename", failure)).to(equal(
+            "MCP tool step.rename failed: LookupError: no StoryNode 'sell/fill-cart/add-book/step-3' on its story map"
+        ))
 
 
 with description("a tool's progress reports passed on to its caller"):

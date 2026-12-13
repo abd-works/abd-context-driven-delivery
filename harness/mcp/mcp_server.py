@@ -50,7 +50,7 @@ from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
 from harness.mcp.stop_gate import _StopGate
-from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls
+from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls, failed_line
 
 logger = logging.getLogger(__name__)
 BUILTIN_PING_TOOL = "cdd.ping"
@@ -1194,7 +1194,7 @@ class ChatProtocol:
             logger.warning("MCP tool %s refused: %s", name, refused)
             raise _ChatCallFailed(refused) from refused
         except Exception as failure:
-            logger.exception("MCP tool %s failed", name)
+            logger.exception("%s", failed_line(name, failure))
             raise _ChatCallFailed(failure) from failure
 
     def _call_from_chat(self, name: str, arguments: dict[str, object] | None) -> ToolCall:

@@ -22,6 +22,13 @@ from harness.installation.data_class import SentValue
 
 logger = logging.getLogger(__name__)
 
+
+def failed_line(tool: str, failure: BaseException, when: str = "") -> str:
+    """The line the server's log says tool failed under, when it did, with the failure's type and text on it: a count of
+    the log's failures reads that one line, and with only "MCP tool step.rename failed" on it, 23 story node tools were
+    counted as failing with no error, the error left many lines below in the traceback (card d5c47813ab39)."""
+    return f"MCP tool {tool} failed{when}: {type(failure).__name__}: {failure}"
+
 Reporter = Callable[[str], None]
 # What answers a call on its worker thread, with a reporter for its progress: the value its operation returns, which the
 # server sends as data (a string as it is, anything else as JSON).
@@ -218,7 +225,7 @@ class _RunningCall:
     def log_unheard_failure(self) -> None:
         """Log the run's failure when no caller is left to hear it, so it is never lost."""
         if self._failure is not None:
-            logger.error("MCP tool %s failed after its caller stopped waiting", self.call.request.tool, exc_info=self._failure)
+            logger.error("%s", failed_line(self.call.request.tool, self._failure, " after its caller stopped waiting"), exc_info=self._failure)
 
     async def answer(self, seconds: float) -> SentValue | _StillRunning:
         """The outcome, when the run ends within seconds; otherwise ``_StillRunning``."""
