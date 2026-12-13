@@ -2111,6 +2111,9 @@ class Epic(CodeHeld):
         self.examples = Examples(self)
         self.descendants = Descendants(self)
         self.headings = Headings()
+        # The sub-epics and stories under it that only story tests hold, each its node type and name, which a read of
+        # the story map alone takes from the graph rather than reading the story tests (``held_elsewhere``).
+        self.parts_held_elsewhere: Tuple[Tuple[str, str], ...] = ()
 
     def _copy_fields(self, original: "Epic", copy_part: CopyPart) -> None:
         self.sequential_order, self.estimate = original.sequential_order, original.estimate or ""
@@ -2309,13 +2312,13 @@ class Epic(CodeHeld):
             labels.extend(story.evidence)
         return list(dict.fromkeys(labels))
 
-    def load_map_facts(self, held_elsewhere: Tuple["Node", ...] = ()) -> None:
+    def load_map_facts(self) -> None:
         """An epic is sized by its sub-epics and stories, against the band of its layer, and may name the verb all its
-        stories open with. held_elsewhere are the sub-epics and stories under it that only story tests hold, which a
-        read of the story map alone finds under the epic's node in the graph rather than among its parts."""
+        stories open with: those it holds, and those only story tests hold under it (``parts_held_elsewhere``)."""
         facts = self._name_facts()
+        held_elsewhere = self.parts_held_elsewhere
         facts.count(len(self.epics) + len(self.stories) + len(held_elsewhere), self._child_band_for_layer())
-        story_names = [*(story.name for story in self.stories), *(node.name for node in held_elsewhere if node.type == "Story")]
+        story_names = [*(story.name for story in self.stories), *(name for kind, name in held_elsewhere if kind == "Story")]
         facts.judge(shared_verb=self._shared_opening(story_names))
         self.set_facts(facts.facts)
 

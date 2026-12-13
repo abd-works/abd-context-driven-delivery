@@ -122,8 +122,9 @@ class StoriesReading(PracticeReading):
     # The folder the nodes name their files from, and the files they were read from (``_files_held``).
     _held: tuple[Path, frozenset[Path]] | None = None
     # The scope of a refresh that reads the story maps alone, with the facts the story files gave each node read from
-    # the maps, by its id (``refresh_begins``).
-    _map_alone: tuple[LoadScope, dict[str, dict]] | None = None
+    # the maps, by its id, and the parts only story tests hold under each epic, by the epic's names from the top
+    # (``refresh_begins``).
+    _map_alone: tuple[LoadScope, dict[str, dict], dict[tuple[str, ...], tuple[tuple[str, str], ...]]] | None = None
     # The kinds of edge from a node of the story map to a node of a story file: a refresh of the map alone leads each
     # from the node read again under the same identity (``carries_edges``), so no story file is read or linked again.
     linked_from_child_kinds = frozenset({"scenarios", "examples", "background", "invokes", "shownOn", "uses", "decomposedInto", "delivers", "retires"})
@@ -146,11 +147,20 @@ class StoriesReading(PracticeReading):
         if not again.reads_map_alone(files):
             return
         given: dict[str, dict] = {}
+        held_elsewhere: dict[tuple[str, ...], tuple[tuple[str, str], ...]] = {}
         for node in again.held_from_maps(files):
             keys = (*_FACTS_STORY_FILES_GIVE, *(_FACTS_OF_A_STORY_S_SCENARIOS if node.type == "Story" else ()))
             held = node.facts
             given[node.node_id] = {key: held[key] for key in keys if key in held}
-        self._map_alone = (self.graph.scope, given)
+            if node.type in ("Epic", "SubEpic"):
+                held_elsewhere[again.chain_held(node)] = self._parts_held_elsewhere(node)
+        self._map_alone = (self.graph.scope, given, held_elsewhere)
+
+    def _parts_held_elsewhere(self, epic: Node) -> tuple[tuple[str, str], ...]:
+        """The sub-epics and stories under epic, a node read from a story map, that only story tests hold: a whole read
+        puts them among the epic's parts, so a read of the map alone sizes the epic with them."""
+        children = self.graph.edges.direct_children(epic)
+        return tuple((child.type, child.name) for child in children if child.type in ("Epic", "SubEpic", "Story") and not is_story_map_file(child.source.file or ""))
 
     @property
     def carries_edges(self) -> bool:
@@ -404,7 +414,6 @@ class StoriesReading(PracticeReading):
             # The map alone was read: each story takes back its scenarios, backgrounds and examples before Stories links them.
             self.in_graph.loading.carry_edges()
             self._give_back_facts_of_story_files()
-            self._size_epics_with_parts_held_elsewhere()
         if edited:
             StoriesReadAgain(self).drop_epics_left_empty()
         self._link_background_givens()
@@ -428,6 +437,15 @@ class StoriesReading(PracticeReading):
         self._record_read_fidelities()
         self._warn_of_old_path_folders()
 
+    def _take_parts_held_elsewhere(self, epics: list, above: tuple[str, ...]) -> None:
+        """Give each of epics, and every epic under them, the parts only story tests hold under the node it is read into
+        again, by its names from the top; above, the names of the epics over them."""
+        held_elsewhere = self._map_alone[2]
+        for epic in epics:
+            chain = (*above, epic.name)
+            epic.parts_held_elsewhere = held_elsewhere.get(chain, ())
+            self._take_parts_held_elsewhere(epic.epics, chain)
+
     def _give_back_facts_of_story_files(self) -> None:
         """Give each node read again from the story maps alone the facts its story files gave the node the refresh
         dropped under its identity: the map's own read reads none of those files."""
@@ -439,17 +457,6 @@ class StoriesReading(PracticeReading):
             for key, fact in given.items():
                 if held.get(key) != fact:
                     node.keep_fact(key, fact)
-
-    def _size_epics_with_parts_held_elsewhere(self) -> None:
-        """Size each epic read again from the story maps alone with the sub-epics and stories under it that only story
-        tests hold, which the refresh kept and led to it: a whole read puts them among the epic's parts."""
-        for node_id in self._map_alone[1]:
-            epic = self.in_graph.node(node_id)
-            if epic is None or epic.type not in ("Epic", "SubEpic"):
-                continue
-            held_elsewhere = tuple(child for child in self.graph.edges.direct_children(epic) if child.type in ("Epic", "SubEpic", "Story") and not is_story_map_file(child.source.file or ""))
-            if held_elsewhere:
-                epic.load_map_facts(held_elsewhere)
 
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The fidelity node shows each file it is written in to be at. A story's recorded fidelity is how far its work
@@ -629,7 +636,9 @@ class StoriesReading(PracticeReading):
         edited = self._files_to_read
         story_files = self._story_files(on_file)
         if self.carries_edges:
-            return story_files.maps_alone([path for path in edited if is_story_map_file(path)])
+            read = story_files.maps_alone([path for path in edited if is_story_map_file(path)])
+            self._take_parts_held_elsewhere(read.epics, ())
+            return read
         return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
 
     def _scanned(self, suffixes: set[str]) -> list[Path]:

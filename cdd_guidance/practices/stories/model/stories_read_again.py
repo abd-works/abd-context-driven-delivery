@@ -141,8 +141,8 @@ class StoriesReadAgain:
         maps add has."""
         held = [story for path in maps for story in self._held_from(path) if story.type == "Story"]
         written = {self._chain_written(story) for path in maps for story in self._stories_written_in(path)}
-        kept = {self._chain_held(story) for story in held}
-        moved = [story for story in held if self._chain_held(story) not in written]
+        kept = {self.chain_held(story) for story in held}
+        moved = [story for story in held if self.chain_held(story) not in written]
         added = {chain[-1] for chain in written - kept}
         unplaced = [story for story in self._in_graph.nodes("Story") if story.name in added and not is_story_map_file(story.source.file or "")]
         return [*moved, *unplaced]
@@ -179,8 +179,8 @@ class StoriesReadAgain:
         read = self._reading.practice.formats.for_file(path).opened_from(path, self._reading.practice.story_files(self._root).project)
         return read.descendants.stories()
 
-    def _chain_held(self, story: "Node") -> tuple[str, ...]:
-        """The names of the epics above the story node story, from the top, and its own."""
+    def chain_held(self, story: "Node") -> tuple[str, ...]:
+        """The names of the epics above the story map node story, from the top, and its own."""
         names = [story.name]
         above = self._reading.graph.edges.direct_parent(story)
         while above is not None and above.type in ("Epic", "SubEpic"):
