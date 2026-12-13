@@ -51,6 +51,12 @@ _CHECK_BUDGET_SECONDS = 1.2
 # folder's other files it parsed whole for their documentation, then 4.2 s once it read that alone, and 3.8 s once the
 # worker answered from what the check touched (*AnsweredGraph*).
 _FIRST_CHECK_BUDGET_SECONDS = 5.0
+# A story test whose stories no story map holds, held under no epic by the file alone. A check of it read every story
+# file again, as a whole read, 53 s in the worker on a copy of this repository and 69-84 s in the main session's; read
+# alone, its stories kept under no epic, it took 0.44 s (card 2f5349326f11). The budget leaves a margin for a loaded
+# machine: a check that reads every story file again fails here.
+_STORY_TEST_ALONE = "story_tests/author-story-maps/view-story-map/view_story_map_story.test.md"
+_STORY_TEST_BUDGET_SECONDS = 3.0
 # The warm itself runs in the background as a start restores the session's graph; on a copy of this repository it took
 # 24 s in the worker. A warm that reads far more than one file for each practice fails here.
 _WARM_BUDGET_SECONDS = 60.0
@@ -129,6 +135,9 @@ class _CheckOfOneFile:
         started = time.monotonic()
         self.checked_file = self._checked([_CHECKED], "checked.json")
         self.seconds = time.monotonic() - started
+        started = time.monotonic()
+        self._checked([_STORY_TEST_ALONE], "story-test.json")
+        self.story_test_seconds = time.monotonic() - started
 
     def _held_as_saved(self) -> list[str]:
         """Two of the graph's code files the saved graph holds as they are on disk, those of ``_FIRST_CHECKED_FIRST``
@@ -196,3 +205,6 @@ with description("the check after an edit of one file, on this repository's grap
 
     with it("should take under the budget a check of one file has, 1.2 seconds"):
         expect(self.run.seconds).to(be_below(_CHECK_BUDGET_SECONDS))
+
+    with it("should check a story test whose stories no story map holds without reading every story file, under 3 seconds"):
+        expect(self.run.story_test_seconds).to(be_below(_STORY_TEST_BUDGET_SECONDS))
