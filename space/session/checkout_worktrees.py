@@ -46,8 +46,8 @@ class CheckoutWorktrees:
         self._listing = _NOT_LISTED
         # The main clone's folder of linked worktrees, .git/worktrees, once the worktrees were listed.
         self._worktrees_folder: Path | None = None
-        # When the branches were last listed, and their names.
-        self._branch_listing: tuple[float, list[str]] = (0.0, [])
+        # When the branches were last listed, the answer they were listed for, and their names.
+        self._branch_listing: tuple[float, int | None, list[str]] = (0.0, None, [])
 
     def of_branch_named(self, name: str) -> Path | None:
         """The linked worktree of the branch called exactly name, as git lists them now; none when no linked worktree
@@ -65,21 +65,24 @@ class CheckoutWorktrees:
         return self._read().out.get(Path(folder).resolve())
 
     def branch_names(self) -> list[str]:
-        """Every local branch of the repository, by name."""
-        listing = self._branch_listing
-        if listing[0] and time.monotonic() - listing[0] < _LISTING_SECONDS:
-            return listing[1]
+        """Every local branch of the repository, by name, listed once for each answer: a branch the desktop app made
+        for a chat a moment before the chat's first call is there for that call. A reader that begins no answer lists
+        them again after two seconds."""
+        at, listed_for, branches = self._branch_listing
+        answer = self._sessions.answers.begun_here
+        if at and time.monotonic() - at < _LISTING_SECONDS and (answer is None or answer == listed_for):
+            return branches
         try:
             branches = [branch.name for branch in self._sessions.repo.main_clone.branches]
         except (RuntimeError, OSError):  # a folder in no repository has no branches
             branches = []
-        self._branch_listing = (time.monotonic(), branches)
+        self._branch_listing = (time.monotonic(), answer, branches)
         return branches
 
     def forget(self) -> None:
         """List again at the next ask: a worktree or branch was just made or removed here."""
         self._listing = _NOT_LISTED
-        self._branch_listing = (0.0, [])
+        self._branch_listing = (0.0, None, [])
 
     def in_checkout(self, checkout: Path, path: Path | str) -> Path:
         """path, resolved, moved into checkout when it lies in another checkout of this repository, its main clone or

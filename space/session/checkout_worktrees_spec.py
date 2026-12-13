@@ -5,7 +5,7 @@ import threading
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from space.repo.mock_repo import MockGit
@@ -75,6 +75,18 @@ with description("the linked worktrees of a repository") as self:
 
             with it("should name the new worktree in the second answer"):
                 expect(self.worktrees.has(self.second)).to(equal(True))
+
+        # The desktop app makes a chat's branch and its worktree, and the chat's first call, a moment later, finds the
+        # branch its ticket owns.
+        with context("with a branch made between two answers given within a moment"):
+            with before.each:
+                self.worktrees.branch_names()
+                self.held.branches.add("zeta")
+                self.clock.now += 0.1
+                self.sessions.answers.begin()
+
+            with it("should name the new branch in the second answer"):
+                expect(self.worktrees.branch_names()).to(contain("zeta"))
 
         with context("with a worktree switched to another branch between two answers given within a moment"):
             with before.each:

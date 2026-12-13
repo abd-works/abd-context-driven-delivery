@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Iterator
 
 from harness.mcp.cdd_home import CDD_HOME_ENV
-from space.session.sessions import SERVED_SESSIONS
+from space.repo.repo import SERVED_CHECKOUTS, Repo
+from space.session.sessions import SERVED_SESSIONS, Sessions
 
 
 # Claude Code's settings folder, where a chat's transcript is looked for (``harness.process.claude_chat_process``).
@@ -93,15 +94,59 @@ class ExampleHome:
 
     It names an empty Claude Code settings folder of its own too (``CLAUDE_CONFIG_DIR``): a call from a named chat looks
     for that chat's transcript there, and in the person's own folder that search reads every project they have, which is
-    slow and reads data no example should."""
+    slow and reads data no example should.
+
+    The sessions an example works in come from it too (``sessions``): the ones the process serves for that checkout,
+    serving one answer for the whole example, as production serves one for each call. An example that made a new
+    *Sessions* for each step read every session's record and every branch's owner again on each ask, and made every
+    practice again for each, until one example took over the unit budget."""
 
     def __init__(self) -> None:
         self._saved = {name: os.environ.get(name) for name in (CDD_HOME_ENV, CLAUDE_CONFIG_ENV)}
         self.folder = Path(tempfile.mkdtemp(prefix="cdd-example-home-"))
         os.environ[CDD_HOME_ENV] = str(self.folder)
         os.environ[CLAUDE_CONFIG_ENV] = str(self.folder / "claude")
+        # The sessions of each checkout this example asked for, by the checkout's top.
+        self._sessions: dict[Path, Sessions] = {}
+        # The top of the checkout holding each project the example named, found once: finding it resolves the folder,
+        # which on Windows costs a millisecond or more each time.
+        self._tops: dict[str, Path] = {}
+
+    def sessions(self, project: Path | str) -> Sessions:
+        """The sessions of the checkout holding project, as a call in this example finds them (``Sessions.of_project``),
+        held from the example's first ask to its end and serving the answer that ask began. What the example changes
+        through any session begins a new answer, as every write does; a change it makes as another process would, such
+        as a record written by hand, is seen once it begins a new answer itself (``begin_answer``), as a second call
+        would. A checkout the example makes a git of its own for after its first ask (``MockGit.make_clone``) is
+        another repository from then on, so its sessions are made again on it."""
+        top = self._tops.get(str(project))
+        if top is None:
+            top = self._tops[str(project)] = Repo.of_project(Path(project)).root
+        repo = SERVED_CHECKOUTS.at(top)
+        held = self._sessions.get(repo.root)
+        if held is not None and held.repo is not repo:
+            SERVED_SESSIONS.forget_under(repo.root)
+            held = None
+        if held is None:
+            held = self._sessions[repo.root] = Sessions.of_project(repo.root)
+        return held
+
+    def begin_answer(self) -> None:
+        """Begin a new answer from every checkout's sessions this example asked for, as a second call does, so what
+        another process changed since the last answer is read again. The second call comes after git's changes have
+        settled, so the worktrees are listed again too, however short the moment since the last listing: an answer
+        begun within a quarter of a second keeps the listing before it (*CheckoutWorktrees*), and checkout_worktrees_spec
+        proves that on a clock of its own."""
+        for sessions in self._sessions.values():
+            sessions.worktrees.forget()
+            sessions.answers.begin()
 
     def close(self) -> None:
+        """Name the homes named before, remove this one, and let go of the sessions the example asked for."""
+        for top in self._sessions:
+            SERVED_SESSIONS.forget_under(top)
+        self._sessions.clear()
+        self._tops.clear()
         for name, saved in self._saved.items():
             if saved is None:
                 os.environ.pop(name, None)

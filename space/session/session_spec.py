@@ -77,11 +77,12 @@ def _chat_arguments(chat_id: str, transcript: Path) -> dict[str, str]:
 # (E) Open Work Session
 # (E) Hold Process Session
 def read_beside_branch(spec, branch: str):
-    """The closed session alpha read again, as a board reads it, once another ticket works on branch in a worktree of
-    its own, kept in ``spec.others``."""
+    """The closed session alpha read again, as a board reads it in a call of its own (a new answer), once another ticket
+    works on branch in a worktree of its own, kept in ``spec.others``."""
     spec.others = Path(tempfile.mkdtemp()).resolve()
     spec.held.add_worktree(branch, spec.others / branch.replace("/", "-"))
-    return Sessions(spec.repo).named("alpha")
+    spec.home.begin_answer()
+    return spec.home.sessions(spec.repo).named("alpha")
 
 
 with description("a session"):
@@ -104,7 +105,7 @@ with description("a session"):
             with before.each:
                 self.work = self.root / "work"
                 self.work.mkdir()
-                Sessions(self.root).switch("alpha", self.work, create=True)
+                self.home.sessions(self.root).switch("alpha", self.work, create=True)
 
             with it("should be that session"):
                 expect(self.event().session.name).to(equal("alpha"))
@@ -120,7 +121,7 @@ with description("a session"):
 
             with context("that has closed"):
                 with it("should be the main session again"):
-                    Sessions(self.root).current().close(ToolCall())
+                    self.home.sessions(self.root).current().close(ToolCall())
                     expect(self.event().session.name).to(equal("main"))
 
     # (S) Session --> Read Call Session
@@ -142,7 +143,7 @@ with description("a session"):
             with before.each:
                 self.work = self.repo / "work"
                 self.work.mkdir()
-                Sessions(self.repo).switch("alpha", self.work, create=True)
+                self.home.sessions(self.repo).switch("alpha", self.work, create=True)
 
             with it("should be that session"):
                 expect(ToolCall({}, self.repo).session.record_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
@@ -163,12 +164,12 @@ with description("a session"):
                 self.was = os.getcwd()
                 os.chdir(self.server_folder)
                 try:
-                    Sessions(self.repo).switch("mid-tier", Path("systems"), create=True)
+                    self.home.sessions(self.repo).switch("mid-tier", Path("systems"), create=True)
                 finally:
                     os.chdir(self.was)
 
             with it("should keep the workpath as the project's folder, read from the project, not the server's folder"):
-                expect(Sessions(self.repo).named("mid-tier").workpath).to(equal(self.repo.resolve() / "systems"))
+                expect(self.home.sessions(self.repo).named("mid-tier").workpath).to(equal(self.repo.resolve() / "systems"))
 
     # (S:system) Cdd Server --> Queue Handoff Steps On Session Start
     # The switch and the handoff's queue are made once; each example reads what they left, and the last switches again.
@@ -193,7 +194,7 @@ with description("a session"):
             expect(self.instructions).to(contain("item.done"))
 
         with it("should queue them once, however often the chat switches to it again"):
-            Sessions(self.repo).switch("alpha", call=self.call, create=True)
+            self.home.sessions(self.repo).switch("alpha", call=self.call, create=True)
             expect(len(Queue.of_chat(self.chat).prompts)).to(equal(2))
 
         with after.all:
@@ -210,7 +211,7 @@ with description("a session"):
             os.environ["CDD_CHATS_FOLDER"] = str(self.repo / "chats")
             work = self.repo / "work"
             work.mkdir()
-            Sessions(self.repo).switch("alpha", work, create=True)
+            self.home.sessions(self.repo).switch("alpha", work, create=True)
             stamp = time.time_ns()
             self.writer, self.next_chat = f"writer-{stamp}", f"next-{stamp}"
             writing = Queue.of_chat(self.writer)
@@ -221,7 +222,7 @@ with description("a session"):
             writing.switch_on()
             self.left = [prompt.record for prompt in writing.prompts]
             writer_call = ToolCall.sent({}, self.repo, ToolRequest(ChatPointer.from_request(self.writer)))
-            self.handoff = Path(Sessions(self.repo).current().write_handoff(_HANDOFF_WITH_STEPS, call=writer_call))
+            self.handoff = Path(self.home.sessions(self.repo).current().write_handoff(_HANDOFF_WITH_STEPS, call=writer_call))
             self.next_call = ToolCall.sent({}, self.repo, ToolRequest(ChatPointer.from_request(self.next_chat)))
 
         with it("should save the chat's queue beside the handoff without being asked"):
@@ -238,7 +239,7 @@ with description("a session"):
             expect([copy.name.startswith(WHOLE_FILE_COPY) for copy in kept]).to(equal([True]))
 
         with it("should give a chat that switches to the session each card's attached file, still there to open"):
-            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            self.home.sessions(self.repo).switch("alpha", call=self.next_call, create=True)
             attached = [path for prompt in Queue.of_chat(self.next_chat).prompts for path in prompt.attachments]
             expect([attached, Path(self.attached).is_file()]).to(equal([[self.attached], True]))
 
@@ -249,15 +250,15 @@ with description("a session"):
             expect(Queue.of_chat(self.writer).is_on).to(equal(False))
 
         with it("should load that queue exactly into the queue of a chat that switches to the session"):
-            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            self.home.sessions(self.repo).switch("alpha", call=self.next_call, create=True)
             expect([prompt.record for prompt in Queue.of_chat(self.next_chat).prompts]).to(equal(self.left))
 
         with it("should load each bot's theme with it"):
-            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            self.home.sessions(self.repo).switch("alpha", call=self.next_call, create=True)
             expect(Queue.of_chat(self.next_chat).themes).to(equal({"Spark": "Runs the tiers"}))
 
         with it("should tell the chat the handoff's queue is loaded"):
-            expect(Sessions(self.repo).switch("alpha", call=self.next_call, create=True)).to(contain("Handoff queue loaded"))
+            expect(self.home.sessions(self.repo).switch("alpha", call=self.next_call, create=True)).to(contain("Handoff queue loaded"))
 
         with it("should queue the handoff's steps instead when every saved card is done"):
             # The first handoff emptied the writer's queue; it queues a card again and finishes it before the next one.
@@ -265,8 +266,8 @@ with description("a session"):
             writing.new_item("Write the scenarios", title="Write the scenarios")
             for prompt in writing.prompts:
                 prompt.done()
-            Sessions(self.repo).current().handoffs.write(_HANDOFF_WITH_STEPS, self.writer)
-            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            self.home.sessions(self.repo).current().handoffs.write(_HANDOFF_WITH_STEPS, self.writer)
+            self.home.sessions(self.repo).switch("alpha", call=self.next_call, create=True)
             expect([prompt.text for prompt in Queue.of_chat(self.next_chat).prompts]).to(equal(["Read the handoff", "Run the unit tier"]))
 
         with after.each:
@@ -294,7 +295,7 @@ with description("a session"):
 
         def saved_with(self, name: str, workpath: str) -> Session:
             (self.clone / ".sessions" / name / "session.json").write_text(json.dumps({"name": name, "workpath": workpath}), encoding="utf-8")
-            return Sessions(self.clone).named(name)
+            return self.home.sessions(self.clone).named(name)
 
         with context("that is the first copy's own folder"):
             with before.each:
@@ -338,20 +339,20 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            self.instructions = Sessions(self.repo).switch("alpha", self.work, create=True)
+            self.instructions = self.home.sessions(self.repo).switch("alpha", self.work, create=True)
 
         with it("should return how to keep its log to the agent"):
             expect(self.instructions).to(contain("Keeping the session log"))
 
         with it("should keep the name, the workpath, and the repo path"):
-            session = Sessions(self.called).current()
+            session = self.home.sessions(self.called).current()
             expect(session.name).to(equal("alpha"))
             expect(session.workpath).to(equal(self.work))
             expect(session.checkout.root).to(equal(self.repo.resolve()))
             expect(session.record_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
 
         with it("should write --- 1 as the first line of a new session.log"):
-            first = (Sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8").splitlines()[0]
+            first = (self.home.sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8").splitlines()[0]
             expect("--- 1" in first).to(equal(True))
 
         with it("should keep the name as the open session under the cdd home"):
@@ -372,7 +373,7 @@ with description("a session"):
                 json.dumps({"name": "alpha", "title": "Pet visits", "scope": "feature", "parent": "pawplace"}),
                 encoding="utf-8",
             )
-            Sessions(self.repo).switch("alpha", self.work, create=True)
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
 
         with it("should keep the ticket's title, scope, and parent after it is switched to"):
             stored = json.loads((self.repo / ".sessions" / "alpha" / "session.json").read_text(encoding="utf-8"))
@@ -384,14 +385,14 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            Sessions(self.called).current().close(ToolCall())
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.home.sessions(self.called).current().close(ToolCall())
 
         with it("should clear the open session kept under the cdd home"):
             expect(WorkState(self.repo).session).to(equal(""))
 
         with it("should go back to the main session"):
-            expect(Sessions(self.called).current().name).to(equal("main"))
+            expect(self.home.sessions(self.called).current().name).to(equal("main"))
 
     # (S) Person --> Close Active Session
     # Exploratory testing, gizmo-11: closing main answered nothing, while ticket.close refused it.
@@ -400,7 +401,7 @@ with description("a session"):
             self.repo = Path(tempfile.mkdtemp())
 
         with it("should refuse the close, saying main stays open"):
-            main = Sessions(self.repo).current()
+            main = self.home.sessions(self.repo).current()
             expect(lambda: main.close(ToolCall())).to(raise_error(MainStaysOpenError, "main is the default session and stays open; it cannot close"))
 
     # (S) Session --> Select Existing Session
@@ -410,7 +411,7 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
 
         with context("with only a name"):
             with before.each:
@@ -419,16 +420,16 @@ with description("a session"):
                 (self.repo / ".git").mkdir()
                 os.environ["CDD_REPO"] = str(Path(tempfile.mkdtemp()))
                 os.environ["CDD_PROJECT"] = str(self.repo / "other")
-                self.instructions = Sessions(self.called).switch("alpha", create=True)
+                self.instructions = self.home.sessions(self.called).switch("alpha", create=True)
 
             with it("should bind the existing session from the environment"):
-                session = Sessions(self.called).current()
+                session = self.home.sessions(self.called).current()
                 expect(session.name).to(equal("alpha"))
                 expect(session.checkout.root).to(equal(self.repo.resolve()))
                 expect(session.record_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
 
             with it("should use the workpath stored on that session"):
-                expect(Sessions(self.called).current().workpath).to(equal(self.work.resolve()))
+                expect(self.home.sessions(self.called).current().workpath).to(equal(self.work.resolve()))
 
             with it("should return how to keep its log to the agent"):
                 expect(self.instructions).to(contain("Keeping the session log"))
@@ -446,10 +447,10 @@ with description("a session"):
         # A session's name is its folder and its branch, and git refuses a space in a branch name.
         with context("with a name that has spaces and capitals"):
             with before.each:
-                Sessions(self.repo).switch("Chat UI", self.work, create=True)
+                self.home.sessions(self.repo).switch("Chat UI", self.work, create=True)
 
             with it("should name the session by its slug"):
-                expect(Sessions(self.called).current().name).to(equal("chat-ui"))
+                expect(self.home.sessions(self.called).current().name).to(equal("chat-ui"))
 
             with it("should keep the session in a folder named by its slug"):
                 expect((self.repo / ".sessions" / "chat-ui" / "session.json").is_file()).to(equal(True))
@@ -462,11 +463,11 @@ with description("a session"):
             with before.each:
                 held = MockGit(self.repo.resolve())
                 held.make_clone()
-                Sessions(self.repo).create("beta")
+                self.home.sessions(self.repo).create("beta")
                 self.foreign = Path(tempfile.mkdtemp()).resolve() / "beta"
                 (self.foreign / ".sessions" / "beta").mkdir(parents=True)
-                Sessions(self.repo).named("beta").record.update(lambda fields: setattr(fields, "worktree", str(self.foreign)), "worktree")
-                self.session = Sessions(self.repo).named("beta")
+                self.home.sessions(self.repo).named("beta").record.update(lambda fields: setattr(fields, "worktree", str(self.foreign)), "worktree")
+                self.session = self.home.sessions(self.repo).named("beta")
 
             with after.each:
                 shutil.rmtree(self.foreign.parent, ignore_errors=True)
@@ -484,28 +485,29 @@ with description("a session"):
                 # The repository and its worktree held in memory: what is checked out where is all these examples ask git.
                 self.held = held = MockGit(self.repo.resolve())
                 held.make_clone()
-                Sessions(self.repo).create("alpha")
+                self.home.sessions(self.repo).create("alpha")
                 self.worktree = Path(tempfile.mkdtemp()).resolve() / "alpha"
                 held.add_worktree("alpha", self.worktree)
+                self.home.begin_answer()
                 self.called = self.worktree
 
             with after.each:
                 shutil.rmtree(self.worktree.parent, ignore_errors=True)
 
             with it("should work on that ticket's session"):
-                expect(Sessions(self.called).current().name).to(equal("alpha"))
+                expect(self.home.sessions(self.called).current().name).to(equal("alpha"))
 
             # The board lists the ticket and tracks where it stands from its record, which stays on main; everything
             # else the session writes goes with its work, in the ticket's worktree.
             with it("should keep its record in the ticket's folder in the repository's own .sessions"):
-                expect(Sessions(self.called).current().record_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
+                expect(self.home.sessions(self.called).current().record_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
 
             with it("should keep its work in the ticket's folder in its worktree's .sessions"):
-                expect(Sessions(self.called).current().work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
+                expect(self.home.sessions(self.called).current().work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
 
             with context("that works"):
                 with before.each:
-                    self.session = Sessions(self.called).current()
+                    self.session = self.home.sessions(self.called).current()
                     self.session.mark_loop(ToolCall())
                     self.handoff = Path(self.session.write_handoff("Next steps"))
                     self.session.record.extra("ticket").save(stage="Specification")
@@ -529,7 +531,7 @@ with description("a session"):
             # Opening a ticket records the branch and worktree it works in, as the board's open does.
             with context("that closes with its work in its worktree"):
                 with before.each:
-                    self.session = Sessions(self.called).current()
+                    self.session = self.home.sessions(self.called).current()
                     self.session.checkout.record_opened()
                     self.session.mark_loop(ToolCall())
                     self.session.folder.move_to_closed()
@@ -544,7 +546,8 @@ with description("a session"):
                 # session, such as the board's, still finds its work, its log among it, in the worktree kept.
                 with context("that the board reads again"):
                     with before.each:
-                        self.read_again = Sessions(self.repo).named("alpha")
+                        self.home.begin_answer()
+                        self.read_again = self.home.sessions(self.repo).named("alpha")
 
                     with it("should keep its worktree as its own"):
                         expect(self.read_again.checkout.own_worktree.root.resolve()).to(equal(self.worktree))
@@ -561,7 +564,7 @@ with description("a session"):
                 with context("whose record names only its branch"):
                     with before.each:
                         self.session.record.update(lambda fields: setattr(fields, "worktree", ""), "worktree forgotten")
-                        self.read_again = Sessions(self.repo).named("alpha")
+                        self.read_again = self.home.sessions(self.repo).named("alpha")
 
                     with it("should keep the worktree its branch is open in as its own"):
                         expect(self.read_again.checkout.own_worktree.root.resolve()).to(equal(self.worktree))
@@ -570,10 +573,11 @@ with description("a session"):
             # worktree; the record's move then takes that work along.
             with context("that closes once its worktree is gone"):
                 with before.each:
-                    self.session = Sessions(self.called).current()
+                    self.session = self.home.sessions(self.called).current()
                     self.session.checkout.record_opened()
                     self.session.mark_loop(ToolCall())
                     self.held.remove_worktree(self.worktree)
+                    self.home.begin_answer()
                     self.session.folder.move_to_closed()
 
                 with it("should keep its work beside its record among the closed sessions"):
@@ -591,8 +595,10 @@ with description("a session"):
                         ]
                         for patched in self.patched:
                             patched.start()
-                        # Sessions made anew list the worktrees anew, so the listing's own questions are counted too.
-                        self.read_again = Sessions(self.repo).named("alpha")
+                        # The board's read is a call of its own: its new answer lists the worktrees again, so the
+                        # listing's own questions are counted too.
+                        self.home.begin_answer()
+                        self.read_again = self.home.sessions(self.repo).named("alpha")
                         self.worktree_found = self.read_again.checkout.own_worktree
 
                     with after.each:
@@ -634,11 +640,11 @@ with description("a session"):
             # The board and the chat bar name the active ticket by the open session's name, so it follows the worktree
             # as current does: the ticket's own chat shows the ticket, not main.
             with it("should name that ticket as the session open"):
-                expect(Sessions(self.called).opened.name_for("")).to(equal("alpha"))
+                expect(self.home.sessions(self.called).opened.name_for("")).to(equal("alpha"))
 
             with context("that a chat in the repository's own folder switches to"):
                 with before.each:
-                    self.instructions = Sessions(self.repo).switch("alpha", call=ToolCall({}, self.repo), create=True)
+                    self.instructions = self.home.sessions(self.repo).switch("alpha", call=ToolCall({}, self.repo), create=True)
 
                 with it("should say the chat works outside the ticket's worktree"):
                     expect(self.instructions).to(contain(f"This chat works in {self.repo.resolve()}, but alpha's worktree is {self.worktree.resolve()}"))
@@ -648,7 +654,7 @@ with description("a session"):
 
             with context("that a chat in the ticket's worktree switches to"):
                 with it("should give no warning"):
-                    instructions = Sessions(self.worktree).switch("alpha", call=ToolCall({}, self.worktree), create=True)
+                    instructions = self.home.sessions(self.worktree).switch("alpha", call=ToolCall({}, self.worktree), create=True)
                     expect(instructions).not_to(contain("This chat works in"))
 
             # A session's root has to be in its own worktree: a workpath saved into the repository's own folder, as
@@ -661,7 +667,7 @@ with description("a session"):
                     fields = json.loads(stored.read_text(encoding="utf-8"))
                     fields.update(workpath=str(self.repo.resolve() / "harness"), repo_path=str(self.repo.resolve()))
                     stored.write_text(json.dumps(fields), encoding="utf-8")
-                    self.session = Sessions(self.repo).named("alpha")
+                    self.session = self.home.sessions(self.repo).named("alpha")
 
                 with it("should work in that folder in the ticket's worktree"):
                     expect(self.session.work_root).to(equal(self.worktree.resolve() / "harness"))
@@ -677,7 +683,7 @@ with description("a session"):
                         expect(self.session.record.fields.workpath).to(equal("harness"))
 
                     with it("should keep working in that folder in the ticket's worktree"):
-                        expect(Sessions(self.repo).named("alpha").work_root).to(equal(self.worktree.resolve() / "harness"))
+                        expect(self.home.sessions(self.repo).named("alpha").work_root).to(equal(self.worktree.resolve() / "harness"))
 
             # The ticket's branch carries its own .context/config.json, which can name other practice folders and
             # default formats than main's: the ticket reads its own, whichever checkout's sessions read the ticket.
@@ -687,7 +693,7 @@ with description("a session"):
 
                     ContextConfig(self.repo).update(practice_folders={"stories": "main-stories"})
                     ContextConfig(self.worktree).update(practice_folders={"stories": "ticket-stories"})
-                    self.session = Sessions(self.repo).named("alpha")
+                    self.session = self.home.sessions(self.repo).named("alpha")
 
                 with it("should take each practice's folder from its worktree's config.json"):
                     expect(self.session.context_config.practice_folder("stories")).to(equal("ticket-stories"))
@@ -695,31 +701,31 @@ with description("a session"):
             # The worktree holds only its ticket's work, so a chat there always opens the ticket's session.
             with context("that a chat in the ticket's worktree switches naming no session"):
                 with before.each:
-                    self.instructions = Sessions(self.worktree).switch(call=ToolCall({}, self.worktree))
+                    self.instructions = self.home.sessions(self.worktree).switch(call=ToolCall({}, self.worktree))
 
                 with it("should open the ticket's session"):
-                    expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+                    expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
                 with it("should return how to keep its log"):
                     expect(self.instructions).to(contain("Keeping the session log"))
 
             with context("that a chat in the ticket's worktree switches to main"):
                 with before.each:
-                    self.instructions = Sessions(self.worktree).switch("main", call=ToolCall({}, self.worktree))
+                    self.instructions = self.home.sessions(self.worktree).switch("main", call=ToolCall({}, self.worktree))
 
                 with it("should open the ticket's session"):
-                    expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+                    expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
                 with it("should say the worktree belongs to the ticket"):
                     expect(self.instructions).to(contain("This chat works in alpha's own worktree, so its session is alpha, not main"))
 
             with context("that a chat in the ticket's worktree switches to another ticket"):
                 with before.each:
-                    Sessions(self.repo).create("beta")
-                    self.instructions = Sessions(self.worktree).switch("beta", call=ToolCall({}, self.worktree), create=True)
+                    self.home.sessions(self.repo).create("beta")
+                    self.instructions = self.home.sessions(self.worktree).switch("beta", call=ToolCall({}, self.worktree), create=True)
 
                 with it("should open the worktree's ticket"):
-                    expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+                    expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
                 with it("should say the worktree belongs to the ticket"):
                     expect(self.instructions).to(contain("so its session is alpha, not beta"))
@@ -732,11 +738,12 @@ with description("a session"):
             with before.each:
                 held = MockGit(self.repo.resolve())
                 held.make_clone()
-                Sessions(self.repo).create("beta")
-                Sessions(self.repo).named("beta").folder.move_to_closed()
+                self.home.sessions(self.repo).create("beta")
+                self.home.sessions(self.repo).named("beta").folder.move_to_closed()
                 self.worktree = Path(tempfile.mkdtemp()).resolve() / "scratch"
                 held.add_worktree("scratch", self.worktree)
-                self.main = Sessions(self.worktree).named("main")
+                self.home.begin_answer()
+                self.main = self.home.sessions(self.worktree).named("main")
 
             with after.each:
                 shutil.rmtree(self.worktree.parent, ignore_errors=True)
@@ -751,36 +758,36 @@ with description("a session"):
                 expect(self.main.session_graph.saved_file).to(equal(self.worktree / ".sessions" / "main" / "graph.json"))
 
             with it("should keep an open ticket's work in the worktree's .sessions"):
-                expect(Sessions(self.worktree).named("alpha").work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
+                expect(self.home.sessions(self.worktree).named("alpha").work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
 
             # A closed session's work was brought beside its record when it closed, so it is read there from any checkout.
             with it("should keep a closed session's work beside its record"):
-                expect(Sessions(self.worktree).named("beta").work_folder).to(equal(self.repo.resolve() / ".sessions" / "_complete" / "beta"))
+                expect(self.home.sessions(self.worktree).named("beta").work_folder).to(equal(self.repo.resolve() / ".sessions" / "_complete" / "beta"))
 
             with it("should keep main's work beside its record when read from the repository's own folder"):
-                expect(Sessions(self.repo).named("main").work_folder).to(equal(self.repo.resolve() / ".sessions" / "main"))
+                expect(self.home.sessions(self.repo).named("main").work_folder).to(equal(self.repo.resolve() / ".sessions" / "main"))
 
         with context("with a repo path"):
             with before.each:
-                self.instructions = Sessions(self.repo).switch("alpha", create=True)
+                self.instructions = self.home.sessions(self.repo).switch("alpha", create=True)
 
             with it("should keep its record under that repo at sessions and the name"):
-                expect(Sessions(self.called).current().record_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
+                expect(self.home.sessions(self.called).current().record_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
 
             # A session with no worktree of its own keeps its work beside its record.
             with it("should keep its work in its record folder"):
-                expect(Sessions(self.called).current().work_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
+                expect(self.home.sessions(self.called).current().work_folder).to(equal(self.repo.resolve() / ".sessions" / "alpha"))
 
             with it("should read the workpath from that session"):
-                expect(Sessions(self.called).current().workpath).to(equal(self.work.resolve()))
+                expect(self.home.sessions(self.called).current().workpath).to(equal(self.work.resolve()))
 
         with context("that another client of the same chat switches"):
             with it("should reload the named session instead of keeping stale memory"):
-                Sessions(self.repo).switch("alpha", self.work, create=True)
-                Sessions(self.repo).switch("beta", self.work, create=True)
-                expect(Sessions(self.called).current().name).to(equal("beta"))
+                self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+                self.home.sessions(self.repo).switch("beta", self.work, create=True)
+                expect(self.home.sessions(self.called).current().name).to(equal("beta"))
                 WorkState(self.repo).session = "alpha"
-                expect(Sessions(self.called).current().name).to(equal("alpha"))
+                expect(self.home.sessions(self.called).current().name).to(equal("alpha"))
 
     # (S) Session --> Open Session Loop
     with context("that opens a loop"):
@@ -789,14 +796,14 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
 
         with it("should seed loop 1 in session.log when the session is new"):
-            log = (Sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8")
+            log = (self.home.sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8")
             expect("--- 1" in log).to(equal(True))
 
         with it("should mark loops via mark_loop when a session is current"):
-            expect(Sessions(self.called).current().mark_loop(ToolCall())).to(equal("2"))
+            expect(self.home.sessions(self.called).current().mark_loop(ToolCall())).to(equal("2"))
 
     with context("that resumes loop numbering from session.log"):
         with before.each:
@@ -804,19 +811,19 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            Sessions(self.called).current().log.record(LogLine("---", subject="2"))
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.home.sessions(self.called).current().log.record(LogLine("---", subject="2"))
 
         with it("should append the next loop after switch without in-memory loops"):
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            expect(Sessions(self.called).current().mark_loop(ToolCall())).to(equal("3"))
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            expect(self.home.sessions(self.called).current().mark_loop(ToolCall())).to(equal("3"))
 
     # A ticket's moves and marks are lines of its session's log, which the log answers rather than its readers scanning it.
     with context("whose log records moves and marks on the board's stages"):
         with before.each:
             self.repo = Path(tempfile.mkdtemp())
-            Sessions(self.repo).switch("alpha", self.repo, create=True)
-            self.log = Sessions(self.repo).current().log
+            self.home.sessions(self.repo).switch("alpha", self.repo, create=True)
+            self.log = self.home.sessions(self.repo).current().log
             for verb, stage in (("move", "Discovery"), ("done", "Discovery"), ("move", "Specification"), ("in-progress", "Specification")):
                 self.log.record(LogLine(verb, subject=stage))
 
@@ -837,21 +844,21 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
             self.failure = RuntimeError("boom")
 
         with it("should write the trace to session.err"):
-            Sessions(self.called).current().log.by(None).failure(self.failure)
-            err = (Sessions(self.called).current().work_folder / "session.err").read_text(encoding="utf-8")
+            self.home.sessions(self.called).current().log.by(None).failure(self.failure)
+            err = (self.home.sessions(self.called).current().work_folder / "session.err").read_text(encoding="utf-8")
             expect("boom" in err).to(equal(True))
 
         with it("should point the session.log line at that session.err file"):
-            Sessions(self.called).current().log.by(None).failure(self.failure)
-            log = (Sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8")
+            self.home.sessions(self.called).current().log.by(None).failure(self.failure)
+            log = (self.home.sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8")
             expect("session.err" in log).to(equal(True))
 
         with it("should append a second failure without overwriting session.err"):
-            session = Sessions(self.called).current()
+            session = self.home.sessions(self.called).current()
             session.log.by(None).failure(RuntimeError("first"))
             session.log.by(None).failure(RuntimeError("second"))
             err = (session.work_folder / "session.err").read_text(encoding="utf-8")
@@ -863,8 +870,8 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.session = Sessions(self.called).current()
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.session = self.home.sessions(self.called).current()
 
         with it("should append session.err and session.log when an agent tool raises"):
             from harness.mcp.mcp_server import McpHost
@@ -893,8 +900,8 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.session = Sessions(self.called).current()
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.session = self.home.sessions(self.called).current()
             self.transcript = _chat_in(self.session, "mcp-dispatch-chat").transcript
 
         with it("should append a tool line when the MCP host invokes an agent tool"):
@@ -915,8 +922,8 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.session = Sessions(self.called).current()
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.session = self.home.sessions(self.called).current()
             self.chat_log = self.session.log.by(_chat_in(self.session, "note-chat"))
 
         with it("should append a note line with message paths and chat pointer"):
@@ -946,8 +953,8 @@ with description("a session"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.session = Sessions(self.called).current()
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.session = self.home.sessions(self.called).current()
             self.chat_log = self.session.log.by(_chat_in(self.session))
             self.edited = self.work / "cart.py"
             self.edited.write_text("class Cart:\n    pass\n", encoding="utf-8")
@@ -958,8 +965,8 @@ with description("a session"):
                 bare = Path(tempfile.mkdtemp())
                 work = bare / "work"
                 work.mkdir()
-                Sessions(bare).switch("alpha", work, create=True)
-                self.bare_session = Sessions(self.called).current()
+                self.home.sessions(bare).switch("alpha", work, create=True)
+                self.bare_session = self.home.sessions(self.called).current()
                 self.bare_session.log.by(None).action("sketch", [work / "x.py"])
 
             with it("should log the action as from no chat"):
@@ -1029,11 +1036,11 @@ with description("a session"):
             (self.repo / ".git").mkdir()
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.record_folder = Sessions(self.called).current().record_folder
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.record_folder = self.home.sessions(self.called).current().record_folder
 
         with it("should read the repo path and the workpath from that session"):
-            session = Sessions(self.repo).held.load(self.record_folder)
+            session = self.home.sessions(self.repo).held.load(self.record_folder)
             expect(session.checkout.root).to(equal(self.repo.resolve()))
             expect(session.workpath).to(equal(self.work.resolve()))
 
@@ -1045,11 +1052,11 @@ with description("a session"):
             (self.repo / ".git").mkdir()
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
 
         with it("should keep the given workpath and take the repo root from it"):
-            Sessions(self.work).switch("alpha", self.work, create=True)
-            session = Sessions(self.called).current()
+            self.home.sessions(self.work).switch("alpha", self.work, create=True)
+            session = self.home.sessions(self.called).current()
             expect(session.workpath).to(equal(self.work.resolve()))
             expect(session.checkout.root).to(equal(self.repo.resolve()))
 
@@ -1070,15 +1077,15 @@ with description("a loop"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.first = Sessions(self.called).current().log.by(None).next_loop()
-            self.second = Sessions(self.called).current().log.by(None).next_loop()
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.first = self.home.sessions(self.called).current().log.by(None).next_loop()
+            self.second = self.home.sessions(self.called).current().log.by(None).next_loop()
 
         with it("should take the next loop number"):
             expect(self.second.number).to(equal(self.first.number + 1))
 
         with it("should append the loop marker to session.log"):
-            log = (Sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8")
+            log = (self.home.sessions(self.called).current().work_folder / "session.log").read_text(encoding="utf-8")
             expect(f"--- {self.second.number}" in log).to(equal(True))
 
     with context("that has log entries"):
@@ -1087,8 +1094,8 @@ with description("a loop"):
             self.called = self.repo
             self.work = self.repo / "work"
             self.work.mkdir()
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.session = Sessions(self.called).current()
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.session = self.home.sessions(self.called).current()
             chat_log = self.session.log.by(_chat_in(self.session, "loop-chat"))
             self.opened = chat_log.next_loop()
             chat_log.action("sketch", [self.work / "cart.py"])
@@ -1101,8 +1108,8 @@ with description("a loop"):
             expect(reloaded.entries[0]).to(contain(f"--- {reloaded.number}"))
 
         with it("should reload log lines from session.log when accessed by loop number"):
-            Sessions(self.repo).switch("alpha", create=True)
-            reloaded = Sessions(self.called).current().log.loop_at(self.opened.number)
+            self.home.sessions(self.repo).switch("alpha", create=True)
+            reloaded = self.home.sessions(self.called).current().log.loop_at(self.opened.number)
             expect(any("sketch" in line for line in reloaded.entries)).to(equal(True))
 
         with it("should read a loop with transcripts via read_loop"):
@@ -1113,7 +1120,7 @@ with description("a loop"):
             )
             chat_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
             self.session.log.by(ChatPointer(chat_id, chat, "1")).action("validate", [self.work / "cart.py"])
-            body = Sessions(self.called).current().read_loop(self.opened.number)
+            body = self.home.sessions(self.called).current().read_loop(self.opened.number)
             expect("loop read" in body and "validate" in body).to(equal(True))
 
         with context("that is asked for a loop it has not marked"):
@@ -1141,8 +1148,8 @@ with description("an action"):
         self.called = self.repo
         self.work = self.repo / "work"
         self.work.mkdir()
-        Sessions(self.repo).switch("alpha", self.work, create=True)
-        self.session = Sessions(self.called).current()
+        self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+        self.session = self.home.sessions(self.called).current()
         self.chat_log = self.session.log.by(_chat_in(self.session, "action-chat"))
 
     # (S) Session --> Record Validation Run
@@ -1519,8 +1526,8 @@ with description("a practice"):
                 from harness.installation.context_config import ContextConfig
 
                 ContextConfig(self.repo).update(practice_folders={"bdd": "."})
-                Sessions(self.repo).switch("alpha", create=True)
-                self.session = Sessions(self.called).current()
+                self.home.sessions(self.repo).switch("alpha", create=True)
+                self.session = self.home.sessions(self.called).current()
                 self.opened = self.session.practice("bdd")
 
             with it("should point that practice's folder at the workpath"):
@@ -1531,8 +1538,8 @@ with description("a practice"):
                 from harness.installation.context_config import ContextConfig
 
                 ContextConfig(self.repo).update(default_formats={"*": ["default", "drawio", "whiteboard"], "stories.scenarios": ["python"]})
-                Sessions(self.repo).switch("alpha", create=True)
-                self.stories = Sessions(self.called).current().practice("stories")
+                self.home.sessions(self.repo).switch("alpha", create=True)
+                self.stories = self.home.sessions(self.called).current().practice("stories")
 
             with it("should choose a fidelity's own default and the diagram formats it writes until the session chooses"):
                 expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "whiteboard"]))
@@ -1549,8 +1556,8 @@ with description("a practice"):
                 self.custom = self.repo / "custom-bdd"
                 self.custom.mkdir()
                 self.session.practice("bdd").keep_root(self.custom)
-                Sessions(self.repo).switch("alpha", create=True)
-                self.session = Sessions(self.called).current()
+                self.home.sessions(self.repo).switch("alpha", create=True)
+                self.session = self.home.sessions(self.called).current()
                 self.opened = self.session.practice("bdd")
 
             with it("should point that practice's folder at that folder"):
@@ -1617,12 +1624,12 @@ with description("a practice"):
             self.work = self.repo / "work"
             self.work.mkdir()
             self.tree = _REPO_ROOT / "harness" / "guidance"
-            Sessions(self.repo).switch("alpha", self.work, create=True)
-            self.session = Sessions(self.called).current()
+            self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+            self.session = self.home.sessions(self.called).current()
             for practice in ("clean_engineering", "stories", "bdd"):
                 self.session.practice(practice).keep_root(self.tree)
-            Sessions(self.repo).switch("alpha", create=True)
-            self.session = Sessions(self.called).current()
+            self.home.sessions(self.repo).switch("alpha", create=True)
+            self.session = self.home.sessions(self.called).current()
             started = time.perf_counter()
             self.opened = [self.session.practice(name) for name in ("clean_engineering", "stories", "bdd")]
             self.elapsed = time.perf_counter() - started
@@ -1665,8 +1672,8 @@ with description("a session working in a folder of its own, holding an aggregate
         for name in ("client.ts", "helpers.ts"):
             (self.work / "sales" / "client").mkdir(parents=True, exist_ok=True)
             (self.work / "sales" / "client" / name).write_text("export class Client {}\n", encoding="utf-8")
-        Sessions(self.repo).switch("alpha", self.work, create=True)
-        self.model = Sessions(self.repo).current().practice("ddd").fidelities["model"]
+        self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+        self.model = self.home.sessions(self.repo).current().practice("ddd").fidelities["model"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1732,10 +1739,10 @@ def _changed_code_repo() -> tuple[Path, Path, list[Path]]:
     return repo, work, changed
 
 
-def _session_changing(repo: Path, work: Path, changed: list[Path]) -> Session:
-    """The session alpha of repo working in work, whose branch changed the files changed."""
-    Sessions(repo).switch("alpha", work, create=True)
-    session = Sessions(repo).current()
+def _session_changing(home: ExampleHome, repo: Path, work: Path, changed: list[Path]) -> Session:
+    """The session alpha of repo working in work, whose branch changed the files changed, as home's sessions hold it."""
+    home.sessions(repo).switch("alpha", work, create=True)
+    session = home.sessions(repo).current()
     session.session_files.branch_changes.files = lambda: {file.resolve() for file in changed}
     return session
 
@@ -1749,7 +1756,7 @@ with description("a session whose branch changed code in the folder it works in"
     with before.all:
         self.home = ExampleHome()
         self.repo, work, changed = _changed_code_repo()
-        self.listed = _session_changing(self.repo, work, changed).practice("clean_engineering").fidelities["code"].session_output.written.files()
+        self.listed = _session_changing(self.home, self.repo, work, changed).practice("clean_engineering").fidelities["code"].session_output.written.files()
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1780,7 +1787,7 @@ with description("a session whose branch changed code in the folder it works in"
             self.module_repo, work, _ = _changed_code_repo()
             for module in ("orders", "billing"):
                 (work / module / f"{module}.py").write_text("x" + chr(10), encoding="utf-8")
-            written = _session_changing(self.module_repo, work, [work / "orders" / "orders.py"]).practice("clean_engineering").fidelities["code"].session_output.written
+            written = _session_changing(self.home, self.module_repo, work, [work / "orders" / "orders.py"]).practice("clean_engineering").fidelities["code"].session_output.written
             self.module_files = [entry.path for entry in written.files()["python"]]
             (work / "orders" / "orders.py").unlink()
             self.has_found_output = written.has_found_output()
@@ -1818,8 +1825,8 @@ with description("a session whose UX work has an information architecture, a pub
         for file, text in written.items():
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text, encoding="utf-8")
-        Sessions(self.repo).switch("alpha", self.work, create=True)
-        ux = Sessions(self.repo).current().practice("ux")
+        self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+        ux = self.home.sessions(self.repo).current().practice("ux")
         self.reviewed = ux.fidelities["front_end_code"].session_output.written.files_to_review()
         self.design_view = ux.design_view
 
@@ -1859,8 +1866,8 @@ with description("a session whose story map is drawn on a whiteboard") as self:
         self.work = self.repo / "work"
         (self.work / ".context").mkdir(parents=True)
         (self.work / ".context" / "story-map.whiteboard").write_text(Whiteboard("Story Map").save(), encoding="utf-8")
-        Sessions(self.repo).switch("alpha", self.work, create=True)
-        self.story_map = Sessions(self.repo).current().practice("stories").fidelities["story_map"]
+        self.home.sessions(self.repo).switch("alpha", self.work, create=True)
+        self.story_map = self.home.sessions(self.repo).current().practice("stories").fidelities["story_map"]
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1905,7 +1912,7 @@ class _GuidanceProject:
         self.repo = Path(tempfile.mkdtemp(prefix="session-guidance-")).resolve()
         (self.repo / ".git").mkdir()
         (self.repo / "work").mkdir()
-        sessions = Sessions(self.repo)
+        sessions = self._home.sessions(self.repo)
         sessions.switch("alpha", self.repo / "work", create=True)
         self.session = sessions.current()
         self.session.guidance.select(["discovery"], ["stories"], None)
@@ -1924,7 +1931,7 @@ with description("a session's guidance selection") as self:
         (self.repo / ".git").mkdir()
         (self.repo / "work").mkdir()
         # One Sessions switches and answers the session, so its practices are made once, not again for a second Sessions.
-        sessions = Sessions(self.repo)
+        sessions = self.home.sessions(self.repo)
         sessions.switch("alpha", self.repo / "work", create=True)
         self.session = sessions.current()
 
@@ -1966,23 +1973,23 @@ with description("a session's guidance selection") as self:
 
             with it("should read the code chip as not chosen"):
                 self.session.toggle_guidance("format", "code")
-                chips = {group.label: group.is_chosen for group in Sessions(self.repo).current().guidance_selection().formats}
+                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
                 expect(chips["code"]).to(equal(False))
 
             with it("should read the code chip as chosen again when pressed again"):
                 self.session.toggle_guidance("format", "code")
                 self.session.toggle_guidance("format", "code")
-                chips = {group.label: group.is_chosen for group in Sessions(self.repo).current().guidance_selection().formats}
+                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
                 expect(chips["code"]).to(equal(True))
 
             # Reported 2026-12-07 (issue #146): the chip switches, and a fidelity whose only format is in the group keeps it.
             with it("should keep python chosen for the scenarios, its only format"):
                 self.session.toggle_guidance("format", "code")
-                expect(Sessions(self.repo).current().practice("stories").guidance.fidelities.entries["scenarios"].session_output.chosen_formats).to(equal(["python"]))
+                expect(self.home.sessions(self.repo).current().practice("stories").guidance.fidelities.entries["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
             with it("should leave python out of the command the play button runs"):
                 self.session.toggle_guidance("format", "code")
-                expect(Sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("python"))
+                expect(self.home.sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("python"))
 
     # Reported 2026-12-07 (issue #146): with every stage and practice switched off the chat bar covers every fidelity, and
     # pressing the code chip off was refused because the UX mockup writes only html. Every press of a chip switches it, and
@@ -1998,7 +2005,7 @@ with description("a session's guidance selection") as self:
             expect({group.label: group.is_chosen for group in self.selected.formats}["code"]).to(equal(False))
 
         with it("should keep html chosen for the UX mockup, its only format"):
-            expect(Sessions(self.repo).current().practice("ux").guidance.fidelities.entries["mockup"].session_output.chosen_formats).to(equal(["html"]))
+            expect(self.home.sessions(self.repo).current().practice("ux").guidance.fidelities.entries["mockup"].session_output.chosen_formats).to(equal(["html"]))
 
         with it("should still switch a stage pressed next"):
             expect([stage.name for stage in self.session.toggle_guidance("stage", "discovery").stages if stage.is_selected]).to(equal(["discovery"]))
@@ -2051,7 +2058,7 @@ with description("a session's guidance selection") as self:
             expect(self.selected.version).to(equal(1))
 
         with it("should keep the stages for the next read"):
-            expect([stage.name for stage in Sessions(self.repo).current().guidance_selection().stages if stage.is_selected]).to(equal(["discovery"]))
+            expect([stage.name for stage in self.home.sessions(self.repo).current().guidance_selection().stages if stage.is_selected]).to(equal(["discovery"]))
 
         # A press names one stage, practice, or format group; the session works out the selection it leaves.
         with context("that has Specification pressed"):
@@ -2114,24 +2121,24 @@ with description("a session's guidance selection") as self:
                 self.session.toggle_guidance("format", "markdown")
 
             with it("should turn the markdown chip off"):
-                chips = {group.label: group.is_chosen for group in Sessions(self.repo).current().guidance_selection().formats}
+                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
                 expect(chips["markdown"]).to(equal(False))
 
             with it("should turn the markdown chip on again when pressed again"):
                 self.session.toggle_guidance("format", "markdown")
-                chips = {group.label: group.is_chosen for group in Sessions(self.repo).current().guidance_selection().formats}
+                chips = {group.label: group.is_chosen for group in self.home.sessions(self.repo).current().guidance_selection().formats}
                 expect(chips["markdown"]).to(equal(True))
 
             # Reported 2026-12-07 (issue #146): leaving the story map no format at all is what pip-4 fixed, so it keeps it.
             with it("should keep markdown chosen for the story map"):
-                expect(Sessions(self.repo).current().practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
+                expect(self.home.sessions(self.repo).current().practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
 
             with it("should leave markdown out of the command the play button runs"):
-                expect(Sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("markdown"))
+                expect(self.home.sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("markdown"))
 
             with it("should name markdown again in that command when pressed again"):
                 self.session.toggle_guidance("format", "markdown")
-                expect(Sessions(self.repo).current().guidance_selection().command("generate")).to(contain("format=markdown"))
+                expect(self.home.sessions(self.repo).current().guidance_selection().command("generate")).to(contain("format=markdown"))
 
         # Reported 2026-11-26 (pip-2): a name no chip, practice or stage has changed nothing, yet raised the version and
         # answered as if the press landed.
@@ -2150,7 +2157,7 @@ with description("a session's guidance selection") as self:
                     self.session.toggle_guidance("format", "astrology")
                 except UnknownSelectionName:
                     pass
-                expect(Sessions(self.repo).current().guidance_selection().version).to(equal(1))
+                expect(self.home.sessions(self.repo).current().guidance_selection().version).to(equal(1))
 
         # The one place a command and its format= are written.
         with context("that writes the command an action runs on the fidelities selected"):
@@ -2196,7 +2203,7 @@ with description("a session's guidance selection") as self:
             expect(self.session.guidance_selection_after(0).version).to(equal(1))
 
         with it("should answer as soon as another call changes the selection"):
-            changer = threading.Timer(0.01, lambda: Sessions(self.repo).current().guidance.select(["specification"], None, None))
+            changer = threading.Timer(0.01, lambda: self.home.sessions(self.repo).current().guidance.select(["specification"], None, None))
             changer.start()
             answered = self.session.guidance_selection_after(0)
             changer.join()
@@ -2212,7 +2219,7 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
         self._prior_project = os.environ.get("CDD_PROJECT")
         self.cdd = Path(tempfile.mkdtemp(prefix="cdd-checkout-"))
         (self.cdd / ".git").mkdir()
-        Sessions(self.cdd).switch("overlay", Path.home(), create=True)
+        self.home.sessions(self.cdd).switch("overlay", Path.home(), create=True)
         self.project = Path(tempfile.mkdtemp(prefix="cdd-project-"))
         (self.project / ".git").mkdir()
         os.environ["CDD_REPO"] = str(self.cdd)
@@ -2228,19 +2235,19 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
 
     with context("with a session named on the project"):
         with before.each:
-            Sessions(self.project).switch("beta", self.project, create=True)
+            self.home.sessions(self.project).switch("beta", self.project, create=True)
 
         with it("should bind the project's session, not the CDD checkout's"):
-            session = Sessions(self.project).current()
+            session = self.home.sessions(self.project).current()
             expect(session.name).to(equal("beta"))
             expect(session.record_folder).to(equal(self.project.resolve() / ".sessions" / "beta"))
             expect(session.workpath).to(equal(self.project.resolve()))
 
         with it("should give the project's session folder"):
-            expect(Sessions(self.project).current().record_folder).to(equal(self.project.resolve() / ".sessions" / "beta"))
+            expect(self.home.sessions(self.project).current().record_folder).to(equal(self.project.resolve() / ".sessions" / "beta"))
 
         with it("should append log notes to the project's session log"):
-            session = Sessions(self.project).current()
+            session = self.home.sessions(self.project).current()
             session.append_log(ToolCall(request=ToolRequest(_chat_in(session, "project-chat"))), "project note", loop=1)
             log = (self.project / ".sessions" / "beta" / "session.log").read_text(encoding="utf-8")
             cdd_log = self.cdd / ".sessions" / "overlay" / "session.log"
@@ -2248,13 +2255,13 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
             expect("project note" in log and "project note" not in cdd_text).to(equal(True))
 
         with it("should mark loops on the project's session log"):
-            session = Sessions(self.project).current()
+            session = self.home.sessions(self.project).current()
             session.mark_loop(ToolCall(request=ToolRequest(_chat_in(session, "project-loop-chat"))))
             log = (self.project / ".sessions" / "beta" / "session.log").read_text(encoding="utf-8")
             expect("--- " in log).to(equal(True))
 
         with it("should close the project's session and leave the CDD checkout's current"):
-            Sessions(self.project).current().close(ToolCall())
+            self.home.sessions(self.project).current().close(ToolCall())
             expect(WorkState(self.project).session).to(equal(""))
             expect(WorkState(self.cdd).session).to(equal("overlay"))
 
@@ -2266,7 +2273,7 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
                 repo=str(self.cdd),
                 project=str(self.project),
             )
-            session = Sessions(self.project).current()
+            session = self.home.sessions(self.project).current()
             transcript = _chat_in(session, "project-dispatch-chat").transcript
             host.dispatch("session.mark_loop", {"session": session.session_file_from_project, **_chat_arguments("project-dispatch-chat", transcript)})
             log = (self.project / ".sessions" / "beta" / "session.log").read_text(encoding="utf-8")
@@ -2274,19 +2281,19 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
 
     with context("with no session named on the project"):
         with it("should be in the main session"):
-            expect(Sessions(self.project).current().name).to(equal("main"))
+            expect(self.home.sessions(self.project).current().name).to(equal("main"))
 
         with it("should keep the main session in the project's main session folder"):
-            expect(Sessions(self.project).current().record_folder).to(equal(self.project.resolve() / ".sessions" / "main"))
+            expect(self.home.sessions(self.project).current().record_folder).to(equal(self.project.resolve() / ".sessions" / "main"))
 
         with it("should work on the whole repository"):
-            expect(Sessions(self.project).current().workpath).to(equal(self.project.resolve()))
+            expect(self.home.sessions(self.project).current().workpath).to(equal(self.project.resolve()))
 
         with it("should give the project's main session folder"):
-            expect(Sessions(self.project).current().record_folder).to(equal(self.project.resolve() / ".sessions" / "main"))
+            expect(self.home.sessions(self.project).current().record_folder).to(equal(self.project.resolve() / ".sessions" / "main"))
 
         with it("should leave the session unnamed in .sessions/session.json"):
-            Sessions(self.project).current()
+            self.home.sessions(self.project).current()
             expect(WorkState(self.project).session).to(equal(""))
 
 
@@ -2306,7 +2313,7 @@ with description("a session switched to without a name"):
             shutil.rmtree(self.repo, ignore_errors=True)
 
         with it("should refuse to switch"):
-            expect(lambda: Sessions(self.repo).switch()).to(raise_error(SessionNameRequiredError))
+            expect(lambda: self.home.sessions(self.repo).switch()).to(raise_error(SessionNameRequiredError))
 
 
 
@@ -2314,11 +2321,12 @@ with description("a session switched to without a name"):
 def open_beside(spec, ticket: str, branch: str, recorded: bool = True) -> None:
     """Another open ticket, ticket, working on branch in a worktree of its own kept in ``spec.others``, its branch
     recorded as the board's open records it, unless recorded is false: a chat the desktop app started has a worktree
-    before any open records it."""
-    Sessions(spec.repo).create(ticket)
+    before any open records it. Git makes the worktree, as another process, so a new answer begins once it is made."""
+    spec.home.sessions(spec.repo).create(ticket)
     spec.held.add_worktree(branch, spec.others / branch.replace("/", "-"))
+    spec.home.begin_answer()
     if recorded:
-        Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
+        spec.home.sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
 
 
 def unreadable(spec, folder: str) -> None:
@@ -2333,12 +2341,12 @@ def record_opening(spec, ticket: str, branch: str, worktree: Path) -> None:
         fields.branch = branch
         fields.worktree = str(worktree)
 
-    Sessions(spec.repo).named(ticket).record.update(opened, f"branch {branch}, worktree {worktree}")
+    spec.home.sessions(spec.repo).named(ticket).record.update(opened, f"branch {branch}, worktree {worktree}")
 
 
 def record_branch(spec, ticket: str, branch: str) -> None:
     """The open or closed ticket's record names branch as its own, as the board's open records it."""
-    Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
+    spec.home.sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
 
 
 class LoggedWarnings(logging.Handler):
@@ -2381,6 +2389,8 @@ def unlinked(link: Path) -> None:
 # open ticket, whose branch only holds its name as a word, is that ticket's, and a session that took it would read and
 # write that ticket's log and handoffs. The desktop app's branch made for the ticket, claude/<name>-<suffix>, is the
 # ticket's own while no other open ticket owns it.
+# Git makes each worktree and branch here, as the desktop app or another chat does: another process, so each context
+# begins a new answer once git has made them (ExampleHome.begin_answer), as the next call would.
 with description("a ticket's session whose own branch is checked out in no worktree") as self:
     with before.each:
         self.home = ExampleHome()
@@ -2388,7 +2398,7 @@ with description("a ticket's session whose own branch is checked out in no workt
         self.held = MockGit(self.repo)
         self.held.make_clone()
         self.others = Path(tempfile.mkdtemp()).resolve()
-        Sessions(self.repo).create("alpha")
+        self.home.sessions(self.repo).create("alpha")
 
     with after.each:
         self.home.close()
@@ -2400,24 +2410,24 @@ with description("a ticket's session whose own branch is checked out in no workt
             open_beside(self, "alpha-2", "alpha-2")
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
         with it("should keep its work beside its record"):
-            expect(Sessions(self.repo).named("alpha").work_folder).to(equal(self.repo / ".sessions" / "alpha"))
+            expect(self.home.sessions(self.repo).named("alpha").work_folder).to(equal(self.repo / ".sessions" / "alpha"))
 
     with context("beside the desktop app's branch of another open ticket whose name holds its own"):
         with before.each:
             open_beside(self, "alpha-2", "claude/alpha-2-cef4bc")
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     with context("beside another open ticket that recorded a branch holding its name"):
         with before.each:
             open_beside(self, "gamma", "claude/alpha-cef4bc")
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     # A ticket's name held more fully by another's is that ticket's even before its record names its branch.
     with context("beside another open ticket whose name holds its own, that recorded no branch yet"):
@@ -2425,32 +2435,32 @@ with description("a ticket's session whose own branch is checked out in no workt
             open_beside(self, "alpha-2", "alpha-2", recorded=False)
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     with context("beside the desktop app's branch of another open ticket whose name holds its own, that recorded no branch yet"):
         with before.each:
             open_beside(self, "alpha-2", "claude/alpha-2-cef4bc", recorded=False)
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     # A ticket closed with its worktree kept still owns its branch: the open ticket would read and write in the closed
     # one's folder.
     with context("beside a closed ticket whose name holds its own, whose worktree its close kept"):
         with before.each:
             open_beside(self, "alpha-2", "alpha-2")
-            Sessions(self.repo).named("alpha-2").folder.move_to_closed()
+            self.home.sessions(self.repo).named("alpha-2").folder.move_to_closed()
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     with context("beside a closed ticket that recorded a branch holding its name, whose worktree its close kept"):
         with before.each:
             open_beside(self, "gamma", "claude/alpha-cef4bc")
-            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.home.sessions(self.repo).named("gamma").folder.move_to_closed()
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     # Whose a branch holding the name of a ticket whose record nobody can read is cannot be told, so nobody takes it; a
     # record nobody can read leaves every other branch as it was.
@@ -2460,54 +2470,57 @@ with description("a ticket's session whose own branch is checked out in no workt
             unreadable(self, ".sessions/alpha-2")
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     with context("beside another open ticket whose record nobody can read, and the desktop app's branch made for it"):
         with before.each:
-            Sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).create("gamma")
             unreadable(self, ".sessions/gamma")
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should take that branch's worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
     with context("beside a closed ticket whose record nobody can read, and the desktop app's branch made for it"):
         with before.each:
-            Sessions(self.repo).create("gamma")
-            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.home.sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).named("gamma").folder.move_to_closed()
             unreadable(self, ".sessions/_complete/gamma")
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should take that branch's worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
     # An open ticket's claim wins over a closed one's: the closed ticket's work is done, the open one's is going on.
     with context("whose own record names a branch a closed ticket's record names too"):
         with before.each:
             open_beside(self, "gamma", "claude/alpha-cef4bc")
-            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.home.sessions(self.repo).named("gamma").folder.move_to_closed()
             record_branch(self, "alpha", "claude/alpha-cef4bc")
 
         with it("should take that branch's worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "claude-alpha-cef4bc"))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "claude-alpha-cef4bc"))
 
     with context("beside a closed ticket that recorded the branch named as it"):
         with before.each:
             open_beside(self, "gamma", "alpha")
-            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.home.sessions(self.repo).named("gamma").folder.move_to_closed()
 
         with it("should take that branch's worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "alpha"))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "alpha"))
 
     with context("whose own record names a branch that holds no ticket's name"):
         with before.each:
             self.held.add_worktree("claude/zeta-cef4bc", self.others / "claude-zeta-cef4bc")
+            self.home.begin_answer()
             record_branch(self, "alpha", "claude/zeta-cef4bc")
 
         with it("should still count that branch as its own"):
-            names = [branch.name for branch in Sessions(self.repo).named("alpha").checkout.candidate_branches]
+            names = [branch.name for branch in self.home.sessions(self.repo).named("alpha").checkout.candidate_branches]
             expect(names).to(equal(["claude/zeta-cef4bc"]))
 
     # Two records naming one branch leave it to the ticket it is named for, or whose name it holds most fully, so that
@@ -2516,28 +2529,29 @@ with description("a ticket's session whose own branch is checked out in no workt
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
-            Sessions(self.repo).create("gamma")
+            self.home.begin_answer()
+            self.home.sessions(self.repo).create("gamma")
             record_opening(self, "gamma", "claude/alpha-cef4bc", self.worktree)
             record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
 
         with it("should keep the worktree as its own, since the branch holds its name"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
         with it("should leave the other ticket no worktree"):
-            expect(Sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
 
         with it("should answer that branch as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.branch.name).to(equal("claude/alpha-cef4bc"))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.branch.name).to(equal("claude/alpha-cef4bc"))
 
         with it("should not answer that branch as the other ticket's"):
-            expect(Sessions(self.repo).named("gamma").checkout.branch.name).to(equal("gamma"))
+            expect(self.home.sessions(self.repo).named("gamma").checkout.branch.name).to(equal("gamma"))
 
         with it("should say nothing of its branch"):
-            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(equal(""))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.branch_refused).to(equal(""))
 
         with it("should log no clash"):
             with LoggedWarnings("space.session.branch_owners") as logged:
-                Sessions(self.repo).listing.branch_owners()
+                self.home.sessions(self.repo).listing.branch_owners()
             expect(logged.text).to(equal(""))
 
     # Two records naming a branch named for neither, nor holding either's name, leave it nobody's: a chat there works
@@ -2546,24 +2560,25 @@ with description("a ticket's session whose own branch is checked out in no workt
         with before.each:
             self.worktree = self.others / "claude-shared-cef4bc"
             self.held.add_worktree("claude/shared-cef4bc", self.worktree)
-            Sessions(self.repo).create("gamma")
+            self.home.begin_answer()
+            self.home.sessions(self.repo).create("gamma")
             record_opening(self, "gamma", "claude/shared-cef4bc", self.worktree)
             record_opening(self, "alpha", "claude/shared-cef4bc", self.worktree)
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
         with it("should leave the other ticket no worktree either"):
-            expect(Sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
 
         with it("should still answer the branch named as it"):
-            expect(Sessions(self.repo).named("alpha").checkout.branch.name).to(equal("alpha"))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.branch.name).to(equal("alpha"))
 
         with it("should still count no branch as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.candidate_branches).to(equal([]))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.candidate_branches).to(equal([]))
 
         with it("should log the branch both records name once while they both name it"):
-            sessions = Sessions(self.repo)
+            sessions = self.home.sessions(self.repo)
             with LoggedWarnings("space.session.branch_owners") as logged:
                 sessions.answers.begin()
                 sessions.named("alpha").checkout.own_worktree
@@ -2573,7 +2588,7 @@ with description("a ticket's session whose own branch is checked out in no workt
             expect([line for line in logged.text.splitlines() if "claude/shared-cef4bc" in line]).to(have_len(1))
 
         with it("should log the branch both records name as soon as the records are read"):
-            sessions = Sessions(self.repo)
+            sessions = self.home.sessions(self.repo)
             with LoggedWarnings("space.session.branch_owners") as logged:
                 sessions.listing.branch_owners()
             expect(logged.text).to(contain("claude/shared-cef4bc"))
@@ -2583,17 +2598,18 @@ with description("a ticket's session whose own branch is checked out in no workt
         with before.each:
             self.worktree = self.others / "alpha"
             self.held.add_worktree("alpha", self.worktree)
+            self.home.begin_answer()
             for closed in ("gamma", "delta"):
                 folder = self.repo / ".sessions" / "_complete" / closed
                 folder.mkdir(parents=True)
                 (folder / "session.json").write_text(json.dumps({"name": closed, "branch": "alpha"}), encoding="utf-8")
 
         with it("should still take that branch's worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
         with it("should log no clash"):
             with LoggedWarnings("space.session.branch_owners") as logged:
-                Sessions(self.repo).listing.branch_owners()
+                self.home.sessions(self.repo).listing.branch_owners()
             expect(logged.text).to(equal(""))
 
     # A ticket opened again keeps its closed namesake's record beside it: the open one's record is the one that counts.
@@ -2601,17 +2617,18 @@ with description("a ticket's session whose own branch is checked out in no workt
         with before.each:
             self.worktree = self.others / "alpha"
             self.held.add_worktree("alpha", self.worktree)
+            self.home.begin_answer()
             closed = self.repo / ".sessions" / "_complete" / "alpha"
             closed.mkdir(parents=True)
             (closed / "session.json").write_text(json.dumps({"name": "alpha", "branch": "alpha", "worktree": str(self.worktree)}), encoding="utf-8")
             record_opening(self, "alpha", "alpha", self.worktree)
 
         with it("should take that branch's worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
         with it("should log no clash"):
             with LoggedWarnings("space.session.branch_owners") as logged:
-                Sessions(self.repo).named("alpha").checkout.own_worktree
+                self.home.sessions(self.repo).named("alpha").checkout.own_worktree
             expect(logged.text).to(equal(""))
 
     # The record comes first, for the board as for a chat in the worktree: a branch another ticket recorded is that
@@ -2621,16 +2638,16 @@ with description("a ticket's session whose own branch is checked out in no workt
             open_beside(self, "gamma", "alpha")
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
         with it("should still leave the worktree to the ticket that recorded it"):
-            expect(Sessions(self.repo).named("gamma").checkout.own_worktree.root).to(equal(self.others / "alpha"))
+            expect(self.home.sessions(self.repo).named("gamma").checkout.own_worktree.root).to(equal(self.others / "alpha"))
 
         with it("should say it has no branch of its own, naming the ticket whose record names it"):
-            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(contain("alpha", "gamma"))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.branch_refused).to(contain("alpha", "gamma"))
 
         with it("should leave the ticket that recorded it nothing to say"):
-            expect(Sessions(self.repo).named("gamma").checkout.branch_refused).to(equal(""))
+            expect(self.home.sessions(self.repo).named("gamma").checkout.branch_refused).to(equal(""))
 
         # Both records name the branch now, and the ticket it is named for wins the clash.
         with context("after it was opened on that branch itself"):
@@ -2638,10 +2655,10 @@ with description("a ticket's session whose own branch is checked out in no workt
                 record_opening(self, "alpha", "alpha", self.others / "alpha")
 
             with it("should take the worktree as its own"):
-                expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "alpha"))
+                expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "alpha"))
 
             with it("should leave the ticket that recorded it no worktree either"):
-                expect(Sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
+                expect(self.home.sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
 
     with context("beside another open ticket that recorded a branch holding its name by its full ref"):
         with before.each:
@@ -2649,7 +2666,7 @@ with description("a ticket's session whose own branch is checked out in no workt
             record_branch(self, "gamma", "refs/heads/claude/alpha-cef4bc")
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     # A ticket's worktree stays its own while the branch git has out there is nobody else's: a branch renamed, or no
     # branch at all while a rebase runs.
@@ -2657,65 +2674,75 @@ with description("a ticket's session whose own branch is checked out in no workt
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
             record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
             self.held.check_out(self.worktree.resolve(), "zeta-renamed")
+            self.home.begin_answer()
 
         with it("should keep that worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
     with context("whose recorded worktree has another ticket's branch out, while its own branch is open in another"):
         with before.each:
             self.first = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.first)
+            self.home.begin_answer()
             record_opening(self, "alpha", "claude/alpha-cef4bc", self.first)
-            Sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).create("gamma")
             self.held.check_out(self.first.resolve(), "gamma")
+            self.home.begin_answer()
             self.second = self.others / "alpha-again"
             self.held.add_worktree("claude/alpha-cef4bc", self.second)
+            self.home.begin_answer()
 
         with it("should take the worktree its own branch is open in"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.second))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.second))
 
     with context("whose recorded worktree git lists on no branch, as while a rebase runs"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
             record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
             self.held.detach(self.worktree.resolve())
+            self.home.begin_answer()
 
         with it("should keep that worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
     # A rebase leaves the branch it runs on; a worktree on no branch whose branch is gone is a folder in the way.
     with context("whose recorded worktree git lists on no branch once its branch is deleted"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
             record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
             self.held.detach(self.worktree.resolve())
             self.held.branches.delete("claude/alpha-cef4bc")
+            self.home.begin_answer()
 
         with it("should have no worktree of its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     with context("beside the desktop app's branch made for it, which no other open ticket owns"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should say nothing of its branch"):
-            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(equal(""))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.branch_refused).to(equal(""))
 
         with it("should take that branch's worktree as its own"):
-            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+            expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
         # The desktop app's suffix is no ticket's name, even when a ticket is called by a word of it.
         with context("beside an open ticket called by a word of the branch's suffix"):
             with before.each:
-                Sessions(self.repo).create("cef4bc")
+                self.home.sessions(self.repo).create("cef4bc")
 
             with it("should still take that branch's worktree as its own"):
-                expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+                expect(self.home.sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
 
 # The Claude desktop app names a chat's worktree branch around its ticket's name, claude/<name>-<suffix>: a chat there
@@ -2728,8 +2755,8 @@ with description("a chat in a worktree the desktop app made") as self:
         self.held = MockGit(self.repo)
         self.held.make_clone()
         self.others = Path(tempfile.mkdtemp()).resolve()
-        Sessions(self.repo).create("alpha")
-        Sessions(self.repo).create("alpha-2")
+        self.home.sessions(self.repo).create("alpha")
+        self.home.sessions(self.repo).create("alpha-2")
 
     with after.each:
         self.home.close()
@@ -2740,60 +2767,64 @@ with description("a chat in a worktree the desktop app made") as self:
         with before.each:
             self.worktree = self.others / "claude-alpha-2-cef4bc"
             self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the ticket whose name the branch holds most fully"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha-2"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha-2"))
 
     with context("on a branch an open ticket recorded as its own"):
         with before.each:
-            Sessions(self.repo).create("gamma")
-            Sessions(self.repo).named("gamma").record.update(lambda fields: setattr(fields, "branch", "claude/alpha-cef4bc"), "branch")
+            self.home.sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).named("gamma").record.update(lambda fields: setattr(fields, "branch", "claude/alpha-cef4bc"), "branch")
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the ticket that recorded it"):
-            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("gamma"))
 
     with context("on a branch holding one open ticket's name"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on that ticket"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
         with context("beside an open ticket called by a word of the branch's suffix"):
             with before.each:
-                Sessions(self.repo).create("cef4bc")
+                self.home.sessions(self.repo).create("cef4bc")
 
             with it("should still work on the ticket the branch starts with"):
-                expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+                expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
         with context("beside another open ticket whose record nobody can read, whose name the branch does not hold"):
             with before.each:
-                Sessions(self.repo).create("gamma")
+                self.home.sessions(self.repo).create("gamma")
                 unreadable(self, ".sessions/gamma")
 
             with it("should still work on the ticket the branch starts with"):
-                expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+                expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
     with context("on a branch holding the name of an open ticket whose record nobody can read"):
         with before.each:
             unreadable(self, ".sessions/alpha-2")
             self.worktree = self.others / "claude-alpha-2-cef4bc"
             self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on no ticket"):
-            expect(Sessions(self.worktree).current().name).to(equal("main"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("main"))
 
         with it("should log which record nobody can read"):
             with LoggedWarnings("space.session.branch_owners") as logged:
-                Sessions(self.worktree).current()
+                self.home.sessions(self.worktree).current()
             expect(logged.text).to(contain(str(Path(".sessions") / "alpha-2" / "session.json")))
 
         with context("while answers are served"):
             with before.each:
-                self.sessions = Sessions(self.worktree)
+                self.sessions = self.home.sessions(self.worktree)
 
             with it("should log it once while the record cannot be read"):
                 with LoggedWarnings("space.session.branch_owners") as logged:
@@ -2825,19 +2856,21 @@ with description("a chat in a worktree the desktop app made") as self:
             (closed / "session.json").write_text("{ half written", encoding="utf-8")
             self.worktree = self.others / "claude-alpha-2-cef4bc"
             self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the open ticket"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha-2"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha-2"))
 
     with context("on a branch holding an open ticket's name and a longer closed ticket's name whose record nobody can read"):
         with before.each:
-            Sessions(self.repo).named("alpha-2").folder.move_to_closed()
+            self.home.sessions(self.repo).named("alpha-2").folder.move_to_closed()
             unreadable(self, ".sessions/_complete/alpha-2")
             self.worktree = self.others / "claude-alpha-2-cef4bc"
             self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the open ticket"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
     # A record nobody can read withholds only a branch its ticket's name could be the fullest name of.
     with context("on a branch holding a longer open ticket's name than one whose record nobody can read"):
@@ -2845,96 +2878,106 @@ with description("a chat in a worktree the desktop app made") as self:
             unreadable(self, ".sessions/alpha")
             self.worktree = self.others / "claude-alpha-2-cef4bc"
             self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the ticket whose name it holds most fully"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha-2"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha-2"))
 
     # An open ticket comes before a closed one at every step, its name held in the branch too.
     with context("on a branch holding an open ticket's name and a longer closed ticket's name, that no record names"):
         with before.each:
-            Sessions(self.repo).named("alpha-2").folder.move_to_closed()
+            self.home.sessions(self.repo).named("alpha-2").folder.move_to_closed()
             self.worktree = self.others / "claude-alpha-2-cef4bc"
             self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the open ticket"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
     with context("in an open ticket's recorded worktree that git lists on no branch, as while a rebase runs"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
             record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
             self.held.detach(self.worktree.resolve())
+            self.home.begin_answer()
 
         with it("should work on that ticket"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
     with context("on a branch an open and a closed ticket's records name"):
         with before.each:
-            Sessions(self.repo).create("gamma")
-            Sessions(self.repo).create("delta")
+            self.home.sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).create("delta")
             record_branch(self, "gamma", "claude/alpha-cef4bc")
             record_branch(self, "delta", "claude/alpha-cef4bc")
-            Sessions(self.repo).named("delta").folder.move_to_closed()
+            self.home.sessions(self.repo).named("delta").folder.move_to_closed()
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the open ticket"):
-            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("gamma"))
 
     with context("on the branch named as an open ticket, that a closed ticket recorded"):
         with before.each:
-            Sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).create("gamma")
             record_branch(self, "gamma", "alpha")
-            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.home.sessions(self.repo).named("gamma").folder.move_to_closed()
             self.worktree = self.others / "alpha"
             self.held.add_worktree("alpha", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the open ticket named as it"):
-            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("alpha"))
 
     with context("on a branch two open tickets' records name"):
         with before.each:
-            Sessions(self.repo).create("gamma")
-            Sessions(self.repo).create("delta")
+            self.home.sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).create("delta")
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
             record_opening(self, "gamma", "claude/alpha-cef4bc", self.worktree)
             record_opening(self, "delta", "claude/alpha-cef4bc", self.worktree)
 
         with it("should work on none of them"):
-            expect(Sessions(self.worktree).current().name).to(equal("main"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("main"))
 
     with context("on the branch named as one open ticket, that another open ticket recorded"):
         with before.each:
-            Sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).create("gamma")
             record_branch(self, "gamma", "alpha")
             self.worktree = self.others / "alpha"
             self.held.add_worktree("alpha", self.worktree)
+            self.home.begin_answer()
 
         with it("should still work on the ticket that recorded it"):
-            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("gamma"))
 
     with context("on a branch an open ticket recorded by its full ref"):
         with before.each:
-            Sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).create("gamma")
             record_branch(self, "gamma", "refs/heads/claude/alpha-cef4bc")
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should work on the ticket that recorded it"):
-            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+            expect(self.home.sessions(self.worktree).current().name).to(equal("gamma"))
 
     with context("on a branch a closed ticket recorded, whose worktree its close kept"):
         with before.each:
-            Sessions(self.repo).create("gamma")
-            Sessions(self.repo).named("gamma").record.update(lambda fields: setattr(fields, "branch", "claude/alpha-cef4bc"), "branch")
-            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.home.sessions(self.repo).create("gamma")
+            self.home.sessions(self.repo).named("gamma").record.update(lambda fields: setattr(fields, "branch", "claude/alpha-cef4bc"), "branch")
+            self.home.sessions(self.repo).named("gamma").folder.move_to_closed()
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            self.home.begin_answer()
 
         with it("should not work on the open ticket whose name the branch holds"):
-            expect(Sessions(self.worktree).current().name).not_to(equal("alpha"))
+            expect(self.home.sessions(self.worktree).current().name).not_to(equal("alpha"))
 
 
 # One board answer asks whose each branch is many times, so it is worked out once for each answer: a record written
@@ -2944,8 +2987,8 @@ with description("the owners of a checkout's branches, while answers are served"
         self.home = ExampleHome()
         self.repo = Path(tempfile.mkdtemp()).resolve()
         MockGit(self.repo).make_clone()
-        Sessions(self.repo).create("alpha")
-        self.sessions = Sessions(self.repo)
+        self.home.sessions(self.repo).create("alpha")
+        self.sessions = self.home.sessions(self.repo)
         self.sessions.answers.begin()
         self.sessions.listing.branch_owners()
 
@@ -2982,13 +3025,13 @@ with description("a session read for a board") as self:
         self.home = ExampleHome()
         self.repo = Path(tempfile.mkdtemp(prefix="session-board-"))
         (self.repo / ".git").mkdir()
-        Sessions(self.repo).switch("alpha", self.repo, create=True)
-        Sessions(self.repo).create("beta", self.repo, title="Beta")
-        self.beta = Sessions(self.repo).held.load(self.repo / ".sessions" / "beta")
+        self.home.sessions(self.repo).switch("alpha", self.repo, create=True)
+        self.home.sessions(self.repo).create("beta", self.repo, title="Beta")
+        self.beta = self.home.sessions(self.repo).held.load(self.repo / ".sessions" / "beta")
 
     with context("that was opened without becoming current"):
         with it("should leave the current session as it was"):
-            expect(Sessions(self.repo).current().name).to(equal("alpha"))
+            expect(self.home.sessions(self.repo).current().name).to(equal("alpha"))
 
         with it("should keep the title it was opened with"):
             expect(self.beta.title).to(equal("Beta"))
@@ -3008,14 +3051,14 @@ with description("a session read for a board") as self:
             self.beta.close(ToolCall())
 
         with it("should leave the current session as it was"):
-            expect(Sessions(self.repo).current().name).to(equal("alpha"))
+            expect(self.home.sessions(self.repo).current().name).to(equal("alpha"))
 
     # A record folder can be named through a link, such as a junction to another checkout's .sessions: the session held
     # for it is the one of the folder the link leads to now, so a link made or turned since it was first asked for
     # never keeps the session of the folder it led to then.
     with context("that is asked for through a link to its record folder"):
         with before.each:
-            self.held = Sessions(self.repo).held
+            self.held = self.home.sessions(self.repo).held
             self.link = Path(tempfile.mkdtemp(prefix="session-link-")) / "linked"
 
         with after.each:
@@ -3063,12 +3106,12 @@ with description("a session read for a board") as self:
                 (left / "progress-cache.json").write_text("{}", encoding="utf-8")
 
             with it("should be listed once, among the closed sessions"):
-                listed = [session.record_folder for session in Sessions(self.repo).all() if session.name == "beta"]
+                listed = [session.record_folder for session in self.home.sessions(self.repo).all() if session.name == "beta"]
                 expect(listed).to(equal([self.repo.resolve() / ".sessions" / "_complete" / "beta"]))
 
     with context("that its sessions loaded"):
         with before.each:
-            self.sessions = Sessions(self.repo)
+            self.sessions = self.home.sessions(self.repo)
             self.loaded = self.sessions.named("beta")
 
         with it("should hold those sessions"):
@@ -3088,7 +3131,7 @@ with description("a session read for a board") as self:
 
     with context("whose checkout's files are listed"):
         with it("should list them through one file manager"):
-            sessions = Sessions(self.repo)
+            sessions = self.home.sessions(self.repo)
             expect(sessions.file_manager).to(be(sessions.file_manager))
 
     with context("that keeps a file a person wrote, such as a started backlog item's idea"):
