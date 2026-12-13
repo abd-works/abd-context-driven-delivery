@@ -255,27 +255,38 @@ class SessionGraph(WriteFailuresTold):
         (#157): a restart that comes later then loads them instead of reading the same files again. It is a run in the
         background (``BACKGROUND_RUNS``): a saved graph it restores gives way to the calls beside it, and the slow-call
         watch names it (#207). The open sessions' warm reads take turns (``BACKGROUND_RUNS.one_at_a_time``), so one
-        session's saved graph is restored at a time, never every one at once as the server starts (#211). Once its turn
-        is let go, the graph's kept worker is warmed (``GraphReads.warm_worker``), in the worker process, so the first
-        check after a start costs what a later one does (card 2f5349326f11): only while a live chat has the session
-        open (``_open_in_a_live_chat``), asked once its turn comes, and one session's worker at a time (``_WORKER_WARMS``),
-        since each holds a whole graph in a process of its own. A session no live chat has open warms its worker when a
-        chat opens it, which warms the graph again. Within its turn, once the graph is current, the warm read places
-        the practices' explorer trees (``GraphPractices.place_each_tree``), giving way as it goes: the first call that
-        read one, such as graph.return_nodes, placed every tree on its own thread, about 8 s of Python on this
-        repository that every other call waited behind (#216)."""
+        session's saved graph is restored at a time, never every one at once as the server starts (#211). Once the graph
+        is current, the graph's kept worker is warmed (``_worker_warmed``) on a thread of its own, while the warm read
+        places the practices' explorer trees (``GraphPractices.place_each_tree``) within its turn, giving way as it
+        goes, and the warm read ends once both are done. The first call that read a tree, such as graph.return_nodes,
+        placed every tree on its own thread, about 8 s of Python on this repository that every other call waited behind
+        (#216); placed before the worker was warmed, they added their 6 s to the warm's 27-29 s, though the worker's
+        warm mostly waits on the worker process (card b14fc4051d25). The graph takes each of the worker's answers holding
+        the trees' lock (``GraphPractices.take``), so no tree is placed from nodes half changed."""
         with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
             with BACKGROUND_RUNS.one_at_a_time():
                 self._warmed_here(call)
+                worker = threading.Thread(target=self._worker_warmed, args=(call,), name=f"warm-worker-{self._session.name}", daemon=True)
+                worker.start()
                 self.graph.practices.place_each_tree()
-            with _WORKER_WARMS:
-                if not self._open_in_a_live_chat:
-                    return
-                try:
-                    self.graph.reads.warm_worker()
-                except Exception as failure:
-                    self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph worker warm")
-                    raise
+            with THREAD_WAITS.waiting():
+                worker.join()
+
+    def _worker_warmed(self, call: ToolCall | None) -> None:
+        """Warm the graph's kept worker (``GraphReads.warm_worker``), in the worker process, so the first check after a
+        start costs what a later one does (card 2f5349326f11): only while a live chat has the session open
+        (``_open_in_a_live_chat``), asked once its turn comes, and one session's worker at a time (``_WORKER_WARMS``),
+        since each holds a whole graph in a process of its own. A session no live chat has open warms its worker when a
+        chat opens it, which warms the graph again. A failure no call is waiting to hear is written to the session's
+        error log, then raised."""
+        with BACKGROUND_RUNS.running(f"warm-worker-{self._session.name}, warming the {self._session.name} session graph's kept worker"), _WORKER_WARMS:
+            if not self._open_in_a_live_chat:
+                return
+            try:
+                self.graph.reads.warm_worker()
+            except Exception as failure:
+                self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph worker warm")
+                raise
 
     @property
     def _open_in_a_live_chat(self) -> bool:

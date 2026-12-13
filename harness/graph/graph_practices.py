@@ -149,21 +149,23 @@ class GraphPractices:
     def hold(self, saved: SavedGraph) -> None:
         """Hold exactly the practices saved keeps, of those the graph holds, each on the source root it was saved with,
         under the folder of the graph's scope: their nodes, then the edges between them, which may cross practices, and
-        the violations on them, then each practice's tree. The collector waits until they are held (``SETTLED_HEAP.paused``)."""
+        the violations on them, then each practice's tree. The collector waits until they are held (``SETTLED_HEAP.paused``).
+        No tree is placed meanwhile: the trees' lock is held throughout, as ``take`` holds it."""
         folder = self._graph.scope.folder
-        self._close_all()
-        kept = {self.held[key]: record for key, record in saved.practices.items() if key in self.held}
-        # The practices' own reads recorded every edge saved keeps, so no model object held later records one by its schema
-        # (``SchemaEdges``), as after a build; asking walked every node of the graph at each edit (card 2f5349326f11).
-        self._graph.schema_edges.syncs = False
-        with SETTLED_HEAP.paused():
-            for practice, record in kept.items():
-                report_progress(f"Loading saved {practice.key} nodes")
-                self._open(practice, record.root_in(folder))
-                practice.reading.in_graph.restore.nodes(record)
-            for practice, record in kept.items():
-                practice.reading.in_graph.restore.links(record)
-        self.rebuild_trees()
+        with self._trees_lock:
+            self._close_all()
+            kept = {self.held[key]: record for key, record in saved.practices.items() if key in self.held}
+            # The practices' own reads recorded every edge saved keeps, so no model object held later records one by its
+            # schema (``SchemaEdges``), as after a build; asking walked every node of the graph at each edit (card 2f5349326f11).
+            self._graph.schema_edges.syncs = False
+            with SETTLED_HEAP.paused():
+                for practice, record in kept.items():
+                    report_progress(f"Loading saved {practice.key} nodes")
+                    self._open(practice, record.root_in(folder))
+                    practice.reading.in_graph.restore.nodes(record)
+                for practice, record in kept.items():
+                    practice.reading.in_graph.restore.links(record)
+            self.rebuild_trees()
 
     def takes_in_place(self, changes: GraphChanges) -> bool:
         """Whether every node changes changes that the graph holds already is a plain node, as one held from a saved
@@ -186,16 +188,19 @@ class GraphPractices:
         in it is first read (``place_trees``), as after a build: placing it here held the server's turn 1.7 s as it
         took the first answer after a start, for a tree no one had read (card 2f5349326f11). The graph then holds what
         the build the changes were worked out from holds, without reading it whole: the server so takes a worker's
-        answer to a refresh, and a kept worker the graph a server sent it whole (#197). How many nodes the changes
-        replaced."""
+        answer to a refresh, and a kept worker the graph a server sent it whole (#197). The trees' lock is held
+        throughout, so no tree is placed from nodes half changed: the warm read places the trees while the graph takes
+        the answers of the kept worker it warms beside them (card b14fc4051d25), and a call reading a node's place
+        meanwhile waits, counted as waiting. How many nodes the changes replaced."""
         changed = {self.held[key]: record for key, record in changes.practices.items() if key in self.held and not record.is_empty}
-        for practice, record in changed.items():
-            practice.reading.in_graph.restore.changes(record)
-        for practice, record in changed.items():
-            practice.reading.in_graph.restore.links(record)
-        for practice in changed:
-            practice.reading.in_graph.put_in_source_order()
-        self.rebuild_trees(changed)
+        with self._trees_lock:
+            for practice, record in changed.items():
+                practice.reading.in_graph.restore.changes(record)
+            for practice, record in changed.items():
+                practice.reading.in_graph.restore.links(record)
+            for practice in changed:
+                practice.reading.in_graph.put_in_source_order()
+            self.rebuild_trees(changed)
         return sum(len(record.dropped_nodes) + len(record.nodes) for record in changed.values())
 
     def rebuild_trees(self, changed: Iterable[PracticeGuidance] | None = None) -> None:

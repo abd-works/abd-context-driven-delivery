@@ -3,6 +3,7 @@ graph_branch, graph_node_ranges): what they answer for no file, an unknown node,
 needs from them, scenario by scenario, is proved by the story tests in
 story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/ and
 explore-graph-in-files-app/."""
+import contextlib
 import os
 import shutil
 import sys
@@ -27,8 +28,10 @@ from harness.chat.chat import Chat
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
+from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphReads
+from harness.graph.saved_graph import GraphChanges
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.session_graph import IDLE_GRAPH_SECONDS
@@ -57,7 +60,10 @@ FOLDS_WAIT_SECONDS = 0.15
 # Seed: a desk file whose open calls its own close on line 3, as the Files app opens it.
 DESK_FILE = "work/kanban/desk.py"
 DESK_TEXT = "class Desk:\n    def open(self) -> None:\n        self.close()\n\n    def close(self) -> None:\n        return None\n"
-MANY_CLASSES_TEXT = "".join(f"class Board{number}:\n    def reread(self) -> None:\n        return None\n\n    def close(self) -> None:\n        return None\n\n" for number in range(MANY_CLASSES))
+# The longest the examples of a warm wait for one of its two sides, the explorer trees placed and the kept worker
+# warmed, to reach a point the other waits on; each side reaches it at once when the two run side by side.
+SIDE_BY_SIDE_WAIT_SECONDS = 1.0
+MANY_CLASSES_TEXT ="".join(f"class Board{number}:\n    def reread(self) -> None:\n        return None\n\n    def close(self) -> None:\n        return None\n\n" for number in range(MANY_CLASSES))
 
 
 def _session_with_code():
@@ -150,6 +156,79 @@ def _workers_warmed(sessions: list, chats: dict) -> tuple[list[str], int]:
     finally:
         shutil.rmtree(chats_folder, ignore_errors=True)
     return sorted(warmed), at_once[1]
+
+
+def _warmed_open_in_a_live_chat(session, warm_worker, rebuild=None, place_each_tree=None) -> None:
+    """Warm session's graph as a start does, with the whole graph read, while a live chat working in its checkout has it
+    open, so its kept worker is warmed: warm_worker stands for the worker's warm (``GraphReads.warm_worker``), given the
+    graph's reads, and rebuild for a tree's placement (``NodeTree.rebuild``), given the tree, when given; place_each_tree
+    stands for the warm's placing of every tree (``GraphPractices.place_each_tree``), given the graph's practices."""
+    chats_folder = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
+    patches = [patch.object(GraphReads, "warm_worker", autospec=True, side_effect=warm_worker)]
+    if rebuild is not None:
+        patches.append(patch.object(NodeTree, "rebuild", rebuild))
+    if place_each_tree is not None:
+        patches.append(patch.object(GraphPractices, "place_each_tree", place_each_tree))
+    try:
+        with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}):
+            Chat(chats_folder / "chat-open").check_in(folder=str(session.checkout.root))
+            session.sessions.opened.open(session, "chat-open")
+            with contextlib.ExitStack() as patched:
+                for each in patches:
+                    patched.enter_context(each)
+                session.session_graph.warm()
+                session.session_graph._warming.join(10)
+    finally:
+        shutil.rmtree(chats_folder, ignore_errors=True)
+
+
+def _placed_beside_the_worker_warm(session) -> list[bool]:
+    """Whether each tree the warm placed was placed once the worker's warm had begun."""
+    worker_warming = threading.Event()
+    placed_while: list[bool] = []
+    rebuild = NodeTree.rebuild
+
+    def rebuilt(tree) -> None:
+        placed_while.append(worker_warming.wait(SIDE_BY_SIDE_WAIT_SECONDS))
+        rebuild(tree)
+
+    _warmed_open_in_a_live_chat(session, lambda _reads: worker_warming.set(), rebuilt)
+    return placed_while
+
+
+def _tree_read_while_the_answer_is_taken(session) -> tuple[bool, int]:
+    """Whether a call reading a node's place in the explorer trees, while the graph takes the answer of the worker the
+    warm warms, waited, counted as waiting; and how many trees were placed while the answer was taken."""
+    taking, taken = threading.Event(), threading.Event()
+    placed: list[str] = []
+    waited: list[bool] = []
+    rebuild, rebuild_trees, place_each_tree = NodeTree.rebuild, GraphPractices.rebuild_trees, GraphPractices.place_each_tree
+
+    def rebuilt(tree) -> None:
+        placed.append("while taken" if taking.is_set() and not taken.is_set() else "")
+        rebuild(tree)
+
+    def placed_once_taking(practices) -> None:
+        taking.wait(SIDE_BY_SIDE_WAIT_SECONDS)
+        place_each_tree(practices)
+
+    def answer_taken(practices, changed=None) -> None:
+        taking.set()
+        reader = threading.Thread(target=lambda: session.graph.return_nodes({"name": "Ticket"}), daemon=True)
+        reader.start()
+        until = time.monotonic() + SIDE_BY_SIDE_WAIT_SECONDS
+        while not THREAD_WAITS.is_waiting(reader.ident) and reader.is_alive() and time.monotonic() < until:
+            time.sleep(0.001)
+        waited.append(THREAD_WAITS.is_waiting(reader.ident))
+        rebuild_trees(practices, changed)
+        taken.set()
+
+    def warm_worker(_reads) -> None:
+        with patch.object(GraphPractices, "rebuild_trees", answer_taken):
+            session.graph.practices.take(GraphChanges({}))
+
+    _warmed_open_in_a_live_chat(session, warm_worker, rebuilt, placed_once_taking)
+    return waited == [True], placed.count("while taken")
 
 
 def _counting_builds(session) -> list:
@@ -440,6 +519,26 @@ with description("a session's graph"):
 
             with it("should warm one session's worker at a time"):
                 expect(self.most_at_once).to(equal(1))
+
+    # Card b14fc4051d25: the warm placed every explorer tree, 6.2-6.4 s on this repository, and only then warmed the
+    # kept worker, which mostly waits on the worker process, so the warm after a start took 34 s where it took 27-29 s.
+    with context("warmed as a start warms it, while a live chat working in its checkout has it open"):
+        with context("with its explorer trees still to place"):
+            with before.all:
+                self.placed_while = _read_once(_placed_beside_the_worker_warm)
+
+            with it("should place them while its kept worker warms"):
+                expect(self.placed_while).to(contain(True))
+
+        with context("read by a call that reads a node's place while the graph takes the warmed worker's answer"):
+            with before.all:
+                self.waited, self.placed_while_taken = _read_once(_tree_read_while_the_answer_is_taken)
+
+            with it("should have the call wait for the answer, counted as waiting"):
+                expect(self.waited).to(equal(True))
+
+            with it("should place no tree while the answer is taken"):
+                expect(self.placed_while_taken).to(equal(0))
 
     with context("asked for the trees again once the graph is current"):
         with context("with another practice switched on"):
