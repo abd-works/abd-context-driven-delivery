@@ -24,8 +24,9 @@ from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
 from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
+from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
-from harness.graph.rules_owed import OWED_OF_READ, OwedPayment, RulesOwed
+from harness.graph.rules_owed import OWED_OF_READ, BatchSizes, OwedPayment, RulesOwed
 from harness.graph.saved_graph import SavedGraphUnusable
 from harness.graph.settled_heap import SETTLED_HEAP
 
@@ -163,6 +164,8 @@ class GraphReads:
         self.saving = PutOffSave(self, graph)
         # The refreshes whose files the manifest keeps as read before the graph holds what they read.
         self._ahead = ReadsAhead()
+        # How many nodes each batch of the rules a catch-up runs in the background takes, sized by the time it takes.
+        self._batch_sizes = BatchSizes()
 
     @property
     def stale_because(self) -> GraphRebuilt | None:
@@ -654,17 +657,20 @@ class GraphReads:
         with self.changing:
             if not self.holds_whole_read:
                 return False
-            pays = OwedPayment.from_owed(self._roots_opened())
+            pays = OwedPayment.from_owed(self._roots_opened(), self._batch_sizes)
             if pays is None:
                 return False
             report_progress(f"Running the rules the graph's reads with none owe, {pays.practice}")
             graph.scope = graph.scope.refreshing([])
             task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True, pays=pays)
+            started = time.monotonic()
             self._build_or_mark_stale(task)
             self.changed_unsaved()
             while again := sorted(str(file) for file in graph.build.read_again_after_build()):
                 self._refreshed_once(again, task.reading_again())
-            return OwedPayment.from_owed(self._roots_opened()) != pays
+            ran = OwedPayment.from_owed(self._roots_opened(), self._batch_sizes) != pays
+            self._batch_sizes.took(pays, time.monotonic() - started)
+            return ran
 
     def _owes_rules(self) -> bool:
         """Whether the rules of a practice the graph holds open owe its refreshes that ran none (*RulesOwed*)."""
@@ -679,10 +685,17 @@ class GraphReads:
         few minutes before (*PutOffReads*), after giving way to the calls waiting for the graph. A build another call
         runs in a worker meanwhile does not hold it back: the files that build reads are saved as they were before it
         (``manifest_held``). It is a run in the background (``BACKGROUND_RUNS``), since writing a whole graph takes a
-        few seconds of Python."""
-        self.give_way()
-        with BACKGROUND_RUNS.running("saving the graph caught up after a restart"):
-            self.saving.wait_until_saved()
+        few seconds of Python, and it gives way to calls: a call that waits for the graph meanwhile stops the save, which
+        writes nothing and starts again once no call waits (*SaveTurns*), since the 3 to 7 s it holds the graph's reads
+        kept a check arriving meanwhile waiting 17 s (card c62eddea46ce)."""
+        with BACKGROUND_RUNS.running("saving the graph caught up after a restart"), SAVE_TURNS.giving_way_while(lambda: self.must_give_way):
+            while True:
+                self.give_way()
+                try:
+                    self.saving.wait_until_saved()
+                    return
+                except SaveGaveWay:
+                    continue
 
     @contextmanager
     def in_background(self) -> Iterator[None]:

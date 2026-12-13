@@ -75,9 +75,40 @@ class OwedPaymentDocument(TypedDict):
     checks: list[str]
 
 
-# How many owed nodes' node rules one batch of a catch-up's payment checks. A call waiting for the graph's worker waits
-# out the batch under way, so a batch is kept to a fraction of a second of rules on this repository's graph.
-OWED_NODES_A_BATCH = 500
+# How many nodes' node rules the first batch of a practice's catch-up checks, before its batches are sized by their time
+# (*BatchSizes*).
+OWED_NODES_A_BATCH = 100
+# How long one batch of node rules the catch-up runs should take: a call waiting for the graph's worker waits out the
+# batch under way, so a check arriving meanwhile, budgeted 2 s, keeps most of its budget. Batches of 500 nodes took 1.2 s
+# to 1.3 s on this repository's graph, and the check arriving behind one took over its budget (card c62eddea46ce).
+BATCH_SECONDS = 0.4
+# The fewest and the most nodes one batch checks, whatever the batch before took: a batch of a few nodes takes about the
+# worker's fixed time for an order, and the rules of the whole graph's nodes would come in a few batches far too long.
+FEWEST_BATCH_NODES = 20
+MOST_BATCH_NODES = 2000
+
+
+class BatchSizes:
+    """How many nodes the next batch of node rules a catch-up runs takes for each practice, sized by the time the
+    practice's last batch took so each takes about ``BATCH_SECONDS``: a node's rules take far longer in one practice
+    than in another, and a fixed count of 500 took up to 1.3 s a batch (card c62eddea46ce). A batch at most doubles the
+    one before, so one quick batch does not make the next one long."""
+
+    def __init__(self) -> None:
+        self._nodes: dict[str, int] = {}
+
+    def nodes_of(self, practice: str) -> int:
+        """How many nodes practice's next batch checks."""
+        return self._nodes.get(practice, OWED_NODES_A_BATCH)
+
+    def took(self, batch: OwedPayment, seconds: float) -> None:
+        """batch, a batch of node rules or of one check over a whole practice, took seconds: size the practice's next
+        batch of node rules from it; a check over a whole practice sizes nothing."""
+        if not batch.nodes:
+            return
+        count = len(batch.nodes)
+        sized = int(count * BATCH_SECONDS / max(seconds, 0.001))
+        self._nodes[batch.practice] = max(FEWEST_BATCH_NODES, min(MOST_BATCH_NODES, 2 * count, sized))
 
 
 class OwedPayment:
@@ -96,16 +127,18 @@ class OwedPayment:
         self.checks = frozenset(checks)
 
     @classmethod
-    def from_owed(cls, practices: dict[str, Node]) -> OwedPayment | None:
+    def from_owed(cls, practices: dict[str, Node], sizes: BatchSizes | None = None) -> OwedPayment | None:
         """The next batch of what the practices, each by its key with its root, owe: the first practice that owes
         anything, its checks over the whole practice first, each check a batch of its own, since one check over the whole
-        of a large practice can take seconds, then ``OWED_NODES_A_BATCH`` of its owed nodes; none when nothing is owed."""
+        of a large practice can take seconds, then as many of its owed nodes as sizes gives it (*BatchSizes*),
+        ``OWED_NODES_A_BATCH`` with none; none when nothing is owed."""
         for key, root in practices.items():
             owed = RulesOwed(root)
             if owed.checks:
                 return cls("batch", key, checks=frozenset(sorted(owed.checks)[:1]))
             if owed.nodes:
-                return cls("batch", key, nodes=frozenset(sorted(owed.nodes)[:OWED_NODES_A_BATCH]))
+                count = OWED_NODES_A_BATCH if sizes is None else sizes.nodes_of(key)
+                return cls("batch", key, nodes=frozenset(sorted(owed.nodes)[:count]))
         return None
 
     def __eq__(self, other: object) -> bool:

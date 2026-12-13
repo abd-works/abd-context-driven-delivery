@@ -23,6 +23,7 @@ from harness.graph.explorer import PracticeInventory
 from harness.graph.pattern_overlays import PatternOverlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _ROOT = _HERE
@@ -1576,6 +1577,10 @@ with description("a graph a validate judges on") as self:
             shutil.copytree(_SAMPLE, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".context"))
             self.graph = Graph()
             self.graph.reads.open(self.folder)
+
+        with after.all:
+            # The sample's folders carry Windows' read-only flag, which the copy keeps and a plain rmtree is refused on.
+            FolderDeletion(self.folder).delete_unheld()
 
         with it("should hold none of the working copy yet"):
             expect(self.graph.scope.over_whole).to(be(False))

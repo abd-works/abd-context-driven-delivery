@@ -7,7 +7,7 @@ import shutil
 import threading
 import time
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
@@ -1139,3 +1139,56 @@ with description("a graph's refresh while a node batch on another thread holds i
 
     with it("should leave the batch to write its file when it ends"):
         expect(self.after_batch).to(equal("class First:\n    pass\n"))
+
+
+class CallComingToWait:
+    """Whether a call waits for a graph's reads, as a catch-up's save that gives way asks it: one call comes to wait at
+    the save's first look, and none after it; counting each save started (``Graph.save_json``)."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.saves = 0
+        self._asked = 0
+        saves = graph.save_json
+
+        def save_json(*args, **kwargs):
+            self.saves += 1
+            return saves(*args, **kwargs)
+
+        graph.save_json = save_json
+
+    def __call__(self) -> bool:
+        """Whether a call waits now: only at the first look a save takes, the second time anyone asks, since the
+        catch-up's turn before the save asks first."""
+        self._asked += 1
+        return self._asked == 2
+
+
+# Card c62eddea46ce: a catch-up's save held the graph's reads 3 to 7 s, and a check arriving meanwhile waited it out.
+with description("a graph's save once a restart's catch-up has read every file") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="saved-caught-up-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with a call coming to wait for the graph's reads part way through the save"):
+        with before.all:
+            saved_shop(self.folder)
+            graph = opened_again(self.folder)
+            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.changed_unsaved()
+            self.waiting = CallComingToWait(graph)
+            reads = graph.reads
+            with patch.object(type(reads), "must_give_way", new_callable=PropertyMock, side_effect=self.waiting):
+                with reads.in_background():
+                    reads.save_caught_up()
+            self.graph = graph
+
+        with it("should stop the save and save again once no call waits"):
+            expect(self.waiting.saves).to(equal(2))
+
+        with it("should leave no part of the save it stopped beside the saved graph"):
+            expect([path.name for path in self.graph.saved_file.path.parent.iterdir() if path.name.endswith(".tmp")]).to(equal([]))
+
+        with it("should hold the graph saved, with nothing left to save"):
+            expect(self.graph.reads.saving.is_waiting).to(equal(False))

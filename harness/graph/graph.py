@@ -2165,13 +2165,22 @@ class PracticeRestore:
         part = self._part
         if changes.dropped_edges:
             named = set(changes.dropped_edges)
-            part.edge_index.drop(lambda edge: (edge.kind, edge.parent.node_id, edge.child.node_id) in named)
+            part.edge_index.drop_touching_where(self._ends_of(named), lambda edge: (edge.kind, edge.parent.node_id, edge.child.node_id) in named)
         dropped = set(changes.dropped_nodes)
         part.drop([node for node_id in dropped if (node := part.node(node_id)) is not None])
         for kept in changes.nodes:
             self._take(kept)
         if changes.root_facts is not None:
             part.root.data = dict(changes.root_facts)
+
+    def _ends_of(self, edges: set[tuple[str, str, str]]) -> set[int]:
+        """The ``id`` of each node the graph holds at either end of edges, each named by its kind and its ends' ids, so
+        the edges are found by their nodes: asking each of the graph's 390,000 edges whether changes named it took a
+        third of the time a check's server spent taking its worker's answer (card c62eddea46ce). An end in another
+        practice is found there, since an edge may join another practice's node."""
+        graph = self._part.graph
+        found = (self._part.node(node_id) or graph.node(node_id) for _kind, parent, child in edges for node_id in (parent, child))
+        return {id(node) for node in found if node is not None}
 
     def _take(self, kept: SavedNode, counted: bool = True) -> None:
         """Hold the node kept describes, as a saved graph or a worker's changes keep it: a plain node holding its saved

@@ -5,7 +5,7 @@ waited it out (card c62eddea46ce)."""
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from harness.graph.rules_owed import EVERY_OWED, OWED_NODES_A_BATCH, OWED_OF_READ, OwedPayment, RulesOwed
+from harness.graph.rules_owed import BATCH_SECONDS, EVERY_OWED, FEWEST_BATCH_NODES, MOST_BATCH_NODES, OWED_NODES_A_BATCH, OWED_OF_READ, BatchSizes, OwedPayment, RulesOwed
 
 
 class _Root:
@@ -41,6 +41,14 @@ with description("what a catch-up pays next of what the rules owe"):
                 RulesOwed(self.practices["clean_engineering"]).paid_for(set(), {"a-check", "b-check"})
                 expect(len(OwedPayment.from_owed(self.practices).nodes)).to(equal(OWED_NODES_A_BATCH))
 
+        with context("with its batches sized by the time they took"):
+
+            with it("should pay as many of its owed nodes as its next batch is sized to"):
+                RulesOwed(self.practices["clean_engineering"]).paid_for(set(), {"a-check", "b-check"})
+                sizes = BatchSizes()
+                sizes.took(OwedPayment("batch", "clean_engineering", frozenset({f"n{index}" for index in range(40)})), BATCH_SECONDS / 2)
+                expect(len(OwedPayment.from_owed(self.practices, sizes).nodes)).to(equal(80))
+
     with context("with nothing owed"):
 
         with it("should pay nothing"):
@@ -58,3 +66,60 @@ with description("what a run of the rules pays, as a build's order carries it to
 
     with it("should pay every rule owed for an order that names none"):
         expect(OwedPayment.from_document(None)).to(equal(EVERY_OWED))
+
+
+def _batch(practice: str, nodes: int) -> OwedPayment:
+    return OwedPayment("batch", practice, frozenset({f"node-{index:05}" for index in range(nodes)}))
+
+
+with description("how many nodes the next batch of a practice's node rules takes"):
+
+    with before.each:
+        self.sizes = BatchSizes()
+
+    with context("before any batch of the practice ran"):
+
+        with it("should take the first batch's count"):
+            expect(self.sizes.nodes_of("bdd")).to(equal(OWED_NODES_A_BATCH))
+
+    with context("after a batch that took its time"):
+
+        with it("should take the same count again"):
+            self.sizes.took(_batch("bdd", 100), BATCH_SECONDS)
+            expect(self.sizes.nodes_of("bdd")).to(equal(100))
+
+    with context("after a batch that took twice its time"):
+
+        with it("should take half as many"):
+            self.sizes.took(_batch("bdd", 100), 2 * BATCH_SECONDS)
+            expect(self.sizes.nodes_of("bdd")).to(equal(50))
+
+    with context("after a batch far quicker than its time"):
+
+        with it("should take at most twice as many"):
+            self.sizes.took(_batch("bdd", 100), BATCH_SECONDS / 100)
+            expect(self.sizes.nodes_of("bdd")).to(equal(200))
+
+    with context("after a batch far slower than its time"):
+
+        with it("should take no fewer than the fewest"):
+            self.sizes.took(_batch("bdd", 100), 100 * BATCH_SECONDS)
+            expect(self.sizes.nodes_of("bdd")).to(equal(FEWEST_BATCH_NODES))
+
+    with context("after quick batches already at the most"):
+
+        with it("should take no more than the most"):
+            self.sizes.took(_batch("bdd", MOST_BATCH_NODES), BATCH_SECONDS / 100)
+            expect(self.sizes.nodes_of("bdd")).to(equal(MOST_BATCH_NODES))
+
+    with context("after a batch of another practice"):
+
+        with it("should size only that practice's batches"):
+            self.sizes.took(_batch("stories", 100), 2 * BATCH_SECONDS)
+            expect(self.sizes.nodes_of("bdd")).to(equal(OWED_NODES_A_BATCH))
+
+    with context("after a check over a whole practice"):
+
+        with it("should size nothing"):
+            self.sizes.took(OwedPayment("batch", "bdd", checks=frozenset({"a-check"})), 100 * BATCH_SECONDS)
+            expect(self.sizes.nodes_of("bdd")).to(equal(OWED_NODES_A_BATCH))
