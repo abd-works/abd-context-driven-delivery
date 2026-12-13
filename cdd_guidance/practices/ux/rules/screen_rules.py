@@ -72,7 +72,7 @@ class StepLinksReachAStep(PracticeGraphRule):
     place in the same scenario."""
 
     slug = "step-links-reach-a-step"
-    node_types = ("Screen", "Control", "StoryDemoControl", "Interaction")
+    node_types = ("Screen", "Control", "Interaction")
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         if node.source is None:

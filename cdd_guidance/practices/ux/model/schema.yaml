@@ -155,7 +155,6 @@ storyDemoControl:
     - key-interactions-wired
     - shell-from-template
     - story-domain-js-imported
-    - step-links-reach-a-step
 
 interaction:
   fidelity: mockup
