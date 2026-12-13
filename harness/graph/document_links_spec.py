@@ -109,6 +109,43 @@ with description("a markdown link between two files the graph reads"):
             expect(_links(self.graph)).to(equal(_links(self.fresh)))
 
 
+# Seed (card 81a03d844366): a folder of code whose .context holds two model documents, each declaring a class the code
+# does not hold, the first linking to the second; a load names the folder, whose files leave out its .context.
+_LANES = "board/.context/lanes-model.md"
+_COLUMNS = "board/.context/columns-model.md"
+_LANES_MODEL = "# lanes\n\nColumns are in the [columns model](columns-model.md).\n\n## **Lane** <<Entity>>\n\nA lane.\n\n+ Lane()\n------\n"
+_COLUMNS_MODEL = "# columns\n\n## **Column** <<Entity>>\n\nA column.\n\n+ Column()\n------\n"
+
+
+def _folder_read(root: Path) -> Graph:
+    """The graph a fresh load of the board folder holds."""
+    graph = Graph()
+    graph.load_files(str(root), ["clean_engineering"], ["board"])
+    return graph
+
+
+with description("a markdown link between two model documents in the .context of a folder the graph loads"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        for name, text in ((_LANES, _LANES_MODEL), (_COLUMNS, _COLUMNS_MODEL), ("board/board.ts", "export class Board {\n  constructor() {}\n}\n")):
+            _write(self.root, name, text)
+        self.graph = _folder_read(self.root)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that the load has read"):
+        with it("should link the File node of the first to the File node of the second"):
+            expect(_links(self.graph)).to(equal([("clean_engineering", _LANES, "clean_engineering", _COLUMNS)]))
+
+    with context("whose file was refreshed as it is"):
+        with before.all:
+            self.graph.refresh([str(self.root / _LANES)])
+
+        with it("should hold the links the load held"):
+            expect(_links(self.graph)).to(equal(_links(_folder_read(self.root))))
+
+
 _STOCK = "shelf/.context/story-map.md"
 # Seed: a board map whose third line links to the shelf map's Stock Shelf epic, whose fourth links to a heading the
 # shelf map does not have, and whose fifth to a file not there.

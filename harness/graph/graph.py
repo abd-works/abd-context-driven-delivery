@@ -1430,14 +1430,16 @@ class PracticeNodes:
         return [node for group in self._by_type.values() for node in group]
 
     def nodes_read_now(self, type: str | None = None) -> list[Node]:
-        """The nodes of type that the load or refresh in progress read: every one on a load of the whole folder, and
-        only those read from its files on a load of edited files or a refresh. The others were held from before. In a
+        """The nodes of type that the load or refresh in progress read: every one on a load, of the whole folder or of
+        named files, which opens the practice from its root alone, so the nodes read from the documents a practice reads
+        beside the files named, such as a folder's .context model documents, are among them (card 81a03d844366); only
+        those read from its files on a refresh. The others were held from before. In a
         worker process, or in a graph opened from its saved graph, they are plain nodes holding only their saved facts,
         never the objects the practice parsed. A practice that builds its own nodes from another practice's builds them
         from these, so it sees the same parsed objects whichever process built the graph, and keeps the nodes it built
         before from the others."""
         edited = self.graph.scope.edited_files
-        if edited is None:
+        if edited is None or not self.graph.build.refreshing:
             return self.nodes(type)
         files = self.loading.from_root(path.resolve() for path in edited)
         if len(files) > _FILES_FOUND_BY_NAME_AT_MOST:
