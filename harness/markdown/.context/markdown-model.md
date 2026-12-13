@@ -14,6 +14,7 @@ The prose one property loads: the folder or file named after the property, or th
 ------
 + location: AssetLocation
 + document: MarkdownText
+	// the one parse of the section's text the process holds (ParsedTexts), shared by every owner that reads it and never changed, so the practices each session makes parse a document once per version of its file
 ----
 + from_label(instance: Any, label: str, fidelity: str | None = None, format: str | None = None): Markdown
 + held_by(owner: Any, label: str): Markdown

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 from bisect import bisect_left
+from collections import OrderedDict
 import functools
 import threading
 import html
@@ -168,6 +169,10 @@ class MarkdownText:
         self._found_headings: list[tuple[int, int, int, str]] | None = None
         # The line, counted from 1, each of its headings sits on, in their order, counted once with them.
         self._heading_lines: list[int] | None = None
+        # The fields of its ```yaml blocks, merged once: each reader is handed a copy of its own.
+        self._yaml_fields: dict[str, Any] | None = None
+        # The name and body of each block under its first heading, found once.
+        self._child_blocks_found: list[tuple[str, str]] | None = None
 
     @property
     def text(self) -> str:
@@ -177,8 +182,19 @@ class MarkdownText:
     @property
     def yaml_fields(self) -> dict[str, Any]:
         """The fields of every ```yaml block in the document, merged in order, so a section keeps its settings beside
-        its prose."""
-        return YamlFields().yaml_fields(self._text)
+        its prose. Each reader gets a copy of its own to change."""
+        return copy.deepcopy(self._merged_yaml_fields())
+
+    @property
+    def has_yaml_fields(self) -> bool:
+        """Whether its ```yaml blocks set any field."""
+        return bool(self._merged_yaml_fields())
+
+    def _merged_yaml_fields(self) -> dict[str, Any]:
+        """The fields of its ```yaml blocks, merged the first time they are asked for and kept, never handed out."""
+        if self._yaml_fields is None:
+            self._yaml_fields = YamlFields().yaml_fields(self._text)
+        return self._yaml_fields
 
     @property
     def without_yaml(self) -> str:
@@ -336,10 +352,11 @@ class MarkdownText:
         return self._text[heading_end:end].lstrip("\r\n").strip()
 
     def section_child_blocks(self) -> list[tuple[str, str]]:
-        headings = self.headings()
-        if not headings:
-            return []
-        return self._child_blocks(headings[0][3])
+        """The name and body of each block one level under its first heading, found once."""
+        if self._child_blocks_found is None:
+            headings = self.headings()
+            self._child_blocks_found = self._child_blocks(headings[0][3]) if headings else []
+        return list(self._child_blocks_found)
 
     def block_under(self, *headings: str) -> str:
         """The body under the last of headings, each a heading one level below the one before it, such as
@@ -422,6 +439,38 @@ class ReadDocuments:
 
 
 READ_DOCUMENTS = ReadDocuments()
+
+
+class ParsedTexts:
+    """Every section of guidance this process has parsed, such as a practice's Fidelities or one fidelity's block, held
+    by its text and shared: every session makes its practices again, and each reads the same sections of the same
+    documents, so a section's headings and settings are found once for each version of its file. An edited file gives
+    a section a new text, which is parsed afresh. The parse is shared and never changed (*MarkdownText*); each reader
+    builds its own objects from it, so no two sessions share a practice or a fidelity. The oldest texts are let go of
+    once more are held than ``HELD_TEXTS``, so a process that runs for days keeps no old versions without end."""
+
+    HELD_TEXTS = 4096
+
+    def __init__(self) -> None:
+        self._held: OrderedDict[str, MarkdownText] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def of(self, text: str) -> MarkdownText:
+        """The one parse of text this process holds, made the first time it is asked for."""
+        with self._lock:
+            held = self._held.get(text)
+            if held is not None:
+                self._held.move_to_end(text)
+                return held
+        parsed = MarkdownText(text)
+        with self._lock:
+            self._held[text] = parsed
+            while len(self._held) > self.HELD_TEXTS:
+                self._held.popitem(last=False)
+        return parsed
+
+
+PARSED_TEXTS = ParsedTexts()
 
 
 class MarkdownFile:
@@ -864,7 +913,7 @@ class MarkdownCollection(Generic[Owner, Entry]):
     @classmethod
     def from_markdown(cls, text: str, parent: Owner | None = None) -> MarkdownCollection:
         collection = cls(parent=parent)
-        made = ((name, collection.child(name, body)) for name, body in MarkdownText(text).section_child_blocks())
+        made = ((name, collection.child(name, body)) for name, body in PARSED_TEXTS.of(text).section_child_blocks())
         collection._adopt({name: entry for name, entry in made if entry is not None})
         collection.markdown = text
         return collection
@@ -943,8 +992,8 @@ class Markdown(Generic[Owner]):
 
     @functools.cached_property
     def document(self) -> MarkdownText:
-        """The section, read once from its location."""
-        return MarkdownText(self._scope.filled(self.location.extract()))
+        """The section, read once from its location: the one parse of its text this process holds."""
+        return PARSED_TEXTS.of(self._scope.filled(self.location.extract()))
 
     def extract(self) -> str:
         """The section's prose, without its ```yaml settings, which belong to the owner that reads them."""

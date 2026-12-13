@@ -49,6 +49,7 @@ from harness.markdown import (
     markdown_collection,
 )
 from harness.markdown.format import Format
+from harness.markdown.markdown import PARSED_TEXTS, READ_DOCUMENTS
 
 # The heading of a practice document under which each fidelity has a block of its own, ``### {fidelity}``.
 FIDELITIES_HEADING = "Fidelities"
@@ -253,7 +254,7 @@ class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Gui
         """The fidelity a ``### name`` block of the practice document declares, with the settings its ```yaml block
         gives it; a block that gives none, in a practice built on another, as Agent BDD's blocks give only their own
         overviews, takes the settings of the same block of that practice's document."""
-        if not MarkdownText(body).yaml_fields and isinstance(self.parent, PracticeGuidance):
+        if not PARSED_TEXTS.of(body).has_yaml_fields and isinstance(self.parent, PracticeGuidance):
             body = self.parent.built_on_block(FIDELITIES_HEADING, name) or body
         return FidelityGuidance.from_block(name, body)
 
@@ -480,12 +481,13 @@ class PracticeGuidance(Guidance):
 
     def built_on_block(self, *headings: str) -> str:
         """The block under headings, such as ``("Fidelities", "behavior")``, of the document of the practice this one
-        builds on; empty for a practice that builds on none, or a document with no such block."""
+        builds on; empty for a practice that builds on none, or a document with no such block. The document is the one
+        parse of that file as it is now (*ReadDocuments*)."""
         scope = self.markdown_scope.based_on
         if scope is None:
             return ""
-        path = scope.folder / f"{scope.slug}.md"
-        return MarkdownText(path.read_text(encoding="utf-8")).block_under(*headings) if path.is_file() else ""
+        document = READ_DOCUMENTS.of(scope.folder / f"{scope.slug}.md")
+        return document.block_under(*headings) if document is not None else ""
 
     def shares_reading_of(self, practice: PracticeGuidance) -> None:
         """Take part in the knowledge graph through practice's reading, and read and write files through its formats, as
@@ -503,9 +505,10 @@ class PracticeGuidance(Guidance):
     @cached_property
     def document(self) -> MarkdownText:
         """The practice's own document, ``{key}.md`` beside its class, read once: its sections and each fidelity's
-        block are read from this text."""
-        path = self.domain_markdown_path
-        return MarkdownText(self.markdown_scope.filled(path.read_text(encoding="utf-8")) if path.is_file() else "")
+        block are read from this text. It is the one parse of the file as it is now that every session's practice
+        shares (*ReadDocuments*, *ParsedTexts*), so a session that makes its practices parses no document again."""
+        read = READ_DOCUMENTS.of(self.domain_markdown_path)
+        return PARSED_TEXTS.of(self.markdown_scope.filled(read.text) if read is not None else "")
 
     @cached_property
     def schema(self) -> Schema:
@@ -769,7 +772,7 @@ class FidelityGuidance(Guidance):
         """The fidelity a ``### name`` block of its practice's document declares, with the settings its ```yaml block
         gives it."""
         fidelity = cls(name=name)
-        fidelity._apply_settings(MarkdownText(body).yaml_fields)
+        fidelity._apply_settings(PARSED_TEXTS.of(body).yaml_fields)
         return fidelity
 
     def _apply_settings(self, block_fields: dict[str, Any]) -> None:

@@ -21,7 +21,7 @@ from harness.guidance.fixtures.sample_tool.sample_tool_host import (
 )
 from harness.markdown import HTML, Markdown, MarkdownScope, MarkdownText, MarkdownTypeUnresolved, markdown
 from harness.markdown.front_matter import FrontMatter
-from harness.markdown.markdown import AssetLocator, heading_anchor  # noqa: F401
+from harness.markdown.markdown import PARSED_TEXTS, AssetLocator, heading_anchor  # noqa: F401
 
 _CLEAN_ENGINEERING_DIR = _REPO_ROOT / "cdd_guidance" / "practices" / "clean_engineering"
 _STORIES_DIR = _REPO_ROOT / "cdd_guidance" / "practices" / "stories"
@@ -259,6 +259,21 @@ with description("an owner's markdown section"):
         with it("should be read from the one Markdown the owner keeps"):
             instance = SampleTool()
             expect(Markdown.held_by(instance, "guidance")).to(be(Markdown.held_by(instance, "guidance")))
+
+    with context("that two owners read in the same scope"):
+        with it("should be read from one parse of the section's text"):
+            expect(Markdown.held_by(SampleTool(), "guidance").document).to(be(Markdown.held_by(SampleTool(), "guidance").document))
+
+
+with description("the texts this process has parsed"):
+    with context("that are asked for one text twice"):
+        with it("should answer one parse of it"):
+            text = "# Practice\n\n## Fidelities\n\n### story_map\n\nScope the solution.\n"
+            expect(PARSED_TEXTS.of(text)).to(be(PARSED_TEXTS.of("".join(text))))
+
+    with context("that are asked for a text changed since"):
+        with it("should answer a parse of the changed text"):
+            expect(PARSED_TEXTS.of("# Practice\n\nNew words.\n").text).to(equal("# Practice\n\nNew words.\n"))
 
 
 with description("a heading a link names by its anchor"):
