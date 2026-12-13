@@ -54,6 +54,12 @@ class CleanEngineeringFormats(PracticeFormats):
         loaded = graph.practices.loaded(type(self._practice))
         return GraphClassModel(loaded.reading).drawn(files) if loaded is not None else None
 
+    def drawn_apart(self, drawn: CleanEngineeringModel) -> CleanEngineeringFormats | None:
+        """These formats, with adapters of their own, for drawn, a copy of the model the graph holds (*GraphClassModel*),
+        which no edit of the graph changes, so a class diagram far behind its model is rendered while the next edit is
+        made (card 31d9b81ec20e); none for the model the reading keeps of a drawing, which a read of the drawing changes."""
+        return None if self.read_from_drawing(drawn) else self.with_adapters_of_their_own()
+
     graph_holds_code = True
     graph_reads_drawings = True
 

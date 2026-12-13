@@ -5,11 +5,16 @@ from __future__ import annotations
 import threading
 import weakref
 from collections import deque
-from collections.abc import Callable
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
+
+# Whether this thread is drawing the drawings waiting after edits' answers, so it may let go of the graph while it renders.
+_DRAWING_AFTER_ANSWERS: ContextVar[bool] = ContextVar("drawing_after_answers", default=False)
 
 
 class WritesAfterAnswer:
@@ -19,24 +24,80 @@ class WritesAfterAnswer:
 
     The writes are made in the order the edits were, each while the change log's turn is held, as every edit is made:
     a thread made for them takes the turn once the edit's call lets it go, and any other edit, or anything else that
-    takes the turn and asks first (``write_waiting``), makes the writes still waiting itself, so a format never writes
-    an edit after a later one, and the next edit finds every file as the last one left it. A write the process ends
-    before is a change a format has not written, which the change log keeps and ``graph.synch`` writes."""
+    takes the turn and asks first (``write_waiting_before_an_edit``), makes the writes still waiting itself, so a format
+    never writes an edit after a later one, and the next edit finds every file as the last one left it. A write the
+    process ends before is a change a format has not written, which the change log keeps and ``graph.synch`` writes.
+
+    The drawings' writes wait apart, and an edit does not make them first: one thread at a time draws them, in the order
+    the edits were, and lets go of the graph while it renders a model drawn apart from it (``graph_let_go``), so the next
+    edit is made meanwhile. No edit writes a drawing in its answer, so each drawing is still written in the order the
+    edits were. A class diagram 44 arrows behind its model routed every one of them, 65 s, and the next edit waited for it
+    (card 31d9b81ec20e)."""
 
     def __init__(self, log: ChangeLog) -> None:
         self._log = log
         self._waiting: deque[Callable[[], None]] = deque()
+        self._drawings: deque[Callable[[], None]] = deque()
+        # Held by the one thread drawing the drawings waiting, taken before the change log's turn.
+        self._drawing = threading.Lock()
 
-    def add(self, write: Callable[[], None]) -> None:
-        """Make write after the edit being answered, once the change log's turn is free."""
+    def add(self, write: Callable[[], None], drawn: Callable[[], None] | None = None) -> None:
+        """Make write, then drawn, the edit's drawings, after the edit being answered, once the change log's turn is
+        free."""
         self._waiting.append(write)
-        threading.Thread(target=self.write_waiting, name="formats written after an edit's answer", daemon=True).start()
+        if drawn is not None:
+            self._drawings.append(drawn)
+        threading.Thread(target=self._written_then_drawn, name="formats written after an edit's answer", daemon=True).start()
 
-    def write_waiting(self) -> None:
-        """Make every write still waiting, in the order they were added, while holding the change log's turn."""
+    def write_waiting_before_an_edit(self) -> None:
+        """Make every write still waiting but the drawings', in the order they were added, while holding the change
+        log's turn: what an edit makes before it is made."""
         with self._log.taking_turns:
             while self._waiting:
                 self._waiting.popleft()()
+
+    def write_waiting(self) -> None:
+        """Make every write still waiting, the drawings' too, in the order they were added; a drawing another thread is
+        drawing is waited for, with the change log's turn let go meanwhile, since that thread takes it back to write."""
+        self.write_waiting_before_an_edit()
+        with self._log.turn_let_go():
+            self._draw_waiting()
+
+    @staticmethod
+    def draws_after_answers() -> bool:
+        """Whether this thread draws the drawings waiting after edits' answers, so it may let go of the graph while it
+        renders (``graph_let_go``)."""
+        return _DRAWING_AFTER_ANSWERS.get()
+
+    @staticmethod
+    @contextmanager
+    def graph_let_go(graph: Any) -> Iterator[None]:
+        """Let go of graph's reads and its change log's turn while the block runs, when this thread draws the drawings
+        waiting after edits' answers (``draws_after_answers``), then take them back, in the order an edit takes them;
+        nothing for another thread."""
+        if not _DRAWING_AFTER_ANSWERS.get():
+            yield
+            return
+        with graph.reads.changing.let_go(), graph.changes.turn_let_go():
+            yield
+
+    def _written_then_drawn(self) -> None:
+        self.write_waiting_before_an_edit()
+        token = _DRAWING_AFTER_ANSWERS.set(True)
+        try:
+            self._draw_waiting()
+        finally:
+            _DRAWING_AFTER_ANSWERS.reset(token)
+
+    def _draw_waiting(self) -> None:
+        """Make every drawing's write still waiting, in the order they were added, each while holding the change log's
+        turn, once no other thread draws them."""
+        with self._drawing:
+            while True:
+                with self._log.taking_turns:
+                    if not self._drawings:
+                        return
+                    self._drawings.popleft()()
 
 
 class WritesAfterAnswerOfLogs:

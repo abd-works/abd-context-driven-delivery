@@ -69,8 +69,8 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
             return edit(read, *arguments, **named)
         with read.persisted_on.reads.unchanging():
             # The writes still waiting from an earlier edit may read files again, which replaces the graph's nodes of
-            # them, so the node is found again once they are made.
-            WRITES_AFTER_ANSWER.of(log).write_waiting()
+            # them, so the node is found again once they are made; the drawings' are not waited for (*WritesAfterAnswer*).
+            WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
             node = read.again()
             bound = inspect.signature(edit).bind(node, *arguments, **named)
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
@@ -1062,12 +1062,14 @@ class PersistentNode(ModelNode):
         format is behind or refused the write. A change the edit refuses for its own reasons is withdrawn from the log.
         An edit a call asked for, a view's or a chat's, is answered before its other formats are written
         (*WritesAfterAnswer*), so the view shows it within the second while their badges wait, and a failed write is
-        told as ever (*WriteFailuresTold*); the writes still waiting from an earlier edit are made first. An edit no call
-        asked for, such as a replay, writes them before it answers."""
+        told as ever (*WriteFailuresTold*); the writes still waiting from an earlier edit are made first, but for its
+        drawings, which are drawn apart in the order the edits were, so an edit does not wait while a drawing far behind
+        its model catches up (card 31d9b81ec20e). An edit no call asked for, such as a replay, writes them before it
+        answers."""
         log = self.persisted_on.changes
         writes = WRITES_AFTER_ANSWER.of(log)
         with self.persisted_on.reads.unchanging(), log.making():
-            writes.write_waiting()
+            writes.write_waiting_before_an_edit()
             logged = change if replaying else log.append(self._with_places_kept(change))
             taken: list[bool] = []
             answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
@@ -1078,7 +1080,7 @@ class PersistentNode(ModelNode):
             call = CALLS_BEING_ANSWERED.current
             if call is not None and not replaying:
                 call.edited = self
-                writes.add(lambda: self._written_unchanging(logged, call))
+                writes.add(lambda: self._written_unchanging(logged, call, drawings=False), lambda: self._written_unchanging(logged, call, drawings=True))
             else:
                 self._written_in_other_formats(logged)
             return answer
@@ -1090,52 +1092,59 @@ class PersistentNode(ModelNode):
         when the call edited none. A view's call is sent the whole model, which it reads back."""
         return call.edited if call.edited is not None else self
 
-    def _written_unchanging(self, change: NodeChange, call: ToolCall) -> None:
-        """Write change after its answer (``_written_after_answer``), found and drawn while no read of files changes the
-        graph."""
+    def _written_unchanging(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
+        """Write change after its answer (``_written_after_answer``) in its drawings' formats, with drawings, else in
+        every other, found and drawn while no read of files changes the graph."""
         with self.persisted_on.reads.unchanging():
-            self._written_after_answer(change, call)
+            self._written_after_answer(change, call, drawings)
 
-    def _written_after_answer(self, change: NodeChange, call: ToolCall) -> None:
+    def _written_after_answer(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
         """Write change in each active format but the node's own, after the edit was answered, on the node the graph
         holds for it then (``Graph.node_changed_by``): the node in hand may stand on no node of the graph by then, as a
         story of the map an edit was shown from does once its answer showed the map again. A removal is written on the
         node in hand, which still knows where each format wrote it: the graph holds it no longer, and the node it holds
         at its path, such as the step after a step removed, is another. A node the graph no longer holds is told as a
-        failed write in each of those formats, its change waiting in the log for ``graph.synch``."""
+        failed write in each of those formats, its change waiting in the log for ``graph.synch``. With drawings, only
+        the drawings' formats are written, else only the others (``_written_in_other_formats``)."""
         if change.operation == "remove":
-            self._written_in_other_formats(change)
+            self._written_in_other_formats(change, drawings)
             return
         try:
             node = self.persisted_on.node_changed_by(change, call)
         except LookupError as gone:
-            for format in self.persisted_on.active_formats:
-                if format != self.lines_format:
-                    self._told_failed(FailedWrite(change, format, self.file_in(format), str(gone)), self.persisted_on.changes)
+            for format in self._other_formats(drawings):
+                self._told_failed(FailedWrite(change, format, self.file_in(format), str(gone)), self.persisted_on.changes)
             return
         if node is not self:
             node.took_over_from(self)
-        node._written_in_other_formats(change)
+        node._written_in_other_formats(change, drawings)
 
     def took_over_from(self, edited: PersistentNode) -> None:
         """Take what edited, the node in hand when the edit was made, found before the edit and the other formats
         write it with, as this node, the one the graph holds once the edit is answered, writes it there instead
         (``_written_after_answer``): nothing for a kind that writes its other formats from the graph alone."""
 
-    def _written_in_other_formats(self, change: NodeChange) -> None:
-        """Write change in each active format but the node's own, then finish it (``written_everywhere``). Each drawing
-        is drawn from the practice's model of the graph, made once for all of them while the graph counts no change
-        between them (*HeldStill*): a story's rename made the story map from the graph again for each of the four
+    def _written_in_other_formats(self, change: NodeChange, drawings: bool | None = None) -> None:
+        """Write change in each active format but the node's own, then finish it (``written_everywhere``): with
+        drawings, only in the drawings' formats, which finish nothing; with drawings false, only in the others (*WritesAfterAnswer*).
+        Each drawing is drawn from the practice's model of the graph, made once for all of them while the graph counts no
+        change between them (*HeldStill*): a story's rename made the story map from the graph again for each of the four
         drawings of the story map and the thin slice (card 2f5349326f11)."""
         graph = self.persisted_on
         with graph.changes.making(), HeldStill.held(lambda: (graph.build.revision, graph.changes.last_position)):
             # The model the edit's answer showed, made from the graph once it took the edit, is drawn rather than made
             # again, while the graph has changed in nothing since.
             self.keep_models_held_still()
-            for format in self.persisted_on.active_formats:
-                if format != self.lines_format:
-                    self.write_in(format, change)
-            self.written_everywhere(change)
+            for format in self._other_formats(drawings):
+                self.write_in(format, change)
+            if not drawings:
+                self.written_everywhere(change)
+
+    def _other_formats(self, drawings: bool | None) -> list[str]:
+        """Each active format but the node's own: only the drawings' with drawings, only the others with drawings
+        false, all of them with none."""
+        others = [format for format in self.persisted_on.active_formats if format != self.lines_format]
+        return others if drawings is None else [format for format in others if (format in DRAWN_FORMATS) == drawings]
 
     def written_everywhere(self, change: NodeChange) -> None:
         """Finish change once every active format has had it written, such as moving the files a kind of node names

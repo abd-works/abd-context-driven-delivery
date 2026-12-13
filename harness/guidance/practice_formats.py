@@ -1,6 +1,7 @@
 """The formats one practice reads and writes, each through its adapter, and the render that converts between them."""
 from __future__ import annotations
 
+import copy
 import importlib
 import inspect
 import json
@@ -591,6 +592,19 @@ class PracticeFormats:
         """The model graph holds of files as a render into format draws it: the model ``drawn_in`` gives, here, for a
         practice that draws every render of the files alike."""
         return self.drawn_in(graph, files)
+
+    def drawn_apart(self, drawn: ObjectModel) -> PracticeFormats | None:
+        """These formats as they render drawn, a model ``drawn_for`` made from the graph, while other edits of the graph
+        are made: with adapters of their own, since an adapter keeps the model it last read or rendered, when drawn is a
+        copy no edit of the graph changes; none, as here, for a practice whose model may stand on the graph's nodes, which
+        is rendered while the graph is held."""
+        return None
+
+    def with_adapters_of_their_own(self) -> Self:
+        """These formats, with no adapter made yet: each render through them makes its own (``adapter``)."""
+        apart = copy.copy(self)
+        apart._made = {}
+        return apart
 
     def drawn_parts(self, drawn: ObjectModel) -> tuple[DrawnPart, ...] | None:
         """Every part of drawn, a model drawn from the graph, as a drawing of it drawn alone shows it, in the order it is

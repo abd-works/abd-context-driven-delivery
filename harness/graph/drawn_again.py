@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 from harness.graph.drawn_ids import PAGE_CELLS, DrawnIds, DrawnKeys, DrawnPaths
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.renamed_alone import RenamedAlone
+from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, RenderRequest
 from harness.markdown.format import Format
@@ -221,10 +222,28 @@ class DrawnAgain:
         if self._stands_as_drawn(graph, files, parts) or self._part_drawn_alone(formats, drawn, graph, files, parts):
             return
         held = self._held
-        with DrawnPaths.gathering() as said:
-            rendered = formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
+        apart = self._rendered_apart(formats, drawn, graph, held, held)
+        if apart is not None:
+            rendered, said = apart
+        else:
+            with DrawnPaths.gathering() as said:
+                rendered = formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
         written = self._kept_onto(held, rendered)
         self._keep(graph, files, RenderKept(None, parts, written, cells=CellsDrawn(self._format, str(rendered.content), said)))
+
+    def _rendered_apart(self, formats: Any, drawn: object, graph: Any, onto: str, held: str) -> tuple[Any, dict[str, Any]] | None:
+        """drawn rendered onto onto, with the keys of the cells it said, while this thread lets go of the graph, when it
+        draws the drawings waiting after edits' answers and formats render drawn apart from the graph (*WritesAfterAnswer*
+        ``graph_let_go``), so the next edit is made meanwhile: a class diagram 44 arrows behind its model rendered 65 s
+        while the next edit waited (card 31d9b81ec20e). None when it may not, or when the drawing no longer holds held, the
+        text it held before, once the graph is taken back, so it is rendered again while the graph is held."""
+        apart = formats.drawn_apart(drawn) if WritesAfterAnswer.draws_after_answers() else None
+        if apart is None:
+            return None
+        with WritesAfterAnswer.graph_let_go(graph):
+            with DrawnPaths.gathering() as said:
+                rendered = apart.render(RenderRequest(self._format, previous=onto, drawn=drawn))
+        return (rendered, said) if self._held == held else None
 
     def _part_drawn_alone(self, formats: Any, drawn: object, graph: Any, files: list[Path], parts: tuple[DrawnPart, ...] | None) -> bool:
         """Draw drawn by rendering alone the one part at the top of it that differs from what the last render drew, when
@@ -387,7 +406,7 @@ class DrawnAgain:
         held = ids.taken_out(self._held, ids.unpaired(drawn_before, after))
         held = ids.rekeyed(held, ids.paired(drawn_before, after))
         if parts is None:
-            after, rendered = self._rendered_alone(formats, drawn, onto=held)
+            after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
         written = self._kept_onto(held, rendered)
         self._keep(graph, files, RenderKept(after, parts, written, cells=CellsDrawn(self._format, keys=after)))
         return True
@@ -431,11 +450,16 @@ class DrawnAgain:
         if graph is not None:
             renders_kept(graph).taken_out(self._drawing, self._format, held, text, own)
 
-    def _rendered_alone(self, formats: Any, drawn: object, onto: str = "") -> tuple[DrawnKeys, Any]:
+    def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its
-        cells, each keyed by the paths of the nodes it draws."""
-        with DrawnPaths.gathering() as keys:
-            rendered = formats.render(RenderRequest(self._format, previous=onto, drawn=drawn))
+        cells, each keyed by the paths of the nodes it draws; with graph, with the graph let go while it renders when it
+        may be (``_rendered_apart``)."""
+        apart = self._rendered_apart(formats, drawn, graph, onto, self._held) if graph is not None else None
+        if apart is not None:
+            rendered, keys = apart
+        else:
+            with DrawnPaths.gathering() as keys:
+                rendered = formats.render(RenderRequest(self._format, previous=onto, drawn=drawn))
         return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
 
     def _keep(self, graph: Any, files: list[Path], render: RenderKept) -> None:

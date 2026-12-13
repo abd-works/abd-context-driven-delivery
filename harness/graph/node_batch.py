@@ -154,12 +154,13 @@ class NodeBatch:
         """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The writes an
         earlier edit left waiting after its answer (*WritesAfterAnswer*) are made first, before the batch holds its own,
         so the batch names only the files its own edits wrote, never another edit's, such as a drawing of another
-        practice (GitHub #193)."""
+        practice (GitHub #193). Its drawings are not waited for: they are drawn apart, each while holding the turn the
+        batch holds until its writes are in their files, so none is written inside the batch."""
         log, taken = self._graph.changes, _WritesTaken()
         # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
         # batch still holds would take the batch's edits off the graph.
         with self._graph.reads.unchanging():
-            WRITES_AFTER_ANSWER.of(log).write_waiting()
+            WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
             before = log.last_position
             with log.passes_held(taken.passed) as passes:
                 with self._graph.file_texts.held(taken.wrote) as writes:

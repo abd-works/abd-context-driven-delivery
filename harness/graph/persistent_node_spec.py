@@ -318,10 +318,18 @@ with shared_context("a persistent node of a practice"):
 
         with context("that is renamed again before the other format is written"):
             with before.each:
-                self.drawn_at_second_answer = _renamed_in_a_call(self.node, "Trolley", lambda: self.outcome["drawn"])
+                _renamed_in_a_call(self.node, "Trolley", lambda: None)
 
-            with it("should write the first change in the other format before making the second"):
-                expect(self.drawn_at_second_answer).to(equal(1))
+            # Card 31d9b81ec20e: a drawing far behind its model took 65 s to catch up after an edit, and the next edit
+            # waited for it; a drawing is drawn apart, in the order the edits were, and no edit waits for it
+            # (writes_after_answer_spec), so the second may answer before or after the first is drawn.
+            with it("should draw each change once the writes after the answers are made"):
+                WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+                expect(self.outcome["drawn"]).to(equal(2))
+
+            with it("should leave the other format behind in no change once the writes after the answers are made"):
+                WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+                expect(self.graph.changes.behind(DRAWIO)).to(equal(0))
 
     with context("that is renamed from a view, and held by the graph as another node once answered"):
         with before.each:

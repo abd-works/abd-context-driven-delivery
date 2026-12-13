@@ -1,0 +1,102 @@
+"""The writes of a node edit in its other formats, made after the edit is answered: a drawing's write lets go of the graph
+while it renders, so the next edit is made meanwhile, and each drawing is still written in the order the edits were
+(card 31d9b81ec20e). On tools-model.md 44 arrows behind its drawing, the drawing's write after an edit routed every
+missing arrow, 65 s, and the next edit waited for it."""
+
+import threading
+from contextlib import contextmanager
+from types import SimpleNamespace
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.agent_tools.thread_waits import WaitedLock
+from harness.graph.change_log import ChangeLog
+from harness.graph.writes_after_answer import WritesAfterAnswer
+
+# How long an example waits for a thread it started before it fails, rather than hang.
+_WAIT_SECONDS = 5.0
+
+
+@contextmanager
+def _holding(graph):
+    """Hold graph's turn and reads, as an edit does."""
+    turn, reads = graph.changes.taking_turns, graph.reads.changing
+    turn.acquire()
+    reads.take()
+    try:
+        yield
+    finally:
+        reads.release()
+        turn.release()
+
+
+class _EditsOfAGraph:
+    """A graph's Change Log and reads, the writes after its edits' answers, and what each write and edit did, in order."""
+
+    def __init__(self) -> None:
+        self.graph = SimpleNamespace(changes=ChangeLog(None), reads=SimpleNamespace(changing=WaitedLock()))
+        self.writes = WritesAfterAnswer(self.graph.changes)
+        self.done: list[str] = []
+        self.rendering = threading.Event()
+        self.rendered = threading.Event()
+
+    def answered(self, edit: str, drawn_slowly: bool = False) -> None:
+        """Answer edit, leaving its writes in its other formats, and in its drawing, to be made after its answer."""
+        self.writes.add(lambda: self.done.append(f"{edit} written"), lambda: self._drawn(edit, drawn_slowly))
+
+    def _drawn(self, edit: str, slowly: bool) -> None:
+        """Draw edit's drawing, rendering it with the graph let go, until told it rendered when drawn slowly."""
+        with _holding(self.graph), WritesAfterAnswer.graph_let_go(self.graph):
+            if slowly:
+                self.rendering.set()
+                self.rendered.wait(_WAIT_SECONDS)
+        self.done.append(f"{edit} drawn")
+
+    def edited_meanwhile(self, edit: str) -> None:
+        """Make edit as an edit is made: holding the graph's turn and reads, once the writes waiting before it are made."""
+        with _holding(self.graph):
+            self.writes.write_waiting_before_an_edit()
+            self.done.append(f"{edit} made")
+
+
+with description("the writes of node edits made after each edit's answer") as self:
+    with before.each:
+        self.edits = _EditsOfAGraph()
+
+    with after.each:
+        self.edits.rendered.set()
+
+    with context("with an edit's drawing still rendering"):
+        with before.each:
+            self.edits.answered("first", drawn_slowly=True)
+            self.edits.rendering.wait(_WAIT_SECONDS)
+            made = threading.Thread(target=self.edits.edited_meanwhile, args=("second",), daemon=True)
+            made.start()
+            made.join(_WAIT_SECONDS)
+            self.before_drawn = list(self.edits.done)
+
+        with it("should make the next edit before the drawing is written"):
+            expect(self.before_drawn).to(equal(["first written", "second made"]))
+
+        with it("should write the drawing once it rendered"):
+            self.edits.rendered.set()
+            self.edits.writes.write_waiting()
+            expect(self.edits.done[-1]).to(equal("first drawn"))
+
+    with context("with a second edit answered while the first edit's drawing renders"):
+        with before.each:
+            self.edits.answered("first", drawn_slowly=True)
+            self.edits.rendering.wait(_WAIT_SECONDS)
+            self.edits.answered("second")
+            self.edits.rendered.set()
+            self.edits.writes.write_waiting()
+
+        with it("should write each edit's drawing in the order the edits were made"):
+            expect([done for done in self.edits.done if done.endswith("drawn")]).to(equal(["first drawn", "second drawn"]))
+
+    with context("with no drawing rendering"):
+        with it("should make every write still waiting, the drawings' too, when asked for every write"):
+            self.edits.answered("first")
+            self.edits.writes.write_waiting()
+            expect(sorted(self.edits.done)).to(equal(["first drawn", "first written"]))

@@ -248,6 +248,21 @@ class ChangeLog:
         """The lock an edit holds from appending its change to writing it in every format, so edits take turns."""
         return self._turns
 
+    @contextmanager
+    def turn_let_go(self) -> Iterator[None]:
+        """Let go of the turn wholly while the block runs, however many times this thread took it, then take it back
+        as many times; nothing for a thread that does not hold it. A drawing's write after an edit's answer lets it go
+        while it renders a model drawn apart from the graph, so the next edit is made meanwhile (*WritesAfterAnswer*)."""
+        depth = 0
+        while self._turns._is_owned():
+            self._turns.release()
+            depth += 1
+        try:
+            yield
+        finally:
+            for _ in range(depth):
+                self._turns.acquire()
+
     @property
     def is_making(self) -> bool:
         """Whether this thread is making a change of the log now."""
