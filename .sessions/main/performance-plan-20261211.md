@@ -890,3 +890,21 @@ Next, by gain:
 2. The server's warm: overlap the explorer trees' placement with the worker's warm (space/session).
 3. The first refresh after opening the graph: the code-use checks and the TDD overlay worked out cold, about 1.6 s;
    the start's warm could fill them.
+
+## Done: the server's warm places the explorer trees beside the worker's warm (a0a61c059, card b14fc4051d25)
+
+Measured on a local clone of main at a0a61c059, its own saved graph (232 MB), its own CDD_HOME, a chat checked in with
+the session open, two runs each. "Before" is f817cdf19's order (trees placed, then the worker warmed, on one thread).
+Colours: <span style="color:green">green is better</span>, <span style="color:goldenrod">amber about the same</span>.
+
+| What was timed | Before (f817cdf19) | After (a0a61c059) | Change |
+|---|---|---|---|
+| The whole warm, from the start of the restore to its end | 37.3-37.9 s | 32.5-32.8 s | <span style="color:green">better</span> |
+| The warm after the graph is current (restore 8.3-8.5 s) | 29.0-29.6 s | 24.1-24.3 s | <span style="color:green">better, under 27-29 s</span> |
+| Placing every explorer tree | 5.6-5.8 s, before the worker warm | 6.2-6.5 s, beside it | <span style="color:goldenrod">about the same</span>, now off the warm's path |
+| The worker's warm | 23.4-23.8 s | 24.1-24.3 s with the trees placed beside it | <span style="color:goldenrod">about the same</span> |
+
+- `SessionGraph._warmed` starts the worker's warm (`_worker_warmed`) on a thread of its own once the graph is current,
+  places the trees within the background's turn meanwhile, and joins the worker's warm before the warm read ends.
+- `GraphPractices.take` and `hold` hold the trees' lock throughout, so no tree is placed from nodes half changed while
+  the graph takes a worker's answer; a call reading a node's place meanwhile waits, counted as waiting.
