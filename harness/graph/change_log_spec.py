@@ -125,6 +125,10 @@ with description("the change log a graph keeps its edits in"):
             with it("should cover only the change it failed at"):
                 expect([self.log.failure_covers("drawio", position) for position in (1, 2)]).to(equal([True, False]))
 
+            with it("should say the failure recorded again"):
+                self.log.failed("drawio", "drawio still cannot write it", self.folder / "story-map.drawio", 1)
+                expect(self.log.failure_of("drawio")).to(equal("drawio still cannot write it"))
+
             with it("should forget the failure once the format passes the change"):
                 self.log.passed(DRAWIO, 1)
                 expect(self.log.failure_of("drawio")).to(equal(""))
@@ -132,18 +136,20 @@ with description("the change log a graph keeps its edits in"):
         # Card 5c6e41f3dd59: a failure recorded again at the batch's first change covered that change alone.
         with context("that a format failed to write it and the changes of its batch after it"):
             with before.each:
-                self.log.failed("drawio", "drawio cannot write it", self.folder / "story-map.drawio", 1, through=3)
+                self.drawing = self.folder / "story-map.drawio"
+                self.covered = lambda positions: [self.log.failure_covers("drawio", position) for position in positions]
+                self.log.failed("drawio", "drawio cannot write it", self.drawing, 1, through=3)
 
             with it("should cover each change of the batch and no change after it"):
-                expect([self.log.failure_covers("drawio", position) for position in (1, 2, 3, 4)]).to(equal([True, True, True, False]))
+                expect(self.covered([1, 2, 3, 4])).to(equal([True, True, True, False]))
 
             with it("should cover the same changes once the failure is recorded again at the batch's first change"):
-                self.log.failed("drawio", "drawio still cannot write it", self.folder / "story-map.drawio", self.log.failed_at("drawio"))
-                expect([self.log.failure_covers("drawio", position) for position in (1, 2, 3, 4)]).to(equal([True, True, True, False]))
+                self.log.failed("drawio", "drawio still cannot write it", self.drawing, self.log.failed_at("drawio"))
+                expect(self.covered([1, 2, 3, 4])).to(equal([True, True, True, False]))
 
-            with it("should say the failure recorded again"):
-                self.log.failed("drawio", "drawio still cannot write it", self.folder / "story-map.drawio", 1)
-                expect(self.log.failure_of("drawio")).to(equal("drawio still cannot write it"))
+            with it("should cover only the new change once a failure is recorded after the batch's last change"):
+                self.log.failed("drawio", "drawio cannot write the next", self.drawing, 4)
+                expect(self.covered([1, 2, 3, 4])).to(equal([False, False, False, True]))
 
         with context("that it is trimmed to a position every format holds"):
             with before.each:

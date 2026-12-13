@@ -227,4 +227,5 @@ with description("graph.synch over many changes of its change log"):
             expect(self.graph.changes.failure_of("drawio")).to(equal("map.drawio is not a drawing"))
 
         with it("should keep the failure told for every change of the batch"):
-            expect([self.graph.changes.failure_covers("drawio", position) for position in (1, 2, 3, 4)]).to(equal([True, True, True, False]))
+            covered = [self.graph.changes.failure_covers("drawio", position) for position in (1, 2, 3, 4)]
+            expect(covered).to(equal([True, True, True, False]))

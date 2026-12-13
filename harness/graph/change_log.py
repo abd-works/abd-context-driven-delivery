@@ -531,8 +531,9 @@ class ChangeLog:
             return self._failed.get(format, ("", None, 0, 0))[1]
 
     def failed_at(self, format: str) -> int:
-        """The position of the change format's last write failed at, which a write after an edit's answer tells no
-        second time; 0 when it did not fail."""
+        """The position of the first change of the range format's last write failure was told for, the change it failed
+        at or the first change of the batch it failed through (`failure_covers` answers the rest of the range); 0 when it
+        did not fail."""
         with self._lock:
             return self._failed.get(format, ("", None, 0, 0))[2]
 
