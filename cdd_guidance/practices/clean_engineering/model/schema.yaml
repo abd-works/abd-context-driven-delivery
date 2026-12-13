@@ -119,6 +119,7 @@ class:
     - check-use-the-graph-cannot-see
     - connect-disconnected-classes
     - gather-members-by-concept
+    - write-members-under-the-divider
 
 concept:
   fidelity: model

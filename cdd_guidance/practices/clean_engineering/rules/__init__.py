@@ -28,6 +28,7 @@ from cdd_guidance.practices.clean_engineering.rules.no_prototype_swapping import
 from cdd_guidance.practices.clean_engineering.rules.refuse_unreadable_input import RefuseUnreadableInput
 from cdd_guidance.practices.clean_engineering.rules.reuse_per_story import IncreaseReusePerStory
 from cdd_guidance.practices.clean_engineering.rules.write_interactions import WriteInteractions
+from cdd_guidance.practices.clean_engineering.rules.write_members_under_the_divider import WriteMembersUnderTheDivider
 from cdd_guidance.practices.clean_engineering.rules.practice_wide_rules import (
     DeepModule,
     ExtensionsLiveWithTheDomain,
@@ -60,6 +61,7 @@ RULES: tuple = (
     NoModulePerClass(),
     WriteInteractions(),
     GatherMembersByConcept(),
+    WriteMembersUnderTheDivider(),
     NoPrototypeSwapping(),
     RefuseUnreadableInput(),
     IncreaseReusePerStory(),
