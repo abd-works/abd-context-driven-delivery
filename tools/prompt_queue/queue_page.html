@@ -81,8 +81,8 @@ function card(i,k){
 const all=DATA.prompts, bots=[...new Set(all.map(p=>p.robot).filter(Boolean))];
 let h='';
 const W=DATA.waiting_decisions||[];
-if(W.length){h+=`<div class="decisions">◆ ${W.length} ${W.length===1?'decision':'decisions'} waiting</div><div class="dlist">`+W.map(w=>{const it=all.find(i=>i.id===w.item),n=all.indexOf(it)+1;
- return `<div class="dec"><div class="dq"><span class="dim">${esc(it.robot||'no robot')} · card ${n}${w.step?' step '+w.step:' (whole card)'}</span><br>${esc(bare(w.question))}</div><div class="dact">${w.step?`<b title="Reviewed" ${call('item-step.review_done',{item:w.item,step:w.step})}>✓</b>`:`<b title="Stop waiting" ${call('item.stop_waiting',{item:w.item})}>✓</b>`}<b title="Answer" ${call('answer',w.step?{item:w.item,step:w.step,answer:''}:{item:w.item,answer:''})}>✎ answer</b></div></div>`}).join('')+'</div>';}
+if(W.length){h+=`<div class="decisions">◆ ${W.length} ${W.length===1?'decision':'decisions'} waiting</div><div class="dlist">`+W.map(w=>{const it=all.find(i=>i.id===w.item)||{},n=all.indexOf(it)+1;
+ return `<div class="dec"><div class="dq"><span class="dim">${esc(it.robot||'no robot')} · ${n?'card '+n:esc((w.context&&w.context.card)||'card left out')}${w.step?' step '+w.step:' (whole card)'}</span><br>${esc(bare(w.question))}</div><div class="dact">${w.step?`<b title="Reviewed" ${call('item-step.review_done',{item:w.item,step:w.step})}>✓</b>`:`<b title="Stop waiting" ${call('item.stop_waiting',{item:w.item})}>✓</b>`}<b title="Answer" ${call('answer',w.step?{item:w.item,step:w.step,answer:''}:{item:w.item,answer:''})}>✎ answer</b></div></div>`}).join('')+'</div>';}
 h+=bots.map((b,p)=>{const items=all.filter(i=>i.robot===b),d=items.filter(i=>i.is_done).length,kind=DATA.kinds[b]||'';
  const begun=items.some(i=>!i.is_done&&(i.steps||[]).some(s=>s.state!=='pending'));
  const state=items.every(i=>i.is_done)?'done':begun?'working':'not started';

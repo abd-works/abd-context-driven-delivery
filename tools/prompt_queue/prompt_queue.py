@@ -2039,8 +2039,15 @@ class Queue:
     @agent_tool
     def display(self) -> dict:
         """Show the person this chat's prompt queue as a page they can open on any device: each robot with its cards, each card with its steps, and every decision waiting on them with its question. Writes the page beside the queue's file and answers its path; show that page to the person, in the Claude desktop app by sending it with SendUserFile, display render. Each button on the page copies the CDD tool call it stands for, such as item-step.done {"item": "…", "step": 4}, which the person pastes into the chat: run that tool with those arguments. A pasted answer {"item", "step", "answer"} is the person's answer to the decision on that item's step, or on the whole item when it names no step: run item.answer with them, which keeps it on the card and takes the decision off the decisions waiting, then send it to the card's robot, or act on it for your own card. Then display the queue again, so the page shows the change."""
-        page = QueuePage(data_of(self)).write(self._folder)
+        data = data_of(self)
+        data["prompts"] = [data_of(prompt) for prompt in self._answered(self.prompts, keeping=self._items_waited_on)]
+        page = QueuePage(data).write(self._folder)
         return _ok(path=str(page))
+
+    @property
+    def _items_waited_on(self) -> set[str]:
+        """The items a decision waits on the person for, which the page looks up to draw the decision."""
+        return {decision["item"] for decision in self.waiting_decisions}
 
     @mcp
     @agent_tool
@@ -2531,9 +2538,9 @@ class Queue:
         held = [*(item.robot for item in self.prompts), *self.themes, *self.kinds]
         return next((spelled for spelled in held if spelled and spelled.casefold() == named.casefold()), named)
 
-    def _answered(self, held: list[Item]) -> list[Item | DonePromptBrief]:
+    def _answered(self, held: list[Item], keeping: set[str] = frozenset()) -> list[Item | DonePromptBrief]:
         done = [prompt.id for prompt in held if prompt.is_done]
-        latest = set(done[-DONE_PROMPTS_ANSWERED:])
+        latest = set(done[-DONE_PROMPTS_ANSWERED:]) | set(keeping)
         return [DonePromptBrief(prompt) if prompt.is_done else prompt for prompt in held if not prompt.is_done or prompt.id in latest]
 
     def _misshapen(self, fault: str) -> QueueFileUnreadable:

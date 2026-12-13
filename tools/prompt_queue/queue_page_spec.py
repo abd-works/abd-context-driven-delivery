@@ -38,6 +38,25 @@ with describe("Queue.display"):
     with it("draws each decision waiting on the person with its question"):
         expect(data_in(self.page)["waiting_decisions"][0]["question"]).to(equal("Notes kept?"))
 
+    with context("with a review summary waiting on a done card older than the latest done cards"):
+        with before.each:
+            self.queue.new_bot("Old", "old", [{"text": "Old work", "steps": ["[review summary] Old notes kept?"], "title": "Old work"}], "strategic")
+            self.old = self.queue.prompts[-1].id
+            for number in range(12):
+                self.queue.new_item(f"Later {number}", title=f"Later {number}")
+            for prompt in self.queue.prompts[2:]:
+                prompt.done()
+            self.page = Path(self.queue.display()["path"]).read_text(encoding="utf-8")
+
+        with it("holds the done card the decision waits on, so the page finds it"):
+            data = data_in(self.page)
+            waiting = [decision["item"] for decision in data["waiting_decisions"]]
+            expect([prompt["id"] for prompt in data["prompts"]]).to(contain(self.old))
+            expect(waiting).to(contain(self.old))
+
+        with it("draws a decision whose card it lacks instead of throwing"):
+            expect(self.page).to(contain("||{}"))
+
     with context("with a card whose text closes a script"):
         with before.each:
             self.queue.new_item("Check </script><b>bold</b> stays text", title="Check </script><b>bold</b> stays text")
