@@ -1,7 +1,8 @@
 """The check after an edit on a real-size graph that owes its rules, as a restart's catch-up leaves it: this repository's
-working copy read whole for the spec in a worker, every rule run on it, then made to owe the rules of every node and every
-check over the whole of each practice (*RulesOwed*), as a refresh owes them, saved in a folder of the spec's own, and opened from there as a start
-opens a session's saved graph, then checked in a real kept worker, as ``validate`` with ``edited_only`` checks two files.
+working copy read whole for the spec in a worker, every rule run on it, then made to owe the node rules of every node
+and, by name, each check over the whole of each practice (*RulesOwed*), as a refresh owes them, saved in a folder of
+the spec's own, and opened from there as a start opens a session's saved graph, then checked in a real kept worker, as
+``validate`` with ``edited_only`` checks two files.
 
 A catch-up after a restart reads with no rules and saves the graph before it pays them, so a restart before it pays keeps
 them owed in the saved graph: on 2026-12-13 the main session's saved graph owed the rules of 25,339 Clean Engineering
@@ -133,9 +134,10 @@ class _CheckBehindCatchUp:
         time.sleep(0.2)
 
     def _saved_owing(self) -> None:
-        """Read the working copy whole in a worker, every rule run on it, have every practice owe the rules of each of its
-        nodes and each of its checks, as a catch-up's reads cut off before it paid them leave a graph, save it in the
-        spec's own folder, then open it from there in a new graph, as a start opens the session's saved graph."""
+        """Read the working copy whole in a worker, every rule run on it, have every practice owe the node rules of each
+        of its nodes and, by name, each of its checks over the whole practice, as a catch-up's reads cut off before it
+        paid them leave a graph, save it in the spec's own folder, then open it from there in a new graph, as a start
+        opens the session's saved graph."""
         self.graph.kept_in = self.kept
         self.graph.reads.open_saved(_REPOSITORY)
         self.graph.reads.current(True)

@@ -110,8 +110,9 @@ class BatchSizes:
         return self._nodes.get(practice, OWED_NODES_A_BATCH)
 
     def took(self, batch: OwedPayment, seconds: float) -> None:
-        """batch, a batch of node rules or of one check over a whole practice, took seconds: size the practice's next
-        batch of node rules from it; a check over a whole practice sizes nothing."""
+        """batch, a batch of node rules or of one check over a whole practice, either with the practice's rules owed by
+        name that check no whole practice, took seconds: size the practice's next batch of node rules from it; a check
+        over a whole practice sizes nothing."""
         if not batch.nodes:
             return
         count = len(batch.nodes)
@@ -123,10 +124,11 @@ class OwedPayment:
     """What one run of the rules pays of what they owe (*RulesOwed*): every rule owed (``EVERY``), as a refresh that starts
     from the whole graph pays; the node rules of the nodes read from the files the run reads (``READ``), as a check after
     an edit and a start's warm of the worker pay; or one batch a catch-up pays in the background (``from_owed``): the node
-    rules of some owed nodes of one practice, or one practice's owed checks over the whole practice. A catch-up that paid
-    everything in one run held the graph's worker for a minute, and every check that arrived meanwhile waited it out
-    (card c62eddea46ce); paid a batch at a time, a call waits out one batch, and the graph saved between batches keeps
-    what was paid when a restart cuts the payment short."""
+    rules of some owed nodes of one practice, or one of its owed checks over the whole practice, and with either every
+    rule the practice owes by name that checks no whole practice, such as a node rule, which runs nothing as a batch of
+    its own (card 8df196c59ccd). A catch-up that paid everything in one run held the graph's worker for a minute, and
+    every check that arrived meanwhile waited it out (card c62eddea46ce); paid a batch at a time, a call waits out one
+    batch, and the graph saved between batches keeps what was paid when a restart cuts the payment short."""
 
     def __init__(self, kind: str, practice: str = "", nodes: frozenset[str] = frozenset(), checks: frozenset[str] = frozenset()) -> None:
         self.kind = kind
