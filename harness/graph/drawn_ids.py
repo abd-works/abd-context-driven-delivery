@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -67,6 +67,20 @@ class DrawnKeys:
         def moved(path: str) -> str:
             return now + path[len(was):] if _at_or_under(path, was) else path
         return DrawnKeys(self.ids, {cell: tuple(moved(part) for part in key[:-1]) + key[-1:] for cell, key in self.keys.items()})
+
+    def moved(self, path_now: Callable[[str], str | None]) -> DrawnKeys:
+        """These keys with each path written where path_now says its node stands now: the keys a render now gives the
+        same cells, once edits renamed or moved their nodes. A path whose node is gone stays as it was, so a render that
+        no longer draws it leaves its cell unpaired (*DrawnIds* ``unpaired``), to be taken off."""
+        def now(path: str) -> str:
+            held = path_now(path) if path else path
+            return path if held is None else held
+        return DrawnKeys(self.ids, {cell: tuple(now(part) for part in key[:-1]) + key[-1:] for cell, key in self.keys.items()})
+
+    def gone(self, path_now: Callable[[str], str | None]) -> tuple[str, ...]:
+        """The ids of the cells drawn for a node path_now says is gone, alone or with other nodes, such as an arrow that
+        joins it to another: the cells a removal made since takes off. A cell drawn for no node is never one of them."""
+        return tuple(cell for cell in self.ids if cell in self.keys and any(path and path_now(path) is None for path in self.keys[cell][:-1]))
 
     def under(self, node: str) -> DrawnKeys:
         """These keys of only the cells drawn for the node at node or a node under it, alone or with other nodes, such as

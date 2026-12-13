@@ -2726,49 +2726,11 @@ class Graph(GraphExplorer):
 
     def _path_now(self, change: NodeChange) -> str | None:
         """The path the node change was made on holds now: the path change itself gives it, then each rename and move
-        the log keeps after it, of the node or of a node above it, gives it in turn (``_path_after``); None once a later
-        change removed it or a node above it. One lookup for every change a replay finds again, so a story moved into
-        another epic, whose old epic was then removed and whose new one was renamed and moved, is found where it stands
-        now, in every format."""
-        path: str | None = change.node_path
-        for later in self.changes.after(change.position - 1):
-            path = self._path_after(later, path)
-            if path is None:
-                return None
-        return path
-
-    def _path_after(self, later: NodeChange, path: str) -> str | None:
-        """path as later leaves it: under the path later moved or renamed, the head later gives that node
-        (``_head_after``) and the rest as it was; None when later removed the node at path or above it; path as it was
-        for any other change, or a change of a node elsewhere."""
-        changed = later.node_path
-        if path != changed and not path.startswith(f"{changed}/"):
-            return path
-        if later.operation == "remove":
-            return None
-        head = self._head_after(later)
-        return path if head is None else head + path[len(changed):]
-
-    def _head_after(self, later: NodeChange) -> str | None:
-        """The path later gives the node it renamed or moved: a rename its own name under the same parent
-        (``Name.kebab``), a move under another parent the parent it names, a move before another node that node's
-        parent; None for any other change, and for a node whose path its place gives, as a step's ``step-2``
-        (``PersistentNode.path_names_it``), which a rename or a move leaves as it was."""
-        # The persistent node is a model node, whose module imports this one.
-        from harness.graph.persistent_node import PersistentNode
-
-        kind = PersistentNode.kinds.get(later.node_type)
-        if kind is not None and not kind.path_names_it:
-            return None
-        parent, _, leaf = later.node_path.rpartition("/")
-        name, under, other = (later.arguments.get(each) for each in ("name", "parent", "other"))
-        if later.operation == "rename" and isinstance(name, str):
-            return "/".join(level for level in (parent, Name(name).kebab) if level)
-        if later.operation == "move_under" and isinstance(under, str) and under:
-            return f"{under}/{leaf}"
-        if later.operation == "move_before" and isinstance(other, str) and other:
-            return "/".join(level for level in (other.rpartition("/")[0], leaf) if level)
-        return None
+        the log keeps after it, of the node or of a node above it, gives it in turn (*ChangeLog* ``path_since``); None
+        once a later change removed it or a node above it. One lookup for every change a replay finds again, so a story
+        moved into another epic, whose old epic was then removed and whose new one was renamed and moved, is found where
+        it stands now, in every format."""
+        return self.changes.path_since(change.node_path, change.position - 1)
 
     def for_call(self, call: ToolCall) -> Graph:
         """The graph call works on: its session's, which the server holds between calls; this graph for a call that

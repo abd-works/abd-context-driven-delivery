@@ -8,6 +8,7 @@ from pathlib import Path
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.graph.change_log import NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore, renders_kept
 from harness.graph.drawn_ids import DrawnIds
 from harness.graph.file_texts import FileTexts
@@ -17,6 +18,8 @@ from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DRAWIO = Format("drawio")
+# What a cell's place across is written after in a drawing.
+_ACROSS = '<mxGeometry x="'
 
 
 with description("a drawing whose formats say the parts it draws") as self:
@@ -452,13 +455,43 @@ class _EditsOfADrawing:
         with self._holding():
             self.writes.write_waiting_before_an_edit()
             before = self._again().before(self.formats, self.graph, self.file, self.root, was)
+            self._logged(was, "rename", {"name": dict(nodes)[now]})
             self.graph.model = DrawnModel(*nodes)
         self._drawn_after(lambda: self._again().renamed(self.formats, self.graph, [self.file], before, now))
 
     def changed(self, *nodes: tuple[str, str]) -> None:
         """Make the graph hold nodes, as an edit no drawing of this file draws again would."""
         with self._holding():
+            self._logged("m", "new_node", {"name": nodes[-1][1]})
             self.graph.model = DrawnModel(*nodes)
+
+    def taken_before_drawn(self, *edits) -> None:
+        """Make edits, each a call, holding the Change Log's turn until every one is taken, so the drawing of each waits
+        for the turn until then, as a drawing thread that lost the race for the turn to the next edit does; then wait
+        for every drawing."""
+        turn = self.graph.changes.taking_turns
+        turn.acquire()
+        try:
+            for edit in edits:
+                edit()
+        finally:
+            turn.release()
+        self.writes.write_waiting()
+
+    def moved(self, cell: str, x: int) -> None:
+        """Move cell to x, as a person does, and draw the drawing again over it, so it stands as a render wrote it."""
+        text = self.text
+        at = text.index(f'id="{cell}"')
+        geometry = text.index(_ACROSS, at) + len(_ACROSS)
+        end = text.index('"', geometry)
+        self.drawing.write_text(text[:geometry] + str(x) + text[end:], encoding="utf-8")
+        self._again().drawn_from_graph(self.formats, self.graph, [self.file])
+
+    def x_of(self, cell: str) -> str:
+        """Where the drawing places cell, across."""
+        text = self.text
+        geometry = text.index(_ACROSS, text.index(f'id="{cell}"')) + len(_ACROSS)
+        return text[geometry:text.index('"', geometry)]
 
     @property
     def ids_of_graph_now(self):
@@ -472,6 +505,7 @@ class _EditsOfADrawing:
         with self._holding():
             self.writes.write_waiting_before_an_edit()
             before = self._again().before_removal(self.formats, self.graph, self.file, self.root, path)
+            self._logged(path, "remove", {})
             self.graph.model = DrawnModel(*nodes)
         if before.draws_its_node:
             self._drawn_after(lambda: self._again().taken_out(before.of_its_node(), self.graph))
@@ -491,6 +525,10 @@ class _EditsOfADrawing:
 
     def _again(self) -> DrawnAgain:
         return DrawnAgain(self.texts, self.drawing, _DRAWIO)
+
+    def _logged(self, path: str, operation: str, arguments: dict[str, str]) -> None:
+        """Keep the edit of the node at path in the graph's Change Log, as a node tool keeps it before the graph takes it."""
+        self.graph.changes.append(NodeChange("drawn-node", path, "model.md", operation, arguments))
 
     @contextmanager
     def _holding(self):
@@ -555,3 +593,46 @@ with description("a drawing edited again while the drawing of an earlier edit st
 
         with it("should not take the ids its render gave as those of the graph now"):
             expect(self.edits.ids_of_graph_now).to(equal(None))
+
+
+# Card 10b7e773313b: the thread drawing a rename after its answer can lose the race for the Change Log's turn to the next
+# edit, so it reads the graph once that edit is taken too, and pairs the cells it kept before the rename with the model
+# as two edits left it.
+with description("a drawing whose rename is drawn once the next edit is taken") as self:
+    with before.each:
+        self.edits = _EditsOfADrawing(Path(SPEC_FOLDERS.made()), ("m/order", "Order"), ("m/line", "Line"))
+        self.edits.moved("n--order", 700)
+        self.edits.moved("n--line", 900)
+
+    with context("that renames the node the rename renamed"):
+        with before.each:
+            self.edits.taken_before_drawn(lambda: self.edits.renamed("m/order", "m/purchase", ("m/purchase", "Purchase"), ("m/line", "Line")), lambda: self.edits.renamed("m/purchase", "m/sale", ("m/sale", "Sale"), ("m/line", "Line")))
+
+        with it("should keep the node's cell where the person placed it"):
+            expect(self.edits.x_of("n--sale")).to(equal("700"))
+
+        with it("should leave no cell of an earlier name"):
+            expect(['id="n--order"' in self.edits.text, 'id="n--purchase"' in self.edits.text]).to(equal([False, False]))
+
+    with context("that renames another node to the name the rename took away"):
+        with before.each:
+            self.edits.taken_before_drawn(lambda: self.edits.renamed("m/order", "m/purchase", ("m/purchase", "Purchase"), ("m/line", "Line")), lambda: self.edits.renamed("m/line", "m/order", ("m/purchase", "Purchase"), ("m/order", "Order")))
+
+        with it("should keep the renamed node's cell where the person placed it"):
+            expect(self.edits.x_of("n--purchase")).to(equal("700"))
+
+        with it("should keep the other node's cell where the person placed it"):
+            expect(self.edits.x_of("n--order")).to(equal("900"))
+
+        with it("should leave no cell of the other node's earlier name"):
+            expect(self.edits.text).not_to(contain('id="n--line"'))
+
+    with context("that removes the node the rename renamed"):
+        with before.each:
+            self.edits.taken_before_drawn(lambda: self.edits.renamed("m/order", "m/purchase", ("m/purchase", "Purchase"), ("m/line", "Line")), lambda: self.edits.removed("m/purchase", ("m/line", "Line")))
+
+        with it("should leave no cell of the node, under any of its names"):
+            expect(['id="n--order"' in self.edits.text, 'id="n--purchase"' in self.edits.text]).to(equal([False, False]))
+
+        with it("should keep the other node's cell where the person placed it"):
+            expect(self.edits.x_of("n--line")).to(equal("900"))

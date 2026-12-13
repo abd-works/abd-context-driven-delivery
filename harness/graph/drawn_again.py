@@ -45,13 +45,21 @@ _WHITEBOARD = "whiteboard"
 class DrawnBefore:
     """What a drawing drew before an edit, as the edit's change keeps it (``NodeChange.written_at``), read before the
     graph took the edit: the drawing and the file it is beside, each a path from the project's root, the ids the
-    practice's adapter gave its cells then, each keyed by the paths of the nodes it draws (``DrawnAgain.ids``), and the
-    path the edited node had on the knowledge graph then, which a rename finds its cells' keys under."""
+    practice's adapter gave its cells then, each keyed by the paths of the nodes it draws (``DrawnAgain.ids``), the
+    path the edited node had on the knowledge graph then, which a rename finds its cells' keys under, and the last
+    change of the graph's Change Log then, whose paths the keys hold (at; none for a graph that keeps no Change Log, or
+    a change kept before drawings kept it).
+
+    The drawing is drawn after the edit's answer, on a thread that may take the Change Log's turn only once the next
+    edit is taken, so the graph it draws may hold later edits too. The keys are brought to the graph's now through every
+    change the log kept after at (``drawn_now``), so each cell is paired with the node it drew whatever renamed or moved
+    it since (card 10b7e773313b)."""
 
     drawing: str
     file: str
     drawn: DrawnKeys
     path: str = ""
+    at: int | None = None
 
     @property
     def ids(self) -> tuple[str, ...]:
@@ -66,12 +74,32 @@ class DrawnBefore:
 
     def said(self) -> dict[str, Any]:
         """This as a change keeps it."""
-        return {"drawing": self.drawing, "file": self.file, "path": self.path, **self.drawn.said()}
+        at = {"at": self.at} if self.at is not None else {}
+        return {"drawing": self.drawing, "file": self.file, "path": self.path, **at, **self.drawn.said()}
 
     @classmethod
     def from_said(cls, said: dict[str, Any]) -> DrawnBefore:
         """What a change keeps (``said``)."""
-        return cls(str(said["drawing"]), str(said["file"]), DrawnKeys.from_said(said), str(said.get("path", "")))
+        at = said.get("at")
+        return cls(str(said["drawing"]), str(said["file"]), DrawnKeys.from_said(said), str(said.get("path", "")), int(at) if at is not None else None)
+
+    def drawn_now(self, log: Any, now: str) -> DrawnKeys:
+        """The keys a render of the graph now gives the cells drawn before the edit: each path where every change log
+        kept after at, the edit's own and each later one, left its node (*ChangeLog* ``path_since``); with no at, the
+        edited node's path, and every path under it, written under now, its path after the edit."""
+        if self.at is None:
+            return self.drawn.renamed(self.path, now)
+        return self.drawn.moved(lambda path: log.path_since(path, self.at))
+
+    def gone_now(self, log: Any) -> tuple[str, ...]:
+        """The ids of the cells drawn before the edit for a node a change log kept after at removed (*DrawnKeys*
+        ``gone``), which a render of the graph now no longer draws; none with no at."""
+        return () if self.at is None else self.drawn.gone(lambda path: log.path_since(path, self.at))
+
+    def drawn_past(self, drawn: DrawnKeys, at: int) -> DrawnBefore:
+        """This with drawn, keys of a render made once the graph took the edit and every change up to at: the drawing
+        drew the edit already, so no cell of drawn is the edited node's as it was (path empty)."""
+        return replace(self, drawn=drawn, at=at, path="")
 
     def of_its_node(self) -> DrawnBefore:
         """This with only the ids of the cells drawn for the edited node or a node under it (*DrawnKeys* ``under``): what
@@ -148,16 +176,16 @@ class RendersKept:
         kept = self.last(drawing, format, files)
         return kept.keys if kept is not None and kept.changes == _changes_of(graph) else None
 
-    def keys_drawn_over(self, drawing: Path, format: Format, held: str) -> DrawnKeys | None:
-        """The ids the cells of drawing, which holds held now, were given by the render of it in format that wrote held,
-        each keyed by the nodes it draws, when that render was drawn over the drawing by a practice that says no parts
-        its drawings show, as Clean Engineering's class diagrams, so its ids are the ones a render over the drawing gives
-        (*DrawnAgain* ``ids``); whatever the graph took since, since they say what the drawing holds. None otherwise: a
-        class diagram 44 arrows behind its model routed every one of them to find its ids before a rename (card
-        31d9b81ec20e)."""
+    def drawn_over(self, drawing: Path, format: Format, held: str) -> RenderKept | None:
+        """The render of drawing in format that wrote held, which drawing holds now, when it was drawn over the drawing
+        by a practice that says no parts its drawings show, as Clean Engineering's class diagrams, so the ids of its
+        cells (*RenderKept* ``cells``) are the ones a render over the drawing gives (*DrawnAgain* ``ids``), keyed by the
+        paths the graph held when it was rendered (*RenderKept* ``changes``); whatever the graph took since, since they
+        say what the drawing holds. None otherwise: a class diagram 44 arrows behind its model routed every one of them
+        to find its ids before a rename (card 31d9b81ec20e)."""
         with self._guard:
             drawn = [kept for key, kept in self._kept.items() if key[:2] == (str(drawing), format.name) and kept.written == held]
-        return next((kept.cells.keys for kept in drawn if kept.parts is None and kept.cells is not None), None)
+        return next((kept for kept in drawn if kept.parts is None and kept.cells is not None), None)
 
     def last(self, drawing: Path, format: Format, files: list[Path]) -> RenderKept | None:
         """The last render of drawing in format from files, whatever the graph took since."""
@@ -325,7 +353,7 @@ class DrawnAgain:
     def before(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
         """What the drawing draws of file, the file it is beside, before an edit the graph has yet to take of the node
         at path, each file's path from root, the project's folder (*DrawnBefore*)."""
-        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), self.ids(formats, graph, [file]), path)
+        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), self.ids(formats, graph, [file]), path, graph.changes.last_position)
 
     def before_removal(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
         """What the drawing draws of file before a removal the graph has yet to take of the node at path: only the cells
@@ -333,7 +361,7 @@ class DrawnAgain:
         rendering the part of the model that holds them alone (``_ids_alone``); as before any other edit (``before``) when
         they cannot be told so."""
         keys = self._ids_alone(formats, graph, [file], path)
-        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path) if keys is not None else self.before(formats, graph, file, root, path)
+        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path, graph.changes.last_position) if keys is not None else self.before(formats, graph, file, root, path)
 
     def _ids_alone(self, formats: Any, graph: Any, files: list[Path], path: str) -> DrawnKeys | None:
         """The ids a render of the model graph holds of files gives the cells of the node at path and of the nodes under
@@ -365,14 +393,16 @@ class DrawnAgain:
         each arrow's route: drawn onto no drawing, a class diagram laid out every card and routed every arrow again, 35 to
         44 s before a class was taken off tools-model.md, where onto the drawing it took 0.05 s (card 6c328cb97f39).
         For a practice that says no parts, the cells the last render wrote over the drawing, while the drawing is as it
-        wrote it (*RendersKept* ``keys_drawn_over``); else the render is made only to say the ids (*DrawnPaths*
+        wrote it (*RendersKept* ``drawn_over``), keyed by the paths the graph holds now (``_keys_now``); else the render
+        is made only to say the ids (*DrawnPaths*
         ``saying_ids_only``), so an arrow the drawing does not hold yet is not routed before the edit is answered: on a
         class diagram 44 arrows behind its model that took 65 s (card 31d9b81ec20e)."""
         kept = renders_kept(graph).keys_of(self._drawing, self._format, files, graph)
-        if kept is None:
-            kept = renders_kept(graph).keys_drawn_over(self._drawing, self._format, self._held_as_it_is)
         if kept is not None:
             return kept
+        over = renders_kept(graph).drawn_over(self._drawing, self._format, self._held_as_it_is)
+        if over is not None:
+            return self._keys_now(over, graph)
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return DrawnKeys()
@@ -407,10 +437,10 @@ class DrawnAgain:
             return True
         # Counted before the renders, the last of which may let go of the graph while the next edit is made.
         drawn_at = _changes_of(graph)
-        ids, drawn_before = DrawnIds(self._format), before.drawn.renamed(before.path, now)
+        ids, drawn_before = DrawnIds(self._format), before.drawn_now(graph.changes, now)
         with DrawnPaths.held(drawn_before), _saying_ids_only(parts is None):
             after, rendered = self._rendered_alone(formats, drawn, onto=self._held if parts is None else "")
-        held = ids.taken_out(self._held, ids.unpaired(drawn_before, after))
+        held = ids.taken_out(self._held, [*ids.unpaired(drawn_before, after), *before.gone_now(graph.changes)])
         held = ids.rekeyed(held, ids.paired(drawn_before, after))
         if parts is None:
             after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
@@ -465,13 +495,29 @@ class DrawnAgain:
 
     def _as_drawn_now(self, before: DrawnBefore, graph: Any) -> DrawnBefore:
         """before, what the drawing drew when an edit was made, with the ids its cells hold now, each keyed by the nodes
-        it draws, when the drawing is as a render drawn over it wrote it (*RendersKept* ``keys_drawn_over``). The drawing
+        it draws, when the drawing is as a render drawn over it wrote it (*RendersKept* ``drawn_over``). The drawing
         of an earlier edit, drawn after that edit's answer on a thread of its own (*WritesAfterAnswer*), may have written
         the drawing since, giving a renamed node's cells new ids, so the ids found when the edit was made name cells the
         drawing no longer holds: a class renamed twice kept a card of its middle name beside the card of its last one
-        (card 549a3053d6cb)."""
-        now = renders_kept(graph).keys_drawn_over(self._drawing, self._format, self._held_as_it_is)
-        return before if now is None else replace(before, drawn=now)
+        (card 549a3053d6cb). Its keys hold the paths the graph held when it was rendered: brought to the paths held when
+        the edit was made (*ChangeLog* ``path_since``), or, for a render made once the graph took this edit, as the
+        drawing drew this edit already (*DrawnBefore* ``drawn_past``), since that render's thread took the Change Log's
+        turn only after the next edit (card 10b7e773313b)."""
+        over = renders_kept(graph).drawn_over(self._drawing, self._format, self._held_as_it_is)
+        if over is None:
+            return before
+        keys, drawn_at = over.cells.keys, over.changes[1]
+        if before.at is None or drawn_at is None:
+            return replace(before, drawn=keys)
+        if drawn_at > before.at:
+            return before.drawn_past(keys, drawn_at)
+        return replace(before, drawn=keys.moved(lambda path: graph.changes.path_since(path, drawn_at, until=before.at)))
+
+    def _keys_now(self, over: RenderKept, graph: Any) -> DrawnKeys:
+        """The keys of the cells over, a render drawn over the drawing, drew, each path where every change graph's
+        Change Log kept since that render left its node (*ChangeLog* ``path_since``)."""
+        keys, drawn_at = over.cells.keys, over.changes[1]
+        return keys if drawn_at is None else keys.moved(lambda path: graph.changes.path_since(path, drawn_at))
 
     def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its

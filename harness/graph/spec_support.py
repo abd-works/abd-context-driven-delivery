@@ -103,12 +103,12 @@ class DrawnModel:
 
 class GraphOfModel:
     """A graph that holds one model of a drawing's file, none when it holds none, counting each model it is given as a
-    change (``build.revision``), as a graph counts each change to what it holds; it keeps no Change Log
-    (``changes.last_position``)."""
+    change (``build.revision``), as a graph counts each change to what it holds; it keeps no Change Log, so it gives no
+    last change of one (``changes.last_position`` none), and a rename is drawn from the edit's own path alone."""
 
     def __init__(self, model: DrawnModel | None) -> None:
         self.build = SimpleNamespace(revision=0)
-        self.changes = SimpleNamespace(last_position=0)
+        self.changes = SimpleNamespace(last_position=None)
         self.model = model
 
     @property

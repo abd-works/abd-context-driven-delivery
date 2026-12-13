@@ -14,6 +14,7 @@ from pathlib import Path
 
 from harness.graph.file_lines import long_path
 from harness.graph.removal_places import RemovalPlaces
+from harness.annotations.name import Name
 from harness.installation.data_class import data_field
 
 # The file in the graph's folder that keeps its change log; it belongs to the session, never to the project's history.
@@ -101,6 +102,39 @@ class NodeChange:
     def at(self, position: int) -> "NodeChange":
         """The change at its place in the log."""
         return replace(self, position=position)
+
+    def path_after(self, path: str) -> str | None:
+        """path as this change leaves it: under the path it moved or renamed, the head it gives that node
+        (``_head``) and the rest as it was; None when it removed the node at path or above it; path as it was for any
+        other change, or a change of a node elsewhere."""
+        changed = self.node_path
+        if path != changed and not path.startswith(f"{changed}/"):
+            return path
+        if self.operation == "remove":
+            return None
+        head = self._head()
+        return path if head is None else head + path[len(changed):]
+
+    def _head(self) -> str | None:
+        """The path this change gives the node it renamed or moved: a rename its own name under the same parent
+        (``Name.kebab``), a move under another parent the parent it names, a move before another node that node's
+        parent; None for any other change, and for a node whose path its place gives, as a step's ``step-2``
+        (``PersistentNode.path_names_it``), which a rename or a move leaves as it was."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import PersistentNode
+
+        kind = PersistentNode.kinds.get(self.node_type)
+        if kind is not None and not kind.path_names_it:
+            return None
+        parent, _, leaf = self.node_path.rpartition("/")
+        name, under, other = (self.arguments.get(each) for each in ("name", "parent", "other"))
+        if self.operation == "rename" and isinstance(name, str):
+            return "/".join(level for level in (parent, Name(name).kebab) if level)
+        if self.operation == "move_under" and isinstance(under, str) and under:
+            return f"{under}/{leaf}"
+        if self.operation == "move_before" and isinstance(other, str) and other:
+            return "/".join(level for level in (other.rpartition("/")[0], leaf) if level)
+        return None
 
 
 @dataclass(frozen=True)
@@ -353,6 +387,19 @@ class ChangeLog:
         with self._lock:
             self._read()
             return [change for change in self._changes if change.position > position]
+
+    def path_since(self, path: str, position: int, until: int | None = None) -> str | None:
+        """The path the node at path held when the log stood at position holds now, or once the log stood at until when
+        given: each change after position, a rename or a move of it or of a node above it, gives it in turn
+        (*NodeChange* ``path_after``); None once a change removed it or a node above it."""
+        now: str | None = path
+        for later in self.after(position):
+            if until is not None and later.position > until:
+                break
+            now = later.path_after(now)
+            if now is None:
+                return None
+        return now
 
     def passed(self, written: FidelityFormat, position: int) -> None:
         """Record that a fidelity's format (written) has written every change up to position; one already past it, as
