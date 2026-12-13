@@ -66,3 +66,15 @@ with description("a class model document whose headings hold names only"):
 
         with it("should write no identity mark"):
             expect(self.written).not_to(contain("<!-- id:"))
+
+with description("a class card headed with the file it is written in, in brackets"):
+    with before.all:
+        model = MarkdownCleanEngineeringModel().parse(
+            "# shop/ledger\n\n## Ledger (ledger.py)\n\n+ Ledger(owner: str)\n------\n+ balance: int\n")
+        self.card = _ledger(model)
+
+    with it("should keep the whole heading as the class's name"):
+        expect(self.card.name).to(equal("Ledger (ledger.py)"))
+
+    with it("should read the signature named after the class as its constructor"):
+        expect(self.card.members_above_divider).to(equal([]))

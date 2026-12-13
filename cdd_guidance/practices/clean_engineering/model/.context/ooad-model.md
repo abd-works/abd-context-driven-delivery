@@ -514,9 +514,7 @@ The module card, `.context/module-context.md`, of one code folder.
 + folder_facts(): dict[str, object]
 	// every fact above by the name a Module keeps it under, with whether the folder holds .context/bounded-context.md, and the seam terms and dependencies the card names (card_seam_terms, card_dependencies)
 
-## ModuleMeta
-
-In `module_context_files.py`.
+## ModuleMeta (module_context_files.py)
 
 <<Value Object>> The Purpose, Seam, and Dependencies bullets of a modules-fidelity block, and the prose left beside them.
 
@@ -745,9 +743,7 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 + keep_card(card: str, heading: ClassHeading): None
 	// remembers the card this class was read from
 
-## ClassCard
-
-In `markdown/class_card.py`.
+## ClassCard (markdown/class_card.py)
 
 The one class-card notation Clean Engineering and DDD both read and write: the intent and constructor above `------`, the constructor only a signature named after the class, every other member line there kept on the class as `members_above_divider` to be reported, never read as a member, the properties between `------` and `----`, the operations below, each with the `->` calls and `//` notes under it, a private operation `- name()` read as `_name`, and the dependencies a card names. A card that writes no constructor line, as DDD's building blocks, starts at `------`.
 
@@ -761,9 +757,7 @@ The one class-card notation Clean Engineering and DDD both read and write: the i
 + property_in(line): Property | None
 + operation_in(line): Operation | None
 
-## SketchFence
-
-In `markdown/class_card.py`.
+## SketchFence (markdown/class_card.py)
 
 A sketch's fence under a class heading, read onto the class: member lines in the class-card notation, `-> call` lines, owned members, sketch operations and properties, and `refs:` entries; it answers a *FenceRead* of the `invariant:` lines and the `repo:` repositories, which DDD's building blocks take.
 
@@ -1246,9 +1240,7 @@ Path nesting and dependency depth for ordering modules on a page.
 
 The diagram format draw.io extends. A modules view (`is_modules_view`: modules with no class members to show) stops at modules; a class view continues through properties and operations.
 
-## Box
-
-In `harness/whiteboard`.
+## Box (harness/whiteboard)
 
 The one rectangle a laid-out card, a draw.io cell, and a whiteboard element are placed in; the layout uses the
 framework's own.

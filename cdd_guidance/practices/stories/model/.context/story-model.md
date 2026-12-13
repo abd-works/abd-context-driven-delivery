@@ -252,9 +252,7 @@ The code a node was read with in a language: the block it was written as (`writt
 ----
 + take_code_from(source: CodeHeld): None
 
-## EpicColumns
-
-In `diagram_story_map.py`.
+## EpicColumns (diagram_story_map.py)
 
 How many story columns an epic spans on a drawn map, and how deep its sub-epics nest: a drawing's concern, so only a *DiagramEpic* holds one (`columns`).
 
@@ -594,9 +592,7 @@ A story map written as test code: a folder for each epic and sub-epic, and one f
 + read_from_code: bool
 	// property: some sub-epic or story in this tree was read from a file in this language
 
-## AdoptedCode
-
-In `code_story_map.py`.
+## AdoptedCode (code_story_map.py)
 
 The code a render into a language takes from the story tree already on disk: each epic, story, background, scenario and step of the rendered map with no code in that language takes the code the tree holds for the node of the same name, and each step the body of the step with the same text. Split from *CodeStoryMap*, whose rendering only asks it.
 
@@ -605,9 +601,7 @@ The code a render into a language takes from the story tree already on disk: eac
 ----
 + adopted(model: CodeStoryMap, kept: CodeStoryMap): None
 
-## EpicFolders
-
-In `code_story_map.py`.
+## EpicFolders (code_story_map.py)
 
 Where each story file a code story map loads puts its stories: on the epic or sub-epic its folders under the tests root name, each made the first time it is named. A story's own file (one story, in a folder named as the file is) has the folders above it as its epic and sub-epics; any other story file, a shared one or a screen spec, is one sub-epic's, named as the epic its header names when it names one. A story a file writes again beside its story test, of the same name, gives that story its scenarios. Split from *CodeStoryMap*, whose load makes one and reads each file through it.
 

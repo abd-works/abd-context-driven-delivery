@@ -163,7 +163,7 @@ class ClassCard:
                 continue
             if _SIGNATURE.match(stripped):
                 seen_signature = True
-                under_constructor = not constructor_line and _signature_name(stripped) == class_name
+                under_constructor = not constructor_line and _signature_name(stripped) == _class_word(class_name)
                 if under_constructor:
                     constructor_line = stripped
                 else:
@@ -405,6 +405,15 @@ _SIGNATURE = re.compile(r"^(?:\+|-\s*_?\w+\(|(?:new\s+)?\w+\()")
 # The name a signature above ``------`` declares, after its access mark, ``new``, a ``{static}`` mark and any
 # ``<< >>`` mark: ``Cart`` in ``+ Cart(customer: Customer)`` and ``new Cart(…)``, ``load`` in ``+ load(id: str)``.
 _SIGNATURE_NAME = re.compile(r"^[+\-]?\s*(?:new\s+)?(?:\{static\}\s*)?(?:<<[^>]*>>\s*)?(_?\w+)")
+
+
+# A class named in a heading with the file it is written in, in brackets after it: `AdoptedCode (code_story_map.py)`.
+_BRACKETED_FILE = re.compile(r"\s+\([^)]*\)\s*$")
+
+
+def _class_word(heading_name: str) -> str:
+    """The class a heading names, without a trailing bracketed file, which the constructor is named after."""
+    return _BRACKETED_FILE.sub("", heading_name)
 
 
 def _signature_name(signature: str) -> str:

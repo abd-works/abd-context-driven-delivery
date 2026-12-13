@@ -74,9 +74,7 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 	// @mcp. explorer_trees sends each root with the entries below it closed; explorer_branch sends one
 	// entry's next level, so the page reads only the levels a person opens
 
-## GraphReads
-
-In `graph_reads.py`.
+## GraphReads (graph_reads.py)
 
 What a graph reads, and when: the graph makes it once and keeps it (`graph.reads`). It holds the lock that runs a load,
 a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a build runs in a
