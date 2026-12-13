@@ -714,6 +714,8 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 ## MarkdownOoadClass : OoadClass
 
 ------
++ members_above_divider: list[str]
+	// the member lines its card writes above `------` that are not its constructor: no format reads them as members, and write-members-under-the-divider reports them
 ----
 + read_card(heading: ClassHeading, body: str, sequential_order: int): MarkdownOoadClass
 	// class operation: the class a card shows, named and marked by its heading
@@ -730,7 +732,7 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 
 ## ClassCard (markdown/class_card.py)
 
-The one class-card notation Clean Engineering and DDD both read and write: the intent and constructor above `------`, the properties between `------` and `----`, the operations below, each with the `->` calls and `//` notes under it, a private operation `- name()` read as `_name`, and the dependencies a card names. A card that writes no constructor line, as DDD's building blocks, starts at `------`.
+The one class-card notation Clean Engineering and DDD both read and write: the intent and constructor above `------`, the constructor only a signature named after the class, every other member line there kept on the class as `members_above_divider` to be reported, never read as a member, the properties between `------` and `----`, the operations below, each with the `->` calls and `//` notes under it, a private operation `- name()` read as `_name`, and the dependencies a card names. A card that writes no constructor line, as DDD's building blocks, starts at `------`.
 
 + ClassCard(body_lines: list[str], writes_constructor: bool = True)
 ----

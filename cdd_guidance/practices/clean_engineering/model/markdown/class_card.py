@@ -126,8 +126,9 @@ class ClassCard:
         oclass.invariants = [line.strip()[2:].strip() for line in self._lines[at + 1:] if line.strip().startswith("- ")]
         text_lines, dependencies = Relationship.split_off(self._lines[:at])
         head, members = _split_once(r"(?m)^-{6}\s*$", "\n".join(text_lines))
-        intent, constructor_line, constructor_notes = self._read_head(head)
+        intent, constructor_line, constructor_notes, above_divider = self._read_head(head, oclass.name)
         oclass.intent = intent
+        oclass.members_above_divider = above_divider
         if _concept_lines(members.splitlines()):
             properties, operations = self._read_sections(oclass, members)
         else:
@@ -140,17 +141,21 @@ class ClassCard:
         for relationship in dependencies:
             oclass.arrows.place(relationship)
 
-    def _read_head(self, head: str) -> Tuple[str, str, List[str]]:
-        """The card's intent, its constructor line, and the notes under the constructor, from the part above
-        ``------``. The intent is the class's language: its definition and the bullets of the terms it owns, which a
-        model card writes above the constructor, so a ``-`` bullet there is language, not a private member."""
+    def _read_head(self, head: str, class_name: str) -> Tuple[str, str, List[str], List[str]]:
+        """The card's intent, its constructor line, the notes under the constructor, and every other member line,
+        from the part above ``------``. The intent is the class's language: its definition and the bullets of the terms
+        it owns, which a model card writes above the constructor, so a ``-`` bullet there is language, not a private
+        member. Only a signature named after the class is its constructor; any other member line there, such as an
+        operation or a property of a card that writes no ``------``, or a factory beside the constructor, is no member,
+        and is kept to be reported, with the notes under it, since the card's members stand below ``------``."""
         intent_lines: List[str] = []
         notes: List[str] = []
+        above_divider: List[str] = []
         constructor_line = ""
-        seen_signature = False
+        under_constructor = seen_signature = False
         for line in head.splitlines():
             stripped = line.strip()
-            if stripped.startswith(NOTE) and seen_signature:
+            if stripped.startswith(NOTE) and under_constructor:
                 notes.append(stripped[2:].strip())
             if not stripped and not seen_signature:
                 intent_lines.append("")
@@ -158,10 +163,14 @@ class ClassCard:
                 continue
             if _SIGNATURE.match(stripped):
                 seen_signature = True
-                constructor_line = stripped
+                under_constructor = not constructor_line and _signature_name(stripped) == class_name
+                if under_constructor:
+                    constructor_line = stripped
+                else:
+                    above_divider.append(stripped)
             elif not seen_signature:
                 intent_lines.append(stripped)
-        return _paragraphs(intent_lines), constructor_line, notes
+        return _paragraphs(intent_lines), constructor_line, notes, above_divider
 
     def _constructors(self, constructor_line: str, notes: List[str]) -> List[Operation]:
         constructors = self._read_operations(constructor_line) if constructor_line else []
@@ -393,6 +402,15 @@ def _split_once(separator: str, text: str) -> Tuple[str, str]:
 # parentheses (``- _build(…)``), or a bare call ``Name(…)`` / ``new Name(…)``. A ``- `` bullet of prose, such as a
 # term's language, is none of these.
 _SIGNATURE = re.compile(r"^(?:\+|-\s*_?\w+\(|(?:new\s+)?\w+\()")
+# The name a signature above ``------`` declares, after its access mark, ``new``, a ``{static}`` mark and any
+# ``<< >>`` mark: ``Cart`` in ``+ Cart(customer: Customer)`` and ``new Cart(…)``, ``load`` in ``+ load(id: str)``.
+_SIGNATURE_NAME = re.compile(r"^[+\-]?\s*(?:new\s+)?(?:\{static\}\s*)?(?:<<[^>]*>>\s*)?(_?\w+)")
+
+
+def _signature_name(signature: str) -> str:
+    """The name the signature declares; empty when it names none."""
+    named = _SIGNATURE_NAME.match(signature)
+    return named.group(1) if named else ""
 _REFERENCE = re.compile(r"^-?\s*(?:→|->)?\s*([A-Za-z][\w ·]*?)\s*\(by\s+([A-Za-z_]\w*)\s*\)")
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
 _REPOSITORY_OPERATIONS = re.compile(r"[/,]")

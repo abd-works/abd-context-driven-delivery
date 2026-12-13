@@ -133,9 +133,13 @@ class MarkdownOoadClass(OoadClass):
 
     # Its own lines in a class model document are its card.
     span_is_card = True
+    graph_facts = (*OoadClass.graph_facts, "members_above_divider")
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order, intent)
+        # The member lines its card writes above ``------`` that are not its constructor, which no format reads as
+        # members and write-members-under-the-divider reports.
+        self.members_above_divider: List[str] = []
         # The card this class was read from, its heading, and the class as it read then.
         self._card: Optional[str] = None
         self._card_heading = ClassHeading(name)
