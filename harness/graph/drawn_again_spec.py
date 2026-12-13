@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.drawn_again import DrawnAgain, DrawnBefore, renders_kept
 from harness.graph.drawn_ids import DrawnIds
 from harness.graph.file_texts import FileTexts
 from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, PartDrawingFormats
@@ -455,6 +455,17 @@ class _EditsOfADrawing:
             self.graph.model = DrawnModel(*nodes)
         self._drawn_after(lambda: self._again().renamed(self.formats, self.graph, [self.file], before, now))
 
+    def changed(self, *nodes: tuple[str, str]) -> None:
+        """Make the graph hold nodes, as an edit no drawing of this file draws again would."""
+        with self._holding():
+            self.graph.model = DrawnModel(*nodes)
+
+    @property
+    def ids_of_graph_now(self):
+        """The ids the last render of the drawing gave, when the graph has changed in nothing since that render's model
+        (*RendersKept* ``keys_of``)."""
+        return renders_kept(self.graph).keys_of(self.drawing, _DRAWIO, [self.file], self.graph)
+
     def removed(self, path: str, *nodes: tuple[str, str]) -> None:
         """Remove the node at path, the graph then holding nodes, and leave its drawing to be drawn after: its own cells
         taken off, or the cells that draw it drawn again when it has none (*PersistentNode* ``write_in``)."""
@@ -533,3 +544,14 @@ with description("a drawing edited again while the drawing of an earlier edit st
 
         with it("should keep the cell of every other node"):
             expect(self.edits.text).to(contain('id="n--line"'))
+
+    # Card 5503fe95fede: the render kept was stamped with the graph's count of changes once it was written, though it
+    # drew the model as the graph held it before the edit made while it rendered.
+    with context("that changes another node while the drawing renders"):
+        with before.each:
+            self.edits.changed(("m/purchase", "Purchase"), ("m/line", "Line"), ("m/gift", "Gift"))
+            self.edits.formats.let_render()
+            self.edits.writes.write_waiting()
+
+        with it("should not take the ids its render gave as those of the graph now"):
+            expect(self.edits.ids_of_graph_now).to(equal(None))

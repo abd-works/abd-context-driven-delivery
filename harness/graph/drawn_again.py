@@ -175,10 +175,11 @@ class RendersKept:
                 parts = tuple(part for part in kept.parts if not _at_or_under(part.path, removed.path)) if kept.parts is not None else None
                 self._kept[key] = replace(kept, parts=parts, written=text, cells=kept.cells.with_part(removed.drawn, DrawnKeys()))
 
-    def keep(self, drawing: Path, format: Format, files: list[Path], graph: Any, render: RenderKept) -> None:
-        """Keep render as the last one of drawing in format from files, made on graph as it is now."""
+    def keep(self, drawing: Path, format: Format, files: list[Path], render: RenderKept) -> None:
+        """Keep render as the last one of drawing in format from files, made on the graph as it was when render's
+        changes were counted (*RenderKept* ``changes``)."""
         with self._guard:
-            self._kept[_render_key(drawing, format, files)] = replace(render, changes=_changes_of(graph))
+            self._kept[_render_key(drawing, format, files)] = render
 
 
 # The renders kept for each graph, as long as the graph is held.
@@ -220,6 +221,8 @@ class DrawnAgain:
         parts = formats.drawn_parts(drawn)
         if self._stands_as_drawn(graph, files, parts) or self._part_drawn_alone(formats, drawn, graph, files, parts):
             return
+        # Counted before the render, which may let go of the graph while the next edit is made (``_rendered_apart``).
+        drawn_at = _changes_of(graph)
         held = self._held
         apart = self._rendered_apart(formats, drawn, graph, held, held)
         if apart is not None:
@@ -228,7 +231,7 @@ class DrawnAgain:
             with DrawnPaths.gathering() as said:
                 rendered = formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
         written = self._kept_onto(held, rendered)
-        self._keep(graph, files, RenderKept(None, parts, written, cells=CellsDrawn(self._format, str(rendered.content), said)))
+        self._keep(graph, files, RenderKept(None, parts, written, cells=CellsDrawn(self._format, str(rendered.content), said)), drawn_at)
 
     def _rendered_apart(self, formats: Any, drawn: object, graph: Any, onto: str, held: str) -> tuple[Any, dict[str, Any]] | None:
         """drawn rendered onto onto, with the keys of the cells it said, while this thread lets go of the graph, when it
@@ -402,6 +405,8 @@ class DrawnAgain:
         parts = formats.drawn_parts(drawn)
         if self._stands_as_drawn(graph, files, parts) or self._renamed_alone(formats, drawn, graph, files, before.path, now):
             return True
+        # Counted before the renders, the last of which may let go of the graph while the next edit is made.
+        drawn_at = _changes_of(graph)
         ids, drawn_before = DrawnIds(self._format), before.drawn.renamed(before.path, now)
         with DrawnPaths.held(drawn_before), _saying_ids_only(parts is None):
             after, rendered = self._rendered_alone(formats, drawn, onto=self._held if parts is None else "")
@@ -410,7 +415,7 @@ class DrawnAgain:
         if parts is None:
             after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
         written = self._kept_onto(held, rendered)
-        self._keep(graph, files, RenderKept(after, parts, written, cells=CellsDrawn(self._format, keys=after)))
+        self._keep(graph, files, RenderKept(after, parts, written, cells=CellsDrawn(self._format, keys=after)), drawn_at)
         return True
 
     def _renamed_alone(self, formats: Any, drawn: object, graph: Any, files: list[Path], was: str, now: str) -> bool:
@@ -480,9 +485,12 @@ class DrawnAgain:
                 rendered = formats.render(RenderRequest(self._format, previous=onto, drawn=drawn))
         return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
 
-    def _keep(self, graph: Any, files: list[Path], render: RenderKept) -> None:
-        """Keep render as the drawing's last render made on graph as it is now (*RendersKept*)."""
-        renders_kept(graph).keep(self._drawing, self._format, files, graph, render)
+    def _keep(self, graph: Any, files: list[Path], render: RenderKept, drawn_at: tuple[int, int] | None = None) -> None:
+        """Keep render as the drawing's last render (*RendersKept*), made on graph as it was when drawn_at counted its
+        changes (``_changes_of``), before a render that let go of the graph while the next edit was made; as it is now
+        without. A render stamped once it was written was taken as one of the graph that edit changed (card
+        5503fe95fede)."""
+        renders_kept(graph).keep(self._drawing, self._format, files, replace(render, changes=drawn_at if drawn_at is not None else _changes_of(graph)))
 
     @property
     def _held(self) -> str:

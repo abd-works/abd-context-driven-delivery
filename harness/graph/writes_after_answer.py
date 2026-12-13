@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import weakref
 from collections import deque
@@ -13,6 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
+
+_LOG = logging.getLogger(__name__)
 
 # Whether this thread is drawing the drawings waiting after edits' answers, so it may let go of the graph while it renders.
 _DRAWING_AFTER_ANSWERS: ContextVar[bool] = ContextVar("drawing_after_answers", default=False)
@@ -112,7 +115,16 @@ class WritesAfterAnswer:
                 with self._log.taking_turns:
                     if not self._drawings:
                         return
-                    self._drawings.popleft()()
+                    self._drawn(self._drawings.popleft())
+
+    def _drawn(self, drawing: Callable[[], None]) -> None:
+        """Make drawing's write, logging a write that fails, with its error, so the drawings after it are still drawn:
+        this thread is the last that could catch it, and one failure ended it with every later drawing left waiting
+        (card 5503fe95fede). A format's write that fails as a write tells it itself (*WriteFailuresTold*)."""
+        try:
+            drawing()
+        except Exception:  # noqa: BLE001 - the thread drawing after edits' answers logs what no caller is left to catch.
+            _LOG.exception("A drawing's write after an edit's answer failed; the drawings after it are still drawn")
 
 
 class WritesAfterAnswerOfLogs:

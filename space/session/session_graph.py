@@ -385,7 +385,7 @@ class SessionGraph(WriteFailuresTold):
         makes, so waiting for the warm read while holding it waits for ever, every other call waiting behind both (card
         f9404bdee491). Such a call makes the graph current itself instead, waiting only for the graph's reads, which the
         warm read lets go of before it replays."""
-        return self.graph.changes.taking_turns._is_owned()
+        return self.graph.changes.holds_turn
 
     @property
     def _warm_waited_for(self) -> str:

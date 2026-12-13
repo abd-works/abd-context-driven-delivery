@@ -3,11 +3,12 @@ while it renders, so the next edit is made meanwhile, and each drawing is still 
 (card 31d9b81ec20e). On tools-model.md 44 arrows behind its drawing, the drawing's write after an edit routed every
 missing arrow, 65 s, and the next edit waited for it."""
 
+import logging
 import threading
 from contextlib import contextmanager
 from types import SimpleNamespace
 
-from expects import equal, expect, raise_error
+from expects import contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import WaitedLock
@@ -31,6 +32,21 @@ def _holding(graph):
         turn.release()
 
 
+def _failed_drawing(edit: str) -> None:
+    raise OSError(f"the drawing of {edit} could not be written")
+
+
+class _LogsKept(logging.Handler):
+    """The messages logged while it is attached, each with its error."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(f"{record.getMessage()} {record.exc_info[1] if record.exc_info else ''}")
+
+
 class _EditsOfAGraph:
     """A graph's Change Log and reads, the writes after its edits' answers, and what each write and edit did, in order."""
 
@@ -44,6 +60,10 @@ class _EditsOfAGraph:
     def answered(self, edit: str, drawn_slowly: bool = False) -> None:
         """Answer edit, leaving its writes in its other formats, and in its drawing, to be made after its answer."""
         self.writes.add(lambda: self.done.append(f"{edit} written"), lambda: self._drawn(edit, drawn_slowly))
+
+    def answered_failing(self, edit: str) -> None:
+        """Answer edit, whose drawing's write fails, as a drawing whose file cannot be written does."""
+        self.writes.add(lambda: self.done.append(f"{edit} written"), lambda: _failed_drawing(edit))
 
     def _drawn(self, edit: str, slowly: bool) -> None:
         """Draw edit's drawing, rendering it with the graph let go, until told it rendered when drawn slowly."""
@@ -112,3 +132,21 @@ with description("the writes of node edits made after each edit's answer") as se
                 expect(self.edits.writes.write_waiting).to(raise_error(DrawingsAwaitedInsideATurn))
             finally:
                 turn.release()
+
+    # Card 5503fe95fede: a drawing's write that raised ended the thread drawing them, and the drawings after it waited.
+    with context("with an edit's drawing whose write fails"):
+        with before.each:
+            self.logs = _LogsKept()
+            logging.getLogger("harness.graph.writes_after_answer").addHandler(self.logs)
+            self.edits.answered_failing("first")
+            self.edits.answered("second")
+            self.edits.writes.write_waiting()
+
+        with after.each:
+            logging.getLogger("harness.graph.writes_after_answer").removeHandler(self.logs)
+
+        with it("should log the failure, naming its error"):
+            expect([message for message in self.logs.messages if "the drawing of first could not be written" in message]).to(have_len(1))
+
+        with it("should draw the next edit's drawing"):
+            expect(self.edits.done).to(contain("second drawn"))

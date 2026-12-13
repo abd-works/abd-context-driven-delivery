@@ -4,7 +4,6 @@ on its nodes (*MovedInGraph*) rather than reading the files again."""
 
 from __future__ import annotations
 
-import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
@@ -20,6 +19,7 @@ from harness.graph.node_lines import NodeLines
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import EditTurn
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
@@ -90,7 +90,7 @@ class OpenedModel(ABC, Generic[Model]):
         return self._session.graph
 
     @property
-    def _taking_turns(self) -> threading.RLock:
+    def _taking_turns(self) -> EditTurn:
         """The lock edits of the session's graph take turns by, from keeping a change to writing it, which a model is
         shown under so it is never shown half written."""
         return self._session.graph.changes.taking_turns

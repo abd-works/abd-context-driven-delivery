@@ -183,6 +183,47 @@ class HeldPasses:
         self.kept[written] = min(self.kept.get(written, position), position)
 
 
+class EditTurn:
+    """The turn the edits of one change log take (``ChangeLog.taking_turns``): a lock one thread holds at a time, as
+    many times as it takes it, that knows which thread holds it, so a caller asks whether it holds the turn
+    (``is_held_here``) without reaching into the lock: ``RLock._is_owned`` is CPython's own, kept by no promise (card
+    5503fe95fede)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        # The thread holding the turn and how many times it took it; none and 0 while no thread holds it.
+        self._holder: int | None = None
+        self._depth = 0
+
+    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
+        """Take the turn, waiting for another holder unless blocking is false, at most timeout seconds when given;
+        whether it was taken."""
+        taken = self._lock.acquire(blocking, timeout)
+        if taken:
+            self._holder = threading.get_ident()
+            self._depth += 1
+        return taken
+
+    def release(self) -> None:
+        """Let go of the turn this thread took once."""
+        self._depth -= 1
+        if self._depth == 0:
+            self._holder = None
+        self._lock.release()
+
+    def __enter__(self) -> EditTurn:
+        self.acquire()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.release()
+
+    @property
+    def is_held_here(self) -> bool:
+        """Whether this thread holds the turn now."""
+        return self._holder == threading.get_ident()
+
+
 class ChangeLog:
     """*ChangeLog* keeps every change made on the graph's persistent nodes in one file of JSON lines in the graph's
     folder: a change is appended, flushed and synced to disk before it is answered, and each format records the last
@@ -195,7 +236,7 @@ class ChangeLog:
         self._lock = threading.RLock()
         # The lock edits take turns by, apart from the lock that keeps the log's lines whole, so the log is read while
         # an edit is being made.
-        self._turns = threading.RLock()
+        self._turns = EditTurn()
         self._changes: list[NodeChange] | None = None
         # The last position each fidelity's format has written, by its key; a format alone, as a log written before
         # positions were kept for each fidelity names it, is where each of its fidelities without a position of its own
@@ -244,14 +285,14 @@ class ChangeLog:
                     self._positions[written.key] = position
 
     @property
-    def taking_turns(self) -> threading.RLock:
+    def taking_turns(self) -> EditTurn:
         """The lock an edit holds from appending its change to writing it in every format, so edits take turns."""
         return self._turns
 
     @property
     def holds_turn(self) -> bool:
         """Whether this thread holds the turn edits take now."""
-        return self._turns._is_owned()
+        return self._turns.is_held_here
 
     @contextmanager
     def turn_let_go(self) -> Iterator[None]:
