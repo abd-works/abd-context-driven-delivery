@@ -6,11 +6,13 @@ synch over hundreds of changes held a server thread for over a minute, appending
 
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
+from harness.drawio.drawio import UnreadableDrawio
 from harness.graph import change_log
 from harness.graph.change_log import ChangeLog, FidelityFormat, NodeChange
 from harness.graph.graph import Graph
@@ -200,3 +202,29 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should keep the change waiting"):
             expect(self.graph.changes.behind(_MARKDOWN)).to(equal(1))
+
+    # Card 5c6e41f3dd59: a file a batch's write failed on that still cannot be read when the next synch reads it again
+    # was recorded as failed at the batch's first change only, so the batch's later changes were told again.
+    with context("whose file a batch's write failed on stays unreadable"):
+        with before.all:
+            self.graph = _ShopGraph(self.folder / "unreadable")
+            self.drawing = self.folder / "unreadable" / "shop" / "map.drawio"
+            for at in range(1, 4):
+                self.graph.changes.append(_removal(_GoneNode, at))
+
+            def unreadable(files: list[str], **options) -> None:
+                raise UnreadableDrawio("map.drawio is not a drawing")
+
+            self.graph.manifest = SimpleNamespace(file_key=SimpleNamespace(changed_since_read=lambda path: True))
+            self.graph.reads = SimpleNamespace(refresh=unreadable)
+            self.graph.changes.failed("drawio", "map.drawio is open elsewhere", self.drawing, 1, through=3)
+            self.synched = self.graph._synched(_DRAWING, ToolCall())
+
+        with it("should write no change"):
+            expect(self.synched).to(equal(0))
+
+        with it("should say the file cannot be read"):
+            expect(self.graph.changes.failure_of("drawio")).to(equal("map.drawio is not a drawing"))
+
+        with it("should keep the failure told for every change of the batch"):
+            expect([self.graph.changes.failure_covers("drawio", position) for position in (1, 2, 3, 4)]).to(equal([True, True, True, False]))

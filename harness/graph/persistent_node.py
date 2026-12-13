@@ -1123,9 +1123,10 @@ class PersistentNode(ModelNode):
 
     def _told_unwritten_after_answer(self, change: NodeChange, drawings: bool, error: Exception) -> None:
         """Tell error as a failed write of change in each format of the pass after its answer (drawings or not) that a
-        fidelity switched on for it has not yet written. Skip a format already told failed for change (`ChangeLog.failure_covers`):
-        `write_in` tells one whose file cannot be opened or was changed by hand, and a batch tells one for each of its changes.
-        Told again, the chat heard it twice and the format's own failure was replaced by error (card 538f6faa5e6e)."""
+        fidelity switched on for it has not yet written. A format whose failure was already told for change is passed
+        over (`ChangeLog.failure_covers`). `write_in` tells a format whose file cannot be opened or was changed by
+        hand, and a batch tells one for each of its changes. Told again, the chat heard it twice and the format's own
+        failure was replaced by error (card 538f6faa5e6e)."""
         log = self.persisted_on.changes
         for format in self._other_formats(drawings):
             if log.failure_covers(format, change.position):

@@ -312,8 +312,9 @@ class ChangeLog:
         # positions were kept for each fidelity names it, is where each of its fidelities without a position of its own
         # stands.
         self._positions: dict[str, int] = {}
-        # The formats whose last write failed, with what failed, on which file and at which change's position, until a
-        # write of that format passes a change.
+        # The formats whose last write failed, with what failed, on which file, and the range of change positions the
+        # failure was told for (the change it failed at, or the changes of the batch it failed through), until a write
+        # of that format passes a change.
         self._failed: dict[str, tuple[str, Path | None, int, int]] = {}
         # The last position given, which a trim keeps, so a position is never given twice.
         self._last = 0
@@ -509,9 +510,15 @@ class ChangeLog:
 
     def failed(self, format: str, failure: str, file: Path, position: int, through: int | None = None) -> None:
         """Remember that format's last write failed on file, at the change at position, with what failed, until it
-        passes a change. A batch's failure covers every change of the batch from position through ``through``."""
+        passes a change. A batch's failure covers each change of the batch, from position through `through`. A failure
+        recorded again at a change the format's failure already covers, such as the first change of a batch, keeps the
+        range it covered, so the batch's later changes are not told again."""
         with self._lock:
-            self._failed[format] = (failure, Path(file), position, position if through is None else through)
+            first, last = position, position if through is None else through
+            kept = self._failed.get(format)
+            if through is None and kept is not None and kept[2] <= position <= kept[3]:
+                first, last = kept[2], kept[3]
+            self._failed[format] = (failure, Path(file), first, last)
 
     def failure_of(self, format: str) -> str:
         """What failed on format's last write; empty when it did not fail."""

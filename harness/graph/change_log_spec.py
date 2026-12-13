@@ -129,6 +129,22 @@ with description("the change log a graph keeps its edits in"):
                 self.log.passed(DRAWIO, 1)
                 expect(self.log.failure_of("drawio")).to(equal(""))
 
+        # Card 5c6e41f3dd59: a failure recorded again at the batch's first change covered that change alone.
+        with context("that a format failed to write it and the changes of its batch after it"):
+            with before.each:
+                self.log.failed("drawio", "drawio cannot write it", self.folder / "story-map.drawio", 1, through=3)
+
+            with it("should cover each change of the batch and no change after it"):
+                expect([self.log.failure_covers("drawio", position) for position in (1, 2, 3, 4)]).to(equal([True, True, True, False]))
+
+            with it("should cover the same changes once the failure is recorded again at the batch's first change"):
+                self.log.failed("drawio", "drawio still cannot write it", self.folder / "story-map.drawio", self.log.failed_at("drawio"))
+                expect([self.log.failure_covers("drawio", position) for position in (1, 2, 3, 4)]).to(equal([True, True, True, False]))
+
+            with it("should say the failure recorded again"):
+                self.log.failed("drawio", "drawio still cannot write it", self.folder / "story-map.drawio", 1)
+                expect(self.log.failure_of("drawio")).to(equal("drawio still cannot write it"))
+
         with context("that it is trimmed to a position every format holds"):
             with before.each:
                 self.log.append(_change("Payments"))
