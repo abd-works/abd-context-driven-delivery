@@ -8,6 +8,7 @@ import io
 import json
 import shutil
 import sys
+import time
 import weakref
 from pathlib import Path
 
@@ -16,7 +17,8 @@ from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.graph_build import ANSWER_GONE_EXIT, BuildOrder, BuildStep, BuildTask
-from harness.graph.graph_worker import KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
+from harness.graph import graph_worker
+from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.saved_graph import SavedGraph, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -174,6 +176,59 @@ with description("a kept graph worker serving an order"):
 
     with it("should turn collection on again once it stops serving orders"):
         expect(_kept_worker_watched_collecting()[1]).to(equal(True))
+
+
+class _OrdersThenQuiet:
+    """A kept worker's stdin: orders lines, one behind another, then quiet for quiet_seconds before closing, as a
+    catch-up's batches arrive and then a pause with no call."""
+
+    def __init__(self, orders: int, quiet_seconds: float = 0.0) -> None:
+        self._lines = [json.dumps([f"order-{number}.json", f"answer-{number}.json", "changes.json", "errors.txt"]) + "\n" for number in range(orders)]
+        self._quiet_seconds = quiet_seconds
+
+    def __iter__(self):
+        yield from self._lines
+        time.sleep(self._quiet_seconds)
+
+
+def _whole_walks_serving(orders: _OrdersThenQuiet) -> list[str]:
+    """Have a kept worker serve the orders of its stdin, each on the graph it held, its builds and collections watched; each
+    order it carried out ("order") and each collection that walked everything it kept ("walked everything"), in order.
+    The collector is watched, not run, so the example walks nothing itself."""
+    happened: list[str] = []
+
+    def watched_build(kept, _order_file, _result, _changes_file) -> None:
+        kept.kept_its_graph = True
+        happened.append("order")
+
+    def watched_unfreeze() -> None:
+        happened.append("walked everything")
+
+    carry_out, collect, freeze, unfreeze, stdin = KeptGraph.carry_out, gc.collect, gc.freeze, gc.unfreeze, sys.stdin
+    idle = getattr(graph_worker, "IDLE_SECONDS_BEFORE_WHOLE", None)
+    KeptGraph.carry_out, gc.collect, gc.freeze, gc.unfreeze, sys.stdin = watched_build, lambda *_arguments: 0, lambda: None, watched_unfreeze, orders
+    graph_worker.IDLE_SECONDS_BEFORE_WHOLE = 0.01
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            _serve_kept()
+    finally:
+        KeptGraph.carry_out, gc.collect, gc.freeze, gc.unfreeze, sys.stdin = carry_out, collect, freeze, unfreeze, stdin
+        graph_worker.IDLE_SECONDS_BEFORE_WHOLE = idle
+        gc.enable()
+    # The worker gives its frozen objects back to the collector as it stops serving, which is no walk between orders.
+    return happened[:-1] if happened[-1:] == ["walked everything"] else happened
+
+
+# Card 07bd591e640d: a catch-up's batches came one behind another, and after every 21st the kept worker walked the 2.9
+# million objects it keeps, 1.1 s that the next batch, or a check arriving behind it, waited out every 5 to 7 s.
+with description("a kept graph worker due to walk everything it keeps"):
+    with context("with orders one behind another"):
+        with it("should carry out each order without walking everything it keeps"):
+            expect(_whole_walks_serving(_OrdersThenQuiet(COLLECTIONS_BETWEEN_WHOLE + 3))).to(equal(["order"] * (COLLECTIONS_BETWEEN_WHOLE + 3)))
+
+    with context("that waits a moment with no order"):
+        with it("should walk everything it keeps while it waits"):
+            expect(_whole_walks_serving(_OrdersThenQuiet(COLLECTIONS_BETWEEN_WHOLE, quiet_seconds=0.05))).to(equal(["order"] * COLLECTIONS_BETWEEN_WHOLE + ["walked everything"]))
 
 
 class _Cycle:

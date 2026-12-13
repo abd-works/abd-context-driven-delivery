@@ -18,8 +18,11 @@ from __future__ import annotations
 import gc
 import importlib
 import json
+import queue
 import sys
+import threading
 import traceback
+from collections.abc import Iterable
 from pathlib import Path
 
 from harness.agent_tools.progress import report_progress
@@ -167,8 +170,14 @@ def _failure_written_at(errors: str, failure: str) -> None:
         _report_line(f"could not write the order's failure to {errors} ({refused}); the failure: {failure}")
 
 
-# How many collections after orders on the graph a kept worker holds pass between two that walk everything it keeps.
+# How many collections after orders on the graph a kept worker holds pass before a walk of everything it keeps is due.
 COLLECTIONS_BETWEEN_WHOLE = 20
+# How long a kept worker due to walk everything it keeps waits for its next order before it walks it: an order that
+# arrives sooner is carried out first, since the walk of this repository's graph, 2.9 million objects, takes 1.1 s.
+IDLE_SECONDS_BEFORE_WHOLE = 0.5
+# The most collections a due walk of everything waits for a moment with no order, so the garbage among the frozen
+# objects is freed even while orders never stop coming.
+MOST_COLLECTIONS_BEFORE_WHOLE = 200
 
 
 class CollectedBetweenOrders:
@@ -181,13 +190,21 @@ class CollectedBetweenOrders:
     What survives a collection is frozen out of the collections after it (``gc.freeze``), so the collection after an
     order on the graph the worker holds walks only what that order made: walking the six million objects this
     repository's graph keeps took 2.5 s, which the next check waited behind (card 0691998bc64e). Garbage among the frozen
-    objects, such as the nodes a refresh replaced, waits for a collection that walks everything: after an order that
-    made a graph of its own, and every ``COLLECTIONS_BETWEEN_WHOLE`` collections. The collector is turned on again as it
-    was when the worker stops."""
+    objects, such as the nodes a refresh replaced, waits for a collection that walks everything (``collect_whole``):
+    after an order that made a graph of its own, and once ``COLLECTIONS_BETWEEN_WHOLE`` collections have passed
+    (``whole_due``), at the first moment with no order waiting (*OrderLines*), or after ``MOST_COLLECTIONS_BEFORE_WHOLE``
+    when none comes. Walked after every 21st order, a catch-up's batches, one behind another, each waited 1.1 s every
+    5 to 7 s (card 07bd591e640d). The collector is turned on again as it was when the worker stops."""
 
     def __init__(self) -> None:
         self._was_on = gc.isenabled()
         self._since_whole = 0
+
+    @property
+    def whole_due(self) -> bool:
+        """Whether enough collections passed since everything kept was walked that it is walked at the next moment with
+        no order."""
+        return self._since_whole >= COLLECTIONS_BETWEEN_WHOLE
 
     def __enter__(self) -> CollectedBetweenOrders:
         self._was_on = gc.isenabled()
@@ -203,11 +220,45 @@ class CollectedBetweenOrders:
         """Collect the garbage of the order just answered, cycles and all: only what is not frozen when the order was
         carried out on the graph the worker held (kept_graph), else everything, then freeze what survives."""
         self._since_whole += 1
-        if not kept_graph or self._since_whole > COLLECTIONS_BETWEEN_WHOLE:
-            gc.unfreeze()
-            self._since_whole = 0
+        if not kept_graph or self._since_whole >= MOST_COLLECTIONS_BEFORE_WHOLE:
+            self.collect_whole()
+            return
         gc.collect()
         gc.freeze()
+
+    def collect_whole(self) -> None:
+        """Collect the garbage among everything the worker keeps, frozen objects included, then freeze what survives."""
+        gc.unfreeze()
+        self._since_whole = 0
+        gc.collect()
+        gc.freeze()
+
+
+class OrderLines:
+    """The order lines of a kept worker's stdin, read on a thread of their own, so the worker sees whether its next order
+    is already waiting: a walk of everything it keeps that is due waits for a moment with none (``next_line``)."""
+
+    def __init__(self, lines: Iterable[str]) -> None:
+        # Each line read, then None once stdin closes.
+        self._waiting: queue.Queue[str | None] = queue.Queue()
+        threading.Thread(target=self._read, args=(lines,), name="graph worker orders", daemon=True).start()
+
+    def next_line(self, collection: CollectedBetweenOrders) -> str | None:
+        """The next order line, once it comes; none once stdin closes. When collection is due to walk everything the
+        worker keeps and no order arrives within ``IDLE_SECONDS_BEFORE_WHOLE``, it walks it while the worker waits."""
+        if collection.whole_due:
+            try:
+                return self._waiting.get(timeout=IDLE_SECONDS_BEFORE_WHOLE)
+            except queue.Empty:
+                collection.collect_whole()
+        return self._waiting.get()
+
+    def _read(self, lines: Iterable[str]) -> None:
+        try:
+            for line in lines:
+                self._waiting.put(line)
+        finally:
+            self._waiting.put(None)
 
 
 def _serve_kept() -> None:
@@ -219,7 +270,8 @@ def _serve_kept() -> None:
 
 def _serve_orders(collection: CollectedBetweenOrders) -> None:
     kept = KeptGraph()
-    for line in sys.stdin:
+    lines = OrderLines(sys.stdin)
+    while (line := lines.next_line(collection)) is not None:
         if not line.strip():
             continue
         order_file, result, changes_file, errors = json.loads(line)
