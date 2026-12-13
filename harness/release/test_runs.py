@@ -21,12 +21,13 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from harness.e2e_review.e2e_review import RUN_STAMP_FORMAT, ScheduledReview
+from harness.process.claude_chat_process import ChatEnvironment
 from harness.process.file_swap import FileSwap
 from harness.installation.data_class import data_field
 from harness.mcp.cdd_home import CddHome
 from harness.git.git import Git, RepoConnectError
 from harness.process.lock_file import LockFile
-from harness.process.launcher import LaunchedProcess
+from harness.process.launcher import LaunchedProcess, OutsideJobLauncher
 from harness.process.process import LowPriority, PythonInterpreter, RunningProcess
 from harness.process.starter_bound_job import StarterBoundJob
 from harness.release.run_worktree import RunWorktree
@@ -367,24 +368,27 @@ class TestRunRecord:
 
 class TestRunner:
     """The boundary to scripts/test.ps1 for one record's checkout: start a run in a background process that records
-    its own result, or run one here and answer its exit code and output."""
+    its own result, through launcher, or run one here and answer its exit code and output."""
 
     __test__ = False
 
-    def __init__(self, record: TestRunRecord) -> None:
+    def __init__(self, record: TestRunRecord, launcher: OutsideJobLauncher | None = None) -> None:
         self._record = record
+        self._launcher = launcher
 
     def start(self, run: TestRun) -> RunningProcess:
         """Start run in a process of its own, which outlives the cdd server and goes on with the run as recorded, and
-        answer that process."""
+        answer that process. It runs without the variables Claude Code gives the chat that asked for it, so neither the
+        run nor a Claude Code its specs start holds that chat's token or ids."""
         record, checkout = self._record, self._record.checkout
         record.folder.mkdir(parents=True, exist_ok=True)
         command = [PythonInterpreter().windowless, "-m", "harness.release.test_runs", run.tier.value, str(checkout), str(record.folder),
                    "--started", run.started]
         log_path = record.log_path(run.tier)
         log_path.write_text("", encoding="utf-8")
-        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]), "PYTHONIOENCODING": "utf-8"}
-        return LaunchedProcess(f"{run.tier.value} test run", log_path.with_suffix(".pid")).start(command, Path(checkout), env, log_path)
+        env = {**ChatEnvironment().left_out_of(os.environ), "PYTHONPATH": str(Path(__file__).resolve().parents[2]), "PYTHONIOENCODING": "utf-8"}
+        launched = LaunchedProcess(f"{run.tier.value} test run", log_path.with_suffix(".pid"), self._launcher)
+        return launched.start(command, Path(checkout), env, log_path)
 
     def run(self, run: TestRun, env: dict[str, str] | None = None) -> tuple[int, str]:
         """Run the tier to its end on the files of the commit run records, its output going to this process's output

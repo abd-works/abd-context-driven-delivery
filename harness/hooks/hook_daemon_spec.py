@@ -1,12 +1,14 @@
 """A checkout's hook daemon finding its port held: by this checkout's daemon on the current code, or by a process that is
 no hook daemon. The daemon the older layout started, and the daemon stopping when its checkout closes, are in
 hook_daemon_heavy_spec.py: each starts a daemon process."""
+import os
 import shutil
 import socket
 import sys
 import threading
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
@@ -17,6 +19,9 @@ from mamba import after, before, context, description, it
 
 from harness.hooks.hook_daemon import HookDaemon, HookPortTaken
 from harness.hooks.hook_server import HandlerCatalog, HookServer
+from harness.process.claude_chat_process import ChatEnvironment
+from harness.process.examples.outside_job_examples import CHAT_ENVIRONMENT, LauncherStub
+from harness.process.launcher import LaunchedProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 def _free_port() -> int:
@@ -71,3 +76,33 @@ with description("a checkout's hook daemon") as self:
 
         with it("should leave the port to that daemon"):
             expect(HookDaemon(self.repo, port=self.port).claim_port()).to(be_none)
+
+
+# The person's own Claude Code settings folder, the same for every chat, which the daemon keeps.
+_SETTINGS_FOLDER = {"CLAUDE_CONFIG_DIR": "C:/Users/dev/.claude"}
+
+
+# Each checkout's hook daemon held the whole environment of the chat whose hook command started it, its messaging token
+# and its account and organisation ids among it (card d3e1cacda7e0).
+with description("a checkout's hook daemon started from a chat") as self:
+
+    with before.each:
+        self.repo = Path(SPEC_FOLDERS.made(prefix="hook-daemon-"))
+        self.launcher = LauncherStub()
+        daemon = HookDaemon(self.repo, port=_free_port())
+        daemon.process = LaunchedProcess("the hook daemon", self.repo / ".hook-server" / "server.pid", self.launcher)
+        with patch.dict(os.environ, {**CHAT_ENVIRONMENT, **_SETTINGS_FOLDER}):
+            daemon.spawn()
+        self.environment = self.launcher.started[-1][2]
+
+    with after.each:
+        shutil.rmtree(self.repo, ignore_errors=True)
+
+    with it("should start it with no variable Claude Code gives the chat"):
+        expect([name for name in self.environment if ChatEnvironment().is_the_chats(name)]).to(equal([]))
+
+    with it("should start it with the person's own Claude Code settings folder"):
+        expect(self.environment["CLAUDE_CONFIG_DIR"]).to(equal(_SETTINGS_FOLDER["CLAUDE_CONFIG_DIR"]))
+
+    with it("should start it importing from the checkout"):
+        expect(self.environment["PYTHONPATH"].startswith(str(self.repo))).to(be_true)

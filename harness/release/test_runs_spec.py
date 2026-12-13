@@ -11,15 +11,18 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 from harness.release.test_run_examples import NOON, THIS_PROCESS, Clock, GitStub, HookDaemonsStub, RunnerStub, WorktreeGitStub
 from harness.release.run_worktree import RunWorktree
-from harness.release.test_runs import (RunOutcome, TestCadence, TestRun, TestRunRecord, TestRunRecordUnreadable, TestTier,
+from harness.release.test_runs import (RunOutcome, TestCadence, TestRun, TestRunner, TestRunRecord, TestRunRecordUnreadable, TestTier,
                                        main_checkout)
 from harness.git.git import RepoConnectError
+from harness.process.claude_chat_process import ChatEnvironment
+from harness.process.examples.outside_job_examples import CHAT_ENVIRONMENT, LauncherStub
 from harness.process.lock_file import LockFile
 from harness.process.process import RunningProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -381,6 +384,31 @@ with description("the test cadence") as self:
 
         with it("should not be a new failure"):
             expect(self.cadence.run_now(TestTier.HEAVY).is_new_failure).to(be_false)
+
+
+# The person's own Claude Code settings folder, the same for every chat, which a run keeps.
+_SETTINGS_FOLDER = {"CLAUDE_CONFIG_DIR": "C:/Users/dev/.claude"}
+
+
+# Each test run the cdd server started held the whole environment of the chat that asked for it, its messaging token and
+# its account and organisation ids among it, and handed it to every spec and every Claude Code they start (card d3e1cacda7e0).
+with description("a test run started from a chat") as self:
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="test-runs-"))
+        self.launcher = LauncherStub()
+        runner = TestRunner(TestRunRecord(self.folder / "home", self.folder), self.launcher)
+        with patch.dict(os.environ, {**CHAT_ENVIRONMENT, **_SETTINGS_FOLDER}):
+            runner.start(TestRun(TestTier.E2E, "abc123", NOON))
+        self.environment = self.launcher.started[-1][2]
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should start it with no variable Claude Code gives the chat"):
+        expect([name for name in self.environment if ChatEnvironment().is_the_chats(name)]).to(equal([]))
+
+    with it("should start it with the person's own Claude Code settings folder"):
+        expect(self.environment["CLAUDE_CONFIG_DIR"]).to(equal(_SETTINGS_FOLDER["CLAUDE_CONFIG_DIR"]))
 
 
 with description("a run's worktree") as self:
