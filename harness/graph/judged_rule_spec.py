@@ -159,3 +159,51 @@ def _bytes_a_rule_with_no_findings() -> float:
 with description("a graph rule that has found nothing on its node"):
     with it("should hold no list or sets of its own, under 600 bytes a rule"):
         expect(_bytes_a_rule_with_no_findings() < _BYTES_A_RULE_WITH_NO_FINDINGS).to(be_true)
+
+
+def _bytes_a_rule_cleared_of_its_findings() -> float:
+    """How many bytes each of many rules on one operation still takes once it found something and forgot it."""
+    place = _operation_ruled_by(_CountedRule())
+    check, schema = _CountedRule(), place.schema
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        rules = [GraphRule(place, _SLUG, check, schema) for _rule in range(_RULES_MADE)]
+        for rule in rules:
+            rule.record(Finding(place, _MESSAGE))
+            rule.forget_found()
+        taken = tracemalloc.get_traced_memory()[0] - before
+    finally:
+        tracemalloc.stop()
+    del rules
+    return taken / _RULES_MADE
+
+
+# A rule forgets what it found before its check runs again (GraphRule.forget_found), and holds again the empty list and
+# sets every rule that found nothing shares (card 1e44d8314d0e): what it then finds goes on a list and sets of its own.
+with description("a graph rule cleared of what it found on its node"):
+    with before.each:
+        self.place = _operation_ruled_by(_CountedRule())
+        self.rule = self.place.rules[_SLUG]
+        self.rule.forget_found()
+
+    with it("should hold no violation"):
+        expect(self.rule.status).to(equal("passing"))
+
+    with it("should hold no list or sets of its own, under 600 bytes a rule"):
+        expect(_bytes_a_rule_cleared_of_its_findings() < _BYTES_A_RULE_WITH_NO_FINDINGS).to(be_true)
+
+    with context("that finds the same thing again"):
+        with before.each:
+            self.rule.record(Finding(self.place, _MESSAGE))
+
+        with it("should keep it again"):
+            expect([violation.message for violation in self.rule.violations]).to(equal([_MESSAGE]))
+
+        with it("should leave a rule that found nothing holding nothing"):
+            untouched = GraphRule(self.place, _SLUG, _CountedRule())
+            expect(untouched.violations).to(equal([]))
+
+        with it("should keep it once, recorded twice"):
+            self.rule.record(Finding(self.place, _MESSAGE))
+            expect(len(self.rule.violations)).to(equal(1))
