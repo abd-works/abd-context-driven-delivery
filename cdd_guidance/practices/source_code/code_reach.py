@@ -112,7 +112,9 @@ class CodeReach:
     _ANSWERS: weakref.WeakKeyDictionary[Graph, dict[str, KeptAnswers]] = weakref.WeakKeyDictionary()
 
     def __init__(self, graph: Graph, ways: WaysCodeIsReached) -> None:
-        self._graph = graph
+        # The graph, held weakly: what the ways reach is kept by the graph as the key of ``_KEPT``, so a reach holding
+        # it kept every graph a session let go of whole in the cdd server (card e7b35642083b).
+        self._graph_held = weakref.ref(graph)
         self._ways = ways
         self._root = Path(graph.folder or ".")
         self._kept = KeptCodeFiles.of(graph)
@@ -156,6 +158,11 @@ class CodeReach:
     @property
     def ways(self) -> WaysCodeIsReached:
         return self._ways
+
+    @property
+    def _graph(self) -> Graph:
+        """The graph the ways reach, which holds this reach for as long as it lives."""
+        return self._graph_held()
 
     def reached_in(self, nodes: PracticeNodes) -> frozenset[int]:
         """The ids of the operations and properties of one practice's nodes that one of the project's ways reaches,

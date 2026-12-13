@@ -247,6 +247,27 @@ class GraphPractices:
         for practice in rebuilt:
             self.place_trees([practice])
 
+    def let_go(self) -> None:
+        """Forget every practice's nodes and edges, and have each practice make its reading again for the next graph that
+        holds it (``PracticeGuidance.read_anew``), as a session lets go of its graph: the session keeps its practices and
+        makes its next graph with them, and their readings, which keep the nodes they read and indexes over them, held
+        the graph, so one the idle sweep let go of stayed whole in the cdd server, about 640 MB of this repository's
+        (card e7b35642083b). The overlay of each supplement the practices hold, which lives on with them, keeps nothing
+        of the graph either (``GraphOverlay.let_go_of``). A practice held in another graph since, such as the graph the
+        session made next, keeps its reading."""
+        with self._trees_lock:
+            self._trees_to_place = {}
+            self.opened = {}
+            for overlay in self._graph.applied_patterns.supplement_overlays_of(list(self.held.values())):
+                overlay.let_go_of(self._graph)
+            for practice in self.sharing.values():
+                if practice.reading.graph is self._graph:
+                    practice.read_anew()
+            for practice in self.held.values():
+                if practice.reading.graph is self._graph:
+                    practice.reading.in_graph.loading.close()
+                    practice.read_anew()
+
     def _taken_to_place(self, of: Iterable[PracticeGuidance] | None) -> dict[str, PracticeGuidance]:
         """The trees still to place, or those of the practices read as of's are, taken off the trees still to place."""
         if of is None:

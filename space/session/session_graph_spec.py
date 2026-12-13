@@ -10,6 +10,7 @@ import shutil
 import sys
 import threading
 import time
+import weakref
 from pathlib import Path
 from unittest.mock import patch
 
@@ -909,6 +910,18 @@ with description("a session's graph"):
 
             with it("should write the graph to its file before letting it go"):
                 expect(self.saved).to(be(True))
+
+        # Card e7b35642083b: the session gives its graph the session's own practices, which it keeps; each practice's
+        # reading went on holding the graph and its nodes after the session let go of it, so no collection freed it.
+        with context("with nothing else holding the graph"):
+            with before.all:
+                self.session.session_graph.current()
+                self.let_go = weakref.ref(self.session.session_graph.graph)
+                self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+                gc.collect()
+
+            with it("should leave its practices holding none of it, so a collection frees it"):
+                expect(self.let_go()).to(be_none)
 
     with context("asked for within the time a graph is kept idle"):
         with before.all:

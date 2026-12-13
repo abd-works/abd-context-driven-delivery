@@ -169,8 +169,9 @@ class SessionGraph(WriteFailuresTold):
     def let_go_when_idle(self, now: float) -> None:
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
         reading, write the changes its file does not hold yet (``PutOffSave``), and end its worker: it is saved in the
-        work folder, and the next ask opens it from there again. The heap is then settled whole, since the graph was
-        frozen out of the collector's reach (``_settled_once_let_go``)."""
+        work folder, and the next ask opens it from there again. Its practices, the session's, then hold none of it, and
+        the heap is settled whole, since the graph was frozen out of the collector's reach (``_let_go_of``,
+        ``_settled_once_let_go``)."""
         with self._practices.lock:
             graph = self._graph
             if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
@@ -179,9 +180,17 @@ class SessionGraph(WriteFailuresTold):
         graph.reads.put_off.stop()
         graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
-        worth_settling = graph.build.worth_settling
+        worth_settling = self._let_go_of(graph)
         del graph
         self._settled_once_let_go(worth_settling)
+
+    def _let_go_of(self, graph: Graph) -> bool:
+        """Have the session's practices hold nothing of graph, which it no longer holds (``GraphPractices.let_go``): it
+        keeps them for its next graph, and their readings held the one let go of whole (card e7b35642083b). Whether
+        graph was worth settling the heap for, asked before its nodes are forgotten."""
+        worth_settling = graph.build.worth_settling
+        graph.practices.let_go()
+        return worth_settling
 
     def _settled_once_let_go(self, worth_settling: bool) -> None:
         """Settle the heap whole once the session no longer holds its graph, when the graph was worth settling for: a
@@ -435,14 +444,15 @@ class SessionGraph(WriteFailuresTold):
 
     def forget(self) -> None:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
-        for; the heap is settled whole once it is let go of (``_settled_once_let_go``)."""
+        for; its practices hold none of it, and the heap is settled whole, once it is let go of (``_let_go_of``,
+        ``_settled_once_let_go``)."""
         with self._practices.lock:
             graph, self._graph = self._graph, None
             self._forgotten += 1
         if graph is None:
             return
         graph.build.stop_worker()
-        worth_settling = graph.build.worth_settling
+        worth_settling = self._let_go_of(graph)
         del graph
         self._settled_once_let_go(worth_settling)
 

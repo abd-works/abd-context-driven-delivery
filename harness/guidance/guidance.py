@@ -470,6 +470,13 @@ class PracticeGuidance(Guidance):
             raise TypeError(f"{self.key} has no kind of reading: harness/graph, which gives the default, is not imported")
         return self.reading_type(self)
 
+    def read_anew(self) -> None:
+        """Make the practice's reading again the next time the graph or the practice's own code asks for it, as once the
+        graph that held the practice is let go of while the practice lives on, such as a session's: a reading keeps what
+        it read of its graph from one read to the next, the nodes and the indexes over them, so the reading kept held
+        the whole graph let go of (card e7b35642083b)."""
+        vars(self).pop("reading", None)
+
     def built_on_section(self, label: str) -> str:
         """The prose of one labelled section, such as its Overview, of the document of the practice this one builds on,
         whose class its class subclasses, read at this practice's fidelity and format, as Agent BDD reads BDD's; empty

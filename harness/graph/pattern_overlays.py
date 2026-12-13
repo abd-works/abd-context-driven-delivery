@@ -61,6 +61,11 @@ class GraphOverlay:
     def read(self, graph: Graph) -> None:
         """Add this pattern's nodes and edges to the practices ``graph`` holds."""
 
+    def let_go_of(self, graph: Graph) -> None:
+        """Keep nothing of graph once its holder lets go of it while the overlay lives on, as a supplement's does with
+        the practices that hold it (``GraphPractices.let_go``); nothing for an overlay that keeps nothing from one read
+        to the next."""
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file this overlay's read of a graph of the folder root reads, as a practice names its own
         (``PracticeReading.candidate_files``), so a graph's manifest keys them; none for an overlay that reads none."""

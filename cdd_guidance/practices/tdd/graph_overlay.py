@@ -78,6 +78,14 @@ class TddOverlay(GraphOverlay):
         # scan and the test code they were told apart by while the scan stays as it was.
         self._test_code_files: tuple[tuple[Path, ...], ProjectTestCode, list[str]] | None = None
 
+    def let_go_of(self, graph: Graph) -> None:
+        """Forget what each test file called and which files are test code, kept from graph's reads, once graph is let
+        go of: the supplement lives on with the session's practices, and the members the walks kept held the whole
+        graph a session let go of (card e7b35642083b). The next graph takes the walks back from its saved file."""
+        if self._test_file_calls.kept_from(graph):
+            self._test_file_calls = TestFileCalls()
+            self._test_code_files = None
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language test code is written in: the overlay reads each file of test code for the
         resources it imports and the boundaries it stubs, a spec a graph holds no BDD for among them."""
@@ -463,6 +471,10 @@ class TestFileCalls:
         self._calls = walked
         self._kept_with_graph(in_graph)
         return [member for walk in walked.values() for member in walk.members]
+
+    def kept_from(self, graph: Graph) -> bool:
+        """Whether the walks kept are of graph's Clean Engineering nodes."""
+        return getattr(self._in_graph, "graph", None) is graph
 
     def kept_through(self, pairs: list[tuple[Node, Node]], clean_reading, texts: dict[str, str]) -> bool:
         """Whether every test file in texts calls what it called when last walked, through a refresh that read each node
