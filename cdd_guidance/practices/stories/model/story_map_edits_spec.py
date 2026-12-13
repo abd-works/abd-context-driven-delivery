@@ -1632,9 +1632,12 @@ with description("a story map edited through its tools") as self:
                 self.project, self.written, _, story = _scenario_project()
                 self.project.call("scenario.new_step", **_subject(story["scenarios"][0]), step_type="then", text="the story map file keeps its other lines")
 
-            with it("should write the step under that scenario and change nothing else"):
+            with it("should write the step under that scenario, ending the step above it in a line break, and change nothing else"):
+                # Card 890959b3ddf7: the step above was left without the two spaces that end a markdown line, so it ran
+                # into the new one.
                 removed, added = _changed(self.written, self.project.text(SCENARIO_FILE))
-                expect((removed, [line.strip() for line in added])).to(equal(([], ["*Then* the story map file keeps its other lines"])))
+                expect((removed, added)).to(equal((removed, [removed[0].rstrip() + "  ", "*Then* the story map file keeps its other lines"])))
+                expect(len(removed)).to(equal(1))
 
         # Seen on main, 2026-12-08 (chat fix): the second step added to a Given + But scenario was written above the
         # first, the answer left it out, and the steps' paths no longer followed the file.
@@ -1651,6 +1654,10 @@ with description("a story map edited through its tools") as self:
             with it("should write the steps in the order they were added, after the But"):
                 lines = [line.strip() for line in self.project.text(GIVEN_BUT_FILE).splitlines() if line.startswith("*")]
                 expect(lines).to(equal(["*Given* a call failed in this chat", "*But* nobody sent it to be fixed", "*When* the chat bar shows its status row", "*Then* the status row shows the failure icon in red"]))
+
+            with it("should end each step line a step was added after in a line break, the last in none, and leave the Given as written"):
+                lines = [line for line in self.project.text(GIVEN_BUT_FILE).splitlines() if line.startswith("*")]
+                expect([line.endswith("  ") for line in lines]).to(equal([False, True, True, False]))
 
             with it("should answer every step of the scenario, in the file's order"):
                 expect([step["text"] for step in self.steps]).to(equal(["a call failed in this chat", "the chat bar shows its status row", "the status row shows the failure icon in red"]))
@@ -2804,14 +2811,16 @@ with description("a story map edited through its tools") as self:
                 self.written = self.project.text(STORY_TEST_FILE)
 
             with it("should write the new scenario with each of its steps once, in their order"):
+                # Card 890959b3ddf7: each step's body is the line that fails until it is written, never a pass that
+                # makes the scenario's test pass empty.
                 expect(self.written.splitlines()[7:]).to(equal([
                     '    with scenario("Press closes the editor"):',
                     '        with when("the Person presses the side panel button again"):',
-                    "            pass",
+                    "            raise NotImplementedError",
                     '        with then("the editor closes"):',
-                    "            pass",
+                    "            raise NotImplementedError",
                     '        with and_("the chat bar shows the button"):',
-                    "            pass",
+                    "            raise NotImplementedError",
                 ]))
 
         # Card 32ff18843138: a scenario the story test holds with nothing in it holds only pass, which its first step
@@ -2826,7 +2835,39 @@ with description("a story map edited through its tools") as self:
                 self.written = self.project.text(STORY_TEST_FILE)
 
             with it("should put the step in place of the scenario's pass"):
-                expect(self.written.splitlines()[7:]).to(equal(['    with scenario("Press closes the editor"):', '        with then("the editor closes"):', "            pass"]))
+                expect(self.written.splitlines()[7:]).to(equal(['    with scenario("Press closes the editor"):', '        with then("the editor closes"):', "            raise NotImplementedError"]))
+
+        # Card 890959b3ddf7: a scenario moved before one its story test does not hold failed in Python, "python cannot
+        # write one Scenario's own lines yet", though the story test had nothing to move, or another scenario to go before.
+        with context("with a scenario moved before one its story test does not hold, and nothing the story test holds after that one"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n\n## Scenario: Press closes the editor\n\n*When* the Person presses the side panel button again\n")
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar", FIRST_SCENARIOS_FILE), name="Press twice keeps it open")
+                self.project.call_from_chat("scenario.move_before", **self.project.named("Press twice keeps it open", FIRST_SCENARIOS_FILE), other=self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE))
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should leave the scenario last in the story test"):
+                expect([line.strip() for line in self.project.text(STORY_TEST_FILE).splitlines() if "with scenario(" in line]).to(equal(['with scenario("Press opens the editor"):', 'with scenario("Press twice keeps it open"):']))
+
+        with context("with a scenario moved before one its story test does not hold, which a scenario the story test holds follows"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press closes the editor\n\n*When* the Person presses the side panel button again\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar", FIRST_SCENARIOS_FILE), name="Press twice keeps it open")
+                self.project.call_from_chat("scenario.move_before", **self.project.named("Press twice keeps it open", FIRST_SCENARIOS_FILE), other=self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE))
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should move the scenario before the first one after it that the story test holds"):
+                expect([line.strip() for line in self.project.text(STORY_TEST_FILE).splitlines() if "with scenario(" in line]).to(equal(['with scenario("Press twice keeps it open"):', 'with scenario("Press opens the editor"):']))
 
         # Card f21325449365: a step is at a path its place gives it (step-1), not its name, so a step renamed, then its
         # scenario renamed, is found again at the scenario's new path and its own step-1 when a format behind writes it.
@@ -2958,9 +2999,9 @@ with description("a story map edited through its tools") as self:
             with it("should take it onto the knowledge graph without reading the files again"):
                 expect(self.read_again.call_count).to(equal(0))
 
-            with it("should write only the step's line"):
+            with it("should write only the step's line, and the line break that ends the step line above it"):
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
-                expect((removed, [line.rstrip() for line in added])).to(equal(([], ["*Then* the app status row says what failed"])))
+                expect((removed, added)).to(equal((removed, [removed[0].rstrip() + "  ", "*Then* the app status row says what failed"])))
 
         with context("with a step's text edited"):
             with before.all:

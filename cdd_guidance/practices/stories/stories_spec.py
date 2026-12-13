@@ -495,7 +495,7 @@ with description("Stories"):
             expect("with when(" in self.templates).to(be_true)
             expect("with then(" in self.templates).to(be_true)
             expect("with and_(" in self.templates).to(be_true)
-            expect("pass  # test code goes here" in self.templates).to(be_true)
+            expect("raise NotImplementedError  # test code goes here" in self.templates).to(be_true)
             expect("from expects import" in self.templates).to(equal(False))
             expect("self.{app_camel}" in self.templates).to(equal(False))
             expect("{primary_when_operation}" in self.templates).to(equal(False))

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
 
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, step_line
+from cdd_guidance.practices.stories.model.markdown.markup import _LINE_BREAK, STEP_LINE, step_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import heading_of
 
 if TYPE_CHECKING:
@@ -80,16 +80,22 @@ class ScenarioNodeLines(NodeLines):
             self._move_block(above + moved, end, target + moved, self._file_lines[above + moved - 1:end])
 
     def step_put_after_its_steps(self, step: Step) -> None:
-        """Put in step's line just after its last step line, after its heading when it has none. When that line was the
-        scenario's last, the scenario's lines grow to hold the new one, so a step added next goes after it, not above."""
+        """Put in step's line just after its last step line, after its heading when it has none. The step line above it
+        ends in a markdown line break, as the scenarios template ends every step line another follows, so the two do
+        not run into one line (card 890959b3ddf7). When that line was the scenario's last, the scenario's lines grow to
+        hold the new one, so a step added next goes after it, not above."""
         start, end = self._span
         held = self.text
         steps = [at for at, line in enumerate(held) if at and STEP_LINE.match(line)]
-        at = start + steps[-1] if steps else start
-        added = [step_line(step)] if steps else ["", step_line(step)]
-        self._replace(at + 1, at, added)
+        if not steps:
+            self._replace(start + 1, start, ["", step_line(step)])
+            if start >= end:
+                self._node.source.end_line = start + 2
+            return
+        at, above = start + steps[-1], held[steps[-1]]
+        self._replace(at, at, [above if above.endswith(_LINE_BREAK) else above + _LINE_BREAK, step_line(step)])
         if at >= end:
-            self._node.source.end_line = at + len(added)
+            self._node.source.end_line = at + 1
 
     def scenario_put_after(self, scenario: Scenario) -> None:
         """Put in scenario's heading, at the level of its own heading, just after its lines and the blank line that

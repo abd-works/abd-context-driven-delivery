@@ -27,7 +27,9 @@ class PythonStoryWriting(StoryWriting):
     quote_mark = '"'
     no_scenarios = ["    pass"]
     empty_block = ["pass"]
-    placeholder = "pass"
+    # A step nobody has written yet: the line that fails until it is written, so a scenario's story test fails rather
+    # than passing with nothing tested, and every read still takes the step as having no body (card 890959b3ddf7).
+    placeholder = PYTHON.unfinished
     scenario_opening = "{indent}with scenario({name}):"
     step_opening = "{indent}with {verb}({text}):"
     and_opening = "{indent}with {verb}({text}):"

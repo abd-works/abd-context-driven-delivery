@@ -152,7 +152,7 @@ with description("the block a story test writes a node as, rendered through the 
             self.parts = written.parts_placed(written.span_lines(self.graph.file_texts, node.places["python"]), adapter)
 
         with it("should put the step's block in after its last step, one level further in than its opening line"):
-            expect(self.written()).to(equal(STORY_TEST_TEXT + '        with then("the cart holds two books"):\n            pass\n'))
+            expect(self.written()).to(equal(STORY_TEST_TEXT + '        with then("the cart holds two books"):\n            raise NotImplementedError\n'))
 
         with it("should read the step as the last part of its block, on the lines it was put on"):
             expect([(place.line, place.end_line) for place in self.parts]).to(equal([(16, 17), (18, 19)]))
@@ -165,7 +165,7 @@ with description("the block a story test writes a node as, rendered through the 
             Scenario("Add one book").rendered_on(node, node.places["python"], "step_put", {"step": chained, "after": 5})
 
         with it("should put the step's block in just after the block of the step that begins at after"):
-            expect(self.written().splitlines()[11:14]).to(equal(["            pass", '        with and_("the cart shows the total"):', "            pass"]))
+            expect(self.written().splitlines()[11:14]).to(equal(["            pass", '        with and_("the cart shows the total"):', "            raise NotImplementedError"]))
 
         with it("should leave the step after the chain below it"):
             expect(self.written().splitlines()[14]).to(equal('        with then("the cart holds the book"):'))
@@ -361,7 +361,7 @@ with description("the steps of a scenario a shared story file writes, rendered t
             Scenario("Add one book").rendered_on(self.scenario, self.scenario.places["python"], "step_put", {"step": Step("the total is shown", StepType.THEN)})
 
         with it("should put the step in after its last step as a function under its decorator, a blank line above it"):
-            expect(self.written()).to(equal(SHARED_STEPS_TEXT + '\n    @s.then("the total is shown")\n    def _(world):\n        pass\n'))
+            expect(self.written()).to(equal(SHARED_STEPS_TEXT + '\n    @s.then("the total is shown")\n    def _(world):\n        raise NotImplementedError\n'))
 
         with it("should read the step as the last part of its scenario, from its decorator to its function's last line"):
             expect(self.parts()).to(equal([(6, 8), (10, 12), (14, 16)]))
@@ -374,7 +374,7 @@ with description("the steps of a scenario a shared story file writes, rendered t
 
         with it("should put the And in just after the When's function"):
             expect(self.written()).to(equal(SHARED_STEPS_TEXT.replace(
-                "world.cart.add(world.book)\n", 'world.cart.add(world.book)\n\n    @s.and_("the Shopper keeps shopping")\n    def _(world):\n        pass\n')))
+                "world.cart.add(world.book)\n", 'world.cart.add(world.book)\n\n    @s.and_("the Shopper keeps shopping")\n    def _(world):\n        raise NotImplementedError\n')))
 
         with it("should read the And as the part after the When's, and the Then after it"):
             expect(self.parts()).to(equal([(6, 8), (10, 12), (14, 16)]))

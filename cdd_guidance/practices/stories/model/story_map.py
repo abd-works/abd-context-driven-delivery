@@ -406,7 +406,8 @@ class StoryNode(PersistentNode, ABC):
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is under {self.name}, so {self.name} cannot go before it")
         followed = self.story_map.opened.links_followed()
         edited = [*self.scenarios_edited(), *target.scenarios_edited()]
-        self._blocks_before = self._code_blocks_of([self, target])
+        siblings = target.parent.holding(target)
+        self._blocks_before = self._code_blocks_of([self, *(each for each in siblings[siblings.index(target):] if each is not self)])
         self.leave()
         siblings = target.parent.holding(target)
         siblings.insert(siblings.index(target), self)
@@ -497,18 +498,30 @@ class StoryNode(PersistentNode, ABC):
         return []
 
     def moved_in_code(self, format: str) -> bool:
-        """Write its move before the node it moved before in each story test of format that writes them both: the block
-        of its parent there rendered through the format's adapter with its block, and those of the steps chained onto
-        it, moved before the other's (``parts_moved_in_code``). Whether each story test that writes it also wrote the
-        node it moved before, a move having nothing to write when no story test writes it."""
+        """Write its move in each story test of format that writes it: the block of its parent there rendered through
+        the format's adapter with its block, and those of the steps chained onto it, moved before the block of the first
+        node from the one it moved before on that the story test writes (``parts_moved_in_code``), since a story test
+        need not write every scenario its scenarios file holds. Where the story test writes none of them, its block
+        belongs after every other it writes, so the move is written when it stands there already
+        (``_last_in_code``). Whether each story test that writes it took the move, a move having nothing to write when
+        no story test writes it (card 890959b3ddf7)."""
         held = self._blocks_held(format)
-        moved, before = (held[0] if held else []), (held[1] if len(held) > 1 else [])
+        moved, following = (held[0] if held else []), held[1:]
         written = True
         for file in dict.fromkeys(block.node.places[format].file for block in moved):
             lines = sorted({block.line for block in moved if block.node.places[format].file == file})
-            targets = [block.line for block in before if block.node.places[format].file == file]
-            written = bool(targets) and self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), min(targets)) and written
+            targets = next((found for found in ([block.line for block in blocks if block.node.places[format].file == file] for blocks in following) if found), [])
+            if targets:
+                written = self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), min(targets)) and written
+            else:
+                written = self._last_in_code(format, file, lines[-1]) and written
         return written
+
+    def _last_in_code(self, format: str, file: str, line: int) -> bool:
+        """Whether no other node under its parent is written in file, a story test of format, below line."""
+        opened = self.story_map.opened
+        others = (each for each in self.parent.holding(self) if each is not self)
+        return all(block.line < line for each in others for block in opened.story_test_blocks(each.read_path, format) if block.node.places[format].file == file)
 
     def parts_moved_in_code(self, format: str, file: str, moved: Tuple[int, int], before: int) -> bool:
         """Move the parts of its block in the story test file of format that begin on moved's first line through its

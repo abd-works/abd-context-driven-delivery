@@ -53,7 +53,8 @@
 # templates/md/scenarios.md): code-like statements, such as `# cart = Cart(customer_profile)` then
 # `# CartRepository.create(cart)`, which the stories model reads from the comments at the top of the step.
 #
-# Pattern: GWT structure only — replace pass with real code under each with.
+# Pattern: GWT structure only — each step's body is `raise NotImplementedError`, the line that fails until it is
+# written, so an unwritten scenario's test fails rather than passing empty; replace it with real code under each with.
 #
 # ## The sample below (`edge-and-error-cases-have-scenarios`)
 #
@@ -81,30 +82,30 @@ with story("{Story Verb–Noun}"):
 
     with background.each:
         with given("a customer has a cart"):
-            pass  # domain state only
+            raise NotImplementedError  # domain state only
 
         with scenario("customer places an order for the books in the cart"):
             with given("the cart holds one book"):
-                pass  # test code goes here
+                raise NotImplementedError  # test code goes here
 
             with when("the Actor places the order"):
-                pass  # test code goes here
+                raise NotImplementedError  # test code goes here
 
             with then("an order holds the book"):
-                pass  # test code goes here
+                raise NotImplementedError  # test code goes here
 
             with and_("the cart is empty"):
-                pass  # chain with and_, not a second then()
+                raise NotImplementedError  # chain with and_, not a second then()
 
         with scenario("customer places an order for an empty cart"):
             with given("the cart holds no book"):
-                pass  # test code goes here
+                raise NotImplementedError  # test code goes here
 
             with when("the Actor places the order"):
-                pass  # test code goes here
+                raise NotImplementedError  # test code goes here
 
             with then("the order is refused because the cart is empty"):
-                pass  # test code goes here
+                raise NotImplementedError  # test code goes here
 
             with and_("no order is created"):
-                pass  # test code goes here
+                raise NotImplementedError  # test code goes here
