@@ -153,7 +153,12 @@ function Get-RepoFiles {
 function Resolve-NamedFiles {
     $named = New-Object System.Collections.Generic.List[string]
     foreach ($name in @($Path | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() })) {
-        $candidates = @([IO.Path]::GetFullPath((Join-Path (Get-Location) $name.Trim())), [IO.Path]::GetFullPath((Join-Path $repo $name.Trim())))
+        $wanted = $name.Trim()
+        if ([IO.Path]::IsPathRooted($wanted)) {
+            $candidates = @([IO.Path]::GetFullPath($wanted))
+        } else {
+            $candidates = @([IO.Path]::GetFullPath((Join-Path (Get-Location) $wanted)), [IO.Path]::GetFullPath((Join-Path $repo $wanted)))
+        }
         $found = $candidates | Where-Object { (Test-Path -LiteralPath $_ -PathType Leaf) -and $_.StartsWith($repo, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
         if (-not $found) {
             Write-Host "FAILED $name is no spec file or story test in $repo"

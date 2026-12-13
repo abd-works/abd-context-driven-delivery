@@ -99,3 +99,28 @@ with description("named spec files run by test.ps1 -Path") as self:
 
     with it("should exit 0"):
         expect(self.run.returncode).to(equal(0))
+
+
+with description("a spec file named by its whole path to test.ps1 -Path") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-whole-"))
+        planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
+                   "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
+                   "good/good_heavy_spec.py": PASSING_SPEC}
+        for name, text in planted.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        environment = {**UNRECORDED, "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"),
+                   "-Path", str(self.root / "good" / "good_heavy_spec.py")]
+        self.run = subprocess.run(command, cwd=self.root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=RUN_SECONDS, check=False)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should run the file"):
+        expect(self.run.stdout).to(contain("1/1 files passed"))
+
+    with it("should exit 0"):
+        expect(self.run.returncode).to(equal(0))
