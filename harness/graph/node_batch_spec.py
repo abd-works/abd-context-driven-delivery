@@ -15,15 +15,25 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
+from harness.graph.graph_practices import GraphPractices
 from harness.graph.node_batch import NodeBatch
 from harness.graph.persistent_node import PersistentNode
 from harness.process.file_swap import FileSwap
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, UnknownPractice
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.stories.stories import Stories
+from cdd_guidance.practices.ux.ux import Ux
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
 _DRAWIO = FidelityFormat("stories", "story_map", "drawio")
+# The practices the edited graph holds: Stories and Clean Engineering, made once, as a session makes them once.
+_HELD = [practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in ("stories", "clean_engineering")]
+# The node class each tool's prefix is published on, as a node toolset names its practice (``ModelNode.practice_class``).
+_PRACTICE_OF_TOOL = {"story.": Stories, "ooad-class.": CleanEngineering, "screen.": Ux}
 
 
 class _FailuresHeard(WriteFailuresTold):
@@ -68,8 +78,8 @@ class _EditedGraph:
         self.file_texts = FileTexts()
         self.failures_told = _FailuresHeard()
         self.answers_put_off = False
-        # The practices the graph holds, each named by its key.
-        self.practices = SimpleNamespace(of=lambda kind: SimpleNamespace(key=kind.key))
+        # The practices the graph holds, Stories and Clean Engineering, none of them open.
+        self.practices = GraphPractices(self, _HELD)
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """The fidelity format whose outputs name path: the markdown file the story map's, the drawing its drawio."""
@@ -80,7 +90,8 @@ class _Toolsets:
     """The checkout's toolsets as the MCP host answers each tool: an edit keeps one change in the log, adds its name as
     a line of the markdown file and of the drawing beside it, and passes each format; it answers whether its answer was
     put off. A tool named "missing" fails, one named "by hand" changes the markdown file by hand first, and one named
-    "drawn only" changes the markdown file by hand and writes only the drawing."""
+    "drawn only" changes the markdown file by hand and writes only the drawing. A screen's tool fails as a node tool
+    does whose practice the graph does not hold."""
 
     def __init__(self, graph: _EditedGraph, root: Path) -> None:
         self._graph = graph
@@ -88,14 +99,17 @@ class _Toolsets:
         self.answered: list[str] = []
 
     def enrolled(self, tool: str) -> SimpleNamespace:
-        """The tool published as tool: a Story's when it begins "story.", whose node class names Stories, else one
-        published on no node class of a practice."""
-        return SimpleNamespace(toolset=SimpleNamespace(practice_class=_StoriesPractice) if tool.startswith("story.") else SimpleNamespace())
+        """The tool published as tool: on the node class of the practice its prefix names (``_PRACTICE_OF_TOOL``), else
+        on no node class of a practice."""
+        kind = next((kind for prefix, kind in _PRACTICE_OF_TOOL.items() if tool.startswith(prefix)), None)
+        return SimpleNamespace(toolset=SimpleNamespace(practice_class=kind) if kind is not None else SimpleNamespace())
 
     def answer(self, tool: str, call: ToolCall) -> object:
         self.answered.append(tool)
         if tool == "missing":
             raise LookupError("no node at that path")
+        if tool.startswith("screen."):
+            raise UnknownPractice("Ux", tuple(self._graph.practices.held))
         if tool in ("by hand", "drawn only"):
             _changed_by_hand(self._root / "map.md")
         position = self._graph.changes.append(NodeChange("stories.Story", "add-book", "map.md", "rename", {"name": call.arguments["name"]}, ChangeSource.CHAT, practice="stories")).position
@@ -108,12 +122,6 @@ class _Toolsets:
         if CALLS_BEING_ANSWERED.current is not None:
             CALLS_BEING_ANSWERED.current.edited = {"story": call.arguments["name"]}
         return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
-
-
-class _StoriesPractice:
-    """The practice a Story's node class names."""
-
-    key = "stories"
 
 
 class _Host:
@@ -234,6 +242,32 @@ with description("a batch of node edits made in one call"):
 
         with it("should keep the edits before it in their files"):
             expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("One\n"))
+
+    with context("that its edits change the nodes of two practices"):
+        with before.each:
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Cart", "ooad-class.rename")])
+
+        # A batch naming Clean Engineering waits for the rest of a whole read that read Stories and UX first.
+        with it("should hold the graph unchanging for both practices"):
+            expect(self.graph.reads.named).to(equal([["stories", "clean_engineering"]]))
+
+        with it("should open neither practice to name it"):
+            expect(list(self.graph.practices.opened)).to(equal([]))
+
+    # Card ae5f4f980a07: naming the practices opened each one, before the batch held the graph's reads, and a tool whose
+    # practice the graph does not hold refused the whole batch with UnknownPractice.
+    with context("that an edit changes the node of a practice the graph does not hold"):
+        with before.each:
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Home", "screen.rename")])
+
+        with it("should hold the graph unchanging for no named practice"):
+            expect(self.graph.reads.named).to(equal([None]))
+
+        with it("should make the edits before it"):
+            expect(self.toolsets.answered).to(equal(["story.rename", "screen.rename"]))
+
+        with it("should answer that edit by its failure"):
+            expect(self.answer.edits[-1].failure.split(":")[0]).to(equal("UnknownPractice"))
 
     with context("that a file is changed by hand while the batch holds its writes"):
         with before.each:

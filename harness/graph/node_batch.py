@@ -176,15 +176,18 @@ class NodeBatch:
     def _practices_edited(self, edits: list[dict[str, Any]]) -> list[str] | None:
         """The key of the practice whose nodes each edit changes, read from the node class its tool is published on
         (``ModelNode.practice_class``), so a batch of Stories and UX edits is made beside the views while the rest of a
-        whole read is read, and one naming another practice waits for the rest (``GraphReads.unchanging``); none when an
-        edit's tool is published on no node class of a practice, or no server answers the edits."""
+        whole read is read, and one naming another practice waits for the rest (``GraphReads.unchanging``). Each key is
+        found without opening its practice (``GraphPractices.key_of``), since the graph's reads are not held yet. None
+        when an edit's tool is published on no node class of a practice the graph holds, or no server answers the edits:
+        the batch then waits for the whole graph, and such an edit fails by name when it is made (``_made``)."""
         host = self._call.request.mcp_host
         if host is None:
             return None
         kinds = [getattr(tool.toolset, "practice_class", None) if (tool := host.checkout_toolsets.enrolled(str(edit.get("tool", "")))) is not None else None for edit in edits]
-        if None in kinds:
+        keys = [self._graph.practices.key_of(kind) if kind is not None else None for kind in kinds]
+        if None in keys:
             return None
-        return list(dict.fromkeys(self._graph.practices.of(kind).key for kind in kinds))
+        return list(dict.fromkeys(keys))
 
     def _made_in_order(self, edits: list[dict[str, Any]]) -> list[EditAnswered]:
         """Each edit made in turn, all but the last without building its answer, up to the first that fails."""

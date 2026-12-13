@@ -81,10 +81,22 @@ class GraphPractices:
     def of(self, kind: type) -> PracticeGuidance:
         """The practice of class kind, such as the graph's Stories for ``Stories``, opened like ``named``: the practice of
         that class itself, never one that builds on it, so ``of(Bdd)`` is BDD and not Agent BDD."""
-        practice = next((held for held in (*self.held.values(), *self.sharing.values()) if type(held) is kind), None)
+        practice = self._held_of(kind)
         if practice is None:
             raise UnknownPractice(kind.__name__, (*self.held, *self.sharing))
         return self._opened(practice)
+
+    def key_of(self, kind: type) -> str | None:
+        """The key of the practice of class kind the graph holds, as ``of`` finds it, opening nothing: a call that only
+        names the practice, such as a batch of edits naming the practices it changes before it holds the graph's reads,
+        must not open one, which reads it; none when the graph holds no practice of that class."""
+        practice = self._held_of(kind)
+        return None if practice is None else practice.key
+
+    def _held_of(self, kind: type) -> PracticeGuidance | None:
+        """The practice of class kind itself the graph holds or shares, never one that builds on it; none when it holds
+        none."""
+        return next((held for held in (*self.held.values(), *self.sharing.values()) if type(held) is kind), None)
 
     def loaded(self, kind: type) -> PracticeGuidance | None:
         """The practice of class kind when it is open in the graph; none when it is not. A practice that links its
