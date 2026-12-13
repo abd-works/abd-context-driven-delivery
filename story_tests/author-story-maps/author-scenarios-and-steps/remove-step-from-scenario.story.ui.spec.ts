@@ -33,4 +33,17 @@ test.describe('Remove Step From Scenario', () => {
     })
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
+
+  test("Delete a scenario's last step", async ({ page }) => {
+    await step(page, 'Given the Story Designer has Search Books open in the Story UI, its scenario A shopper finds a book by its title ending at the step the results show Dune', () => openStoryScenarios(page, 'Search Books'))
+    await step(page, 'When the Story Designer deletes the step the results show Dune, sure of it', async () => {
+      expect(await pressDelete(page, await stepRow(page, 'the results show Dune'), 'Delete Step')).toContain('Delete the step "the results show Dune"? Are you sure?')
+    })
+    // The whole text, not its content lines, so the two spaces a step line ends in are compared too.
+    const left = SCENARIOS.replace('*When* the shopper searches for Dune  \n*Then* the results show Dune\n', '*When* the shopper searches for Dune\n')
+    await step(page, 'Then the scenarios file ends the scenario at the step the shopper searches for Dune, written without the line break a step another step follows ends in', async () => {
+      await expect.poll(() => fixtureText(SCENARIOS_FILE).replace(/\r\n/g, '\n').split('\n').find(line => line.includes('the shopper searches for Dune')), { timeout: SAVED_MILLISECONDS }).toBe('*When* the shopper searches for Dune')
+    })
+    await step(page, 'And the scenarios file keeps every other line as it was', () => expect(fixtureText(SCENARIOS_FILE).replace(/\r\n/g, '\n')).toBe(left))
+  })
 })
