@@ -304,6 +304,19 @@ with description("a scenario on a story graph"):
                     given = "an ++[order](../domain-model.md#order-aggregate-root-entity)++ holding ++two lamps++"
                     expect(_term_hits(_loaded(_scenario([("Given", given)]), self.graph))).to(equal([]))
 
+            # A refresh's check runs the rule on every step the change reaches: gathering the model's classes for each
+            # step walked every class of a large model again, about 5 s of a validate of one scenarios file.
+            with context("with several steps checked in one run of the rules"):
+                with it("should gather the domain model's classes once for the whole run"):
+                    steps = [("Given", "an ++order++ with two lamps"), ("And", "a ++line item++ for the lamps"), ("When", "the customer pays"), ("Then", "the ++order++ is placed")]
+                    context = _loaded(_scenario(steps), self.graph)
+                    in_graph = context.practice.reading.domain_model.in_graph
+                    gathered: list[str] = []
+                    nodes = in_graph.nodes
+                    in_graph.nodes = lambda *kinds: gathered.append(kinds) or nodes(*kinds)
+                    _term_hits(context)
+                    expect(gathered.count(("EntityRoot",))).to(equal(1))
+
         # The markdown reader keeps a step's words without their links, so the rule reads which terms were linked from
         # what the reader recorded off the line.
         with context("read from a scenarios file, with a DDD model whose Order aggregate owns line items"):

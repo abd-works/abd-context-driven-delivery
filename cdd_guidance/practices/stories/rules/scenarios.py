@@ -228,44 +228,45 @@ class DomainTermsLinkToModel(StepRule):
     node_types = ("Step", "Given", "When", "Then")
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        classes = self._class_keys(context)
+        # Gathered once for each run of the rules: a run checks every step a change reaches, and walking every class of
+        # a large model for each of them took about 5 s of a validate of one scenarios file.
+        classes = context.worked_out(_model_class_keys)
         if not classes:
             return []
         text = self.text(node)
         # The markdown reader keeps the step's words without their links and records the terms its line linked.
-        linked = {self._key(term) for term in node.get_fact("linked_terms", []) or []}
+        linked = {_term_key(term) for term in node.get_fact("linked_terms", []) or []}
         unlinked = [
             term.strip()
             for term in _UNDERLINED_TERM.findall(text)
-            if not _LINKED_TERM.match(term.strip()) and self._key(term) in classes - linked
+            if not _LINKED_TERM.match(term.strip()) and _term_key(term) in classes - linked
         ]
         if not unlinked:
             return []
         return [Finding(node, f"Step {text!r} names the domain terms {unlinked} without linking them to their headings in the domain model.")]
 
-    def _class_keys(self, context: RuleCheckContext) -> set[str]:
-        """Each class of the DDD model, and each class a Clean Engineering model document declares, as the key a term
-        is matched by: its name lower case, with no spaces. Classes read from code are left out: a model document is
-        what a term links to."""
-        reading = context.practice.reading
-        keys: set[str] = set()
-        ddd = reading.domain_model
-        if ddd is not None:
-            keys |= {self._key(node.name) for kind in _DOMAIN_CLASS_TYPES for node in ddd.in_graph.nodes(kind)}
-        clean = reading.object_model
-        if clean is not None:
-            keys |= {
-                self._key(node.name)
-                for node in clean.in_graph.nodes("OoadClass")
-                if node.source is not None and (node.source.file or "").endswith("-model.md")
-            }
-        return keys
+def _model_class_keys(context: RuleCheckContext) -> set[str]:
+    """Each class of the DDD model, and each class a Clean Engineering model document declares, as the key a term is
+    matched by (``_term_key``). Classes read from code are left out: a model document is what a term links to."""
+    reading = context.practice.reading
+    keys: set[str] = set()
+    ddd = reading.domain_model
+    if ddd is not None:
+        keys |= {_term_key(node.name) for kind in _DOMAIN_CLASS_TYPES for node in ddd.in_graph.nodes(kind)}
+    clean = reading.object_model
+    if clean is not None:
+        keys |= {
+            _term_key(node.name)
+            for node in clean.in_graph.nodes("OoadClass")
+            if node.source is not None and (node.source.file or "").endswith("-model.md")
+        }
+    return keys
 
-    def _key(self, name: str) -> str:
-        """The name lower case, with no spaces, hyphens, or underscores, and no plural s: line items and LineItem
-        match."""
-        key = re.sub(r"[\s_-]+", "", name).casefold()
-        return key[:-1] if key.endswith("s") and len(key) > 3 else key
+
+def _term_key(name: str) -> str:
+    """The name lower case, with no spaces, hyphens, or underscores, and no plural s: line items and LineItem match."""
+    key = re.sub(r"[\s_-]+", "", name).casefold()
+    return key[:-1] if key.endswith("s") and len(key) > 3 else key
 
 
 class WhenNamesIntentNotInterfaceGesture(StepRule):
