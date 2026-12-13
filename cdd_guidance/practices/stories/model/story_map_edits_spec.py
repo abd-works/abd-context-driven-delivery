@@ -42,6 +42,8 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
+from cdd_guidance.practices.stories.model.graph_reading import StoryLinks  # noqa: E402
+from cdd_guidance.practices.stories.model.term_links import TermLinks  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -658,6 +660,31 @@ class _files_opened:
         self._patch.stop()
 
 
+class _steps_linked:
+    """Each step the links from Stories to the code and to the model documents link while it holds, by its id."""
+
+    def __enter__(self) -> list[str]:
+        linked: list[str] = []
+        code_link, term_link = StoryLinks._link_step, TermLinks._link_step
+
+        def counting_code(links, step):
+            linked.append(step.node_id)
+            return code_link(links, step)
+
+        def counting_terms(links, step):
+            linked.append(step.node_id)
+            return term_link(links, step)
+
+        self._patches = [patch.object(StoryLinks, "_link_step", counting_code), patch.object(TermLinks, "_link_step", counting_terms)]
+        for held in self._patches:
+            held.start()
+        return linked
+
+    def __exit__(self, *_) -> None:
+        for held in self._patches:
+            held.stop()
+
+
 def _held_story(stories, name: str):
     """The one story node named name that stories, a practice's nodes, holds."""
     return next(node for node in stories.nodes("Story") if node.name == name)
@@ -796,12 +823,14 @@ with description("a story map edited through its tools") as self:
             # Short names, since scripts/test.ps1 runs a spec in a deep temporary folder.
             self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/open_story_ui_story.test.md", "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\nNotes a person wrote about the story.\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
             self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/open_story_ui_story.test.py", HEADED_STORY_TEST)
+            heading = "Open Story UI Side Panel From Chat Bar\n"
+            # The map links the story's scenarios file, as this repository's map links its story tests.
+            self.project.write(MAP_FILE, self.project.text(MAP_FILE).replace(heading, heading + f"\nSee [its scenarios](../story_tests/{CHAT_BAR_FOLDER}/open_story_ui_story.test.md).\n", 1))
             self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
             self.story_before = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
             self.facts_before = {key: self.story_before.get_fact(key) for key in ("scenario_count", "notes", "headed_in")}
             self.below_before = _held_below(self.stories, self.story_before)
-            heading = "Open Story UI Side Panel From Chat Bar\n"
-            with _files_opened() as self.opened:
+            with _files_opened() as self.opened, _steps_linked() as self.linked:
                 self.project.write(MAP_FILE, self.project.text(MAP_FILE).replace(heading, heading + "\nOpened from the chat bar's panel button.\n", 1))
             self.story = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
 
@@ -816,6 +845,12 @@ with description("a story map edited through its tools") as self:
 
         with it("should keep the facts the story's files give it, its scenario count among them"):
             expect({key: self.story.get_fact(key) for key in self.facts_before}).to(equal(self.facts_before))
+
+        # Card 2f5349326f11: the map's links to 108 story files went with the map's nodes, so every step of those files
+        # was linked to the code and the model documents again, about 3 s of a story described by hand on this
+        # repository's map, though only the map's own links changed.
+        with it("should link none of the story's steps again, though the map links its scenarios file"):
+            expect(self.linked).to(equal([]))
 
     with context("opened on the session open in a project whose only story map lies where its fidelity writes none"):
         with before.all:

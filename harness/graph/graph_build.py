@@ -1149,14 +1149,18 @@ class GraphBuild:
         return True
 
     def _linked_from_its_parent(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
-        """Whether edge, one of practice's that the refresh dropped, leads from a node it dropped of practice to a node it
-        kept of practice too, of a kind practice links from the file of the edge's parent (``linked_from_parent_kinds``),
-        which the refresh reads again, so the kept child's file has nothing to link again: a call into graph.py from a
-        refreshed file linked graph.py again, about a second for each much-used file it called."""
+        """Whether edge, one of practice's that the refresh dropped, leads from a node it dropped to a node it kept, of a
+        kind linked from the file of the edge's parent, which the refresh reads again, so the kept child's file has
+        nothing to link again: a document's links (*DocumentLinks*), which the refreshed file draws again, whatever
+        practices they join, or a kind practice links between its own nodes (``linked_from_parent_kinds``). A call into
+        graph.py from a refreshed file linked graph.py again, about a second for each much-used file it called, and a
+        story map edited by hand linked again every step of the 108 story files it links, about 3 s (card 2f5349326f11)."""
         parent, child = edge.parent, edge.child
-        if edge.kind not in practice.reading.linked_from_parent_kinds:
+        if id(parent) not in dropped or id(child) in dropped:
             return False
-        return id(parent) in dropped and id(child) not in dropped and parent.practice is practice and child.practice is practice
+        if edge.kind == LINKS:
+            return True
+        return edge.kind in practice.reading.linked_from_parent_kinds and parent.practice is practice and child.practice is practice
 
     def _made_by_a_later_reader(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
         """Whether edge, one of practice's that a refresh dropped, was made by the practice of its dropped end, which
