@@ -14,7 +14,19 @@ from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
 from cdd_guidance.practices.stories.model.story_recording import imported_modules_of  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, Scenario, Step, StepType, Story, StoryMap  # noqa: E402
+from harness.graph.schema_edges import SchemaField  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
+
+
+def _scenario_of_three_steps(name: str) -> Scenario:
+    """A scenario named name with a Given, a When and a Then."""
+    scenario = Scenario(name)
+    scenario.steps = [
+        Step("cart has items", step_type=StepType.GIVEN, sequential_order=1),
+        Step("customer checks out", step_type=StepType.WHEN, sequential_order=2),
+        Step("order is placed", step_type=StepType.THEN, sequential_order=3),
+    ]
+    return scenario
 
 
 with description("a story map recorded on a graph"):
@@ -57,6 +69,55 @@ with description("a story map recorded on a graph"):
             if edge.parent is scenario
         ]
         expect(len(steps)).to(equal(3))
+
+
+class _FieldsAsked:
+    """Each schema field asked whether a node records it while a story map is recorded, with the node it was asked of."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[SchemaField, object]] = []
+        self._links_from = SchemaField.links_from
+
+    def __enter__(self) -> "_FieldsAsked":
+        asked, links_from = self.asked, self._links_from
+
+        def counted(field: SchemaField, owner: object) -> bool:
+            asked.append((field, owner))
+            return links_from(field, owner)
+
+        SchemaField.links_from = counted
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        SchemaField.links_from = self._links_from
+
+
+with description("a story map whose story holds many scenarios, recorded on a graph"):
+    with before.each:
+        self.tmp = SPEC_FOLDERS.temporary()
+        story = Story("Submit Order")
+        story.scenarios = [_scenario_of_three_steps(f"Order {number}") for number in range(40)]
+        epic = Epic("Place Orders", 1)
+        epic.stories.append(story)
+        model = StoryMap()
+        model.epics.append(epic)
+        graph = Graph()
+        graph.reads.open(Path(self.tmp.name))
+        self.practice = graph.practices.named("stories")
+        self.fields = graph.schema_edges.fields.fields
+        with _FieldsAsked() as fields_asked:
+            model.record(self.practice)
+        self.asked = fields_asked.asked
+
+    with after.each:
+        self.tmp.cleanup()
+
+    with it("should ask each schema field about each node at most once"):
+        nodes = len(self.practice.reading.in_graph.nodes())
+        expect(len(self.asked) <= nodes * len(self.fields)).to(equal(True))
+
+    with it("should ask about a node only the schema fields its own type has"):
+        expect(sum(1 for field, owner in self.asked if field.owner != owner.semantic_type())).to(equal(0))
 
 
 with description("a merged story map whose two maps each hold a story a story test specifies"):

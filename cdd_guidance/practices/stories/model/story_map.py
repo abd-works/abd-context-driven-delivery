@@ -6,13 +6,14 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 from __future__ import annotations
 
 import copy
+from contextlib import nullcontext
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, List, Optional, Tuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -2717,21 +2718,30 @@ class StoryMap(StoryNode, FormatAdapter):
 
     def record(self, practice: "PracticeGuidance", *, on_node: Optional[Callable[[str], None]] = None) -> None:
         """Write this map's epics, stories, backgrounds, scenarios, steps, and examples onto practice, the practice
-        that holds Stories in a graph; on_node hears each story as it is written."""
-        with self.batch_schema_sync():
+        that holds Stories in a graph; on_node hears each story as it is written. The graph's schema edges are synced
+        once, after the last node, not each time a node is placed: this map is not on the graph, so holding its own
+        syncs holds nothing, and syncing at every node made a recording grow with the square of the map's size."""
+        with _schema_edges_held_on(practice):
             StoryRecording(self, practice, on_node).write()
 
     def record_stories_read_again(self, practice: "PracticeGuidance") -> None:
         """Write onto practice only the stories of this map whose parts a refresh dropped, each onto the story node the
         graph holds (``StoryRecording.write_stories_read_again``)."""
-        with self.batch_schema_sync():
+        with _schema_edges_held_on(practice):
             StoryRecording(self, practice, None).write_stories_read_again()
 
     def record_increments(self, practice: "PracticeGuidance", node_of: Callable[["StoryNode"], Optional["Node"]]) -> None:
         """Write only this map's increments onto practice, each delivering the story nodes the graph already holds for
         its stories (node_of), as a read of the thin slice alone does."""
-        with self.batch_schema_sync():
+        with _schema_edges_held_on(practice):
             StoryRecording(self, practice, None).write_increments(node_of)
+
+
+def _schema_edges_held_on(practice: "PracticeGuidance") -> ContextManager[None]:
+    """Hold the schema edges of the graph practice is on until a recording onto it is finished; nothing to hold for a
+    practice on no graph."""
+    graph = practice.reading.graph
+    return graph.schema_edges.held() if graph is not None else nullcontext()
 
 
 class NumberedChildren(ModelChildren):

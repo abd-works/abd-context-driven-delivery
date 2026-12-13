@@ -94,10 +94,16 @@ class SchemaField:
 
 class SchemaFields:
     """Every relationship field in the schema of each practice one graph holds, and in the schema every pattern keeps
-    for each of those practices, applied or not."""
+    for each of those practices, applied or not. The fields the schema edges record are kept by their owner's node type,
+    so a node is asked only its own type's fields, and the inverses of each relationship once they are first asked:
+    asking every field of every schema about each node took 1.5 million calls to record a story of 40 scenarios."""
 
     def __init__(self, schemas: list[Schema]) -> None:
         self.fields = tuple(field for schema in schemas for field in self._fields_of(schema))
+        self._recorded_by_owner: dict[str, tuple[SchemaField, ...]] = {}
+        for field in (field for field in self.fields if records(field.kind)):
+            self._recorded_by_owner[field.owner] = (*self._recorded_by_owner.get(field.owner, ()), field)
+        self._inverses: dict[tuple[str, str, str], list[str]] = {}
 
     @classmethod
     def of(cls, practices: list[PracticeGuidance], overlays: list[GraphOverlay]) -> SchemaFields:
@@ -107,13 +113,21 @@ class SchemaFields:
         schemas.extend(Schema.load(path) for path in sorted(path for path in pattern_files if path.is_file()))
         return cls(schemas)
 
+    def recorded_from(self, owner: ModelNode) -> list[SchemaField]:
+        """The fields a node like owner records here: those of its own node type, in its phase."""
+        return [field for field in self._recorded_by_owner.get(owner.semantic_type(), ()) if field.links_from(owner)]
+
     def inverses(self, owner_type: str, target_type: str, forward: str) -> list[str]:
         """The relationships owner_type names back to target_type, other than forward and the child lists."""
+        key = (owner_type, target_type, forward)
+        if key not in self._inverses:
+            self._inverses[key] = self._inverses_of(owner_type, target_type, forward)
+        return self._inverses[key]
+
+    def _inverses_of(self, owner_type: str, target_type: str, forward: str) -> list[str]:
         found: list[str] = []
-        for field in self.fields:
-            if field.owner != owner_type or field.kind == forward or not records(field.kind):
-                continue
-            if target_type in field.targets and field.kind not in found:
+        for field in self._recorded_by_owner.get(owner_type, ()):
+            if field.kind != forward and target_type in field.targets and field.kind not in found:
                 found.append(field.kind)
         return found
 
@@ -184,7 +198,7 @@ class SchemaEdges:
     def _record_from(self, owner: ModelNode) -> None:
         """Record each schema edge from owner, and each relationship its targets name back to it."""
         schema = self.fields
-        for field in (field for field in schema.fields if field.links_from(owner)):
+        for field in schema.recorded_from(owner):
             for target in self._linked_targets(field, owner):
                 self._record(field.kind, owner, target)
                 for inverse in schema.inverses(target.semantic_type(), owner.semantic_type(), field.kind):
