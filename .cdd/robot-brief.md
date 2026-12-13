@@ -30,6 +30,7 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 - Test a mod with `claude.exe plugin test <folder>` and `plugin validate`; claude.exe is under the Claude app's `claude-code` folder, not on PATH.
 - One node edit writes every format within one second: work on node edits carries a performance spec.
 - The server serves this checkout from disk; restarts, plugin reloads and repins are the lead's.
+- Heavy and e2e specs run last (the person, 2026-12-13): a robot names the ones its card touches in its report and runs none; the lead keeps the list and runs them all once at the end of the queue, not after each card, so their minutes and the machine they take do not hold the other robots back.
 - Leave `C:\dev\paradise-mobile\pml-web`, MERN and oss_portal alone.
 
 ## Decisions for the person
