@@ -110,6 +110,13 @@ class GraphBuildFailed(RuntimeError):
         self.errors = errors
 
 
+class BuildOrderNotWritten(OSError):
+    """The order a build gives its worker could not be written to its file, as a full disk refuses it ('[Errno 28] No
+    space left on device'): the worker ran nothing, so the graph holds what it held, and the build may be tried again
+    once the disk takes the order (*PutOffReads* waits for space). It keeps the error number and text the disk gave, and
+    names the order file."""
+
+
 def _failure_said(exit_code: int, errors: str) -> str:
     """What a worker that did not finish says: that it was ended from outside, when it wrote no error and its code is
     one an outside end gives, else its exit code and the tail of its errors."""
@@ -708,7 +715,7 @@ class WorkerBuild:
             if self._held is not None:
                 self._held.drop_replaced()
             with SERVER_TURN:
-                ordered().written_at(files[0])
+                self._order_written(ordered(), files[0])
         except BaseException:
             self._worker_turn.release()
             raise
@@ -718,6 +725,13 @@ class WorkerBuild:
             return self._noted(self._worker.run(files), answer)
         finally:
             self._worker_turn.release()
+
+    def _order_written(self, order: BuildOrder, file: str) -> None:
+        """Write order to file; *BuildOrderNotWritten*, with the disk's error, when the disk refuses it."""
+        try:
+            order.written_at(file)
+        except OSError as refused:
+            raise BuildOrderNotWritten(refused.errno, refused.strerror, file) from refused
 
     def _turn_taken(self) -> None:
         """Take the worker's turn. A build that lets the graph's reads go lets them go while it waits for another

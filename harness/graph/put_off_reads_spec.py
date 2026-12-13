@@ -5,6 +5,7 @@ the graph, so a call waits out one file at most, not a batch holding a slow one 
 once the catch-up after a restart is read, and every few minutes while it runs, so a restart keeps what it read; a
 server's stop halts it, a read its stop cut off is put back, and a stop called off lets it go on."""
 
+import errno
 import threading
 import time
 from contextlib import nullcontext
@@ -31,6 +32,13 @@ class _Reads:
         # How many batches of the rules not yet run are left to pay, and what happens as the first is run.
         self.not_run_batches = 1
         self.on_first_run = lambda: None
+        # How many saves, and how many reads, the disk refuses for lack of space before it takes one, and what happens
+        # as it refuses one.
+        self.saves_refused = 0
+        self.reads_refused = 0
+        self.on_refused = lambda: None
+        # What the chat was told of each refusal: the file the disk refused.
+        self.told: list[str] = []
 
     def hold_first_read(self) -> None:
         self._held.clear()
@@ -48,10 +56,25 @@ class _Reads:
         self._held.wait(5)
         if self.stopped:
             raise WorkerStopped("harness.graph.graph_worker")
+        if self.reads_refused:
+            self.reads_refused -= 1
+            self._refused("read refused", "order.json")
         self.done.append((list(paths), checks))
 
     def save_caught_up(self) -> None:
+        if self.saves_refused:
+            self.saves_refused -= 1
+            self._refused("save refused", "graph.json")
         self.done.append("saved")
+
+    def _refused(self, step: str, file: str) -> None:
+        """Refuse the write of file as a full disk does."""
+        self.done.append(step)
+        self.on_refused()
+        raise OSError(errno.ENOSPC, "No space left on device", file)
+
+    def tell_no_space(self, refused: OSError, retry_seconds: float) -> None:
+        self.told.append(refused.filename)
 
     def run_rules_batch_not_yet_run(self) -> bool:
         if self.stops_running:
@@ -210,6 +233,64 @@ with description("the files a chat's call put off reading"):
 
         with it("should save the graph only once everything put off is read"):
             expect(_steps(self.reads.done)[-6:]).to(equal(["read", "saved", "gave way", "ran rules", "gave way", "saved"]))
+
+    # Card 239bd14224e3: the save of the main session's caught-up graph failed with 'OSError: [Errno 28] No space left on
+    # device', which ended the put-off-reads thread, so nothing put off was read again until a restart.
+    with context("that a catch-up put off, whose save the disk refuses for lack of space"):
+
+        with before.each:
+            self.reads.saves_refused = 2
+            self.later = _refused_until_space(self.reads)
+
+        with it("should tell the chat once, naming the file it could not write"):
+            expect(self.reads.told).to(equal(["graph.json"]))
+
+        with it("should go on, saving the graph again after a wait until the disk takes it, then run the rules not yet run"):
+            expect(_steps(self.reads.done)).to(equal(["gave way", "read", "save refused", "save refused", "saved", "gave way", "ran rules", "gave way", "saved"]))
+
+    with context("whose read the disk refuses for lack of space, as the worker's order is not written"):
+
+        with before.each:
+            self.files = _files(2)
+            self.reads.reads_refused = 1
+            self.later = _refused_until_space(self.reads, self.files)
+
+        with it("should tell the chat, naming the file it could not write"):
+            expect(self.reads.told).to(equal(["order.json"]))
+
+        with it("should read the file again after a wait, before the files after it"):
+            expect([paths for paths, _checks in (step for step in self.reads.done if isinstance(step, tuple))]).to(equal([[path] for path in self.files]))
+
+    with context("that a server's stop halts while it waits for space"):
+
+        with before.each:
+            refused = threading.Event()
+            self.reads.saves_refused = 1
+            self.reads.on_refused = refused.set
+            self.later = PutOffReads(self.reads)
+            self.later.add(_files(1), checks=False, saves=True)
+            refused.wait(5)
+            self.later.halt()
+            self.later.wait_until_read()
+
+        with it("should stop waiting and save nothing more"):
+            expect(_steps(self.reads.done)).to(equal(["gave way", "read", "save refused"]))
+
+        with context("whose stop is called off"):
+
+            with it("should save the graph it could not save, then run the rules not yet run"):
+                self.later.resume()
+                self.later.wait_until_read()
+                expect(_steps(self.reads.done)[3:]).to(equal(["saved", "gave way", "ran rules", "gave way", "saved"]))
+
+
+def _refused_until_space(reads: _Reads, files: list[str] | None = None) -> PutOffReads:
+    """A catch-up of files, one by default, asking the graph saved, that tries again at once after the disk refuses."""
+    later = PutOffReads(reads)
+    later.retry_seconds = 0
+    later.add(files or _files(1), checks=False, saves=True)
+    later.wait_until_read()
+    return later
 
 
 def _run_batches(reads: _Reads, not_run_batches: int, save_rules_run_every_seconds: float | None = None, on_first_run=None) -> PutOffReads:

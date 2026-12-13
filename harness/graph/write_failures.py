@@ -98,6 +98,12 @@ class WriteFailuresTold(ABC):
     def hand_edit(self, edit: HandEdit) -> None:
         """Tell that a format's file was edited by hand and was not written over."""
 
+    def no_space(self, said: str) -> None:
+        """Tell that the graph's reads in the background could not write a file of their own, such as the saved graph
+        or a worker's order, for lack of space on the drive, as said says; they try again on their own. The server's
+        log keeps it unless a chat is told."""
+        _LOGGER.warning("%s", said)
+
 
 class WriteFailuresLogged(WriteFailuresTold):
     """A graph no session holds tells its write failures to the server's log."""

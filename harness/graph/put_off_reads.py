@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import threading
 import time
 import weakref
@@ -25,6 +26,11 @@ CATCH_UP_SAVE_SECONDS = 180.0
 # How long a catch-up runs the rules its reads have not yet run before it saves the graph again: a restart before the save threw away
 # every batch run since, and the next restart run them again (card c62eddea46ce), while a save takes about 4 s.
 RULES_RUN_SAVE_SECONDS = 30.0
+# How long the reads wait, once the disk refused a write for lack of space, before they try it again: the main session's
+# save failed with '[Errno 28] No space left on device' and ended the reads' thread, so nothing put off was read again
+# until a restart (card 239bd14224e3). A try is a save or a worker's order, so a minute apart costs nothing while the
+# person frees space.
+NO_SPACE_RETRY_SECONDS = 60.0
 
 
 class PutOffReadings:
@@ -77,7 +83,9 @@ class PutOffReads:
     and every ``save_every_seconds`` while files are left, so a
     restart before the end keeps what was read. A server about to be stopped halts the reads (``halt``); a read its stop
     cut off, its worker stopped, is put back with the files not read and halts them too; a stop called off lets them go
-    on (``resume``)."""
+    on (``resume``). A write the disk refuses for lack of space, a save of the graph or a worker's order, is told to the
+    graph's chat once (``GraphReads.tell_no_space``), its file put back first or its save kept asked for, and tried again
+    every ``retry_seconds`` until the disk takes it, the thread going on meanwhile."""
 
     def __init__(self, reads: GraphReads) -> None:
         self._reads = reads
@@ -99,6 +107,12 @@ class PutOffReads:
         self._saved_at = time.monotonic()
         # Whether the server's stop halted the reads, which then take no file again in this process.
         self._halted = False
+        # How long the reads wait for space after the disk refused a write for lack of it; a spec gives none.
+        self.retry_seconds = NO_SPACE_RETRY_SECONDS
+        # Set to end a wait for space early, as a halt or a stop does.
+        self._woken = threading.Event()
+        # Whether the chat was told of the refusals since the reads last went through without one.
+        self._told_no_space = False
         self._read = threading.Event()
         self._read.set()
         PUT_OFF_READINGS.keep(self)
@@ -127,6 +141,7 @@ class PutOffReads:
         stopped worker ends it, and the files not read stay put off, for no read of this process."""
         with self._guard:
             self._halted = True
+        self._woken.set()
 
     def resume(self) -> None:
         """Take files again, as a server whose stop was called off asks: the files left put off are read, the one a
@@ -136,7 +151,7 @@ class PutOffReads:
             if not self._halted:
                 return
             self._halted = False
-            if not (self._waiting or self._runs_rules_not_yet_run) or not self._read.is_set():
+            if not (self._waiting or self._saves or self._runs_rules_not_yet_run) or not self._read.is_set():
                 return
             self._read.clear()
             self._saved_at = time.monotonic()
@@ -156,6 +171,7 @@ class PutOffReads:
             self._runs_rules_not_yet_run = False
             if not self._taken:
                 self._read.set()
+        self._woken.set()
         self._read.wait()
 
     def _start(self) -> None:
@@ -166,18 +182,17 @@ class PutOffReads:
         saving the graph now and then while a catch-up runs, until nothing is left or the reads are halted; then save the
         graph when a file put off asked for it. A refresh that fails leaves the graph stale, so the next read of it reads
         it whole again and says why; the failure is raised on this thread, and the files put off since wait for the next
-        call that puts one off. A refresh the server's stop cut off is put back, and the reads halt. It is a run in the
+        call that puts one off. A save or a worker's order the disk refuses for lack of space neither ends the thread nor
+        leaves the graph stale: it is told, and tried again every ``retry_seconds`` (``_refused_for_space``). A refresh
+        the server's stop cut off is put back, and the reads halt. It is a run in the
         background (``BACKGROUND_RUNS``), so a save gives way to the calls beside it and the slow-call watch names it, and
         each batch, save and running of the rules not yet run takes the background's turn (``BACKGROUND_RUNS.one_at_a_time``):
         right after a restart every open session catches up, and three sessions' catch-ups taking their workers' answers
         and saving their graphs at once in the server's interpreter held board.overview 3 s, and over 10 s on main (#217)."""
         try:
             with BACKGROUND_RUNS.running("put-off-reads, reading the files a call put off into the graph"), self._reads.in_background():
-                while self._take():
-                    self._reads.give_way()
-                    with BACKGROUND_RUNS.one_at_a_time():
-                        self._reads.read_put_off(self._taken, checks=self._checks_taken)
-                    self._saved_now_and_then()
+                while self._refused_for_space():
+                    self._waited_for_space()
         except WorkerStopped:
             self._put_back()
         except BaseException:
@@ -185,6 +200,46 @@ class PutOffReads:
                 self._taken = []
                 self._read.set()
             raise
+
+    def _refused_for_space(self) -> bool:
+        """Read what is put off, a batch at a time, until nothing is left; whether the disk refused a write for lack of
+        space before then, which is told to the graph's chat unless it was told since the reads last went through, the
+        file being read put back first among those put off. Any other failure is passed on."""
+        unread: list[str] = []
+        try:
+            while self._take():
+                self._reads.give_way()
+                unread = self._taken
+                with BACKGROUND_RUNS.one_at_a_time():
+                    self._reads.read_put_off(self._taken, checks=self._checks_taken)
+                unread = []
+                self._saved_now_and_then()
+        except OSError as refused:
+            if refused.errno != errno.ENOSPC:
+                raise
+            self._told_once(refused, unread)
+            return True
+        with self._guard:
+            self._told_no_space = False
+        return False
+
+    def _told_once(self, refused: OSError, unread: list[str]) -> None:
+        """Put unread, the files of a read the disk refused, back first among those put off, and tell the graph's chat
+        of the refusal unless it was told since the reads last went through."""
+        with self._guard:
+            self._waiting = {**{path: self._checks_taken for path in unread}, **self._waiting}
+            self._taken = []
+            told, self._told_no_space = self._told_no_space, True
+        if not told:
+            self._reads.tell_no_space(refused, self.retry_seconds)
+
+    def _waited_for_space(self) -> None:
+        """Wait ``retry_seconds`` for the person to free space, unless a halt or a stop ends the wait first."""
+        with self._guard:
+            if self._halted:
+                return
+        self._woken.wait(self.retry_seconds)
+        self._woken.clear()
 
     def _take(self) -> bool:
         """Take the next batch of files put off; with none left, or the reads halted, save the graph when a file put off
@@ -251,9 +306,15 @@ class PutOffReads:
         return due
 
     def _saved(self) -> None:
-        """Save the graph as far as the catch-up has read and run, taking the background's turn."""
-        with BACKGROUND_RUNS.one_at_a_time():
-            self._reads.save_caught_up()
+        """Save the graph as far as the catch-up has read and run, taking the background's turn. A save the disk
+        refuses is asked for again, so the reads' next try saves it."""
+        try:
+            with BACKGROUND_RUNS.one_at_a_time():
+                self._reads.save_caught_up()
+        except OSError:
+            with self._guard:
+                self._saves = True
+            raise
         with self._guard:
             self._saved_at = time.monotonic()
 

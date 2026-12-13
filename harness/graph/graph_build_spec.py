@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import errno
 import shutil
 import threading
 import time
@@ -14,7 +15,7 @@ from expects import be_false, be_true, contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph, NodeTree
-from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, AnswerGone, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
+from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, AnswerGone, BuildOrder, BuildOrderNotWritten, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
 from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedPractice, file_stamp
 from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
@@ -313,6 +314,57 @@ with describe("an answer on disk that the graph replaces with a newer one"):
         with it("has the next build remove them, all but the answer the graph holds again"):
             self.answer.drop_replaced()
             expect(sorted(answer.name for answer in self.folder.iterdir())).to(equal(["answer-2.json"]))
+
+
+class _OrderRefused:
+    """An order the disk refuses to write for lack of space."""
+
+    def written_at(self, file: str | Path) -> Path:
+        raise OSError(errno.ENOSPC, "No space left on device", str(file))
+
+
+class _CountedWorker(_AnsweringWorker):
+    """A kept worker that counts the orders it carries out."""
+
+    def __init__(self) -> None:
+        super().__init__(0)
+        self.runs = 0
+
+    def run(self, files: list[str]) -> int:
+        self.runs += 1
+        return super().run(files)
+
+
+# Card 239bd14224e3: a worker's order write failed with 'OSError: [Errno 28] No space left on device'.
+with describe("a worker's order the disk refuses to write for lack of space"):
+    with before.each:
+        self.worker = _CountedWorker()
+        self.turn = threading.Lock()
+        self.folder = Path(SPEC_FOLDERS.made())
+        build = WorkerBuild(Graph(), self.worker, self.turn, None, HeldAnswer(self.worker))
+        try:
+            build.carry_out(_OrderRefused, self.folder / "answer-1.json")
+            self.failure = None
+        except Exception as failure:
+            self.failure = failure
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("fails as an order not written, so its build is known to have changed nothing"):
+        expect(type(self.failure)).to(equal(BuildOrderNotWritten))
+
+    with it("names the lack of space as the disk did"):
+        expect(self.failure.errno).to(equal(errno.ENOSPC))
+
+    with it("names the order file it could not write"):
+        expect(Path(self.failure.filename).name).to(equal("order.json"))
+
+    with it("runs no worker"):
+        expect(self.worker.runs).to(equal(0))
+
+    with it("lets the worker's turn go, so the next build takes it"):
+        expect(self.turn.locked()).to(equal(False))
 
 
 with describe("a worker's order that starts from an answer on disk"):

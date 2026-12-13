@@ -17,7 +17,7 @@ from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.change_log import ChangeLogUnreadable, NodeChange
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
-from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
+from harness.graph.graph_build import SERVER_TURN, BuildOrderNotWritten, BuildStep, BuildTask, CheckedFiles, answers_a_chat
 from harness.graph.graph_manifest import FileKey, GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
@@ -953,6 +953,14 @@ class GraphReads:
         """The root of each practice the graph holds open, by the practice's key, which keeps what its rules have not yet run."""
         return {key: practice.reading.in_graph.root for key, practice in self._graph.practices.opened.items()}
 
+    def tell_no_space(self, refused: OSError, retry_seconds: float) -> None:
+        """Tell the graph's chat (``Graph.failures_told``) that its reads in the background could not write a file for
+        lack of space, as refused says, and that they try again every retry_seconds (*PutOffReads*)."""
+        file = refused.filename or "a file"
+        self._graph.failures_told.no_space(
+            f"The graph's reads in the background could not write {file}: {refused.strerror}. "
+            f"What they read is kept, and they try again every {retry_seconds:g} seconds: free space on that drive.")
+
     def save_caught_up(self) -> None:
         """Write the graph to its file as far as a catch-up has read, once it has read every file it put off and every
         few minutes before (*PutOffReads*), after giving way to the calls waiting for the graph. A build another call
@@ -1270,13 +1278,14 @@ class GraphReads:
     def _built_reading_ahead(self, task: BuildTask, manifest: GraphManifest | None) -> None:
         """Have the graph keep manifest, which keeps the files its scope names as read, then carry the refresh task out:
         until it ends, a save keeps those files as the manifest kept them before (*ReadsAhead*). When the server's stop
-        ended its worker, the graph took nothing from it, so they are put back so, and the failure passed on."""
+        ended its worker, or the disk refused its order, the graph took nothing from it, so they are put back so, and
+        the failure passed on."""
         graph = self._graph
         reading = self._ahead.started(list(graph.scope.named or []), graph.manifest)
         graph.manifest = manifest
         try:
             self._build_or_mark_stale(task)
-        except WorkerStopped:
+        except (WorkerStopped, BuildOrderNotWritten):
             graph.manifest = self._ahead.stopped(reading, graph.manifest)
             raise
         finally:
@@ -1287,10 +1296,11 @@ class GraphReads:
         since a refresh that stopped part way may have changed some practices and not others. A build whose worker the
         server's stop ended changed nothing, as a worker's answer is taken only once it comes, so the graph is not
         stale then, and can be saved as far as it read (card 4f01d4c31b2c); a read of the whole working copy is, since
-        it opened every practice empty before its worker read. A build from state starts from that graph, not the one held."""
+        it opened every practice empty before its worker read. A build whose order the disk refused, as a full disk does,
+        ran no worker, so it is the same (card 239bd14224e3). A build from state starts from that graph, not the one held."""
         try:
             self._graph.build.run(task, state)
-        except WorkerStopped as stopped:
+        except (WorkerStopped, BuildOrderNotWritten) as stopped:
             if task.step is BuildStep.READ:
                 self._stale_because = GraphRebuilt.from_failure(stopped)
             raise

@@ -3,6 +3,7 @@ changed since the save is read after the call answers, a batch at a time, giving
 and the graph is saved again once they are read (card 01e03b756548). The main session's saved graph was hours and 241
 files behind, since a swapped-out server never saved it, and every restart and every check after it read them again."""
 
+import errno
 import json
 import shutil
 import threading
@@ -16,8 +17,10 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.graph import Graph
+from harness.graph.graph_build import BuildOrderNotWritten
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.rules_not_run import RulesNotRun
+from harness.graph.write_failures import WriteFailuresLogged
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -272,6 +275,54 @@ with description("a graph caught up after a restart, saved once the catch-up is 
 
             with it("should keep the file in its manifest as before, so the next check reads it again"):
                 expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
+
+    # Card 239bd14224e3: a worker's order write failed with 'OSError: [Errno 28] No space left on device'.
+    with context("whose refresh could not write its worker's order for lack of space"):
+
+        with before.all:
+            self.read_before = self.graph.manifest.file_key.state_of(_TILL).content_hash
+            self.refused = _refreshed_with_no_space(self.graph, self.folder / _TILL)
+
+        with it("should pass on that the order was not written"):
+            expect(self.refused).to(equal("BuildOrderNotWritten"))
+
+        with it("should leave the graph not stale, since its worker ran nothing"):
+            expect(self.graph.reads.stale_because).to(equal(None))
+
+        with it("should keep the file in its manifest as before, so the next refresh reads it again"):
+            expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
+
+    with context("whose reads in the background the disk refused for lack of space"):
+
+        with it("should tell the graph's chat the file it could not write and when it tries again"):
+            told = _Told()
+            self.graph.failures_told = told
+            self.graph.reads.tell_no_space(OSError(errno.ENOSPC, "No space left on device", "graph.json"), 60.0)
+            expect(told.said).to(equal(["The graph's reads in the background could not write graph.json: No space left on device. What they read is kept, and they try again every 60 seconds: free space on that drive."]))
+
+
+class _Told(WriteFailuresLogged):
+    """A graph's failures told, noting what each lack of space said."""
+
+    def __init__(self) -> None:
+        self.said: list[str] = []
+
+    def no_space(self, said: str) -> None:
+        self.said.append(said)
+
+
+def _refreshed_with_no_space(graph: Graph, file: Path) -> str:
+    """Refresh file in a worker whose order the disk refuses for lack of space; the name of the failure passed on."""
+
+    def order_refused(_task, _state=None) -> None:
+        raise BuildOrderNotWritten(errno.ENOSPC, "No space left on device", "order.json")
+
+    with patch.object(graph.build, "run", order_refused):
+        try:
+            graph.reads.refresh([str(file)], apart=True, checks=False)
+        except BuildOrderNotWritten as refused:
+            return type(refused).__name__
+    return "nothing"
 
 
 def _counted_builds(graph: Graph) -> list[object]:

@@ -242,6 +242,11 @@ class SessionGraph(WriteFailuresTold):
         hand edit through the node tools or calls graph.synch, which takes the file as it is and writes the change on it."""
         self._told(edit.said, f"Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools. The hand edit:\n{edit.difference}")
 
+    def no_space(self, said: str) -> None:
+        """Tell the chat that the graph's reads in the background could not write a file for lack of space, so the
+        person frees space on the drive; the reads try again on their own."""
+        self._told(said, "Free space on the drive; nothing needs calling again.")
+
     def _told(self, failure: str, context: str) -> None:
         """failure sent to the chat the call came from, else the session's chat, as a page's failure is shown on its chat
         bar; the server's log keeps it when no chat is live."""
