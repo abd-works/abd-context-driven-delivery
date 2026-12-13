@@ -509,3 +509,44 @@ with description("a long run of Python in the background"):
                     done.set()
                     other.join(1)
                 expect(paused.count).to(equal(0))
+
+
+def _walks_in_the_background() -> bool:
+    """Whether this thread, running in the background, may make a collection walking the whole heap now."""
+    with BACKGROUND_RUNS.running("put-off-reads"):
+        return BACKGROUND_RUNS.may_walk_heap()
+
+
+# #219: a session's put-off reads settled the whole heap after a worker's answer, a collection of every object the cdd
+# server holds that no call can come between, beside chats' calls: board.overview held its thread over 10 s.
+with description("a collection walking the whole heap"):
+
+    with context("on a thread that answers a call or makes an edit"):
+
+        with it("should be made at once"):
+            expect(BACKGROUND_RUNS.may_walk_heap()).to(be(True))
+
+    with context("on a thread running in the background"):
+
+        with context("while a call is answered on another thread"):
+
+            with it("should wait for a quiet moment"):
+                with _CallBeside(0.03):
+                    walks = _walks_in_the_background()
+                expect(walks).to(be(False))
+
+        with context("once a call answered on another thread has ended a moment ago"):
+
+            with it("should still wait for a quiet moment"):
+                with _CallBeside(0.0):
+                    pass
+                expect(_walks_in_the_background()).to(be(False))
+
+        with context("once no call has been answered for a quiet moment"):
+
+            with it("should be made"):
+                with _CallBeside(0.0):
+                    pass
+                with patch("harness.agent_tools.thread_waits.QUIET_SECONDS_BEFORE_HEAP_WALK", 0.0):
+                    walks = _walks_in_the_background()
+                expect(walks).to(be(True))

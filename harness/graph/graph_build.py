@@ -666,7 +666,11 @@ class WorkerBuild:
                 answer.unlink(missing_ok=True)
                 said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
                 raise GraphBuildFailed(exit_code, said)
-            with SERVER_TURN:
+            # The collector waits while the answer is taken, which makes the objects of every node it changes, and the
+            # settle after the build collects what is no longer held once: collections the answer set off, each walking
+            # everything made since the heap was last settled, held the cdd server's interpreter for 0.1 to 0.3 s each,
+            # ten of them for one file's answer of 20,000 members, while chats' calls waited (#219).
+            with SERVER_TURN, SETTLED_HEAP.paused():
                 self._take_answer(answer, changes_file)
 
     def _worker_answered(self, ordered: Callable[[], BuildOrder], files: list[str], answer: Path) -> int:

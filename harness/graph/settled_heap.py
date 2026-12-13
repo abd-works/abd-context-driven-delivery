@@ -5,7 +5,9 @@ from __future__ import annotations
 import gc
 import threading
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
+
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 
 # How many more objects may be frozen than right after the last whole settle, or the last restore settled without
 # walking, before a settle of what is new settles the whole heap instead: each check and node tool's read on this
@@ -29,10 +31,18 @@ class SettledHeap:
     The frozen objects that are garbage are freed by nothing else, so a whole settle comes as well once the objects
     frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last, and when a graph is let go of
     (``settle``): a session's graph the idle sweep let go of stayed in the cdd server whole, about 750 MB of this
-    repository's, until the next whole read (card e7b35642083b)."""
+    repository's, until the next whole read (card e7b35642083b).
 
-    def __init__(self, collector: Any = gc) -> None:
+    A whole settle is one collection no call can come between, seconds on the cdd server's heap, so it is made only on
+    a thread that may walk the heap now (walks, ``BackgroundRuns.may_walk_heap``): a run in the background, such as a
+    session's put-off reads taking a worker's answer, freezes what is new without walking it and owes the whole
+    settle, which the next settle on a thread that may walk the heap makes (#219)."""
+
+    def __init__(self, collector: Any = gc, walks: Callable[[], bool] = BACKGROUND_RUNS.may_walk_heap) -> None:
         self._collector = collector
+        self._walks = walks
+        # Whether a whole settle was asked for on a thread that might not walk the heap then, and is owed.
+        self._whole_owed = False
         # How many objects settles of what is new froze since the last whole settle, or the last restore settled without
         # walking, counted as each froze them: counting every frozen object (``get_freeze_count``) walks them all, 0.09 s
         # on this repository's graph after every worker's answer (card 0a45fcb26c4c).
@@ -62,12 +72,19 @@ class SettledHeap:
                     self._collector.enable()
 
     def settle(self) -> None:
-        """Collect what is no longer held, frozen objects included, then freeze everything still held."""
+        """Collect what is no longer held, frozen objects included, then freeze everything still held; on a thread that
+        may not walk the heap now, freeze what is new without walking it and owe the whole settle, which frees what is
+        garbage among it: collecting what one worker's answer of 20,000 nodes made held the interpreter 0.24 s (#219)."""
+        if not self._walks():
+            self._whole_owed = True
+            self._collector.freeze()
+            return
         collector = self._collector
         collector.unfreeze()
         collector.collect()
         collector.freeze()
         self._frozen_since_settle = 0
+        self._whole_owed = False
 
     def settle_new(self) -> None:
         """Collect the youngest objects no longer held, those made since the collector last ran, then freeze everything
@@ -77,10 +94,10 @@ class SettledHeap:
         or one let go of after a collection kept it, waits for the next ``settle``, which this is once the objects
         frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last. What it freezes is counted as the young
         objects still held once it has collected, every one made since the last freeze, so nothing walks the frozen."""
-        collector = self._collector
-        if self._frozen_since_settle > FROZEN_GROWTH_WORTH_SETTLING:
+        if self._whole_owed or self._frozen_since_settle > FROZEN_GROWTH_WORTH_SETTLING:
             self.settle()
             return
+        collector = self._collector
         collector.collect(0)
         self._frozen_since_settle += sum(len(collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
         collector.freeze()

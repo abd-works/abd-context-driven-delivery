@@ -2156,14 +2156,16 @@ class PracticeRestore:
 
     def changes(self, changes: PracticeChanges) -> None:
         """Drop the edges and nodes changes says the practice no longer holds, and hold each node it names new or
-        changed: a node the practice holds already is changed in place, so the edges that join it stay."""
+        changed: a node the practice holds already is changed in place, so the edges that join it stay. A run in the
+        background, such as a session's put-off reads, gives way to the calls beside it as it takes each node
+        (``BACKGROUND_RUNS``, #219)."""
         part = self._part
         if changes.dropped_edges:
             named = set(changes.dropped_edges)
             part.edge_index.drop_touching_where(self._ends_of(named), lambda edge: (edge.kind, edge.parent.node_id, edge.child.node_id) in named)
         dropped = set(changes.dropped_nodes)
         part.drop([node for node_id in dropped if (node := part.node(node_id)) is not None])
-        for kept in changes.nodes:
+        for kept in BACKGROUND_RUNS.through(changes.nodes):
             self._take(kept)
         if changes.root_facts is not None:
             part.root.data = dict(changes.root_facts)

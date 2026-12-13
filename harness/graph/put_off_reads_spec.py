@@ -6,6 +6,7 @@ once the catch-up after a restart is read, and every few minutes while it runs, 
 server's stop halts it, a read its stop cut off is put back, and a stop called off lets it go on."""
 
 import threading
+import time
 from contextlib import nullcontext
 
 from expects import equal, expect
@@ -263,3 +264,40 @@ with description("the rules a catch-up after a restart owes, paid once its files
                 self.later.resume()
                 self.later.wait_until_read()
                 expect(_steps(self.reads.done)[3:]).to(equal(["gave way", "paid", "gave way", "paid", "gave way", "saved"]))
+
+
+def _let_others_run() -> None:
+    """Give the interpreter to the other threads for about half a millisecond, as a batch waiting on its worker does: a
+    sleep on Windows waits out its clock tick, about 15 ms."""
+    began = time.perf_counter()
+    while time.perf_counter() - began < 0.0005:
+        time.sleep(0)
+
+
+class _ReadsSide(_Reads):
+    """A graph's reads beside another graph's, noting how many batches of all of them are read at once."""
+
+    def __init__(self, reading: list[int], most: list[int]) -> None:
+        super().__init__()
+        self._reading = reading
+        self._most = most
+
+    def read_put_off(self, paths: list[str], checks: bool) -> None:
+        self._reading[0] += 1
+        self._most[0] = max(self._most[0], self._reading[0])
+        _let_others_run()
+        self._reading[0] -= 1
+        super().read_put_off(paths, checks)
+
+
+# #219: three sessions' put-off reads ran at once after a restart; each batch takes the background's turn.
+with description("the files put off by the calls of two sessions, each in its own graph"):
+
+    with it("should read one batch at a time, never two graphs' batches at once"):
+        reading, most = [0], [0]
+        first, second = PutOffReads(_ReadsSide(reading, most)), PutOffReads(_ReadsSide(reading, most))
+        first.add(_files(4, "first"), checks=False)
+        second.add(_files(4, "second"), checks=False)
+        first.wait_until_read()
+        second.wait_until_read()
+        expect(most[0]).to(equal(1))

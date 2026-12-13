@@ -126,6 +126,28 @@ with describe("the heap settled after a graph is built"):
                 self.heap.settle_new()
                 expect(self.collector.calls).not_to(contain("count frozen"))
 
+    # Issue #219: a session's put-off reads, run in the background, settled the whole heap after a worker's answer, one
+    # collection of every object the cdd server holds that no call can come between, while chats' calls were answered.
+    with describe("asked to settle whole on a thread that may not walk the heap now"):
+
+        with before.each:
+            self.collector = _Collector()
+            self.walks = False
+            self.heap = SettledHeap(self.collector, lambda: self.walks)
+            self.collector.young = 10
+            self.heap.settle()
+
+        with it("freezes what is new without walking it"):
+            expect(self.collector.calls).to(equal(["freeze"]))
+
+        with describe("then asked to settle what is new on a thread that may walk it"):
+
+            with it("settles the whole heap it owes"):
+                self.collector.calls.clear()
+                self.walks = True
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["unfreeze", "collect", "freeze"]))
+
     # Issue #210: settling after a warm read restored a 214 MB saved graph walked every object of the cdd server, over a
     # second in which every call waited for the interpreter.
     with describe("with what a restore made held, settled without walking it"):

@@ -38,6 +38,11 @@ CALLS_GO_FIRST_SECONDS = 1.0
 # beside a call that waits for it without saying so. Giving way only in a call's first second let one restore of a saved
 # graph stretch board.overview, a little longer than a second, past 10 s after a restart (#213).
 CALLS_SHARE = 9
+# How long no call may have been answered before a run in the background makes a collection walking the whole heap: no
+# call can come between the objects such a collection walks, and one of the cdd server's 2 to 3 GB of objects holds every
+# chat's call for seconds, so a session's put-off reads settling the heap after a worker's answer held board.overview over
+# 10 s (#219). A call coming in between two calls a chat makes a moment apart waits out no collection.
+QUIET_SECONDS_BEFORE_HEAP_WALK = 2.0
 # How long a run in the background sleeps between two looks at whether a call still goes first.
 CALL_LOOK_SECONDS = 0.005
 # How often a call waiting for a run in the background to end looks whether that run waits its turn behind another.
@@ -203,6 +208,21 @@ running Python (#213). Runs that restore a saved graph take turns
                 time.sleep(CALL_LOOK_SECONDS)
             if self._calls_running():
                 time.sleep(went_on * CALLS_SHARE)
+
+    def may_walk_heap(self) -> bool:
+        """Whether this thread may make a collection walking the whole heap now (*SettledHeap*), which holds the
+        interpreter in one piece no call can come between: at once on a thread that is no run in the background, such as
+        one answering a call, which holds its own caller anyway; on a run in the background only at a quiet moment, no
+        call answered on another thread now nor for ``QUIET_SECONDS_BEFORE_HEAP_WALK`` before, whether it runs Python or
+        waits, since a call waiting on a worker takes the interpreter back as its answer comes (#219)."""
+        thread = threading.get_ident()
+        with self._guard:
+            if thread not in self._runs:
+                return True
+            background = set(self._runs)
+        if any(other not in background for other in CALLS_BEING_ANSWERED.threads_answering):
+            return False
+        return time.monotonic() - CALLS_BEING_ANSWERED.last_ended >= QUIET_SECONDS_BEFORE_HEAP_WALK
 
     def _calls_go_first(self) -> bool:
         """Whether a call on another thread, begun less than ``CALLS_GO_FIRST_SECONDS`` ago, is running Python now."""

@@ -109,6 +109,9 @@ class CallsBeingAnswered:
         # When each thread answering a call began its outermost one, by the thread, so a run in the background gives
         # way to the calls running beside it (``BackgroundRuns``, #211).
         self._began: dict[int, float] = {}
+        # When the last outermost call ended (``time.monotonic``), so a run in the background waits for a quiet moment
+        # before it holds the interpreter in one piece (``BackgroundRuns.may_walk_heap``, #219).
+        self._last_ended = float("-inf")
         self._guard = threading.Lock()
 
     @property
@@ -121,6 +124,12 @@ class CallsBeingAnswered:
         """Each thread answering a call now, with when it began its outermost one (``time.monotonic``)."""
         with self._guard:
             return dict(self._began)
+
+    @property
+    def last_ended(self) -> float:
+        """When the last call answered on any thread ended (``time.monotonic``); minus infinity before any has."""
+        with self._guard:
+            return self._last_ended
 
     @contextmanager
     def answering(self, call: ToolCall) -> Iterator[ToolCall]:
@@ -142,6 +151,7 @@ class CallsBeingAnswered:
             if outermost:
                 with self._guard:
                     self._began.pop(thread, None)
+                    self._last_ended = time.monotonic()
 
 
 CALLS_BEING_ANSWERED = CallsBeingAnswered()

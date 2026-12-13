@@ -927,12 +927,15 @@ class PracticeChanges:
 
     @classmethod
     def from_record(cls, record: PracticeChangesRecord) -> PracticeChanges:
+        """The changes record keeps, made a record at a time, giving way to the calls beside a run in the background
+        (``BACKGROUND_RUNS.through``), as a saved practice's records are: a worker's answer to a put-off read, taken
+        on a session's put-off reads, held chats' calls while its nodes and violations were made (#219)."""
         return cls.from_fields(
             [str(node_id) for node_id in record.get("dropped_nodes") or []],
-            [SavedNode(item) for item in record.get("nodes") or []],
+            [SavedNode(item) for item in BACKGROUND_RUNS.through(record.get("nodes") or [])],
             [(str(kind), str(parent), str(child)) for kind, parent, child in record.get("dropped_edges") or []],
-            [Edge.from_record(item) for item in record.get("edges") or []],
-            {node_id: [Violation.from_data(item) for item in hits] for node_id, hits in (record.get("violations") or {}).items()},
+            [Edge.from_record(item) for item in BACKGROUND_RUNS.through(record.get("edges") or [])],
+            {node_id: [Violation.from_data(item) for item in hits] for node_id, hits in BACKGROUND_RUNS.through((record.get("violations") or {}).items())},
             record.get("root_facts"),
         )
 
