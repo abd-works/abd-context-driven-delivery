@@ -16,7 +16,7 @@ import yaml
 from dataclasses import replace
 from expects import be, be_true, contain, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
-from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ExampleHome, ThrowawayProject
 
 from harness.agent_tools.agent_tools import (
     AgentInstructions,
@@ -1562,9 +1562,17 @@ with description("a domain class whose constructor takes collaborators"):
             expect(self.stack_on.invoke({"shelf": "a", "bin": "bin-1"})).to(equal("bin-1 on the floor"))
 
     with context("whose loader takes the call it serves"):
+        # A call from a named chat looks for the chat's transcript in the Claude Code settings folder: the example's own
+        # empty one (ExampleHome), never the person's, where the search read every project they have, 40 to 80 ms.
         with before.each:
-            self.call = ToolCall.sent({"pallet": "pallet-1", "conversation_id": "chat-7"}, ThrowawayProject().root)
+            self.home = ExampleHome()
+            self.project = ThrowawayProject()
+            self.call = ToolCall.sent({"pallet": "pallet-1", "conversation_id": "chat-7"}, self.project.root)
             self.lift = ToolsetReference.of(Pallet).made().tools["lift"]
+
+        with after.each:
+            self.project.close()
+            self.home.close()
 
         with it("should leave the call out of the tool's arguments, since no caller passes it"):
             expect(list(self.lift.parameter_schema.names)).to(equal(["pallet"]))

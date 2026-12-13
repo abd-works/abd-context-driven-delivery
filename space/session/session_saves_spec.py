@@ -104,6 +104,12 @@ with description("the saves of a repository's session folders on main"):
             self.saves.later("sessions: checkout-flow move Specification")
             _until(lambda: self.saves.failure is not None)
 
+        # The saving thread looks again after each settle, which is none here, until main is checked out: left waiting,
+        # it ran for the rest of the spec process and held the interpreter from every spec file after this one.
+        with after.each:
+            self.held.check_out(self.clone, "main")
+            _until(lambda: self.saves.failure is None)
+
         with it("should say the change waits for main, naming the branch checked out"):
             expect(self.saves.failure.error).to(contain("spike"))
 
