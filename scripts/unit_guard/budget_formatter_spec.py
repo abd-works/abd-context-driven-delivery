@@ -33,8 +33,16 @@ def _subject_started(nested: bool) -> None:
 
 
 with description("a unit spec process whose output the unit tier's format writes"):
+    # The collector runs only when a settle runs it: an automatic collection between letting a cycle go and the settle
+    # could free it too, and an example would pass without the settle collecting anything.
+    with before.each:
+        self.was_collecting = gc.isenabled()
+        gc.disable()
+
     with after.each:
         gc.unfreeze()
+        if self.was_collecting:
+            gc.enable()
 
     with context("that a top-level subject starts"):
         with before.each:
