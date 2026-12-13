@@ -30,6 +30,7 @@ from mamba import before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.change_log import CHANGE_LOG_FILE_NAME
 from harness.graph.file_lines import long_path
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
@@ -72,6 +73,10 @@ _STORY_ADDED_BUDGET_SECONDS = 0.5
 _STORY_MOVED_BUDGET_SECONDS = 0.6
 _STORY_REMOVED_BUDGET_SECONDS = 0.35
 _STEP_ADDED_BUDGET_SECONDS = 0.1
+# The most a change of a story map's node keeps in the Change Log, which keeps it in memory too until the graph is saved:
+# a rename or removal kept every cell of the story map's and thin slice's drawings, 0.4 to 1 MB each, until 2026-12-13,
+# and since then a story's rename 9 KB and a top epic's 45 KB, the cells drawn for it and under it (card 2f5349326f11).
+_CHANGE_LINE_BUDGET_BYTES = 150_000
 # A refresh after the four drawings beside the maps changed on disk, which reads no story file: 0.66 to 0.77 s on a copy
 # of the whole repository, where it took 68 to 98 s before card 1fe90e0e984f, and less here.
 _DRAWINGS_REFRESH_BUDGET_SECONDS = 1.0
@@ -180,6 +185,7 @@ with description("this repository's story map, with every format of it chosen") 
         # The first edit that moves lines gathers the nodes by the files they name, which the next finds kept.
         self.project.timed("scenario.new_step", **scenario, step_type="then", text="the first step added is shown")
         self.added_took, _ = self.project.timed("scenario.new_step", **scenario, step_type="then", text="the second step added is shown")
+        self.change_lines = [len(line) for log in self.project.root.glob(f".sessions/**/{CHANGE_LOG_FILE_NAME}") for line in log.read_text(encoding="utf-8").splitlines()]
         self.scenarios = self.project.text_of(step["file"])
         self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"], graph=True)
         self.drawings_took, self.files_read = self.project.refreshed_after_drawings_change(self.story_name, f"{self.story_name} Drawn")
@@ -192,6 +198,9 @@ with description("this repository's story map, with every format of it chosen") 
 
     with it("should refresh after the drawings beside its maps change on disk, within its budget"):
         expect(self.drawings_took).to(be_below(_DRAWINGS_REFRESH_BUDGET_SECONDS))
+
+    with it("should keep each change in the Change Log within its budget"):
+        expect(max(self.change_lines)).to(be_below(_CHANGE_LINE_BUDGET_BYTES))
 
     with it("should rename a story, every format written, within its budget"):
         expect(self.story_took).to(be_below(_STORY_RENAME_BUDGET_SECONDS))
