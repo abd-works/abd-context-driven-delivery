@@ -129,6 +129,8 @@ class DrawingFormats:
         # Whether a part drawn alone reads back as another part, so it is drawn whole; and how many nodes the whole has.
         self.misreads = misreads
         self.whole = 0
+        # The drawing each render was drawn onto, empty for one drawn onto no drawing.
+        self.drawn_onto: list[str] = []
 
     def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
         return graph.model
@@ -140,6 +142,7 @@ class DrawingFormats:
     def render(self, request: Any) -> Rendered:
         self.renders += 1
         self.nodes_drawn += len(request.drawn.nodes)
+        self.drawn_onto.append(str(request.previous))
         drawing = DrawioFile()
         page = drawing.add_page("Model", "model")
         if self.misreads and len(request.drawn.nodes) < self.whole:

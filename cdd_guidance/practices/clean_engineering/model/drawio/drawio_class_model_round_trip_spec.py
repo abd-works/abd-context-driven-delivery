@@ -245,3 +245,40 @@ with description("a class diagram drawn from the knowledge graph in the folder t
     with it("should read a linked card back as its class"):
         read = DrawIOCleanEngineeringModel().parse(self.text)
         expect([oclass.name for module in read.modules for oclass in module.classes]).to(equal(["Order", "OrderLine"]))
+
+
+# The shop's model with an order holding its lines, so its diagram draws an arrow between the two classes.
+_SHOP_WITH_LINES = _SHOP_MODEL.replace("+ number: str\n", "+ number: str\n---<<holds>>--> OrderLine\n")
+
+
+def _arrow_ids(text: str) -> list[str]:
+    return [cell.get("id") for cell in ET.fromstring(text).iter("mxCell") if cell.get("edge") == "1"]
+
+
+# Card 6c328cb97f39: the cells of a drawing before an edit are found by drawing the model onto the drawing as it is, so
+# each arrow keeps its route; an arrow kept from the drawing has to say the nodes it joins as one routed anew does, or a
+# rename finds no cell to pair it with and the drawing keeps the old arrow beside the new.
+with description("a class diagram drawn from the knowledge graph again over itself") as self:
+    with before.all:
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+        from harness.graph.drawn_ids import DrawnPaths
+        from harness.graph.rule_fixture import RuleFixture
+
+        fixture = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_WITH_LINES})
+        drawn = GraphClassModel(fixture.practice.reading).drawn([fixture.root / ".context/shop-model.md"])
+        channel = DrawIOCleanEngineeringModel()
+        channel.keep_positioning = True
+        with DrawnPaths.gathering() as first_said:
+            first = channel.render(drawn, Written(folder=fixture.root / ".context"))
+        self.first_said = dict(first_said)
+        with DrawnPaths.gathering() as said:
+            self.again = channel.render(drawn, Written(previous=first, folder=fixture.root / ".context"))
+        self.said = dict(said)
+        self.first_arrows = _arrow_ids(first)
+
+    with it("should keep each arrow the drawing holds"):
+        expect((len(self.first_arrows), _arrow_ids(self.again))).to(equal((1, self.first_arrows)))
+
+    with it("should say the nodes each kept arrow joins, as the render that routed it said them"):
+        expect({arrow: self.said.get(arrow) for arrow in self.first_arrows}).to(equal({arrow: self.first_said[arrow] for arrow in self.first_arrows}))

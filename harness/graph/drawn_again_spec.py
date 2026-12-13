@@ -91,6 +91,14 @@ with description("a drawing drawn again from the model the graph holds") as self
             before_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
             expect(before_edit.drawn.keys).to(equal({"n--order": ("m/order", ""), "n--line": ("m/line", "")}))
 
+        # Card 6c328cb97f39: drawn onto no drawing, a class diagram laid out every card and routed every arrow again,
+        # 35 to 44 s for a class taken off tools-model.md, where drawn onto the drawing as it is it took 0.05 s.
+        with it("should find the cells by drawing the model onto the drawing as it is, keeping what it holds"):
+            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"))
+            held = self.drawing.read_bytes().decode("utf-8")
+            self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            expect(self.formats.drawn_onto[-1]).to(equal(held))
+
         with it("should read back from what a change keeps as it was kept"):
             before_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
             expect(DrawnBefore.from_said(before_edit.said())).to(equal(before_edit))

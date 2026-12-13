@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.drawn_ids import PAGE_CELLS, DrawnIds, DrawnKeys, DrawnPaths
+from harness.graph.file_texts import FileChangedOutside
 from harness.graph.renamed_alone import RenamedAlone
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, RenderRequest
@@ -323,17 +324,21 @@ class DrawnAgain:
 
     def ids(self, formats: Any, graph: Any, files: list[Path]) -> DrawnKeys:
         """The ids the practice's adapter gives the cells of the model graph holds of files, the file the drawing is
-        beside, rendered alone onto no drawing, in the order it writes them, each keyed by the paths of the nodes it
-        draws; none when graph holds no model of them. The last render's, when graph has changed in nothing since
-        (*RendersKept*)."""
+        beside, in the order it writes them, each keyed by the paths of the nodes it draws; none when graph holds no
+        model of them. The last render's, when graph has changed in nothing since (*RendersKept*). A practice that says
+        the parts its drawings show renders the model alone, onto no drawing; one that says none, as Clean Engineering's
+        class diagrams, renders it onto the drawing as it is (``_held_as_it_is``), which keeps each card where it is and
+        each arrow's route: drawn onto no drawing, a class diagram laid out every card and routed every arrow again, 35 to
+        44 s before a class was taken off tools-model.md, where onto the drawing it took 0.05 s (card 6c328cb97f39)."""
         kept = renders_kept(graph).keys_of(self._drawing, self._format, files, graph)
         if kept is not None:
             return kept
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return DrawnKeys()
-        keys, rendered = self._rendered_alone(formats, drawn)
-        self._keep(graph, files, RenderKept(keys, formats.drawn_parts(drawn), rendered=rendered))
+        parts = formats.drawn_parts(drawn)
+        keys, rendered = self._rendered_alone(formats, drawn, onto=self._held_as_it_is if parts is None else "")
+        self._keep(graph, files, RenderKept(keys, parts, rendered=rendered))
         return keys
 
     def renamed(self, formats: Any, graph: Any, files: list[Path], before: DrawnBefore, now: str) -> bool:
@@ -396,11 +401,11 @@ class DrawnAgain:
         if graph is not None:
             renders_kept(graph).taken_out(self._drawing, self._format, held, text, own)
 
-    def _rendered_alone(self, formats: Any, drawn: object) -> tuple[DrawnKeys, Any]:
-        """drawn rendered onto no drawing, and the ids it gives its cells, each keyed by the paths of the nodes it
-        draws."""
+    def _rendered_alone(self, formats: Any, drawn: object, onto: str = "") -> tuple[DrawnKeys, Any]:
+        """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its
+        cells, each keyed by the paths of the nodes it draws."""
         with DrawnPaths.gathering() as keys:
-            rendered = formats.render(RenderRequest(self._format, previous="", drawn=drawn))
+            rendered = formats.render(RenderRequest(self._format, previous=onto, drawn=drawn))
         return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
 
     def _keep(self, graph: Any, files: list[Path], render: RenderKept) -> None:
@@ -410,6 +415,15 @@ class DrawnAgain:
     @property
     def _held(self) -> str:
         return "".join(self._texts.of(self._drawing))
+
+    @property
+    def _held_as_it_is(self) -> str:
+        """The drawing as the file holds it now, a hand edit the graph has not read yet included: what the cells before
+        an edit are found on, which writes nothing."""
+        try:
+            return self._held
+        except FileChangedOutside as changed:
+            return "".join(changed.now)
 
     def _written(self, text: str) -> None:
         """Write text as the drawing, through the text the graph keeps of it, when it differs."""

@@ -502,7 +502,7 @@ class ClassDiagramPageWriter(ClassViewPage):
         self.enclose(root_el, cards)
         for card in cards.values():
             card.append_to(root_el)
-        kept_pairs = self._copy_kept_edges(root_el, previous_edges)
+        kept_pairs = self._copy_kept_edges(root_el, cards, previous_edges)
         new_arrows = [arrow for arrow in arrows if (arrow.source, arrow.target) not in kept_pairs]
         kept_paths = [self._edge_waypoints(previous_edges[pair]) for pair in kept_pairs]
         self._append_edges(root_el, cards, ArrowRouter(list(cards.values()), new_arrows, kept_paths=kept_paths).route())
@@ -513,13 +513,17 @@ class ClassDiagramPageWriter(ClassViewPage):
         """Draw a cell round each group of the placed cards, such as a container round each module's cards; a page
         draws none by default."""
 
-    def _copy_kept_edges(self, root_el: ET.Element, previous_edges: Dict[Tuple[str, str], ET.Element]) -> set:
+    def _copy_kept_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], previous_edges: Dict[Tuple[str, str], ET.Element]) -> set:
+        """Copy each arrow the drawing drawn over holds between two classes the model still relates, its route as it
+        was, saying the nodes it joins as an arrow routed anew does (``_drawn_between``): the cells of a drawing before
+        an edit are found by drawing the model over it, and a rename pairs each arrow by those nodes (card 6c328cb97f39)."""
         kept_pairs: set[Tuple[str, str]] = set()
-        for source, target, _kind in self._writer.relationships:
+        for source, target, kind in self._writer.relationships:
             existing = previous_edges.get((source, target))
             if existing is None:
                 continue
             root_el.append(copy.deepcopy(existing))
+            _drawn_between(existing.get('id', ''), cards.get(source), cards.get(target), kind)
             kept_pairs.add((source, target))
         return kept_pairs
 
