@@ -4,7 +4,8 @@ is a new node now; for the links to the code, each one whose code names a class 
 declares a different number of times, since a call there may reach a node of that name now, or another one now that one
 is gone; and for the
 links to the model documents, each one whose domain-term links lead to a document the refresh read again or dropped. A
-whole read links every step. Every other step keeps the links the graph holds, which a link of it again would give it
+whole read links every step. The examples a step observes are linked again for each step read again or whose file lost
+an edge, and for every step once an example comes under a new name. Every other step keeps the links the graph holds, which a link of it again would give it
 once more, so a refresh of one code file links the handful of steps that name it, not every step of every story."""
 
 from __future__ import annotations
@@ -31,6 +32,10 @@ class RelinkedSteps:
         self.is_whole = len(read_now) == len(in_graph.nodes())
         self._read_now = {id(node) for node in read_now}
         self._unlinked = set(in_graph.loading.unlinked_files)
+        # Whether the read holds an example under a name the refresh dropped none of, which a kept step's link may name
+        # now; an example read again under its name was dropped, and each kept step that observed it lost that edge.
+        forgotten = in_graph.loading.forgotten_names
+        self._examples_named_anew = any(node.type == "Example" and not forgotten[(node.type, node.name)] for node in read_now)
         self._declared = self._declarations(clean)
         # The names a step's code must write to be linked again for them: a class's, a module function's, or an
         # operation's no class declared before or declares now; every other member name changed is followed through
@@ -72,6 +77,13 @@ class RelinkedSteps:
     def holds_a_name(self, texts: Iterable[str]) -> bool:
         """Whether one of texts holds, anywhere, a name Clean Engineering now declares a different number of times."""
         return any(name in text for text in texts for name in self._names)
+
+    def links_observations_of(self, step: "Node") -> bool:
+        """Whether the read links step to the examples it observes (*ExampleObservations*): when it is linked whatever it
+        names, or when the read holds an example under a new name. Every other step observes what it observed: linking
+        each of this repository's steps again was 15,926 lookups and about a second of a story test edited by hand (card
+        2f5349326f11)."""
+        return self._examples_named_anew or self._kept_apart(step)
 
     def links_terms_of(self, node: "Node", links: Iterable["TermLink"]) -> bool:
         """Whether the read links node, a step or an example writing links, to the model nodes the links lead to."""

@@ -9,6 +9,7 @@ from mamba import after, before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, BookshopWorkingCopy
 from cdd_guidance.practices.stories.model.graph_reading import StoryLinks
+from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations
 from cdd_guidance.practices.stories.model.term_links import TermLinks
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
@@ -16,6 +17,7 @@ from harness.graph.spec_support import graph_state, state_differences
 _ORDER = "src/bookshop/order.py"
 _ORDER_PAID = "ordering/order/order_paid.py"
 _DOMAIN_MODEL = ".context/domain-model.md"
+_SUBMIT_ORDER = "story_tests/check-out/place-order/submit-order/submit_order_story.test.py"
 
 
 class _CountedSteps:
@@ -81,6 +83,27 @@ class _CodeBefore:
 
     def __exit__(self, *_exc) -> None:
         StoryLinks._code_before = self._kept
+
+
+class _ObservationsLinked:
+    """The file of each step whose examples the Stories read links again while it holds."""
+
+    def __init__(self) -> None:
+        self.files: list[str] = []
+        self._kept = ExampleObservations._link_step
+
+    def __enter__(self) -> list[str]:
+        files, kept = self.files, self._kept
+
+        def counting(observations, step):
+            files.append(step.source.file)
+            return kept(observations, step)
+
+        ExampleObservations._link_step = counting
+        return files
+
+    def __exit__(self, *_exc) -> None:
+        ExampleObservations._link_step = self._kept
 
 
 def _whole_read(project: BookshopWorkingCopy) -> dict:
@@ -194,6 +217,20 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should link again none of the steps that load an order from the repository"):
             expect(bool(self.loading) and set(self.loading) & set(self.counted.code)).to(equal(set()))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card 2f5349326f11: every refresh linked every step of this repository to the examples it observes, 15,926 lookups
+    # and about a second of a story test edited by hand, though a kept step observes what it observed.
+    with context("that rewords a Then of one story test"):
+        with before.all:
+            with _ObservationsLinked() as self.observing:
+                self.counted = _edited(self.project, _SUBMIT_ORDER, 'with then("the Bookshop refuses with \\"the cart is empty\\"")', 'with then("the Bookshop refuses, saying \\"the cart is empty\\"")')
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link only that story test's steps to the examples they observe"):
+            expect(sorted(set(self.observing))).to(equal([_SUBMIT_ORDER]))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))

@@ -417,11 +417,11 @@ class StoriesReading(PracticeReading):
         if edited:
             StoriesReadAgain(self).drop_epics_left_empty()
         self._link_background_givens()
-        ExampleObservations(self.story_tree).link()
-        ExampleReferences(self.story_tree).link()
         clean = self.object_model
         # A refresh links again only the steps and examples its change can reach (*RelinkedSteps*).
         relinked = RelinkedSteps(self, clean)
+        ExampleObservations(self.story_tree, relinked).link()
+        ExampleReferences(self.story_tree).link()
         if clean is not None:
             StoryLinks(self.story_tree, clean, relinked).link()
         domain = self.domain_model

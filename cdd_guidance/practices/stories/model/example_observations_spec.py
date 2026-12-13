@@ -84,6 +84,16 @@ class _StoryMap:
         return None
 
 
+class _EveryStep:
+    """A whole read, which links every step to the examples it observes."""
+
+    def links_observations_of(self, step) -> bool:
+        return True
+
+
+_EVERY_STEP = _EveryStep()
+
+
 def _observed(story_map: _StoryMap) -> list:
     return sorted(story_map.stories.graph.edges.observed)
 
@@ -97,7 +107,7 @@ with description("the examples the steps of a story map observe") as self:
         with before.each:
             self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"{_ORDER_LINK} [paid order {n}](#shop/pay/pay-order/paid-order-{n})")
             started = time.perf_counter()
-            ExampleObservations(self.story_map).link()
+            ExampleObservations(self.story_map, _EVERY_STEP).link()
             self.seconds = time.perf_counter() - started
 
         with it("should have each step observe the example its link names"):
@@ -109,7 +119,7 @@ with description("the examples the steps of a story map observe") as self:
     with context("whose code steps read each example's identifier, imported from the examples module"):
         with before.each:
             self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: "an order", lambda n: f"orders.create(paid_order_{n}())")
-            ExampleObservations(self.story_map).link()
+            ExampleObservations(self.story_map, _EVERY_STEP).link()
 
         with it("should have each step observe the example its code reads"):
             expect(_observed(self.story_map)).to(equal(_each_step_and_its_example()))
@@ -117,7 +127,7 @@ with description("the examples the steps of a story map observe") as self:
     with context("whose code steps hold an example's identifier only in a comment or a string"):
         with before.each:
             self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: "an order", lambda n: f'# paid_order_{n}\nprint("paid_order_{n}")')
-            ExampleObservations(self.story_map).link()
+            ExampleObservations(self.story_map, _EVERY_STEP).link()
 
         with it("should have no step observe an example"):
             expect(self.story_map.stories.graph.edges.observed).to(be_empty)
@@ -125,7 +135,7 @@ with description("the examples the steps of a story map observe") as self:
     with context("whose steps write each example's name straight after the Order's link, with no link of its own"):
         with before.each:
             self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"{_ORDER_LINK} paid order {n}")
-            ExampleObservations(self.story_map).link()
+            ExampleObservations(self.story_map, _EVERY_STEP).link()
 
         with it("should have no step observe an example"):
             expect(self.story_map.stories.graph.edges.observed).to(be_empty)
@@ -133,7 +143,7 @@ with description("the examples the steps of a story map observe") as self:
     with context("whose steps spell each example's name in their words, with no link"):
         with before.each:
             self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"a paid_order_{n}")
-            ExampleObservations(self.story_map).link()
+            ExampleObservations(self.story_map, _EVERY_STEP).link()
 
         with it("should have no step observe an example"):
             expect(self.story_map.stories.graph.edges.observed).to(be_empty)
