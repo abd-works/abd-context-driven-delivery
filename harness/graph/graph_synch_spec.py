@@ -174,3 +174,29 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should keep the change waiting"):
             expect(self.graph.changes.behind(_MARKDOWN)).to(equal(1))
+
+    # Issue #218: at a restart, the replay of the Change Log as the graph loaded told a move "changed by hand and no
+    # longer holds" its scenario, though the replay reads no file again and so cannot know the file was changed by hand.
+    with context("whose change was made on a node the graph did not find as it loaded"):
+        with before.all:
+            self.graph = _ShopGraph(self.folder / "loaded")
+            self.graph.scope = LoadScope(self.folder / "loaded")
+            kind = f"{_GoneNode.__module__}.{_GoneNode.__qualname__}"
+            self.graph.changes.append(NodeChange(kind, "shop/basket", "shop/map.json", "move_before", {"other": "shop/till"}, node_name="Basket", practice="shop"))
+            self.graph.replayed_from_log()
+            self.said = self.graph.changes.failure_of("markdown")
+
+        with it("should never say the file was changed by hand"):
+            expect(self.said).not_to(contain("changed by hand"))
+
+        with it("should say the change waits for graph.synch, which reads the file again"):
+            expect(self.said).to(contain("waits for graph.synch, which reads shop/map.json again and writes it"))
+
+        with it("should tell the chat a failed write, never a hand edit to put back"):
+            expect({type(failure).__name__ for failure in self.graph.failures_told.told}).to(equal({"FailedWrite"}))
+
+        with it("should keep the file on disk, so graph.synch reads it again"):
+            expect(self.graph.changes.failed_file_of("markdown")).to(equal(self.folder / "loaded" / "shop" / "map.json"))
+
+        with it("should keep the change waiting"):
+            expect(self.graph.changes.behind(_MARKDOWN)).to(equal(1))

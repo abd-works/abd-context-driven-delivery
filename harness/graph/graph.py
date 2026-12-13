@@ -2571,12 +2571,17 @@ class Graph(GraphExplorer):
         """The failed write of change in format, whose node the graph no longer holds where the change and the changes
         after it put it: for a kind of node found again, its file, changed by hand, no longer holds it, as when the person
         renamed it there while the change waited, which the format says with how to clear it (*HandEditConflict*). A
-        removal no format can write once its node is gone is no such conflict: nothing put back would write it."""
+        removal no format can write once its node is gone is no such conflict: nothing put back would write it. Nor is a
+        node the replay as the graph loads did not find (``replaying_log``): the replay reads no file again, so it cannot
+        know the file was changed by hand, and the change waits for graph.synch, which reads it again (issue #218)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import NodeNotReplayable
 
         if isinstance(gone, NodeNotReplayable) or change.operation == "remove":
             return FailedWrite(change, format, change.file, str(gone))
+        if self.replaying_log:
+            named = change.node_name or change.node_path
+            return FailedWrite(change, format, change.file, f"the graph loaded without {named} where the change puts it, and a load reads no file again, so the change waits for graph.synch, which reads {change.file} again and writes it")
         return HandEditConflict(change, format, change.file, str(gone))
 
     def _on_disk(self, change: NodeChange) -> Path:
