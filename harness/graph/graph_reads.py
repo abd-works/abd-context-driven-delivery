@@ -18,7 +18,7 @@ from harness.graph.change_log import ChangeLogUnreadable
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
-from harness.graph.graph_manifest import GraphManifest, content_hash
+from harness.graph.graph_manifest import FileKey, GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
@@ -403,18 +403,27 @@ class GraphReads:
 
     def read_changed_by_hand(self, files: list[Path]) -> bool:
         """Read again, with no rules, as a view's read runs none, each of files, the files a view shows, that changed by
-        hand since the graph read it: its content no longer what the manifest keeps (``changed_since_read``); whether
-        any was. A person allowed to edit the story map by hand then sees the edit the next time the Story editor
-        shows it, every other file staying as the graph holds it. An edit reads no file this way: it takes a hand edit
-        as it writes, so a hand edit that conflicts with it is told. Nothing is read for a graph that holds no
-        manifest, or while another call changes the graph: the next view reads it."""
+        hand since the graph read it: its content no longer what the manifest keeps (``changed_since_read``), or, for a
+        file the manifest never kept, on disk now at a place a chosen practice reads (``_created_since_read``), as a
+        thin slice written beside a story map the graph read without one; whether any was. A person allowed to edit the
+        story map by hand then sees the edit the next time the Story editor shows it, every other file staying as the
+        graph holds it. An edit reads no file this way: it takes a hand edit as it writes, so a hand edit that
+        conflicts with it is told. Nothing is read for a graph that holds no manifest, or while another call changes
+        the graph: the next view reads it."""
         manifest = self._graph.manifest
         if manifest is None or self.changing.is_held_elsewhere:
             return False
-        changed = [str(path) for path in files if manifest.file_key.changed_since_read(Path(path))]
+        key = manifest.file_key
+        changed = [str(path) for path in files if key.changed_since_read(Path(path)) or self._created_since_read(key, Path(path))]
         if changed:
             self.refresh(changed, apart=False, checks=False)
         return bool(changed)
+
+    def _created_since_read(self, key: FileKey, path: Path) -> bool:
+        """Whether path is a file key never kept, on disk now, that a chosen practice may read (``may_read``, which each
+        practice tells by the file's name and place): once read, the manifest keeps it, so this is asked again only of
+        a file no practice reads (card 641b33513776)."""
+        return key.added_since_read(path) and any(practice.reading.may_read([path]) for practice in self._graph.practices.chosen)
 
     @property
     def holds_whole_read(self) -> bool:

@@ -677,6 +677,79 @@ with description("a graph opened again from the graph saved for its folder") as 
             expect(self.again.file_texts.of(self.drawing)).to(equal(["not a drawing"]))
 
 
+SELL_BOOKS_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
+SELL_BOOKS_THIN_SLICE = "# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Stories in this increment:**\n\n- *Place Order*\n"
+
+
+def stories_read(folder: Path) -> Graph:
+    """A Stories graph read whole and checked from folder, holding a story map and no thin slice, as the cdd server holds
+    a session's graph once a view of the story map has asked for it."""
+    (folder / ".context").mkdir(parents=True)
+    (folder / ".context" / "story-map.md").write_text(SELL_BOOKS_MAP, encoding="utf-8")
+    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+    graph.reads.open(folder)
+    graph.reads.current(False)
+    graph.reads.current(False, ["stories"])
+    return graph
+
+
+def increments_held(graph: Graph) -> list[str]:
+    return [node.name for node in graph.practices.named("stories").reading.in_graph.nodes("Increment")]
+
+
+# Card 641b33513776: a thin slice created by hand after the graph read the folder without one was never read, since a
+# file the manifest never kept was taken as not changed since read, so the Story UI's Increment View showed only
+# UNASSIGNED until a graph.synch or an edit.
+with description("a graph's read of the files a view shows, one of them created by hand after the graph read its folder") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-created-by-hand-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with a thin slice written beside the story map, which the graph read without one"):
+        with before.all:
+            folder = self.folder / "thin-slice"
+            graph = stories_read(folder)
+            self.before = increments_held(graph)
+            thin_slice = folder / ".context" / "thin-slice.md"
+            thin_slice.write_text(SELL_BOOKS_THIN_SLICE, encoding="utf-8")
+            self.read = graph.reads.read_changed_by_hand([folder / ".context" / "story-map.md", thin_slice])
+            self.after = increments_held(graph)
+            self.build = counted(graph)
+            self.read_again = graph.reads.read_changed_by_hand([folder / ".context" / "story-map.md", thin_slice])
+
+        with it("should hold no increment before the thin slice is written"):
+            expect(self.before).to(equal([]))
+
+        with it("should read the new file"):
+            expect(self.read).to(equal(True))
+
+        with it("should hold the thin slice's increments"):
+            expect(self.after).to(equal(["Walking Skeleton"]))
+
+        with it("should find nothing changed the next time the view shows it unchanged"):
+            expect(self.read_again).to(equal(False))
+
+        with it("should build nothing the next time the view shows it unchanged"):
+            expect(self.build.runs).to(equal(0))
+
+    with context("with a file no practice reads written beside the story map"):
+        with before.all:
+            folder = self.folder / "unread"
+            graph = stories_read(folder)
+            notes = folder / ".context" / "notes.txt"
+            notes.write_text("Nothing a practice reads.\n", encoding="utf-8")
+            self.build = counted(graph)
+            self.read = graph.reads.read_changed_by_hand([folder / ".context" / "story-map.md", notes])
+
+        with it("should find nothing changed"):
+            expect(self.read).to(equal(False))
+
+        with it("should build nothing"):
+            expect(self.build.runs).to(equal(0))
+
+
 # #210: a warm read opening a saved graph of 214 MB settled the heap after it with a whole collection, which walked
 # every object of the cdd server for over a second while every call waited for the interpreter.
 with description("a graph opened from the graph saved for its folder, as a warm read opens it") as self:

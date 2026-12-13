@@ -141,6 +141,11 @@ class FileKey:
         the key does not keep was never read, so it has not changed since."""
         return self._states.get(self._name_of(path)) is not None and not self.keeps_as_is(path)
 
+    def added_since_read(self, path: Path) -> bool:
+        """Whether the file at path is on disk and the key does not keep it, as a file created by hand after the graph
+        read its folder; one stat, and no hash."""
+        return self._states.get(self._name_of(path)) is None and long_path(path).is_file()
+
     def checked(self, files: Iterable[Path], every: bool) -> FileCheck:
         """files, the candidate files as they are listed now, compared with this key: with every, each one is hashed;
         otherwise only those whose size or time changed, or whose time falls within ``RACY_WINDOW_NS`` of the last
