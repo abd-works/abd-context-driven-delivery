@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Callable, Iterator, TypeVar
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WaitedLock
 from harness.agent_tools.worker_process import WorkerStopped
-from harness.graph.change_log import ChangeLogUnreadable
+from harness.graph.change_log import ChangeLogUnreadable, NodeChange
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
@@ -200,10 +200,32 @@ class GraphReads:
     @contextmanager
     def _taken(self) -> Iterator[None]:
         """The graph's reads, taken for a read or change of it, waiting while another call holds them; refused once the
-        graph is let go of, also for a call that waited for them while it was."""
+        graph is let go of, also for a call that waited for them while it was. While a whole read that read some
+        practices first reads the rest (*ViewsFirst*), a call taking them afresh lets them go again and waits until the
+        rest is read, as it may have taken them while the read let them go: the graph holds only the practices read
+        first, which only their views and edits read and change meanwhile (``_taken_beside_views``)."""
+        held_before = self.changing.is_held_here
+        with self._taken_beside_views():
+            if not held_before:
+                self._rest_waited_for()
+            yield
+
+    @contextmanager
+    def _taken_beside_views(self) -> Iterator[None]:
+        """The graph's reads, taken as ``_taken`` takes them but also while a whole read reads the rest after the
+        practices read first: for a view of those practices or an edit of their nodes, which found its node only once
+        the graph held its practice (``current``), and for the read itself."""
         with self.changing:
             self.refused_once_let_go()
             yield
+
+    def _rest_waited_for(self) -> None:
+        """Wait until no whole read reads the rest after the practices read first, holding none of the graph's reads
+        meanwhile, though this thread holds them before and after."""
+        while self._views_first.under_way:
+            with self.changing.let_go():
+                self._views_first.wait()
+        self.refused_once_let_go()
 
     def refused_once_let_go(self) -> None:
         """Stop the call with *GraphLetGo* when the graph's holder let go of it (``let_go``): also asked by a thread
@@ -349,6 +371,7 @@ class GraphReads:
         graph = self._graph
         first = [practice for practice in graph.practices.chosen if practice.reading.read_first]
         _LOG.warning("reading %s of %s first, the rest after: %s", ", ".join(practice.key for practice in first), graph.scope.folder, rebuilt.reason)
+        since = graph.changes.last_position
         self._views_first.began([practice.key for practice in first])
         self._reading_whole = True
         try:
@@ -360,43 +383,64 @@ class GraphReads:
         finally:
             self._reading_whole = False
         self._views_first.shown()
-        threading.Thread(target=self._read_rest, args=(manifest,), name="read-rest-of-graph", daemon=True).start()
+        threading.Thread(target=self._read_rest, args=(manifest, since), name="read-rest-of-graph", daemon=True).start()
 
-    def _read_rest(self, manifest: GraphManifest) -> None:
+    def _read_rest(self, manifest: GraphManifest, since: int) -> None:
         """Read the whole working copy with the rules, every practice starting from nothing of it, and save it with
         manifest, after the call that read the practices read first has answered, the graph holding those meanwhile. It
         is the read ``_read_whole`` makes, so each node holds the identity a whole read gives it, and the practices read
-        first are read again with their links to the rest. It runs in the background (``BACKGROUND_RUNS``) holding the
-        graph's reads: a call naming only the practices read first reads the graph as held, and every other call waits
-        for the whole read, as for any read of it. A failure leaves the graph stale, as a failed whole read does, so the
-        next current reads it whole again and says why, and calls nothing that waited for the rest. Once the rest is read,
-        it calls what waited for it (``after_rest``), each in turn, on this thread."""
+        first are read again with their links to the rest. It runs in the background (``BACKGROUND_RUNS``), holding the
+        graph's reads only to make its worker's order and take its answer (``BuildTask.beside_views``): meanwhile a call
+        naming only the practices read first reads the graph as held, an edit of their nodes is made on it, and every
+        other call waits for the whole read, as for any read of it (``_taken``). Once the answer is taken, the files the
+        changes the Change Log kept after since name are read again (``_changed_since_read_again``). A failure leaves the
+        graph stale, as a failed whole read does, so the next current reads it whole again and says why, and calls
+        nothing that waited for the rest. Once the rest is read, it calls what waited for it (``after_rest``), each in
+        turn, on this thread."""
         graph = self._graph
         try:
             with BACKGROUND_RUNS.running("reading the rest of the graph after the practices read first"):
-                self._let_waiting_calls_in()
-                self._rest_read(manifest)
+                read_again = self._rest_read(manifest, since)
         except BaseException:
             self._views_first.ended()
             _LOG.exception("reading the rest of the graph of %s failed", graph.scope.folder)
             raise
-        for then in self._views_first.ended():
+        waiting = self._views_first.ended()
+        if read_again:
+            # The graph read files again after its worker saved it, so its file no longer holds what it holds.
+            self.changed_unsaved()
+        for then in waiting:
             then()
 
-    def _let_waiting_calls_in(self) -> None:
-        """Wait until no call waits for the graph's reads, so the calls that took to waiting for them while the files
-        were hashed, before the practices read first were being read, take them before the rest is read: a view naming
-        those practices is then answered from them rather than after the rest."""
-        while self.changing.waiters:
-            time.sleep(_GIVE_WAY_LOOK_SECONDS)
-
-    def _rest_read(self, manifest: GraphManifest) -> None:
-        """The rest of the graph read, as ``_read_rest`` says, holding the graph's reads."""
+    def _rest_read(self, manifest: GraphManifest, since: int) -> bool:
+        """The rest of the graph read, as ``_read_rest`` says, holding the graph's reads but while its worker reads;
+        whether a file changed since was read again."""
         graph = self._graph
-        with self._taken():
+        with self._taken_beside_views():
             graph.manifest = manifest
-            self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=True), self._nothing_read_of(graph.practices.chosen))
+            task = BuildTask(BuildStep.READ, saves=True, apart=True, beside_views=True)
+            self._build_or_mark_stale(task, self._nothing_read_of(graph.practices.chosen))
             self._stale_because = None
+            return self._changed_since_read_again(since, task)
+
+    def _changed_since_read_again(self, since: int, task: BuildTask) -> bool:
+        """Read again, with no rules, each file a change the Change Log kept after since names, and each file an edit
+        wrote while the worker read (``GraphBuild.read_again_after_build``), the whole read's answer taken: its worker may
+        have read a file before an edit beside the views wrote it, and the answer replaced every node such an edit
+        changed. Each change is taken from the file that holds it, never made again, so none is made twice and every
+        node holds the identity a read of its file gives it. Whether any file was read again."""
+        changed = {str(self._file_of(change)) for change in self._graph.changes.after(since)}
+        files = sorted(changed | {str(file) for file in self._graph.build.read_again_after_build()})
+        if not files:
+            return False
+        self._refresh(files, task.reading_again())
+        return True
+
+    def _file_of(self, change: NodeChange) -> Path:
+        """The file change was made in, on disk: the change names it from its practice's source root, as its nodes do."""
+        graph = self._graph
+        root = graph.practices.roots_by_key.get(change.practice) or graph.scope.folder
+        return Path(change.file) if root is None else Path(root) / change.file
 
     def _nothing_read_of(self, practices: list[PracticeGuidance]) -> SavedGraph:
         """The graph holding each of practices on its root with nothing read of it, as a whole read starts from: sent as
@@ -562,7 +606,7 @@ class GraphReads:
             if self.changing.is_held_elsewhere and self.holds_whole_read:
                 report_progress("Reading the graph as last held, while another call changes it")
                 return None
-            with self._taken():
+            with self._taken_beside_views():
                 if self._views_first.under_way and not held_before:
                     continue
                 rebuilt = self._made_current_held(apart, practices, files)
@@ -732,14 +776,18 @@ class GraphReads:
         from finding its nodes to changing them, in such a block: the first story call after a restart, whose own
         thread read again a story test changed since, found the story with none of its scenarios, and was told the story
         is on no story map (card a8f3f31312ab). A refresh in a worker lets the reads go while the worker runs
-        (``BuildTask.lets_reads_go``), so the block waits for no worker but one that reads the whole working copy. A
-        thread that holds the reads already, as an after-edit check does, waits for no turn: no edit is being made
-        while it holds them, and an edit waiting for them may have the turn."""
+        (``BuildTask.lets_reads_go``), and so does the read of the rest after the practices read first (*ViewsFirst*),
+        so the block waits for no worker but one that reads the whole working copy before any view: an edit of a story
+        or a screen is made on the practices read first, whose node it found once the graph held them, and the read of
+        the rest reads its file again once its answer is taken (``_changed_since_read_again``), where it waited about
+        150 s for the rest on this repository (card 959d64528f45). A thread that holds the reads already, as an
+        after-edit check does, waits for no turn: no edit is being made while it holds them, and an edit waiting for
+        them may have the turn."""
         if self.changing.is_held_here:
-            with self._taken():
+            with self._taken_beside_views():
                 yield
             return
-        with self._graph.changes.taking_turns, self._taken():
+        with self._graph.changes.taking_turns, self._taken_beside_views():
             yield
 
     def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
@@ -751,8 +799,9 @@ class GraphReads:
 
         The explorer trees are not placed for change: a node's parent and children place them as they are read
         (``Node.parent``), and a change that moves a node queues its practice's tree to be placed again, so an edit
-        answers without placing every node of a practice it never reads the tree of."""
-        with self._taken():
+        answers without placing every node of a practice it never reads the tree of. It is an edit, made beside the
+        views while the rest of a whole read is read, as ``unchanging`` says."""
+        with self._taken_beside_views():
             since = self._graph.build.revision
             if not change():
                 return False

@@ -169,7 +169,7 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, pays: OwedPayment = EVERY_OWED) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, pays: OwedPayment = EVERY_OWED, beside_views: bool = False) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
@@ -187,6 +187,10 @@ class BuildTask:
         # since the first check after a restart paid every rule a catch-up owed and took 92 s (card 369967716e8d); or one
         # batch of a catch-up's payment in the background (card c62eddea46ce).
         self.pays = pays
+        # Whether a read of the whole working copy goes on beside the views of the practices read first, as the read of
+        # the rest after them does (*ViewsFirst*): the graph holds those practices whole for their views and their
+        # edits while its worker reads, so it lets the reads go as a refresh does (``lets_reads_go``).
+        self.beside_views = beside_views
 
     def reading_again(self) -> BuildTask:
         """The task that reads again, with no rules to run, the files other calls changed while this task's worker
@@ -199,8 +203,10 @@ class BuildTask:
         """Whether the graph's reads are let go of while a worker carries the task out (``GraphBuild.run``): every
         refresh lets them go, so a call reads and changes the graph meanwhile, and whoever holds the reads knows nothing
         changes the graph until it lets them go (``GraphReads.unchanging``). A read of the whole working copy and a run
-        of the rules on a saved graph keep them, as the graph holds nothing whole to read until they end."""
-        return self.step is BuildStep.REFRESH
+        of the rules on a saved graph keep them, as the graph holds nothing whole to read until they end, but for a read
+        beside the views (``beside_views``): the graph holds the practices read first whole meanwhile, and only their views
+        and edits take the reads (``GraphReads._taken``)."""
+        return self.step is BuildStep.REFRESH or self.beside_views
 
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
