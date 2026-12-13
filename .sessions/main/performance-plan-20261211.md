@@ -782,3 +782,21 @@ Next, by gain:
 3. The check of one file: the practices' reads are about 400 ms of it. The largest parts left are the compared facts, the
    code measures (a look on disk at 909 files for copied blocks), and the TDD overlay (a look on disk at 1,279 test
    files); each could take the names of the files a refresh read in place of looking at every file.
+
+## Robot 16: the story map edited by hand, the map alone (2026-12-13, card 2f5349326f11), handed off unfinished
+
+Measured on C:/g2f5 at main (a41e8d7df), its graph built again from main's code (167 s). Nothing committed yet.
+
+| What was timed | Now | Prototype | Change |
+|---|---|---|---|
+| A description added to a story by hand on the story map, then read | 22.9 s | 8.2-8.6 s | <span style="color:green">better</span>, not yet right |
+| The same edit put back | 19.9 s | 5.3-5.7 s | <span style="color:green">better</span>, not yet right |
+| Working set over that edit | 1,038 to 1,338 MB, peak 1,352 MB | 1,038 to 1,270 MB, peak 1,298 MB | <span style="color:green">better</span> |
+
+Why it is slow: the refresh names only the map and its thin slice, but the Stories read takes every story file the graph
+holds with them (`_with_the_maps_story_files`), 158 story tests and every scenarios file, and every scenario loses its
+edge from the dropped story, so all 8,016 steps are linked again.
+
+The prototype (a refresh of the map alone: the map read by itself, the map nodes' edges carried to the nodes read again,
+the facts their parts give copied over) is described step by step on the card's first step. It still loses 1,252
+conforms-to-schema findings of the whole build, which must be settled before it ships.
