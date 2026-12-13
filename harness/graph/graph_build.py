@@ -933,8 +933,7 @@ class GraphBuild:
         settle is settled, since walking the whole heap again took a one-file check over a second (card 6f44516a7acf);
         the whole heap is settled once the nodes replaced since it last was pass ``NODES_REPLACED_WORTH_SETTLING``, so
         those nodes are freed."""
-        held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
-        if held < NODES_WORTH_SETTLING:
+        if not self.worth_settling:
             return
         if replaced is not None and self._replaced_since_settle + replaced < NODES_REPLACED_WORTH_SETTLING:
             self._replaced_since_settle += replaced
@@ -942,6 +941,12 @@ class GraphBuild:
             return
         self._replaced_since_settle = 0
         SETTLED_HEAP.settle()
+
+    @property
+    def worth_settling(self) -> bool:
+        """Whether the graph holds enough nodes that a collection walking them would hold an edit, so the heap is settled
+        after it is built, and once it is let go of (``SettledHeap.settle``); a spec's graph is not worth the collection."""
+        return sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values()) >= NODES_WORTH_SETTLING
 
     def heap_settled_unwalked(self, replaced: int) -> None:
         """Settle the heap without walking it (``SettledHeap.settle_held``) once the graph holds many new nodes: after
@@ -954,8 +959,7 @@ class GraphBuild:
         if self._replaced_since_settle >= NODES_REPLACED_WORTH_SETTLING:
             self.heap_settled()
             return
-        held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
-        if held < NODES_WORTH_SETTLING:
+        if not self.worth_settling:
             return
         self._replaced_since_settle += replaced
         SETTLED_HEAP.settle_held()

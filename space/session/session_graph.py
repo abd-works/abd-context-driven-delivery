@@ -22,6 +22,7 @@ from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLog
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
@@ -168,7 +169,8 @@ class SessionGraph(WriteFailuresTold):
     def let_go_when_idle(self, now: float) -> None:
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
         reading, write the changes its file does not hold yet (``PutOffSave``), and end its worker: it is saved in the
-        work folder, and the next ask opens it from there again."""
+        work folder, and the next ask opens it from there again. The heap is then settled whole, since the graph was
+        frozen out of the collector's reach (``_settled_once_let_go``)."""
         with self._practices.lock:
             graph = self._graph
             if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
@@ -177,6 +179,17 @@ class SessionGraph(WriteFailuresTold):
         graph.reads.put_off.stop()
         graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
+        worth_settling = graph.build.worth_settling
+        del graph
+        self._settled_once_let_go(worth_settling)
+
+    def _settled_once_let_go(self, worth_settling: bool) -> None:
+        """Settle the heap whole once the session no longer holds its graph, when the graph was worth settling for: a
+        graph is frozen out of the collector's reach (*SettledHeap*), so one let go of stayed in the cdd server whole,
+        about 750 MB of this repository's, until the next whole read (card e7b35642083b). The collection walks every
+        object the server holds, 1 to 3 s with this repository's graphs, once for each graph let go of."""
+        if worth_settling:
+            SETTLED_HEAP.settle()
 
     def let_go(self) -> None:
         """Let go of the session, such as a spec's project being removed: stop the graph, once it is made, reading the
@@ -422,12 +435,16 @@ class SessionGraph(WriteFailuresTold):
 
     def forget(self) -> None:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
-        for."""
+        for; the heap is settled whole once it is let go of (``_settled_once_let_go``)."""
         with self._practices.lock:
             graph, self._graph = self._graph, None
             self._forgotten += 1
-        if graph is not None:
-            graph.build.stop_worker()
+        if graph is None:
+            return
+        graph.build.stop_worker()
+        worth_settling = graph.build.worth_settling
+        del graph
+        self._settled_once_let_go(worth_settling)
 
     @property
     def saved_file(self) -> Path:

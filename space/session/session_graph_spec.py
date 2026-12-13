@@ -32,6 +32,7 @@ from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphReads
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.saved_graph import GraphChanges
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
@@ -81,6 +82,20 @@ def _session_with_code():
         if key != "clean_engineering":
             practice.enable(False)
     return session
+
+
+class _Settles:
+    """Each whole settle of the heap made while it is open, recorded instead of made: a whole collection of a unit tier's
+    process takes 300 to 500 ms."""
+
+    def __enter__(self) -> list[str]:
+        self.made: list[str] = []
+        self._patch = patch.object(SETTLED_HEAP, "settle", lambda: self.made.append("whole"))
+        self._patch.start()
+        return self.made
+
+    def __exit__(self, *_exc) -> None:
+        self._patch.stop()
 
 
 def _session_of_its_own(example) -> None:
@@ -862,6 +877,22 @@ with description("a session's graph"):
 
         with it("should make the graph again when next asked for"):
             expect(self.session.session_graph.graph).not_to(be(self.held))
+
+        # Card e7b35642083b: a graph is frozen out of the collector's reach (*SettledHeap*), so a session's graph the idle
+        # sweep let go of stayed in the cdd server whole, about 750 MB of this repository's, until the next whole read.
+        with context("holding as many nodes as are worth settling the heap for"):
+            with it("should settle the whole heap once it has let go of the graph, so the graph is freed"):
+                with _Settles() as settles, patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0):
+                    self.session.session_graph.graph
+                    self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+                expect(settles).to(equal(["whole"]))
+
+        with context("holding fewer nodes than are worth settling the heap for"):
+            with it("should leave the heap as it is"):
+                with _Settles() as settles:
+                    self.session.session_graph.graph
+                    self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+                expect(settles).to(equal([]))
 
         # A change answered for a chat is written to graph.json only once the changes stop (*PutOffSave*), so a graph
         # let go before then would lose it: the next ask opens the graph from its file.

@@ -17,37 +17,28 @@ code reaches, and keep it; read as the Story editor reads it, about 21 MB. Each 
 to 2.2 s, a story test's 0.6 to 1.1 s. The budgets below are those with a margin for a loaded machine: a refresh that
 keeps a graph, its nodes or the files it parsed again fails here, and says how much it kept."""
 
-import gc
-import io
 import os
 import shutil
-import subprocess
-import tarfile
-import threading
 import time
 from pathlib import Path
 
 from expects import be_above, be_below, be_true, equal, expect
 from mamba import after, before, description, it
 
-from harness.graph.file_lines import extended_length_form, long_path
+from harness.graph.file_lines import extended_length_form
 from harness.graph.graph import Graph
+from harness.graph.memory_spec_support import ProcessMemory, copy_of_repository
 from harness.graph.rules_owed import RulesOwed
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-_REPOSITORY = Path(__file__).resolve().parents[2]
-# What the copy leaves out: the sessions, about 520 MB, and the design canvas's versions, about 400 MB, which no edit
-# here reads; the copy is then 68 MB, written in about 6 s.
-_LEFT_OUT = [":(exclude).sessions", ":(exclude)harness/.context/ux/design-canvas"]
 _STORY_MAP = ".context/story-map.md"
 _DESCRIBED_STORY = "### (S) Person --> Organise Context Into Guideline"
 _STORY_TEST = "story_tests/author-story-maps/view-story-map/view_story_map_story.test.md"
 _REWORDED_SCENARIO = "#### Scenario: Picking a story map opens it"
 # Fewer nodes than this repository's graph holds by far: a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
-_MB = 2**20
 # The first edit after the graph is opened, read with its rules: 99-100 MB kept, 115 MB at most while it ran.
 _FIRST_KEPT_BUDGET_MB = 160
 _FIRST_RISE_BUDGET_MB = 200
@@ -68,79 +59,6 @@ _STORY_MAP_EDIT_BUDGET_SECONDS = 3.5
 _STORY_TEST_EDIT_BUDGET_SECONDS = 2.0
 
 
-class _ProcessMemory:
-    """This process's memory: what it keeps, its private bytes once every cycle is collected, and the most its
-    working set reaches while a refresh runs, sampled on a thread of its own."""
-
-    _SAMPLED_EVERY_SECONDS = 0.005
-
-    def __init__(self) -> None:
-        self._sampling = False
-        self.highest = 0
-
-    def kept(self) -> float:
-        """The MB this process keeps once every cycle is collected."""
-        gc.collect()
-        return self._private_bytes() / _MB
-
-    def working_set(self) -> float:
-        return self._working_set_bytes() / _MB
-
-    def __enter__(self) -> "_ProcessMemory":
-        self.highest = self.working_set()
-        self._sampling = True
-        self._sampler = threading.Thread(target=self._sampled, name="memory-sampler", daemon=True)
-        self._sampler.start()
-        return self
-
-    def __exit__(self, *_exception) -> None:
-        self._sampling = False
-        self._sampler.join()
-
-    def _sampled(self) -> None:
-        while self._sampling:
-            self.highest = max(self.highest, self.working_set())
-            time.sleep(self._SAMPLED_EVERY_SECONDS)
-
-    def _private_bytes(self) -> int:
-        if os.name == "nt":
-            return self._windows_counters().PrivateUsage
-        return self._status_kilobytes("RssAnon") * 1024
-
-    def _working_set_bytes(self) -> int:
-        if os.name == "nt":
-            return self._windows_counters().WorkingSetSize
-        return self._status_kilobytes("VmRSS") * 1024
-
-    def _windows_counters(self):
-        import ctypes
-        from ctypes import wintypes
-
-        class Counters(ctypes.Structure):
-            _fields_ = [
-                ("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
-                ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
-                ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t),
-            ]
-
-        kernel = ctypes.WinDLL("kernel32")
-        kernel.GetCurrentProcess.restype = wintypes.HANDLE
-        status = ctypes.WinDLL("psapi")
-        status.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
-        counters = Counters()
-        counters.cb = ctypes.sizeof(Counters)
-        status.GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb)
-        return counters
-
-    def _status_kilobytes(self, field: str) -> int:
-        for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
-            if line.startswith(field + ":"):
-                return int(line.split()[1])
-        raise LookupError(f"/proc/self/status gives no {field}")
-
-
 class _HandEdit:
     """One edit of a file by hand, read again: the seconds it took, the MB the process kept after it, and the most the
     working set rose while it was read."""
@@ -159,10 +77,10 @@ class _HandEditsOfTheRepository:
     def __init__(self) -> None:
         self._folder = Path(SPEC_FOLDERS.made(prefix="hand-edit-memory-"))
         self.copy = self._folder / "repository"
-        self.memory = _ProcessMemory()
+        self.memory = ProcessMemory()
         self.graph = Graph()
         try:
-            self._copied()
+            copy_of_repository(self.copy)
             self._opened()
             self._edited()
             self.debt = self._paid_for_every_node()
@@ -170,16 +88,6 @@ class _HandEditsOfTheRepository:
             # before.all failed, so after.all has no run to leave: leave it here, or its folder stays.
             self.leave()
             raise
-
-    def _copied(self) -> None:
-        """The repository's files at HEAD, written where their whole path may be longer than Windows opens plainly."""
-        archived = subprocess.run(["git", "archive", "HEAD", "--", ".", *_LEFT_OUT], cwd=_REPOSITORY, capture_output=True, check=True).stdout
-        with tarfile.open(fileobj=io.BytesIO(archived)) as archive:
-            for member in archive:
-                if member.isfile():
-                    target = long_path(self.copy / member.name)
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(archive.extractfile(member).read())
 
     def _opened(self) -> None:
         """The graph of the copy, kept in a folder of the spec's own and read whole in a worker, every rule run on it, so

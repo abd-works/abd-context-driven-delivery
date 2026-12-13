@@ -5,12 +5,34 @@ import weakref
 from expects import be_above, be_false, be_none, be_true, equal, expect
 from mamba import after, before, describe, it
 
-from harness.graph.settled_heap import SETTLED_HEAP
+from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
 
 
 class Held:
     def __init__(self) -> None:
         self.other: Held | None = None
+
+
+class _Collector:
+    """The collector a heap settles through, counting the objects it holds frozen and noting each call, so an example
+    settles nothing of the process's own heap."""
+
+    def __init__(self) -> None:
+        self.frozen = 0
+        self.calls: list[str] = []
+
+    def get_freeze_count(self) -> int:
+        return self.frozen
+
+    def freeze(self) -> None:
+        self.calls.append("freeze")
+
+    def unfreeze(self) -> None:
+        self.calls.append("unfreeze")
+
+    def collect(self, generation: int = 2) -> int:
+        self.calls.append("collect" if generation == 2 else f"collect {generation}")
+        return 0
 
 
 with describe("the heap settled after a graph is built"):
@@ -50,6 +72,40 @@ with describe("the heap settled after a graph is built"):
         with it("frees it when only what is new is settled"):
             SETTLED_HEAP.settle_new()
             expect(self.cycle()).to(be_none)
+
+    # Card e7b35642083b: each check and node tool's read on this repository's graph left about 23,000 objects of garbage
+    # frozen, a whole Stories model among them, which settle_new never frees, and the nodes those reads replaced counted
+    # towards no whole settle, so a cdd server grew with every edit.
+    with describe("with objects frozen by settles of what is new since the last whole settle"):
+
+        with before.each:
+            self.collector = _Collector()
+            self.heap = SettledHeap(self.collector)
+            self.heap.settle()
+            self.collector.calls.clear()
+
+        with describe("fewer than are worth a whole settle"):
+
+            with it("settles only what is new"):
+                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING - 1
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["collect 0", "freeze"]))
+
+        with describe("more than are worth a whole settle"):
+
+            with it("settles the whole heap, so the garbage frozen among them is freed"):
+                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING + 1
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["unfreeze", "collect", "freeze"]))
+
+        with describe("after a restore settled without walking it"):
+
+            with it("counts only what is frozen after the restore"):
+                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING * 3
+                self.heap.settle_held()
+                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING - 1
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["freeze", "collect 0", "freeze"]))
 
     # Issue #210: settling after a warm read restored a 214 MB saved graph walked every object of the cdd server, over a
     # second in which every call waited for the interpreter.
