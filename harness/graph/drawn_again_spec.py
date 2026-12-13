@@ -99,6 +99,10 @@ with description("a drawing drawn again from the model the graph holds") as self
             before_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
             expect(before_edit.of_its_node().ids).to(equal(("n--order",)))
 
+        with it("should keep, for a rename, only the cells drawn for the node and those drawn for no node"):
+            before_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            expect(before_edit.of_its_edit().ids).to(equal(("0", "1", "n--order")))
+
     with context("that renames the node at m/order to m/purchase"):
         with before.each:
             self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
@@ -114,6 +118,22 @@ with description("a drawing drawn again from the model the graph holds") as self
 
         with it("should keep the person's note"):
             expect(self.text).to(contain('id="note"'))
+
+    with context("that renames the node at m/order to m/purchase, its change keeping only the cells of its node and those of no node"):
+        with before.each:
+            kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            whole = self.drawing.read_text(encoding="utf-8")
+            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
+            self.again.renamed(self.formats, self.graph, [self.file], kept, "m/purchase")
+            self.whole = self.drawing.read_text(encoding="utf-8")
+            self.drawing.write_text(whole, encoding="utf-8")
+            self.texts = FileTexts()
+            self.again = DrawnAgain(self.texts, self.drawing, _DRAWIO)
+            self.again.renamed(self.formats, self.graph, [self.file], kept.of_its_edit(), "m/purchase")
+            self.text = self.drawing.read_text(encoding="utf-8")
+
+        with it("should write the drawing a change keeping every cell writes"):
+            expect(self.text).to(equal(self.whole))
 
     with context("that renames the node at m/order to m/purchase, then is edited again with the graph changed in nothing since"):
         with before.each:

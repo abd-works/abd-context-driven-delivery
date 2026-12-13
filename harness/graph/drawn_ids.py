@@ -75,6 +75,16 @@ class DrawnKeys:
         drawn = {cell: key for cell, key in self.keys.items() if any(_at_or_under(path, node) for path in key[:-1])}
         return DrawnKeys(tuple(cell for cell in self.ids if cell in drawn), drawn)
 
+    def of_an_edit(self, node: str) -> DrawnKeys:
+        """These keys of only the cells an edit of the node at node draws again: the cells drawn for it or a node under
+        it (``under``), whose ids a rename pairs anew, and each cell drawn for no node, which a render after the edit may
+        no longer draw (*DrawnIds* ``unpaired``). Every other cell keeps its id, so a change keeps none of them: a change
+        that kept every cell of this repository's story map and thin slice held 0.4 to 1 MB in memory and in the Change
+        Log for each rename and removal (card 2f5349326f11)."""
+        drawn = self.under(node)
+        own = set(drawn.ids)
+        return DrawnKeys(tuple(cell for cell in self.ids if cell in own or cell not in self.keys), drawn.keys)
+
     def with_part(self, before: DrawnKeys, after: DrawnKeys) -> DrawnKeys:
         """These keys once a part of the drawing was drawn again alone: the cells before drew taken out, and the cells
         after draws put in where the first of them was, in the order after drew them."""

@@ -458,10 +458,13 @@ class PersistentNode(ModelNode):
             drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root, change.operation)) is not None}
             others = {name: drawn for name, drawn in self.other_drawings_before(change.operation).items() if drawn}
         if change.operation != "remove":
+            drawings = {format: self.drawn_before_kept(before) for format, before in drawings.items()}
+            others = {name: {format: self.drawn_before_kept(before) for format, before in drawn.items()} for name, drawn in others.items()}
             return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={}, other_drawings=others)) if drawings or others else change
         # A node drawn with cells of its own keeps only those, which its removal takes off; one drawn only inside another
         # node's cell keeps the whole render, which its removal draws again (*DrawnBefore* ``draws_its_node``).
         drawings = {format: before.of_its_node() if before.draws_its_node else before for format, before in drawings.items()}
+        others = {name: {format: before.of_its_node() if before.draws_its_node else before for format, before in drawn.items()} for name, drawn in others.items()}
         code = {format: self.code_files_in(format) for format in Format.CODE}
         # Each other file that writes the node's own lines, such as the card a model document gives a class code
         # declares, by its format.
@@ -473,6 +476,13 @@ class PersistentNode(ModelNode):
         it changes the ids of cells a person placed: a rename, whose cells are paired with the ones a render after it
         draws for the same nodes, and a removal, whose cells are taken off."""
         return operation in ("remove", "rename")
+
+    def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
+        """What a change of this node other than a removal keeps of what a drawing drew before it (before): every cell,
+        since a drawing may give a cell an id made from the name of a node its key does not name, as a UX drawing does
+        an arrow, and a rename pairs each such cell anew. A kind whose drawings give each cell an id made only from the
+        nodes its key names keeps fewer (*DrawnBefore* ``of_its_edit``)."""
+        return before
 
     def keep_models_held_still(self) -> None:
         """Keep, while the graph is held still before an edit it has yet to take, or while the edit's other formats are

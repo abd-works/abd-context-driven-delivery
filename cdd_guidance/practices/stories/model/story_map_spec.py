@@ -16,6 +16,8 @@ for _candidate in _HERE.parents:
 from mamba import description, context, it, before
 from expects import be, contain, equal, have_len, be_true, be_false, expect
 
+from harness.graph.drawn_again import DrawnBefore
+from harness.graph.drawn_ids import DrawnKeys
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.stories.model.story_map import (
@@ -1058,3 +1060,27 @@ with description("a story map asked for the stories a thin slice names") as self
 with description("a scenario that belongs to a story") as self:
     with it("should keep no story name of its own, since its story is its parent"):
         expect(hasattr(Scenario("Happy path"), "story_name")).to(be_false)
+
+
+def _drawn_before(path: str) -> DrawnBefore:
+    """What a story map's drawing drew before an edit of the node at path: a page cell, the epic's header, a card of the
+    story under it, and a lane card of the story, whose id names its increment, which its key does not."""
+    keys = {"sell/order": ("sell/order", ""), "sell/order/wrap": ("sell/order/wrap", ""), "inc-lane/first/wrap": ("sell/order/wrap", "lane-card")}
+    return DrawnBefore("story-map.drawio", "story-map.md", DrawnKeys(("1", *keys), keys), path)
+
+
+with description("what an edit's change keeps of a story map's drawing before it, other than a removal") as self:
+    with context("for an epic"):
+        with it("should keep only the cells drawn for the epic and the nodes under it, and those drawn for no node"):
+            kept = Epic("Order", 1).drawn_before_kept(_drawn_before("sell/order"))
+            expect(kept.ids).to(equal(("1", "sell/order", "sell/order/wrap", "inc-lane/first/wrap")))
+
+    with context("for a story"):
+        with it("should keep only the cells drawn for the story, and those drawn for no node"):
+            kept = Story("Wrap", 1).drawn_before_kept(_drawn_before("sell/order/wrap"))
+            expect(kept.ids).to(equal(("1", "sell/order/wrap", "inc-lane/first/wrap")))
+
+    with context("for an increment, whose name the ids of its lane cards hold"):
+        with it("should keep every cell"):
+            kept = Increment("First", 1).drawn_before_kept(_drawn_before("first"))
+            expect(kept.ids).to(equal(("1", "sell/order", "sell/order/wrap", "inc-lane/first/wrap")))

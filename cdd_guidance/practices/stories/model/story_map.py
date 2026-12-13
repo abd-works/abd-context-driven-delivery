@@ -559,6 +559,13 @@ class StoryNode(PersistentNode, ABC):
         drawing's render draws, before the edit or once the graph took it (``OpenedStoryMap.keep_held_still``)."""
         self.story_map.opened.keep_held_still()
 
+    def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
+        """Only the cells drawn for this node or a node under it, and those drawn for no node (*DrawnBefore*
+        ``of_its_edit``): the drawings of a story map and of its thin slice give each cell an id made from the nodes its
+        key names and the nodes above them, so every other cell keeps its id. Every cell of this repository's story map
+        and thin slice took 0.4 to 1 MB in memory and in the Change Log for each rename (card 2f5349326f11)."""
+        return before.of_its_edit()
+
     def other_drawings_before(self, operation: str) -> Dict[str, Dict[str, DrawnBefore]]:
         """What the thin slice's drawing beside its story map draws before operation on this node, by format
         (``OpenedStoryMap.slices_drawn_before``), kept on the change so the lane cards of its stories are renamed or taken
@@ -926,6 +933,11 @@ class Increment(StoryNode):
 
     _semantic_type_name = "Increment"
     on_the_thin_slice = False
+
+    def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
+        """Every cell: the id of each card in the increment's lane holds the increment's name, which the card's key, the
+        story's path, does not name, so a rename pairs each card anew."""
+        return before
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:

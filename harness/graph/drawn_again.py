@@ -74,6 +74,11 @@ class DrawnBefore:
         a removal of it takes off the drawing, kept with the removal alone, since every other cell stays."""
         return replace(self, drawn=self.drawn.under(self.path))
 
+    def of_its_edit(self) -> DrawnBefore:
+        """This with only the ids of the cells an edit of the edited node draws again (*DrawnKeys* ``of_an_edit``): what
+        a rename of it pairs with the cells a render after it draws, kept with the change alone."""
+        return replace(self, drawn=self.drawn.of_an_edit(self.path))
+
     def again(self, texts: FileTexts, root: Path, format: Format) -> DrawnAgain:
         """The drawing, drawn again over the text texts keeps of it, root the project's folder."""
         return DrawnAgain(texts, root / self.drawing, format)
