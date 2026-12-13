@@ -8,13 +8,14 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph import change_log
 from harness.graph.change_log import ChangeLog, FidelityFormat, NodeChange
 from harness.graph.graph import Graph
+from harness.graph.load_scope import LoadScope
 from harness.graph.persistent_node import PersistentNode, PersistentNodeNotFound
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -143,3 +144,33 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should tell each format's failed write once"):
             expect([failure.format for failure in self.graph.failures_told.told]).to(equal(["markdown", "drawio"]))
+
+        with it("should tell it as a failed write, never as a hand edit to put back"):
+            expect({type(failure).__name__ for failure in self.graph.failures_told.told}).to(equal({"FailedWrite"}))
+
+    # Card 02de9f06659d: a rename waiting behind a hand edit that renamed its node, synched before the person put the
+    # name back, told only that no node was found, and kept the file as its change names it, from the project, so the
+    # synch after the name was put back never read the file again and the badge stayed red.
+    with context("whose change was made on a node its file, changed by hand, no longer holds"):
+        with before.all:
+            self.graph = _ShopGraph(self.folder / "conflict")
+            self.graph.scope = LoadScope(self.folder / "conflict")
+            kind = f"{_GoneNode.__module__}.{_GoneNode.__qualname__}"
+            self.graph.changes.append(NodeChange(kind, "shop/basket", "shop/map.json", "rename", {"name": "Trolley"}, node_name="Basket", practice="shop"))
+            self.graph.synch(ToolCall())
+            self.said = self.graph.changes.failure_of("markdown")
+
+        with it("should say the file was changed by hand and no longer holds the node"):
+            expect(self.said).to(contain("shop/map.json was changed by hand and no longer holds Basket"))
+
+        with it("should say that putting the node back in the file writes the change"):
+            expect(self.said).to(contain("put Basket back in shop/map.json as it was, and the next synch writes the change"))
+
+        with it("should tell the chat the same"):
+            expect(self.graph.failures_told.told[0].said).to(equal(self.said))
+
+        with it("should keep the file on disk, so the next synch reads it again once it is changed back"):
+            expect(self.graph.changes.failed_file_of("markdown")).to(equal(self.folder / "conflict" / "shop" / "map.json"))
+
+        with it("should keep the change waiting"):
+            expect(self.graph.changes.behind(_MARKDOWN)).to(equal(1))

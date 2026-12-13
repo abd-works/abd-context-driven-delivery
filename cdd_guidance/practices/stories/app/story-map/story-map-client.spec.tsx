@@ -489,6 +489,27 @@ describe("a story map's format badges", () => {
     await waitFor(() => expect(posted.find(each => each.path.endsWith('/activate-format'))?.body).toEqual({ format: 'drawio' }))
   })
 
+  // A red badge clicked while the hand edit still conflicts writes nothing: the server answers the map with the badge
+  // still red, saying how to clear the conflict, and the page says the edit still waits.
+  it('should say the edit still waits once a red badge clicked is answered still red', async () => {
+    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations' }, {})
+    vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': red }, []))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Move Work Forward From Chat Bar')
+    fireEvent.click(within(screen.getByRole('group', { name: 'Formats saved' })).getByRole('button', { name: /^markdown/ }))
+    expect(await screen.findByText(/waits in the change log/)).toBeTruthy()
+  })
+
+  it('should say saved once a red badge clicked is answered caught up', async () => {
+    const red = standing({ behind: 1, failure: '.context/story-map.md was changed by hand and no longer holds Register Agent Operations' }, {})
+    vi.stubGlobal('fetch', serverAnswering({ '/show': red, '/activate-format': standing({}, {}) }, []))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Move Work Forward From Chat Bar')
+    fireEvent.click(within(screen.getByRole('group', { name: 'Formats saved' })).getByRole('button', { name: /^markdown/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'markdown' }).classList.contains('caught-up')).toBe(true))
+    expect(screen.getByText('saved')).toBeTruthy()
+  })
+
   it('should turn off a format caught up when clicked', async () => {
     const posted: Posted[] = []
     fireEvent.click((await badgesOf(standing({}, {}), posted)).getByRole('button', { name: 'drawio' }))
@@ -1476,15 +1497,26 @@ describe('an epic dragged onto another epic on the page', () => {
       await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
     })
 
-    // A move its own format could not take, as on a file changed by hand, waits in the change log: the page says so,
-    // shows the map again for its badges, and offers no Retry, which would make the move twice.
+    // A move its own format could not take, as on a file changed by hand, waits in the change log: the server answers
+    // the Story UI with the map as the graph holds it, its markdown badge red with the hand edit, so the page says the
+    // move waits and offers no Retry, which would make the move twice.
     describe('because the file was changed by hand, so it waits in the change log', () => {
-      const WAITS = { error: 'cdd epic.move_before failed: EditWaitsInChangeLog: .context/story-map.md was changed by hand since the graph kept its text; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it' }
+      const WAITS: StoryMapData = { ...WITH_TWO_EPICS, format_states: [
+        { format: 'markdown', active: true, behind: 1, failure: '.context/story-map.md was changed by hand since the graph kept its text, so markdown did not write change 1 (move_before on keep-cdd-version-current-in-chat-bar) over it' },
+        { format: 'drawio', active: true, behind: 0, failure: '' },
+      ] }
 
       it('should say the move waits in the change log', async () => {
         await answeringMovesInTurn([WAITS], [])
         dropVersionEpicOnFirst()
         expect(await screen.findByText(/waits in the change log/)).toBeTruthy()
+      })
+
+      it('should not say it is saved', async () => {
+        await answeringMovesInTurn([WAITS], [])
+        dropVersionEpicOnFirst()
+        await screen.findByText(/waits in the change log/)
+        expect(screen.queryByText('saved')).toBeNull()
       })
 
       it('should offer no Retry', async () => {

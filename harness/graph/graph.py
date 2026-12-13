@@ -31,7 +31,7 @@ from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
-from harness.graph.write_failures import FailedWrite, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.write_failures import FailedWrite, HandEditConflict, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
@@ -2522,8 +2522,8 @@ class Graph(GraphExplorer):
                 if self._removal_held(change, format) or self._removal_written(change, format, call) or self._removed_later(change):
                     log.passed(written, change.position)
                     continue
-                failed = FailedWrite(change, format, change.file, str(gone))
-                log.failed(format, failed.said, Path(change.file))
+                failed = self._not_found(change, format, gone)
+                log.failed(format, failed.said, self._on_disk(change))
                 self.failures_told.failed(failed)
                 self._failed_in_synch.add(written.key)
                 break
@@ -2540,6 +2540,24 @@ class Graph(GraphExplorer):
             if log.position_of(written) < change.position:
                 break
         return len(behind) - len(log.waiting_for(written))
+
+    def _not_found(self, change: NodeChange, format: str, gone: LookupError) -> FailedWrite:
+        """The failed write of change in format, whose node the graph no longer holds where the change and the changes
+        after it put it: for a kind of node found again, its file, changed by hand, no longer holds it, as when the person
+        renamed it there while the change waited, which the format says with how to clear it (*HandEditConflict*). A
+        removal no format can write once its node is gone is no such conflict: nothing put back would write it."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import NodeNotReplayable
+
+        if isinstance(gone, NodeNotReplayable) or change.operation == "remove":
+            return FailedWrite(change, format, change.file, str(gone))
+        return HandEditConflict(change, format, change.file, str(gone))
+
+    def _on_disk(self, change: NodeChange) -> Path:
+        """The file change was made in, on disk: change names it from its practice's source root, as its nodes do, and the
+        next synch reads it again from there once it is changed by hand."""
+        root = self.practices.roots_by_key.get(change.practice) or self.scope.folder
+        return Path(change.file) if root is None else root / change.file
 
     def _held_by_own_file(self, node: PersistentNode, format: str, change: NodeChange, moved_on: bool) -> bool:
         """Whether format is the format of node's own file, which the graph read, and that file holds change already, so

@@ -7,7 +7,7 @@ import React, { Component, createContext, useCallback, useContext, useEffect, us
 import { ChatClientGenerated } from '@cdd/harness/chat/chat';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
-import { EditWaitsInChangeLog, StoryMapApi, isServerAway } from './story-map-api';
+import { StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
 import { useWaitShown, WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
@@ -103,10 +103,19 @@ async function savedOnTheMapShownAgain(client: StoryMapClient, change: Change, s
   return change();
 }
 
+// What the status says once an edit is answered: not saved when it was refused, saving while later edits still save,
+// waiting in the change log while a format active for the map failed to write, as its red badge shows, else saved.
+function statusAnswered(client: StoryMapClient, answered: StoryMapClient | null): EditStatus {
+  if (!answered) return 'error';
+  if (client.isSavingAny) return 'saving';
+  return answered.formatStates.some(state => state.active && state.failure) ? 'waiting' : 'synced';
+}
+
 // An edit answers the map as the session's knowledge graph holds it once the edit is made; one that fails leaves the map
-// as it was and says why. An edit its own format could not take, as on a file changed by hand, waits in the change log:
-// Python tells the chat, the page shows the map again with that format's badge, and nothing is asked here. Every other
-// refused edit is kept with its failure, whose Retry shows the map again and repeats it.
+// as it was and says why. An edit a format active for the map could not write, as on a file changed by hand, waits in
+// the change log: Python tells the chat and answers the map with that format's badge red, so the status says the edit
+// waits there, never that it is saved, and nothing is asked here. Every other refused edit is kept with its failure,
+// whose Retry shows the map again and repeats it.
 function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls) {
   const [status, setStatus] = useState<EditStatus>('synced');
   const [refused, setRefused] = useState<{ change: Change; failure: string } | null>(null);
@@ -122,16 +131,10 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
     setStatus('saving');
     try {
       const answered = await savedOnTheMapShownAgain(client, change, showFirst);
-      setStatus(!answered ? 'error' : client.isSavingAny ? 'saving' : 'synced');
+      setStatus(statusAnswered(client, answered));
       if (!answered) keptWithItsFailure(change);
       return !!answered;
     } catch (thrown) {
-      if (thrown instanceof EditWaitsInChangeLog) {
-        setStatus('waiting');
-        const read = await client.show();
-        if (read && read !== client) client.takeOn(read);
-        return false;
-      }
       setStatus('error');
       failures.failWith(thrown, 'An edit in the Story UI');
       keptWithItsFailure(change);

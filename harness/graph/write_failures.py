@@ -1,4 +1,4 @@
-"""FailedWrite, HandEdit, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
+"""FailedWrite, HandEditConflict, HandEdit, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -48,6 +48,21 @@ class FailedWrite:
     @property
     def said(self) -> str:
         return f"{self.format} could not write change {self.change.position} ({self.change.operation} on {self.change.node_path}) to {self.file}: {self.error}"
+
+
+@dataclass(frozen=True)
+class HandEditConflict(FailedWrite):
+    """A change its format could not write because the file it was made in, changed by hand, no longer holds the node
+    the change was made on, as when the person renamed or removed it there: the change waits until the node is put back
+    as the change found it, so the format says what was changed by hand and how to clear it, rather than only that the
+    node was not found."""
+
+    @property
+    def said(self) -> str:
+        named = self.change.node_name or self.change.node_path
+        return (f"{self.file} was changed by hand and no longer holds {named}, which change {self.change.position} "
+                f"({self.change.operation} on {self.change.node_path}) was made on, so {self.format} did not write it: "
+                f"put {named} back in {self.file} as it was, and the next synch writes the change")
 
 
 @dataclass(frozen=True)

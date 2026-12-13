@@ -5,7 +5,7 @@ This is the proposed object model for [plan-change-log-persistence.md](../../../
 It follows the shape the code already has (`patterns/cdd_architecture`, `edits-live-on-the-base-node`): the knowledge graph's *Node* and *ModelNode* stay the base, and a practice's node classes, such as *StoryNode*, keep their type-safe edits, each built on a base edit. What changes is the base node a practice's node class extends: a *PersistentNode*, a subtype of *ModelNode*, whose base edits persist themselves. A PersistentNode is persisted as a node is today, in the graph's JSON (*SavedNode*), and on top of that it appends each edit to the graph's *ChangeLog* and writes its own lines (*NodeLines*) in every format the graph has active. No class beside the nodes decides how an edit is saved.
 
 - **Purpose:** Keep every edit the moment it is made, and bring each format the person uses up to it.
-- **Seam (terms):** Graph, PersistentNode, NodeChange, ChangeLog, FailedWrite, HandEdit, WriteFailuresTold; the MCP operation `graph.synch`
+- **Seam (terms):** Graph, PersistentNode, NodeChange, ChangeLog, FailedWrite, HandEditConflict, HandEdit, WriteFailuresTold; the MCP operation `graph.synch`
 - **Dependencies (one-way):** harness/guidance (*PracticeFormats*, *FidelityGuidance*), harness/annotations, harness/agent_tools
 
 ## Constraint
@@ -142,6 +142,14 @@ A *FailedWrite* is a change a node could not write in one format: the change, th
 + format: str
 + file: Path
 + error: str
+
+## HandEditConflict
+
+A *HandEditConflict* is a *FailedWrite* of a change whose node its file, changed by hand, no longer holds, as when the person renamed the node there while the change waited behind the *HandEdit*: `graph.synch` reads the file again and finds no node where the change and the changes after it put it. It says the file was changed by hand, which node it no longer holds, and that putting the node back as the change found it lets the next synch write the change, so the badge and the chat keep saying what the person did and how to clear it rather than only that no node was found. The format keeps the file on disk as its failed file, so the synch after the person puts the node back reads the file again.
+
++ HandEditConflict(change: NodeChange, format: str, file: Path, error: str)
+------
++ << extends >> FailedWrite
 
 ## HandEdit
 

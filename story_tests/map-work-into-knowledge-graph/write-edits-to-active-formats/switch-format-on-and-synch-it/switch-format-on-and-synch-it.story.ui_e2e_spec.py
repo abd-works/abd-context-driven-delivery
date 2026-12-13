@@ -1,14 +1,16 @@
 """Switch Format On And Synch It in a real browser, on the board's server and a cdd server of the spec's own, over a
 throwaway project: the Story UI's format badges beside a story map a person also edits by hand. An edit made after a
 hand edit is made on top of it, both kept and the badge green. An edit of a story the person renamed by hand conflicts
-with the hand edit: it waits in the change log, the badge red with the reason, the file left as the person wrote it and
-nobody asked to keep or overwrite it. Once the person puts the name back, clicking the badge writes the edit
-(story-map.activate_format, graph.synch), keeping the later hand edit too.
+with the hand edit: it waits in the change log, the badge red with the reason and the status saying the edit waits, the
+file left as the person wrote it and nobody asked to keep or overwrite it. Clicking the badge while the name is still
+changed keeps it red, saying the file no longer holds the story and that putting its name back clears it. Once the person
+puts the name back, clicking the badge writes the edit (story-map.activate_format, graph.synch), keeping the later hand
+edit too.
 
 Scenarios: switch_format_on_and_synch_it_story.test.md beside this file: the markdown examples of "Each format's badge
 shows how far it has written", "An edit made after a hand edit keeps both and leaves the badge green", "An edit that
-conflicts with a hand edit waits and turns the badge red" and "Synching from a red badge writes the edit once the
-conflict is gone". The drawio and whiteboard scenarios run in switch_format_on_and_synch_it_story.test.py.
+conflicts with a hand edit waits and turns the badge red", "Synching from a red badge while the conflict is still there
+keeps it red and says how to clear it" and "Synching from a red badge writes the edit once the conflict is gone". The drawio and whiteboard scenarios run in switch_format_on_and_synch_it_story.test.py.
 
 This is the Flow A run of the change log's Story UI edit path, captured; story_map_edits_spec.py proves the same log,
 hand edit and synch through the tools, and story-map-client.spec.tsx the badges against a stubbed server."""
@@ -46,6 +48,7 @@ SHOWN_MILLISECONDS = 60_000
 # An edit answers at once; one unanswered after this is the "Saving forever" the change log ended.
 ANSWERED_WITHIN_MILLISECONDS = 10_000
 STOPPED_WITHIN_SECONDS = 5
+WAITS_SAID = "waits in the change log: click its format's badge to write it"
 
 
 class StoryUiNotBuilt(Exception):
@@ -108,6 +111,11 @@ def _shown_again(page) -> None:
     """Wait until the page has read the story map again, so its badges and cards show what the graph holds now."""
     for _ in range(2):
         page.wait_for_event("response", lambda response: response.url.endswith("/show"), timeout=SHOWN_MILLISECONDS)
+
+
+def _status(page) -> str:
+    """What the page's status says of the last edit."""
+    return page.locator(".status-rail").inner_text().strip()
 
 
 def _story_card(page, name: str):
@@ -199,6 +207,24 @@ with description("Story: Switch Format On And Synch It") as self:
 
         with it("And nothing asks to keep or overwrite the hand edit"):
             expect(self.page.get_by_role("alertdialog").count()).to(equal(0))
+
+        with it("And the status says the edit waits in the change log and to click its format's badge to write it, never that it is saved"):
+            expect(_status(self.page)).to(equal(WAITS_SAID))
+
+        with context("Scenario: Synching from a red badge while the conflict is still there keeps it red and says how to clear it"):
+            with before.all:
+                with _answered(self.page, "activate-format") as self.synching:
+                    _badge(self.page, "markdown").click()
+                self.page.locator(f'.format-badge.failed[title*="{STORY}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+
+            with it("Then the markdown badge is still red and shows 1"):
+                expect(_badge_shown(self.page, "markdown")).to(equal(("failed", "1")))
+
+            with it("And its tooltip says the file was changed by hand and no longer holds the story's name, and that putting that name back writes the rename"):
+                expect(_badge(self.page, "markdown").get_attribute("title")).to(contain("changed by hand", f"no longer holds {STORY}", f"put {STORY} back"))
+
+            with it("And the status says the edit waits in the change log"):
+                expect(_status(self.page)).to(equal(WAITS_SAID))
 
         with context("Scenario: Synching from a red badge writes the edit once the conflict is gone"):
             with before.all:
