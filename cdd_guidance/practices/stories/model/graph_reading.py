@@ -349,10 +349,12 @@ class StoriesReading(PracticeReading):
         return self._held[1]
 
     def _files_of_nodes(self) -> frozenset[Path]:
-        """The files Stories' nodes name, each read off them now."""
+        """The files Stories' nodes name, each read off them now. A node names its file from the resolved root, so the
+        root is resolved once and each path only made normal: resolving each of this repository's 667 files took about
+        50 ms of every refresh of a story file (card 2f5349326f11)."""
         root = self.root.resolve()
         named = {file for node in self.in_graph.nodes() for file in _files_of(node)}
-        files = {(root / file).resolve() for file in named}
+        files = {Path(os.path.normpath(root / file)) for file in named}
         return frozenset(path for path in files if not path.is_dir())
 
     def _is_story_file(self, path: Path) -> bool:
