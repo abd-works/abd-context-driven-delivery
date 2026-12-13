@@ -8,6 +8,7 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -15,6 +16,18 @@ if TYPE_CHECKING:
 
 # Whether this thread is drawing the drawings waiting after edits' answers, so it may let go of the graph while it renders.
 _DRAWING_AFTER_ANSWERS: ContextVar[bool] = ContextVar("drawing_after_answers", default=False)
+
+
+class DrawingsAwaitedInsideATurn(RuntimeError):
+    """The drawings waiting after edits' answers were asked for (*WritesAfterAnswer* ``write_waiting``) by a thread that
+    holds the Change Log's turn: they are drawn on a thread of their own, which takes the turn and the graph's reads back
+    once it renders, so a caller waiting for them while holding the turn, and the reads every edit and read of the graph
+    takes after it (*GraphReads* ``unchanging``), would wait forever."""
+
+    def __init__(self, log: Path | None) -> None:
+        self.log = log
+        kept = f" of {log}" if log is not None else ""
+        super().__init__(f"The drawings waiting after edits' answers were asked for while this thread holds the Change Log's turn{kept}: they are drawn on a thread of their own that takes the turn and the graph's reads back, so ask for them outside every edit and read of the graph.")
 
 
 class WritesAfterAnswer:
@@ -58,10 +71,12 @@ class WritesAfterAnswer:
 
     def write_waiting(self) -> None:
         """Make every write still waiting, the drawings' too, in the order they were added; a drawing another thread is
-        drawing is waited for, with the change log's turn let go meanwhile, since that thread takes it back to write."""
+        drawing is waited for. Refused for a thread that holds the change log's turn (*DrawingsAwaitedInsideATurn*), since
+        the thread drawing takes the turn and the graph's reads back to write."""
+        if self._log.holds_turn:
+            raise DrawingsAwaitedInsideATurn(self._log.file)
         self.write_waiting_before_an_edit()
-        with self._log.turn_let_go():
-            self._draw_waiting()
+        self._draw_waiting()
 
     @staticmethod
     def draws_after_answers() -> bool:

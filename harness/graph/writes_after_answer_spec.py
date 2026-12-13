@@ -7,12 +7,12 @@ import threading
 from contextlib import contextmanager
 from types import SimpleNamespace
 
-from expects import equal, expect
+from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.change_log import ChangeLog
-from harness.graph.writes_after_answer import WritesAfterAnswer
+from harness.graph.writes_after_answer import DrawingsAwaitedInsideATurn, WritesAfterAnswer
 
 # How long an example waits for a thread it started before it fails, rather than hang.
 _WAIT_SECONDS = 5.0
@@ -100,3 +100,15 @@ with description("the writes of node edits made after each edit's answer") as se
             self.edits.answered("first")
             self.edits.writes.write_waiting()
             expect(sorted(self.edits.done)).to(equal(["first drawn", "first written"]))
+
+    # Card 549a3053d6cb: the drawings waiting are drawn on a thread of their own, which takes the Change Log's turn and
+    # the graph's reads back once it renders, so a caller that waited for them while holding both waited forever.
+    with context("asked for every write while holding the Change Log's turn, as an edit or a read of the graph does"):
+        with it("should refuse, saying the drawings are drawn on a thread that needs the turn"):
+            self.edits.answered("first")
+            turn = self.edits.graph.changes.taking_turns
+            turn.acquire()
+            try:
+                expect(self.edits.writes.write_waiting).to(raise_error(DrawingsAwaitedInsideATurn))
+            finally:
+                turn.release()
