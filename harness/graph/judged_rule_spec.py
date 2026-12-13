@@ -2,6 +2,7 @@
 and what it finds is an error."""
 
 import json
+import time
 from pathlib import Path
 
 from expects import be_false, be_true, equal, expect
@@ -105,3 +106,29 @@ with description("a graph rule's finding on a node"):
             checked.rules.entries[_SLUG] = GraphRule(checked, _SLUG, _CountedRule())
             checked.rules.entries[_SLUG].record(Finding(checked, "Operations 'put' and 'place' may do the same work.", candidate=True))
             expect(checked.rules[_SLUG].status).to(equal("candidate"))
+
+
+# Different findings of one rule on one node, as scenarios-differ-in-when-or-outcome finds for every pair of a story's
+# scenarios: 4,950 of them took 4.1 s to record, each compared with every message found before it (card 3014eca50504).
+_FINDINGS_ON_ONE_NODE = 3_000
+_RECORDING_BUDGET_SECONDS = 0.05
+
+
+def _seconds_recording_different_findings(count: int) -> tuple[float, int]:
+    """How long the rule on one operation took to record count findings, each with a message of its own, and how many
+    violations it keeps."""
+    place = _operation_ruled_by(_CountedRule())
+    rule = place.rules[_SLUG]
+    findings = [Finding(place, f"{_MESSAGE} ({number})") for number in range(count)]
+    started = time.perf_counter()
+    for finding in findings:
+        rule.record(finding)
+    return time.perf_counter() - started, len(rule.violations)
+
+
+with description("a graph rule recording many different findings on one node"):
+    with it("should keep each of them"):
+        expect(_seconds_recording_different_findings(_FINDINGS_ON_ONE_NODE)[1]).to(equal(_FINDINGS_ON_ONE_NODE + 1))
+
+    with it("should record 3,000 of them within 50 ms"):
+        expect(_seconds_recording_different_findings(_FINDINGS_ON_ONE_NODE)[0] < _RECORDING_BUDGET_SECONDS).to(be_true)

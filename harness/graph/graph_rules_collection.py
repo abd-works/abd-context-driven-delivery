@@ -39,6 +39,10 @@ class GraphRule:
         # Whether its check runs on this node, once asked (``runs``).
         self._runs: bool | None = None
         self._violations: list[Violation] = []
+        # The messages and the violations it keeps, so a finding or a restored violation is kept once without comparing
+        # it with each kept before it: 4,950 findings on one node took 4.1 s to record that way (card 3014eca50504).
+        self._messages: set[str] = set()
+        self._kept: set[Violation] = set()
 
     @property
     def runs(self) -> bool:
@@ -106,22 +110,29 @@ class GraphRule:
         """Keep finding as a violation of this rule, on the lines it names or at the node's place in its file; the same
         message is kept once."""
         violation = NodeViolation.at_node(self, finding)
-        if violation.message and all(kept.message != violation.message for kept in self._violations):
-            self._violations.append(violation)
+        if violation.message and violation.message not in self._messages:
+            self._kept_as_found(violation)
             self.node.violations_changed()
 
     def forget_found(self) -> None:
         """Forget every violation this rule found here, so its check finds each again."""
         if self._violations:
             self._violations = []
+            self._messages = set()
+            self._kept = set()
             self.node.violations_changed()
 
     def restore(self, violation: Violation) -> None:
         """Keep a violation a saved graph recorded, at the place it was saved with, as this rule's own."""
         restored = NodeViolation(self, violation.message, Location(violation.location, violation.line, violation.end_line), violation.is_candidate)
-        if restored not in self._violations:
-            self._violations.append(restored)
+        if restored not in self._kept:
+            self._kept_as_found(restored)
             self.node.violations_changed()
+
+    def _kept_as_found(self, violation: Violation) -> None:
+        self._violations.append(violation)
+        self._messages.add(violation.message)
+        self._kept.add(violation)
 
     @property
     def correction(self) -> ViolationCorrection:
