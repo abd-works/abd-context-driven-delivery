@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import posixpath
 import re
-from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator, NamedTuple
 
@@ -64,6 +63,8 @@ class ModelHeadings:
         self._heading_lines: dict[Path, MarkdownText | None] = {}
         # Each document a link names, by the folder of the file that writes it and the path the link writes.
         self._targets: dict[tuple[str, str], Path] = {}
+        # The nodes the model read from each document a link named, by the document's whole path.
+        self._read_from: dict[Path, list["Node"]] = {}
 
     def links_of(self, step: "Node") -> Iterator[TermLink]:
         """Each domain term step links to a heading of a model document, in the order it writes them."""
@@ -89,8 +90,22 @@ class ModelHeadings:
         return [node for node in self.nodes_in(link.document) if node.source.start_line == lines[0]]
 
     def nodes_in(self, document: Path) -> list["Node"]:
-        """Every node the model read from document."""
-        return self._nodes_by_file.get(document, [])
+        """Every node the model read from document, each type's in the order the model holds its types: found by the
+        file, never by walking every node the model holds, which took most of half a second of a validate after one step
+        of a scenarios file was reworded (card 3f1a7a65122c)."""
+        if document not in self._read_from:
+            self._read_from[document] = self._read_from_now(document)
+        return self._read_from[document]
+
+    def _read_from_now(self, document: Path) -> list["Node"]:
+        in_graph = self._model.in_graph
+        root = Path(in_graph.source_root).resolve()
+        if not document.is_relative_to(root):
+            return []
+        file = document.relative_to(root).as_posix()
+        types = {kind: place for place, kind in enumerate(in_graph.node_types)}
+        found = [node for node in in_graph.naming_lines_of(file) if node.source is not None and node.source.file == file]
+        return sorted(found, key=lambda node: types.get(node.type, len(types)))
 
     def _target(self, file: str, linked_file: str) -> Path:
         """The file a link in file names, the link's path taken from the folder of that file."""
@@ -106,19 +121,7 @@ class ModelHeadings:
             self._heading_lines[document] = MarkdownText(long_path(document).read_text(encoding="utf-8")) if long_path(document).is_file() else None
         return self._heading_lines[document]
 
-    @cached_property
-    def _nodes_by_file(self) -> dict[Path, list["Node"]]:
-        """The model's nodes by the file each was read from."""
-        root = Path(self._model.in_graph.source_root).resolve()
-        by_name: dict[str, list["Node"]] = {}
-        for node in self._model.in_graph.nodes():
-            if node.source is not None and node.source.file:
-                by_name.setdefault(node.source.file, []).append(node)
-        # Each file named once, so it is resolved once however many nodes were read from it.
-        by_file: dict[Path, list["Node"]] = {}
-        for file, nodes in by_name.items():
-            by_file.setdefault((root / file).resolve(), []).extend(nodes)
-        return by_file
+
 
 
 class TermLinks:

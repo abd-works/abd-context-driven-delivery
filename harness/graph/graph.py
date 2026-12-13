@@ -1338,6 +1338,10 @@ class PracticeNodes:
         # The nodes by type. A type offered before any node of it is read holds none yet; the types keep the order
         # each was first offered or held, so the explorer lists them the same way in every process.
         self._by_type: dict[str, list[Node]] = {}
+        # The ``id`` of each node held by type, so whether a node let go of is still held is answered at once
+        # (``holds_this``), never by walking every node of its type: a refresh that dropped a few hundred nodes asked it
+        # of each, about a second of an add after a hand edit of a model document (card 3f1a7a65122c).
+        self._held: set[int] = set()
         # The relationship groups the explorer tree puts edges under, such as an operation's invokes; no node of the
         # practice, so the practice's nodes and rules leave them out, but an explorer opens them by id.
         self._groups: dict[str, Node] = {}
@@ -1526,6 +1530,7 @@ class PracticeNodes:
             self.graph.build.changed()
             self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
+        self._held.add(id(node))
         self._by_id[node.node_id] = node
         if node.has_rules_made:
             self._ruled[id(node)] = node
@@ -1605,9 +1610,8 @@ class PracticeNodes:
         self.touched.note(node)
 
     def holds_this(self, node: Node) -> bool:
-        """Whether node itself, not another of its id, is among the practice's nodes; its id is asked first, since
-        looking through every node of its type takes far longer."""
-        return self._by_id.get(node.node_id) is node or any(each is node for each in self._by_type.get(node.type, []))
+        """Whether node itself, not another of its id, is among the practice's nodes."""
+        return id(node) in self._held
 
     def place_held_at(self, node: Node) -> tuple[int, int]:
         """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's."""
@@ -1639,6 +1643,7 @@ class PracticeNodes:
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
+            self._held.discard(id(node))
             self._ruled.pop(id(node), None)
             self.node_changed(node, node.path_kept)
             self.files_changed(node)
@@ -1659,6 +1664,7 @@ class PracticeNodes:
         for kind, gone in by_type.items():
             if kind in self._by_type:
                 self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
+        self._held.difference_update(dropped)
         for node in dropped.values():
             self._ruled.pop(id(node), None)
             self.node_changed(node, node.path_kept)
@@ -1673,6 +1679,7 @@ class PracticeNodes:
         self._root = None
         self._by_id.clear()
         self._by_type.clear()
+        self._held.clear()
         self._by_path.forget()
         self._by_file.forget()
         self._ruled.clear()

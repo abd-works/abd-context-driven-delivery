@@ -31,6 +31,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
 from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT, THROUGH_FACT
+from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Concept
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -42,6 +43,7 @@ from cdd_guidance.practices.clean_engineering.model.module_context_files import 
 from cdd_guidance.practices.source_code import ScriptImports
 
 if TYPE_CHECKING:
+    from harness.graph.edge import Edge
     from harness.graph.graph import Node
 
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
@@ -651,18 +653,21 @@ class ClassJoins:
     def __init__(self, reading: "GraphReading", classes: ClassNodes) -> None:
         self._graph = reading.graph
         self._in_graph = reading.in_graph
+        self._documents = reading.model_documents
         self._classes = classes
 
     def join(self, relative: str, code: "Node", described: OoadClass) -> None:
         """Make the class the document at relative describes one node with code. A node the described class was
-        before its code was written is dropped first."""
+        before its code was written is dropped first. The node keeps what the read took from the document for the
+        class (*DocumentCards*), so a refresh of the document reads its code again only when that changed."""
         described.source_facts.load()
         described.properties.extend(described.source_facts.constructor_fields())
         self._drop_held(relative, described)
         code.written_at(Location(relative, described.line, described.end_line))
+        code.set_fact(CARD_READ_FACT, {**(code.get_fact(CARD_READ_FACT) or {}), relative: self._documents.cards_of(relative).read_of(described)})
         self._take_facts(code, described)
         self._classes.keep_relationships(code, described)
-        declared = {edge.child.name: edge.child for kind in ("owns", "properties") for edge in self._graph.edges.from_parent(kind, code)}
+        declared = {edge.child.name: edge.child for kind in ("owns", "properties") for edge in self._held_from(kind, code)}
         joined = {}
         for member in [*described.public_properties, *described.operations]:
             member.keep_owner()
@@ -691,7 +696,7 @@ class ClassJoins:
         the code names too is the code's node, and any other is added under code at the document's line. Each groups the
         node that holds each member it groups, unless the code's comments already put that member under a concept, since
         a member serves one concept."""
-        held = {edge.child.name: edge.child for edge in self._graph.edges.from_parent("concepts", code)}
+        held = {edge.child.name: edge.child for edge in self._held_from("concepts", code)}
         grouped = {id(edge.child) for node in held.values() for edge in self._graph.edges.from_parent(GROUPS, node)}
         for concept in described.concepts:
             node = held.get(concept.name) or self._classes.add_concept(relative, code, concept)
@@ -700,6 +705,12 @@ class ClassJoins:
                 if holder is not None and id(holder) not in grouped:
                     self._graph.edges.gather(GROUPS, node, holder)
                     grouped.add(id(holder))
+
+    def _held_from(self, kind: str, code: "Node") -> "list[Edge]":
+        """The edges of kind from code to a node the practice holds: a refresh of a document that keeps the code's node
+        keeps its edges into the members and concepts only the document declares, which it dropped to read again, until
+        they are led to the nodes read again, so the join adds those again rather than taking the dropped ones."""
+        return [edge for edge in self._graph.edges.from_parent(kind, code) if self._in_graph.holds_this(edge.child)]
 
     def _constructor_named(self, name: str, class_name: str, declared: "dict[str, Node]") -> "Node | None":
         """The constructor the code declares, when a document names its class's constructor by the class's name, as a

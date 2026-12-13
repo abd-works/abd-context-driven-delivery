@@ -47,6 +47,7 @@ from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptRead
 from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNodes
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
+from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD_READ_FACT, DocumentCards
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ScriptImports
 from cdd_guidance.practices.source_code.script_imports import path_aliases
@@ -199,19 +200,29 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         return None
 
     def read_with(self, files: list[Path]) -> list[Path]:
-        """The code files of the classes a model document among files describes: the class a document and code both
-        write is one node, holding the document's facts and relationships beside the code's, so a refresh of the
-        document reads that code again too, and the node holds what the document says now, as a fresh read leaves it.
-        A refresh of no model document reads no other file."""
+        """The code files of the classes whose card changed in a model document among files: the class a document and
+        code both write is one node, holding the document's facts and relationships beside the code's, so a refresh of
+        the document reads that code again too, and the node holds what the document says now, as a fresh read leaves
+        it. A class whose card reads as the node's read of it (*DocumentCards*) keeps its code's node, which the read of
+        the document joins again at the card's place now. A refresh of no model document reads no other file."""
         documents = self.in_graph.loading.from_root(path.resolve() for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING))
         if not documents:
             return []
-        joined = {
-            node.source.file
-            for node in self.in_graph.nodes("OoadClass")
-            if node.source.file not in documents and any(place[0] in documents for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())
-        }
+        reads = {relative: self.model_documents.card_reads_now(relative) for relative in documents}
+        joined = {node.source.file for node in self.in_graph.nodes("OoadClass") if node.source.file not in documents and self._card_changed(node, reads)}
         return sorted(Path(self.in_graph.source_root) / file for file in joined)
+
+    def _card_changed(self, node: Node, reads: dict[str, dict[str, list[str]] | None]) -> bool:
+        """Whether a document of reads, each document's reads of its classes now by name, joined to node, the code's
+        node of a class, gives it other than what the node's read of it took, or no longer gives it alone; a document
+        gone, or one whose read the node does not keep, changed it."""
+        kept = node.data.get(CARD_READ_FACT) or {}
+        joined = {place[0] for place in (node.data.get(WRITTEN_IN_FACT) or {}).values()} | set(kept)
+        for document in joined & reads.keys():
+            now = reads[document]
+            if now is None or document not in kept or now.get(Name(node.name).kebab, []) != [kept[document]]:
+                return True
+        return False
 
     def may_read(self, files: list[Path]) -> bool:
         """Whether a read of files may change what the practice holds, told by each file's name and place without
@@ -669,6 +680,8 @@ class ModelDocuments:
         # they were read before: a refresh reads only some.
         self._in_scope: list[str] = []
         self._kept: set[str] = set()
+        # The class cards of each document as it was last read, by the same path.
+        self._cards: dict[str, DocumentCards] = {}
         # Whether the documents have been read for the graph the practice is in.
         self._read = False
 
@@ -680,7 +693,7 @@ class ModelDocuments:
         each one-file refresh of this repository (card 2f5349326f11)."""
         scope = self._reading.scope
         if scope.edited_files is None or not self._read:
-            self._models = {}
+            self._models, self._cards = {}, {}
             self._documents_read.forget()
         self._read = True
         self._in_scope, self._kept = [], set()
@@ -699,6 +712,20 @@ class ModelDocuments:
         self._documents_read.read(relative, file)
         text = self._text_of(file)
         self._models[relative] = self.model_described_by(text)
+        self._cards[relative] = DocumentCards(text, self._models[relative])
+
+    def cards_of(self, relative: str) -> DocumentCards:
+        """The class cards of the document at relative, its path from the source root, as its last read read them."""
+        return self._cards[relative]
+
+    def card_reads_now(self, relative: str) -> dict[str, list[str]] | None:
+        """What a read of the document at relative, its path from the source root, takes for each class it describes
+        now, by the kebab case of the class's name (*DocumentCards*); none for a document no longer there."""
+        file = self._root / relative
+        if not file.is_file():
+            return None
+        text = self._text_of(file)
+        return DocumentCards(text, self.model_described_by(text)).reads_by_name()
 
     def described_now(self, changed: set[str]) -> list[tuple[str, OoadClass]]:
         """Each class the documents the last read read describe, with its document's path from the source root, in the
