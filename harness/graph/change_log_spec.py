@@ -113,10 +113,14 @@ with description("the change log a graph keeps its edits in"):
 
         with context("that a format failed to write it"):
             with before.each:
-                self.log.failed("drawio", "drawio cannot write it", self.folder / "story-map.drawio")
+                self.log.failed("drawio", "drawio cannot write it", self.folder / "story-map.drawio", 1)
 
             with it("should say what failed"):
                 expect(self.log.state_of(DRAWIO, True).failure).to(equal("drawio cannot write it"))
+
+            # Card 538f6faa5e6e: a format told failed at a change is told no second time for it.
+            with it("should say the change it failed at"):
+                expect(self.log.failed_at("drawio")).to(equal(1))
 
             with it("should forget the failure once the format passes the change"):
                 self.log.passed(DRAWIO, 1)
@@ -165,7 +169,7 @@ with description("the change log a graph keeps its edits in"):
 
         with context("whose file is deleted, as a session's folder taken away between two runs is"):
             with before.each:
-                self.log.failed("drawio", "drawio could not write it", self.file)
+                self.log.failed("drawio", "drawio could not write it", self.file, 1)
                 self.file.unlink()
 
             with it("should hold no change"):

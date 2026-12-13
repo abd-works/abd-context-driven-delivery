@@ -14,6 +14,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside
+from harness.graph.graph_reads import GraphLetGo
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
@@ -79,6 +80,7 @@ class _Fidelity:
 
 MARKDOWN = FidelityFormat("cart", "model", "markdown")
 DRAWIO = FidelityFormat("cart", "model", "drawio")
+WHITEBOARD = FidelityFormat("cart", "model", "whiteboard")
 
 
 class _Reads:
@@ -181,13 +183,20 @@ def _edited_node(base: type, made) -> object:
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write;
         # a drawing kept by a fidelity is counted as drawn, and one that cannot be opened raises an OSError naming no file.
+        # A drawing format may be given its own outcome, by its name.
         outcome["drawn"] += 1
         outcome.setdefault("drawn_by", []).append(id(self))
-        if outcome.get("draws") is OSError:
+        draws = outcome.get("draws", False)
+        draws = draws.get(format, False) if isinstance(draws, dict) else draws
+        if draws is OSError:
             raise OSError("the drawing is open in another program")
-        if outcome.get("draws") is KeyError:
+        if draws is KeyError:
             raise KeyError("cell cart-1 is drawn twice")
-        return outcome.get("draws", False)
+        if draws is FileChangedOutside:
+            raise FileChangedOutside(Path("cart.drawio"), ["<mxfile/>\n"], ["<mxfile>by hand</mxfile>\n"])
+        if draws is GraphLetGo:
+            raise GraphLetGo("the session let go of the graph")
+        return draws
 
     kind = type(f"Edited{base.__name__}", (base,), {
         "persisted_on": property(lambda self: graph),
@@ -409,8 +418,57 @@ with shared_context("a persistent node of a practice"):
         with it("should tell the chat the drawing failed, naming its error"):
             expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "KeyError: 'cell cart-1 is drawn twice'")]))
 
-        with it("should keep the change waiting for the drawing"):
-            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+        with it("should keep the change waiting for the drawing, saying what failed there"):
+            expect((self.graph.changes.behind(DRAWIO), self.graph.changes.failure_of("drawio"))).to(equal((1, "drawio could not write change 1 (rename on cart) to cart.md: KeyError: 'cell cart-1 is drawn twice'")))
+
+    # Card 538f6faa5e6e: a drawing whose write failed and was told, followed by another whose write raised an error no
+    # write names, was told twice, its own failure replaced by the other's.
+    with context("that is renamed from a view, into two drawings"):
+        with before.each:
+            self.node.fidelities_writing[0].session_output.chosen_formats.extend(["drawio", "whiteboard"])
+            self.graph.active_formats.append("whiteboard")
+
+        with context("the first of which cannot be opened and the second raises an error no write names"):
+            with before.each:
+                self.outcome["draws"] = {"drawio": OSError, "whiteboard": KeyError}
+                _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
+                WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+            with it("should tell the chat each drawing's failure once"):
+                expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "the drawing is open in another program"), ("whiteboard", "KeyError: 'cell cart-1 is drawn twice'")]))
+
+            with it("should keep the change waiting for the first drawing, saying its own failure"):
+                expect((self.graph.changes.behind(DRAWIO), self.graph.changes.failure_of("drawio"))).to(equal((1, "drawio could not write change 1 (rename on cart) to cart.md: the drawing is open in another program")))
+
+        with context("the first of which draws it and the second raises an error no write names"):
+            with before.each:
+                self.outcome["draws"] = {"drawio": True, "whiteboard": KeyError}
+                _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
+                WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+            with it("should tell the chat only the second drawing failed"):
+                expect([each.format for each in self.graph.failures_told.told]).to(equal(["whiteboard"]))
+
+        with context("the first of which was changed by hand and the second raises an error no write names"):
+            with before.each:
+                self.outcome["draws"] = {"drawio": FileChangedOutside, "whiteboard": KeyError}
+                _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
+                WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+            with it("should tell the first drawing as a hand edit only, and the second as a failed write"):
+                expect([(type(each).__name__, each.format) for each in self.graph.failures_told.told]).to(equal([("HandEdit", "drawio"), ("FailedWrite", "whiteboard")]))
+
+        with context("the first of which cannot be opened and the second finds the graph let go of"):
+            with before.each:
+                self.outcome["draws"] = {"drawio": OSError, "whiteboard": GraphLetGo}
+                _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
+                WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+            with it("should tell the chat only the first drawing's own failure"):
+                expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "the drawing is open in another program")]))
+
+            with it("should keep the change waiting for the second drawing"):
+                expect(self.graph.changes.behind(WHITEBOARD)).to(equal(1))
 
     with context("that is renamed in a file changed by hand"):
         with before.each:

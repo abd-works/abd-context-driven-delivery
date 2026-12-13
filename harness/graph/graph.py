@@ -2582,7 +2582,7 @@ class Graph(GraphExplorer):
                 self.reads.refresh([str(failed)], apart=False, checks=False)
             except (UnreadableDrawio, UnreadableBoard) as unreadable:
                 # The file its last write failed on still cannot be read: the format stays failed, its changes waiting.
-                log.failed(format, str(unreadable), failed)
+                log.failed(format, str(unreadable), failed, log.failed_at(format))
                 return 0
         for change in behind:
             if log.position_of(written) >= change.position:
@@ -2598,7 +2598,7 @@ class Graph(GraphExplorer):
                     log.passed(written, change.position)
                     continue
                 failed = self._not_found(change, format, gone)
-                log.failed(format, failed.said, self._on_disk(change))
+                log.failed(format, failed.said, self._on_disk(change), change.position)
                 self.failures_told.failed(failed)
                 self._failed_in_synch.add(written.key)
                 break
@@ -2661,7 +2661,7 @@ class Graph(GraphExplorer):
                 node.write_in(format, change)
         except Exception as raised:  # noqa: BLE001 - told as the format's failed write, never answered as written
             failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
-            self.changes.failed(format, failed.said, Path(change.file))
+            self.changes.failed(format, failed.said, Path(change.file), change.position)
             self.failures_told.failed(failed)
             return False
         return True

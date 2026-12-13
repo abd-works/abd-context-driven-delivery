@@ -312,9 +312,9 @@ class ChangeLog:
         # positions were kept for each fidelity names it, is where each of its fidelities without a position of its own
         # stands.
         self._positions: dict[str, int] = {}
-        # The formats whose last write failed, with what failed and on which file, until a write of that format passes a
-        # change.
-        self._failed: dict[str, tuple[str, Path | None]] = {}
+        # The formats whose last write failed, with what failed, on which file and at which change's position, until a
+        # write of that format passes a change.
+        self._failed: dict[str, tuple[str, Path | None, int]] = {}
         # The last position given, which a trim keeps, so a position is never given twice.
         self._last = 0
         # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
@@ -507,20 +507,27 @@ class ChangeLog:
             self._read()
             return list(self._positions.values())
 
-    def failed(self, format: str, failure: str, file: Path) -> None:
-        """Remember that format's last write failed on file, with what failed, until it passes a change."""
+    def failed(self, format: str, failure: str, file: Path, position: int) -> None:
+        """Remember that format's last write failed on file, at the change at position, with what failed, until it
+        passes a change."""
         with self._lock:
-            self._failed[format] = (failure, Path(file))
+            self._failed[format] = (failure, Path(file), position)
 
     def failure_of(self, format: str) -> str:
         """What failed on format's last write; empty when it did not fail."""
         with self._lock:
-            return self._failed.get(format, ("", None))[0]
+            return self._failed.get(format, ("", None, 0))[0]
 
     def failed_file_of(self, format: str) -> Path | None:
         """The file format's last write failed on; none when it did not fail."""
         with self._lock:
-            return self._failed.get(format, ("", None))[1]
+            return self._failed.get(format, ("", None, 0))[1]
+
+    def failed_at(self, format: str) -> int:
+        """The position of the change format's last write failed at, which a write after an edit's answer tells no
+        second time; 0 when it did not fail."""
+        with self._lock:
+            return self._failed.get(format, ("", None, 0))[2]
 
     def trim_to(self, position: int) -> None:
         """Drop each change up to position, which every format and the saved graph hold, and keep the rest: the file
