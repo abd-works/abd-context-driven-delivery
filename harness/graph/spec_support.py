@@ -131,6 +131,8 @@ class DrawingFormats:
         self.whole = 0
         # The drawing each render was drawn onto, empty for one drawn onto no drawing.
         self.drawn_onto: list[str] = []
+        # Whether each render was made only to say the ids it gives its cells (*DrawnPaths* ``saying_ids_only``).
+        self.ids_only: list[bool] = []
 
     def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
         return graph.model
@@ -143,6 +145,7 @@ class DrawingFormats:
         self.renders += 1
         self.nodes_drawn += len(request.drawn.nodes)
         self.drawn_onto.append(str(request.previous))
+        self.ids_only.append(DrawnPaths.is_saying_ids_only())
         drawing = DrawioFile()
         page = drawing.add_page("Model", "model")
         if self.misreads and len(request.drawn.nodes) < self.whole:

@@ -137,6 +137,8 @@ class _GatheredKeys(dict):
 _GATHERED: ContextVar[_GatheredKeys | None] = ContextVar("drawn_paths", default=None)
 # The id the drawing a render is drawn onto gives the cell drawn for each key, while a rename is drawn.
 _HELD: ContextVar[dict[CellKey, str] | None] = ContextVar("held_ids", default=None)
+# Whether the render running is made only to say the ids it gives its cells, and is written nowhere.
+_IDS_ONLY: ContextVar[bool] = ContextVar("ids_only", default=False)
 
 
 class DrawnPaths:
@@ -161,6 +163,24 @@ class DrawnPaths:
         ``held``; none outside it, or for a cell that drawing does not draw."""
         held = _HELD.get()
         return held.get((*paths, part)) if held is not None else None
+
+    @staticmethod
+    @contextmanager
+    def saying_ids_only() -> Iterator[None]:
+        """Say, while the block runs, that each render is made only to say the ids it gives its cells and is written
+        nowhere, so an adapter may leave out what gives no id and takes time, such as routing an arrow the drawing drawn
+        onto does not hold yet: before a rename on a class diagram 44 arrows behind its model, that routing took 65 s
+        of the edit's answer (card 31d9b81ec20e)."""
+        token = _IDS_ONLY.set(True)
+        try:
+            yield
+        finally:
+            _IDS_ONLY.reset(token)
+
+    @staticmethod
+    def is_saying_ids_only() -> bool:
+        """Whether the render running is made only to say the ids it gives its cells (``saying_ids_only``)."""
+        return _IDS_ONLY.get()
 
     @staticmethod
     @contextmanager

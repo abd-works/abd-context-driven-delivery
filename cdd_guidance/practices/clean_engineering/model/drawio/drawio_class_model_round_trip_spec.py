@@ -328,3 +328,30 @@ with description("a class diagram drawn from the knowledge graph over itself onc
     with it("should keep the arrow that joins it, under its id, joining the card by the id it has now"):
         arrow, _source, target = _arrow_ends(self.first)[0]
         expect(_arrow_ends(self.again)).to(equal([(arrow, _card_place(self.again, "Purchase")[0], target)]))
+
+
+# Card 31d9b81ec20e: a render made only for the ids before a rename routed every arrow the drawing did not hold yet, 65 s
+# for the 44 arrows tools-model.drawio lacked, before the edit was answered; the render written after it routes them.
+with description("a class diagram drawn from the knowledge graph over a drawing that lacks one of its arrows, only to say the ids of its cells") as self:
+    with before.all:
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+        from harness.graph.drawn_ids import DrawnPaths
+        from harness.graph.rule_fixture import RuleFixture
+
+        lacking = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_MODEL})
+        channel = DrawIOCleanEngineeringModel()
+        channel.keep_positioning = True
+        first = channel.render(GraphClassModel(lacking.practice.reading).drawn([lacking.root / ".context/shop-model.md"]), Written(folder=lacking.root / ".context"))
+        related = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_WITH_LINES})
+        drawn = GraphClassModel(related.practice.reading).drawn([related.root / ".context/shop-model.md"])
+        with DrawnPaths.gathering() as said, DrawnPaths.saying_ids_only():
+            self.ids_only = channel.render(drawn, Written(previous=first, folder=related.root / ".context"))
+        self.said = dict(said)
+        self.arrow = next(cell for cell in ET.fromstring(self.ids_only).iter("mxCell") if cell.get("edge") == "1")
+
+    with it("should say the nodes the arrow it lacked joins"):
+        expect(len(self.said[self.arrow.get("id")])).to(equal(3))
+
+    with it("should draw that arrow unrouted, its ends anchored at no side of either card"):
+        expect(("exitX" in self.arrow.get("style", ""), list(self.arrow.iter("mxPoint")))).to(equal((False, [])))

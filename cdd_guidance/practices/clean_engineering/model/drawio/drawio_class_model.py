@@ -521,8 +521,13 @@ class ClassDiagramPageWriter(ClassViewPage):
             card.append_to(root_el)
         kept_pairs = self._copy_kept_edges(root_el, cards, previous_edges)
         new_arrows = [arrow for arrow in arrows if (arrow.source, arrow.target) not in kept_pairs]
-        kept_paths = [self._edge_waypoints(previous_edges[pair]) for pair in kept_pairs]
-        self._append_edges(root_el, cards, ArrowRouter(list(cards.values()), new_arrows, kept_paths=kept_paths).route())
+        if DrawnPaths.is_saying_ids_only():
+            # Made only for the ids of its cells and written nowhere: an arrow the drawing lacks gets its id unrouted,
+            # since routing the 44 arrows tools-model.drawio lacked took 65 s before an edit was answered (card 31d9b81ec20e).
+            self._append_edges(root_el, cards, new_arrows, anchored=False)
+        else:
+            kept_paths = [self._edge_waypoints(previous_edges[pair]) for pair in kept_pairs]
+            self._append_edges(root_el, cards, ArrowRouter(list(cards.values()), new_arrows, kept_paths=kept_paths).route())
         graph.set('pageWidth', str(int(max((card.geometry.x + card.geometry.w for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
         graph.set('pageHeight', str(int(max((card.geometry.y + card.geometry.h for card in cards.values()), default=0) + PAGE_EDGE_ALLOWANCE)))
 
@@ -551,14 +556,15 @@ class ClassDiagramPageWriter(ClassViewPage):
     def _edge_waypoints(self, edge: ET.Element) -> List[Tuple[int, int]]:
         return [(int(float(point.get('x', 0))), int(float(point.get('y', 0)))) for point in edge.iter('mxPoint')]
 
-    def _append_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], routed: List[DiagramArrow]) -> None:
-        """Each routed arrow as an edge cell, numbered after the highest numeric id already on the page."""
+    def _append_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], routed: List[DiagramArrow], anchored: bool = True) -> None:
+        """Each routed arrow as an edge cell, numbered after the highest numeric id already on the page; with anchored
+        false, each arrow as an edge cell with no route, its ends anchored at no side of either card."""
         used_ids = [int(cell.get('id')) for cell in root_el.iter('mxCell') if (cell.get('id') or '').isdigit()]
         first_id = max(used_ids, default=len(cards) + 10) + 1
         for offset, arrow in enumerate(routed):
-            root_el.append(self._edge_cell(arrow, cards, str(first_id + offset)))
+            root_el.append(self._edge_cell(arrow, cards, str(first_id + offset), anchored))
 
-    def _edge_cell(self, arrow: DiagramArrow, cards: Dict[str, DrawIOClass], edge_id: str) -> ET.Element:
+    def _edge_cell(self, arrow: DiagramArrow, cards: Dict[str, DrawIOClass], edge_id: str, anchored: bool = True) -> ET.Element:
         style = EDGE_STYLES.get(arrow.kind, DEFAULT_EDGE_STYLE)
         if arrow.straight:
             style = style.replace('edgeStyle=orthogonalEdgeStyle;', 'edgeStyle=none;')
@@ -567,7 +573,7 @@ class ClassDiagramPageWriter(ClassViewPage):
         if unmarked:
             style = f"{style}{UNMARKED_STYLE_KEY}={','.join(unmarked)};"
         cell = ET.Element('mxCell', attrib={
-            'id': edge_id, 'value': arrow.label, 'style': self._anchored_style(style, arrow, cards), 'edge': '1',
+            'id': edge_id, 'value': arrow.label, 'style': self._anchored_style(style, arrow, cards) if anchored else style, 'edge': '1',
             'source': arrow.source, 'target': arrow.target, 'parent': '1',
         })
         geo = ET.SubElement(cell, 'mxGeometry', attrib={'relative': '1', 'as': 'geometry'})

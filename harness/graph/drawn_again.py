@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import threading
 import weakref
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -145,6 +147,18 @@ class RendersKept:
         kept = self.last(drawing, format, files)
         return kept.keys if kept is not None and kept.changes == _changes_of(graph) else None
 
+    def keys_drawn_over(self, drawing: Path, format: Format, files: list[Path], held: str) -> DrawnKeys | None:
+        """The ids the cells of drawing, which holds held now, were given by the last render of it in format from files,
+        each keyed by the nodes it draws, when that render wrote held and was drawn over the drawing by a practice that
+        says no parts its drawings show, as Clean Engineering's class diagrams, so its ids are the ones a render over the
+        drawing gives (*DrawnAgain* ``ids``); whatever the graph took since, since they say what the drawing holds. None
+        otherwise: a class diagram 44 arrows behind its model routed every one of them to find its ids before a rename
+        (card 31d9b81ec20e)."""
+        kept = self.last(drawing, format, files)
+        if kept is None or kept.parts is not None or kept.cells is None or kept.written != held:
+            return None
+        return kept.cells.keys
+
     def last(self, drawing: Path, format: Format, files: list[Path]) -> RenderKept | None:
         """The last render of drawing in format from files, whatever the graph took since."""
         with self._guard:
@@ -156,9 +170,9 @@ class RendersKept:
         removed took off."""
         with self._guard:
             for key, kept in list(self._kept.items()):
-                if key[:2] != (str(drawing), format.name) or kept.written != held or kept.parts is None or kept.cells is None:
+                if key[:2] != (str(drawing), format.name) or kept.written != held or kept.cells is None:
                     continue
-                parts = tuple(part for part in kept.parts if not _at_or_under(part.path, removed.path))
+                parts = tuple(part for part in kept.parts if not _at_or_under(part.path, removed.path)) if kept.parts is not None else None
                 self._kept[key] = replace(kept, parts=parts, written=text, cells=kept.cells.with_part(removed.drawn, DrawnKeys()))
 
     def keep(self, drawing: Path, format: Format, files: list[Path], graph: Any, render: RenderKept) -> None:
@@ -210,8 +224,7 @@ class DrawnAgain:
         with DrawnPaths.gathering() as said:
             rendered = formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
         written = self._kept_onto(held, rendered)
-        if parts is not None:
-            self._keep(graph, files, RenderKept(None, parts, written, cells=CellsDrawn(self._format, str(rendered.content), said)))
+        self._keep(graph, files, RenderKept(None, parts, written, cells=CellsDrawn(self._format, str(rendered.content), said)))
 
     def _part_drawn_alone(self, formats: Any, drawn: object, graph: Any, files: list[Path], parts: tuple[DrawnPart, ...] | None) -> bool:
         """Draw drawn by rendering alone the one part at the top of it that differs from what the last render drew, when
@@ -329,15 +342,22 @@ class DrawnAgain:
         the parts its drawings show renders the model alone, onto no drawing; one that says none, as Clean Engineering's
         class diagrams, renders it onto the drawing as it is (``_held_as_it_is``), which keeps each card where it is and
         each arrow's route: drawn onto no drawing, a class diagram laid out every card and routed every arrow again, 35 to
-        44 s before a class was taken off tools-model.md, where onto the drawing it took 0.05 s (card 6c328cb97f39)."""
+        44 s before a class was taken off tools-model.md, where onto the drawing it took 0.05 s (card 6c328cb97f39).
+        For a practice that says no parts, the cells the last render wrote over the drawing, while the drawing is as it
+        wrote it (*RendersKept* ``keys_drawn_over``); else the render is made only to say the ids (*DrawnPaths*
+        ``saying_ids_only``), so an arrow the drawing does not hold yet is not routed before the edit is answered: on a
+        class diagram 44 arrows behind its model that took 65 s (card 31d9b81ec20e)."""
         kept = renders_kept(graph).keys_of(self._drawing, self._format, files, graph)
+        if kept is None:
+            kept = renders_kept(graph).keys_drawn_over(self._drawing, self._format, files, self._held_as_it_is)
         if kept is not None:
             return kept
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return DrawnKeys()
         parts = formats.drawn_parts(drawn)
-        keys, rendered = self._rendered_alone(formats, drawn, onto=self._held_as_it_is if parts is None else "")
+        with DrawnPaths.saying_ids_only():
+            keys, rendered = self._rendered_alone(formats, drawn, onto=self._held_as_it_is if parts is None else "")
         self._keep(graph, files, RenderKept(keys, parts, rendered=rendered))
         return keys
 
@@ -362,14 +382,14 @@ class DrawnAgain:
         if self._stands_as_drawn(graph, files, parts) or self._renamed_alone(formats, drawn, graph, files, before.path, now):
             return True
         ids, drawn_before = DrawnIds(self._format), before.drawn.renamed(before.path, now)
-        with DrawnPaths.held(drawn_before):
+        with DrawnPaths.held(drawn_before), _saying_ids_only(parts is None):
             after, rendered = self._rendered_alone(formats, drawn, onto=self._held if parts is None else "")
         held = ids.taken_out(self._held, ids.unpaired(drawn_before, after))
         held = ids.rekeyed(held, ids.paired(drawn_before, after))
         if parts is None:
             after, rendered = self._rendered_alone(formats, drawn, onto=held)
         written = self._kept_onto(held, rendered)
-        self._keep(graph, files, RenderKept(after, parts, written))
+        self._keep(graph, files, RenderKept(after, parts, written, cells=CellsDrawn(self._format, keys=after)))
         return True
 
     def _renamed_alone(self, formats: Any, drawn: object, graph: Any, files: list[Path], was: str, now: str) -> bool:
@@ -439,6 +459,17 @@ class DrawnAgain:
         """Write text as the drawing, through the text the graph keeps of it, when it differs."""
         if text != self._held:
             self._texts.write(self._drawing, text.splitlines(keepends=True))
+
+
+@contextmanager
+def _saying_ids_only(only: bool) -> Iterator[None]:
+    """Say, while the block runs, that each render is made only for its ids (*DrawnPaths* ``saying_ids_only``) when
+    only says so; nothing otherwise."""
+    if not only:
+        yield
+        return
+    with DrawnPaths.saying_ids_only():
+        yield
 
 
 def _top_part_changed(before: tuple[DrawnPart, ...], after: tuple[DrawnPart, ...]) -> str:

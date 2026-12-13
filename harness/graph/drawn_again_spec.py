@@ -111,6 +111,26 @@ with description("a drawing drawn again from the model the graph holds") as self
             before_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
             expect(before_edit.of_its_edit().ids).to(equal(("0", "1", "n--order")))
 
+        # Card 31d9b81ec20e: on a class diagram 44 arrows behind its model, the render before a rename routed every
+        # missing arrow, 65 s, before the edit was answered; a render made only for its ids routes none.
+        with it("should render the model only to say the ids it gives its cells"):
+            self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            expect(self.formats.ids_only[-1]).to(equal(True))
+
+    with context("drawn again over the person's note, then edited once the graph holds another node"):
+        with before.each:
+            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+            renders = self.formats.renders
+            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))
+            self.next_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            self.renders_before = self.formats.renders - renders
+
+        with it("should keep the cells the drawing holds, as the render that wrote it drew them"):
+            expect(self.next_edit.drawn.keys).to(equal({"n--order": ("m/order", ""), "n--line": ("m/line", "")}))
+
+        with it("should render nothing to find them"):
+            expect(self.renders_before).to(equal(0))
+
     with context("that renames the node at m/order to m/purchase"):
         with before.each:
             self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
@@ -118,6 +138,7 @@ with description("a drawing drawn again from the model the graph holds") as self
             renders = len(self.formats.drawn_onto)
             self.again.renamed(self.formats, self.graph, [self.file], self.kept, "m/purchase")
             self.drawn_onto = self.formats.drawn_onto[renders:]
+            self.ids_only = self.formats.ids_only[renders:]
             self.text = self.drawing.read_text(encoding="utf-8")
 
         with it("should give the renamed node's cell its new id and name"):
@@ -127,6 +148,11 @@ with description("a drawing drawn again from the model the graph holds") as self
         # 46 to 50 s for a class renamed on tools-model.md.
         with it("should draw the model onto the drawing as it is, never onto no drawing"):
             expect([onto for onto in self.drawn_onto if not onto.strip()]).to(equal([]))
+
+        # Card 31d9b81ec20e: the render that finds the ids after the rename routed every arrow the drawing lacked, then
+        # the render written routed them all again.
+        with it("should find the ids after the rename by a render that only says them, then write the drawing from one that draws everything"):
+            expect(self.ids_only).to(equal([True, False]))
 
         with it("should write the drawing from a render drawn onto it with the renamed node's cell under its new id"):
             expect('id="n--purchase"' in self.drawn_onto[-1] and 'id="n--order"' not in self.drawn_onto[-1]).to(equal(True))
@@ -176,8 +202,10 @@ with description("a drawing drawn again from the model the graph holds") as self
             self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/total", "Total"))
             self.next_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/purchase")
 
-        with it("should keep the cells the graph draws now"):
-            expect(self.next_edit.drawn.keys).to(equal({"n--purchase": ("m/purchase", ""), "n--total": ("m/total", "")}))
+        # Card 31d9b81ec20e: the cells the drawing holds are those the rename's render wrote, while the drawing is as it
+        # wrote it, whatever the graph took since; a render of the graph now finds cells the drawing does not hold yet.
+        with it("should keep the cells the drawing holds, as the rename's render wrote them"):
+            expect(self.next_edit.drawn.keys).to(equal({"n--purchase": ("m/purchase", ""), "n--line": ("m/line", "")}))
 
     with context("that removes the node at m/order"):
         with before.each:
