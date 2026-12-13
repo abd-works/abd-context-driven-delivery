@@ -339,12 +339,13 @@ async function noteAgentFinished($: EngineInterface, agentId: string): Promise<v
 
 /** The robots, of names, whose sub-agent is at work now: its loop is in a turn (turn.start without its turn.complete,
  * kept in workingAgents), or it is in agentsAtWork, found by the id robotAgents holds for the robot or by the
- * description the hand-out gave it, "<robot>: ...", so a robot whose launch the band did not see still shows working. */
+ * description the hand-out gave it, "<robot>: ..." or "<robot> <number>: ...", so a robot whose launch the band did not
+ * see still shows working. */
 function runningRobotsOf(names: string[], robots: Record<string, string>, inTurn: string[], atWork: AgentAtWork[]): string[] {
   const isRunning = (robot: string) => {
     const agentId = robots[robot]
     if (agentId !== undefined && (inTurn.includes(agentId) || atWork.some(agent => agent.id === agentId))) return true
-    return atWork.some(agent => isSameRobot(NAMED_DESCRIPTION.exec(agent.description)?.[1], robot))
+    return atWork.some(agent => isRobotDescribed(agent.description, robot))
   }
   return [...new Set(names)].filter(isRunning)
 }
@@ -2165,6 +2166,15 @@ const CARD_OF_PROMPT = /\bcard \[([^\]\s]+)\]/i
 const CARD_STARTING_PROMPT = /^\s*card \[([^\]\s]+)\]:/i
 // The name a description starts with, before its colon, such as Robot 20 in "Robot 20: fix the review items".
 const NAMED_DESCRIPTION = /^\s*([^:\n]{1,40}):\s*/
+// The number a lead writes after a robot's name to tell its starts apart, such as the 33 of "Graph 33".
+const ROBOT_START_NUMBER = /\s+\d+$/
+
+/** Whether a sub-agent's description names this robot: it starts with the robot's name, alone or followed by a number,
+ * and a colon, as "Graph: ..." or "Graph 33: ...". */
+function isRobotDescribed(description: string, robot: string): boolean {
+  const named = NAMED_DESCRIPTION.exec(description)?.[1] ?? ''
+  return isSameRobot(named, robot) || isSameRobot(named.trim().replace(ROBOT_START_NUMBER, ''), robot)
+}
 
 /** This chat starts a sub-agent for a robot: the card its prompt names, else the robot its description starts with.
  * The task then goes by that robot's name on the queue, whatever name this chat wrote, and the robot goes with the
@@ -2282,17 +2292,27 @@ async function noteCardHanded($: EngineInterface, robot: string, words: string):
   }
 }
 
-/** The robot on the queue a sub-agent is started for: the robot of the card its prompt names, else the robot whose
- * name its description starts with. */
+/** The robot on the queue a sub-agent is started for: the robot of the card its prompt starts with; else the robot its
+ * description names, with or without a number after the name; else, for a robot agent, the robot of the card its prompt
+ * names further on, as "You are Graph robot 33. Card [id]: ...". Any other sub-agent whose prompt only mentions a card,
+ * such as the handoff writer, is no robot's. */
 async function robotOfSpawn($: EngineInterface, spawn: AgentSpawnInput): Promise<string | undefined> {
   const goals = (await heldQueue($)).prompts
-  const card = CARD_STARTING_PROMPT.exec(spawn.prompt)?.[1]
-  const cardRobot = goals.find(goal => goal.id === card)?.robot
-  if (cardRobot) {
-    return cardRobot
+  const robotOfCard = (card: string | undefined) => (card === undefined ? undefined : goals.find(goal => goal.id === card)?.robot || undefined)
+  const startingRobot = robotOfCard(CARD_STARTING_PROMPT.exec(spawn.prompt)?.[1])
+  if (startingRobot) {
+    return startingRobot
   }
-  const named = NAMED_DESCRIPTION.exec(spawn.description)?.[1]?.trim() ?? ''
-  return robotsOf(goals, await read($, tasks)).map((task, place) => agentNameOf(task, place)).find(name => isSameRobot(named, name))
+  const described = robotsOf(goals, await read($, tasks)).map((task, place) => agentNameOf(task, place)).find(name => isRobotDescribed(spawn.description, name))
+  if (described || !isRobotAgent(spawn)) {
+    return described
+  }
+  return robotOfCard(CARD_OF_PROMPT.exec(spawn.prompt)?.[1])
+}
+
+/** Whether a spawn starts one of the robot agents the hand-out starts robots as. */
+function isRobotAgent(spawn: AgentSpawnInput): boolean {
+  return KIND_OF_AGENT[(spawn as { subagent_type?: string }).subagent_type ?? ''] !== undefined
 }
 
 /**

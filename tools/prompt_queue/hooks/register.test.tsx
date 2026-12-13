@@ -3937,6 +3937,40 @@ test("a sub-agent started for a card is remembered as the card's robot", async (
   expect(seeded.stored.robotAgents?.value).toEqual({ Bolt: 's1' })
 })
 
+// Card 10dce287e03b (2026-12-13): the lead started robots described 'Cleanup 3: ...', 'Graph 33: ...' and 'Tools 6: ...',
+// their prompts starting 'You are Graph robot 33. Card [c62eddea46ce]: ...', and the band showed none of them working.
+const NUMBERED_STARTS = [
+  { description: 'Sparky 3: Write the scenarios', prompt: 'You are Sparky robot 3. Card [a]: Write the scenarios', robot: 'Sparky' },
+  { description: 'Bolt 33: run the tests', prompt: 'You are Bolt robot 33. Card [b]: Run the unit tier', robot: 'Bolt' },
+  { description: 'Sparky 6: Validate them', prompt: 'You are Sparky robot 6. Card [c]: Validate them', robot: 'Sparky' },
+]
+
+for (const start of NUMBERED_STARTS) {
+  test(`a robot agent described '${start.description}' is the card's robot`, async ($, on) => {
+    const { seeded } = await agentStarted($, on, start.description, start.prompt, 'strategic-robot')
+
+    expect(seeded.stored.robotAgents?.value).toEqual({ [start.robot]: 's1' })
+  })
+
+  test(`a robot agent described '${start.description}' goes by its robot's name on the queue`, async ($, on) => {
+    const { started } = await agentStarted($, on, start.description, start.prompt, 'strategic-robot')
+
+    expect(started).toEqual([`${start.robot}: ${start.description.slice(start.description.indexOf(':') + 2)}`])
+  })
+}
+
+test("a robot agent whose description names no robot is the robot of the card its prompt names further on", async ($, on) => {
+  const { seeded } = await agentStarted($, on, 'Fix the band', 'You are a robot of the queue. Card [b]: Run the unit tier', 'tactical-robot')
+
+  expect(seeded.stored.robotAgents?.value).toEqual({ Bolt: 's1' })
+})
+
+test("a description starting with a robot's name and more words than a number names no robot", async ($, on) => {
+  const { seeded } = await agentStarted($, on, 'Sparky robot notes: tidy up', 'Tidy up the notes.')
+
+  expect(seeded.stored.robotAgents?.value ?? {}).toEqual({})
+})
+
 /** This chat's Agent call starting a robot for card [b]: the engine starts the sub-agent the call asks for, and the call
  * answers as given. The queue's stored state after it. */
 async function agentCalled($: TestEngine, on: TestOn, answer: Record<string, unknown>) {
@@ -4066,6 +4100,10 @@ test('a robot whose sub-agent was killed is grey, picture and name', async ($, o
 
 test('a robot whose launch the band did not see is orange while a running sub-agent carries its name in its description', async ($, on) => {
   expect(await sparkyWithListed($, on, {}, [{ id: 'x9', status: 'running', description: 'Sparky: card 1' }])).toEqual([LOOK.accent, true])
+})
+
+test("a robot whose launch the band did not see is orange while a running sub-agent's description starts with its name and a number", async ($, on) => {
+  expect(await sparkyWithListed($, on, {}, [{ id: 'x9', status: 'running', description: 'Sparky 3: card 1' }])).toEqual([LOOK.accent, true])
 })
 
 test('a running sub-agent named for another robot leaves this robot grey', async ($, on) => {
