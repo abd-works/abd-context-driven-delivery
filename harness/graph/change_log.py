@@ -217,6 +217,31 @@ class HeldPasses:
         self.kept[written] = min(self.kept.get(written, position), position)
 
 
+class ChangesSince:
+    """The changes a change log kept after one position, read from it once (``ChangeLog.changes_since``), which give
+    the path each node held then where it stands now."""
+
+    def __init__(self, changes: list[NodeChange]) -> None:
+        self._changes = changes
+        # The path each path asked for stands at now, kept, since many cells of a drawing name one node.
+        self._now: dict[str, str | None] = {}
+
+    def path_of(self, path: str) -> str | None:
+        """The path the node at path stands at now: each change, a rename or a move of it or of a node above it, gives
+        it in turn (*NodeChange* ``path_after``); None once a change removed it or a node above it."""
+        if path not in self._now:
+            self._now[path] = self._path_through(path)
+        return self._now[path]
+
+    def _path_through(self, path: str) -> str | None:
+        now: str | None = path
+        for later in self._changes:
+            now = later.path_after(now)
+            if now is None:
+                return None
+        return now
+
+
 class EditTurn:
     """The turn the edits of one change log take (``ChangeLog.taking_turns``): a lock one thread holds at a time, as
     many times as it takes it, that knows which thread holds it, so a caller asks whether it holds the turn
@@ -394,16 +419,14 @@ class ChangeLog:
 
     def path_since(self, path: str, position: int, until: int | None = None) -> str | None:
         """The path the node at path held when the log stood at position holds now, or once the log stood at until when
-        given: each change after position, a rename or a move of it or of a node above it, gives it in turn
-        (*NodeChange* ``path_after``); None once a change removed it or a node above it."""
-        now: str | None = path
-        for later in self.after(position):
-            if until is not None and later.position > until:
-                break
-            now = later.path_after(now)
-            if now is None:
-                return None
-        return now
+        given (*ChangesSince* ``path_of``)."""
+        return self.changes_since(position, until).path_of(path)
+
+    def changes_since(self, position: int, until: int | None = None) -> ChangesSince:
+        """The changes kept after position, up to until when given, read once, that bring each of many paths to where
+        it stands: a drawing's cells read the log once, where each path part of each cell's key read it again, hundreds
+        of reads for a 44-arrow class diagram (card 3ef1344c8d83)."""
+        return ChangesSince([change for change in self.after(position) if until is None or change.position <= until])
 
     def passed(self, written: FidelityFormat, position: int) -> None:
         """Record that a fidelity's format (written) has written every change up to position; one already past it, as

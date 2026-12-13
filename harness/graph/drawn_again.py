@@ -85,16 +85,16 @@ class DrawnBefore:
 
     def drawn_now(self, log: Any, now: str) -> DrawnKeys:
         """The keys a render of the graph now gives the cells drawn before the edit: each path where every change log
-        kept after at, the edit's own and each later one, left its node (*ChangeLog* ``path_since``); with no at, the
+        kept after at, the edit's own and each later one, left its node, the log read once (*ChangeLog* ``changes_since``); with no at, the
         edited node's path, and every path under it, written under now, its path after the edit."""
         if self.at is None:
             return self.drawn.renamed(self.path, now)
-        return self.drawn.moved(lambda path: log.path_since(path, self.at))
+        return self.drawn.moved(log.changes_since(self.at).path_of)
 
     def gone_now(self, log: Any) -> tuple[str, ...]:
         """The ids of the cells drawn before the edit for a node a change log kept after at removed (*DrawnKeys*
         ``gone``), which a render of the graph now no longer draws; none with no at."""
-        return () if self.at is None else self.drawn.gone(lambda path: log.path_since(path, self.at))
+        return () if self.at is None else self.drawn.gone(log.changes_since(self.at).path_of)
 
     def drawn_past(self, drawn: DrawnKeys, at: int) -> DrawnBefore:
         """This with drawn, keys of a render made once the graph took the edit and every change up to at: the drawing
@@ -500,7 +500,7 @@ class DrawnAgain:
         the drawing since, giving a renamed node's cells new ids, so the ids found when the edit was made name cells the
         drawing no longer holds: a class renamed twice kept a card of its middle name beside the card of its last one
         (card 549a3053d6cb). Its keys hold the paths the graph held when it was rendered: brought to the paths held when
-        the edit was made (*ChangeLog* ``path_since``), or, for a render made once the graph took this edit, as the
+        the edit was made (*ChangeLog* ``changes_since``), or, for a render made once the graph took this edit, as the
         drawing drew this edit already (*DrawnBefore* ``drawn_past``), since that render's thread took the Change Log's
         turn only after the next edit (card 10b7e773313b)."""
         over = renders_kept(graph).drawn_over(self._drawing, self._format, self._held_as_it_is)
@@ -511,13 +511,13 @@ class DrawnAgain:
             return replace(before, drawn=keys)
         if drawn_at > before.at:
             return before.drawn_past(keys, drawn_at)
-        return replace(before, drawn=keys.moved(lambda path: graph.changes.path_since(path, drawn_at, until=before.at)))
+        return replace(before, drawn=keys.moved(graph.changes.changes_since(drawn_at, until=before.at).path_of))
 
     def _keys_now(self, over: RenderKept, graph: Any) -> DrawnKeys:
         """The keys of the cells over, a render drawn over the drawing, drew, each path where every change graph's
-        Change Log kept since that render left its node (*ChangeLog* ``path_since``)."""
+        Change Log kept since that render left its node, the log read once (*ChangeLog* ``changes_since``)."""
         keys, drawn_at = over.cells.keys, over.changes[1]
-        return keys if drawn_at is None else keys.moved(lambda path: graph.changes.path_since(path, drawn_at))
+        return keys if drawn_at is None else keys.moved(graph.changes.changes_since(drawn_at).path_of)
 
     def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its

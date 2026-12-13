@@ -8,9 +8,9 @@ from pathlib import Path
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.graph.change_log import NodeChange
+from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore, renders_kept
-from harness.graph.drawn_ids import DrawnIds
+from harness.graph.drawn_ids import DrawnIds, DrawnKeys
 from harness.graph.file_texts import FileTexts
 from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, PartDrawingFormats
 from harness.graph.writes_after_answer import WritesAfterAnswer
@@ -636,3 +636,51 @@ with description("a drawing whose rename is drawn once the next edit is taken") 
 
         with it("should keep the other node's cell where the person placed it"):
             expect(self.edits.x_of("n--line")).to(equal("900"))
+
+
+class _LogReadsCounted(ChangeLog):
+    """A change log kept in memory that counts how many times its changes after a position are read."""
+
+    def __init__(self) -> None:
+        super().__init__(None)
+        self.reads = 0
+
+    def after(self, position: int) -> list[NodeChange]:
+        self.reads += 1
+        return super().after(position)
+
+
+def _drawn_cells(count: int) -> DrawnKeys:
+    """A drawing's cells for count classes of one model, each joined to the next by an arrow."""
+    nodes = [f"m/class-{each}" for each in range(count)]
+    keys = {f"n--class-{each}": (node, "class") for each, node in enumerate(nodes)}
+    keys.update({f"a--class-{each}": (nodes[each], nodes[each + 1], "arrow") for each in range(count - 1)})
+    return DrawnKeys(tuple(keys), keys)
+
+
+# Card 3ef1344c8d83: each path part of each cell's key read the whole log again, hundreds of reads for a 44-arrow
+# class diagram drawn after an edit's answer.
+with description("the cells drawn before an edit, brought to the paths the graph holds now") as self:
+    with before.each:
+        self.log = _LogReadsCounted()
+
+    with context("with a drawing of many cells and a rename kept since"):
+        with before.each:
+            self.log.append(NodeChange("cdd.Class", "m/class-0", "model.md", "rename", {"name": "Start"}))
+            self.log.reads = 0
+            DrawnBefore("model.drawio", "model.md", _drawn_cells(45), "m/class-0", 0).drawn_now(self.log, "m/start")
+
+        with it("should read the changes kept since once"):
+            expect(self.log.reads).to(equal(1))
+
+    with context("with a rename of a node and a later removal of it kept since"):
+        with before.each:
+            self.log.append(NodeChange("cdd.Class", "m/class-0", "model.md", "rename", {"name": "Start"}))
+            self.log.append(NodeChange("cdd.Class", "m/start", "model.md", "remove"))
+            self.before_edit = DrawnBefore("model.drawio", "model.md", _drawn_cells(2), "m/class-0", 0)
+
+        with it("should take off the node's cell and its arrow"):
+            expect(self.before_edit.gone_now(self.log)).to(equal(("n--class-0", "a--class-0")))
+
+        with it("should leave the paths of the cells taken off as they were drawn"):
+            expect(self.before_edit.drawn_now(self.log, "m/start").keys["n--class-0"]).to(equal(("m/class-0", "class")))
