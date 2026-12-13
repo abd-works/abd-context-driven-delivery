@@ -22,6 +22,7 @@ from harness.graph.graph_manifest import content_hash
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.process.process_ending import PROCESS_ENDING
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
@@ -78,7 +79,7 @@ def _checked_while_catching_up(graph: Graph, folder: Path) -> tuple[float, list[
             graph.reads.refreshed([str(folder / _CHECKED)], checked, apart=True, joins=True)
         return time.perf_counter() - started, graph.reads.put_off.waiting
     finally:
-        shutil.rmtree(checked.parent, ignore_errors=True)
+        FolderDeletion(checked.parent).delete_unheld()
 
 
 with description("a session's graph held as saved by a restarted server, with more files changed since than one batch"):
@@ -98,7 +99,7 @@ with description("a session's graph held as saved by a restarted server, with mo
     with after.all:
         self.graph.reads.put_off.stop()
         self.graph.build.stop_worker()
-        shutil.rmtree(self.folder.parent, ignore_errors=True)
+        FolderDeletion(self.folder.parent).delete_unheld()
 
     with it("should put off reading every file changed since, to read after the call answers"):
         expect(sorted(Path(path).resolve().relative_to(self.folder.resolve()).as_posix() for path in self.put_off_at_once)).to(equal(sorted(_CHANGED)))
@@ -177,7 +178,7 @@ with description("a session's graph catching up after a restart, when the server
 
     with after.all:
         self.graph.build.stop_worker()
-        shutil.rmtree(self.folder.parent, ignore_errors=True)
+        FolderDeletion(self.folder.parent).delete_unheld()
 
     with it("should have files left to read when it was stopped"):
         expect(len(self.left)).to(be_above(0))
@@ -207,7 +208,7 @@ with description("a session's graph catching up after a restart for longer than 
 
     with after.all:
         self.graph.build.stop_worker()
-        shutil.rmtree(self.folder.parent, ignore_errors=True)
+        FolderDeletion(self.folder.parent).delete_unheld()
 
     with it("should have saved the files it read before the restart, so the next server reads only the rest"):
         expect(len(self.kept)).to(be_above(1))

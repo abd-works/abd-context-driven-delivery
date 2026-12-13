@@ -185,7 +185,7 @@ with description("the check after an edit, on this repository's graph owing ever
     with it("should take about a warm check's time over the first check after a start, under 5 seconds"):
         expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))
 
-    with it("should take about validate's budget for the check after an edit over the check after it, under 3 seconds"):
+    with it("should take about validate's budget for the check after an edit over the check after it, under 2 seconds"):
         expect(self.run.seconds).to(be_below(_CHECK_BUDGET_SECONDS))
 
     with it("should leave the rules of the nodes it did not read owed, for the catch-up to pay"):

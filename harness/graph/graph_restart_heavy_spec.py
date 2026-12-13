@@ -19,6 +19,7 @@ from harness.graph.spec_support import graph_state, state_differences
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
@@ -94,7 +95,7 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
         self.saved = _saved_file(self.folder).read_bytes()
 
     with after.all:
-        shutil.rmtree(self.folder.parent, ignore_errors=True)
+        FolderDeletion(self.folder.parent).delete_unheld()
 
     with it("should read the whole working copy the first time, with no graph saved yet"):
         expect(self.first.steps).to(equal([(BuildStep.READ, None)]))
@@ -137,7 +138,7 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
 
         with after.all:
             (self.folder / _CHANGED).write_bytes((_SAMPLE / _CHANGED).read_bytes())
-            shutil.rmtree(self.copy.parent, ignore_errors=True)
+            FolderDeletion(self.copy.parent).delete_unheld()
 
         with it("should read again only that file"):
             expect(self.restarted.steps).to(equal([(BuildStep.REFRESH, [_CHANGED])]))
@@ -184,7 +185,7 @@ with description("a cdd server restarted on a folder whose session lays pattern 
         self.again = _RestartedServer(self.folder, ["cdd_architecture"])
 
     with after.all:
-        shutil.rmtree(self.folder.parent, ignore_errors=True)
+        FolderDeletion(self.folder.parent).delete_unheld()
 
     with it("should read the whole working copy once, with the session's overlays"):
         expect(self.overlaid.steps).to(equal([(BuildStep.READ, None)]))

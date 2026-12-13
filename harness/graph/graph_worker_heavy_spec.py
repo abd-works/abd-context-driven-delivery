@@ -24,6 +24,7 @@ from harness.mcp import tool_calls
 from harness.mcp.tool_calls import _StillRunning, _ToolCalls
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
@@ -149,7 +150,7 @@ with description("a graph built for a chat's call"):
         self.apart.load_files(str(self.root), ["clean_engineering"], ["src"], call=_FROM_A_CHAT)
 
     with after.all:
-        shutil.rmtree(self.root, ignore_errors=True)
+        FolderDeletion(self.root).delete_unheld()
 
     with it("should read the working copy in a worker process, never in the process answering chats"):
         expect(self.apart.working_copy_reads).to(equal(0))
@@ -244,7 +245,7 @@ with description("a graph built for a chat's call"):
             self.domain_reopened.reads.open_saved(self.domain)
 
         with after.all:
-            shutil.rmtree(self.domain, ignore_errors=True)
+            FolderDeletion(self.domain).delete_unheld()
 
         with it("should give DDD the building blocks a build in this process gives it"):
             expect(_ddd_nodes(self.domain_apart)).to(equal(_ddd_nodes(self.domain_here)))
@@ -296,7 +297,7 @@ with description("a graph built for a chat's call"):
                 self.refreshed = dict(zip(_READ_BY_EACH_PRACTICE, refreshing.map(refreshed_with, _READ_BY_EACH_PRACTICE)))
 
         with after.all:
-            shutil.rmtree(self.every.parent, ignore_errors=True)
+            FolderDeletion(self.every.parent).delete_unheld()
 
         with it("should hold every practice as the build that saved it held it"):
             expect(graph_state(self.reopened)).to(equal(self.fresh))
@@ -432,7 +433,7 @@ with description("a session's graph that a worker process saves"):
         self.graph.reads.hold_whole(apart=True)
 
     with after.all:
-        shutil.rmtree(self.root, ignore_errors=True)
+        FolderDeletion(self.root).delete_unheld()
 
     with it("should save the graph in the session's own folder"):
         expect((self.session / "graph.json").is_file()).to(equal(True))
@@ -490,7 +491,7 @@ with description("a render's call that waits past the budget on the worker proce
             KeptWorkerProcess.run = run
 
     with after.all:
-        shutil.rmtree(self.root, ignore_errors=True)
+        FolderDeletion(self.root).delete_unheld()
 
     with it("should outlive the budget, as a render's refresh in a worker does"):
         expect(self.first).to(be_a(_StillRunning))
@@ -529,7 +530,7 @@ with description("a story map's graph built for a chat's call"):
         self.apart.load_working_copy(str(self.root), {"stories": "."}, force=True, call=_FROM_A_CHAT)
 
     with after.all:
-        shutil.rmtree(self.root, ignore_errors=True)
+        FolderDeletion(self.root).delete_unheld()
 
     with context("that is refreshed in a worker after the story between two others is renamed"):
         with before.all:
