@@ -13,9 +13,9 @@ What every robot of every project follows. Each line points at where CDD writes 
 
 ## Gotchas that cost the most
 
-- A CDD tool that fails, refuses or is missing: never finish the step by hand or by shell. Send the failure to the chat that fixes CDD's tools with the exact data to reproduce it (tool, exact arguments, error text word for word, session, branch, commit, files and lines), wait for it to be fixed and retested, then run the same call again (`mcp-fail-loud.md`).
-- A tool answering `still_running` for more than a few minutes is stuck: send it to be fixed as above, and work on another card until the fix is shipped.
-- Write every practice's content through its node tools, whether you generate it or change it: stories and scenarios (`epic.new_story`, `story.rename`, `scenario.new_step`), the domain model (`domain-class.new_member`), the class model (`ooad-class.new_class_after`), the UX map (`screen.rename`), the code a practice reads (its class's node tools, which write the code file too), and `graph.batch` for many. A node tool writes every format and keeps the node's path; when it fails, send it to be fixed as above, never write the content by hand.
+- Write every practice's content through its node tools, whether you generate it or change it: stories and scenarios (`epic.new_story`, `story.rename`, `scenario.new_step`), the domain model (`domain-class.new_member`), the class model (`ooad-class.new_class_after`), the UX map (`screen.rename`), the code a practice reads (its class's node tools, which write the code file too), and `graph.batch` for many. A node tool writes every format and keeps the node's path.
+- A node tool that fails, refuses, or runs past 30 seconds (an answer of `still_running` included): stop calling it and make that edit directly in the file, written exactly as the practice's templates and the fidelity's guidance and rules say (the person decided this on 2026-12-11), then validate it. Report the failing tool to the lead with the exact data to reproduce it (tool, exact arguments, the answer word for word, session, branch, commit, files and lines), so it is queued and fixed: the direct edit is the work, the report is the fix. Any other CDD tool that fails is reported the same way and never worked around by shell (`mcp-fail-loud.md`).
+- A call cut off by a cdd server restart (the lead restarts it to ship fixes) is retried once with the same arguments; the first call after a restart can take a few minutes while the graph is read.
 - Validate what you generated against its fidelity's rules (`validate`) before you report the step done, since content nobody checked breaks the rules the practice checks.
 - A node tool's answer can be the whole story map, saved to a file: `grep` it, never read it whole.
 - Never edit what the CDD installer writes (the IDE folders, files marked "Written by the CDD installer"): tell the lead instead.
@@ -26,6 +26,13 @@ What every robot of every project follows. Each line points at where CDD writes 
 ## Beside other robots
 
 - Edit only your own code area; a change or failing test in another robot's area goes to the lead.
-- Commit only your own lines: a patch of your hunks through `git apply --cached`, checked with `git diff --cached`. Never `git add -A`, `reset --hard`, `stash`, `checkout -- .` or `clean` (`worktree-ownership.md`).
+- Commit only your own files, with `git commit --only <your paths> -m "..."`, after checking `git diff --cached --stat`; where a file also holds another chat's lines, stage your hunks with `git apply --cached` and commit at once, since another chat's plain `git commit` takes whatever is staged. Never `git add -A`, `reset --hard`, `stash`, `checkout -- .` or `clean` (`worktree-ownership.md`).
+- Never publish anything (a canvas, a whiteboard, an artifact): say it is ready to publish, and the lead asks the person, since only the person's word in chat publishes.
 - Run only your change's unit specs; heavy and e2e specs, restarts, plugin reloads and repins are the lead's (`test-timing.md`).
 - Never run `git worktree prune` or another repository-wide worktree command: it reaches other chats' worktrees. Leave a scratch worktree you cannot remove to the lead, who clears it with /clear-worktrees.
+- Put every scratch folder, clone, fixture copy and throwaway `CDD_HOME` you make under your chat's scratchpad, never at a drive's root or in the system temp folder, and remove each one before you report the card; name in your report any you could not remove, with its whole path and size. The person asked for this on 2026-12-13: clones, fixture folders and temp folders left by robots and tests were filling the drive.
+- A spec or story test you write removes what it creates (temp folders, worktrees, kept graph workers) in its after hook, and a run of it leaves nothing behind; a leftover you find from someone else's code is a failure to report to the lead, not to clean by hand.
+
+## Handing off before your context fills
+
+- Once your context is past half full, finish the step you are on, write what you found and where you stopped into the card's step text (`item.set_steps`), commit, and report to the lead that you are handing off, with the card and the step to resume at. The lead starts a fresh robot on that card from that step. The person asked for this on 2026-12-13: a robot working on with a nearly full context forgets its earlier findings and repeats or breaks work.
