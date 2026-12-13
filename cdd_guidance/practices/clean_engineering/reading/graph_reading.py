@@ -241,14 +241,16 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         of the class's node, which a reading that reads them is asked about. A file the practice reads nothing of, such
         as a scenarios file Stories reads with its story tests, is left out: a step reworded in one worked out every
         compared fact and every test's reach again, and a card reworded by hand in a model document every compared
-        fact, 3.4 s (card 3f1a7a65122c)."""
+        fact, 3.4 s (card 3f1a7a65122c). A drawing kept beside a model document (``keeps_drawing``) counts with the
+        document, since no reading reads a drawing: an edited_only validate names both, and the drawing worked out every
+        compared fact, 57% of a 2.4 s check on this repository (card c62eddea46ce)."""
         named = [path for path in self.scope.named or [] if self.may_read([Path(path)])]
         held = self.in_graph.loading.from_root(named)
         if not named or len(held) != len(named) or not all(Path(path).is_file() for path in named):
             return None
         suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
         read_now = {node.source.file for node in self.in_graph.nodes_read_now()}
-        if any(not (Path(file).suffix in suffixes or self._is_model_document(file)) or (file not in change.dropped_files and file in read_now) for file in held):
+        if any(not (Path(file).suffix in suffixes or self._is_model_document(file) or self.keeps_drawing(Path(file))) or (file not in change.dropped_files and file in read_now) for file in held):
             return None
         return sorted(held)
 

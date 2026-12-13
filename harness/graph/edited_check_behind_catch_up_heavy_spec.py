@@ -43,10 +43,10 @@ _WARM_BUDGET_SECONDS = 60.0
 # The first check after a start, the worker warmed: about a warm check's time, as check_one_file_heavy_spec's first check
 # budget, with a margin for a loaded machine. Paying every rule owed took 60.7 s.
 _FIRST_CHECK_BUDGET_SECONDS = 5.0
-# The check after it, about validate's budget of 2 s for the check after an edit (card 3f1a7a65122c): it took 2.4 s on
-# 2026-12-13, paying only the owed rules of its own two files, against 2.4 s to 3.0 s before for a check after the one
-# that paid every rule owed. A check that pays the rules owed elsewhere again takes a minute and fails here.
-_CHECK_BUDGET_SECONDS = 3.0
+# The check after it, validate's budget of 2 s for the check after an edit (card 3f1a7a65122c), paying only the owed
+# rules of its own two files: a check that pays the rules owed elsewhere again takes a minute and fails here. It took
+# 2.4 s on 2026-12-13, as the model's drawing named beside it worked out every compared fact again (card c62eddea46ce).
+_CHECK_BUDGET_SECONDS = 2.0
 # Two more files, checked while the catch-up pays the rules owed: validate's budget for the check after an edit, which a
 # check waiting out the whole payment, about a minute, fails.
 _CHECKED_DURING_PAYMENT = ["harness/graph/.context/graph-populate-model.md", "harness/graph/.context/graph-populate-model.drawio"]

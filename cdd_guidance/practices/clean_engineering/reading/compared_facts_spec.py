@@ -261,6 +261,25 @@ with description("a refresh of one code file"):
         with it("should leave every compared fact as a fresh read finds it"):
             expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
 
+    # Card c62eddea46ce: an edited_only validate names a model document with the drawing beside it, and the drawing,
+    # which no reading reads, ran every part over the whole practice, 57% of a 2.4 s check on this repository.
+    with context("that rewords a card's description in a model document, named with the drawing beside it"):
+        with before.all:
+            model = "# shop\n\n## Till\n\nTakes payment.\n\n------\n----\n+ pay(cart): int\n"
+            drawing = '<mxfile><diagram name="shop"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>\n'
+            files = {**_COPIED, "shop/.context/shop-model.md": model, "shop/.context/shop-model.drawio": drawing}
+            self.fixture = practice_from_files(files)
+            reworded = model.replace("Takes payment.", "Takes the payment for a cart.")
+            (self.fixture.root / "shop/.context/shop-model.md").write_text(reworded, encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/.context/shop-model.md", beside=("shop/.context/shop-model.drawio",))
+            self.fresh = practice_from_files({**files, "shop/.context/shop-model.md": reworded})
+
+        with it("should run only the parts that read what the document changed, not the one finding copied bodies"):
+            expect(self.run).not_to(contain("BodyCopies"))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
     with context("that assigns a collection of values outside any class"):
         with before.all:
             self.fixture = practice_from_files(_COPIED)
