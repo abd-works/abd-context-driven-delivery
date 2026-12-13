@@ -282,3 +282,49 @@ with description("a class diagram drawn from the knowledge graph again over itse
 
     with it("should say the nodes each kept arrow joins, as the render that routed it said them"):
         expect({arrow: self.said.get(arrow) for arrow in self.first_arrows}).to(equal({arrow: self.first_said[arrow] for arrow in self.first_arrows}))
+
+
+def _card_place(text: str, name: str) -> tuple:
+    """Where the card of the class called name stands on the drawing text, and its id."""
+    from cdd_guidance.practices.clean_engineering.model.drawio.page.drawio_page import class_name_in
+
+    for holder in ET.fromstring(text).iter("UserObject"):
+        if class_name_in(holder.attrib.get("label", "")) == name:
+            geometry = next(holder.iter("mxGeometry"))
+            return holder.get("id"), geometry.get("x"), geometry.get("y")
+    return None
+
+
+def _arrow_ends(text: str) -> list:
+    return [(cell.get("id"), cell.get("source"), cell.get("target")) for cell in ET.fromstring(text).iter("mxCell") if cell.get("edge") == "1"]
+
+
+# Card 4dbe24d09be7: a rename is drawn onto the drawing as it is, told the id the drawing gives each cell before it, so
+# the renamed class's card, which the drawing holds under the id its old name gave it, keeps its place and its arrows
+# their routes: laid out anew, the class with the most arrows on tools-model.drawio routed its 23 arrows again, 50 s.
+with description("a class diagram drawn from the knowledge graph over itself once a class it draws is renamed") as self:
+    with before.all:
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+        from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
+        from harness.graph.drawn_ids import DrawnKeys, DrawnPaths
+        from harness.graph.rule_fixture import RuleFixture
+
+        fixture = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_WITH_LINES})
+        channel = DrawIOCleanEngineeringModel()
+        channel.keep_positioning = True
+        with DrawnPaths.gathering() as said:
+            self.first = channel.render(GraphClassModel(fixture.practice.reading).drawn([fixture.root / ".context/shop-model.md"]), Written(folder=fixture.root / ".context"))
+        order = _card_place(self.first, "Order")[0]
+        was = said[order][0]
+        now = "/".join([*was.split("/")[:-1], "purchase"])
+        renamed = RuleFixture(CleanEngineering, {".context/shop-model.md": _SHOP_WITH_LINES.replace("### Order <<", "### Purchase <<")})
+        drawn = GraphClassModel(renamed.practice.reading).drawn([renamed.root / ".context/shop-model.md"])
+        with DrawnPaths.held(DrawnKeys(tuple(said), dict(said)).renamed(was, now)):
+            self.again = DrawIOCleanEngineeringModel().render(drawn, Written(previous=self.first, folder=renamed.root / ".context"))
+
+    with it("should draw the renamed class's card where the drawing placed its card under its old name"):
+        expect(_card_place(self.again, "Purchase")[1:]).to(equal(_card_place(self.first, "Order")[1:]))
+
+    with it("should keep the arrow that joins it, under its id, joining the card by the id it has now"):
+        arrow, _source, target = _arrow_ends(self.first)[0]
+        expect(_arrow_ends(self.again)).to(equal([(arrow, _card_place(self.again, "Purchase")[0], target)]))

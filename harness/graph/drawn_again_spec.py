@@ -115,11 +115,21 @@ with description("a drawing drawn again from the model the graph holds") as self
         with before.each:
             self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
             self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
+            renders = len(self.formats.drawn_onto)
             self.again.renamed(self.formats, self.graph, [self.file], self.kept, "m/purchase")
+            self.drawn_onto = self.formats.drawn_onto[renders:]
             self.text = self.drawing.read_text(encoding="utf-8")
 
         with it("should give the renamed node's cell its new id and name"):
             expect(self.text).to(contain('id="n--purchase"'))
+
+        # Card 4dbe24d09be7: drawn onto no drawing, a class diagram laid out every card and routed every arrow again,
+        # 46 to 50 s for a class renamed on tools-model.md.
+        with it("should draw the model onto the drawing as it is, never onto no drawing"):
+            expect([onto for onto in self.drawn_onto if not onto.strip()]).to(equal([]))
+
+        with it("should write the drawing from a render drawn onto it with the renamed node's cell under its new id"):
+            expect('id="n--purchase"' in self.drawn_onto[-1] and 'id="n--order"' not in self.drawn_onto[-1]).to(equal(True))
 
         with it("should leave no cell of the old id"):
             expect('id="n--order"' in self.text).to(equal(False))

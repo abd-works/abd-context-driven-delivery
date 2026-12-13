@@ -135,10 +135,32 @@ class _GatheredKeys(dict):
 
 
 _GATHERED: ContextVar[_GatheredKeys | None] = ContextVar("drawn_paths", default=None)
+# The id the drawing a render is drawn onto gives the cell drawn for each key, while a rename is drawn.
+_HELD: ContextVar[dict[CellKey, str] | None] = ContextVar("held_ids", default=None)
 
 
 class DrawnPaths:
-    """The node each cell a render draws is for, as the adapter drawing it says, gathered while the render runs."""
+    """The node each cell a render draws is for, as the adapter drawing it says, gathered while the render runs; and,
+    while a rename is drawn onto a drawing, the id that drawing gives the cell drawn for the same nodes (``held_id``)."""
+
+    @staticmethod
+    @contextmanager
+    def held(keys: DrawnKeys) -> Iterator[None]:
+        """Say, while the block runs, the id the drawing a render is drawn onto gives each cell keys keys, each key
+        written with the paths the nodes have now: a rename's render finds there the cell a person placed for the
+        renamed node, which the drawing still holds under the id its old name gave it (``held_id``)."""
+        token = _HELD.set({key: cell for cell, key in keys.keys.items()})
+        try:
+            yield
+        finally:
+            _HELD.reset(token)
+
+    @staticmethod
+    def held_id(*paths: str, part: str = "") -> str | None:
+        """The id the drawing a render is drawn onto gives the cell drawing part of the nodes at paths, said by
+        ``held``; none outside it, or for a cell that drawing does not draw."""
+        held = _HELD.get()
+        return held.get((*paths, part)) if held is not None else None
 
     @staticmethod
     @contextmanager

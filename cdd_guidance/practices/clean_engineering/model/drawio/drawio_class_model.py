@@ -454,17 +454,34 @@ class ClassDiagramWriter(ClassView):
         graph = self._add_diagram_page(mxfile, *(_kept_single_page(self.kept) or self.single_page))
         page = self.page_type(self)
         drawn = ClassDiagramPage(_whole_page(self.kept)) if self.kept else None
-        positions = drawn.page.positions() if drawn is not None else {}
-        previous_edges = drawn.edges_by_ends() if drawn is not None else {}
-        page.write(graph, positions, previous_edges)
+        page.write(graph, *self._held_by_ids_now(drawn))
 
     def _write_module_page(self, mxfile: ET.Element, module: Module) -> None:
         page_name = module.name.strip()
         graph = self._add_diagram_page(mxfile, page_name, f'page-{_cell_slug(page_name)}')
-        drawn = self.previous_pages.get(page_name)
-        positions = drawn.page.positions() if drawn is not None else {}
-        previous_edges = drawn.edges_by_ends() if drawn is not None else {}
-        self.page_type(self, module).write(graph, positions, previous_edges)
+        self.page_type(self, module).write(graph, *self._held_by_ids_now(self.previous_pages.get(page_name)))
+
+    def _held_by_ids_now(self, drawn: Optional[ClassDiagramPage]) -> Tuple[Dict[str, Tuple[float, float]], Dict[Tuple[str, str], ET.Element]]:
+        """Where drawn, the page drawn over, places each card, and each arrow it draws by its ends, each under the id
+        the card has now: a card the drawing holds under another id, as a renamed class's card holds the id its old name
+        gave it, is found by the class's node (*DrawnPaths* ``held_id``), so it stays where it was and keeps its arrows'
+        routes; drawn again in its place, renaming the class with the most arrows on tools-model.drawio laid out its card
+        anew and routed its 23 arrows again, about 50 s (card 4dbe24d09be7). None for no page."""
+        if drawn is None:
+            return {}, {}
+        now = self._ids_now_of_held()
+        positions = {now.get(cell, cell): place for cell, place in drawn.page.positions().items()}
+        edges = {(now.get(source, source), now.get(target, target)): edge for (source, target), edge in drawn.edges_by_ends().items()}
+        return positions, edges
+
+    def _ids_now_of_held(self) -> Dict[str, str]:
+        """The id each card has now, by the id the drawing drawn over gives the same class's card when that differs."""
+        now: Dict[str, str] = {}
+        for cell_id, oclass in self.classes_by_cell.items():
+            held = DrawnPaths.held_id(oclass.node_path) if getattr(oclass, 'node_path', '') else None
+            if held and held != cell_id:
+                now[held] = cell_id
+        return now
 
     def _previous_pages(self) -> Dict[str, ClassDiagramPage]:
         """The pages of the diagram this render replaces, by name; none when it keeps no positions or the previous
@@ -515,14 +532,18 @@ class ClassDiagramPageWriter(ClassViewPage):
 
     def _copy_kept_edges(self, root_el: ET.Element, cards: Dict[str, DrawIOClass], previous_edges: Dict[Tuple[str, str], ET.Element]) -> set:
         """Copy each arrow the drawing drawn over holds between two classes the model still relates, its route as it
-        was, saying the nodes it joins as an arrow routed anew does (``_drawn_between``): the cells of a drawing before
+        was, joining the two cards by the ids they have now, which a renamed class's card does not have on the drawing,
+        and saying the nodes it joins as an arrow routed anew does (``_drawn_between``): the cells of a drawing before
         an edit are found by drawing the model over it, and a rename pairs each arrow by those nodes (card 6c328cb97f39)."""
         kept_pairs: set[Tuple[str, str]] = set()
         for source, target, kind in self._writer.relationships:
             existing = previous_edges.get((source, target))
             if existing is None:
                 continue
-            root_el.append(copy.deepcopy(existing))
+            kept = copy.deepcopy(existing)
+            kept.set('source', source)
+            kept.set('target', target)
+            root_el.append(kept)
             _drawn_between(existing.get('id', ''), cards.get(source), cards.get(target), kind)
             kept_pairs.add((source, target))
         return kept_pairs

@@ -347,19 +347,29 @@ class DrawnAgain:
         given the id this render gives the cell drawn for the same nodes, with every cell that names it (*DrawnIds*
         ``paired``), each cell the render before drew for no node that this render no longer draws taken off (*DrawnIds*
         ``unpaired``), then the render written onto the drawing, each cell where the person placed it and what only the
-        drawing held kept (*KeptDocument*); whether the graph held a model of files to draw. The render is made onto no
-        drawing, since an adapter reading the drawing as it was would find the old name on a cell and keep it as
-        something only the drawing held."""
+        drawing held kept (*KeptDocument*); whether the graph held a model of files to draw.
+
+        The ids are found by a render that only says them: a practice that says the parts its drawings show renders the
+        model alone, onto no drawing; one that says none, as Clean Engineering's class diagrams, renders it onto the
+        drawing as it is, told the id the drawing gives each cell before the rename (*DrawnPaths* ``held``), so an adapter
+        that asks keeps the renamed node's cells, and the arrows that join them, where they are too. The drawing written is then rendered onto the drawing with its cells given their new ids, never onto the drawing as it was, where the renamed node's cells still hold its old ids and the merge would keep
+        them, its old name on them, as cells only the drawing held. Drawn onto no drawing, a class diagram laid out every
+        card and routed every arrow again, 46 to 50 s for a class renamed on tools-model.md (card 4dbe24d09be7)."""
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
-        if self._stands_as_drawn(graph, files, formats.drawn_parts(drawn)) or self._renamed_alone(formats, drawn, graph, files, before.path, now):
+        parts = formats.drawn_parts(drawn)
+        if self._stands_as_drawn(graph, files, parts) or self._renamed_alone(formats, drawn, graph, files, before.path, now):
             return True
-        after, rendered = self._rendered_alone(formats, drawn)
         ids, drawn_before = DrawnIds(self._format), before.drawn.renamed(before.path, now)
+        with DrawnPaths.held(drawn_before):
+            after, rendered = self._rendered_alone(formats, drawn, onto=self._held if parts is None else "")
         held = ids.taken_out(self._held, ids.unpaired(drawn_before, after))
-        written = self._kept_onto(ids.rekeyed(held, ids.paired(drawn_before, after)), rendered)
-        self._keep(graph, files, RenderKept(after, formats.drawn_parts(drawn), written))
+        held = ids.rekeyed(held, ids.paired(drawn_before, after))
+        if parts is None:
+            after, rendered = self._rendered_alone(formats, drawn, onto=held)
+        written = self._kept_onto(held, rendered)
+        self._keep(graph, files, RenderKept(after, parts, written))
         return True
 
     def _renamed_alone(self, formats: Any, drawn: object, graph: Any, files: list[Path], was: str, now: str) -> bool:

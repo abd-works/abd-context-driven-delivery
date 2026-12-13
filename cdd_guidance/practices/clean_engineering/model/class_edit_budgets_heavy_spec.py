@@ -42,6 +42,8 @@ _ECHO = "tools/echo/echo"
 # A class a model document adds is held under the folder the document describes, tools.
 _ADDED = "tools/added-in-budget"
 _RENAMED = "tools/renamed-in-budget"
+# The class the drawing draws the most arrows to and from, 23 of them: its rename draws those arrows again.
+_QUEUE = "tools/prompt-queue/queue"
 _COPIED = ("tools", ".context/config.json")
 _TOOLSETS = (
     "space.session.sessions:Sessions",
@@ -115,6 +117,8 @@ with description("a class of a model document with a drawing beside it, edited b
         self.renamed_model = self.project.text_of(_MODEL)
         self.renamed_drawing = self.project.text_of(_DRAWING)
         self.remove_took = self.project.removed(_RENAMED)
+        self.queue_rename_took = self.project.renamed(_QUEUE, "ChatQueue")
+        self.queue_drawing = self.project.text_of(_DRAWING)
         self.removed_model = self.project.text_of(_MODEL)
         self.removed_drawing = self.project.text_of(_DRAWING)
 
@@ -138,6 +142,12 @@ with description("a class of a model document with a drawing beside it, edited b
 
     with it("should leave the class's old name on no cell of the drawing"):
         expect(self.renamed_drawing).not_to(contain("AddedInBudget"))
+
+    with it("should rename the class with the most arrows within the budget for one node edit"):
+        expect(self.queue_rename_took).to(be_below(_NODE_EDIT_BUDGET_SECONDS))
+
+    with it("should write the new name on the cell of the class with the most arrows"):
+        expect(self.queue_drawing).to(contain("ChatQueue"))
 
     with it("should take the renamed class off within the budget for one node edit"):
         expect(self.remove_took).to(be_below(_NODE_EDIT_BUDGET_SECONDS))
