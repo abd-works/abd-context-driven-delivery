@@ -158,3 +158,39 @@ with description("the temporary folder a spec of a run gets") as self:
 
     with it("should lie one short folder below the run's folder, so a fixture path is as short as in a plain run"):
         expect(len(self.depth_file.read_text(encoding="utf-8"))).to(be_below_or_equal(len(str(self.temp)) + RUN_FOLDER_AND_BATCH_FOLDER))
+
+
+# A spec that nests a folder past Windows' 260 character path limit in its temporary folder and leaves it there, as the
+# specs of long story test and canvas paths do (card 76f283a1fbac). Made through the \\?\ path, which Python can write.
+DEEP_SPEC = ('import os\nimport tempfile\nfrom mamba import description, it\n\nwith description("a spec that leaves a folder past the path limit"):\n'
+             '    with it("should pass"):\n        deep = os.path.join("\\\\\\\\?\\\\" + tempfile.gettempdir(), *["a-folder-deep-in-the-story-tests"] * 12)\n'
+             '        os.makedirs(deep)\n        open(os.path.join(deep, "scenarios.md"), "w").write("held")\n')
+
+
+with description("the run folder of a run whose spec left a folder past Windows' 260 character path limit") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-deep-"))
+        planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
+                   "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
+                   "deep/deep_spec.py": DEEP_SPEC}
+        for name, text in planted.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        self.temp = self.root / "temp"
+        self.temp.mkdir()
+        environment = {**UNRECORDED, "TEMP": str(self.temp), "TMP": str(self.temp),
+                       "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"),
+                   "-Path", "deep/deep_spec.py"]
+        self.run = subprocess.run(command, cwd=self.root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=RUN_SECONDS, check=False)
+
+    with after.all:
+        # The run folder is the run's own to remove; a leftover is removed here through its \\?\ path so the spec leaves none.
+        shutil.rmtree(f"\\\\?\\{self.root}", ignore_errors=True)
+
+    with it("should run the spec that left the folder"):
+        expect(self.run.stdout).to(contain("1/1 files passed"))
+
+    with it("should remove the run folder and all it holds"):
+        expect(sorted(entry.name for entry in self.temp.iterdir())).to(equal([]))
