@@ -1,7 +1,6 @@
 """Spec support: the sample working copy every graph practice reads, and the sessions a validate checks it in."""
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from cdd_guidance.actions.validate.validate import Validate
@@ -9,6 +8,7 @@ from harness.agent_tools.tool_call import ToolCall
 from space.session import Session, Sessions
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _SAMPLE = _REPO_ROOT / "harness" / "graph" / "_examples" / "input"
@@ -33,6 +33,6 @@ class SampleWorkingCopy:
 
     def __init__(self, throwaway: ThrowawayProject) -> None:
         folder = Path(SPEC_FOLDERS.made()) / "input"
-        shutil.copytree(_SAMPLE, folder)
+        copy_tree(_SAMPLE, folder)
         self.action = Validate(session=working_in(throwaway, folder, folder))
         self.session = Path(self.action.session.work_folder)

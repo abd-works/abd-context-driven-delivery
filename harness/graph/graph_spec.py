@@ -25,6 +25,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _ROOT = _HERE
 _SAMPLE = _ROOT / "_examples" / "input"
@@ -1574,7 +1575,7 @@ with description("a graph a validate judges on") as self:
     with context("that was opened on a folder with nothing saved"):
         with before.all:
             self.folder = Path(SPEC_FOLDERS.made(prefix="graph-whole-"))
-            shutil.copytree(_SAMPLE, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".context"))
+            copy_tree(_SAMPLE, self.folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".context"))
             self.graph = Graph()
             self.graph.reads.open(self.folder)
 

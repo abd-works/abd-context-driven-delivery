@@ -42,6 +42,7 @@ from cdd_guidance.actions.sketch.sketch import Sketch
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 
 # The project a dispatch runs in: a folder of its own, holding no session, so a spec reads none of the sessions, saved
@@ -1133,7 +1134,7 @@ with description("a hook server answering a project that keeps its own pattern")
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made(prefix="own-pattern-hook-"))
         self.project = self.folder / "hooked"
-        shutil.copytree(_HOOKED_PROJECT, self.project)
+        copy_tree(_HOOKED_PROJECT, self.project)
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)

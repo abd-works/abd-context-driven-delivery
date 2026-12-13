@@ -15,6 +15,7 @@ from harness.graph.earlier_reads_recorder import EarlierReadsRecorder
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A TypeScript working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parents[4] / "harness" / "graph" / "_examples" / "input"
@@ -66,7 +67,7 @@ def _nothing_beyond() -> dict[str, list[str]]:
 with describe("a check of how code is used"):
     with before.all:
         self.root = Path(SPEC_FOLDERS.made()) / "input"
-        shutil.copytree(_SAMPLE, self.root)
+        copy_tree(_SAMPLE, self.root)
         graph = Graph()
         graph.load_working_copy(str(self.root), {"clean_engineering": "."}, force=True)
         self.typescript = _reads_beyond(graph.practices.named("clean_engineering"))

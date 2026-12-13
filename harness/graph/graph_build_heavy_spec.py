@@ -42,6 +42,7 @@ from mamba import after, before, description, _it, it
 
 from harness.mcp.spec_support import SpecServer
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # The practices register with the catalogue when this toolset's module is imported, before the graph is made.
 _TOOLSETS = ("cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering", "harness.graph.graph:Graph")
@@ -272,7 +273,7 @@ class PracticeRootsLoad:
     def __init__(self, server: SpecServer) -> None:
         self.server = server
         self.project = Path(SPEC_FOLDERS.made(prefix="practice-roots-")) / "bookshop"
-        shutil.copytree(_BOOKSHOP, self.project)
+        copy_tree(_BOOKSHOP, self.project)
         book = self.project / "catalogue" / "book" / "book.py"
         book.parent.mkdir(parents=True)
         book.write_text(_CATALOGUE_BOOK, encoding="utf-8")
@@ -400,7 +401,7 @@ def _practices_copy() -> Path:
     the examples and the repository story map snapshot a spec edits are left out, whose deep folders pass the longest
     path Windows takes."""
     folder = Path(SPEC_FOLDERS.made(prefix="shared-graph-")) / "practices"
-    shutil.copytree(_REPO_ROOT / "cdd_guidance" / "practices", folder, ignore=shutil.ignore_patterns("_examples", "repository-story-map", "node_modules", "__pycache__"))
+    copy_tree(_REPO_ROOT / "cdd_guidance" / "practices", folder, ignore=shutil.ignore_patterns("_examples", "repository-story-map", "node_modules", "__pycache__"))
     return folder
 
 

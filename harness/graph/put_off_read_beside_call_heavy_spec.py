@@ -24,6 +24,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
 _SHELVES = "src/bookshop/shelves.py"
@@ -55,7 +56,7 @@ def _saved_bookshop() -> Path:
     """A copy of the Bookshop with its shelves, read whole and saved with its manifest, as a cdd server leaves a
     session's graph."""
     folder = Path(SPEC_FOLDERS.made(prefix="put-off-beside-call-")) / "bookshop"
-    shutil.copytree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
+    copy_tree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
     _shelves(folder, "books")
     graph = _graph()
     graph.reads.open_saved(folder)

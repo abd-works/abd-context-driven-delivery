@@ -17,6 +17,7 @@ from harness.graph.graph import Graph
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A TypeScript working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parents[2] / "harness" / "graph" / "_examples" / "input"
@@ -60,7 +61,7 @@ def _reads_beyond(practice) -> dict[str, list[str]]:
 with describe("a check over a whole practice that declares what it reads"):
     with before.all:
         self.root = Path(SPEC_FOLDERS.made()) / "input"
-        shutil.copytree(_SAMPLE, self.root)
+        copy_tree(_SAMPLE, self.root)
         graph = Graph()
         graph.load_working_copy(str(self.root), {key: "." for key in _EVERY_PRACTICE}, force=True)
         self.opened = list(graph.practices.opened.values())

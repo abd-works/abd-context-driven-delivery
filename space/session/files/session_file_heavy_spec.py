@@ -23,6 +23,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 PRACTICE_CATALOGUE.create_all()
 
@@ -39,7 +40,7 @@ FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 def _bookshop_session():
     """The main session of a copy of the Bookshop project, its practices working in their own folders."""
     project = Path(SPEC_FOLDERS.made(prefix="folds-")) / "bookshop"
-    shutil.copytree(_BOOKSHOP, project)
+    copy_tree(_BOOKSHOP, project)
     (project / ".git").mkdir()
     record = project / ".sessions" / "main"
     record.mkdir(parents=True)

@@ -16,6 +16,7 @@ from harness.graph.pattern_overlays import GraphOverlay, PatternOverlays
 from harness.graph.practice_rule import PracticeGraphRule
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 
 def _sample_copy() -> Path:
@@ -24,7 +25,7 @@ def _sample_copy() -> Path:
     import shutil
 
     copy = Path(SPEC_FOLDERS.made(prefix="graph-spec-")) / "input"
-    shutil.copytree(_HERE / "_examples" / "input", copy, ignore=shutil.ignore_patterns("graph.json"))
+    copy_tree(_HERE / "_examples" / "input", copy, ignore=shutil.ignore_patterns("graph.json"))
     return copy
 
 

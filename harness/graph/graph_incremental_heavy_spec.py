@@ -7,9 +7,7 @@ Each edit runs on a throwaway copy of its project: the copy is built whole, edit
 changed, and built whole again from nothing; the refreshed graph must equal the second build. Every build and refresh
 runs in a worker, as the cdd server runs them for a chat, so the edits run side by side."""
 
-import os
 import shutil
-import stat
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -22,6 +20,8 @@ from harness.graph.spec_support import graph_state, state_differences
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
+from space.session.spec_support.folder_reaper import remove_folder
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 # Every practice, each read from the project's root, as a session that has them all reads them.
@@ -51,7 +51,7 @@ class _Project:
         for target, source in self._copies.items():
             origin = _REPOSITORY / source
             if origin.is_dir():
-                shutil.copytree(origin, root / target, ignore=self._left_out)
+                copy_tree(origin, root / target, ignore=self._left_out)
             else:
                 (root / target).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(origin, root / target)
@@ -75,17 +75,6 @@ _SLICE = _Project({
     ".context/story-map.md": ".context/story-map.md",
     "harness/.context/information-architecture.drawio": "harness/.context/information-architecture.drawio",
 }, left_out=("app", "_examples", "fixtures", "cdr"))
-
-
-def _removed(folder: Path) -> None:
-    """Remove folder and all it holds. Windows marks the checkout's folders read-only and copytree copies the mark, which
-    refuses their removal, so each refused one has the mark cleared and is removed again."""
-
-    def cleared(remove, path, _failure) -> None:
-        os.chmod(path, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
-        remove(path)
-
-    shutil.rmtree(folder, onexc=cleared)
 
 
 class _Edit:
@@ -129,7 +118,7 @@ class _Edit:
             held.refresh(self.make(root), _IN_A_WORKER)
             self.found = state_differences(graph_state(held), graph_state(self.project.built(root)))
         finally:
-            _removed(root.parent)
+            remove_folder(root.parent)
 
 
 _CHANGE_TYPESCRIPT_CLASS = _Edit(_SAMPLE, "change a TypeScript class", "src/account-credentials/account-credentials.ts",

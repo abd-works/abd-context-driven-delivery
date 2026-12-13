@@ -30,6 +30,7 @@ from harness.graph.saved_graph import SavedGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # The budget of a call answered beside the warm read: board.overview's.
 _CALL_BUDGET_SECONDS = 0.1
@@ -146,7 +147,7 @@ def _sessions_saved(root: Path) -> list[Path]:
         (folder / ".context").mkdir(parents=True)
         text = (first / ".context" / "graph.json").read_text(encoding="utf-8")
         (folder / ".context" / "graph.json").write_text(text.replace(json.dumps(str(first))[1:-1], json.dumps(str(folder))[1:-1]), encoding="utf-8")
-        shutil.copytree(first / "shop", folder / "shop")
+        copy_tree(first / "shop", folder / "shop")
         folders.append(folder)
     _board_written(root)
     return folders

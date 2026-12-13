@@ -10,6 +10,7 @@ from mamba import after, before, context, description, it
 
 from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and lists it.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
@@ -32,7 +33,7 @@ with description("a cdd server restarted after a project's own pattern changed")
         self.user_home.enter()
         self.folder = Path(SPEC_FOLDERS.made(prefix="pattern-restart-"))
         self.project = self.folder / "acme"
-        shutil.copytree(_ACME, self.project)
+        copy_tree(_ACME, self.project)
         self.server = SpecServer((_LERN,))
         self.server.start()
         self.chat = SpecChat(self.server, self.project)

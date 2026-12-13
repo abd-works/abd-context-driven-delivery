@@ -9,7 +9,6 @@ on their own. The graph holds the examples a scenarios file writes, such as an o
 file (``choose_lines.examples.md``) is read into no Example node, so its rows, such as plan Atlas, show in no box."""
 
 import json
-import shutil
 from pathlib import Path
 
 from expects import equal, expect
@@ -22,6 +21,7 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import CanvasVersions
 from harness.graph.graph import Graph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _PROJECT = Path(__file__).resolve().parents[5] / "test-area" / "pml-web"
 _EXPECTED = Path(__file__).with_name("choose_lines_explorer.expected.json")
@@ -53,7 +53,7 @@ def _drawn_tree() -> tuple:
     each class it holds."""
     with SPEC_FOLDERS.temporary() as folder:
         root = (Path(folder) / "pml-web").resolve()
-        shutil.copytree(_PROJECT, root)
+        copy_tree(_PROJECT, root)
         graph = Graph()
         graph.load_working_copy(str(root), {key: str(root) for key in ("stories", "ddd", "ux")}, force=True)
         canvas = ProjectStoryCanvas(root, root / "ux", root / "tests", graph, NoCanvasFixtures([]))

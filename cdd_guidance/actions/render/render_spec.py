@@ -1,7 +1,6 @@
 """BDD spec for the Render action — Guidance refs, fidelity, and source format."""
 
 import json
-import shutil
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -45,6 +44,7 @@ from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from harness.whiteboard import UnreadableBoard, Whiteboard
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _REF = "cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering"
 _STORIES = "cdd_guidance.practices.stories.stories:Stories"
@@ -653,7 +653,7 @@ with description("Render saving what it makes beside its source") as self:
             Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
             Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
             worktree = Path(SPEC_FOLDERS.made(prefix="render-worktree-board-")) / ".context"
-            shutil.copytree(published, worktree)
+            copy_tree(published, worktree)
             self.results = Render().render(_STORIES, format="whiteboard", paths=[str(worktree / "story-map.md")], source="markdown")
 
         with it("should answer with the board, so the worktree updates the board its checkout published"):
@@ -668,7 +668,7 @@ with description("Render saving what it makes beside its source") as self:
             Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
             Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
             copied = Path(SPEC_FOLDERS.made(prefix="render-copied-board-")) / ".context"
-            shutil.copytree(published, copied)
+            copy_tree(published, copied)
             self.copied_file = copied / "story-map.whiteboard"
             sandbox = UserHome()
             sandbox.enter()

@@ -16,7 +16,6 @@ The ticket names, titles, and log lines are those of `fixture-repo.ts` and of th
 from __future__ import annotations
 
 import json
-import shutil
 from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
@@ -32,6 +31,7 @@ from space.repo.mock_repo import MockGit
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from space.work_state import WorkState
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 STAMP = "2026-11-01T10:00:00Z"
 STORY_MAP_FILE = ".context/story-map.md"
@@ -488,7 +488,7 @@ class GitCheckout:
         self._project = project
 
     def seed_git_checkout(self) -> None:
-        shutil.copytree(_empty_repository(), self._project.root / ".git")
+        copy_tree(_empty_repository(), self._project.root / ".git")
         self._git("add", "-A")
         self._git("commit", "-q", "-m", "Fixture")
 

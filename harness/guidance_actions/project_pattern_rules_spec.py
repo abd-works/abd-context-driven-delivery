@@ -15,6 +15,7 @@ from harness.agent_tools.tool_call import ToolCall
 from space.session import Sessions
 from space.session.session import NotAPatternError
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and disables lern_domain_driven.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
@@ -38,7 +39,7 @@ with description("an action in a session that overlays its project's own pattern
     with context("with a project that keeps the pattern and disables the LERN pattern"):
         with before.all:
             self.project = ThrowawayProject().root
-            shutil.copytree(_ACME / "guidelines", self.project / "guidelines")
+            copy_tree(_ACME / "guidelines", self.project / "guidelines")
             (self.project / ".context").mkdir(exist_ok=True)
             shutil.copy(_ACME / ".context" / "config.json", self.project / ".context" / "config.json")
             self.session, word = _session(self.project, ["acme_domain_driven"])

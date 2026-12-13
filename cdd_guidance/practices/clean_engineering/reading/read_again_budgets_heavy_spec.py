@@ -32,6 +32,7 @@ from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from space.session.spec_support.copied_tree import copy_tree
 
 _REPOSITORY = Path(__file__).resolve().parents[4]
 _SESSION = "budgets"
@@ -67,7 +68,7 @@ class _ToolsProject:
             source, target = _REPOSITORY / path, self.root / path
             target.parent.mkdir(parents=True, exist_ok=True)
             if source.is_dir():
-                shutil.copytree(long_path(source), long_path(target), ignore=left_out)
+                copy_tree(long_path(source), long_path(target), ignore=left_out)
             else:
                 shutil.copyfile(long_path(source), long_path(target))
         (self.root / ".git").mkdir()

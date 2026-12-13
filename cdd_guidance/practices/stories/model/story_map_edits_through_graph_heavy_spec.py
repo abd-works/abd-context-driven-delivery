@@ -24,6 +24,7 @@ from mamba import after, before, context, description, it
 
 from harness.mcp.spec_support import SpecChat, SpecServer
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+from space.session.spec_support.copied_tree import copy_tree
 
 _TOOLSETS = tuple(f"cdd_guidance.practices.stories.model.story_map:{name}" for name in ("StoryMap", "Epic", "Story", "Increment")) + (
     "space.session.practices.practice_session_output:FidelitySessionOutput",
@@ -126,7 +127,7 @@ with description("A story map edit called through a cdd server, saved through th
     with context("showing a story map one of whose stories was copied by hand under a new name"):
         with before.all:
             self.project = ThrowawayProject()
-            shutil.copytree(_HAND_COPIED, self.project.root, dirs_exist_ok=True)
+            copy_tree(_HAND_COPIED, self.project.root, dirs_exist_ok=True)
             # A git repository, as the tester's project was: the graph reads again only the files changed since.
             for command in (["init", "-q"], ["add", "-A"], ["-c", "user.email=spec@cdd", "-c", "user.name=spec", "commit", "-qm", "map"]):
                 subprocess.run(["git", *command], cwd=self.project.root, check=True)

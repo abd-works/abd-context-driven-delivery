@@ -1,7 +1,6 @@
 """The OSS Portal rules, proven through the graph a validate run loads: each rule's faulty fixture breaks it and its
 repaired fixture passes, so the overlay, the schema, and the rule are checked together."""
 
-import shutil
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -9,6 +8,7 @@ from mamba import description, it
 
 from harness.graph.graph import Graph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _PATTERN = Path(__file__).resolve().parents[3]
 _AGGREGATE = "src/summer-camp-service/camp-application"
@@ -39,7 +39,7 @@ def _violations(rule, kind):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    shutil.copytree(_fixture(rule, kind), root, dirs_exist_ok=True)
+    copy_tree(_fixture(rule, kind), root, dirs_exist_ok=True)
     graph = Graph()
     roots = {name: str(root) for name in ("clean_engineering", "stories", "ddd", "bdd", "ux")}
     graph.load_working_copy(str(root), roots, database=str(root), overlays=["oss_portal_domain_driven"], force=True)

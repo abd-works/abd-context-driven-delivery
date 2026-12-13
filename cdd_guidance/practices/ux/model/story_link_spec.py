@@ -20,6 +20,8 @@ from cdd_guidance.practices.ux.model.story_link import HalfStepPair, StepPair, S
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
+from space.session.spec_support.folder_reaper import remove_folder
 
 _BOOKSHOP = _REPO / "cdd_guidance/practices/stories/model/fixtures/bookshop"
 
@@ -44,10 +46,8 @@ class BookshopCopy:
     """The Bookshop's story map and story tests, copied to a folder of their own and read into a graph."""
 
     def __init__(self) -> None:
-        import shutil
-
         self.folder = Path(SPEC_FOLDERS.made())
-        shutil.copytree(_BOOKSHOP, self.folder, dirs_exist_ok=True)
+        copy_tree(_BOOKSHOP, self.folder, dirs_exist_ok=True)
         self.graph = Graph()
         self.graph.load_working_copy(str(self.folder), {"stories": "."})
 
@@ -55,9 +55,7 @@ class BookshopCopy:
         return next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes(node_type) if node.name == name)
 
     def remove(self) -> None:
-        import shutil
-
-        shutil.rmtree(self.folder, ignore_errors=True)
+        remove_folder(self.folder)
 
 
 _ADD_BOOK_LINK = "[Add Book To Cart](#fill-cart/add-books/add-book-to-cart)"
@@ -251,10 +249,8 @@ with description("a link a format reads to a story, a scenario or a step"):
 
 with description("a screen showing stories read from the story map and a story test written in markdown"):
     with before.all:
-        import shutil
-
         self.working_copy = Path(SPEC_FOLDERS.made())
-        shutil.copytree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
+        copy_tree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
         self.graph = Graph()
         self.graph.load_working_copy(str(self.working_copy), {"stories": "."})
         reading = self.graph.practices.named("stories").reading
@@ -267,9 +263,7 @@ with description("a screen showing stories read from the story map and a story t
         self.screen.show_scenario(scenario)
 
     with after.all:
-        import shutil
-
-        shutil.rmtree(self.working_copy, ignore_errors=True)
+        remove_folder(self.working_copy)
 
     with it("should write the story as a link to its path"):
         expect(self.screen.story_keys).to(equal(["[Add Book To Cart](#fill-cart/add-books/add-book-to-cart)"]))

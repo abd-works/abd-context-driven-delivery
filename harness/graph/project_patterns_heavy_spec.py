@@ -12,6 +12,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns CDD ships
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
@@ -39,7 +40,7 @@ with description("a graph overlaying its project's own pattern"):
     with before.all:
         self.folder = Path(SPEC_FOLDERS.made(prefix="worker-guidelines-"))
         self.project = self.folder / "acme"
-        shutil.copytree(_ACME, self.project)
+        copy_tree(_ACME, self.project)
         (self.project / "src").mkdir()
         (self.project / "src" / "cart-repository.ts").write_text(_CART_REPOSITORY, encoding="utf-8")
 

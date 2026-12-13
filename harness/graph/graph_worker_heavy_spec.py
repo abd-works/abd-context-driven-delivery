@@ -2,7 +2,6 @@
 interpreter keeps answering every other chat, and the graph then holds what a build in the server would have made. The
 call says where its build runs; a call made in process builds in its own process."""
 
-import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -26,6 +25,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.git.folder_deletion import FolderDeletion
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
 _WALLET = "export class Wallet {\n  pay(a, b, c, d, e) { return a; }\n}\n"
@@ -279,7 +279,7 @@ with description("a graph built for a chat's call"):
     with context("that holds every practice of a working copy, opened again from its saved graph"):
         with before.all:
             self.every = Path(SPEC_FOLDERS.made()) / "input"
-            shutil.copytree(_SAMPLE, self.every)
+            copy_tree(_SAMPLE, self.every)
             practices = {key: "." for key in _EVERY_PRACTICE}
             fresh = Graph()
             fresh.load_working_copy(str(self.every), practices, overlays=["lern_domain_driven"], force=True)

@@ -28,6 +28,7 @@ from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
 # A code file of the Bookshop the server it replaced changed and saved, and the restarted server's check reads again.
@@ -56,7 +57,7 @@ def _saved_bookshop() -> Path:
     """A copy of the Bookshop with a shelf, read whole and saved with its manifest, as a cdd server leaves a session's
     graph."""
     folder = Path(SPEC_FOLDERS.made(prefix="restart-hand-over-")) / "bookshop"
-    shutil.copytree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
+    copy_tree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
     _shelf(folder, "books")
     graph = _graph()
     graph.reads.open_saved(folder)

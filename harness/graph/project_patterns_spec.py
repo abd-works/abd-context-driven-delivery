@@ -16,6 +16,7 @@ from harness.graph.pattern_overlays import PatternOverlays
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that keeps acme_domain_driven in its guidelines folder and does not list lern_domain_driven.
 _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
@@ -24,7 +25,7 @@ _ACME = Path(__file__).resolve().parent / "_examples" / "project_guidelines"
 def _copied_acme(target: Path) -> None:
     """Copy the project's guidelines to target, every folder and file of the copy writable: a checkout on Windows can
     mark its folders read-only, which a copy keeps, and the examples then could not delete the folder they copied."""
-    shutil.copytree(_ACME, target)
+    copy_tree(_ACME, target)
     for path in [target, *target.rglob("*")]:
         os.chmod(path, stat.S_IWRITE | stat.S_IREAD | (stat.S_IEXEC if path.is_dir() else 0))
 _REPLACED = "repository-is-collection-lifecycle"

@@ -13,6 +13,7 @@ from harness.apps.app import App, AppPackage, AppPage, AppServer, AppStatus, Nod
 from space.kanban.board_app import APP_FOLDER
 from space.kanban.editor_apps_examples import free_port
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # npm install fetches every package of the board app; on a slow machine it and the build each take minutes.
 _INSTALL_SECONDS = 900
@@ -28,9 +29,9 @@ with description("the CDD Kanban installed with real npm") as self:
     with before.all:
         self.top = Path(SPEC_FOLDERS.made(prefix="kanban-e2e-"))
         self.folder = self.top / APP_FOLDER.relative_to(_CHECKOUT)
-        shutil.copytree(APP_FOLDER, self.folder, ignore=_LEFT_OUT)
+        copy_tree(APP_FOLDER, self.folder, ignore=_LEFT_OUT)
         for beside in _BESIDE:
-            shutil.copytree(_CHECKOUT / beside, self.top / beside, ignore=_LEFT_OUT)
+            copy_tree(_CHECKOUT / beside, self.top / beside, ignore=_LEFT_OUT)
         server = AppServer(NodeScript(self.folder, "packages/session-board/serve.ts"), (free_port(),))
         self.app = App("Kanban", AppPackage(self.folder, npm=Npm(_INSTALL_SECONDS)), AppPage(server))
         self.was = self.app.status

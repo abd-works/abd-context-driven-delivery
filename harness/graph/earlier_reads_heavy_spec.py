@@ -13,6 +13,7 @@ from harness.graph.earlier_reads_recorder import EarlierReadsRecorder
 from harness.graph.graph import Graph
 from harness.graph.graph_build import PracticesReadAgain
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 # A working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
@@ -89,7 +90,7 @@ def _left_out(recorded: _ReadsRecorded, practice: str, earlier: str) -> list[str
 with describe("a practice a refresh reads again only because a practice it reads after was read again"):
     with before.all:
         self.root = Path(SPEC_FOLDERS.made()) / "input"
-        shutil.copytree(_SAMPLE, self.root)
+        copy_tree(_SAMPLE, self.root)
         graph = Graph()
         graph.load_working_copy(str(self.root), {key: "." for key in _EVERY_PRACTICE}, force=True)
         with _ReadsRecorded(graph) as self.recorded:

@@ -17,6 +17,8 @@ from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap, UxMapNotEmbedd
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap, outline
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
+from space.session.spec_support.folder_reaper import remove_folder
 
 
 def explorer_tree_in(page):
@@ -156,12 +158,10 @@ with description("a UX map written as an HTML mockup"):
     # A graph opened from its save holds Stories' nodes as plain nodes, with only their saved facts and edges.
     with context("with a story map and story tests read from markdown, on a graph opened again from its save"):
         with before.all:
-            import shutil
-
             from harness.graph.graph import Graph
 
             self.working_copy = Path(SPEC_FOLDERS.made())
-            shutil.copytree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
+            copy_tree(_BOOKSHOP, self.working_copy, dirs_exist_ok=True)
             fresh = Graph()
             fresh.load_working_copy(str(self.working_copy), {"stories": "."})
             fresh.save_json()
@@ -171,9 +171,7 @@ with description("a UX map written as an HTML mockup"):
             self.reopened_tree = explorer_tree_in(render_showing_first_story(reopened))
 
         with after.all:
-            import shutil
-
-            shutil.rmtree(self.working_copy, ignore_errors=True)
+            remove_folder(self.working_copy)
 
         with it("should place the screen under the epic of the story it shows"):
             expect([node["key"] for node in self.reopened_tree["nodes"]]).to(equal(["epic:Fill Cart"]))

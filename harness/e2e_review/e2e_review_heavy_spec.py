@@ -13,12 +13,13 @@ from mamba import after, before, context, description, it
 
 from harness.e2e_review.e2e_review import REPORT_TOOL, E2eReviewRefused, ReportTool
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 
 def _copy_without_packages() -> Path:
     """The report tool's folder copied, its node_modules left out."""
     folder = Path(SPEC_FOLDERS.made(prefix="e2e-report-")) / "report"
-    shutil.copytree(REPORT_TOOL, folder, ignore=shutil.ignore_patterns("node_modules"))
+    copy_tree(REPORT_TOOL, folder, ignore=shutil.ignore_patterns("node_modules"))
     return folder
 
 

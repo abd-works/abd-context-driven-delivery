@@ -12,6 +12,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 from harness.graph.file_lines import long_path
 from harness.graph.graph import Graph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.copied_tree import copy_tree
 
 _BOOKSHOP = Path(__file__).resolve().parents[1] / "fixtures" / "bookshop"
 _STORY_TEST = "change_cart_line_quantity_story.test.md"
@@ -26,7 +27,7 @@ with description("a story test whose whole path is longer than Windows opens pla
     with before.all:
         self.folder = SPEC_FOLDERS.made()
         self.root = Path(self.folder).resolve() / "bookshop"
-        shutil.copytree(_BOOKSHOP, self.root)
+        copy_tree(_BOOKSHOP, self.root)
         deep = self.root / _ADD_BOOKS / _DEEP_FOLDER / _DEEP_FOLDER
         self.moved = deep / _STORY_TEST
         long_path(deep).mkdir(parents=True)

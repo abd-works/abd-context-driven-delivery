@@ -20,6 +20,7 @@ from harness.installation.installer import Installer  # noqa: E402
 from harness.installation.project_guidelines import guideline_name  # noqa: E402
 from harness.installation.repository_toolsets import RepositoryToolsets  # noqa: E402
 from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
+from space.session.spec_support.copied_tree import copy_tree
 
 # A project that lists hooked_domain_driven, kept in its own guidelines folder, whose hook answers each tool used.
 _HOOKED = Path(__file__).resolve().parent / "fixtures" / "project_with_hook"
@@ -83,7 +84,7 @@ with description("a hook on a pattern a project keeps in its own guidelines fold
     with before.all:
         self.folder = Path(SPEC_FOLDERS.made(prefix="project-pattern-hook-"))
         self.project = self.folder / "hooked"
-        shutil.copytree(_HOOKED, self.project)
+        copy_tree(_HOOKED, self.project)
         _install_guidelines(self.project)
         self.handlers = self.project / ".cursor" / "hook-handlers.json"
 
@@ -111,7 +112,7 @@ with description("a hook on a pattern a project keeps in its own guidelines fold
     with context("with a project whose own pattern module does not import"):
         with before.all:
             self.broken = self.folder / "broken"
-            shutil.copytree(_HOOKED, self.broken)
+            copy_tree(_HOOKED, self.broken)
             module = self.broken / "guidelines" / "hooked_domain_driven" / "hooked_domain_driven.py"
             module.write_text(module.read_text(encoding="utf-8") + "\ndef unfinished(:\n", encoding="utf-8")
             self.answered = _hook_process(self.broken)
