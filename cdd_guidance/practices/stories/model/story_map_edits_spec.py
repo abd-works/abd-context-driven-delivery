@@ -2888,6 +2888,33 @@ with description("a story map edited through its tools") as self:
             with it("should keep the step that took the removed step's place in the story test"):
                 expect(self.project.text(STORY_TEST_FILE)).to(contain('with when("the Person presses the side panel button")'))
 
+        # Card d38c48929817: an And or But step removed on its own is held by a step, not a scenario, and
+        # Step.removal_replayed_in answered it not written, so it waited in the change log for every later synch.
+        with context("with an And step removed while Python was switched off, then synched, another And step after it"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*Given* the chat bar is open  \n*And* the chat bar menu is open  \n*And* the side panel button shows  \n*When* the Person presses the side panel button  \n*Then* the editor opens\n")
+                self.project.write(STORY_TEST_FILE, 'from story_test import and_, given, scenario, story, then, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with given("the chat bar is open"):\n            pass\n        with and_("the chat bar menu is open"):\n            pass\n        with and_("the side panel button shows"):\n            pass\n        with when("the Person presses the side panel button"):\n            pass\n        with then("the editor opens"):\n            pass\n')
+                for fidelity, other in (("scenarios", "markdown"), ("acceptance_tests", "typescript")):
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
+                self.project.call("step.remove", **self.project.named("the chat bar menu is open", FIRST_SCENARIOS_FILE))
+                for fidelity in ("scenarios", "acceptance_tests"):
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
+                self.synched = self.project.call("graph.synch")
+
+            with it("should leave no format waiting"):
+                expect(self.synched["waiting"]).to(equal([]))
+
+            with it("should keep the And step that took the removed step's place in the scenarios file"):
+                expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("*And* the side panel button shows"))
+
+            with it("should take the removed And step out of the story test"):
+                expect(self.project.text(STORY_TEST_FILE)).not_to(contain("the chat bar menu is open"))
+
+            with it("should keep the step it continued and the And step after it in the story test"):
+                expect(self.project.text(STORY_TEST_FILE)).to(contain('with given("the chat bar is open"):\n            pass\n        with and_("the side panel button shows")'))
+
         # Card 32ff18843138: a scenario the story test holds with nothing in it holds only pass, which its first step
         # replaces rather than following.
         with context("with a step added to a scenario its story test holds with nothing in it"):

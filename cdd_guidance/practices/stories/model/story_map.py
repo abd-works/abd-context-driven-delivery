@@ -552,10 +552,10 @@ class StoryNode(PersistentNode, ABC):
         adapter with them taken out (``rendered_on``); whether its block holds those parts, and so was written."""
         return self._parts_edited_in_code(format, file, taken[0], "parts_taken", {"first": taken[0], "last": taken[1]})
 
-    def steps_written_in_code(self, format: str, file: str) -> List[Tuple[int, int]]:
-        """The first line in file, a story test of format, of each step its block there writes, in order, beside the
-        first line of the last step chained onto it, or its own: each part of its block read as a step by the format's
-        kind of step (``span_read``), a continuation, And or But, counted with the step it continues. None when file
+    def step_chains_written_in_code(self, format: str, file: str) -> List[List[int]]:
+        """The first line in file, a story test of format, of each step its block there writes, in order, each followed
+        by the first line of each step chained onto it: each part of its block read as a step by the format's kind of
+        step (``span_read``), a continuation, And or But, put in the chain of the step it continues. None when file
         writes no block of it."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file]
         if not held:
@@ -567,16 +567,19 @@ class StoryNode(PersistentNode, ABC):
         read = written.span_read(lines.text, adapter) if lines is not None else None
         if read is None:
             return []
-        top = lines.location_of(0, 0).line
-        step_kind = Step.kind_written_by(adapter)
-        steps: List[Tuple[int, int]] = []
-        for start, end in read.span_as_read.parts:
-            step = step_kind.named("").span_read(read.span_as_read.lines[start:end + 1], adapter)
-            if step is not None and step.continuation and steps:
-                steps[-1] = (steps[-1][0], top + start)
+        return self._chains_of(read.span_as_read, lines.location_of(0, 0).line, Step.kind_written_by(adapter), adapter)
+
+    def _chains_of(self, span: Any, top: int, step_kind: Any, adapter: Any) -> List[List[int]]:
+        """The first line, from top, of each part of span its format reads as a step of step_kind, a continuation put in
+        the chain of the step before it."""
+        chains: List[List[int]] = []
+        for start, end in span.parts:
+            step = step_kind.named("").span_read(span.lines[start:end + 1], adapter)
+            if step is not None and step.continuation and chains:
+                chains[-1].append(top + start)
             elif step is not None:
-                steps.append((top + start, top + start))
-        return steps
+                chains.append([top + start])
+        return chains
 
     def _parts_edited_in_code(self, format: str, file: str, line: int, operation: str, lines: Dict[str, int]) -> bool:
         """Render its block in the story test file of format that holds line with operation's edit, lines its lines in
@@ -1298,19 +1301,28 @@ class Step(CodeHeld):
         """Take the step at the removed step's place among its scenario's steps out of file, a story test of format read
         again, with the steps chained onto it (``parts_taken_out_in_code``); whether it was. The place is the one its
         path gives it, ``step-2``, counted among the steps the scenario's block in file writes
-        (``steps_written_in_code``), never the step the graph holds at that path now: the scenarios file, read without
-        the step, has the next step at its place, and the graph pairs the story test's steps with it by their kind. The
-        log writes each format's changes in order, so until format writes the removal, file writes the scenario's
-        steps as the scenarios file did when the step was removed."""
+        (``step_chains_written_in_code``), never the step the graph holds at that path now: the scenarios file, read
+        without the step, has the next step at its place, and the graph pairs the story test's steps with it by their
+        kind. The log writes each format's changes in order, so until format writes the removal, file writes the
+        scenario's steps as the scenarios file did when the step was removed. An And or But step removed on its own is
+        held by the step it continues, ``step-1/step-2``, and only its own block is taken out, at its place in that
+        step's chain (card d38c48929817)."""
         graph.reads.refresh([str(Path(graph.practices.named(change.practice).reading.in_graph.source_root) / file)], apart=False, checks=False)
         holder_path, _, leaf = change.node_path.rpartition("/")
-        counted = leaf.rpartition("-")[2]
-        place = int(counted) if counted.isdigit() else 0
         holder = StoryMap.load(change.file, call=call).part_with(holder_path)
-        steps = holder.steps_written_in_code(format, file)
-        if not 1 <= place <= len(steps):
-            return False
-        return holder.parts_taken_out_in_code(format, file, steps[place - 1])
+        if isinstance(holder, Step):
+            chain = cls._chain_at(holder.parent, format, file, _place_named(holder_path.rpartition("/")[2]))
+            place = _place_named(leaf)
+            return 1 <= place < len(chain) and holder.parent.parts_taken_out_in_code(format, file, (chain[place], chain[place]))
+        chain = cls._chain_at(holder, format, file, _place_named(leaf))
+        return bool(chain) and holder.parts_taken_out_in_code(format, file, (chain[0], chain[-1]))
+
+    @classmethod
+    def _chain_at(cls, scenario: "StoryNode", format: str, file: str, place: int) -> List[int]:
+        """The first lines of the step at place among scenario's steps in file and of the steps chained onto it
+        (``step_chains_written_in_code``); empty when file writes no step there."""
+        chains = scenario.step_chains_written_in_code(format, file)
+        return chains[place - 1] if 1 <= place <= len(chains) else []
 
     def _continuation_written_in_code(self, format: str) -> bool:
         """Put the step last chained onto it in each scenario block of format that writes it, just after the block of
@@ -1438,6 +1450,12 @@ class Step(CodeHeld):
 def _step_lines(steps: List["Step"]) -> List["Step"]:
     """steps and every line chained onto each, in the order they are written."""
     return [line for step in steps for line in (step, *_step_lines(step.ands))]
+
+
+def _place_named(local_name: str) -> int:
+    """The place a step's local name gives it among its holder's steps, 2 for ``step-2``; 0 for a name that counts none."""
+    counted = local_name.rpartition("-")[2]
+    return int(counted) if counted.isdigit() else 0
 
 
 def _paired_steps(own: List["Step"], again: List["Step"]) -> List[tuple]:
