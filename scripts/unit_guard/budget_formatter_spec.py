@@ -36,7 +36,7 @@ with description("a unit spec process whose output the unit tier's format writes
     with after.each:
         gc.unfreeze()
 
-    with context("as a top-level subject starts"):
+    with context("that a top-level subject starts"):
         with before.each:
             gc.freeze()
             cycle = _Held()
@@ -65,7 +65,7 @@ with description("a unit spec process whose output the unit tier's format writes
         with it("should keep it until the process ends, since a frozen object is never collected again"):
             expect(self.cycle()).not_to(be_none)
 
-    with context("as a subject nested in another starts"):
+    with context("that a subject nested in another starts"):
         with before.each:
             gc.freeze()
             self.frozen_before = gc.get_freeze_count()
