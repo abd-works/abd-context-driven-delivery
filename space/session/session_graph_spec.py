@@ -4,6 +4,7 @@ needs from them, scenario by scenario, is proved by the story tests in
 story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/ and
 explore-graph-in-files-app/."""
 import contextlib
+import gc
 import os
 import shutil
 import sys
@@ -82,6 +83,14 @@ def _session_with_code():
     return session
 
 
+def _session_of_its_own(example) -> None:
+    """Give a context's examples a cdd home and a session of their own (example.home, example.session), made once for
+    them in its before.all and closed in its after.all: made before each example, they took 40-50 ms of every example
+    in this file, most of which never read them, and one went over the unit tier's budget (card 7fd634e383a4)."""
+    example.home = ExampleHome()
+    example.session = _session_with_code()
+
+
 def _opened_down_to(session, entries: list, paths: list[str]) -> list:
     """entries with every entry below them read, each branch opened through the session as a person opens it."""
     opened = []
@@ -104,6 +113,7 @@ def _read_once(read):
         return read(_session_with_code())
     finally:
         home.close()
+        gc.collect()
 
 
 def _folds_of_many_classes(trees_first: bool) -> tuple:
@@ -206,18 +216,21 @@ def _caught_up_after_the_worker_warm(session) -> list[str]:
     return happened
 
 
-def _logged_once_the_worker_warm_raised(failure: BaseException) -> str:
+def _logged_once_the_worker_warm_raised(failure: BaseException) -> tuple[str, list[str]]:
     """The session log of a session whose graph a start warmed, while a live chat had it open, once the warm of its
-    kept worker raised failure."""
+    kept worker raised failure; and what the warm's own thread raised, which no call waits to hear, each as its text,
+    taken from the hook a thread's unhandled failure goes to (``threading.excepthook``) so none is printed."""
+    raised: list[str] = []
 
     def read(session) -> str:
         def warm_worker(_reads) -> None:
             raise failure
 
-        _warmed_open_in_a_live_chat(session, warm_worker)
+        with patch.object(threading, "excepthook", lambda unhandled: raised.append(str(unhandled.exc_value))):
+            _warmed_open_in_a_live_chat(session, warm_worker)
         return session.log.path.read_text(encoding="utf-8")
 
-    return _read_once(read)
+    return _read_once(read), raised
 
 
 def _tree_read_while_the_answer_is_taken(session) -> tuple[bool, int]:
@@ -301,13 +314,6 @@ with description("a session's graph"):
         # The first graph made current in a process loads what every later one uses.
         _session_with_code().session_graph.current()
         warmed_home.close()
-
-    with before.each:
-        self.home = ExampleHome()
-        self.session = _session_with_code()
-
-    with after.each:
-        self.home.close()
 
     with context("asked for the trees of both code files"):
         with before.all:
@@ -560,7 +566,7 @@ with description("a session's graph"):
         # failure on every restart, which trains everyone to ignore that log.
         with context("whose kept worker's warm a server stop cuts off"):
             with before.all:
-                self.logged = _logged_once_the_worker_warm_raised(WorkerStopped("harness.graph.graph_worker"))
+                self.logged, self.raised = _logged_once_the_worker_warm_raised(WorkerStopped("harness.graph.graph_worker"))
 
             with it("should write no error line for the warm"):
                 expect(self.logged).not_to(contain("error session graph worker warm"))
@@ -568,12 +574,18 @@ with description("a session's graph"):
             with it("should write a graph line saying the stop cut the warm off"):
                 expect(self.logged).to(contain("graph kept worker's warm cut off: the cdd server is stopping"))
 
+            with it("should raise nothing on the warm's own thread"):
+                expect(self.raised).to(equal([]))
+
         with context("whose kept worker's warm fails"):
             with before.all:
-                self.logged = _logged_once_the_worker_warm_raised(RuntimeError("the worker process died"))
+                self.logged, self.raised = _logged_once_the_worker_warm_raised(RuntimeError("the worker process died"))
 
             with it("should write an error line for the warm"):
                 expect(self.logged).to(contain("error session graph worker warm"))
+
+            with it("should raise the failure on the warm's own thread, after writing it"):
+                expect(self.raised).to(equal(["the worker process died"]))
 
         with context("with its explorer trees still to place"):
             with before.all:
@@ -620,12 +632,22 @@ with description("a session's graph"):
                 expect(self.builds).to(equal([]))
 
     with context("asked for the trees of no file"):
+        with before.all:
+            _session_of_its_own(self)
+
+        with after.all:
+            self.home.close()
+
         with it("should answer no tree"):
             expect(self.session.graph_trees([]).trees).to(equal([]))
 
     with context("asked for the trees of both code files with every practice turned off"):
-        with before.each:
+        with before.all:
+            _session_of_its_own(self)
             self.session.own_practices["clean_engineering"].enable(False)
+
+        with after.all:
+            self.home.close()
 
         with it("should answer no tree, since no practice reads the files"):
             expect(self.session.graph_trees([TICKET_FILE, BOARD_FILE]).trees).to(equal([]))
@@ -688,22 +710,34 @@ with description("a session's graph"):
             expect(self.ranges).to(equal([]))
 
     with context("asked, as the viewer asks, for a file that has gone since a page listed it"):
-        with before.each:
+        with before.all:
+            _session_of_its_own(self)
             (Path(self.session.checkout.root) / TICKET_FILE).unlink()
+
+        with after.all:
+            self.home.close()
 
         with it("should refuse, naming the file that is not there"):
             expect(lambda: self.session.file(TICKET_FILE)).to(raise_error(NamedPathNotFoundError, contain(TICKET_FILE)))
 
     with context("asked, as the viewer asks, for a file one line longer than the viewer shows"):
-        with before.each:
+        with before.all:
+            _session_of_its_own(self)
             (Path(self.session.checkout.root) / BOARD_FILE).write_text("pass" + chr(10) * VIEWER_SHOWS_LINES + "pass", encoding="utf-8")
+
+        with after.all:
+            self.home.close()
 
         with it("should refuse it, naming the file, its lines and the most the viewer shows"):
             expect(lambda: self.session.file(BOARD_FILE)).to(raise_error(FileTooLongToShowError, contain(BOARD_FILE, f"{VIEWER_SHOWS_LINES + 1:,} lines", f"{VIEWER_SHOWS_LINES:,}")))
 
     with context("asked, as the viewer asks, for a file as long as the viewer shows"):
-        with before.each:
+        with before.all:
+            _session_of_its_own(self)
             (Path(self.session.checkout.root) / BOARD_FILE).write_text("pass" + chr(10) * (VIEWER_SHOWS_LINES - 1) + "pass", encoding="utf-8")
+
+        with after.all:
+            self.home.close()
 
         with it("should answer its text"):
             expect(self.session.file(BOARD_FILE).text.count(chr(10))).to(equal(VIEWER_SHOWS_LINES - 1))
@@ -818,9 +852,13 @@ with description("a session's graph"):
     # Every session a server works in stays held while it runs, so a graph it no longer asks for is let go: the graph is
     # saved in the session's work folder, and is opened from there again when next asked for.
     with context("not asked for in longer than a graph is kept idle"):
-        with before.each:
+        with before.all:
+            _session_of_its_own(self)
             self.held = self.session.session_graph.graph
             self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+
+        with after.all:
+            self.home.close()
 
         with it("should make the graph again when next asked for"):
             expect(self.session.session_graph.graph).not_to(be(self.held))
@@ -842,9 +880,13 @@ with description("a session's graph"):
                 expect(self.saved).to(be(True))
 
     with context("asked for within the time a graph is kept idle"):
-        with before.each:
+        with before.all:
+            _session_of_its_own(self)
             self.held = self.session.session_graph.graph
             self.session.session_graph.let_go_when_idle(time.monotonic())
+
+        with after.all:
+            self.home.close()
 
         with it("should keep the graph it holds"):
             expect(self.session.session_graph.graph).to(be(self.held))
