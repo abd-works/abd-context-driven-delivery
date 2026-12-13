@@ -40,4 +40,5 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 
 ## The solution's own words
 
+- Names in code are plain language, never the shortest thing that can be written.
 - Describe behaviour, features and fixes only in the domain language the solution already uses: in card titles and text, step titles, commit messages, reports, scenarios, model documents and the names in code. Find the term in the module's `.context` (its module context and model documents) and the names the code already holds, and reuse it. Never invent a noun or verb for the domain, such as rules "owed" and "paid" where the graph has rules not yet run on its nodes: an invented word means nothing to the person who writes the code, and once it is in a name every later reader inherits it. When it is not clear which term fits, ask the lead, who asks the person.
