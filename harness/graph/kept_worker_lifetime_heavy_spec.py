@@ -5,9 +5,6 @@ until the collector reached the graph or the process ended. A session let go of 
 stopping ends every worker it started, and one graph never has two workers at once."""
 
 import json
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 from expects import equal, expect
@@ -15,34 +12,16 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.agent_tools.tool_call import ToolCall
-from harness.agent_tools.worker_process import KEPT_WORKER_FLAG, WORKER_PROCESSES
+from harness.agent_tools.worker_process import WORKER_PROCESSES
 from harness.graph.graph import Graph
 from space.session import Sessions
+from space.session.spec_support.kept_workers import KeptWorkers
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
 _SESSION = "kept-workers"
 _CODE = "shop/cart.py"
 _PROJECTS = 3
 _REFRESHES = 3
-
-
-def _kept_workers() -> int:
-    """How many kept graph workers this process started that still run: its own child processes whose command line
-    runs ``harness.graph.graph_worker --kept``. A venv's python.exe on Windows starts the interpreter as a child of its
-    own, which a stop ends with it, so only this process's own children are counted, one for each worker."""
-    own = os.getpid()
-    if sys.platform == "win32":
-        listed = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={own}' | Select-Object ProcessId, CommandLine | ConvertTo-Json -Compress"],
-            capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        found = json.loads(listed) if listed else []
-        commands = [entry.get("CommandLine") or "" for entry in (found if isinstance(found, list) else [found])]
-    else:
-        listed = subprocess.run(["ps", "-o", "ppid=,args=", "-e"], capture_output=True, text=True, check=True).stdout
-        commands = [line.split(None, 1)[1] for line in listed.splitlines() if line.split() and line.split()[0] == str(own)]
-    return sum(1 for command in commands if "harness.graph.graph_worker" in command and KEPT_WORKER_FLAG in command)
 
 
 def _project() -> ThrowawayProject:
@@ -76,9 +55,9 @@ with description("the kept worker of a graph's builds") as self:
             for _ in range(_PROJECTS):
                 project = _project()
                 _built_apart(project)
-                self.while_open.append(_kept_workers())
+                self.while_open.append(KeptWorkers().running())
                 project.close()
-            self.after_run = _kept_workers()
+            self.after_run = KeptWorkers().running()
 
         with it("runs only while the example's project is open, one worker at a time"):
             expect(self.while_open).to(equal([1] * _PROJECTS))
@@ -94,7 +73,7 @@ with description("the kept worker of a graph's builds") as self:
             for number in range(_REFRESHES):
                 (self.project.root / _CODE).write_text(f"class Cart{number}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
                 graph.reads.refresh([str(self.project.root / _CODE)], apart=True)
-                self.counts.append(_kept_workers())
+                self.counts.append(KeptWorkers().running())
             self.generation = graph.build._worker.generation
 
         with after.all:
@@ -111,9 +90,9 @@ with description("the kept worker of a graph's builds") as self:
             self.projects = [_project() for _ in range(2)]
             for project in self.projects:
                 _built_apart(project)
-            self.before_stop = _kept_workers()
+            self.before_stop = KeptWorkers().running()
             WORKER_PROCESSES.stop_every()
-            self.after_stop = _kept_workers()
+            self.after_stop = KeptWorkers().running()
 
         with after.all:
             OPEN_PROJECTS.close_all()
