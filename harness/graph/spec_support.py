@@ -6,11 +6,14 @@ draw.io, so a spec can draw a drawing again (*DrawnAgain*) without a practice.""
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from harness.agent_tools.thread_waits import WaitedLock
 from harness.drawio import DrawioFile
+from harness.graph.change_log import ChangeLog
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, Rendered
@@ -118,6 +121,17 @@ class GraphOfModel:
         self.build.revision += 1
 
 
+class EditedGraphOfModel(GraphOfModel):
+    """A *GraphOfModel* edited as the graph is: with a Change Log whose turn each edit takes, and the reads a refresh
+    holds (``reads.changing``), which a drawing drawn after an edit's answer lets go of while it renders
+    (*WritesAfterAnswer* ``graph_let_go``)."""
+
+    def __init__(self, model: DrawnModel | None) -> None:
+        super().__init__(model)
+        self.changes = ChangeLog(None)
+        self.reads = SimpleNamespace(changing=WaitedLock())
+
+
 class DrawingFormats:
     """A practice's formats that draw a *DrawnModel* in draw.io: each node a cell whose id is its path's last part,
     said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes."""
@@ -155,6 +169,42 @@ class DrawingFormats:
             DrawnPaths.drawn(cell, path)
             page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
         return Rendered(request.format, drawing.save())
+
+
+class HeldApartFormats(DrawingFormats):
+    """*DrawingFormats* that render a model apart from the graph (``drawn_apart``), as a drawing drawn after an edit's
+    answer renders it with the graph let go, each such render held, once ``hold`` is called, until ``let_render`` is."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.rendering = threading.Event()
+        self._released = threading.Event()
+        self._released.set()
+
+    def hold(self) -> None:
+        """Hold each render made apart from the graph until ``let_render``."""
+        self._released.clear()
+
+    def let_render(self) -> None:
+        self._released.set()
+
+    def drawn_apart(self, drawn: DrawnModel) -> _RenderedApart:
+        return _RenderedApart(self)
+
+
+class _RenderedApart:
+    """The render of *HeldApartFormats* made apart from the graph: it says it is rendering, then waits until let."""
+
+    # How long a held render waits before it goes on, so a spec that never lets it fails rather than hangs.
+    _WAIT_SECONDS = 5.0
+
+    def __init__(self, formats: HeldApartFormats) -> None:
+        self._formats = formats
+
+    def render(self, request: Any) -> Rendered:
+        self._formats.rendering.set()
+        self._formats._released.wait(self._WAIT_SECONDS)
+        return self._formats.render(request)
 
 
 class PartDrawingFormats(DrawingFormats):

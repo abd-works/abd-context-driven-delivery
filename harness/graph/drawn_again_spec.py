@@ -2,15 +2,17 @@
 with the change, a rename's cells given their new ids where a person placed them, and a removal's cells taken off,
 every other cell as it was (cards b14c61cd51d9, 7d52fe62717c, 6c070de9e1fc, b3e79d76700a)."""
 
+from contextlib import contextmanager
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.drawn_ids import DrawnIds
 from harness.graph.file_texts import FileTexts
-from harness.graph.spec_support import DrawingFormats, DrawnModel, GraphOfModel, PartDrawingFormats
+from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, PartDrawingFormats
+from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -428,3 +430,106 @@ with description("a drawing of a practice that draws a part at the top of its mo
 
         with it("should write the drawing a render of the whole model writes"):
             expect(self.alone).to(equal(self.whole))
+
+
+class _EditsOfADrawing:
+    """Edits of the model a drawing draws, each made as a node tool makes it, holding the Change Log's turn and the
+    graph's reads, its drawing drawn after its answer on the thread that draws the drawings waiting (*WritesAfterAnswer*),
+    which lets go of the graph while it renders the model apart from it."""
+
+    def __init__(self, root: Path, *nodes: tuple[str, str]) -> None:
+        self.root = root
+        self.file, self.drawing = root / "model.md", root / "model.drawio"
+        self.file.write_text("# Model\n", encoding="utf-8")
+        self.formats = HeldApartFormats()
+        self.texts = FileTexts()
+        self.graph = EditedGraphOfModel(DrawnModel(*nodes))
+        self.writes = WritesAfterAnswer(self.graph.changes)
+        self._again().drawn_from_graph(self.formats, self.graph, [self.file])
+
+    def renamed(self, was: str, now: str, *nodes: tuple[str, str]) -> None:
+        """Rename the node at was to now, the graph then holding nodes, and leave its drawing to be drawn after."""
+        with self._holding():
+            self.writes.write_waiting_before_an_edit()
+            before = self._again().before(self.formats, self.graph, self.file, self.root, was)
+            self.graph.model = DrawnModel(*nodes)
+        self._drawn_after(lambda: self._again().renamed(self.formats, self.graph, [self.file], before, now))
+
+    def removed(self, path: str, *nodes: tuple[str, str]) -> None:
+        """Remove the node at path, the graph then holding nodes, and leave its drawing to be drawn after: its own cells
+        taken off, or the cells that draw it drawn again when it has none (*PersistentNode* ``write_in``)."""
+        with self._holding():
+            self.writes.write_waiting_before_an_edit()
+            before = self._again().before_removal(self.formats, self.graph, self.file, self.root, path)
+            self.graph.model = DrawnModel(*nodes)
+        if before.draws_its_node:
+            self._drawn_after(lambda: self._again().taken_out(before.of_its_node(), self.graph))
+        else:
+            self._drawn_after(lambda: self._again().removed(self.formats, self.graph, [self.file], before))
+
+    @property
+    def text(self) -> str:
+        return self.drawing.read_text(encoding="utf-8")
+
+    def _drawn_after(self, draw) -> None:
+        def drawn() -> None:
+            with self._holding():
+                draw()
+
+        self.writes.add(lambda: None, drawn)
+
+    def _again(self) -> DrawnAgain:
+        return DrawnAgain(self.texts, self.drawing, _DRAWIO)
+
+    @contextmanager
+    def _holding(self):
+        """Hold the Change Log's turn, then the graph's reads, as an edit holds them (*GraphReads* ``unchanging``)."""
+        turn, reads = self.graph.changes.taking_turns, self.graph.reads.changing
+        turn.acquire()
+        reads.take()
+        try:
+            yield
+        finally:
+            reads.release()
+            turn.release()
+
+
+# Card 549a3053d6cb: an edit's drawing is drawn after its answer, on a thread of its own that lets go of the graph while
+# it renders, so the next edit is made meanwhile and finds the cells it changes on a drawing that has yet to draw the
+# edit before it (card 31d9b81ec20e).
+with description("a drawing edited again while the drawing of an earlier edit still renders after its answer") as self:
+    with before.each:
+        self.edits = _EditsOfADrawing(Path(SPEC_FOLDERS.made()), ("m/order", "Order"), ("m/line", "Line"))
+        self.edits.formats.hold()
+        self.edits.renamed("m/order", "m/purchase", ("m/purchase", "Purchase"), ("m/line", "Line"))
+        self.edits.formats.rendering.wait(5.0)
+
+    with after.each:
+        self.edits.formats.let_render()
+
+    with context("that renames the node the earlier edit renamed"):
+        with before.each:
+            self.edits.renamed("m/purchase", "m/sale", ("m/sale", "Sale"), ("m/line", "Line"))
+            self.edits.formats.let_render()
+            self.edits.writes.write_waiting()
+
+        with it("should give the node's cell the id of its last name"):
+            expect(self.edits.text).to(contain('id="n--sale"'))
+
+        with it("should leave no cell of an earlier name"):
+            expect(['id="n--order"' in self.edits.text, 'id="n--purchase"' in self.edits.text]).to(equal([False, False]))
+
+        with it("should keep the cell of every other node"):
+            expect(self.edits.text).to(contain('id="n--line"'))
+
+    with context("that removes the node the earlier edit renamed"):
+        with before.each:
+            self.edits.removed("m/purchase", ("m/line", "Line"))
+            self.edits.formats.let_render()
+            self.edits.writes.write_waiting()
+
+        with it("should leave no cell of the node, under any of its names"):
+            expect(['id="n--order"' in self.edits.text, 'id="n--purchase"' in self.edits.text]).to(equal([False, False]))
+
+        with it("should keep the cell of every other node"):
+            expect(self.edits.text).to(contain('id="n--line"'))

@@ -148,17 +148,16 @@ class RendersKept:
         kept = self.last(drawing, format, files)
         return kept.keys if kept is not None and kept.changes == _changes_of(graph) else None
 
-    def keys_drawn_over(self, drawing: Path, format: Format, files: list[Path], held: str) -> DrawnKeys | None:
-        """The ids the cells of drawing, which holds held now, were given by the last render of it in format from files,
-        each keyed by the nodes it draws, when that render wrote held and was drawn over the drawing by a practice that
-        says no parts its drawings show, as Clean Engineering's class diagrams, so its ids are the ones a render over the
-        drawing gives (*DrawnAgain* ``ids``); whatever the graph took since, since they say what the drawing holds. None
-        otherwise: a class diagram 44 arrows behind its model routed every one of them to find its ids before a rename
-        (card 31d9b81ec20e)."""
-        kept = self.last(drawing, format, files)
-        if kept is None or kept.parts is not None or kept.cells is None or kept.written != held:
-            return None
-        return kept.cells.keys
+    def keys_drawn_over(self, drawing: Path, format: Format, held: str) -> DrawnKeys | None:
+        """The ids the cells of drawing, which holds held now, were given by the render of it in format that wrote held,
+        each keyed by the nodes it draws, when that render was drawn over the drawing by a practice that says no parts
+        its drawings show, as Clean Engineering's class diagrams, so its ids are the ones a render over the drawing gives
+        (*DrawnAgain* ``ids``); whatever the graph took since, since they say what the drawing holds. None otherwise: a
+        class diagram 44 arrows behind its model routed every one of them to find its ids before a rename (card
+        31d9b81ec20e)."""
+        with self._guard:
+            drawn = [kept for key, kept in self._kept.items() if key[:2] == (str(drawing), format.name) and kept.written == held]
+        return next((kept.cells.keys for kept in drawn if kept.parts is None and kept.cells is not None), None)
 
     def last(self, drawing: Path, format: Format, files: list[Path]) -> RenderKept | None:
         """The last render of drawing in format from files, whatever the graph took since."""
@@ -368,7 +367,7 @@ class DrawnAgain:
         class diagram 44 arrows behind its model that took 65 s (card 31d9b81ec20e)."""
         kept = renders_kept(graph).keys_of(self._drawing, self._format, files, graph)
         if kept is None:
-            kept = renders_kept(graph).keys_drawn_over(self._drawing, self._format, files, self._held_as_it_is)
+            kept = renders_kept(graph).keys_drawn_over(self._drawing, self._format, self._held_as_it_is)
         if kept is not None:
             return kept
         drawn = formats.drawn_for(self._format, graph, files)
@@ -399,6 +398,7 @@ class DrawnAgain:
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
+        before = self._as_drawn_now(before, graph)
         parts = formats.drawn_parts(drawn)
         if self._stands_as_drawn(graph, files, parts) or self._renamed_alone(formats, drawn, graph, files, before.path, now):
             return True
@@ -437,20 +437,36 @@ class DrawnAgain:
         such as a control drawn in its region's strip of actions, over the drawing from the model graph now holds of
         files: the cells that drew it drawn again without it, each cell given the id the render before gave the cell
         drawn for the same nodes (``renamed``, the node's path unchanged); whether the graph held a model of files to
-        draw. A node with cells of its own is taken off with no render (``taken_out``)."""
-        return self.renamed(formats, graph, files, before, before.path)
+        draw. A node with cells of its own is taken off with no render (``taken_out``), as one is that has cells of its
+        own on the drawing as it is now (``_as_drawn_now``), though it had none when the removal was made."""
+        now = self._as_drawn_now(before, graph)
+        if now.draws_its_node:
+            self.taken_out(now, graph)
+            return True
+        return self.renamed(formats, graph, files, now, now.path)
 
     def taken_out(self, removed: DrawnBefore, graph: Any = None) -> None:
         """Take a removal off the drawing: each cell the render before it drew for the removed node or a node under it
         (removed, *DrawnBefore* ``of_its_node``), each cell drawn inside one and each arrow that joins one, every other
         line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths.
         The last render of the drawing graph keeps, when the drawing was as it wrote it, is kept without the removed
-        node's parts and cells (*RendersKept* ``taken_out``), so the next edit of one part still draws that part alone."""
-        held, own = self._held, removed.of_its_node()
+        node's parts and cells (*RendersKept* ``taken_out``), so the next edit of one part still draws that part alone.
+        With graph, the cells are those the drawing holds now (``_as_drawn_now``)."""
+        held, own = self._held, (self._as_drawn_now(removed, graph) if graph is not None else removed).of_its_node()
         text = DrawnIds(self._format).taken_out(held, own.ids)
         self._written(text)
         if graph is not None:
             renders_kept(graph).taken_out(self._drawing, self._format, held, text, own)
+
+    def _as_drawn_now(self, before: DrawnBefore, graph: Any) -> DrawnBefore:
+        """before, what the drawing drew when an edit was made, with the ids its cells hold now, each keyed by the nodes
+        it draws, when the drawing is as a render drawn over it wrote it (*RendersKept* ``keys_drawn_over``). The drawing
+        of an earlier edit, drawn after that edit's answer on a thread of its own (*WritesAfterAnswer*), may have written
+        the drawing since, giving a renamed node's cells new ids, so the ids found when the edit was made name cells the
+        drawing no longer holds: a class renamed twice kept a card of its middle name beside the card of its last one
+        (card 549a3053d6cb)."""
+        now = renders_kept(graph).keys_drawn_over(self._drawing, self._format, self._held_as_it_is)
+        return before if now is None else replace(before, drawn=now)
 
     def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its
