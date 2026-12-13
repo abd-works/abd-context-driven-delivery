@@ -68,7 +68,8 @@ class PutOffReads:
     off asking for them; files put off for a view, such as those a restarted server finds changed, ask for none, since a
     view shows no violations and the rules take minutes on a large graph. Files put off asking for the graph to be saved
     once read, as a catch-up does, have it saved once nothing put off is left to read (``GraphReads.save_caught_up``),
-    so the next restart catches up only what changed since, and every ``save_every_seconds`` while files are left, so a
+    so the next restart catches up only what changed since, then the rules their reads owe paid in the graph's worker
+    (``GraphReads.pay_owed_rules``), and every ``save_every_seconds`` while files are left, so a
     restart before the end keeps what was read. A server about to be stopped halts the reads (``halt``); a read its stop
     cut off, its worker stopped, is put back with the files not read and halts them too; a stop called off lets them go
     on (``resume``)."""
@@ -171,8 +172,9 @@ class PutOffReads:
 
     def _take(self) -> bool:
         """Take the next batch of files put off; with none left, or the reads halted, save the graph when a file put off
-        asked for it and the reads were not halted, then say every read is done, in the same step as finding none left,
-        so a file put off from now on starts a thread of its own. Files put off while the graph is saved are taken next."""
+        asked for it and the reads were not halted, and pay the rules its reads with none owe (``_caught_up``), then say
+        every read is done, in the same step as finding none left, so a file put off from now on starts a thread of its
+        own. Files put off while the graph is saved are taken next."""
         while True:
             with self._guard:
                 if self._halted:
@@ -188,7 +190,16 @@ class PutOffReads:
                 if not saves:
                     self._read.set()
                     return False
-            self._reads.save_caught_up()
+            self._caught_up()
+
+    def _caught_up(self) -> None:
+        """Save the graph a catch-up read, then pay, in the graph's worker, the rules its reads ran none of owe, giving
+        way first to the calls waiting for the graph: otherwise the first edit after a restart paid them all, every node
+        of 26 000 the catch-up's reads reached, while the person waited (card b0242b16771f). The save comes first, so a
+        restart while the rules run keeps what was read; the graph the rules change is saved once its changes stop."""
+        self._reads.save_caught_up()
+        self._reads.give_way()
+        self._reads.pay_owed_rules()
 
     def _saved_now_and_then(self) -> None:
         """Save the graph when a file put off asked for it, files are left to read, and the reads have run

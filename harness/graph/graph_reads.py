@@ -25,6 +25,7 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.reads_ahead import ReadsAhead
+from harness.graph.rules_owed import RulesOwed
 from harness.graph.saved_graph import SavedGraphUnusable
 from harness.graph.settled_heap import SETTLED_HEAP
 
@@ -594,7 +595,8 @@ class GraphReads:
     def catch_up(self) -> None:
         """After a restart, read every file changed since the graph was saved, in every practice, after this call
         answers (*PutOffReads*, no rules run on them), a batch at a time, giving way to the calls waiting for the graph,
-        then save the graph, so the next restart catches up only what changed after it (card 01e03b756548). A graph held
+        then save the graph, so the next restart catches up only what changed after it (card 01e03b756548), and pay the
+        rules those reads, and those the saved graph owed, owe (``pay_owed_rules``), even with no file changed. A graph held
         as it was saved is otherwise made current only for the practice a view or a node load names, and its saved file
         written only as the server's process ends, which a swap cut short: the main session's file was hours and 241
         files behind, and every restart, and every check after it, read them again. Only for a chat's call, whose reads
@@ -614,8 +616,32 @@ class GraphReads:
             if check.rebuilt is not None:
                 return
             changed = [str(check.manifest.project / name) for name in check.files.files_to_read]
-        if changed:
+            owes = self._owes_rules()
+        if changed or owes:
             self.put_off.add(changed, checks=False, saves=True)
+
+    def pay_owed_rules(self, apart: bool = True) -> None:
+        """Run the rules the graph's refreshes that ran none owe (*RulesOwed*), in the graph's worker unless apart is off,
+        as a refresh of no files that runs the rules: it checks each node those refreshes reached and each check over the
+        whole practice whose reads they changed, as the next refresh with the rules would, and the graph owes nothing
+        then. A catch-up after a restart pays them once it has read its files (*PutOffReads*), in the background, so the
+        first edit after a restart pays only for itself: it paid every node of 26 000 the catch-up reached (card
+        b0242b16771f). Nothing for a graph that owes nothing, or does not hold the whole working copy as read."""
+        graph = self._graph
+        with self.changing:
+            if not self.holds_whole_read or not self._owes_rules():
+                return
+            report_progress("Running the rules the graph's reads with none owe")
+            graph.scope = graph.scope.refreshing([])
+            task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True)
+            self._build_or_mark_stale(task)
+            self.changed_unsaved()
+            while again := sorted(str(file) for file in graph.build.read_again_after_build()):
+                self._refreshed_once(again, task.reading_again())
+
+    def _owes_rules(self) -> bool:
+        """Whether the rules of a practice the graph holds open owe its refreshes that ran none (*RulesOwed*)."""
+        return any(RulesOwed(practice.reading.in_graph.root).is_owed for practice in self._graph.practices.opened.values())
 
     def save_caught_up(self) -> None:
         """Write the graph to its file as far as a catch-up has read, once it has read every file it put off and every

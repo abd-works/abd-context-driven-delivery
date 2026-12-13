@@ -36,6 +36,11 @@ class RulesOwed:
         """The ids of the nodes whose node rules are owed."""
         return frozenset(self._kept().get("nodes", ()))
 
+    @property
+    def is_owed(self) -> bool:
+        """Whether the rules owe anything: a check over the whole practice or a node's rules."""
+        return bool(self._kept())
+
     def add(self, checks: set[str], nodes: set[str]) -> None:
         """Owe checks and the node rules of nodes as well as what was owed already; nothing kept when nothing is owed."""
         checks, nodes = checks | self.checks, nodes | self.nodes

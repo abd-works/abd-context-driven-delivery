@@ -18,6 +18,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.graph import Graph
 from harness.graph.graph_manifest import GraphManifest
+from harness.graph.rules_owed import RulesOwed
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -37,6 +38,16 @@ def _class_file(folder: Path, path: str, total: int = 1) -> None:
     name = Path(path).stem.capitalize()
     (folder / path).parent.mkdir(parents=True, exist_ok=True)
     (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return {total}\n", encoding="utf-8")
+
+
+def _static_file(folder: Path, path: str) -> None:
+    """A class whose operation is static, which prefer-instance-operations finds."""
+    name = Path(path).stem.capitalize()
+    (folder / path).write_text(f"class {name}:\n    @staticmethod\n    def total() -> int:\n        return 4\n", encoding="utf-8")
+
+
+def _owed(graph: Graph) -> RulesOwed:
+    return RulesOwed(graph.practices.held["clean_engineering"].reading.in_graph.root)
 
 
 def _graph() -> Graph:
@@ -93,6 +104,17 @@ with description("a graph held as it was saved, caught up after a restart"):
             with answering:
                 graph.reads.catch_up()
             expect(put_off.added).to(equal([]))
+
+    # Card b0242b16771f: a saved graph may owe rules a catch-up before it left unpaid.
+    with context("with no file changed since it was saved, and rules owed"):
+
+        with it("should put off reading nothing, and ask for the graph saved and the rules paid"):
+            graph, put_off = _restarted(self.folder)
+            _owed(graph).add({"eliminate-duplication"}, set())
+            answering = CALLS_BEING_ANSWERED.answering(_FROM_A_CHAT)
+            with answering:
+                graph.reads.catch_up()
+            expect(put_off.added).to(equal([([], False, True)]))
 
     with context("with a file changed and another added since it was saved"):
 
@@ -250,3 +272,45 @@ with description("a graph caught up after a restart, saved once the catch-up is 
 
             with it("should keep the file in its manifest as before, so the next check reads it again"):
                 expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
+
+
+def _counted_builds(graph: Graph) -> list[object]:
+    """Pay the rules graph owes, in this process, noting each build it ran."""
+    builds: list[object] = []
+    with patch.object(graph.build, "run", lambda task, state=None: builds.append(task)):
+        graph.reads.pay_owed_rules(apart=False)
+    return builds
+
+
+# Card b0242b16771f: the catch-up after a restart reads with no rules, and the first edit after it paid every rule owed.
+with description("a graph that owes its rules, as a catch-up's reads with none leave it"):
+
+    with before.all:
+        self.folder = _saved_shop()
+        _static_file(self.folder, _CHANGED)
+        self.graph = _graph()
+        self.graph.reads.open_saved(self.folder)
+        self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
+        self.owed_before = sorted(_owed(self.graph).nodes)
+        self.graph.reads.pay_owed_rules(apart=False)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should owe the rules of the nodes read with none"):
+        expect(any("basket" in node_id for node_id in self.owed_before)).to(equal(True))
+
+    with context("once it paid them"):
+
+        with it("should owe nothing"):
+            expect((sorted(_owed(self.graph).nodes), sorted(_owed(self.graph).checks))).to(equal(([], [])))
+
+        with it("should hold what the rules find in the file read with none"):
+            nodes = self.graph.practices.held["clean_engineering"].reading.in_graph.nodes()
+            found = {violation.rule for node in nodes if (node.source.file or "").endswith("basket.py") for violation in node.violations}
+            expect("prefer-instance-operations" in found).to(equal(True))
+
+        with context("asked to pay again"):
+
+            with it("should build nothing"):
+                expect(_counted_builds(self.graph)).to(equal([]))

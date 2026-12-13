@@ -25,6 +25,8 @@ class _Reads:
         self._held.set()
         # Whether the next read is cut off by a server's stop, as its worker was stopped.
         self.stopped = False
+        # Whether paying the rules owed is cut off by a server's stop, as its worker was stopped.
+        self.stops_paying = False
 
     def hold_first_read(self) -> None:
         self._held.clear()
@@ -46,6 +48,11 @@ class _Reads:
 
     def save_caught_up(self) -> None:
         self.done.append("saved")
+
+    def pay_owed_rules(self) -> None:
+        if self.stops_paying:
+            raise WorkerStopped("harness.graph.graph_worker")
+        self.done.append("paid")
 
 
 def _files(count: int, prefix: str = "file") -> list[str]:
@@ -102,13 +109,17 @@ with description("the files a chat's call put off reading"):
             self.done = _read(self.reads, (_files(PUT_OFF_BATCH + 1), False, True))
 
         with it("should save the graph once, after the last batch"):
-            expect(_steps(self.done)).to(equal(["gave way", "read", "gave way", "read", "saved"]))
+            expect(_steps(self.done)[:5]).to(equal(["gave way", "read", "gave way", "read", "saved"]))
+
+        # Card b0242b16771f: a catch-up reads with no rules, so the first edit after a restart paid every rule it owed.
+        with it("should then pay the rules it owed, giving way first"):
+            expect(_steps(self.done)[5:]).to(equal(["gave way", "paid"]))
 
         with context("that runs longer than the time between saves"):
 
             with it("should save the graph after each batch that leaves files to read, and once at the end"):
                 done = _read(_Reads(), (_files(3), False, True), save_every_seconds=0)
-                expect(_steps(done)).to(equal(["gave way", "read", "saved", "gave way", "read", "saved", "gave way", "read", "saved"]))
+                expect(_steps(done)).to(equal(["gave way", "read", "saved", "gave way", "read", "saved", "gave way", "read", "saved", "gave way", "paid"]))
 
     with context("that a server's stop halts while a file is read"):
 
@@ -136,7 +147,7 @@ with description("the files a chat's call put off reading"):
                 self.later.wait_until_read()
 
             with it("should read the files it did not read, and save the graph once they are read"):
-                expect(_steps(self.reads.done)).to(equal(["gave way", "read", "gave way", "read", "gave way", "read", "saved"]))
+                expect(_steps(self.reads.done)).to(equal(["gave way", "read", "gave way", "read", "gave way", "read", "saved", "gave way", "paid"]))
 
     with context("whose read the server's stop cut off, its worker stopped"):
 
@@ -163,6 +174,20 @@ with description("the files a chat's call put off reading"):
             with it("should read every file again, the one it was reading first"):
                 expect([paths for paths, _checks in (step for step in self.reads.done if isinstance(step, tuple))]).to(equal([[path] for path in self.files]))
 
+    with context("whose payment of the rules owed the server's stop cut off, its worker stopped"):
+
+        with before.each:
+            self.reads.stops_paying = True
+            self.later = PutOffReads(self.reads)
+            self.later.add(_files(1), checks=False, saves=True)
+            self.later.wait_until_read()
+
+        with it("should end, having read and saved the graph before"):
+            expect(_steps(self.reads.done)).to(equal(["gave way", "read", "saved", "gave way"]))
+
+        with it("should leave no file put off"):
+            expect(self.later.waiting).to(equal([]))
+
     with context("with more put off while a batch is read"):
 
         with before.each:
@@ -174,4 +199,4 @@ with description("the files a chat's call put off reading"):
             later.wait_until_read()
 
         with it("should save the graph only once everything put off is read"):
-            expect(self.reads.done[-1]).to(equal("saved"))
+            expect(_steps(self.reads.done)[-4:]).to(equal(["read", "saved", "gave way", "paid"]))
