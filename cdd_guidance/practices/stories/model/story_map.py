@@ -545,6 +545,32 @@ class StoryNode(PersistentNode, ABC):
         adapter with them taken out (``rendered_on``); whether its block holds those parts, and so was written."""
         return self._parts_edited_in_code(format, file, taken[0], "parts_taken", {"first": taken[0], "last": taken[1]})
 
+    def steps_written_in_code(self, format: str, file: str) -> List[Tuple[int, int]]:
+        """The first line in file, a story test of format, of each step its block there writes, in order, beside the
+        first line of the last step chained onto it, or its own: each part of its block read as a step by the format's
+        kind of step (``span_read``), a continuation, And or But, counted with the step it continues. None when file
+        writes no block of it."""
+        held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file]
+        if not held:
+            return []
+        node, place = held[0]
+        adapter = node.practice.formats.adapter_class(format)
+        written = type(self).kind_written_by(adapter).named(self.name).standing_on(node)
+        lines = written.span_lines(self.persisted_on.file_texts, place)
+        read = written.span_read(lines.text, adapter) if lines is not None else None
+        if read is None:
+            return []
+        top = lines.location_of(0, 0).line
+        step_kind = Step.kind_written_by(adapter)
+        steps: List[Tuple[int, int]] = []
+        for start, end in read.span_as_read.parts:
+            step = step_kind.named("").span_read(read.span_as_read.lines[start:end + 1], adapter)
+            if step is not None and step.continuation and steps:
+                steps[-1] = (steps[-1][0], top + start)
+            elif step is not None:
+                steps.append((top + start, top + start))
+        return steps
+
     def _parts_edited_in_code(self, format: str, file: str, line: int, operation: str, lines: Dict[str, int]) -> bool:
         """Render its block in the story test file of format that holds line with operation's edit, lines its lines in
         the file counted from the block's first line; whether a block of it holds line and took the edit."""
@@ -1248,6 +1274,36 @@ class Step(CodeHeld):
             lines = sorted({block.line for block in blocks if block.node.places[format].file == file})
             written = self.parent.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
         return written
+
+    @classmethod
+    def removal_replayed_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> bool:
+        """Write change, the removal of a step, in format, as graph replays its log: in a story test, its block taken
+        out of each story test the change keeps it declared in (``_block_replayed_out``); in any other format as every
+        node writes a removal (*PersistentNode*). A story test reads its steps onto the scenarios file's nodes by their
+        path, so no node of the story test's own stands at the step's path for ``removed_from_code`` to take out (card
+        d5c47813ab39)."""
+        if not Format(format).is_code or change.written_at.cards.get(format):
+            return super().removal_replayed_in(graph, change, format, call)
+        return all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
+
+    @classmethod
+    def _block_replayed_out(cls, graph: Any, change: NodeChange, format: str, file: str, call: ToolCall) -> bool:
+        """Take the step at the removed step's place among its scenario's steps out of file, a story test of format read
+        again, with the steps chained onto it (``parts_taken_out_in_code``); whether it was. The place is the one its
+        path gives it, ``step-2``, counted among the steps the scenario's block in file writes
+        (``steps_written_in_code``), never the step the graph holds at that path now: the scenarios file, read without
+        the step, has the next step at its place, and the graph pairs the story test's steps with it by their kind. The
+        log writes each format's changes in order, so until format writes the removal, file writes the scenario's
+        steps as the scenarios file did when the step was removed."""
+        graph.reads.refresh([str(Path(graph.practices.named(change.practice).reading.in_graph.source_root) / file)], apart=False, checks=False)
+        holder_path, _, leaf = change.node_path.rpartition("/")
+        counted = leaf.rpartition("-")[2]
+        place = int(counted) if counted.isdigit() else 0
+        holder = StoryMap.load(change.file, call=call).part_with(holder_path)
+        steps = holder.steps_written_in_code(format, file)
+        if not 1 <= place <= len(steps):
+            return False
+        return holder.parts_taken_out_in_code(format, file, steps[place - 1])
 
     def _continuation_written_in_code(self, format: str) -> bool:
         """Put the step last chained onto it in each scenario block of format that writes it, just after the block of

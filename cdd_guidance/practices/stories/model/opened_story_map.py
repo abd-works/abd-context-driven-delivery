@@ -641,8 +641,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def files_under(self, part: StoryNode, suffixes: frozenset[str]) -> list[Path]:
         """The files with one of suffixes the knowledge graph read the nodes under part from, such as the story tests
         its scenarios were read from, each found through the edges that place them under part's node: the node at the
-        path its name now gives it under its parent, which a rename has just changed."""
-        path = self._path_under(part.parent.read_path if part.parent is not None else "", part)
+        path its name now gives it under its parent, which a rename has just changed, or, for a node its place names,
+        as a step's, at the path it is read at, so a step's removal keeps the story test that writes it (card
+        d5c47813ab39)."""
+        path = self._path_under(part.parent.read_path if part.parent is not None else "", part) if part.path_names_it else part.read_path
         found: set[str] = set()
         pending, seen = list(self._practice.reading.in_graph.nodes_at_path(path)), set()
         while pending:
@@ -650,8 +652,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             if id(each) in seen:
                 continue
             seen.add(id(each))
-            if each.source is not None and Path(each.source.file).suffix in suffixes:
-                found.add(each.source.file)
+            files = [*([each.source.file] if each.source is not None else []), *(place.file for place in each.places.values())]
+            found.update(file for file in files if Path(file).suffix in suffixes)
             pending.extend(self._practice.reading.in_graph.graph.edges.direct_children(each))
         root = Path(self._practice.reading.in_graph.source_root)
         return sorted(root / file for file in found)

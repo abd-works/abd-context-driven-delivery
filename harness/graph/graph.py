@@ -2653,17 +2653,41 @@ class Graph(GraphExplorer):
 
     def _removal_written(self, change: NodeChange, format: str, call: ToolCall) -> bool:
         """Write change in format when it removed a node the graph no longer holds, as the node's kind writes a removal
-        it replays (``PersistentNode.removal_replayed_in``); whether it was written."""
+        it replays (``PersistentNode.removal_replayed_in``); whether it was written. Each fidelity whose outputs name a
+        file of format it was written in holds it from then (``_removal_taken_in_its_files``)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
         kind = PersistentNode.kinds.get(change.node_type)
-        return change.operation == "remove" and kind is not None and kind.removal_replayed_in(self, change, format, call)
+        written = change.operation == "remove" and kind is not None and kind.removal_replayed_in(self, change, format, call)
+        if written:
+            self._removal_taken_in_its_files(change, format)
+        return written
+
+    def _removal_taken_in_its_files(self, change: NodeChange, format: str) -> None:
+        """Record that each fidelity writing a file of format that change, a removal, was just written in holds it
+        (``ChangeLog.took``), so a synch passes it for every other fidelity writing that file rather than replaying it
+        there again: a story test the scenarios and the acceptance tests fidelities both write, whose steps stand at
+        the path their place gives them, had the step that moved up into the removed step's place taken out too (card
+        d5c47813ab39)."""
+        for file in change.written_at.code.get(format, []):
+            for each in self.fidelity_formats_declaring(file, format):
+                self.changes.took(each, change.position)
 
     def _removal_held(self, change: NodeChange, format: str) -> bool:
         """Whether change removed a node the graph no longer holds, and format is the format of the file it names, which
         writes the node's own lines: the graph read that file without the node, so it holds the removal already."""
         return change.operation == "remove" and format == Format.from_extension(Path(change.file).suffix).name
+
+    def _removal_held_by_its_file(self, change: NodeChange) -> bool:
+        """Whether change removed a node and each fidelity writing the file it names, in that file's own format, has
+        written it: the graph holds that file without the node, so the node at the change's path now is another one, as
+        the next step moved up to a removed step's place, and the removal is written in the formats behind from where the
+        change kept the node (``_removal_written``), never made again on the node standing there (card d5c47813ab39)."""
+        if change.operation != "remove":
+            return False
+        holding = self.fidelity_formats_declaring(change.file, Format.from_extension(Path(change.file).suffix).name)
+        return bool(holding) and all(self.changes.position_of(each) >= change.position or self.changes.has_taken(each, change.position) for each in holding)
 
     def _removed_later(self, change: NodeChange) -> bool:
         """Whether a change the log keeps after change, not itself a removal, removed its node or a node above it: the
@@ -2687,6 +2711,8 @@ class Graph(GraphExplorer):
         kind = PersistentNode.kinds.get(change.node_type)
         if kind is None:
             raise NodeNotReplayable(change)
+        if self._removal_held_by_its_file(change):
+            raise LookupError(f"{change.file} holds the removal of {change.node_path} already, so the node there now is another one")
         try:
             return kind.replayed_at(change, call), False
         except LookupError:

@@ -2839,6 +2839,37 @@ with description("a story map edited through its tools") as self:
                     "            raise NotImplementedError",
                 ]))
 
+        # Card d5c47813ab39: a step.remove the change log kept for a format behind was replayed on 2026-12-11 onto its
+        # scenarios file, which the graph had read without the step: the replay found the next step at the removed one's
+        # place and was refused, and every later change of the file waited behind it. A removal its own file holds
+        # already is written only in the formats behind, and the step now at its place is left as it is. The story test
+        # loses the step at the removed step's place among its scenario's steps, once for the two fidelities that write
+        # it, never the step of the same kind the graph pairs with the scenarios file's step there.
+        with context("with a step removed while Python was switched off, then synched, the step after it of its own kind"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*Given* the chat bar is open  \n*When* the Person opens the chat bar menu  \n*When* the Person presses the side panel button  \n*Then* the editor opens\n")
+                self.project.write(STORY_TEST_FILE, 'from story_test import given, scenario, story, then, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with given("the chat bar is open"):\n            pass\n        with when("the Person opens the chat bar menu"):\n            pass\n        with when("the Person presses the side panel button"):\n            pass\n        with then("the editor opens"):\n            pass\n')
+                for fidelity, other in (("scenarios", "markdown"), ("acceptance_tests", "typescript")):
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
+                self.project.call("step.remove", **self.project.named("the Person opens the chat bar menu", FIRST_SCENARIOS_FILE))
+                for fidelity in ("scenarios", "acceptance_tests"):
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
+                self.synched = self.project.call("graph.synch")
+
+            with it("should leave no format waiting"):
+                expect(self.synched["waiting"]).to(equal([]))
+
+            with it("should keep the step that took the removed step's place in the scenarios file"):
+                expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("*When* the Person presses the side panel button"))
+
+            with it("should take the removed step out of the story test"):
+                expect(self.project.text(STORY_TEST_FILE)).not_to(contain("the Person opens the chat bar menu"))
+
+            with it("should keep the step that took the removed step's place in the story test"):
+                expect(self.project.text(STORY_TEST_FILE)).to(contain('with when("the Person presses the side panel button")'))
+
         # Card 32ff18843138: a scenario the story test holds with nothing in it holds only pass, which its first step
         # replaces rather than following.
         with context("with a step added to a scenario its story test holds with nothing in it"):
