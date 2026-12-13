@@ -1,8 +1,11 @@
 """The memory a hand edit's refresh keeps and the most it takes while it runs, beside the time it takes, on a real-size
-project: a copy of this repository's files at HEAD, opened from a copy of the main session's saved graph (about 99,000
-nodes over five practices), each edit read again in this process as the Story editor reads a hand edit
+project: a copy of this repository's files at HEAD, its graph read whole for the spec in a worker, with every rule run
+(about 99,000 nodes over five practices), each edit read again in this process as the Story editor reads a hand edit
 (``GraphReads.read_changed_by_hand``), the first as a check reads it, with the rules the change reaches (card
-2f5349326f11).
+2f5349326f11). The graph is read for the spec, never taken from the main session's saved graph: that one may owe the
+rules of thousands of nodes its refreshes with no rules reached (*RulesOwed*), which the first edit then paid, so its
+budget measured whatever the live server last left (card b0242b16771f). Paying such a debt has a budget of its own: the
+rules of every node owed, paid as a catch-up after a restart pays them (``GraphReads.pay_owed_rules``).
 
 On 2026-12-13 a scenario of a story test reworded by hand took the working set of a copy of this repository's graph from
 898 MB to 1,584 MB, 1,794 MB once put back, as its refresh read every story file again; read alone, from 1,039 MB to
@@ -25,16 +28,16 @@ import threading
 import time
 from pathlib import Path
 
-from expects import be_above, be_below, be_true, expect
+from expects import be_above, be_below, be_true, equal, expect
 from mamba import after, before, description, it
 
 from harness.graph.file_lines import extended_length_form, long_path
 from harness.graph.graph import Graph
+from harness.graph.rules_owed import RulesOwed
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
-_SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 # What the copy leaves out: the sessions, about 520 MB, and the design canvas's versions, about 400 MB, which no edit
 # here reads; the copy is then 68 MB, written in about 6 s.
 _LEFT_OUT = [":(exclude).sessions", ":(exclude)harness/.context/ux/design-canvas"]
@@ -54,6 +57,12 @@ _EDIT_RISE_BUDGET_MB = 60
 # Edits that leave the files as they were, after the first round of them: 13 MB over sixteen story map edits.
 _ROUNDS = 4
 _ROUNDS_KEPT_BUDGET_MB = 40
+# The rules of every node owed, paid in this process: before a check let the rules of a node it found nothing on go,
+# paying the rules of 26,000 nodes a catch-up owed kept about 95 MB of rule objects for good (card b0242b16771f). Set
+# before a run measured them on the graph read for the spec: the kept budget leaves room for the violations found, the
+# rise for the rules made and let go node by node.
+_DEBT_KEPT_BUDGET_MB = 60
+_DEBT_RISE_BUDGET_MB = 250
 # A story map edit read as the Story editor reads it: 1.6 to 2.2 s; a story test's 0.6 to 1.1 s.
 _STORY_MAP_EDIT_BUDGET_SECONDS = 3.5
 _STORY_TEST_EDIT_BUDGET_SECONDS = 2.0
@@ -144,8 +153,8 @@ class _HandEdit:
 
 
 class _HandEditsOfTheRepository:
-    """A copy of this repository's files at HEAD, its graph opened from a copy of the main session's saved graph, with
-    the story map and a story test edited by hand and put back, each read again as it is edited."""
+    """A copy of this repository's files at HEAD, its graph read whole for it, with the story map and a story test
+    edited by hand and put back, each read again as it is edited, then the rules of every node owed and paid."""
 
     def __init__(self) -> None:
         self._folder = Path(tempfile.mkdtemp(prefix="cdd-hand-edit-memory-"))
@@ -156,6 +165,7 @@ class _HandEditsOfTheRepository:
             self._copied()
             self._opened()
             self._edited()
+            self.debt = self._paid_for_every_node()
         except BaseException:
             # before.all failed, so after.all has no run to leave: leave it here, or its folder stays.
             self.leave()
@@ -172,24 +182,15 @@ class _HandEditsOfTheRepository:
                     target.write_bytes(archive.extractfile(member).read())
 
     def _opened(self) -> None:
-        """The graph opened on the copy from the main session's saved graph, each practice's root and the manifest's
-        project named as the copy; read whole when there is none to open."""
+        """The graph of the copy, kept in a folder of the spec's own and read whole in a worker, every rule run on it, so
+        it owes the rules nothing."""
         kept = self._folder / "kept"
         kept.mkdir()
-        if _SAVED.is_file():
-            (kept / "graph.json").write_bytes(self._saved_for_the_copy())
         self.graph.kept_in = kept
         self.graph.reads.open_saved(self.copy)
-        if self.held_nodes < _NODES_OF_THE_REPOSITORY:
-            self.graph.reads.current(True)
+        self.graph.reads.current(True)
         self.held = self.held_nodes
-
-    def _saved_for_the_copy(self) -> bytes:
-        saved = _SAVED.read_bytes()
-        escaped = str(_REPOSITORY).replace("\\", "\\\\").encode()
-        copy_escaped = str(self.copy).replace("\\", "\\\\").encode()
-        saved = saved.replace(b'"source_root":"' + escaped + b'"', b'"source_root":"' + copy_escaped + b'"')
-        return saved.replace(b'"project":"' + _REPOSITORY.as_posix().encode() + b'"', b'"project":"' + self.copy.as_posix().encode() + b'"')
+        self.owed_at_first = self._owed()
 
     def _edited(self) -> None:
         story_map = self._text_of(_STORY_MAP)
@@ -215,6 +216,25 @@ class _HandEditsOfTheRepository:
     def _read_as_the_editor_reads(self, path: str, text: str) -> _HandEdit:
         """The edit read as the Story editor reads a hand edit, with no rules: only when the file changed since read."""
         return self._read(path, text, lambda file: self.graph.reads.read_changed_by_hand([file]))
+
+    def _paid_for_every_node(self) -> _HandEdit:
+        """The rules of every node of every practice owed, as a catch-up that read the whole working copy with none
+        leaves them, then paid in this process."""
+        for practice in self.graph.practices.opened.values():
+            in_graph = practice.reading.in_graph
+            RulesOwed(in_graph.root).add(set(), {node.node_id for node in in_graph.nodes()})
+        kept_before = self.memory.kept()
+        working_before = self.memory.working_set()
+        with self.memory:
+            started = time.perf_counter()
+            self.graph.reads.pay_owed_rules(apart=False)
+            seconds = time.perf_counter() - started
+        self.owed_once_paid = self._owed()
+        return _HandEdit(seconds, self.memory.kept() - kept_before, self.memory.highest - working_before, True)
+
+    def _owed(self) -> list[str]:
+        """The practices whose rules owe anything."""
+        return sorted(key for key, practice in self.graph.practices.opened.items() if RulesOwed(practice.reading.in_graph.root).is_owed)
 
     def _checked(self, file: Path) -> bool:
         self.graph.reads.refreshed([str(file)], self._folder / "checked.json")
@@ -264,6 +284,9 @@ with description("a hand edit read again on this repository's graph") as self:
     with it("should hold the repository's whole graph before the first edit"):
         expect(self.run.held).to(be_above(_NODES_OF_THE_REPOSITORY))
 
+    with it("should owe the rules nothing before the first edit"):
+        expect(self.run.owed_at_first).to(equal([]))
+
     with it("should read every edit again"):
         expect(all(edit.read for edit in [self.run.first, *self.run.edits])).to(be_true)
 
@@ -290,3 +313,13 @@ with description("a hand edit read again on this repository's graph") as self:
     with description("rounds of edits that leave the files as they were"):
         with it("should keep under 40 MB between them, so nothing piles up"):
             expect(self.run.rounds_kept_mb).to(be_below(_ROUNDS_KEPT_BUDGET_MB))
+
+    with description("the rules of every node owed, paid as a catch-up after a restart pays them"):
+        with it("should owe nothing once paid"):
+            expect(self.run.owed_once_paid).to(equal([]))
+
+        with it("should keep under 60 MB, the violations found and no rule objects of the nodes they found none on"):
+            expect(self.run.debt.kept_mb).to(be_below(_DEBT_KEPT_BUDGET_MB))
+
+        with it("should rise under 250 MB while it is paid"):
+            expect(self.run.debt.rise_mb).to(be_below(_DEBT_RISE_BUDGET_MB))
