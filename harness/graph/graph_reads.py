@@ -27,14 +27,14 @@ from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
 from harness.graph.rules_owed import OWED_OF_READ, BatchSizes, OwedPayment, RulesOwed
-from harness.graph.saved_graph import SavedGraphUnusable
+from harness.graph.saved_graph import SavedGraph, SavedGraphUnusable, SavedPractice
 from harness.graph.settled_heap import SETTLED_HEAP
+from harness.graph.views_first import ViewsFirst
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.graph.graph_manifest import GraphKey, ManifestCheck
     from harness.guidance.guidance import PracticeGuidance
-    from harness.graph.saved_graph import SavedGraph
 
 
 Read = TypeVar("Read")
@@ -158,6 +158,8 @@ class GraphReads:
         # Whether the whole working copy is being read: the practices are opened empty before the read, so the graph
         # holds nothing whole to be read from until it ends.
         self._reading_whole = False
+        # The practices a whole read for a chat's call reads first, held while the rest is read after it answers.
+        self._views_first = ViewsFirst()
         self._joining = threading.Lock()
         self._waiting: dict[bool, JoinedRefresh] = {}
         self._refreshed = RefreshedFiles()
@@ -328,6 +330,74 @@ class GraphReads:
         self._stale_because = None
         return GraphLoaded("Loaded the working copies.", rebuilt)
 
+    def _reads_views_first(self, apart: bool) -> bool:
+        """Whether a whole read reads the practices whose reading says it is read first before the rest (*ViewsFirst*):
+        for a chat's call building apart, when the graph chooses some practices read first and some that are not. A
+        spec's or a command's read, which no chat waits on, reads the whole working copy before it answers, as its next
+        read expects."""
+        chosen = self._graph.practices.chosen
+        first = [practice for practice in chosen if practice.reading.read_first]
+        return apart and answers_a_chat() and bool(first) and len(first) < len(chosen)
+
+    def _read_views_first(self, rebuilt: GraphRebuilt, manifest: GraphManifest) -> None:
+        """Read the practices read first from the whole working copy, with no rules, starting from nothing of them, and
+        hold them, so the call answers once they are read, then read the rest after it answers, on a thread of its own
+        (``_read_rest``). The graph holds no part of the working copy whole, and saves nothing, until the rest is read."""
+        graph = self._graph
+        first = [practice for practice in graph.practices.chosen if practice.reading.read_first]
+        _LOG.warning("reading %s of %s first, the rest after: %s", ", ".join(practice.key for practice in first), graph.scope.folder, rebuilt.reason)
+        self._views_first.began([practice.key for practice in first])
+        self._reading_whole = True
+        try:
+            graph.manifest = None
+            self._build_or_mark_stale(BuildTask(BuildStep.READ, apart=True, checks=False), self._nothing_read_of(first))
+        except BaseException:
+            self._views_first.ended()
+            raise
+        finally:
+            self._reading_whole = False
+        self._views_first.shown()
+        threading.Thread(target=self._read_rest, args=(manifest,), name="read-rest-of-graph", daemon=True).start()
+
+    def _read_rest(self, manifest: GraphManifest) -> None:
+        """Read the whole working copy with the rules, every practice starting from nothing of it, and save it with
+        manifest, after the call that read the practices read first has answered, the graph holding those meanwhile. It
+        is the read ``_read_whole`` makes, so each node holds the identity a whole read gives it, and the practices read
+        first are read again with their links to the rest. It runs in the background (``BACKGROUND_RUNS``) holding the
+        graph's reads: a call naming only the practices read first reads the graph as held, and every other call waits
+        for the whole read, as for any read of it. A failure leaves the graph stale, as a failed whole read does, so the
+        next current reads it whole again and says why."""
+        graph = self._graph
+        try:
+            with BACKGROUND_RUNS.running("reading the rest of the graph after the practices read first"):
+                self._let_waiting_calls_in()
+                self._rest_read(manifest)
+        except BaseException:
+            _LOG.exception("reading the rest of the graph of %s failed", graph.scope.folder)
+            raise
+        finally:
+            self._views_first.ended()
+
+    def _let_waiting_calls_in(self) -> None:
+        """Wait until no call waits for the graph's reads, so the calls that took to waiting for them while the files
+        were hashed, before the practices read first were being read, take them before the rest is read: a view naming
+        those practices is then answered from them rather than after the rest."""
+        while self.changing.waiters:
+            time.sleep(_GIVE_WAY_LOOK_SECONDS)
+
+    def _rest_read(self, manifest: GraphManifest) -> None:
+        """The rest of the graph read, as ``_read_rest`` says, holding the graph's reads."""
+        graph = self._graph
+        with self._taken():
+            graph.manifest = manifest
+            self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=True), self._nothing_read_of(graph.practices.chosen))
+            self._stale_because = None
+
+    def _nothing_read_of(self, practices: list[PracticeGuidance]) -> SavedGraph:
+        """The graph holding each of practices on its root with nothing read of it, as a whole read starts from: sent as
+        the build's state, so the graph keeps what it holds for the views until it takes the build's answer."""
+        return SavedGraph(self._graph.overlays, {practice.key: SavedPractice(practice.key, practice.reading.in_graph.source_root) for practice in practices})
+
     def edited_files(self, apart: bool) -> GraphLoaded:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules
         on them; the saved graph is never touched."""
@@ -429,43 +499,65 @@ class GraphReads:
             self._replayed = False
             raise
 
+    def _read_first_or_waited(self, practices: list[str] | None) -> bool:
+        """Whether the practices a call names were all read first by a whole read under way, so the call reads the graph
+        as it holds them (*ViewsFirst*): it waits, holding none of the graph's reads, until they are held. Any other call
+        waits so until the rest is read, then makes the graph current as ever. A thread holding the reads, as the read
+        itself, never waits here."""
+        if not self.changing.is_held_here:
+            self._views_first.wait(practices)
+        return practices is not None and self._views_first.shows(practices)
+
     def _made_current(self, apart: bool, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
-        graph = self._graph
+        """Make the graph current as ``current`` says. A call that took the graph's reads while a whole read that reads
+        some practices first began, as one waiting while the files were hashed, lets them go and is answered as a call
+        arriving then is (``_read_first_or_waited``), unless it held them already."""
         if self._replaying_on is threading.current_thread():
             # A node the Change Log's replay loads: the replay runs against the graph as made current before it.
             return None
-        if practices is not None and self.holds_whole_read and not self._unchecked.intersection(practices):
-            # Objects loaded through the API from a graph already loaded and checked read no file: every edit changes
-            # the nodes and writes the files from them, and files are read only on load, when a command asks for a
-            # refresh, or when a view shows a file changed by hand (``read_changed_by_hand``). A graph held as it was
-            # saved is checked once for each practice, every file of it.
-            return None
-        if self.changing.is_held_elsewhere and self.holds_whole_read:
-            report_progress("Reading the graph as last held, while another call changes it")
-            return None
-        with self._taken():
-            if graph.scope.folder is None or not graph.practices.held:
+        held_before = self.changing.is_held_here
+        while True:
+            if self._read_first_or_waited(practices):
                 return None
-            self._choose_every_practice(graph.scope.folder)
-            sources = GraphSources(graph)
-            report_progress("Checking the files the graph was read from")
-            rebuilt = self._stale_because or self._hold_manifest(sources.key)
-            if rebuilt is None and practices is not None:
-                # A practice held as it was saved is checked whole once, whatever files the view names.
-                checks_every = bool(self._unchecked.intersection(practices))
-                rebuilt = self._read_changed_of(practices, sources, apart, files, checks_every)
-                if rebuilt is None:
-                    self._unchecked -= set(practices)
-                    return None
-            check = None if rebuilt is not None else graph.manifest.check(sources.key, sources.files)
-            if check is not None:
-                rebuilt = check.rebuilt
-            self._unchecked = set()
-            if rebuilt is not None:
-                self._rebuild(rebuilt, sources, check, apart)
-                return rebuilt
-            self._read_changed(check, apart)
+            if practices is not None and self.holds_whole_read and not self._unchecked.intersection(practices):
+                # Objects loaded through the API from a graph already loaded and checked read no file: every edit changes
+                # the nodes and writes the files from them, and files are read only on load, when a command asks for a
+                # refresh, or when a view shows a file changed by hand (``read_changed_by_hand``). A graph held as it was
+                # saved is checked once for each practice, every file of it.
+                return None
+            if self.changing.is_held_elsewhere and self.holds_whole_read:
+                report_progress("Reading the graph as last held, while another call changes it")
+                return None
+            with self._taken():
+                if self._views_first.under_way and not held_before:
+                    continue
+                return self._made_current_held(apart, practices, files)
+
+    def _made_current_held(self, apart: bool, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
+        """``_made_current`` once the graph's reads are taken."""
+        graph = self._graph
+        if graph.scope.folder is None or not graph.practices.held:
             return None
+        self._choose_every_practice(graph.scope.folder)
+        sources = GraphSources(graph)
+        report_progress("Checking the files the graph was read from")
+        rebuilt = self._stale_because or self._hold_manifest(sources.key)
+        if rebuilt is None and practices is not None:
+            # A practice held as it was saved is checked whole once, whatever files the view names.
+            checks_every = bool(self._unchecked.intersection(practices))
+            rebuilt = self._read_changed_of(practices, sources, apart, files, checks_every)
+            if rebuilt is None:
+                self._unchecked -= set(practices)
+                return None
+        check = None if rebuilt is not None else graph.manifest.check(sources.key, sources.files)
+        if check is not None:
+            rebuilt = check.rebuilt
+        self._unchecked = set()
+        if rebuilt is not None:
+            self._rebuild(rebuilt, sources, check, apart)
+            return rebuilt
+        self._read_changed(check, apart)
+        return None
 
     def read_changed_by_hand(self, files: list[Path]) -> bool:
         """Read again, with no rules, as a view's read runs none, each of files, the files a view shows, that changed by
@@ -496,9 +588,10 @@ class GraphReads:
     def holds_whole_read(self) -> bool:
         """Whether the graph holds the whole working copy as some current read it, with the manifest of that read and
         no failed refresh since; never while the whole working copy is read again, which opens every practice empty
-        before it reads, so a call reading it then would find none of its nodes."""
+        before it reads, so a call reading it then would find none of its nodes; nor while it holds only the practices a
+        whole read reads first (*ViewsFirst*)."""
         graph = self._graph
-        return graph.manifest is not None and graph.scope.over_whole and self._stale_because is None and not self._reading_whole
+        return graph.manifest is not None and graph.scope.over_whole and self._stale_because is None and not self._reading_whole and not self._views_first.under_way
 
     def _choose_every_practice(self, folder: Path) -> None:
         """Choose every practice the graph holds on folder, as a current graph reads them; a graph that held others, or
@@ -536,6 +629,9 @@ class GraphReads:
         folder = graph.scope.folder
         graph.scope = LoadScope(folder)
         manifest = check.manifest if check is not None and check.manifest is not None else GraphManifest.made(folder, sources.key, sources.files)
+        if self._reads_views_first(apart):
+            self._read_views_first(rebuilt, manifest)
+            return
         self._read_whole(rebuilt, apart, manifest)
 
     def _read_changed_of(self, practices: list[str], sources: GraphSources, apart: bool, files: list[Path] | None = None, checks_every: bool = False) -> GraphRebuilt | None:
@@ -834,8 +930,9 @@ class GraphReads:
     def hold_whole(self, apart: bool = False) -> None:
         """Make sure the graph holds the whole working copy across every practice it holds, reading it, or the saved
         graph when that holds it, when it does not yet: a validate judges links across practices, which a graph holding
-        only some files cannot."""
+        only some files cannot; a whole read under way that read some practices first is waited for (*ViewsFirst*)."""
         graph = self._graph
+        self._views_first.wait()
         with self._taken():
             if graph.scope.folder is None or (graph.scope.over_whole and self._stale_because is None):
                 return
@@ -846,8 +943,10 @@ class GraphReads:
         """What read answers from the graph holding the whole working copy. A graph that holds it already is read as it
         is, between a build's changes: a build changes the graph only as it takes its worker's answer, never while the
         worker runs, so the read does not wait the minutes another call's build, such as a validate's, takes (#137). A
-        graph that does not hold it yet, or is stale, is read whole first, in its turn."""
+        graph that does not hold it yet, or is stale, is read whole first, in its turn, and one read whole with some
+        practices first is waited for (*ViewsFirst*)."""
         self._refused_once_let_go()
+        self._views_first.wait()
         graph = self._graph
         if graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
             self.hold_whole(apart)
@@ -1057,14 +1156,14 @@ class GraphReads:
         finally:
             self._ahead.ended(reading)
 
-    def _build_or_mark_stale(self, task: BuildTask) -> None:
+    def _build_or_mark_stale(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         """Carry the refresh task out; when it fails, mark the graph stale with the reason before passing the failure on,
         since a refresh that stopped part way may have changed some practices and not others. A build whose worker the
         server's stop ended changed nothing, as a worker's answer is taken only once it comes, so the graph is not
         stale then, and can be saved as far as it read (card 4f01d4c31b2c); a read of the whole working copy is, since
-        it opened every practice empty before its worker read."""
+        it opened every practice empty before its worker read. A build from state starts from that graph, not the one held."""
         try:
-            self._graph.build.run(task)
+            self._graph.build.run(task, state)
         except WorkerStopped as stopped:
             if task.step is BuildStep.READ:
                 self._stale_because = GraphRebuilt.from_failure(stopped)

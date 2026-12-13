@@ -97,11 +97,29 @@ worker process; the graph's tools work it out from the call they answer.
 	// every practice on the project's folder, reading the files under each practice's session_roots that are there, as load_files reads them; nothing saved
 + refresh(paths, apart): GraphLoaded
 + hold_whole(apart=False): None
-	// load the whole working copy when the graph holds only some files
+	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first
+- _read_views_first(rebuilt, manifest): None
+	// for a chat's call that must read the graph whole: the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
+- _read_rest(manifest): None
+	// the whole read with the rules, saved, every practice from nothing of it, holding the reads; a call naming only the practices read first reads them as held meanwhile, every other call waits
 + refreshed(paths, checked, apart=False): None
 	// refresh, and write the nodes read from paths at checked, as one change; the worker writes them when apart
 + apply_overlays(overlays, apart): Graph
 	// apply the overlays and load the open folder again with them; answers the graph
+
+## ViewsFirst (views_first.py)
+
+The practices a whole read for a chat's call reads first, held while the rest is read after the call answers.
+
++ ViewsFirst()
+------
++ under_way: bool
+----
++ began(keys), shown(), ended()
++ shows(practices): bool
+	// whether the graph holds every practice named, read first, while the rest is read
++ wait(practices=None): None
+	// until the practices read first are held, when all those named were; else until the rest is read
 
 ## GraphPractices (graph_practices.py)
 ------

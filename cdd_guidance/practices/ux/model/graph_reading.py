@@ -87,6 +87,8 @@ class UxReading(PracticeReading):
     serves and each screen to the domain classes its domain terms name. It checks its screen rules on those nodes."""
 
     reads_after = (Stories, CleanEngineering, Ddd)
+    # The design canvas reads the UX map with the story map, so a whole read reads it first.
+    read_first = True
     # Read again only because one of those was, it reads of them only which nodes they hold.
     reads_of_earlier = {Stories: EarlierReads(), CleanEngineering: EarlierReads(), Ddd: EarlierReads()}
     types = UxNodeTypes()
