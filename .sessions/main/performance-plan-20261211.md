@@ -908,3 +908,46 @@ Colours: <span style="color:green">green is better</span>, <span style="color:go
   places the trees within the background's turn meanwhile, and joins the worker's warm before the warm read ends.
 - `GraphPractices.take` and `hold` hold the trees' lock throughout, so no tree is placed from nodes half changed while
   the graph takes a worker's answer; a call reading a node's place meanwhile waits, counted as waiting.
+
+## Robot 20: node edits draw only the top epic they are in; a change keeps only the cells it draws again (2026-12-13, card 2f5349326f11)
+
+Measured on a throwaway copy of this repository's story map, thin slice and every scenarios file, every format chosen,
+as `story_map_budgets_heavy_spec` builds it, through the node tools as a chat calls them; each time is the whole call,
+three or four runs after a warm-up, on a machine shared with other robots. Memory is the process's private bytes after
+cycles of ten edits that leave the map as it was (a story renamed and back, added, given another actor and kind, moved
+and back, taken off, the top epic renamed and back), run once with `gc.collect()` after each cycle and no freeze, and
+once frozen as the server is. Colours: <span style="color:green">green is better</span>,
+<span style="color:goldenrod">amber about the same</span>.
+
+| What was timed | Before | After | Change |
+|---|---|---|---|
+| A story given another actor | 330-400 ms | 190-230 ms | <span style="color:green">better</span>, over the 100 ms budget |
+| A story given another kind | 380 ms | 200-230 ms | <span style="color:green">better</span>, over the budget |
+| A story added (after a removal) | 420-440 ms | 200-245 ms | <span style="color:green">better</span>, over the budget |
+| A story moved among the stories beside it | 790 ms | 235-300 ms | <span style="color:green">better</span>, over the budget |
+| A story renamed | 142 ms (the edit alone) | 125-140 ms (the whole call) | <span style="color:green">better</span>, over the budget |
+| A story taken off | 140-170 ms | 115-140 ms | <span style="color:green">better</span>, over the budget |
+| A top epic renamed | 200-210 ms | 155-180 ms | <span style="color:green">better</span>, over the budget |
+| Memory kept by ten edits, no freeze | 3.5 MB more each cycle, and each cycle slower (3.1 to 3.9 s) | 0.5 MB more each cycle, no slower (2.9-3.2 s) | <span style="color:green">better</span> |
+| The largest change in the Change Log | 0.4-1 MB (a rename or removal, every drawing cell) | 9 KB a story's rename, 45 KB a top epic's | <span style="color:green">far better</span> |
+| Working set, frozen as the server is | not measured | 265 to 300 MB over six cycles, peak 310 MB, rising and falling | <span style="color:goldenrod">collected late, not kept</span> |
+
+What each change does, each pushed with its specs:
+
+| Commit | What it stops | Time or memory it took |
+|---|---|---|
+| 7e2cbac10 | An edit inside one top epic drew the whole story map in each drawing; now that epic is drawn alone and its cells put in where the last render drew them, while they stand clear of the epics beside them, else the whole map as before (`DrawnAgain._part_drawn_alone`, `PracticeFormats.part_drawn_alone`, `EpicDrawnAlone`) | 110 ms drawio and 85 ms whiteboard per edit |
+| 7e2cbac10 | The epic drawn alone was copied with every scenario of the map; now from a copy holding only what a drawing shows (`DrawnMap.shown`) | 50-90 ms per edit |
+| 7e2cbac10 | A removal wrote the drawings without keeping their last renders, so the next edit drew the whole map; now it keeps them (`RendersKept.taken_out`) | the whole render after each removal |
+| 7e2cbac10 | A move among the stories beside it made the map from the graph again; now the map takes the move in place (`EditKind.MOVE`) | 85-90 ms per move |
+| 15e05a173 | A rename's change kept every cell of the story map's and thin slice's drawings, and a removal every cell of the thin slice; now a story map node keeps the cells drawn for it or under it and those drawn for no node (`PersistentNode.drawn_before_kept`, `DrawnBefore.of_its_edit`); an increment, and every other practice, keep every cell, since their ids may name a node their keys do not | 0.4-1 MB in memory and in the log per rename or removal, until the graph is saved |
+| 83151ffb4 | `story_map_budgets_heavy_spec` holds each change in the Change Log under 150 KB, and its budgets tightened: a story's rename 0.35 s, added or given another actor or kind 0.5 s, moved 0.6 s, a top epic's rename 0.45 s | |
+
+Left, by gain:
+
+1. A move's tool loads the story map twice in one call, for the story and for the story it moves before; the second
+   load makes the map from the graph again (85-90 ms), since the map kept after the last edit is taken by the first.
+2. Each edit still saves its own format in 50-150 ms (an add 120-150 ms, a move 50-60 ms) and writes the other formats
+   in 110-170 ms; the plan's 100 ms per edit is still two to three times away.
+3. A frozen server collects an edit's garbage late (threshold 10,000): the working set rises 30-40 MB over a few dozen
+   edits before falling. Not kept, but worth a budget if it grows.
