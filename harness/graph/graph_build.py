@@ -15,6 +15,7 @@ import json
 import logging
 import shutil
 import threading
+import time
 import traceback
 import weakref
 from collections.abc import Callable, Iterator
@@ -32,6 +33,7 @@ from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
+from harness.graph.idle_worker import IdleWorkerStop
 from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
 from harness.graph.overlays_read import OverlaysRead
@@ -468,6 +470,8 @@ class HeldAnswer:
         self._worker_holds: Path | None = None
         # The answers on disk the graph has replaced with newer ones, removed once no worker may be reading them.
         self._replaced: list[Path] = []
+        # The graph's saved file, its time and size, and the revision it holds, as last saved; none until it is saved.
+        self._saved_last: tuple[Path, tuple[int, int], int] | None = None
         # Where the first change since the answer, or since the last edit that wrote files, came from: what a build that
         # must send the worker the whole graph names, since that change is one no file read again accounts for.
         self.first_change = ""
@@ -549,9 +553,23 @@ class HeldAnswer:
         worker holds it in memory and reads no file for it; a revision the graph has gone past since stands for nothing."""
         if stamp is None or revision != self._revision:
             return
+        self._saved_last = (file, stamp, revision)
         if self._saved_stamp is None and self.file_with_edits is not None:
             return
         self._stand_on(file, stamp, revision)
+
+    def worker_stopped(self) -> None:
+        """Note that the kept worker was stopped for having no order (*IdleWorkerStop*): a refresh's answer it held in
+        memory, with no file on disk, stands for nothing now, so the graph's saved file stands for the graph again while
+        it holds what the graph holds, and the next worker restores the graph from it rather than from the graph written
+        into its order."""
+        self._worker_holds = None
+        saved = self._saved_last
+        if self._kept_file is not None or saved is None:
+            return
+        file, stamp, revision = saved
+        if revision == self._revision and file_stamp(file) == stamp:
+            self._stand_on(file, stamp, revision)
 
     def _stand_on(self, file: Path, stamp: tuple[int, int] | None, revision: int, owned: bool = False) -> None:
         """Have file, a saved graph at stamp or a worker's answer when stamp is none, stand for the graph as it was at
@@ -784,6 +802,8 @@ class GraphBuild:
         # waits.
         self._builds_apart = 0
         self._builds_apart_guard = threading.Lock()
+        # The worker stopped once it has had no order for a while, freeing the graph it holds (card c890c6a84557).
+        self._idle = IdleWorkerStop(self._worker, self._worker_turn, lambda: self.running_apart, self._answer.worker_stopped)
         # How many nodes builds replaced since the heap was last settled whole.
         self._replaced_since_settle = 0
         # How many nodes the last refresh carried out in this process dropped, to read them again.
@@ -1016,6 +1036,7 @@ class GraphBuild:
         finally:
             with self._builds_apart_guard:
                 self._builds_apart -= 1
+            self._idle.order_ended(time.monotonic())
         # Taking the answer changed what the graph holds, counted as a change: what is kept for the graph as it was, such
         # as the checked files' text (*CheckedTexts*), is not kept for it now.
         self._answer.changed()
