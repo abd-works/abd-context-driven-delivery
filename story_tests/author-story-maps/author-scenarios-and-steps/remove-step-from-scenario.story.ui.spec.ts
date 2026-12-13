@@ -25,7 +25,7 @@ test.describe('Remove Step From Scenario', () => {
       expect(await pressDelete(page, await stepRow(page, 'the shopper searches for Dune'), 'Delete Step')).toContain('Delete the step "the shopper searches for Dune"? Are you sure?')
     })
     await step(page, 'Then the scenarios file no longer holds the step, and keeps every other line as it was', async () => {
-      await expect.poll(() => contentLines(fixtureText(SCENARIOS_FILE)), { timeout: SAVED_MILLISECONDS }).toEqual(contentLines(SCENARIOS.replace('*When* the shopper searches for Dune\n', '')))
+      await expect.poll(() => contentLines(fixtureText(SCENARIOS_FILE)), { timeout: SAVED_MILLISECONDS }).toEqual(contentLines(SCENARIOS.replace('*When* the shopper searches for Dune  \n', '')))
     })
     await step(page, 'And the Story UI shows the scenario\'s other two steps', async () => {
       const panel = await scenarioPanel(page, 'A shopper finds a book by its title')

@@ -182,14 +182,14 @@ export const BROWSE_CATALOGUE_SCENARIOS = `# Sub-epic: Browse Catalogue
 
 #### Scenario: A shopper finds a book by its title
 
-*Given* a catalogue holding Dune
-*When* the shopper searches for Dune
+*Given* a catalogue holding Dune  
+*When* the shopper searches for Dune  
 *Then* the results show Dune
 
 #### Scenario Outline: A shopper searches by a field
 
-*Given* a catalogue holding \${title}
-*When* the shopper searches by \${field}
+*Given* a catalogue holding \${title}  
+*When* the shopper searches by \${field}  
 *Then* the results show \${title}
 
 ##### Examples
@@ -203,8 +203,8 @@ export const BROWSE_CATALOGUE_SCENARIOS = `# Sub-epic: Browse Catalogue
 
 #### Scenario: A shopper opens a book
 
-*Given* a catalogue holding Dune
-*When* the shopper opens Dune
+*Given* a catalogue holding Dune  
+*When* the shopper opens Dune  
 *Then* the page shows Dune's details
 `
 
