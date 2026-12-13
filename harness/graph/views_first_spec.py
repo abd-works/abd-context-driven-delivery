@@ -7,6 +7,7 @@ thing on this repository."""
 import shutil
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import be_true, contain, equal, expect
 from mamba import after, before, context, description, it
@@ -15,8 +16,10 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.change_log import NodeChange
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, ChangedMeanwhile
+from harness.graph.node_batch import NodeBatch
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FROM_A_CHAT = ToolRequest(answers_a_chat=True)
@@ -188,13 +191,32 @@ def _rest_threads_ended() -> None:
         thread.join(_WAIT_SECONDS)
 
 
+class _ClassToolsets:
+    """The checkout's toolsets as the cdd server answers a batch's edits: every tool is published on a node class of
+    Clean Engineering (``ModelNode.practice_class``), and its edit looks up the shop's classes on the graph, as a class's
+    node tool finds its node."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+        self.classes: set[str] = set()
+
+    def enrolled(self, tool: str) -> SimpleNamespace:
+        return SimpleNamespace(toolset=SimpleNamespace(practice_class=CleanEngineering))
+
+    def answer(self, tool: str, call: ToolCall) -> dict:
+        self.classes = {node.name for node in self._graph.practices.opened["clean_engineering"].reading.in_graph.nodes("OoadClass")}
+        return {}
+
+
 class _ChangesBesideTheRest:
     """A chat's view of Stories made current on the shop, the read of the rest held after it read the files; then, on a
     thread of its own, an edit renaming the story in the graph, as a node tool makes it while nothing else changes the
     graph (``GraphReads.unchanging``, ``changed_in_place``): the story map written and, when logged, the change kept
     in the graph's Change Log; then, each on a thread of its own, the calls that are no view or edit of Stories: a
-    refresh of the shop's code, the check after the edit, which takes the graph's reads when they are free and refreshes
-    the story map, and a batch of edits naming Clean Engineering, which looks up the shop's class."""
+    refresh of the shop's code; the check after the edit, which takes the graph's reads when they are free and refreshes
+    the story map, joining the other checks' refreshes (``ChangedArtifact.check``); a batch of an edit of the shop's
+    class (*NodeBatch*), which names the practices its edits change from their tools and looks up the class; and a read
+    of the whole graph by a call holding the graph's reads already (``read_whole``)."""
 
     def __init__(self, folder: Path, logged: bool = True) -> None:
         self.folder = folder
@@ -207,12 +229,15 @@ class _ChangesBesideTheRest:
         self.builds.rest_began.wait(_WAIT_SECONDS)
         self.edited = self._started("edit", self._renamed)
         self.edited_before_the_rest = self.edited.wait(_EDIT_WAIT_SECONDS)
-        self.classes_in_batch: set[str] = set()
+        self.toolsets = _ClassToolsets(self.graph)
+        self.check_took_the_reads = False
+        self.classes_read_whole: set[str] = set()
         self.refreshed = self._started("refresh", self._code_refreshed)
         self.checked = self._started("check", self._checked)
         self.batched = self._started("batch", self._batched)
-        self.waited = {name: self.waits.of(name).wait(_WAIT_SECONDS) for name in ("refresh", "check", "batch")}
-        self.answered_before_the_rest = [event.is_set() for event in (self.refreshed, self.checked, self.batched)]
+        self.read_whole = self._started("whole", self._whole_read)
+        self.waited = {name: self.waits.of(name).wait(_WAIT_SECONDS) for name in ("refresh", "check", "batch", "whole")}
+        self.answered_before_the_rest = [event.is_set() for event in (self.refreshed, self.checked, self.batched, self.read_whole)]
 
     def _started(self, name: str, target) -> threading.Event:
         done = threading.Event()
@@ -241,19 +266,28 @@ class _ChangesBesideTheRest:
         self.graph.reads.refresh([str(self.folder / "shop" / "cart.py")], apart=False, checks=False)
 
     def _checked(self) -> None:
-        # The check takes the reads as soon as they are free, as one takes them when it finds them free.
-        reads = self.graph.reads
-        with reads.changing:
-            reads.refreshed([str(self.folder / _STORY_MAP)], self.folder / "kept" / "checked.json")
+        # As ChangedArtifact.check: the reads taken only when free, then the edited file refreshed, joining other checks.
+        changing = self.graph.reads.changing
+        self.check_took_the_reads = changing.take_if_free()
+        if not self.check_took_the_reads:
+            return
+        try:
+            self.graph.reads.refreshed([str(self.folder / _STORY_MAP)], self.folder / "kept" / "checked.json", apart=False, joins=True)
+        finally:
+            changing.release()
 
     def _batched(self) -> None:
+        request = ToolRequest(tool="graph.batch", mcp_host=SimpleNamespace(checkout_toolsets=self.toolsets), answers_a_chat=True)
+        NodeBatch(self.graph, ToolCall({}, self.folder, request)).answered([{"tool": "ooad-class.rename", "arguments": {}}])
+
+    def _whole_read(self) -> None:
         reads = self.graph.reads
-        with reads.unchanging(["stories", "clean_engineering"]):
-            self.classes_in_batch = {node.name for node in self.graph.practices.opened["clean_engineering"].reading.in_graph.nodes("OoadClass")}
+        with reads.changing:
+            self.classes_read_whole = reads.read_whole(lambda graph: {node.name for node in graph.practices.opened["clean_engineering"].reading.in_graph.nodes("OoadClass")})
 
     def rest_read(self) -> None:
         self.builds.let_go()
-        for event in (self.edited, self.refreshed, self.checked, self.batched):
+        for event in (self.edited, self.refreshed, self.checked, self.batched, self.read_whole):
             event.wait(_WAIT_SECONDS)
         _rest_threads_ended()
         self.whole_after = self.graph.reads.holds_whole_read
@@ -427,14 +461,20 @@ with description("a graph read whole for a chat's view with no saved graph to ho
         with it("should keep a refresh of the code waiting for the rest"):
             expect(self.edit.waited["refresh"]).to(be_true)
 
+        with it("should let the check after the edit take the graph's reads, free while the rest's worker reads"):
+            expect(self.edit.check_took_the_reads).to(be_true)
+
         with it("should keep the check after the edit, which holds the graph's reads, waiting for the rest"):
             expect(self.edit.waited["check"]).to(be_true)
 
-        with it("should keep a batch naming Clean Engineering waiting for the rest"):
+        with it("should keep a batch of an edit of a class waiting for the rest"):
             expect(self.edit.waited["batch"]).to(be_true)
 
+        with it("should keep a read of the whole graph by a call holding its reads waiting for the rest"):
+            expect(self.edit.waited["whole"]).to(be_true)
+
         with it("should answer none of them before the rest is read"):
-            expect(self.edit.answered_before_the_rest).to(equal([False, False, False]))
+            expect(self.edit.answered_before_the_rest).to(equal([False, False, False, False]))
 
         with context("that the rest is read"):
             with before.all:
@@ -452,8 +492,11 @@ with description("a graph read whole for a chat's view with no saved graph to ho
             with it("should answer the check after the edit"):
                 expect(self.edit.checked.is_set()).to(be_true)
 
-            with it("should find the shop's class for the batch naming Clean Engineering"):
-                expect(self.edit.classes_in_batch).to(contain("Cart"))
+            with it("should find the shop's class for the batch of an edit of a class"):
+                expect(self.edit.toolsets.classes).to(contain("Cart"))
+
+            with it("should answer the read of the whole graph with the shop's class"):
+                expect(self.edit.classes_read_whole).to(contain("Cart"))
 
             with it("should save the graph with the edit"):
                 expect(self.edit.saved_text).to(contain("Sell One Item"))

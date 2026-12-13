@@ -37,6 +37,26 @@ class StoryFilesMovedInGraph:
         looked for among every node of every practice."""
         return [(old, new) for old, new in self._moved if self._is_held(old) and not self._holds_unplaced_story(old)]
 
+    @cached_property
+    def practices(self) -> list[str]:
+        """The keys of the practices whose nodes the move changes: each practice that read a node from a moved file the
+        graph takes in place (``held``), or from a folder under the old folder; worked out once, before the move is
+        made, as ``held`` is. The edit is made beside the views while the rest of a whole read is read only when the
+        graph holds them all, read first (``GraphReads.changed_in_place``): a story test in code is read by Clean
+        Engineering as well as Stories, so naming Stories alone made the move on a graph that held none of its code."""
+        old_folder = self._folders[0].resolve()
+        return [nodes.root.practice.key for nodes in self._practices() if self._changes_nodes_of(nodes, old_folder)]
+
+    def _changes_nodes_of(self, nodes: PracticeNodes, old_folder: Path) -> bool:
+        """Whether nodes holds a node read from a moved file held, or from a folder under old_folder."""
+        if any(self._read_of(nodes, old) for old, _new in self.held):
+            return True
+        root = Path(nodes.source_root).resolve()
+        if not old_folder.is_relative_to(root):
+            return False
+        was = old_folder.relative_to(root).as_posix()
+        return any(node.source is not None and _under(node.source.file or "", was) for node in nodes.nodes())
+
     @property
     def read_again(self) -> list[tuple[Path, Path]]:
         """Each move the graph cannot take in place, so reads the file again at its new place: a file it never read,
@@ -148,16 +168,26 @@ class StoryLinksMovedInGraph:
         self._file = file
         self._links = links
 
+    @property
+    def practices(self) -> list[str]:
+        """The keys of the practices whose nodes the rewrite changes: each that read a node from the file. The edit is
+        made beside the views while the rest of a whole read is read only when the graph holds them all, read first
+        (``GraphReads.changed_in_place``)."""
+        return [key for key, practice in self._graph.practices.opened.items() if self._read_from_file(practice.reading.in_graph)]
+
+    def _read_from_file(self, nodes: PracticeNodes | None) -> list[Node]:
+        """Each of nodes read from the file; none for a practice that reads nothing from a source root holding it."""
+        if nodes is None or not nodes.source_root or not self._file.resolve().is_relative_to(Path(nodes.source_root).resolve()):
+            return []
+        name = self._file.resolve().relative_to(Path(nodes.source_root).resolve()).as_posix()
+        return [node for node in nodes.nodes() if node.source is not None and node.source.file == name]
+
     def made(self) -> bool:
         """Rewrite the links in each node read from the file, in each practice that read one, and have each forget the
         text it read of the file, so a later linking of the file, as a refresh of a file it links to makes, reads the
         links the file writes now rather than report the old ones missing (card e208ac102b89); always taken."""
         for practice in self._graph.practices.opened.values():
-            nodes = practice.reading.in_graph
-            if nodes is None or not nodes.source_root or not self._file.resolve().is_relative_to(Path(nodes.source_root).resolve()):
-                continue
-            name = self._file.resolve().relative_to(Path(nodes.source_root).resolve()).as_posix()
-            for node in [node for node in nodes.nodes() if node.source is not None and node.source.file == name]:
+            for node in self._read_from_file(practice.reading.in_graph):
                 _links_rewritten_in(node, self._links)
                 node.source.forget_text()
         return True

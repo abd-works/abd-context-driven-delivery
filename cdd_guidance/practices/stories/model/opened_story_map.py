@@ -453,7 +453,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
         held, read_again = in_graph.held, in_graph.read_again
         if held:
-            self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made, [self._practice.key])
+            self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made, in_graph.practices)
         if read_again:
             self._session.session_graph.read_again([place for pair in read_again for place in pair])
         return bool(moved)
@@ -480,7 +480,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if not rewritten:
             return
         self._file_rewritten(self._path, text)
-        self._session.session_graph.changed_in_place([self._path], StoryLinksMovedInGraph(self._session.graph, self._path, rewritten).made, [self._practice.key])
+        in_graph = StoryLinksMovedInGraph(self._session.graph, self._path, rewritten)
+        self._session.session_graph.changed_in_place([self._path], in_graph.made, in_graph.practices)
 
     def story_sections_moved(self, story: StoryNode, old_path: str, new_path: str) -> bool:
         """Move story's section out of each markdown scenarios file it shares with the other stories of the sub-epic its

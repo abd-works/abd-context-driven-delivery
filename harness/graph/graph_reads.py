@@ -1056,9 +1056,9 @@ class GraphReads:
     def hold_whole(self, apart: bool = False) -> None:
         """Make sure the graph holds the whole working copy across every practice it holds, reading it, or the saved
         graph when that holds it, when it does not yet: a validate judges links across practices, which a graph holding
-        only some files cannot; a whole read under way that read some practices first is waited for (*ViewsFirst*)."""
+        only some files cannot; a whole read under way that read some practices first is waited for as the graph's
+        reads are taken (``taken``), which lets them go meanwhile for a caller that held them already."""
         graph = self._graph
-        self._views_first.wait()
         with self.taken():
             if graph.scope.folder is None or (graph.scope.over_whole and self._stale_because is None):
                 return
@@ -1070,11 +1070,11 @@ class GraphReads:
         is, between a build's changes: a build changes the graph only as it takes its worker's answer, never while the
         worker runs, so the read does not wait the minutes another call's build, such as a validate's, takes (#137). A
         graph that does not hold it yet, or is stale, is read whole first, in its turn, and one read whole with some
-        practices first is waited for (*ViewsFirst*)."""
+        practices first is waited for as ``hold_whole`` takes the graph's reads (``taken``), never while this thread
+        holds them, since the read of the rest takes them to take its answer."""
         self.refused_once_let_go()
-        self._views_first.wait()
         graph = self._graph
-        if graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
+        if graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None or self._views_first.under_way:
             self.hold_whole(apart)
         with SERVER_TURN:
             return read(graph)
