@@ -25,6 +25,7 @@ from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
+from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph, StoryLinksMovedInGraph
 from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, links_to_moved_files, relative_imports_moved
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
@@ -275,6 +276,31 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         from: the file a tool names that node by."""
         return sorted({node.source.file for node in self._practice.reading.in_graph.nodes_at_path(read_path)
                        if node.source is not None and kind.loads_type(node.type) and node.source.file != self._file_in_graph})
+
+    def scenarios_files_astray(self, read_path: str) -> list[ScenariosFileAstray]:
+        """Each scenarios file that holds the scenarios of the story a map holds at read_path or above it in a folder
+        that story's path does not lead to: the knowledge graph read from it a story no map holds at the story's own
+        path level, the path a story under no epic is at, as it reads the files a move on the map left behind; empty
+        when read_path lies under no story a map holds, whichever file the tool named."""
+        story_path = self._story_on_a_map_at_or_above(read_path)
+        if story_path is None:
+            return []
+        files = {node.source.file for node in self._stories_at(story_path.rpartition("/")[2], on_a_map=False)}
+        return [ScenariosFileAstray.of(file, story_path) for file in sorted(files)]
+
+    def _story_on_a_map_at_or_above(self, read_path: str) -> str | None:
+        """The path of the story a map holds at read_path or at a path read_path lies under; none when there is none."""
+        levels = read_path.split("/")
+        paths = ("/".join(levels[:end]) for end in range(len(levels), 0, -1))
+        return next((path for path in paths if self._stories_at(path, on_a_map=True)), None)
+
+    def _stories_at(self, path: str, on_a_map: bool) -> list[Node]:
+        """The story nodes the knowledge graph read from a file at path, those a story map holds or those none does."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Story
+
+        return [node for node in self._practice.reading.in_graph.nodes_at_path(path)
+                if node.source is not None and Story.loads_type(node.type) and bool(node.get_fact(NOT_ON_STORY_MAP)) != on_a_map]
 
     def _map_holding(self, part: StoryNode) -> OpenedStoryMap | None:
         """The story map the knowledge graph read part from, opened in the session; none when it read part from no

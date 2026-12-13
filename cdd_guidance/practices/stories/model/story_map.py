@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node, Source
     from harness.graph.location import Location
 
+    from .scenarios_file_astray import ScenariosFileAstray
     from .story_file import StoryBlock
     from .story_test_blocks import StoryTestBlock
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
@@ -160,14 +161,18 @@ def _slice_before(change: NodeChange, format: str) -> DrawnBefore | None:
 class StoryNodeNotFound(LookupError):
     """A tool call named a node its story map does not hold, or a node of another kind than the tool acts on; held_in
     names each file of the project the knowledge graph holds a node of that kind at that path from, such as the
-    scenarios file a scenario is written in when a tool named it by the story map, which holds no scenario."""
+    scenarios file a scenario is written in when a tool named it by the story map, which holds no scenario; astray names
+    each scenarios file that holds the scenarios of the story the path lies under in a folder the story's path on the
+    map does not lead to (*ScenariosFileAstray*), so the graph reads them as a story no map holds."""
 
-    def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None) -> None:
+    def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None, astray: "List[ScenariosFileAstray] | None" = None) -> None:
         held = ", ".join(held_in or [])
-        super().__init__(f"no {kind.__name__} {node!r} on its story map" + (f"; {held} holds it: name it by {held}" if held else ""))
+        told = [f"{held} holds it: name it by {held}"] if held else []
+        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or [])]))
         self.node = node
         self.kind = kind
         self.held_in = list(held_in or [])
+        self.astray = list(astray or [])
 
 
 @hosted_only
@@ -267,14 +272,16 @@ class StoryNode(PersistentNode, ABC):
     def load(cls, file: str, read_path: str, *, call: ToolCall) -> "StoryNode":
         """The node at read_path on the story map read from file now. A file that holds no such node is refused naming
         the files that do (*StoryNodeNotFound* ``held_in``): a scenario, its steps and its examples are written in its
-        scenarios file, never on the story map that holds its story."""
+        scenarios file, never on the story map that holds its story. The refusal also names each scenarios file of the
+        story read_path lies under that sits in a folder the story's path on the map does not lead to (``astray``)."""
         shown = StoryMap.load(file, call=call)
         try:
             found = shown.part_with(read_path)
         except StoryNodeNotFound:
             found = None
         if not isinstance(found, cls):
-            raise StoryNodeNotFound(read_path, cls, shown.opened.files_holding(read_path, cls))
+            opened = shown.opened
+            raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path))
         return found
 
     @property

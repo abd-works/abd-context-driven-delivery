@@ -123,6 +123,8 @@ BOARD_STORY_TEST = 'import { story } from "../../../story-test";\n\nstory("Open 
 HEADED_STORY_TEST = 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n'
 # Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
 FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
+# The same story's scenarios file left in the folder of a sub-epic the map does not hold, as a move on the map leaves it.
+ASTRAY_SCENARIOS_FILE = "story_tests/move-work-forward-from-chat-bar/open-apps-in-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
 # A story name long enough that its story test path passes 260 characters with the checkout's folder before it.
 LONG_STORY_NAME = "Refactor Every Action Of Every Practice To Change Its Model Only Through The Node Tools Of Its Fidelity"
 NAMED_EXAMPLES_FILE = f"story_tests/{CHAT_BAR_FOLDER}/press_story_ui_story.test.md"
@@ -875,6 +877,22 @@ with description("a story map edited through its tools") as self:
         with it("should refuse, naming the scenarios file to name the scenario by"):
             expect(lambda: self.project.call("scenario.new_step", file=MAP_FILE, read_path=self.scenario, step_type="then", text="the board shows it")).to(
                 raise_error(StoryNodeNotFound, contain(f"name it by {SCENARIO_FILE}")))
+
+    # Card 2b999ee7b9a4: step.rename at the map's path of Comment On Any Window's scenarios answered only that the map
+    # holds no such node, while its scenarios file sat in the folder of the sub-epic the map had moved it from.
+    with context("whose story's scenarios file sits in a folder the map's path does not lead to"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.write(ASTRAY_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+            self.scenario = f"{self.project.named('Open Story UI Side Panel From Chat Bar')['read_path']}/press-opens-the-editor"
+
+        with it("should refuse, naming the scenarios file and the folder the map's path leads to"):
+            expect(lambda: self.project.call("scenario.new_step", file=ASTRAY_SCENARIOS_FILE, read_path=self.scenario, step_type="then", text="the board shows it")).to(
+                raise_error(StoryNodeNotFound, contain(f"{ASTRAY_SCENARIOS_FILE} holds the story's scenarios in a folder its path on the story map does not lead to: move it to story_tests/{CHAT_BAR_FOLDER}/")))
+
+        with it("should refuse the same way when the tool names the story map"):
+            expect(lambda: self.project.call("scenario.new_step", file=MAP_FILE, read_path=self.scenario, step_type="then", text="the board shows it")).to(
+                raise_error(StoryNodeNotFound, contain(f"{ASTRAY_SCENARIOS_FILE} holds the story's scenarios in a folder")))
 
     # Card a8f3f31312ab, seen on the live server 2026-12-12: the first story call after a restart put the story test
     # changed since off to a thread of its own, which dropped the story's scenarios to read them again while the call
