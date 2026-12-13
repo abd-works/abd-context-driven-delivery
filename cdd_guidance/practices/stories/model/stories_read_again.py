@@ -113,16 +113,39 @@ class StoriesReadAgain:
             return None
         if not any(self._held_from(path) for path in maps):
             return None
+        parts = self._parts_by_story()
+        read = self._closed_over({id(story): story for story in self._placed_again(maps)}, parts)
+        slices = {path.parent / name for path in maps for name in THIN_SLICING_FILES if (path.parent / name).is_file()}
+        return sorted({*(Path(path).resolve() for path in maps), *slices, *(self._root / file for file in read)})
+
+    def reads_map_alone(self, files: list[Path]) -> bool:
+        """Whether a refresh of files reads the story maps among them by themselves, with the thin slices beside them,
+        every story keeping the scenarios, backgrounds and examples the graph holds for it: each of files is a story map
+        in markdown or a thin slice, the graph holds the epics and stories read from each map, and the maps place no
+        story anew (``_placed_again``). A description written on the map by hand then reads no story test again: a read
+        of the whole map with every story file took 23 s on this repository (card 2f5349326f11)."""
+        maps = [Path(path) for path in files if is_story_map_file(path)]
+        if not maps or any(not is_story_map_file(path) and Path(path).name not in THIN_SLICING_FILES for path in files):
+            return False
+        if any(path.suffix != ".md" or not long_path(path).is_file() or not self._held_from(path) for path in maps):
+            return False
+        return not self._placed_again(maps)
+
+    def held_from_maps(self, files: list[Path]) -> list["Node"]:
+        """The epics, sub-epics and stories the graph read from the story maps among files."""
+        return [node for path in files if is_story_map_file(path) for node in self._held_from(Path(path))]
+
+    def _placed_again(self, maps: list[Path]) -> list["Node"]:
+        """The story nodes maps place anew: each read from them that they no longer write under the same epics, as one
+        renamed, moved under another epic or taken off a map, and each a story file alone holds whose name a story the
+        maps add has."""
         held = [story for path in maps for story in self._held_from(path) if story.type == "Story"]
         written = {self._chain_written(story) for path in maps for story in self._stories_written_in(path)}
         kept = {self._chain_held(story) for story in held}
         moved = [story for story in held if self._chain_held(story) not in written]
         added = {chain[-1] for chain in written - kept}
         unplaced = [story for story in self._in_graph.nodes("Story") if story.name in added and not is_story_map_file(story.source.file or "")]
-        parts = self._parts_by_story()
-        read = self._closed_over({id(story): story for story in [*moved, *unplaced]}, parts)
-        slices = {path.parent / name for path in maps for name in THIN_SLICING_FILES if (path.parent / name).is_file()}
-        return sorted({*(Path(path).resolve() for path in maps), *slices, *(self._root / file for file in read)})
+        return [*moved, *unplaced]
 
     def drop_epics_left_empty(self) -> None:
         """Drop each epic and sub-epic the graph read from a folder of story tests, where no map names one, once it holds
@@ -151,8 +174,9 @@ class StoriesReadAgain:
         return [node for kind in ("Epic", "SubEpic", "Story") for node in self._in_graph.nodes(kind) if node.source.file == file]
 
     def _stories_written_in(self, path: Path) -> list["Story"]:
-        """The stories the story map at path writes now, read from that file alone."""
-        read = self._reading.practice.formats.for_file(path).read_file(path, self._reading.practice.story_files(self._root).project, None)
+        """The stories the story map at path writes now, read from that file alone, none of the scenarios files beside
+        it."""
+        read = self._reading.practice.formats.for_file(path).opened_from(path, self._reading.practice.story_files(self._root).project)
         return read.descendants.stories()
 
     def _chain_held(self, story: "Node") -> tuple[str, ...]:

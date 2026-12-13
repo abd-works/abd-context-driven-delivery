@@ -119,6 +119,11 @@ class PracticeReading:
         self.graph = graph
         self.in_graph = nodes
 
+    def refresh_begins(self, files: list[Path]) -> None:
+        """A refresh of files is about to drop the nodes read from them: note what the practice needs of them first,
+        such as whether it ``carries_edges`` this time, which the refresh asks as it drops them. Most practices need
+        nothing."""
+
     def changes_kept(self, changes: list[NodeChange]) -> list[int]:
         """The position of each of changes, the change log's, that the practice still shows something from on a read of
         the files, such as a rename whose node warns of its old folder while that folder holds its files, which a trim

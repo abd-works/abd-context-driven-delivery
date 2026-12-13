@@ -639,6 +639,40 @@ def _files_held_under(project: "StoryMapProject", folder: str) -> list[str]:
     return sorted({node.source.file for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes() if node.source is not None and (node.source.file or "").startswith(folder)})
 
 
+class _files_opened:
+    """Each file read as text while it holds, by its path."""
+
+    def __enter__(self) -> list[str]:
+        opened: list[str] = []
+        read_text = Path.read_text
+
+        def recorded(path, *arguments, **keywords):
+            opened.append(Path(path).as_posix())
+            return read_text(path, *arguments, **keywords)
+
+        self._patch = patch.object(Path, "read_text", recorded)
+        self._patch.start()
+        return opened
+
+    def __exit__(self, *_) -> None:
+        self._patch.stop()
+
+
+def _held_story(stories, name: str):
+    """The one story node named name that stories, a practice's nodes, holds."""
+    return next(node for node in stories.nodes("Story") if node.name == name)
+
+
+def _held_below(stories, node) -> list[tuple[str, str]]:
+    """Each node a direct edge hangs below node, however deep, as its kind and name, in the order the edges hold them."""
+    return [(below.type, below.name) for below in _nodes_below(stories.graph.edges, node)]
+
+
+def _nodes_below(edges, node) -> list:
+    """Every node a direct edge hangs below node, however deep, depth first."""
+    return [below for child in edges.direct_children(node) for below in (child, *_nodes_below(edges, child))]
+
+
 def _failure(call) -> Exception | None:
     """What call raised; none when it raised nothing."""
     try:
@@ -753,6 +787,35 @@ with description("a story map edited through its tools") as self:
 
             with it("should answer the map it last showed"):
                 expect(self.again["epics"]).to(equal(self.shown["epics"]))
+
+    # Card 2f5349326f11: a story described by hand on this repository's story map read every story file again, 158 story
+    # tests and every scenarios file, and linked all 8,016 steps again, 23 s for one line of the map.
+    with context("holding a story's scenarios file and story test, then the story described by hand on its map"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            # Short names, since scripts/test.ps1 runs a spec in a deep temporary folder.
+            self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/open_story_ui_story.test.md", "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\nNotes a person wrote about the story.\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+            self.project.write(f"story_tests/{CHAT_BAR_FOLDER}/open_story_ui_story.test.py", HEADED_STORY_TEST)
+            self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+            self.story_before = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
+            self.facts_before = {key: self.story_before.get_fact(key) for key in ("scenario_count", "notes", "headed_in")}
+            self.below_before = _held_below(self.stories, self.story_before)
+            heading = "Open Story UI Side Panel From Chat Bar\n"
+            with _files_opened() as self.opened:
+                self.project.write(MAP_FILE, self.project.text(MAP_FILE).replace(heading, heading + "\nOpened from the chat bar's panel button.\n", 1))
+            self.story = _held_story(self.stories, "Open Story UI Side Panel From Chat Bar")
+
+        with it("should hold the description written on the map"):
+            expect(self.story.get_fact("description_text")).to(contain("Opened from the chat bar's panel button."))
+
+        with it("should read no story file but the map again"):
+            expect([Path(file).name for file in self.opened if "story_tests" in file]).to(equal([]))
+
+        with it("should keep the story's scenarios and their steps under it"):
+            expect(_held_below(self.stories, self.story)).to(equal(self.below_before))
+
+        with it("should keep the facts the story's files give it, its scenario count among them"):
+            expect({key: self.story.get_fact(key) for key in self.facts_before}).to(equal(self.facts_before))
 
     with context("opened on the session open in a project whose only story map lies where its fidelity writes none"):
         with before.all:

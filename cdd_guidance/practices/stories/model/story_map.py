@@ -2309,12 +2309,14 @@ class Epic(CodeHeld):
             labels.extend(story.evidence)
         return list(dict.fromkeys(labels))
 
-    def load_map_facts(self) -> None:
+    def load_map_facts(self, held_elsewhere: Tuple["Node", ...] = ()) -> None:
         """An epic is sized by its sub-epics and stories, against the band of its layer, and may name the verb all its
-        stories open with."""
+        stories open with. held_elsewhere are the sub-epics and stories under it that only story tests hold, which a
+        read of the story map alone finds under the epic's node in the graph rather than among its parts."""
         facts = self._name_facts()
-        facts.count(len(self.epics) + len(self.stories), self._child_band_for_layer())
-        facts.judge(shared_verb=self._shared_opening())
+        facts.count(len(self.epics) + len(self.stories) + len(held_elsewhere), self._child_band_for_layer())
+        story_names = [*(story.name for story in self.stories), *(node.name for node in held_elsewhere if node.type == "Story")]
+        facts.judge(shared_verb=self._shared_opening(story_names))
         self.set_facts(facts.facts)
 
     def _child_band_for_layer(self) -> ChildBand:
@@ -2323,8 +2325,8 @@ class Epic(CodeHeld):
             return LAYER_BANDS.holding_sub_epics
         return LAYER_BANDS.sub_epic if self.is_sub_epic else LAYER_BANDS.flat_epic
 
-    def _shared_opening(self) -> str:
-        names = [story.name.strip().casefold() for story in self.stories if story.name.strip()]
+    def _shared_opening(self, story_names: list[str]) -> str:
+        names = [name.strip().casefold() for name in story_names if name.strip()]
         verbs = [name.split()[0] for name in names if name.split()]
         if len(verbs) < 2 or len(set(verbs)) != 1 or len(set(names)) < 2:
             return ""

@@ -297,6 +297,25 @@ with description("the files a refresh of one file reads Stories with, the explor
         expect(self.placed).to(equal([]))
 
 
+def _map_refreshed_alone(map_text: str):
+    """The files read, the story test's path, and the story test each scenario keeps as its own fact, once a project
+    holding the story map, a scenarios file and a story test writing one of its scenarios refreshed its map alone,
+    written as map_text."""
+    from pathlib import Path
+
+    fixture = RuleFixture(Stories, {MAP: MAP_TEXT, **SUB_EPIC_FILE_HOLDING_BOTH, PYTHON_STORY_TEST: PYTHON_PAY})
+    (fixture.root / MAP).write_text(map_text, encoding="utf-8")
+    read: list[Path] = []
+    kept = Path.read_text
+    Path.read_text = lambda path, *arguments, **named: (read.append(Path(path).resolve()), kept(path, *arguments, **named))[1]
+    try:
+        fixture.practice.reading.graph.refresh([str(fixture.root / MAP)])
+    finally:
+        Path.read_text = kept
+    code_files = [node.get_fact(CODE_FILE_FACT) for node in fixture.practice.reading.in_graph.nodes("Scenario") if node.has_fact(CODE_FILE_FACT)]
+    return read, (fixture.root / PYTHON_STORY_TEST).resolve(), code_files
+
+
 # Card 055a899e26f5: a scenario markdown and a story test both write keeps the story test as its own fact, so a refresh of
 # the markdown reads the story test too.
 with description("the files a refresh of a scenarios file reads Stories with, a story test writing one of its scenarios") as self:
@@ -315,22 +334,23 @@ with description("the files a refresh of a scenarios file reads Stories with, a 
     with it("should name the story test among the files read"):
         expect(self.story_test in self.files).to(equal(True))
 
-    # A refresh of the story map alone reads every other file the graph's Stories nodes were read from, the story test
-    # only the scenario's fact names among them.
-    with context("with the story map refreshed alone"):
+    # A refresh of the story map alone that renames a story reads again every file a part of that story was read from,
+    # the story test only the scenario's fact names among them.
+    with context("with a story renamed on the story map, refreshed alone"):
         with before.all:
-            from pathlib import Path
-
-            fixture = RuleFixture(Stories, {MAP: MAP_TEXT, **SUB_EPIC_FILE_HOLDING_BOTH, PYTHON_STORY_TEST: PYTHON_PAY})
-            (fixture.root / MAP).write_text(MAP_TEXT + "### (S) Shopper --> Keep Receipt\n", encoding="utf-8")
-            self.read: list[Path] = []
-            kept = Path.read_text
-            Path.read_text = lambda path, *arguments, **named: (self.read.append(Path(path).resolve()), kept(path, *arguments, **named))[1]
-            try:
-                fixture.practice.reading.graph.refresh([str(fixture.root / MAP)])
-            finally:
-                Path.read_text = kept
-            self.map_story_test = (fixture.root / PYTHON_STORY_TEST).resolve()
+            self.read, self.map_story_test, _code_files = _map_refreshed_alone(MAP_TEXT.replace("Pay For Order", "Pay For The Order"))
 
         with it("should read the story test"):
             expect(self.map_story_test in self.read).to(equal(True))
+
+    # Card 2f5349326f11: a refresh of the story map alone that places no story anew reads no story file again, each
+    # story keeping the parts the graph holds; on this repository a description written by hand took 23 s.
+    with context("with a story added to the story map, refreshed alone"):
+        with before.all:
+            self.read, self.map_story_test, self.code_files_after = _map_refreshed_alone(MAP_TEXT + "### (S) Shopper --> Keep Receipt\n")
+
+        with it("should read no story test again"):
+            expect(self.map_story_test in self.read).to(equal(False))
+
+        with it("should keep the story test on the scenario both write"):
+            expect(self.code_files_after).to(equal([PYTHON_STORY_TEST]))

@@ -1089,6 +1089,8 @@ class GraphBuild:
         if step is BuildStep.REFRESH:
             reach = self._reach = RuleReach(self.graph)
             files = self.graph.scope.named or []
+            for practice in self.graph.practices.opened.values():
+                practice.reading.refresh_begins(files)
             read = self._read_again(files, self._forget(files))
         self._read_working_copy(reach, read, checks)
         opened = self.graph.practices.opened.values()
