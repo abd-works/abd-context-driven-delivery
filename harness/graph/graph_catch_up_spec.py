@@ -331,6 +331,31 @@ with description("a graph that owes its rules, as a catch-up's reads with none l
             with it("should build nothing"):
                 expect(_counted_builds(self.graph)).to(equal([]))
 
+    # Card 8df196c59ccd: a rule owed by its name that checks no whole practice ran as a batch of its own that ran nothing,
+    # 32 Stories batches at about 0.2 s each.
+    with context("and a rule owed by its name that checks no whole practice, such as a node rule"):
+
+        with before.all:
+            self.node_rule_folder = _saved_shop()
+            _static_file(self.node_rule_folder, _CHANGED)
+            self.node_rule_graph = _graph()
+            self.node_rule_graph.reads.open_saved(self.node_rule_folder)
+            self.node_rule_graph.reads.refresh([str(self.node_rule_folder / _CHANGED)], apart=False, checks=False)
+            checks = self.node_rule_graph.practices.held["clean_engineering"].reading.checks()
+            self.node_rule = next(slug for slug, check in checks.items() if not check.checks_whole_practice)
+            _owed(self.node_rule_graph).add({self.node_rule}, set())
+            self.whole_checks_owed = len(_owed(self.node_rule_graph).checks) - 1
+            self.node_rule_batches = _paid_in_batches(self.node_rule_graph)
+
+        with after.all:
+            shutil.rmtree(self.node_rule_folder, ignore_errors=True)
+
+        with it("should pay it with the practice's next batch, taking no batch of its own"):
+            expect(self.node_rule_batches).to(equal(self.whole_checks_owed + 1))
+
+        with it("should owe it no longer once paid"):
+            expect(self.node_rule in _owed(self.node_rule_graph).checks).to(equal(False))
+
 
 def _found_in(graph: Graph, path: str) -> set[str]:
     """The rules whose violations the graph holds on the nodes read from path."""
