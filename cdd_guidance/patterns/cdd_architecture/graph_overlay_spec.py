@@ -17,6 +17,7 @@ from harness.graph.rule_fixture import RuleFixture
 # A view that parses the story map itself, which the overlay makes a model-parse node of.
 _PARSING_VIEW = "def shown():\n    return StoryMap().parse(text)\n"
 _PLAIN = "class Shelf:\n    count: int\n"
+_NOTES = "# Notes\n\nThe shelf counts books.\n"
 
 
 class _CountedParses:
@@ -47,6 +48,16 @@ def _parse_nodes(fixture: RuleFixture) -> list[str]:
     return sorted(node.source.file for node in practice.reading.in_graph.nodes("ArchModelParse"))
 
 
+def _refreshed(fixture: RuleFixture, file: str, text: str) -> list[str]:
+    """The files the overlay parses as the fixture's graph is refreshed after file is written as text."""
+    graph = fixture.practice.reading.graph
+    graph.applied_patterns.apply(["cdd_architecture"])
+    (fixture.root / file).write_text(text, encoding="utf-8")
+    with _CountedParses() as counted:
+        graph.refresh([str(fixture.root / file)])
+    return counted.parsed
+
+
 def _read(fixture: RuleFixture) -> list[str]:
     """The files the overlay parses as it reads the fixture's working copy."""
     with _CountedParses() as counted:
@@ -57,7 +68,7 @@ def _read(fixture: RuleFixture) -> list[str]:
 with description("the CDD architecture overlay reading a working copy again") as self:
     with before.each:
         graph_overlay.PARSED_FILES.forget()
-        self.fixture = RuleFixture(CleanEngineering, {"views/story_view.py": _PARSING_VIEW, "shop/shelf.py": _PLAIN})
+        self.fixture = RuleFixture(CleanEngineering, {"views/story_view.py": _PARSING_VIEW, "shop/shelf.py": _PLAIN, "docs/notes.md": _NOTES})
         _read(self.fixture)
 
     with after.each:
@@ -104,3 +115,17 @@ with description("the CDD architecture overlay reading a working copy again") as
 
         with it("should parse that file alone"):
             expect(_read(self.fixture)).to(equal(["shop/shelf.py"]))
+
+    # Card 2f5349326f11: the first story map described by hand after a restart parsed every .py, .ts and .tsx file of this
+    # repository, 2,250 files, about a second and a half, though the graph opened from its saved file held each one's
+    # nodes and the refresh named none of them.
+    with context("refreshed after a document changed, in a process that parsed no file yet"):
+        with before.each:
+            graph_overlay.PARSED_FILES.forget()
+            self.parsed = _refreshed(self.fixture, "docs/notes.md", _NOTES + "\nAnd shelves them.\n")
+
+        with it("should parse no file"):
+            expect(self.parsed).to(equal([]))
+
+        with it("should still hold the node of each file it parsed before"):
+            expect(_parse_nodes(self.fixture)).to(equal(["views/story_view.py"]))

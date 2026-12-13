@@ -21,6 +21,12 @@ _READING_FOLDERS = frozenset({"model", "reading"})
 _READING_SUFFIXES = ("_formats.py", "_spec.py", ".test.py")
 
 
+def sits_where_a_practice_module_sits(path: PurePosixPath) -> bool:
+    """Whether the file at path, from the working copy's root, sits where a practice's module sits,
+    `<...>/practices/{practice}/{practice}.py`."""
+    return path.suffix == ".py" and path.parent.name == path.stem and path.parent.parent.name == "practices"
+
+
 class PracticeFile(FactFile):
     """The module of one practice, `<...>/practices/{practice}/{practice}.py` defining a *PracticeGuidance*, read once with
     the parts of the practice beside it: its document, its formats, its graph reading, and the node schema it declares,
@@ -41,8 +47,7 @@ class PracticeFile(FactFile):
     def is_module(self) -> bool:
         """Whether the file sits where a practice's module sits, `<...>/practices/{practice}/{practice}.py`, which its
         path alone says."""
-        path = self._path
-        return path.suffix == ".py" and path.parent.name == path.stem and path.parent.parent.name == "practices"
+        return sits_where_a_practice_module_sits(self._path)
 
     @property
     def folder(self) -> PurePosixPath:

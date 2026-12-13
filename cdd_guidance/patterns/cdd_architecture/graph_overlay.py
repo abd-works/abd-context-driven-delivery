@@ -18,7 +18,7 @@ from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.skipped_folders import scanned_files
 
 from cdd_guidance.patterns.cdd_architecture.access_facts import AccessFile
-from cdd_guidance.patterns.cdd_architecture.practice_facts import ModelParseFile, PracticeFile
+from cdd_guidance.patterns.cdd_architecture.practice_facts import ModelParseFile, PracticeFile, sits_where_a_practice_module_sits
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 LOG = logging.getLogger(__name__)
@@ -35,10 +35,13 @@ class CddArchitectureOverlay(GraphOverlay):
         return scanned_files(Path(root).resolve())
 
     def read(self, graph: Graph) -> None:
-        """Read each text file of the working copy, as the scan of it kept from the last read lists them (*KeptScans*):
-        on a refresh of named files, each file it does not name as it was last parsed, unasked whether it changed, as no
-        practice reads it again either; scanning the working copy and asking each of its 2,185 code files whether it
-        changed was the whole of a refresh's read here, about a tenth of a second (card 2f5349326f11)."""
+        """Read each text file of the working copy, as the scan of it kept from the last read lists them (*KeptScans*).
+        A refresh of named files reads only those it names and each practice's module, whose parts and the practice it
+        builds on may be among them: the graph still holds the nodes every other file gave it, since only a file the
+        refresh names loses its nodes, and no practice reads such a file again either. Scanning the working copy and
+        asking each of its 2,185 code files whether it changed was the whole of a refresh's read here, about a tenth of
+        a second, and the first story map described by hand after a restart parsed each of its 2,250 files, about a
+        second and a half (card 2f5349326f11)."""
         practice = graph.practices.loaded(CleanEngineering)
         if not graph.folder or practice is None:
             return
@@ -49,7 +52,8 @@ class CddArchitectureOverlay(GraphOverlay):
         for file in KeptScans.of(graph).files(graph.scope, root):
             if file.suffix in _TEXT_SUFFIXES:
                 relative = str(file)[start:].lstrip("\\/").replace("\\", "/")
-                self._read_file(graph, nodes, root, file, relative, named)
+                if named is None or os.path.normcase(relative) in named or sits_where_a_practice_module_sits(PurePosixPath(relative)):
+                    self._read_file(graph, nodes, root, file, relative, named)
 
     def _read_file(self, graph: Graph, nodes: PracticeNodes, root: Path, file: Path, relative: str, named: set[str] | None) -> None:
         parsed = PARSED_FILES.of(file, relative, asked=named is None or os.path.normcase(relative) in named)
