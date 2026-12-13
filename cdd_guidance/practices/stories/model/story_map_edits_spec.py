@@ -6,11 +6,13 @@ Story: Refactor Story UI App To Web Domain Access
 integrate_practice_content_editor_apps_in_chat_bar_story.test.md)."""
 
 import difflib
+import gc
 import json
 import os
 import shutil
 import threading
 import time
+import weakref
 from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
@@ -33,7 +35,7 @@ from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode, 
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session import Sessions  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
-from space.session.session_graph import SessionGraph  # noqa: E402
+from space.session.session_graph import IDLE_GRAPH_SECONDS, SessionGraph  # noqa: E402
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
@@ -3313,3 +3315,21 @@ with description("a story map edited through its tools") as self:
 
         with it("should refuse the new story, saying another story on the map has that name"):
             expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("another story on .context/story-map.md is called Trace Story Through Artifacts")))
+
+    # Card 53fd2e4e3b1a: the map an edit saved is kept for the next call by the session's graph, in a table of weak
+    # keys (*MapsKeptAfterEdits*), and a kept map that held the graph would keep a graph whose story map was edited
+    # once the session let go of it. The let-go closes the practices' nodes and readings (card e7b35642083b), so the
+    # kept map holds none of it. Last in the file, since every context after it would open the graph again.
+    with context("with a story and a step of its scenarios renamed, then its graph let go of by the session"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+            self.project.call("step.rename", **self.project.named("the Person presses the side panel button", FIRST_SCENARIOS_FILE), name="the Person clicks the side panel button")
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
+            session_graph = ToolCall({}, self.project.root).session.session_graph
+            self.let_go = weakref.ref(session_graph.graph)
+            session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+            gc.collect()
+
+        with it("should keep none of the graph, so a collection frees it"):
+            expect(self.let_go()).to(equal(None))
