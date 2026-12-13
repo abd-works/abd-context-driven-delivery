@@ -843,8 +843,10 @@ class GraphBuild:
 
     def stop_worker(self) -> None:
         """End the worker that holds this graph's last build, so a graph let go of frees the copy its worker holds at
-        once, not when the collector happens to reach it; a build asked for later starts a new one."""
+        once, not when the collector happens to reach it; a build asked for later starts a new one. The idle stop is
+        told, so it does not stop the worker again (*IdleWorkerStop*)."""
         self._worker.stop()
+        self._idle.worker_stopped()
 
     def changed(self) -> None:
         """Count a change to what the graph holds, so the file of a worker's answer stops standing for it, and the File

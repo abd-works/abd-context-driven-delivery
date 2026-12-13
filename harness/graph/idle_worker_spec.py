@@ -20,6 +20,8 @@ _ENDED_AT = 1000.0
 # How often the process's own thread looks for idle workers in these examples, and how long an example waits for a look.
 _SECONDS_BETWEEN_LOOKS = 0.002
 _SECONDS_A_LOOK_TAKES_AT_MOST = 0.05
+# A wait between looks no example outlasts, for a watcher whose examples look themselves.
+_NEVER = 3600.0
 
 
 class _Worker:
@@ -84,8 +86,13 @@ with describe("a graph's kept worker watched for having no order") as self:
         self.turn = threading.Lock()
         self.builds = _Builds()
         self.stopped = []
-        self.idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, lambda: self.stopped.append(True))
+        # A watcher that never looks on its own, so each example looks when it says.
+        self.workers = IdleWorkers(IDLE_WORKER_SECONDS, _NEVER)
+        self.idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, lambda: self.stopped.append(True), self.workers)
         self.idle.order_ended(_ENDED_AT)
+
+    with after.each:
+        self.workers.close()
 
     with context("that has had no order for the idle time"):
         with it("is stopped, freeing the graph it holds"):
@@ -133,8 +140,8 @@ with describe("a graph's kept worker watched for having no order") as self:
 
 with describe("the kept workers of a process, looked at for having no order") as self:
     with before.each:
-        # A clock that always reads long past every worker's last order.
-        self.workers = IdleWorkers(IDLE_WORKER_SECONDS, _SECONDS_BETWEEN_LOOKS, lambda: _ENDED_AT + IDLE_WORKER_SECONDS)
+        # A watcher whose thread never looks within an example, on a clock long past every worker's last order.
+        self.workers = IdleWorkers(IDLE_WORKER_SECONDS, _NEVER, lambda: _ENDED_AT + IDLE_WORKER_SECONDS)
         self.stopped = []
 
     with after.each:
@@ -175,12 +182,11 @@ with describe("the kept workers of a process, looked at for having no order") as
             self.workers.stop_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
             expect(self.failing.is_alive).to(equal(False))
 
-        with it("goes on looking on its own thread, and stops the worker at a later look"):
-            self.workers.close()
-            self.workers.open_again()
-            expect(_until(lambda: not self.failing.is_alive)).to(be_true)
-
     with context("looking on its own thread"):
+        with before.each:
+            self.workers.close()
+            self.workers = IdleWorkers(IDLE_WORKER_SECONDS, _SECONDS_BETWEEN_LOOKS, lambda: _ENDED_AT + IDLE_WORKER_SECONDS)
+
         with it("starts its thread with the first worker watched"):
             self.watched(_Worker())
             expect(self.workers.looking.is_alive()).to(be_true)
@@ -195,6 +201,12 @@ with describe("the kept workers of a process, looked at for having no order") as
             self.worker = _Worker()
             self.idle = self.watched(self.worker)
             expect(_until(lambda: not self.worker.is_alive)).to(be_true)
+
+        with context("with a worker whose stop fails"):
+            with it("goes on looking, and stops the worker at a later look"):
+                self.failing = _WorkerFailingOnce()
+                self.idle_failing = self.watched(self.failing)
+                expect(_until(lambda: not self.failing.is_alive)).to(be_true)
 
         with context("that is closed, as the server ends"):
             with before.each:
