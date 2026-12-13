@@ -313,6 +313,13 @@ class PracticeReading:
         named = {Path(file) for file in files}
         return any(path in named or not named.isdisjoint(path.parents) for path in (_absolute(candidate) for candidate in self.files_read(root)))
 
+    def keeps_hand_edits_of(self, file: Path) -> bool:
+        """Whether a hand edit of file is one the practice's nodes stand on, so a write by an edit refuses to write over
+        it and its change waits for graph.synch (``Graph`` ``file_texts``): any file it may read, by default. A practice
+        whose nodes are drawn in a file whose read gives it nothing, as Stories draws a story map it reads from the
+        markdown beside the drawing, answers for that file too."""
+        return self.may_read([file])
+
     def warms_caches_with(self, file: Path) -> bool:
         """Whether reading file again, as a start warms the graph's kept worker (``GraphReads.warm_worker``), warms what
         a check after an edit of this practice reads: any file it may read, by default. A practice that reads several

@@ -370,7 +370,17 @@ class StoriesReading(PracticeReading):
         scenarios are written in, a story test in a code format it reads, or a story map saved as JSON. Any other file,
         such as a session's grill-answers.md in a ``.context`` (#140) or the drawing of a story map it holds, it reads none
         of."""
-        return any(Path(file).is_dir() or (self.reads(file) and self._may_read_file(Path(file)) and not self._draws_the_map_held(Path(file))) for file in files)
+        return any(Path(file).is_dir() or (self._reads_a_file_of_its_own(Path(file)) and not self._draws_the_map_held(Path(file))) for file in files)
+
+    def keeps_hand_edits_of(self, file: Path) -> bool:
+        """Whether a hand edit of file is one Stories' nodes stand on: a file it may read, and the drawing of a story map
+        it holds, whose read gives it nothing but where the map's nodes are drawn, so a cell drawn by hand there is
+        never written over, and a change written there waits for graph.synch (card 2090e6dd0d45)."""
+        return self._reads_a_file_of_its_own(Path(file))
+
+    def _reads_a_file_of_its_own(self, file: Path) -> bool:
+        """Whether file is one Stories reads, under the folders it reads, told by its name and place."""
+        return self.reads(file) and self._may_read_file(file)
 
     def _may_read_file(self, file: Path) -> bool:
         """Whether Stories reads the file at file, told by its name and place."""

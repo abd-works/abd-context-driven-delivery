@@ -10,9 +10,10 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
@@ -630,6 +631,28 @@ with description("a graph opened again from the graph saved for its folder") as 
 
         with it("should hold the file as it is now, since no node of the graph was read from it"):
             expect(self.again.file_texts.of(self.board)).to(equal(['{"elements": {"story.user.1": {}}}\n']))
+
+    # Card 2090e6dd0d45: once a refresh of a story map's drawing read nothing more (card 1fe90e0e984f), an edit wrote
+    # over a cell drawn by hand there, and a change replayed onto it no longer waited for graph.synch.
+    with context("with the drawing of its story map, changed by hand since it was saved"):
+        with before.all:
+            folder = self.folder / "drawn"
+            (folder / ".context").mkdir(parents=True)
+            text = "# (E) Sell Books\n\n## (S) Customer --> Add Book\n"
+            (folder / ".context" / "story-map.md").write_text(text, encoding="utf-8")
+            formats = PRACTICE_CATALOGUE.create("stories").formats
+            self.drawing = folder / ".context" / "story-map.drawio"
+            self.drawing.write_text(formats.adapter_class("drawio")().render(formats.adapter_class("markdown")().parse(text)), encoding="utf-8")
+            stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            stories.reads.open(folder)
+            stories.reads.current(False)
+            stories.save_json()
+            self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", '<mxCell id="by-hand" value="drawn by hand" vertex="1" parent="1"/></root>'), encoding="utf-8")
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should refuse it as a hand edit, since the graph's story map is drawn there"):
+            expect(lambda: self.again.file_texts.of(self.drawing)).to(raise_error(FileChangedOutside))
 
 
 # #210: a warm read opening a saved graph of 214 MB settled the heap after it with a whole collection, which walked
