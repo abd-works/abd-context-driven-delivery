@@ -46,7 +46,7 @@ from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOve
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
-from harness.graph.rules_owed import RulesOwed
+from harness.graph.rules_owed import EVERY_OWED, OwedPayment, RulesOwed
 from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
 from harness.graph.document_files import DocumentFiles
@@ -1945,7 +1945,7 @@ class PracticeRuleRun:
         labels.update(schema.rule_label(node.type, slug) for node in failing for slug in node.failed_rules)
         return labels
 
-    def check(self, reach: RuleReach | None = None, read_from: list[Path] | None = None) -> None:
+    def check(self, reach: RuleReach | None = None, pays: OwedPayment = EVERY_OWED) -> None:
         """Run every graph rule the practice checks, over the whole practice, then node by node, and record each
         violation on the node it was found on. A practice names the rules it checks itself (``practice.reading.checks()``),
         with those the graph's pattern overlays add; which of them apply to one node, the node says (``node.rules``).
@@ -1953,11 +1953,11 @@ class PracticeRuleRun:
         nothing, and every other node keeps what the node rules found on it before, since nothing they read there
         changed. A check over the whole practice runs again only when the change reached what it reads, and finds again
         everywhere what it found; every node keeps what the others found. What the refreshes that ran no rules since
-        changed (*RulesOwed*) is checked as well, and is then paid; after a check after an edit, which names the files it
-        read (read_from), only the owed node rules of the nodes read from them, and every other rule owed stays owed for
-        the catch-up to pay in the background: the first check after a restart paid the rules of 25,339 Clean
-        Engineering nodes and 18 checks over the whole practice, and an edited_only validate of two files took 92 s
-        (card 369967716e8d)."""
+        changed (*RulesOwed*) is checked as well, as far as pays says (*OwedPayment*), and is then paid: every rule owed;
+        after a check after an edit, only the owed node rules of the nodes read from the files it read, and every other
+        rule owed stays owed for the catch-up to pay in the background: the first check after a restart paid the rules of
+        25,339 Clean Engineering nodes and 18 checks over the whole practice, and an edited_only validate of two files
+        took 92 s (card 369967716e8d); or the batch the catch-up pays."""
         practice = self._part.practice
         owed = RulesOwed(self._part.root)
         checks = list(practice.reading.checks().values())
@@ -1966,16 +1966,14 @@ class PracticeRuleRun:
             return
         context = RuleCheckContext(practice)
         whole = [check for check in checks if _checks_whole_practice(check)]
-        pays_all = reach is None or read_from is None
-        owed_checks = owed.checks if pays_all else frozenset()
+        owed_checks, owed_nodes = self._owed_paid_by(owed, EVERY_OWED if reach is None else pays)
         run = [check for check in whole if reach is None or check.slug in owed_checks or reach.reaches(check, practice)]
-        owed_nodes = owed.nodes if pays_all else self._owed_read_from(owed, read_from)
         reached = None if reach is None else self._reached_with_owed(reach, owed_nodes)
         if reach is not None:
             kept = frozenset(check.slug for check in whole) - {check.slug for check in run}
             self._forget_found(reached, {check.slug for check in run}, kept)
             self._keep_found(reach, kept)
-        owed.paid() if pays_all else owed.paid_for(set(owed_nodes))
+        owed.paid_for(set(owed_nodes), owed_checks)
         for index, check in enumerate(run, start=1):
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
@@ -1983,23 +1981,33 @@ class PracticeRuleRun:
         both = {check.slug for check in run if check.checks_each_node}
         self._check_each_node(context, reached, both)
 
-    def paid_owed(self, read_from: list[Path] | None) -> None:
-        """Owe what a check run elsewhere, as in the graph's worker, left owed (``check``): nothing, or with read_from,
-        the files a check after an edit read, no node rule of a node read from them."""
+    def paid_owed(self, pays: OwedPayment) -> None:
+        """Owe what a check run elsewhere, as in the graph's worker, left owed (``check``): what pays paid of it."""
         owed = RulesOwed(self._part.root)
-        if read_from is None or not self._part.practice.reading.checks():
+        if not self._part.practice.reading.checks():
             owed.paid()
             return
-        owed.paid_for(set(self._owed_read_from(owed, read_from)))
+        owed_checks, owed_nodes = self._owed_paid_by(owed, pays)
+        owed.paid_for(set(owed_nodes), owed_checks)
+
+    def _owed_paid_by(self, owed: RulesOwed, pays: OwedPayment) -> tuple[frozenset[str], frozenset[str]]:
+        """The checks over the whole practice and the nodes owed (owed) that pays pays in this practice: for a check
+        after an edit, the owed nodes read from the files the graph's refresh names."""
+        if pays.pays_read:
+            return frozenset(), self._owed_read_from(owed, list(self._part.graph.scope.named or []))
+        return pays.owed_in(self._part.practice.key, owed)
 
     def _owed_read_from(self, owed: RulesOwed, files: list[Path]) -> frozenset[str]:
         """The ids of the nodes owed their node rules that the practice holds read from one of files: a file read again
         as a refresh with no rules read it changes nothing a refresh's reach sees, so its owed nodes are checked by id
         (card d21dd2050118)."""
         read = self._part.loading.from_root(files)
-        if not read:
+        owed_nodes = owed.nodes if read else frozenset()
+        if not owed_nodes:
             return frozenset()
-        return frozenset(node_id for node_id in owed.nodes if (node := self._part.node(node_id)) is not None and node.source_file in read)
+        # Found by file, not by looking up each of the tens of thousands of nodes a catch-up leaves owed, which took a
+        # check after an edit 0.2 s in the server and as long again in the worker (card c62eddea46ce).
+        return frozenset(node.node_id for file in read for node in self._part.naming_lines_of(file) if node.source_file in read and node.node_id in owed_nodes)
 
     def owe(self, reach: RuleReach) -> None:
         """After a refresh that ran no rules, keep what its change reached for the next run of the rules (*RulesOwed*):

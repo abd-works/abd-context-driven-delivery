@@ -25,12 +25,12 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.reads_ahead import ReadsAhead
-from harness.graph.rules_owed import RulesOwed
+from harness.graph.rules_owed import OWED_OF_READ, OwedPayment, RulesOwed
 from harness.graph.saved_graph import SavedGraphUnusable
 from harness.graph.settled_heap import SETTLED_HEAP
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Graph
+    from harness.graph.graph import Graph, Node
     from harness.graph.graph_manifest import GraphKey, ManifestCheck
     from harness.guidance.guidance import PracticeGuidance
     from harness.graph.saved_graph import SavedGraph
@@ -616,7 +616,7 @@ class GraphReads:
         """After a restart, read every file changed since the graph was saved, in every practice, after this call
         answers (*PutOffReads*, no rules run on them), a batch at a time, giving way to the calls waiting for the graph,
         then save the graph, so the next restart catches up only what changed after it (card 01e03b756548), and pay the
-        rules those reads, and those the saved graph owed, owe (``pay_owed_rules``), even with no file changed. A graph held
+        rules those reads, and those the saved graph owed, owe, a batch at a time (``pay_owed_batch``), even with no file changed. A graph held
         as it was saved is otherwise made current only for the practice a view or a node load names, and its saved file
         written only as the server's process ends, which a swap cut short: the main session's file was hours and 241
         files behind, and every restart, and every check after it, read them again. Only for a chat's call, whose reads
@@ -640,28 +640,39 @@ class GraphReads:
         if changed or owes:
             self.put_off.add(changed, checks=False, saves=True)
 
-    def pay_owed_rules(self, apart: bool = True) -> None:
-        """Run the rules the graph's refreshes that ran none owe (*RulesOwed*), in the graph's worker unless apart is off,
-        as a refresh of no files that runs the rules: it checks each node those refreshes reached and each check over the
-        whole practice whose reads they changed, as the next refresh with the rules would, and the graph owes nothing
-        then. A catch-up after a restart pays them once it has read its files (*PutOffReads*), in the background, so the
-        first edit after a restart pays only for itself: it paid every node of 26 000 the catch-up reached (card
-        b0242b16771f). Nothing for a graph that owes nothing, or does not hold the whole working copy as read."""
+    def pay_owed_batch(self, apart: bool = True) -> bool:
+        """Run the next batch of the rules the graph's refreshes that ran none owe (*RulesOwed*, *OwedPayment*), in the
+        graph's worker unless apart is off, as a refresh of no files that runs the rules: one check over the whole of a
+        practice whose reads those refreshes changed, or the node rules of a few hundred nodes they reached, as the next
+        refresh with the rules would. A catch-up after a restart pays them a batch at a time once it has read its files
+        (*PutOffReads*), in the background, giving way between batches to the calls waiting for the graph: the first
+        edit after a restart paid every node of 26 000 the catch-up reached (card b0242b16771f), and a payment of all of
+        it in one refresh held the graph's worker a minute, so a check arriving meanwhile waited it out (card
+        c62eddea46ce). Whether it paid a batch: none for a graph that owes nothing, does not hold the whole working copy
+        as read, or whose batch stayed owed, as a build that failed leaves it, so a payment never runs for ever."""
         graph = self._graph
         with self.changing:
-            if not self.holds_whole_read or not self._owes_rules():
-                return
-            report_progress("Running the rules the graph's reads with none owe")
+            if not self.holds_whole_read:
+                return False
+            pays = OwedPayment.from_owed(self._roots_opened())
+            if pays is None:
+                return False
+            report_progress(f"Running the rules the graph's reads with none owe, {pays.practice}")
             graph.scope = graph.scope.refreshing([])
-            task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True)
+            task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True, pays=pays)
             self._build_or_mark_stale(task)
             self.changed_unsaved()
             while again := sorted(str(file) for file in graph.build.read_again_after_build()):
                 self._refreshed_once(again, task.reading_again())
+            return OwedPayment.from_owed(self._roots_opened()) != pays
 
     def _owes_rules(self) -> bool:
         """Whether the rules of a practice the graph holds open owe its refreshes that ran none (*RulesOwed*)."""
-        return any(RulesOwed(practice.reading.in_graph.root).is_owed for practice in self._graph.practices.opened.values())
+        return any(RulesOwed(root).is_owed for root in self._roots_opened().values())
+
+    def _roots_opened(self) -> dict[str, Node]:
+        """The root of each practice the graph holds open, by the practice's key, which keeps what its rules owe."""
+        return {key: practice.reading.in_graph.root for key, practice in self._graph.practices.opened.items()}
 
     def save_caught_up(self) -> None:
         """Write the graph to its file as far as a catch-up has read, once it has read every file it put off and every
@@ -847,7 +858,7 @@ class GraphReads:
         with self.in_background():
             for file in self._written_last_by_practice(manifest, opened):
                 with self.changing:
-                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True, pays_owed=False))
+                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True, pays=OWED_OF_READ))
 
     @staticmethod
     def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:
@@ -887,9 +898,9 @@ class GraphReads:
         checks = joined.checks
         try:
             if len(checks) == 1:
-                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart, pays_owed=False), keeps_stale=True)
+                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart, pays=OWED_OF_READ), keeps_stale=True)
                 return
-            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart, pays_owed=False), keeps_stale=True)
+            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart, pays=OWED_OF_READ), keeps_stale=True)
             for check in checks:
                 check.write(self._graph)
         except Exception as failure:

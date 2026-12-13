@@ -9,11 +9,16 @@ nodes, its 18 checks over the whole practice, 9,269 BDD nodes and 1,257 Stories 
 paid all of it, so the start's warm of the graph's worker paid it, and the first edited_only validate of two model files
 after the restart waited 92 s behind it; on a copy of that saved graph the first check took 60.7 s, and 10.6 s once the
 graph owed nothing (card 369967716e8d). A check after an edit pays only the owed rules of the files it reads, and the rest
-stay owed for the catch-up to pay in the background (``GraphReads.pay_owed_rules``)."""
+stay owed for the catch-up to pay in the background (``GraphReads.pay_owed_batch``).
+
+The catch-up then pays them, as a restart's catch-up does once its files are read (*PutOffReads*), and a third check of
+two files arrives while it pays: paid in one refresh, the payment held the graph's worker about a minute, and a check
+arriving meanwhile waited it out; paid a batch at a time, the check waits out one batch (card c62eddea46ce)."""
 
 import os
 import shutil
 import stat
+import threading
 import time
 from pathlib import Path
 
@@ -22,6 +27,7 @@ from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.rules_owed import RulesOwed
+from harness.graph.saved_graph import GRAPH_FILE_NAME
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -41,6 +47,12 @@ _FIRST_CHECK_BUDGET_SECONDS = 5.0
 # 2026-12-13, paying only the owed rules of its own two files, against 2.4 s to 3.0 s before for a check after the one
 # that paid every rule owed. A check that pays the rules owed elsewhere again takes a minute and fails here.
 _CHECK_BUDGET_SECONDS = 3.0
+# Two more files, checked while the catch-up pays the rules owed: validate's budget for the check after an edit, which a
+# check waiting out the whole payment, about a minute, fails.
+_CHECKED_DURING_PAYMENT = ["harness/graph/.context/graph-populate-model.md", "harness/graph/.context/graph-populate-model.drawio"]
+_DURING_PAYMENT_BUDGET_SECONDS = 2.0
+# How long the whole payment may take in the background before the spec stops waiting for it.
+_PAYMENT_WAIT_SECONDS = 600.0
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 
@@ -93,6 +105,32 @@ class _CheckBehindCatchUp:
         self.seconds = time.monotonic() - started
         self.owed_nodes_after = _owed_nodes(self.graph)
         self.owed_checks_after = _owed_checks(self.graph)
+        self._checked_during_payment()
+
+    def _checked_during_payment(self) -> None:
+        """Have the catch-up pay the rules owed in the background, as its reads put off with nothing left to read ask,
+        check two more files once it has paid its first batch, then wait for it to pay the rest."""
+        started = time.monotonic()
+        self.graph.reads.put_off.add([], checks=False, saves=True)
+        self._first_batch_paid()
+        started_check = time.monotonic()
+        self._checked(_CHECKED_DURING_PAYMENT, "during-payment.json")
+        self.during_payment_seconds = time.monotonic() - started_check
+        self.owed_checks_as_checked = _owed_checks(self.graph)
+        waiting = threading.Thread(target=self.graph.reads.put_off.wait_until_read, daemon=True)
+        waiting.start()
+        waiting.join(_PAYMENT_WAIT_SECONDS)
+        self.payment_seconds = time.monotonic() - started
+        self.owed_nodes_paid = _owed_nodes(self.graph)
+        self.owed_checks_paid = _owed_checks(self.graph)
+        self.saved_owing = '"rules_owed"' in (self.kept / GRAPH_FILE_NAME).read_text(encoding="utf-8")
+
+    def _first_batch_paid(self) -> None:
+        """Wait until the payment paid its first batch, then a moment for the next to be under way in the worker."""
+        deadline = time.monotonic() + _PAYMENT_WAIT_SECONDS
+        while _owed_checks(self.graph) >= self.owed_checks_after and time.monotonic() < deadline:
+            time.sleep(0.05)
+        time.sleep(0.2)
 
     def _saved_owing(self) -> None:
         """Read the working copy whole in a worker, every rule run on it, have every practice owe the rules of each of its
@@ -155,3 +193,16 @@ with description("the check after an edit, on this repository's graph owing ever
 
     with it("should leave the checks over the whole practice owed, for the catch-up to pay"):
         expect(self.run.owed_checks_after > 0).to(equal(True))
+
+    with it("should be paying the checks over the whole practice owed as the check arrives"):
+        expect(0 < self.run.owed_checks_as_checked < self.run.owed_checks_after).to(equal(True))
+
+    # Card c62eddea46ce: the payment in one refresh held the worker a minute, and the check waited it out.
+    with it("should take validate's budget for the check after an edit over a check arriving while the catch-up pays, under 2 seconds"):
+        expect(self.run.during_payment_seconds).to(be_below(_DURING_PAYMENT_BUDGET_SECONDS))
+
+    with it("should owe nothing once the catch-up paid"):
+        expect((self.run.owed_nodes_paid, self.run.owed_checks_paid)).to(equal((0, 0)))
+
+    with it("should save the graph owing nothing once the catch-up paid, so a restart pays nothing again"):
+        expect(self.run.saved_owing).to(equal(False))

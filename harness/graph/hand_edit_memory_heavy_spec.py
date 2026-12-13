@@ -5,7 +5,7 @@ project: a copy of this repository's files at HEAD, its graph read whole for the
 2f5349326f11). The graph is read for the spec, never taken from the main session's saved graph: that one may owe the
 rules of thousands of nodes its refreshes with no rules reached (*RulesOwed*), which the first edit then paid, so its
 budget measured whatever the live server last left (card b0242b16771f). Paying such a debt has a budget of its own: the
-rules of every node owed, paid as a catch-up after a restart pays them (``GraphReads.pay_owed_rules``).
+rules of every node owed, paid as a catch-up after a restart pays them (``GraphReads.pay_owed_batch``).
 
 On 2026-12-13 a scenario of a story test reworded by hand took the working set of a copy of this repository's graph from
 898 MB to 1,584 MB, 1,794 MB once put back, as its refresh read every story file again; read alone, from 1,039 MB to
@@ -227,7 +227,8 @@ class _HandEditsOfTheRepository:
         working_before = self.memory.working_set()
         with self.memory:
             started = time.perf_counter()
-            self.graph.reads.pay_owed_rules(apart=False)
+            while self.graph.reads.pay_owed_batch(apart=False):
+                pass
             seconds = time.perf_counter() - started
         self.owed_once_paid = self._owed()
         return _HandEdit(seconds, self.memory.kept() - kept_before, self.memory.highest - working_before, True)

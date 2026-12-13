@@ -27,6 +27,9 @@ class _Reads:
         self.stopped = False
         # Whether paying the rules owed is cut off by a server's stop, as its worker was stopped.
         self.stops_paying = False
+        # How many batches of the rules owed are left to pay, and what happens as the first is paid.
+        self.owed_batches = 1
+        self.on_first_paid = lambda: None
 
     def hold_first_read(self) -> None:
         self._held.clear()
@@ -49,10 +52,16 @@ class _Reads:
     def save_caught_up(self) -> None:
         self.done.append("saved")
 
-    def pay_owed_rules(self) -> None:
+    def pay_owed_batch(self) -> bool:
         if self.stops_paying:
             raise WorkerStopped("harness.graph.graph_worker")
+        if not self.owed_batches:
+            return False
+        self.owed_batches -= 1
         self.done.append("paid")
+        if self.done.count("paid") == 1:
+            self.on_first_paid()
+        return True
 
 
 def _files(count: int, prefix: str = "file") -> list[str]:
@@ -112,14 +121,14 @@ with description("the files a chat's call put off reading"):
             expect(_steps(self.done)[:5]).to(equal(["gave way", "read", "gave way", "read", "saved"]))
 
         # Card b0242b16771f: a catch-up reads with no rules, so the first edit after a restart paid every rule it owed.
-        with it("should then pay the rules it owed, giving way first"):
-            expect(_steps(self.done)[5:]).to(equal(["gave way", "paid"]))
+        with it("should then pay the rules it owed, giving way first, and save the graph paid"):
+            expect(_steps(self.done)[5:]).to(equal(["gave way", "paid", "gave way", "saved"]))
 
         with context("that runs longer than the time between saves"):
 
             with it("should save the graph after each batch that leaves files to read, and once at the end"):
                 done = _read(_Reads(), (_files(3), False, True), save_every_seconds=0)
-                expect(_steps(done)).to(equal(["gave way", "read", "saved", "gave way", "read", "saved", "gave way", "read", "saved", "gave way", "paid"]))
+                expect(_steps(done)).to(equal(["gave way", "read", "saved", "gave way", "read", "saved", "gave way", "read", "saved", "gave way", "paid", "gave way", "saved"]))
 
     with context("that a server's stop halts while a file is read"):
 
@@ -147,7 +156,7 @@ with description("the files a chat's call put off reading"):
                 self.later.wait_until_read()
 
             with it("should read the files it did not read, and save the graph once they are read"):
-                expect(_steps(self.reads.done)).to(equal(["gave way", "read", "gave way", "read", "gave way", "read", "saved", "gave way", "paid"]))
+                expect(_steps(self.reads.done)).to(equal(["gave way", "read", "gave way", "read", "gave way", "read", "saved", "gave way", "paid", "gave way", "saved"]))
 
     with context("whose read the server's stop cut off, its worker stopped"):
 
@@ -199,4 +208,58 @@ with description("the files a chat's call put off reading"):
             later.wait_until_read()
 
         with it("should save the graph only once everything put off is read"):
-            expect(_steps(self.reads.done)[-4:]).to(equal(["read", "saved", "gave way", "paid"]))
+            expect(_steps(self.reads.done)[-6:]).to(equal(["read", "saved", "gave way", "paid", "gave way", "saved"]))
+
+
+def _paid(reads: _Reads, owed_batches: int, save_payment_every_seconds: float | None = None, on_first_paid=None) -> PutOffReads:
+    """A catch-up of one file, asking the graph saved, whose reads owe owed_batches batches of rules."""
+    reads.owed_batches = owed_batches
+    later = PutOffReads(reads)
+    if save_payment_every_seconds is not None:
+        later.save_payment_every_seconds = save_payment_every_seconds
+    if on_first_paid is not None:
+        reads.on_first_paid = lambda: on_first_paid(later)
+    later.add(_files(1), checks=False, saves=True)
+    later.wait_until_read()
+    return later
+
+
+# Card c62eddea46ce: a catch-up paid every rule owed in one refresh, holding the graph's worker a minute, and a check that
+# arrived meanwhile waited it out; a restart before the payment ended paid it all again.
+with description("the rules a catch-up after a restart owes, paid once its files are read"):
+
+    with before.each:
+        self.reads = _Reads()
+
+    with context("in several batches"):
+
+        with it("should pay them a batch at a time, giving way before each, and save the graph once they are paid"):
+            _paid(self.reads, 3)
+            expect(_steps(self.reads.done)[3:]).to(equal(["gave way", "paid", "gave way", "paid", "gave way", "paid", "gave way", "saved"]))
+
+        with context("paid longer than the time between saves"):
+
+            with it("should save the graph after each batch, so a restart keeps what was paid"):
+                _paid(self.reads, 2, save_payment_every_seconds=0)
+                expect(_steps(self.reads.done)[3:]).to(equal(["gave way", "paid", "saved", "gave way", "paid", "saved", "gave way"]))
+
+    with context("with a file put off while a batch is paid"):
+
+        with it("should read the file before the next batch, then go on paying"):
+            _paid(self.reads, 2, on_first_paid=lambda later: later.add(["meanwhile.md"], checks=False))
+            expect(_steps(self.reads.done)[3:]).to(equal(["gave way", "paid", "gave way", "read", "gave way", "paid", "gave way", "saved"]))
+
+    with context("that a server's stop halts while a batch is paid"):
+
+        with before.each:
+            self.later = _paid(self.reads, 2, on_first_paid=lambda later: later.halt())
+
+        with it("should pay no batch after the one under way"):
+            expect(_steps(self.reads.done)[3:]).to(equal(["gave way", "paid"]))
+
+        with context("whose stop is called off"):
+
+            with it("should pay the batches left, and save the graph once they are paid"):
+                self.later.resume()
+                self.later.wait_until_read()
+                expect(_steps(self.reads.done)[3:]).to(equal(["gave way", "paid", "gave way", "paid", "gave way", "saved"]))

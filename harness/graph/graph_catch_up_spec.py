@@ -278,8 +278,16 @@ def _counted_builds(graph: Graph) -> list[object]:
     """Pay the rules graph owes, in this process, noting each build it ran."""
     builds: list[object] = []
     with patch.object(graph.build, "run", lambda task, state=None: builds.append(task)):
-        graph.reads.pay_owed_rules(apart=False)
+        graph.reads.pay_owed_batch(apart=False)
     return builds
+
+
+def _paid_in_batches(graph: Graph) -> int:
+    """Pay every rule graph owes, a batch at a time in this process, as a catch-up pays them; how many batches it paid."""
+    batches = 0
+    while graph.reads.pay_owed_batch(apart=False):
+        batches += 1
+    return batches
 
 
 # Card b0242b16771f: the catch-up after a restart reads with no rules, and the first edit after it paid every rule owed.
@@ -292,13 +300,21 @@ with description("a graph that owes its rules, as a catch-up's reads with none l
         self.graph.reads.open_saved(self.folder)
         self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
         self.owed_before = sorted(_owed(self.graph).nodes)
-        self.graph.reads.pay_owed_rules(apart=False)
+        self.checks_owed_before = sorted(_owed(self.graph).checks)
+        self.batches = _paid_in_batches(self.graph)
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with it("should owe the rules of the nodes read with none"):
         expect(any("basket" in node_id for node_id in self.owed_before)).to(equal(True))
+
+    with it("should owe checks over the whole practice"):
+        expect(len(self.checks_owed_before) > 1).to(equal(True))
+
+    # Card c62eddea46ce: paid in one refresh, they held the graph's worker a minute on this repository.
+    with it("should pay them in batches, each check over the whole practice a batch of its own"):
+        expect(self.batches).to(equal(len(self.checks_owed_before) + 1))
 
     with context("once it paid them"):
 
@@ -325,7 +341,7 @@ def _found_in(graph: Graph, path: str) -> set[str]:
 # Card 369967716e8d: the first check after an edit after a restart paid every rule the catch-up's reads owed, the rules of
 # 25,339 Clean Engineering nodes and 18 checks over the whole practice on this repository, so an edited_only validate of
 # two model files took 92 s. A check after an edit pays only the owed rules of the files it reads; the rest stay owed for
-# the catch-up to pay in the background (``GraphReads.pay_owed_rules``).
+# the catch-up to pay in the background (``GraphReads.pay_owed_batch``).
 with description("a graph that owes its rules, checked after an edit"):
 
     with before.all:
