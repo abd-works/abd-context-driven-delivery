@@ -10,6 +10,7 @@ from pathlib import Path
 from expects import be, be_true, contain, contain_exactly, equal, expect
 from mamba import after, before, context, describe, it
 
+from harness.graph import graph_build
 from harness.graph.graph_build import HeldAnswer
 from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkers, IdleWorkerStop
 from harness.graph.saved_graph import file_stamp
@@ -68,6 +69,37 @@ def _until(done) -> bool:
             return False
         time.sleep(_SECONDS_BETWEEN_LOOKS)
     return True
+
+
+class _ToldOnceFailing:
+    """The graph's answers told the worker stopped, failing the first time they are told."""
+
+    def __init__(self) -> None:
+        self.told = 0
+        self.taken = []
+
+    def __call__(self) -> None:
+        self.told += 1
+        if self.told == 1:
+            raise OSError("the graph's answers could not be told")
+        self.taken.append(True)
+
+
+class _PausedBetweenChanges:
+    """A pause of the thread telling the answers its worker stopped, between the changes that make the saved file stand
+    for the graph: HeldAnswer's ``set`` is looked up in its module before the builtins, so the pause stands in for it on
+    that thread alone, as a switch of threads there would."""
+
+    def __init__(self) -> None:
+        self.between = threading.Event()
+        self.go_on = threading.Event()
+        self.paused_thread: threading.Thread | None = None
+
+    def __call__(self, *items):
+        if threading.current_thread() is self.paused_thread and not self.between.is_set():
+            self.between.set()
+            self.go_on.wait(_SECONDS_A_LOOK_TAKES_AT_MOST)
+        return set(*items)
 
 
 class _Builds:
@@ -130,6 +162,18 @@ with describe("a graph's kept worker watched for having no order") as self:
             self.idle.worker_stopped()
             self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
             expect(self.stopped).to(equal([]))
+
+    with context("whose graph's answers fail to be told it stopped"):
+        with it("tells them again at the next look"):
+            told = _ToldOnceFailing()
+            idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, told, self.workers)
+            idle.order_ended(_ENDED_AT)
+            try:
+                idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            except OSError:
+                pass
+            idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(told.taken).to(equal([True]))
 
     with context("given an order after the one the idle time counted from"):
         with it("keeps running until the idle time has passed since that order"):
@@ -252,6 +296,35 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
 
         with it("is the saved file, so the next worker restores the graph from it"):
             expect(self.answer.file).to(equal(self.saved))
+
+    with context("saved since the worker's last answer, with an edit made while the answer is told the worker stopped"):
+        with before.each:
+            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+            self.worker.stop()
+            self.edited = self.folder / "cart.py"
+            pause = _PausedBetweenChanges()
+            telling = threading.Thread(target=self.answer.worker_stopped)
+            pause.paused_thread = telling
+            graph_build.set = pause
+            try:
+                telling.start()
+                pause.between.wait(_SECONDS_A_LOOK_TAKES_AT_MOST)
+                editing = threading.Thread(target=self.edit)
+                editing.start()
+                editing.join(_SECONDS_BETWEEN_LOOKS)
+                pause.go_on.set()
+                telling.join()
+                editing.join()
+            finally:
+                del graph_build.set
+
+        def edit(self) -> None:
+            since = self.answer.revision
+            self.answer.changed()
+            self.answer.changed_by([self.edited], since)
+
+        with it("is the saved file with the edited file to read again"):
+            expect(self.answer.file_with_edits).to(equal((self.saved, [self.edited])))
 
     with context("changed since the graph was last saved"):
         with before.each:
