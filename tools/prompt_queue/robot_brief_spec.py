@@ -11,6 +11,7 @@ from harness.chat.chat import Chat
 from harness.installation.data_class import data_of
 from harness.installation.project_guidelines import CDD_ROOT
 from space.session.files.file_manager import PathOutsideRootsError
+from space.session.spec_support.throwaway_project import ExampleHome
 from tools.prompt_queue.robot_brief import BriefLevel, BriefLevelKeptNowhere, RobotBrief
 
 # The standing rules the queue ships, which every robot's brief starts with.
@@ -153,7 +154,10 @@ with describe(RobotBrief):
             expect((Path(path), Path(path).read_text(encoding="utf-8").startswith(SHIPPED_BRIEF.read_text(encoding="utf-8").strip() + "\n"))).to(equal((self.folder / "chats" / "chat-1" / "robot-brief.md", True)))
 
     with describe("a level the person opens from the band"):
+        # A chat's check-in looks for its transcript in the Claude Code settings folder: the example's own empty one
+        # (ExampleHome), never the person's, where the search read every project they have, 65 to 100 ms.
         with before.each:
+            self.home = ExampleHome()
             self.saved_chats = os.environ.get("CDD_CHATS_FOLDER")
             os.environ["CDD_CHATS_FOLDER"] = str(self.folder / "chats")
             Chat.load("chat-1").check_in()
@@ -163,6 +167,7 @@ with describe(RobotBrief):
 
         with after.each:
             os.environ.pop("CDD_CHATS_FOLDER", None) if self.saved_chats is None else os.environ.__setitem__("CDD_CHATS_FOLDER", self.saved_chats)
+            self.home.close()
 
         with context("whose file is not there yet"):
             with before.each:

@@ -68,17 +68,31 @@ class _HeldFile:
             os.chmod(self.path.parent, stat.S_IRWXU)
 
 
+def _in_new_home(example) -> None:
+    """Give example a cdd home of its own, in a folder of its own."""
+    example.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+    example.home = CddHome(example.root / ".cdd")
+
+
+def _serving_checkout(example) -> None:
+    """Give example a cdd home of its own that publishes the cdd plugin and serves a checkout holding the board and
+    prompt queue mods. Publishing copies the mods into the marketplace, tens of milliseconds of file writes on Windows,
+    so the examples that only read what was published share one home from a before.all."""
+    _in_new_home(example)
+    example.checkout = checkout_with_board_mod(example.root)
+    example.home.marketplace.publish_cdd_plugin({"type": "http"})
+    example.home.serve_from(example.checkout)
+    example.board = example.home.marketplace.folder / "cdd-board"
+
+
 with description("a cdd home's Claude Code plugins") as self:
-    with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
-        self.home = CddHome(self.root / ".cdd")
-
-    with after.each:
-        FolderDeletion(self.root).delete()
-
     with context("that serves no code yet"):
         with before.each:
+            _in_new_home(self)
             self.home.marketplace.publish_cdd_plugin({"type": "http"})
+
+        with after.each:
+            FolderDeletion(self.root).delete()
 
         with it("should list only the cdd plugin"):
             expect(_plugin_names(self.home)).to(equal(["cdd"]))
@@ -91,12 +105,13 @@ with description("a cdd home's Claude Code plugins") as self:
             expect(command).to(end_with(f'"{self.home.connect_script}" --start'))
 
     # A chat runs the board mod its marketplace names; one named in a worktree runs that branch's mod, whatever the server runs.
+    # Its examples only read what the serving published; a context that changes the checkout or the home serves its own.
     with context("that serves a checkout"):
-        with before.each:
-            self.checkout = checkout_with_board_mod(self.root)
-            self.home.marketplace.publish_cdd_plugin({"type": "http"})
-            self.home.serve_from(self.checkout)
-            self.board = self.home.marketplace.folder / "cdd-board"
+        with before.all:
+            _serving_checkout(self)
+
+        with after.all:
+            FolderDeletion(self.root).delete()
 
         with it("should list the board and prompt queue mods beside the cdd plugin"):
             expect(_plugin_names(self.home)).to(equal(["cdd", "cdd-board", "prompt-queue"]))
@@ -139,9 +154,13 @@ with description("a cdd home's Claude Code plugins") as self:
 
         # A commit can drop a mod's manifest, or the mod; chats must not keep loading the copy an older commit published.
         with context("whose prompt queue mod has since lost its manifest"):
-            with before.each:
+            with before.all:
+                _serving_checkout(self)
                 (self.checkout / QUEUE_MOD / ".claude-plugin" / "plugin.json").unlink()
                 self.home.serve_from(self.checkout)
+
+            with after.all:
+                FolderDeletion(self.root).delete()
 
             with it("should take the prompt queue out of the listing"):
                 expect(_plugin_names(self.home)).to(equal(["cdd", "cdd-board"]))
@@ -157,8 +176,12 @@ with description("a cdd home's Claude Code plugins") as self:
 
         # A person working on CDD itself chose to serve the checkout, so an update from the board keeps serving it.
         with context("that is brought up to date"):
-            with before.each:
+            with before.all:
+                _serving_checkout(self)
                 self.home.serve_current(self.checkout)
+
+            with after.all:
+                FolderDeletion(self.root).delete()
 
             with it("should still serve the checkout as it is on disk"):
                 expect((self.home.mode, self.home.source)).to(equal((CddHome.CHECKOUT, self.checkout.resolve())))
@@ -166,7 +189,11 @@ with description("a cdd home's Claude Code plugins") as self:
         # cdd.restart takes the front door's code from the checkout first, so a change to it goes live with the restart
         # and needs no install (card a917aab10e66).
         with context("whose front door has changed since the install copied it"):
-            with before.each:
+            with after.all:
+                FolderDeletion(self.root).delete()
+
+            with before.all:
+                _serving_checkout(self)
                 self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
                 self.changed = self.checkout / "harness" / "mcp" / self.home.front_door_script.name
                 self.changed.parent.mkdir(parents=True, exist_ok=True)
@@ -180,7 +207,11 @@ with description("a cdd home's Claude Code plugins") as self:
         # runs as another version than the checkout's (older_front_door_heavy_spec, after 6c7553188 wrote the file with
         # LF on Windows).
         with context("whose front door has the line endings the checkout's file was written with"):
-            with before.each:
+            with after.all:
+                FolderDeletion(self.root).delete()
+
+            with before.all:
+                _serving_checkout(self)
                 self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
                 self.changed = self.checkout / "harness" / "mcp" / self.home.front_door_script.name
                 self.changed.parent.mkdir(parents=True, exist_ok=True)
@@ -191,7 +222,11 @@ with description("a cdd home's Claude Code plugins") as self:
                 expect(FrontDoorScript(self.home.front_door_script).version).to(equal(FrontDoorScript(self.changed).version))
 
         with context("that holds no front door"):
-            with before.each:
+            with after.all:
+                FolderDeletion(self.root).delete()
+
+            with before.all:
+                _serving_checkout(self)
                 self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
                 self.home.take_front_door_from_source()
 
@@ -202,6 +237,7 @@ with description("a cdd home's Claude Code plugins") as self:
     # with a manifest counted as published (card f1a3de7c3cf2).
     with context("whose marketplace holds plugins the code it publishes from no longer declares"):
         with before.each:
+            _in_new_home(self)
             marketplace = self.home.marketplace.folder
             for name, files in {"cdd": [".claude-plugin/plugin.json"], "old-mod": ["hooks/register.ts"], "gone-mod": [".claude-plugin/plugin.json", "hooks/register.ts"]}.items():
                 for file in files:
@@ -216,6 +252,7 @@ with description("a cdd home's Claude Code plugins") as self:
 
         with after.each:
             logging.getLogger("harness.mcp.claude_marketplace").removeHandler(self.log)
+            FolderDeletion(self.root).delete()
 
         with context("and has lost one's manifest"):
             with before.each:

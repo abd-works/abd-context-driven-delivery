@@ -92,14 +92,17 @@ with description("how each graph rule of a practice is decided, as its rule text
         # TDD is a supplement, so the catalogue's five practices do not hold it; its rules are marked the same way.
         self.practices = [practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in _SAYS_HOW_DECIDED] + [Tdd()]
         self.bodies = {rule.slug: rule.body for practice in self.practices for rule in practice.every_rule}
-        self.checks = {slug: check for practice in self.practices for slug, check in _own_checks(practice).items()}
+        self.own_checks = {practice.key: _own_checks(practice) for practice in self.practices}
+        self.checks = {slug: check for own in self.own_checks.values() for slug, check in own.items()}
+        # Each practice's document read once: read again for each of its checks, the reading took 84-101 ms.
+        self.typed = {practice.key: _rule_lines(practice) for practice in self.practices}
 
     with it("should be marked in the document on every rule a graph rule checks, not typed there"):
         unmarked = sorted(
-            f"{practice.key}: {slug}"
-            for practice in self.practices
-            for slug in _own_checks(practice)
-            if slug in _rule_lines(practice) and _marker_of(slug) not in _rule_lines(practice)[slug]
+            f"{key}: {slug}"
+            for key, own in self.own_checks.items()
+            for slug in own
+            if slug in self.typed[key] and _marker_of(slug) not in self.typed[key][slug]
         )
         expect(unmarked).to(equal([]))
 
