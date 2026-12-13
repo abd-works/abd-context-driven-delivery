@@ -204,11 +204,11 @@ class GraphReads:
         """The graph's reads, taken for a read or change of it, waiting while another call holds them; refused once the
         graph is let go of, also for a call that waited for them while it was. While a whole read that read some
         practices first reads the rest (*ViewsFirst*), the call lets them go again and waits until the rest is read,
-        whether it took them now, as the read lets them go while its worker reads, or held them already, as the check
-        after an edit does (``changed_artifact``) and a load that chooses the practices first (``Graph.load_files``):
-        the graph holds only the practices read first, which only their views and edits read and change meanwhile
-        (``_taken_beside_views``), and a refresh made from them would be taken after the rest and saved as the whole
-        graph."""
+        whether it took them now, as a load that chooses the practices does (``Graph.load_working_copy``,
+        ``load_files``), or held them already, as the check after an edit does (``ChangedArtifact.check``, which takes
+        them when it finds them free, then refreshes the edited file): the graph holds only the practices read first,
+        which only their views and edits read and change meanwhile (``_taken_beside_views``), and a refresh made from
+        them would be taken after the rest and saved as the whole graph."""
         with self._taken_beside_views():
             self._rest_waited_for()
             yield
@@ -800,7 +800,7 @@ class GraphReads:
         self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), check.manifest)
 
     @contextmanager
-    def unchanging(self, practices: list[str] | None = None) -> Iterator[None]:
+    def unchanging(self, practices: list[str] | None) -> Iterator[None]:
         """Keep every other call from changing what the graph holds while the block runs: the Change Log's turn, which
         each edit takes, then the graph's reads, which a refresh holds while it drops a file's nodes and reads them
         again, or takes its worker's answer, always taken in this order. A node tool finds its node, and an edit is made
@@ -827,7 +827,7 @@ class GraphReads:
             self._rest_waited_for_unless_shown(practices, held_before)
             yield
 
-    def changed_in_place(self, files: list[Path], change: Callable[[], bool], practices: list[str] | None = None) -> bool:
+    def changed_in_place(self, files: list[Path], change: Callable[[], bool], practices: list[str] | None) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made
         it, keep files, just written, as read as they are now, so the next current reads none of them again: change
         made on the graph what reading them would. Whether change was made; when it was not, files are left to be read.

@@ -59,7 +59,7 @@ class _Reads:
         self.named: list[list[str] | None] = []
 
     @contextmanager
-    def unchanging(self, practices=None):
+    def unchanging(self, practices):
         self.named.append(practices)
         turns = self._changes.taking_turns
         turns.acquire()

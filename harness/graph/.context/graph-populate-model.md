@@ -97,7 +97,7 @@ worker process; the graph's tools work it out from the call they answer.
 	// every practice on the project's folder, reading the files under each practice's session_roots that are there, as load_files reads them; nothing saved
 + refresh(paths, apart): GraphLoaded
 + hold_whole(apart=False): None
-	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first
+	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first as it takes the reads (taken), letting them go if it held them
 + current(apart, practices=None, files=None, drawn=None): GraphRebuilt
 	// drawn: the practices a view draws with what they link to of the rest (the design canvas: Stories, UX and the classes its steps name); made current as for no practice named, but answered once those are held while a whole read reads them first
 + reads_some_first: bool
@@ -106,7 +106,7 @@ worker process; the graph's tools work it out from the call they answer.
 + after_rest(then): None
 	// then called once the rest is read, on the thread that read it; at once on a thread of its own when no such read is under way; never when the read fails
 - _read_views_first(rebuilt, manifest): None
-	// for a chat's call that must read the graph whole: the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
+	// for a chat's call that must read the graph whole, holding neither the graph's reads nor the Change Log's turn as an edit or a batch does (_reads_views_first): the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
 - _read_rest(manifest, since): None
 	// the whole read with the rules, saved, every practice from nothing of it (BuildTask beside_views), holding the reads only to make its order and take its answer; a call naming only the practices read first reads them as held meanwhile and an edit naming only their nodes is made on them (_taken_beside_views, unchanging and changed_in_place told its practices), every other call waits, letting the reads go if it held them (taken, _rest_waited_for); then the files the Change Log's changes after since name read again (_changed_since_read_again)
 + refreshed(paths, checked, apart=False): None
