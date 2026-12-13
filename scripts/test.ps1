@@ -76,9 +76,20 @@ $script:batchCount = 0
 
 function Remove-RunFolder {
     # Windows PowerShell 5.1 cannot remove a path past 260 characters ("Could not find a part of the path"), as the specs
-    # of long story test paths make; the \\?\ prefix lets it.
+    # of long story test paths make; the \\?\ prefix lets it. A folder a spec copied from this repository's folders
+    # carries Windows' read-only mark, and one marked hidden or system is refused as well ("Access to the path is denied"),
+    # so every mark is cleared before the removal. A folder that stays is named with the error, so nobody finds it later.
     param([string]$Folder)
-    Remove-Item -LiteralPath "\\?\$Folder" -Recurse -Force -ErrorAction SilentlyContinue
+    $long = "\\?\$Folder"
+    if (-not (Test-Path -LiteralPath $long)) { return }
+    (@(Get-Item -LiteralPath $long -Force) + @(Get-ChildItem -LiteralPath $long -Recurse -Force -ErrorAction SilentlyContinue)) |
+        ForEach-Object { try { $_.Attributes = [IO.FileAttributes]::Normal } catch { } }
+    $removeError = $null
+    Remove-Item -LiteralPath $long -Recurse -Force -ErrorAction SilentlyContinue -ErrorVariable removeError
+    if (Test-Path -LiteralPath $long) {
+        $reason = if ($removeError) { ($removeError | Select-Object -First 1).ToString() } else { "it is still there" }
+        Write-Host "COULD NOT REMOVE the run folder $Folder : $reason"
+    }
 }
 
 function Remove-StaleRunFolders {

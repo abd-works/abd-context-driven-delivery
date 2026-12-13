@@ -194,3 +194,75 @@ with description("the run folder of a run whose spec left a folder past Windows'
 
     with it("should remove the run folder and all it holds"):
         expect(sorted(entry.name for entry in self.temp.iterdir())).to(equal([]))
+
+
+# A spec that leaves a project copied from this repository's folders, which carry Windows' read-only mark, with the mark
+# on a folder and a file in it, hidden and system as well (card 56d740538a60).
+READ_ONLY_SPEC = ('import os\nimport subprocess\nimport tempfile\nfrom mamba import description, it\n\nwith description("a spec that leaves read-only folders"):\n'
+                  '    with it("should pass"):\n        context = os.path.join(tempfile.gettempdir(), "bookshop", "story_tests", ".context")\n'
+                  '        os.makedirs(context)\n        held = os.path.join(context, "scenarios.md")\n        open(held, "w").write("held")\n'
+                  '        subprocess.run(["attrib", "+R", "+H", "+S", held], check=True)\n'
+                  '        subprocess.run(["attrib", "+R", context, os.path.dirname(context)], check=True)\n')
+
+
+with description("the run folder of a run whose spec left read-only folders") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-readonly-"))
+        planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
+                   "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
+                   "readonly/readonly_spec.py": READ_ONLY_SPEC}
+        for name, text in planted.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        self.temp = self.root / "temp"
+        self.temp.mkdir()
+        environment = {**UNRECORDED, "TEMP": str(self.temp), "TMP": str(self.temp),
+                       "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"),
+                   "-Path", "readonly/readonly_spec.py"]
+        self.run = subprocess.run(command, cwd=self.root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=RUN_SECONDS, check=False)
+
+    with after.all:
+        shutil.rmtree(f"\\\\?\\{self.root}", ignore_errors=True)
+
+    with it("should run the spec that left the folders"):
+        expect(self.run.stdout).to(contain("1/1 files passed"))
+
+    with it("should remove the run folder and all it holds"):
+        expect(sorted(entry.name for entry in self.temp.iterdir())).to(equal([]))
+
+
+# A spec whose process leaves another one running in its temporary folder, which Windows will not remove while it runs.
+HELD_SPEC = ('import os\nimport subprocess\nimport sys\nimport tempfile\nfrom mamba import description, it\n\nwith description("a spec that leaves a process in its folder"):\n'
+             '    with it("should pass"):\n        folder = os.path.join(tempfile.gettempdir(), "held")\n        os.makedirs(folder)\n'
+             '        process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], cwd=folder)\n'
+             '        open(os.environ["HELD_PID_FILE"], "w").write(str(process.pid))\n')
+
+
+with description("the run folder of a run whose spec left a process running in it") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-held-"))
+        planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
+                   "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
+                   "held/held_spec.py": HELD_SPEC}
+        for name, text in planted.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        self.temp = self.root / "temp"
+        self.temp.mkdir()
+        self.pid_file = self.root / "held.pid"
+        environment = {**UNRECORDED, "TEMP": str(self.temp), "TMP": str(self.temp), "HELD_PID_FILE": str(self.pid_file),
+                       "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"),
+                   "-Path", "held/held_spec.py"]
+        self.run = subprocess.run(command, cwd=self.root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=RUN_SECONDS, check=False)
+
+    with after.all:
+        if self.pid_file.exists():
+            subprocess.run(["taskkill", "/F", "/PID", self.pid_file.read_text(encoding="utf-8")], capture_output=True, check=False)
+        shutil.rmtree(f"\\\\?\\{self.root}", ignore_errors=True)
+
+    with it("should name the run folder it could not remove"):
+        expect(self.run.stdout).to(contain(f"COULD NOT REMOVE the run folder {self.temp}"))
