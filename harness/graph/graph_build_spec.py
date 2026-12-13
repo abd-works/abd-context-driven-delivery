@@ -899,7 +899,7 @@ def _saved_again(graph: Graph) -> None:
 with describe("a graph build that saves the graph it built"):
     with before.each:
         self.graph = Graph()
-        self.graph.build._carry_out = lambda step, checks=True: None
+        self.graph.build._carry_out = lambda step, checks=True, pays_owed=True: None
 
     with context("whose save the file refuses, as Windows refuses a swap while another process holds graph.json"):
         with before.each:

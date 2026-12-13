@@ -847,7 +847,7 @@ class GraphReads:
         with self.in_background():
             for file in self._written_last_by_practice(manifest, opened):
                 with self.changing:
-                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True))
+                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True, pays_owed=False))
 
     @staticmethod
     def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:
@@ -887,9 +887,9 @@ class GraphReads:
         checks = joined.checks
         try:
             if len(checks) == 1:
-                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart, pays_owed=False), keeps_stale=True)
                 return
-            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart, pays_owed=False), keeps_stale=True)
             for check in checks:
                 check.write(self._graph)
         except Exception as failure:

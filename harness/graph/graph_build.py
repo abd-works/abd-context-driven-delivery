@@ -36,7 +36,6 @@ from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
-from harness.graph.rules_owed import RulesOwed
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph, SavedGraphFile, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
@@ -157,6 +156,7 @@ class BuildTaskDocument(TypedDict):
     checked: CheckedFilesDocument | None
     checks: bool
     warms: bool
+    pays_owed: bool
 
 
 class BuildTask:
@@ -167,7 +167,7 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, pays_owed: bool = True) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
@@ -180,6 +180,10 @@ class BuildTask:
         # (``GraphReads.warm_worker``): a reading that works out only what a refresh changed works it all out instead, so
         # the answers it keeps from one refresh to the next are all there for the first check (``GraphBuild.warming``).
         self.warms = warms
+        # Whether a refresh that runs the rules pays every rule the graph's refreshes with none owe (*RulesOwed*), or
+        # only those of the nodes read from the files it reads, as a check after an edit and a start's warm do: the first
+        # check after a restart paid every rule a catch-up owed and took 92 s (card 369967716e8d).
+        self.pays_owed = pays_owed
 
     def reading_again(self) -> BuildTask:
         """The task that reads again, with no rules to run, the files other calls changed while this task's worker
@@ -198,12 +202,12 @@ class BuildTask:
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
         checked = CheckedFiles.from_document(document.get("checked"))
-        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)), warms=bool(document.get("warms")))
+        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)), warms=bool(document.get("warms")), pays_owed=bool(document.get("pays_owed", True)))
 
     @property
     def document(self) -> BuildTaskDocument:
         checked = None if self.checked is None else self.checked.document
-        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks, "warms": self.warms}
+        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks, "warms": self.warms, "pays_owed": self.pays_owed}
 
 
 # The exit code a kept worker answers an order with when the answer the order starts from is gone: the worker no longer
@@ -991,17 +995,20 @@ class GraphBuild:
         self._answer.changed()
         self._answer.keep(answer)
         if task.checks:
-            self._owed_paid()
+            self._owed_paid(task)
         if meanwhile is not None:
             self._changed_meanwhile_kept(meanwhile)
         return build.replaced
 
-    def _owed_paid(self) -> None:
-        """Owe the rules nothing once a worker ran them: it started from the whole graph, with what the rules owed, or
-        from its last answer with every file read since in this process read again, so its change took in what a
-        refresh here that ran no rules changed (*RulesOwed*), and an answer of changes leaves the root's owed as held."""
+    def _owed_paid(self, task: BuildTask) -> None:
+        """Owe the rules what the worker that ran them for task left owed: nothing when task pays every rule owed, since
+        it started from the whole graph, with what the rules owed, or from its last answer with every file read since in
+        this process read again, so its change took in what a refresh here that ran no rules changed (*RulesOwed*);
+        else no node rule of a node read from the files it read, as the worker paid (``PracticeRuleRun.check``). An
+        answer of changes leaves the root's owed as held, so it is paid here as the worker paid it."""
+        named = None if task.pays_owed else list(self.graph.scope.named or [])
         for practice in self.graph.practices.opened.values():
-            RulesOwed(practice.reading.in_graph.root).paid()
+            practice.reading.in_graph.rule_run.paid_owed(named)
 
     def _changed_meanwhile_kept(self, meanwhile: ChangedMeanwhile) -> None:
         """Keep what other calls changed while a build's worker ran with the reads let go, since its answer was made
@@ -1065,7 +1072,7 @@ class GraphBuild:
             self._hold(state)
         self._warming = task.warms
         try:
-            self._carry_out(task.step, task.checks)
+            self._carry_out(task.step, task.checks, task.pays_owed)
         finally:
             self._warming = False
         self._finish(task)
@@ -1113,7 +1120,7 @@ class GraphBuild:
         graph.scope = graph.scope.also_naming(files)
         return BuildOrder.from_graph(graph, task, answer, self._answer.saved_stamp)
 
-    def _carry_out(self, step: BuildStep, checks: bool = True) -> None:
+    def _carry_out(self, step: BuildStep, checks: bool = True, pays_owed: bool = True) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
         a refresh first drops the nodes read from the files in scope, reads again only the practices those files can
         change, or every practice for a file that is gone (``_read_again``), then checks the node rules again only on the nodes its change reaches (*RuleReach*),
@@ -1123,7 +1130,8 @@ class GraphBuild:
         objects never add schema edges of their own. A check only runs the rules on what the graph holds. A tree still to
         place is placed when a reader first reads a node's place in it (``Node.parent``), never all of them first: the
         first refresh after a start placed every practice's tree, about 2 s on this repository, though it read none of
-        them (card 2f5349326f11). A step that checks nothing (checks off) reads and runs no rule."""
+        them (card 2f5349326f11). A step that checks nothing (checks off) reads and runs no rule; a refresh that does not
+        pay what the rules owe (pays_owed off) pays only the owed rules of the files it reads (*RulesOwed*)."""
         since = self.revision
         self.changed()
         self._reach = None
@@ -1139,7 +1147,7 @@ class GraphBuild:
             for practice in self.graph.practices.opened.values():
                 practice.reading.refresh_begins(files)
             read = self._read_again(files, self._forget(files))
-        self._read_working_copy(reach, read, checks)
+        self._read_working_copy(reach, read, checks, pays_owed)
         opened = self.graph.practices.opened.values()
         self.graph.practices.rebuild_trees(None if reach is None else [practice for practice in opened if reach.changes(practice)])
         if step is BuildStep.REFRESH:
@@ -1259,18 +1267,20 @@ class GraphBuild:
             place(practice)
         return ordered
 
-    def _check(self, reach: RuleReach | None = None) -> None:
+    def _check(self, reach: RuleReach | None = None, pays_owed: bool = True) -> None:
         """Put every open practice's nodes in source order, as a fresh build reads them, and run its graph rules: a rule
         that reports the first of two nodes then reports the same node whichever build read them. After a refresh, the
         node rules run again only on the nodes its change reached, and the checks over a whole practice only when it
-        reached what they read."""
+        reached what they read. One that does not pay what the rules owe pays only the owed rules of the nodes read from
+        the files it refreshed (*RulesOwed*)."""
         opened = self.graph.practices.opened.values()
+        read_from = None if pays_owed else list(self.graph.scope.named or [])
         for practice in opened:
             practice.reading.in_graph.put_in_source_order()
         for practice in opened:
-            practice.reading.in_graph.rule_run.check(reach)
+            practice.reading.in_graph.rule_run.check(reach, read_from)
 
-    def _read_working_copy(self, reach: RuleReach | None = None, read: PracticesReadAgain | None = None, checks: bool = True) -> None:
+    def _read_working_copy(self, reach: RuleReach | None = None, read: PracticesReadAgain | None = None, checks: bool = True, pays_owed: bool = True) -> None:
         """Read every open practice from the loaded folder, each after the practices it reads while it reads its own,
         or only those of read, as a refresh names them; link them once all are read, and the markdown files they read
         to the files those link to (*DocumentLinks*); put every practice's nodes in source order, so an overlay that
@@ -1302,7 +1312,7 @@ class GraphBuild:
             overlay.read(graph)
         self._offer_overlay_types()
         if checks:
-            self._check(reach)
+            self._check(reach, pays_owed)
         elif reach is not None:
             for practice in graph.practices.opened.values():
                 practice.reading.in_graph.rule_run.owe(reach)

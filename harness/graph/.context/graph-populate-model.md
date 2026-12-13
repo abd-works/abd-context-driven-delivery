@@ -137,7 +137,7 @@ worker process; the graph's tools work it out from the call they answer.
 ------
 ----
 + run(task: BuildTask, state=None), carry_out(order), changed()
-	// a task that runs apart (BuildTask(step, saves, checked, apart)) builds in a worker (WorkerBuild); the worker's answer is taken whole (practices.hold) or as changes (WorkerBuild, each practice's restore). HeldAnswer counts each change, so an order names the last answer while the graph still holds it
+	// a task that runs apart (BuildTask(step, saves, checked, apart, pays_owed)) builds in a worker (WorkerBuild), and one with pays_owed off, as a check after an edit and a start's warm run, pays only the rules its own files owe (RulesOwed); the worker's answer is taken whole (practices.hold) or as changes (WorkerBuild, each practice's restore). HeldAnswer counts each change, so an order names the last answer while the graph still holds it
 
 ## PracticeNodes
 ------

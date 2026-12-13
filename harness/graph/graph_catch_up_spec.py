@@ -314,3 +314,56 @@ with description("a graph that owes its rules, as a catch-up's reads with none l
 
             with it("should build nothing"):
                 expect(_counted_builds(self.graph)).to(equal([]))
+
+
+def _found_in(graph: Graph, path: str) -> set[str]:
+    """The rules whose violations the graph holds on the nodes read from path."""
+    nodes = graph.practices.held["clean_engineering"].reading.in_graph.nodes()
+    return {violation.rule for node in nodes if node.source.file == path for violation in node.violations}
+
+
+# Card 369967716e8d: the first check after an edit after a restart paid every rule the catch-up's reads owed, the rules of
+# 25,339 Clean Engineering nodes and 18 checks over the whole practice on this repository, so an edited_only validate of
+# two model files took 92 s. A check after an edit pays only the owed rules of the files it reads; the rest stay owed for
+# the catch-up to pay in the background (``GraphReads.pay_owed_rules``).
+with description("a graph that owes its rules, checked after an edit"):
+
+    with before.all:
+        self.folder = _saved_shop()
+        _static_file(self.folder, _CHANGED)
+        self.graph = _graph()
+        self.graph.reads.open_saved(self.folder)
+        self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
+        self.owed_before = sorted(_owed(self.graph).checks)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("of another file"):
+
+        with before.all:
+            _static_file(self.folder, _TILL)
+            self.graph.reads.refreshed([str(self.folder / _TILL)], self.folder / "till-checked.json", joins=True)
+
+        with it("should still owe the rules of the nodes the catch-up read with none"):
+            expect(any("basket" in node_id for node_id in _owed(self.graph).nodes)).to(equal(True))
+
+        with it("should still owe the checks over the whole practice the catch-up's reads owe"):
+            expect(sorted(_owed(self.graph).checks)).to(equal(self.owed_before))
+
+        with it("should owe no rule of the edited file's nodes"):
+            expect([node_id for node_id in _owed(self.graph).nodes if "till" in node_id]).to(equal([]))
+
+        with it("should hold what the rules find in the edited file"):
+            expect("prefer-instance-operations" in _found_in(self.graph, _TILL)).to(equal(True))
+
+        with context("then of the file the catch-up read with none"):
+
+            with before.all:
+                self.graph.reads.refreshed([str(self.folder / _CHANGED)], self.folder / "basket-checked.json", joins=True)
+
+            with it("should owe no rule of that file's nodes"):
+                expect([node_id for node_id in _owed(self.graph).nodes if "basket" in node_id]).to(equal([]))
+
+            with it("should hold what the rules find in it"):
+                expect("prefer-instance-operations" in _found_in(self.graph, _CHANGED)).to(equal(True))

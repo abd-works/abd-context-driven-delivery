@@ -51,5 +51,15 @@ class RulesOwed:
         """Owe nothing: the rules ran on what the refreshes before changed."""
         self._root.data.pop(RULES_OWED_FACT, None)
 
+    def paid_for(self, nodes: set[str]) -> None:
+        """Owe the node rules of nodes no longer, and everything else as before: a check after an edit ran them on the
+        nodes of the files it read, and leaves the rest to the catch-up that pays them in the background (card
+        369967716e8d); nothing kept when nothing is left owed."""
+        checks, left = self.checks, self.nodes - nodes
+        if not checks and not left:
+            self.paid()
+            return
+        self._root.data[RULES_OWED_FACT] = {"checks": sorted(checks), "nodes": sorted(left)}
+
     def _kept(self) -> dict:
         return self._root.data.get(RULES_OWED_FACT) or {}
