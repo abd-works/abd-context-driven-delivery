@@ -370,17 +370,24 @@ def _class_links(fixture) -> list[tuple[str, str, str]]:
     return sorted((edge.kind, edge.parent.name, edge.child.name) for kind in ("baseClass", "realizes") for edge in edges.of(kind))
 
 
+# Each refresh reads the files twice, refreshed and anew, 65-72 ms, so the three are read once here, as the subjects
+# above read theirs, and each example compares one.
 with description("the classes a class extends and the protocols it satisfies, after a refresh of one file"):
+    with before.all:
+        self.rinsing = _refreshed(_WASHERS, "shop/mop.py", _MOP_RINSING)
+        self.hose_read_again = _refreshed(_WASHERS, "shop/hose.py", _WASHERS["shop/hose.py"].replace("return 1", "return 4"))
+        self.member_lost = _refreshed(_WASHERS, "shop/hose.py", _WASHERS["shop/mop.py"].replace("Mop", "Hose"))
+
     with it("should join a class that now declares every member of a protocol to it, as a fresh read does"):
-        fixture, fresh = _refreshed(_WASHERS, "shop/mop.py", _MOP_RINSING)
+        fixture, fresh = self.rinsing
         expect(_class_links(fixture)).to(equal(_class_links(fresh)))
         expect(("realizes", "Mop", "Washer") in _class_links(fixture)).to(be_true)
 
     with it("should join the classes of the files it did not read to the class it read again, as a fresh read does"):
-        fixture, fresh = _refreshed(_WASHERS, "shop/hose.py", _WASHERS["shop/hose.py"].replace("return 1", "return 4"))
+        fixture, fresh = self.hose_read_again
         expect(_class_links(fixture)).to(equal(_class_links(fresh)))
         expect(("baseClass", "Reel", "Hose") in _class_links(fixture)).to(be_true)
 
     with it("should join no class to a protocol whose member it lost, as a fresh read does"):
-        fixture, fresh = _refreshed(_WASHERS, "shop/hose.py", _WASHERS["shop/mop.py"].replace("Mop", "Hose"))
+        fixture, fresh = self.member_lost
         expect(_class_links(fixture)).to(equal(_class_links(fresh)))

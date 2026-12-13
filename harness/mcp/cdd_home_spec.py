@@ -189,9 +189,6 @@ with description("a cdd home's Claude Code plugins") as self:
         # cdd.restart takes the front door's code from the checkout first, so a change to it goes live with the restart
         # and needs no install (card a917aab10e66).
         with context("whose front door has changed since the install copied it"):
-            with after.all:
-                FolderDeletion(self.root).delete()
-
             with before.all:
                 _serving_checkout(self)
                 self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
@@ -200,6 +197,9 @@ with description("a cdd home's Claude Code plugins") as self:
                 self.changed.write_text("# the front door as the checkout holds it now\n", encoding="utf-8")
                 self.home.take_front_door_from_source()
 
+            with after.all:
+                FolderDeletion(self.root).delete()
+
             with it("should take the checkout's copy into the home, for the front door to start from"):
                 expect(self.home.front_door_script.read_text(encoding="utf-8")).to(equal("# the front door as the checkout holds it now\n"))
 
@@ -207,9 +207,6 @@ with description("a cdd home's Claude Code plugins") as self:
         # runs as another version than the checkout's (older_front_door_heavy_spec, after 6c7553188 wrote the file with
         # LF on Windows).
         with context("whose front door has the line endings the checkout's file was written with"):
-            with after.all:
-                FolderDeletion(self.root).delete()
-
             with before.all:
                 _serving_checkout(self)
                 self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
@@ -218,17 +215,20 @@ with description("a cdd home's Claude Code plugins") as self:
                 self.changed.write_bytes(b"# the front door\n# as the checkout holds it now\n")
                 self.home.take_front_door_from_source()
 
+            with after.all:
+                FolderDeletion(self.root).delete()
+
             with it("should copy it byte for byte, so the front door runs as the checkout's version"):
                 expect(FrontDoorScript(self.home.front_door_script).version).to(equal(FrontDoorScript(self.changed).version))
 
         with context("that holds no front door"):
-            with after.all:
-                FolderDeletion(self.root).delete()
-
             with before.all:
                 _serving_checkout(self)
                 self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
                 self.home.take_front_door_from_source()
+
+            with after.all:
+                FolderDeletion(self.root).delete()
 
             with it("should keep the copy the install made"):
                 expect(self.home.front_door_script.read_text(encoding="utf-8")).to(equal("# the front door as the install copied it\n"))

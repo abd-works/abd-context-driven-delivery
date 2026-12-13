@@ -290,9 +290,12 @@ with description("the files a practice's fidelity is written in, as the graph re
                 "story_tests/sell-books/take-orders/take_orders_story.test.md": "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n" + scenarios,
                 ".context/take-orders-scenario-realization.md": "# Scenario Realizations: Take Orders\n\n## Place Order\n\n" + headings,
             })
-            started = time.perf_counter()
+            # Timed by the processor time the placing thread spends, not the clock: in the whole unit tier eight spec
+            # processes share the processors, and the clock counted the time this one waited for its turn as the
+            # placing's own, failing a placement that takes about 100 ms alone.
+            started = time.thread_time()
             self.many_placed = _Named(self.many_fixture).fidelity_of(".context/take-orders-scenario-realization.md")
-            self.many_seconds = time.perf_counter() - started
+            self.many_seconds = time.thread_time() - started
 
         with it("should hold the realization at the scenarios fidelity"):
             expect(self.many_placed).to(equal("scenarios"))

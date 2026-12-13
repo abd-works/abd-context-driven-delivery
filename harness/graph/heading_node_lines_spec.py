@@ -52,6 +52,15 @@ def _headings_named(graph: Graph) -> list:
 
 
 with description("the lines a node headed in a markdown file is written on"):
+    # The process's first graph reads the practices' guidance and imports their readers, 60-90 ms the first example
+    # paid; read once here, every example's graph reads only its file.
+    with before.all:
+        first = Path(tempfile.mkdtemp())
+        (first / "ledger" / ".context").mkdir(parents=True)
+        (first / _MODEL_FILE).write_text(_MODEL, encoding="utf-8")
+        _read(first)
+        shutil.rmtree(first, ignore_errors=True)
+
     with before.each:
         self.root = Path(tempfile.mkdtemp())
         (self.root / "ledger" / ".context").mkdir(parents=True)

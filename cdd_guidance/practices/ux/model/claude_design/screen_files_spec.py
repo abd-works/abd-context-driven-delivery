@@ -160,23 +160,29 @@ PANEL_VIEW = """<x-dc><helmet><link rel="stylesheet" href="../ds/bundle.css"><st
 """
 
 
+def _ported_page(example) -> None:
+    """Give example a ported page of its own, in a folder of its own: the page, the views it imports from the folder
+    named for it and from its own folder, and the design system's stylesheet they link."""
+    example.root = Path(tempfile.mkdtemp(prefix="cdd-screen-views-"))
+    example.page = write(example.root, "ux/GuidancePage.dc.html", PAGE)
+    write(example.root, "ux/ds/bundle.css", ":root{}")
+    write(example.root, "ux/guidance-page/PanelView.dc.html", PANEL_VIEW)
+    write(example.root, "ux/guidance-page/ChipView.dc.html", "<x-dc><span>chip</span></x-dc>")
+    write(example.root, "ux/PaneView.dc.html", '<x-dc><dc-import name="ChipView"></dc-import></x-dc>')
+    example.project = example.root / "ux" / "design-canvas" / "version-1" / "project"
+    example.files = ScreenFiles(component=example.page, needs={"ds": example.root / "ux" / "ds"})
+
+
+# A copy writes the page, its views and their stylesheet, 65-78 ms of file writes on Windows, so the contexts whose
+# examples only read what one copy wrote make it once, in a before.all; a context that changes a view first has its own.
 with description("the views a ported page mounts through dc-import, copied into a canvas version") as self:
-    with before.each:
-        self.root = Path(tempfile.mkdtemp(prefix="cdd-screen-views-"))
-        self.page = write(self.root, "ux/GuidancePage.dc.html", PAGE)
-        write(self.root, "ux/ds/bundle.css", ":root{}")
-        write(self.root, "ux/guidance-page/PanelView.dc.html", PANEL_VIEW)
-        write(self.root, "ux/guidance-page/ChipView.dc.html", "<x-dc><span>chip</span></x-dc>")
-        write(self.root, "ux/PaneView.dc.html", '<x-dc><dc-import name="ChipView"></dc-import></x-dc>')
-        self.project = self.root / "ux" / "design-canvas" / "version-1" / "project"
-        self.files = ScreenFiles(component=self.page, needs={"ds": self.root / "ux" / "ds"})
-
-    with after.each:
-        shutil.rmtree(self.root, ignore_errors=True)
-
     with context("copied with the page beside the screens"):
-        with before.each:
+        with before.all:
+            _ported_page(self)
             self.written = self.files.copy_into(self.project, "screens/GuidancePage.dc.html")
+
+        with after.all:
+            shutil.rmtree(self.root, ignore_errors=True)
 
         with it("should copy each view the page imports from the folder named for the page beside the screens, under the name it is imported by"):
             expect((self.project / "screens" / "PanelView.dc.html").is_file()).to(be_true)
@@ -202,8 +208,12 @@ with description("the views a ported page mounts through dc-import, copied into 
             expect(self.project / "screens" / "ChipView.dc.html" in self.written).to(be_true)
 
     with context("asked where its copies come from"):
-        with before.each:
+        with before.all:
+            _ported_page(self)
             self.sources = self.files.sources("screens/GuidancePage.dc.html")
+
+        with after.all:
+            shutil.rmtree(self.root, ignore_errors=True)
 
         with it("should name a view from the folder named for the page by the path its copy takes beside the page"):
             expect(self.sources["screens/PanelView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "PanelView.dc.html"))
@@ -215,6 +225,12 @@ with description("the views a ported page mounts through dc-import, copied into 
             expect(self.sources["screens/ChipView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "ChipView.dc.html"))
 
     with context("when a view imports a sibling of its own folder that the folder named for the page holds too"):
+        with before.each:
+            _ported_page(self)
+
+        with after.each:
+            shutil.rmtree(self.root, ignore_errors=True)
+
         with it("should copy the sibling from the importing view's own folder"):
             write(self.root, "ux/PaneView.dc.html", '<x-dc><dc-import name="BadgeView"></dc-import></x-dc>')
             write(self.root, "ux/BadgeView.dc.html", "<x-dc>sibling</x-dc>")
@@ -222,6 +238,12 @@ with description("the views a ported page mounts through dc-import, copied into 
             expect(self.files.sources("screens/GuidancePage.dc.html")["screens/BadgeView.dc.html"]).to(equal(self.root / "ux" / "BadgeView.dc.html"))
 
     with context("when two views import one name that leads each to a file of its own"):
+        with before.each:
+            _ported_page(self)
+
+        with after.each:
+            shutil.rmtree(self.root, ignore_errors=True)
+
         with it("should stop, naming both files, since both would be copied to one place"):
             write(self.root, "ux/PaneView.dc.html", '<x-dc><dc-import name="BadgeView"></dc-import></x-dc>')
             write(self.root, "ux/BadgeView.dc.html", "<x-dc>sibling</x-dc>")
@@ -231,6 +253,12 @@ with description("the views a ported page mounts through dc-import, copied into 
                 raise_error(ScreenViewRefused, contain(str(self.root / "ux" / "BadgeView.dc.html"))))
 
     with context("when a view imports another file under the page's own name"):
+        with before.each:
+            _ported_page(self)
+
+        with after.each:
+            shutil.rmtree(self.root, ignore_errors=True)
+
         with it("should stop, naming the page, since its copy would take the page's place"):
             write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="GuidancePage"></dc-import></x-dc>')
             write(self.root, "ux/guidance-page/GuidancePage.dc.html", "<x-dc>impostor</x-dc>")
@@ -238,9 +266,13 @@ with description("the views a ported page mounts through dc-import, copied into 
                 raise_error(ScreenViewRefused, contain("GuidancePage")))
 
     with context("when views import each other in a cycle, back to the page"):
-        with before.each:
+        with before.all:
+            _ported_page(self)
             write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="PanelView"></dc-import><dc-import name="GuidancePage"></dc-import></x-dc>')
             self.files.copy_into(self.project, "screens/GuidancePage.dc.html")
+
+        with after.all:
+            shutil.rmtree(self.root, ignore_errors=True)
 
         with it("should copy each view in the cycle once"):
             expect(sorted(path.name for path in (self.project / "screens").glob("*.dc.html"))).to(
@@ -250,6 +282,12 @@ with description("the views a ported page mounts through dc-import, copied into 
             expect((self.project / "screens" / "GuidancePage.dc.html").read_text(encoding="utf-8")).to(contain('<link rel="stylesheet" href="../ds/bundle.css">'))
 
     with context("when an import names a path rather than a view"):
+        with before.each:
+            _ported_page(self)
+
+        with after.each:
+            shutil.rmtree(self.root, ignore_errors=True)
+
         with it("should stop, naming the import, since its copy would leave the screens folder"):
             write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="../Secret"></dc-import></x-dc>')
             write(self.root, "Secret.dc.html", "<x-dc></x-dc>")
@@ -257,12 +295,24 @@ with description("the views a ported page mounts through dc-import, copied into 
                 raise_error(ScreenViewRefused, contain("../Secret")))
 
     with context("when the page imports a view neither folder holds"):
+        with before.each:
+            _ported_page(self)
+
+        with after.each:
+            shutil.rmtree(self.root, ignore_errors=True)
+
         with it("should stop, naming the view and where it was looked for"):
             write(self.root, "ux/GuidancePage.dc.html", PAGE.replace("PanelView", "MissingView"))
             expect(lambda: self.files.copy_into(self.project, "screens/GuidancePage.dc.html")).to(
                 raise_error(ScreenViewMissing, contain("MissingView")))
 
     with context("when a copied view imports a view no folder holds"):
+        with before.each:
+            _ported_page(self)
+
+        with after.each:
+            shutil.rmtree(self.root, ignore_errors=True)
+
         with it("should stop, naming the view and the view that imports it"):
             write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="GoneView"></dc-import></x-dc>')
             expect(lambda: self.files.copy_into(self.project, "screens/GuidancePage.dc.html")).to(
