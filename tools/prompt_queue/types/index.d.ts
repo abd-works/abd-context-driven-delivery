@@ -96,6 +96,8 @@ declare module 'claude-code' {
       isTurnRunning: boolean
       editing: InPlaceEdit | null
       askedAbout: string
+      // Whether the lead was told its context window is past half full, so it is told once at the half mark.
+      isToldHalfFull: boolean
       // The unassigned cards this chat was last asked to give robots, so it is asked once per change of them.
       askedToAssign: string
       plan: PromptStep[]

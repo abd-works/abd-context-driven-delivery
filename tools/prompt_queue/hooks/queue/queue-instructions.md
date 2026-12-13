@@ -24,6 +24,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - Keep the order done, then being worked, then not started.
 - {plan on the queue}
 - {test only what changed}
+- {hand off past half}
 - Queue new work in one call each: queue.new_item with its text, title and steps for one card, bot.new with a robot's name, theme and all its cards, each with its title and steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
 
 ## Queue, rules given
@@ -55,6 +56,10 @@ After each change, run only the unit specs of what it changed, never a whole tie
 ## Check robot alive
 
 Before you say you are waiting on a robot, check that it is alive: its sub-agent is listed as running among this chat's background tasks, or answers a SendMessage. A chat restart, a plugin reload or an /mcp reconnect ends every robot this chat started; a robot that is gone sends no report, so take its card back or start a new robot on it instead of waiting.
+
+## Hand off past half
+
+Once your context window is past half full, hand the queue off rather than take the next card, since a chat working on past half forgets what it found earlier and repeats or breaks work; the band tells you at the half mark, from the engine's count of your context, so you never have to guess. Finish the card in hand, tell each running robot to write where it stopped into its card's steps and end, then write the session handoff with session.write_handoff: it saves this chat's queue beside the handoff, every card with its robot, steps and states, and takes the cards off this chat's queue. Never save the queue yourself after it: this chat's queue then holds none of the cards, so queue.save_to_file onto the handoff's queue file is refused, and a robot still writing its last steps writes them onto its card in that file. Then tell the person to open a new chat on this session: it loads the queue and its robots from the handoff's queue file, as the session opens or with queue.load_from_file and that file's whole path, and starts each robot on its card from the step it stands at.
 
 ## Restart once per robot
 
@@ -116,6 +121,8 @@ In everything you write about the work, to the person or to a robot, name each c
 
 {test only what changed}
 
+{hand off past half}
+
 A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. Send a robot only work that is on a card of its: when the work is on none, first queue the card for that robot with bot.new, move it with item.move to where the robot works it next, and send the card's id with its words. The person reads what each robot is doing from the band, its current card and its step under way, so work sent outside a card shows a robot doing something it is not, and the person cannot see or steer the real work. The robots' queues:
 {robots}
 
@@ -176,7 +183,7 @@ The person changed {robot}'s card [{card}]: {change}. Tell {robot} with SendMess
 
 ## Hand off at half full
 
-Your context window is {percent}% full, past half, so do not take the next card. Finish the card in hand and mark it done, then write the session handoff with session.write_handoff, which keeps this chat's queue beside it. Then tell the person to start a new chat on this session: it loads the queue from the handoff and takes it up from the next card.
+Your context window is {percent}% full, past half, so do not take the next card. {hand off past half}
 
 ## Robot at half full
 

@@ -823,6 +823,44 @@ for (const percent of [55, 30]) {
   })
 }
 
+// Card f2b2db7458cd: the lead past half its context window is told so at the half mark, playing or not, so it does
+// not have to guess when to hand off; once, since each turn it finishes after that is past half too.
+for (const isPlaying of [true, false]) {
+  test(`a lead past half its context window is told once to hand off, ${isPlaying ? 'playing' : 'paused'}`, async ($, on) => {
+    seedQueue(on, false, '', QUEUED, isPlaying).context.percent = 55
+    const submitted: string[] = []
+    on('prompt.submit', (_, e) => {
+      submitted.push(e.text)
+      return { text: e.text }
+    })
+    on('turn.complete', () => ({ text: 'Done.' }))
+
+    await $.turn.complete(FINISHED_TURN)
+    await unawaitedWorkSettled()
+    await $.turn.complete(FINISHED_TURN)
+    await unawaitedWorkSettled()
+
+    expect(submitted.filter(text => text.includes('write the session handoff')).length).toBe(1)
+  })
+}
+
+test('a lead past half its context window with its queue switched off is told nothing', async ($, on) => {
+  const seeded = seedQueue(on, false)
+  seeded.context.percent = 55
+  seeded.switchOff()
+  const submitted: string[] = []
+  on('prompt.submit', (_, e) => {
+    submitted.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.complete', () => ({ text: 'Done.' }))
+
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+
+  expect(submitted).toEqual([])
+})
+
 for (const isPlaying of [true, false]) {
   test(`a finished turn ${isPlaying ? 'asks the agent for the next prompt while playing' : 'asks nothing while paused'}`, async ($, on) => {
     seedQueue(on, false, '', QUEUED, isPlaying)

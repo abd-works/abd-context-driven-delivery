@@ -82,6 +82,9 @@ const queuedByKey = atom({ plugin: 'prompt-queue', key: 'queuedByKey' } as const
 const editing = atom({ plugin: 'prompt-queue', key: 'editing' } as const, null as InPlaceEdit | null)
 /** The prompt the agent was last asked to take: still first on the queue after that turn, the agent left it, so play pauses. */
 const askedAbout = atom({ plugin: 'prompt-queue', key: 'askedAbout' } as const, '')
+/** Whether the lead was told its context window is past half full, so it is told once at the half mark, not after every
+ * turn past it; a turn ending under half again, as after the chat compacts, clears it. */
+const isToldHalfFull = atom({ plugin: 'prompt-queue', key: 'isToldHalfFull' } as const, false)
 /** Whether the agent ended its turn asking the person something, so play waits a minute for the answer. */
 const isAwaitingDecision = atom({ plugin: 'prompt-queue', key: 'isAwaitingDecision' } as const, false)
 /** Which wait for an answer is the current one: each turn and each new wait moves it on, so an older wait ends quietly. */
@@ -1167,14 +1170,18 @@ export async function finishTurn($: EngineInterface, isAnswered: boolean): Promi
   if (await refreshQueue($)) {
     await stopHandedOffRobots($)
   }
-  if (!isAnswered || !(await read($, isPlaying)) || !(await isQueueOn($))) {
+  if (!isAnswered || !(await isQueueOn($))) {
+    return
+  }
+  const isPastHalf = await isPastHalfFull($)
+  if (!(await read($, isPlaying))) {
     return
   }
   if (await read($, isAwaitingDecision)) {
     await waitForDecision($)
     return
   }
-  if (await isPastHalfFull($)) {
+  if (isPastHalf) {
     return
   }
   await sendNext($)
@@ -1183,14 +1190,21 @@ export async function finishTurn($: EngineInterface, isAnswered: boolean): Promi
 // Past this share of its context window a chat or a robot hands its work off: it works worse, and soon compacts.
 const HAND_OFF_PERCENT = 50
 
-/** Whether the lead's context window is past half full; when it is, the lead is asked to finish the card in hand and
- * write the session handoff instead of taking the next card. */
+/** Whether the lead's context window is past half full, as the engine measures it; at the half mark, playing or not, the
+ * lead is told once to finish the card in hand and write the session handoff instead of taking the next card, so it
+ * never has to guess how full its context is. */
 async function isPastHalfFull($: EngineInterface): Promise<boolean> {
   const percent = (await $.session.usage()).context.percent ?? 0
   if (percent < HAND_OFF_PERCENT) {
+    await update($, isToldHalfFull, () => false)
     return false
   }
-  const text = (await queueInstructions($)).of('Hand off at half full', { percent })
+  if (await read($, isToldHalfFull)) {
+    return true
+  }
+  await update($, isToldHalfFull, () => true)
+  const words = await queueInstructions($)
+  const text = words.of('Hand off at half full', { percent, 'hand off past half': words.of('Hand off past half') })
   await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Asking the lead to hand off at half full'))
   return true
 }
@@ -1517,6 +1531,7 @@ function standingWords(words: QueueInstructions): Record<string, string | number
     'give each task its direction': words.of('Give each task its direction'),
     'test only what changed': words.of('Test only what changed'),
     'check robot alive': words.of('Check robot alive'),
+    'hand off past half': words.of('Hand off past half'),
     'restart once per robot': restart,
     'most robots at once': MOST_ROBOTS_AT_ONCE,
     'robot grouping rules': words.of('Robot grouping rules', { 'restart once per robot': restart, 'most robots at once': MOST_ROBOTS_AT_ONCE }),
