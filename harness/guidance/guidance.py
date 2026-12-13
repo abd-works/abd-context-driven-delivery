@@ -600,7 +600,7 @@ class PracticeGuidance(Guidance):
 
     def _session_roots_now(self) -> list[Path]:
         roots = [self._session_output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
-        return list(dict.fromkeys(Path(root).resolve() for root in roots))
+        return [Path(root).resolve() for root in dict.fromkeys(Path(root) for root in roots)]
 
     @agent_instructions
     def generate_output(self) -> str:

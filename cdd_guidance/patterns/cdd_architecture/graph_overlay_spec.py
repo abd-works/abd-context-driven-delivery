@@ -104,7 +104,7 @@ with description("the CDD architecture overlay reading a working copy again") as
 
         with it("should name the file it passed over"):
             _read(self.fixture)
-            expect(graph_overlay.PARSED_FILES.passed_over).to(equal(["shop/shelf.py"]))
+            expect(graph_overlay.PARSED_FILES.passed_over).to(equal({"shop/shelf.py"}))
 
     with context("after one file changed"):
         with before.each:

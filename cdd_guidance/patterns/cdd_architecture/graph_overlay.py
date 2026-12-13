@@ -94,7 +94,7 @@ class ParsedFiles:
 
     def __init__(self) -> None:
         self._kept: dict[Path, tuple[tuple[int, int], ParsedFile]] = {}
-        self.passed_over: list[str] = []
+        self.passed_over: set[str] = set()
 
     def of(self, file: Path, relative: str, asked: bool = True) -> ParsedFile | None:
         """What file, at relative from the working copy's root, says now: kept while its time and size are those it
@@ -112,7 +112,7 @@ class ParsedFiles:
             text = file.read_text(encoding="utf-8", errors="replace")
         except OSError as unreadable:
             self._kept.pop(file, None)
-            self.passed_over.append(relative)
+            self.passed_over.add(relative)
             LOG.warning("the architecture overlay passed over %s, which it could not read: %s", relative, unreadable)
             return None
         parsed = ParsedFile(relative, text)

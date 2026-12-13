@@ -137,10 +137,10 @@ class CodeRead:
         resolved = file.resolve()
         self._decided.add(file)
         if resolved not in self._tried:
-            self._tried[resolved] = self._parsed(file)
+            self._tried[resolved] = self._parsed(file, resolved)
         return self._tried[resolved]
 
-    def _parsed(self, file: Path) -> Module | None:
+    def _parsed(self, file: Path, resolved: Path) -> Module | None:
         """The file's module, read by its language's class model from the practice's formats, with its source facts
         loaded. A file that does not parse is kept with the reason, so the source-parses rule reports it. A saved board
         is a drawing, not source: one that draws no module and no class, such as a Stories story map, is another
@@ -149,7 +149,7 @@ class CodeRead:
         text = self._text_of(file)
         if text is None:
             return None
-        self._parsed_texts[file.resolve()] = text_digest(text)
+        self._parsed_texts[resolved] = text_digest(text)
         try:
             parsed = self._reading.practice.formats.for_file(file).parse(text)
         except UnreadableSource as unreadable:
