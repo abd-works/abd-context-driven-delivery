@@ -38,10 +38,18 @@ class PutOffReadings:
 
     def halt_every(self) -> None:
         """Halt every graph's put-off reads (``PutOffReads.halt``)."""
-        with self._guard:
-            readings = list(self._readings)
-        for reads in readings:
+        for reads in self._kept():
             reads.halt()
+
+    def resume_every(self) -> None:
+        """Let every graph's halted put-off reads go on (``PutOffReads.resume``), as a server whose stop was called off
+        asks."""
+        for reads in self._kept():
+            reads.resume()
+
+    def _kept(self) -> list[PutOffReads]:
+        with self._guard:
+            return list(self._readings)
 
 
 PUT_OFF_READINGS = PutOffReadings()
@@ -62,7 +70,8 @@ class PutOffReads:
     once read, as a catch-up does, have it saved once nothing put off is left to read (``GraphReads.save_caught_up``),
     so the next restart catches up only what changed since, and every ``save_every_seconds`` while files are left, so a
     restart before the end keeps what was read. A server about to be stopped halts the reads (``halt``); a read its stop
-    cut off, its worker stopped, is put back with the files not read and halts them too."""
+    cut off, its worker stopped, is put back with the files not read and halts them too; a stop called off lets them go
+    on (``resume``)."""
 
     def __init__(self, reads: GraphReads) -> None:
         self._reads = reads
@@ -108,6 +117,19 @@ class PutOffReads:
         stopped worker ends it, and the files not read stay put off, for no read of this process."""
         with self._guard:
             self._halted = True
+
+    def resume(self) -> None:
+        """Take files again, as a server whose stop was called off asks: the files left put off are read, the one a
+        stopped worker cut off first, and the graph saved once they are read when a file put off asked for it."""
+        with self._guard:
+            if not self._halted:
+                return
+            self._halted = False
+            if not self._waiting or not self._read.is_set():
+                return
+            self._read.clear()
+            self._saved_at = time.monotonic()
+        self._start()
 
     def wait_until_read(self) -> None:
         """Wait until every file put off so far has been read into the graph, or its read failed."""

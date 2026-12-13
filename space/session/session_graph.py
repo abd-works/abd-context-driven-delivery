@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Callable
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT_REPORT_SECONDS, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat, ChatNotConnectedError, Chats
 from harness.graph.graph import Graph
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLogged, WriteFailuresTold
@@ -300,14 +301,18 @@ class SessionGraph(WriteFailuresTold):
         (``_open_in_a_live_chat``), asked once its turn comes, and one session's worker at a time (``_WORKER_WARMS``),
         since each holds a whole graph in a process of its own. A session no live chat has open warms its worker when a
         chat opens it, which warms the graph again. A failure no call is waiting to hear is written to the session's
-        error log, then raised."""
+        error log, then raised; a warm the server's stop cut off (*WorkerStopped*) is the server ending, not a failure,
+        so it is written as a graph line, since an error line on every restart teaches everyone to ignore that log."""
         with BACKGROUND_RUNS.running(f"warm-worker-{self._session.name}, warming the {self._session.name} session graph's kept worker"), _WORKER_WARMS:
             if not self._open_in_a_live_chat:
                 return
+            log = self._session.log.by(call.request.chat if call is not None else None)
             try:
                 self.graph.reads.warm_worker()
+            except WorkerStopped:
+                log.graph_event("kept worker's warm cut off: the cdd server is stopping")
             except Exception as failure:
-                self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph worker warm")
+                log.failure(failure, tool="session graph worker warm")
                 raise
 
     @property

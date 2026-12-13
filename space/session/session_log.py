@@ -611,7 +611,12 @@ class ChatLog:
 
     def graph_rebuilt(self, rebuilt: GraphRebuilt) -> None:
         """Log that the session's graph was rebuilt whole from the working copy, and why, so a rebuild is never silent."""
-        self._record(LogLine(_GRAPH_VERB, subject=f"rebuilt the whole graph: {rebuilt.reason}", chat=self._chat))
+        self.graph_event(f"rebuilt the whole graph: {rebuilt.reason}")
+
+    def graph_event(self, what: str) -> None:
+        """Log what happened to the session's graph that is neither a failure nor asked for by a call, such as a warm
+        the server's stop cut off, as a ``graph ...`` line."""
+        self._record(LogLine(_GRAPH_VERB, subject=what, chat=self._chat))
 
     def note(self, message: str, paths: list[Path] | None = None) -> None:
         """Record a correction or decision in the current loop."""

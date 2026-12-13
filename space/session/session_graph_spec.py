@@ -24,6 +24,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph, NodeTree
@@ -203,6 +204,20 @@ def _caught_up_after_the_worker_warm(session) -> list[str]:
     with patch.object(GraphReads, "catch_up", autospec=True, side_effect=lambda _reads: happened.append("caught up")):
         _warmed_open_in_a_live_chat(session, lambda _reads: happened.append("worker warmed"))
     return happened
+
+
+def _logged_once_the_worker_warm_raised(failure: BaseException) -> str:
+    """The session log of a session whose graph a start warmed, while a live chat had it open, once the warm of its
+    kept worker raised failure."""
+
+    def read(session) -> str:
+        def warm_worker(_reads) -> None:
+            raise failure
+
+        _warmed_open_in_a_live_chat(session, warm_worker)
+        return session.log.path.read_text(encoding="utf-8")
+
+    return _read_once(read)
 
 
 def _tree_read_while_the_answer_is_taken(session) -> tuple[bool, int]:
@@ -540,6 +555,25 @@ with description("a session's graph"):
 
             with it("should catch them up once its kept worker is warmed"):
                 expect(self.happened).to(equal(["worker warmed", "caught up"]))
+
+        # Card 5c2ff9398558: a server stop that ended the kept worker's warm was written to the session error log as a
+        # failure on every restart, which trains everyone to ignore that log.
+        with context("whose kept worker's warm a server stop cuts off"):
+            with before.all:
+                self.logged = _logged_once_the_worker_warm_raised(WorkerStopped("harness.graph.graph_worker"))
+
+            with it("should write no error line for the warm"):
+                expect(self.logged).not_to(contain("error session graph worker warm"))
+
+            with it("should write a graph line saying the stop cut the warm off"):
+                expect(self.logged).to(contain("graph kept worker's warm cut off: the cdd server is stopping"))
+
+        with context("whose kept worker's warm fails"):
+            with before.all:
+                self.logged = _logged_once_the_worker_warm_raised(RuntimeError("the worker process died"))
+
+            with it("should write an error line for the warm"):
+                expect(self.logged).to(contain("error session graph worker warm"))
 
         with context("with its explorer trees still to place"):
             with before.all:

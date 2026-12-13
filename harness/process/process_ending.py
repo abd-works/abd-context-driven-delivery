@@ -23,6 +23,7 @@ class ProcessEnding:
         self._exit_now = exit_now
         self._steps: list[Callable[[], None]] = []
         self._stop_steps: list[Callable[[], None]] = []
+        self._called_off_steps: list[Callable[[], None]] = []
 
     def before_ending(self, step: Callable[[], None]) -> None:
         """Run step before this process ends."""
@@ -43,6 +44,17 @@ class ProcessEnding:
 
     def _run_stop_steps(self) -> None:
         for step in list(self._stop_steps):
+            step()
+
+    def when_stop_called_off(self, step: Callable[[], None]) -> None:
+        """Run step when a stop this process was told of is called off (``stop_called_off``), as when the stop never
+        comes and the server goes on serving: such as letting a graph's reads the stop halted go on."""
+        self._called_off_steps.append(step)
+
+    def stop_called_off(self) -> None:
+        """Run the steps registered for a stop called off, in the order they were registered: the process goes on
+        running as before it was told it would be stopped."""
+        for step in list(self._called_off_steps):
             step()
 
     def run_steps(self) -> None:

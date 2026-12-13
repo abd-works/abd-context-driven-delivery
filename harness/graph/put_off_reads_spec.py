@@ -3,7 +3,7 @@ every file changed since the graph was saved, which on this repository took minu
 waited behind it (card 01e03b756548). They are read one file at a time, giving way before each to the calls waiting for
 the graph, so a call waits out one file at most, not a batch holding a slow one (card 4f01d4c31b2c). The graph is saved
 once the catch-up after a restart is read, and every few minutes while it runs, so a restart keeps what it read; a
-server's stop halts it, and a read its stop cut off is put back."""
+server's stop halts it, a read its stop cut off is put back, and a stop called off lets it go on."""
 
 import threading
 from contextlib import nullcontext
@@ -127,6 +127,17 @@ with description("the files a chat's call put off reading"):
         with it("should still name the files it did not read as put off"):
             expect(self.later.waiting).to(equal(self.files[1:]))
 
+        # Card 5c2ff9398558: a stop that never came after the server was asked to stop left the catch-up halted for as
+        # long as that server ran.
+        with context("whose stop is called off"):
+
+            with before.each:
+                self.later.resume()
+                self.later.wait_until_read()
+
+            with it("should read the files it did not read, and save the graph once they are read"):
+                expect(_steps(self.reads.done)).to(equal(["gave way", "read", "gave way", "read", "gave way", "read", "saved"]))
+
     with context("whose read the server's stop cut off, its worker stopped"):
 
         with before.each:
@@ -141,6 +152,16 @@ with description("the files a chat's call put off reading"):
 
         with it("should put the file it was reading back with the others"):
             expect(self.later.waiting).to(equal(self.files))
+
+        with context("whose stop is called off"):
+
+            with before.each:
+                self.reads.stopped = False
+                self.later.resume()
+                self.later.wait_until_read()
+
+            with it("should read every file again, the one it was reading first"):
+                expect([paths for paths, _checks in (step for step in self.reads.done if isinstance(step, tuple))]).to(equal([[path] for path in self.files]))
 
     with context("with more put off while a batch is read"):
 

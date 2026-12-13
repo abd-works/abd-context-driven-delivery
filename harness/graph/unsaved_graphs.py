@@ -67,3 +67,5 @@ UNSAVED_GRAPHS = UnsavedGraphs()
 PROCESS_ENDING.before_ending(UNSAVED_GRAPHS.save_all)
 # Written when the server is about to be stopped, since the stop may end its process with no step run.
 PROCESS_ENDING.when_stopping(UNSAVED_GRAPHS.save_all_before_stop)
+# A stop that never came leaves the server serving, so the reads it halted go on.
+PROCESS_ENDING.when_stop_called_off(PUT_OFF_READINGS.resume_every)

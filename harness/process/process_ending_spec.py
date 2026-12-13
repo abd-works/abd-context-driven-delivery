@@ -68,3 +68,18 @@ with description("a process told it is about to be stopped") as self:
 
         with it("should stop waiting for it"):
             expect(self.stopped_waiting).to(equal([]))
+
+    # Card 5c2ff9398558: a server asked to stop that is never stopped, as when the swap fails after it, goes on serving,
+    # and a catch-up its stop halted stayed halted for as long as it ran.
+    with context("whose stop is then called off"):
+        with before.each:
+            self.ending.when_stopping(lambda: self.ran.append("halted the catch-up"))
+            self.ending.when_stop_called_off(lambda: self.ran.append("resumed the catch-up"))
+            self.ending.stopping(limit_seconds=1)
+            self.ending.stop_called_off()
+
+        with it("should run the steps registered for a stop called off, after the stop's"):
+            expect(self.ran).to(equal(["halted the catch-up", "resumed the catch-up"]))
+
+        with it("should not end the process"):
+            expect(self.exit_codes).to(equal([]))

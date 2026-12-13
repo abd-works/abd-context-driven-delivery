@@ -1014,12 +1014,18 @@ class McpHost:
     def close_for_stop(self, wait_seconds: float) -> int:
         """Take no new calls, and wait up to wait_seconds for the running ones to end, before this server's process is
         stopped, as a repin or an install restarts it; answers how many still run. Should the stop not come, the held
-        calls run after a while."""
+        calls run after a while, and what the stop halted goes on (``_stop_called_off``)."""
         still_running = self._stop_gate.close_for_stop(wait_seconds)
-        reopening = threading.Timer(_STOP_HOLD_SECONDS, self._stop_gate.reopen)
+        reopening = threading.Timer(_STOP_HOLD_SECONDS, self._stop_called_off)
         reopening.daemon = True
         reopening.start()
         return still_running
+
+    def _stop_called_off(self) -> None:
+        """Serve again as before a stop that never came: let calls run, and run what the process does when a stop is
+        called off (``PROCESS_ENDING`` ``stop_called_off``), such as letting a graph's catch-up the stop halted go on."""
+        self._stop_gate.reopen()
+        PROCESS_ENDING.stop_called_off()
 
     def _publish_mods(self) -> None:
         """Publish the chat bar and the prompt queue from the code the server now runs into its own lane's marketplace,
