@@ -1,17 +1,22 @@
 """A graph's kept worker stopped once it has had no order for a while, freeing the whole graph it holds, and started
 again by the next order (card c890c6a84557)."""
 
+import errno
 import logging
 import shutil
 import threading
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be, be_true, contain, contain_exactly, equal, expect
 from mamba import after, before, context, describe, it
 
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph import graph_build
-from harness.graph.graph_build import HeldAnswer
+from harness.graph.graph import Graph
+from harness.graph.graph_build import BuildStep, BuildTask, HeldAnswer
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkers, IdleWorkerStop
 from harness.graph.saved_graph import file_stamp
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -102,6 +107,24 @@ class _PausedBetweenChanges:
         return set(*items)
 
 
+class _SavedFirst:
+    """The graph's save before its worker is stopped, standing in for the save its worker makes: each look answers
+    the next of answers, whether the saved file holds what the graph holds, or raises it when it is an error, as a full
+    disk does; once they run out, the file holds the graph. It notes whether the worker still ran at each save."""
+
+    def __init__(self, worker: _Worker, *answers: bool | OSError) -> None:
+        self._worker = worker
+        self._answers = list(answers)
+        self.worker_ran: list[bool] = []
+
+    def __call__(self) -> bool:
+        self.worker_ran.append(self._worker.is_alive)
+        answer = self._answers.pop(0) if self._answers else True
+        if isinstance(answer, OSError):
+            raise answer
+        return answer
+
+
 class _Builds:
     """How many builds carry out an order on the worker or wait for their turn of it."""
 
@@ -118,9 +141,10 @@ with describe("a graph's kept worker watched for having no order") as self:
         self.turn = threading.Lock()
         self.builds = _Builds()
         self.stopped = []
+        self.saved_first = _SavedFirst(self.worker)
         # A watcher that never looks on its own, so each example looks when it says.
         self.workers = IdleWorkers(IDLE_WORKER_SECONDS, _NEVER)
-        self.idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, lambda: self.stopped.append(True), self.workers)
+        self.idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, self.saved_first, lambda: self.stopped.append(True), self.workers)
         self.idle.order_ended(_ENDED_AT)
 
     with after.each:
@@ -166,7 +190,7 @@ with describe("a graph's kept worker watched for having no order") as self:
     with context("whose graph's answers fail to be told it stopped"):
         with it("tells them again at the next look"):
             told = _ToldOnceFailing()
-            idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, told, self.workers)
+            idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, self.saved_first, told, self.workers)
             idle.order_ended(_ENDED_AT)
             try:
                 idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
@@ -174,6 +198,53 @@ with describe("a graph's kept worker watched for having no order") as self:
                 pass
             idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
             expect(told.taken).to(equal([True]))
+
+    with context("whose graph holds edits its saved file does not"):
+        with before.each:
+            self.saved_first = _SavedFirst(self.worker, True)
+            self.idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, self.saved_first, lambda: self.stopped.append(True), self.workers)
+            self.idle.order_ended(_ENDED_AT)
+            self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+
+        with it("saves the graph while the worker still holds it"):
+            expect(self.saved_first.worker_ran).to(equal([True]))
+
+        with it("then stops the worker, so the next worker restores the graph from the saved file"):
+            expect(self.worker.is_alive).to(equal(False))
+
+    with context("whose graph could not be saved, as on a full disk"):
+        with before.each:
+            self.saved_first = _SavedFirst(self.worker, OSError(errno.ENOSPC, "No space left on device"))
+            self.idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, self.saved_first, lambda: self.stopped.append(True), self.workers)
+            self.idle.order_ended(_ENDED_AT)
+            try:
+                self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            except OSError as refused:
+                self.refused = refused
+
+        with it("passes the failure on, for the watcher to log"):
+            expect(self.refused.errno).to(equal(errno.ENOSPC))
+
+        with it("keeps the worker, which still holds the graph"):
+            expect(self.worker.is_alive).to(equal(True))
+
+        with it("saves the graph and stops the worker at the next look"):
+            self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(self.worker.is_alive).to(equal(False))
+
+    with context("whose graph changed by something no file read again accounts for"):
+        with before.each:
+            self.saved_first = _SavedFirst(self.worker, False)
+            self.idle = IdleWorkerStop(self.worker, self.turn, self.builds.running, self.saved_first, lambda: self.stopped.append(True), self.workers)
+            self.idle.order_ended(_ENDED_AT)
+            self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+
+        with it("keeps the worker, so the next order needs no graph written in"):
+            expect(self.worker.is_alive).to(equal(True))
+
+        with it("is looked at again, and stopped once its graph is saved"):
+            self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS + 1)
+            expect(self.worker.is_alive).to(equal(False))
 
     with context("given an order after the one the idle time counted from"):
         with it("keeps running until the idle time has passed since that order"):
@@ -192,7 +263,7 @@ with describe("the kept workers of a process, looked at for having no order") as
         self.workers.close()
 
     def watched(self, worker: _Worker) -> IdleWorkerStop:
-        idle = IdleWorkerStop(worker, threading.Lock(), lambda: False, lambda: self.stopped.append(worker), self.workers)
+        idle = IdleWorkerStop(worker, threading.Lock(), lambda: False, lambda: True, lambda: self.stopped.append(worker), self.workers)
         idle.order_ended(_ENDED_AT)
         return idle
 
@@ -288,6 +359,21 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
 
+    with context("with a refresh's answer taken since the graph was saved"):
+        with it("says its saved file is behind the graph, so the graph is saved before the worker is stopped"):
+            expect(self.answer.saved_holds_graph).to(equal(False))
+
+    with context("saved again since the worker's last answer"):
+        with it("says its saved file holds the graph, so the worker is stopped with no save"):
+            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+            expect(self.answer.saved_holds_graph).to(equal(True))
+
+    with context("saved again since, then written again by another cdd server"):
+        with it("says its saved file is behind the graph"):
+            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+            self.saved.write_text('{"practices": {}}', encoding="utf-8")
+            expect(self.answer.saved_holds_graph).to(equal(False))
+
     with context("saved since the worker's last answer, holding what the graph holds"):
         with before.each:
             self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
@@ -334,3 +420,90 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
 
         with it("is none, so the next order holds the graph written in"):
             expect(self.answer.file).to(equal(None))
+
+
+def _shop_saved() -> Graph:
+    """A shop's graph read whole and saved with its manifest, then edited in place by an edit that wrote its file, as
+    a node tool's edit leaves it: its saved file is behind it."""
+    folder = Path(SPEC_FOLDERS.made(prefix="idle-save-"))
+    for name in ("cart", "till"):
+        (folder / f"{name}.py").write_text(f"class {name.capitalize()}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+    graph.reads.open_saved(folder)
+    graph.current()
+    graph.save_json()
+    return graph
+
+
+def _edited(graph: Graph) -> None:
+    """Count an edit that wrote cart.py, as a node tool's edit made in place counts it."""
+    since = graph.build.revision
+    graph.build.changed()
+    graph.build.changed_by([graph.scope.folder / "cart.py"], since)
+
+
+class _WorkerSaving:
+    """The graph's kept worker carrying out each order it is given, and saving the graph to its file when the order
+    says, writing bytes of its own, as the worker's save writes the graph it holds; or writing nothing, as a save the
+    disk refuses leaves the file (writes)."""
+
+    def __init__(self, graph: Graph, writes: bool = True) -> None:
+        self._graph = graph
+        self._writes = writes
+        self.tasks: list[BuildTask] = []
+
+    def __call__(self, task: BuildTask, state: object = None) -> None:
+        self.tasks.append(task)
+        if task.saves and self._writes:
+            self._graph.saved_file.path.write_text('{"saved by": "the worker"}', encoding="utf-8")
+
+
+with describe("a graph whose kept worker is about to be stopped for having no order") as self:
+    with after.each:
+        shutil.rmtree(self.graph.scope.folder, ignore_errors=True)
+
+    with context("with an edit its saved file does not hold"):
+        with before.each:
+            self.graph = _shop_saved()
+            _edited(self.graph)
+            self.worker = _WorkerSaving(self.graph)
+            with patch.object(self.graph.build, "run", self.worker):
+                self.saved = self.graph.build.saved_before_stop()
+
+        with it("has its worker save the graph, reading again the file the edit wrote, with no rules run"):
+            expect([(task.step, task.saves, task.checks) for task in self.worker.tasks]).to(equal([(BuildStep.REFRESH, True, False)]))
+
+        with it("says its saved file holds the graph, so the worker is stopped"):
+            expect(self.saved).to(equal(True))
+
+        with it("stands on its saved file, so the next order names it rather than holding the graph written in"):
+            expect(self.graph.build.stands_on_saved_file).to(equal(True))
+
+    with context("whose worker's save wrote nothing, as a full disk leaves the file"):
+        with it("keeps its worker, to be saved at the next look"):
+            self.graph = _shop_saved()
+            _edited(self.graph)
+            with patch.object(self.graph.build, "run", _WorkerSaving(self.graph, writes=False)):
+                expect(self.graph.build.saved_before_stop()).to(equal(False))
+
+    with context("changed by something no file read again accounts for"):
+        with before.each:
+            self.graph = _shop_saved()
+            self.graph.build.changed()
+            self.worker = _WorkerSaving(self.graph)
+            with patch.object(self.graph.build, "run", self.worker):
+                self.saved = self.graph.build.saved_before_stop()
+
+        with it("keeps its worker, which the next order brings up to date"):
+            expect(self.saved).to(equal(False))
+
+        with it("gives the worker no order"):
+            expect(self.worker.tasks).to(equal([]))
+
+    with context("saved since its last change"):
+        with it("says its saved file holds the graph with no order to the worker"):
+            self.graph = _shop_saved()
+            self.worker = _WorkerSaving(self.graph)
+            with patch.object(self.graph.build, "run", self.worker):
+                self.graph.build.saved_before_stop()
+            expect(self.worker.tasks).to(equal([]))

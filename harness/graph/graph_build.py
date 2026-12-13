@@ -612,12 +612,25 @@ class HeldAnswer:
         it holds what the graph holds, and the next worker restores the graph from it rather than from the graph written
         into its order."""
         self._worker_holds = None
-        saved = self._saved_last
-        if self._kept_file is not None or saved is None:
+        if self._kept_file is not None or not self._saved_holds_graph():
             return
+        file, stamp, revision = self._saved_last
+        self._stand_on(file, stamp, revision)
+
+    @property
+    @_one_at_a_time
+    def saved_holds_graph(self) -> bool:
+        """Whether the graph's saved file holds what the graph holds now: saved at the revision the graph is at, and
+        not written again since, as another cdd server saving the same session's graph writes it. A kept worker is
+        stopped only once it does (*IdleWorkerStop*), so the next worker restores the graph from that file."""
+        return self._saved_holds_graph()
+
+    def _saved_holds_graph(self) -> bool:
+        saved = self._saved_last
+        if saved is None:
+            return False
         file, stamp, revision = saved
-        if revision == self._revision and file_stamp(file) == stamp:
-            self._stand_on(file, stamp, revision)
+        return revision == self._revision and file_stamp(file) == stamp
 
     def _stand_on(self, file: Path, stamp: tuple[int, int] | None, revision: int, owned: bool = False) -> None:
         """Have file, a saved graph at stamp or a worker's answer when stamp is none, stand for the graph as it was at
@@ -875,7 +888,7 @@ class GraphBuild:
         self._builds_apart = 0
         self._builds_apart_guard = threading.Lock()
         # The worker stopped once it has had no order for a while, freeing the graph it holds (card c890c6a84557).
-        self._idle = IdleWorkerStop(self._worker, self._worker_turn, lambda: self.running_apart, self._answer.worker_stopped)
+        self._idle = IdleWorkerStop(self._worker, self._worker_turn, lambda: self.running_apart, self.saved_before_stop, self._answer.worker_stopped)
         # How many nodes builds replaced since the heap was last settled whole.
         self._replaced_since_settle = 0
         # How many nodes the last refresh carried out in this process dropped, to read them again.
@@ -919,6 +932,45 @@ class GraphBuild:
         told, so it does not stop the worker again (*IdleWorkerStop*)."""
         self._worker.stop()
         self._idle.worker_stopped()
+
+    def saved_before_stop(self) -> bool:
+        """Whether the graph's saved file holds what the graph holds, saved by its kept worker first when it is behind,
+        as the worker is about to be stopped for having no order (*IdleWorkerStop*): the next worker then restores the
+        graph from that file, where the order would otherwise hold the whole graph, written in the server's interpreter
+        for seconds while every chat's call waits (card a963a4743e81). A graph that does not hold the whole working copy
+        has no saved file to stand on, so its worker is stopped as before. The save takes the graph's reads only when
+        they are free, since a call holding them is using the graph, and then the worker's turn, in that order. A graph
+        changed by something no file read again accounts for, which only the whole graph written into an order could
+        save, or a save that wrote nothing, keeps its worker: the next order brings the worker up to date, and a later
+        look saves and stops it. A save the disk refuses passes its *OSError* on (*IdleWorkers* logs it)."""
+        reads = self.graph.reads
+        if self._answer.saved_holds_graph:
+            return True
+        if not reads.changing.take_if_free():
+            return False
+        try:
+            if not reads.holds_whole_read:
+                return True
+            return self._saved_by_worker()
+        finally:
+            reads.changing.release()
+
+    def _saved_by_worker(self) -> bool:
+        """Have the kept worker read again the files the edits since its last answer wrote, which holds the graph then,
+        and save it to the graph's saved file, without running the rules; whether the file now holds what the graph
+        holds: written by that save, with nothing changed meanwhile, which the worker's read could not have held."""
+        if self._answer.file_with_edits is None or self._read_again_after_build:
+            return False
+        graph = self.graph
+        path = graph.saved_file.path
+        before = file_stamp(path)
+        graph.scope = graph.scope.refreshing([])
+        self.run(BuildTask(BuildStep.REFRESH, saves=True, apart=True, checks=False, stays_apart=True))
+        stamp = file_stamp(path)
+        if stamp is None or stamp == before or self._read_again_after_build or graph.manifest is None:
+            return False
+        self._answer.saved_as(path, stamp, self.revision)
+        return self._answer.saved_holds_graph
 
     def changed(self) -> None:
         """Count a change to what the graph holds, so the file of a worker's answer stops standing for it, and the File

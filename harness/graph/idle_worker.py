@@ -36,21 +36,26 @@ class IdleWorkerStop:
     """One graph's kept worker, watched for having no order: told when each order ends (``order_ended``), it stops the
     worker once its watcher's idle time has passed since (``stop_if_idle``), but never while a build carries out an order
     on it or waits for its turn of it (builds_running), nor while another holds the worker's turn, so no order loses the
-    graph it was made for. stopped tells the graph's answers, which then stand on what the next worker can read. A worker
-    its holder stopped (``worker_stopped``) is not stopped again. Its watcher is the process's (``IDLE_WORKERS``) unless
-    another is given."""
+    graph it was made for. Before it stops the worker it has the graph saved (saved_first), by the worker, when its saved
+    file is behind it, and stops the worker only once the file holds what the graph holds: the answer the worker gave is
+    removed once the graph takes it, so the next worker restores the graph from the saved file, never from the whole
+    graph written into its order in the server's interpreter (card a963a4743e81). stopped tells the graph's answers,
+    which then stand on what the next worker can read. A worker its holder stopped (``worker_stopped``) is not stopped
+    again. Its watcher is the process's (``IDLE_WORKERS``) unless another is given."""
 
     def __init__(
         self,
         worker: KeptWorkerProcess,
         turn: WaitedTurn,
         builds_running: Callable[[], bool],
+        saved_first: Callable[[], bool],
         stopped: Callable[[], None],
         watched_by: IdleWorkers | None = None,
     ) -> None:
         self._worker = worker
         self._turn = turn
         self._builds_running = builds_running
+        self._saved_first = saved_first
         self._stopped = stopped
         self._watched_by = watched_by if watched_by is not None else IDLE_WORKERS
         # When the worker's last order ended, on the clock order_ended is given; none while it holds no graph to free.
@@ -66,10 +71,15 @@ class IdleWorkerStop:
         self._last_order_at = None
 
     def stop_if_idle(self, now: float) -> bool:
-        """Stop the worker when it has had no order for the idle time by now and no build runs on it or waits for it;
-        whether it stopped it. A stop that fails, or answers that fail to be told, leave the worker counted idle, so the
-        next look tries again: stopping a worker already stopped does nothing, and the answers are told then."""
+        """Stop the worker when it has had no order for the idle time by now, no build runs on it or waits for it, and
+        the graph's saved file holds what the graph holds, saved first when it was behind; whether it stopped it. The
+        save is made before the worker's turn is taken, since it takes the graph's reads, which come before the turn. A
+        save that fails, as on a full disk, a graph that could not be saved, a stop that fails, or answers that fail to
+        be told, leave the worker counted idle, so the next look tries again: stopping a worker already stopped does
+        nothing, and the answers are told then."""
         if self._last_order_at is None or now - self._last_order_at < self._watched_by.idle_seconds:
+            return False
+        if self._builds_running() or not self._saved_first():
             return False
         if self._builds_running() or not self._turn.acquire(blocking=False):
             return False
