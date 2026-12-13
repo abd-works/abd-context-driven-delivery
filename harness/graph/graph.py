@@ -44,7 +44,6 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.location import Location
 from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOverlays
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
-from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rules_owed import EVERY_OWED, OwedPayment, RulesOwed
 from harness.graph.schema_edges import SchemaEdges
@@ -1965,7 +1964,7 @@ class PracticeRuleRun:
             owed.paid()
             return
         context = RuleCheckContext(practice)
-        whole = [check for check in checks if _checks_whole_practice(check)]
+        whole = [check for check in checks if check.checks_whole_practice]
         owed_checks, owed_nodes = self._owed_paid_by(owed, EVERY_OWED if reach is None else pays)
         run = [check for check in whole if reach is None or check.slug in owed_checks or reach.reaches(check, practice)]
         reached = None if reach is None else self._reached_with_owed(reach, owed_nodes)
@@ -2018,7 +2017,7 @@ class PracticeRuleRun:
         checks = list(practice.reading.checks().values())
         if not checks or not reach.changes(practice):
             return
-        whole = [check for check in checks if _checks_whole_practice(check)]
+        whole = [check for check in checks if check.checks_whole_practice]
         owed = {check.slug for check in whole if reach.reaches(check, practice)}
         self._keep_found(reach, frozenset(check.slug for check in whole) - owed)
         reached = reach.reached
@@ -2126,11 +2125,6 @@ class PracticeRuleRun:
             found.append((frozenset(other.reading.checks()), spans))
         return found
 
-
-def _checks_whole_practice(check: PracticeGraphRule) -> bool:
-    """Whether check runs over the whole practice (``check_practice``), whose findings on a node can change when any
-    node of the practice changes."""
-    return type(check).check_practice is not PracticeGraphRule.check_practice
 
 class PracticeRestore:
     """What one practice takes back from saved records, which its part of the graph makes once and keeps

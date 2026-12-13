@@ -21,13 +21,17 @@ def _root(checks: set[str], nodes: set[str]) -> _Root:
     return root
 
 
+# The checks over the whole practice each practice runs, by its key.
+_WHOLE_CHECKS = {"stories": frozenset({"stories-check"}), "clean_engineering": frozenset({"a-check", "b-check"})}
+
+
 with description("what a catch-up pays next of what the rules owe"):
 
     with context("with a practice owing checks over the whole practice and nodes"):
 
         with before.each:
             self.practices = {"stories": _root(set(), set()), "clean_engineering": _root({"b-check", "a-check"}, {f"node-{index:05}" for index in range(OWED_NODES_A_BATCH + 1)})}
-            self.pays = OwedPayment.from_owed(self.practices)
+            self.pays = OwedPayment.from_owed(self.practices, _WHOLE_CHECKS)
 
         with it("should pay one check over the whole practice of the first practice owing anything, before its nodes"):
             expect((self.pays.practice, sorted(self.pays.checks), len(self.pays.nodes))).to(equal(("clean_engineering", ["a-check"], 0)))
@@ -39,7 +43,7 @@ with description("what a catch-up pays next of what the rules owe"):
 
             with it("should pay a batch of its owed nodes"):
                 RulesOwed(self.practices["clean_engineering"]).paid_for(set(), {"a-check", "b-check"})
-                expect(len(OwedPayment.from_owed(self.practices).nodes)).to(equal(OWED_NODES_A_BATCH))
+                expect(len(OwedPayment.from_owed(self.practices, _WHOLE_CHECKS).nodes)).to(equal(OWED_NODES_A_BATCH))
 
         with context("with its batches sized by the time they took"):
 
@@ -47,12 +51,28 @@ with description("what a catch-up pays next of what the rules owe"):
                 RulesOwed(self.practices["clean_engineering"]).paid_for(set(), {"a-check", "b-check"})
                 sizes = BatchSizes()
                 sizes.took(OwedPayment("batch", "clean_engineering", frozenset({f"n{index}" for index in range(40)})), BATCH_SECONDS / 2)
-                expect(len(OwedPayment.from_owed(self.practices, sizes).nodes)).to(equal(80))
+                expect(len(OwedPayment.from_owed(self.practices, _WHOLE_CHECKS, sizes).nodes)).to(equal(80))
 
     with context("with nothing owed"):
 
         with it("should pay nothing"):
-            expect(OwedPayment.from_owed({"stories": _root(set(), set())})).to(equal(None))
+            expect(OwedPayment.from_owed({"stories": _root(set(), set())}, _WHOLE_CHECKS)).to(equal(None))
+
+    # Card 8df196c59ccd: every rule of Stories owed by its name, node rules among them, took a batch each, 32 batches
+    # that ran nothing at about 0.2 s each.
+    with context("with a practice owing rules by name that check no whole practice"):
+
+        with context("beside a check over the whole practice"):
+
+            with it("should pay them with that check, in one batch"):
+                pays = OwedPayment.from_owed({"clean_engineering": _root({"a-check", "node-rule", "other-node-rule"}, set())}, _WHOLE_CHECKS)
+                expect(sorted(pays.checks)).to(equal(["a-check", "node-rule", "other-node-rule"]))
+
+        with context("beside owed nodes alone"):
+
+            with it("should pay them with the first batch of its nodes"):
+                pays = OwedPayment.from_owed({"clean_engineering": _root({"node-rule"}, {"node-1", "node-2"})}, _WHOLE_CHECKS)
+                expect((sorted(pays.checks), sorted(pays.nodes))).to(equal((["node-rule"], ["node-1", "node-2"])))
 
 
 with description("what a run of the rules pays, as a build's order carries it to the worker"):

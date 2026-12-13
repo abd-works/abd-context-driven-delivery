@@ -127,18 +127,25 @@ class OwedPayment:
         self.checks = frozenset(checks)
 
     @classmethod
-    def from_owed(cls, practices: dict[str, Node], sizes: BatchSizes | None = None) -> OwedPayment | None:
+    def from_owed(cls, practices: dict[str, Node], whole_checks: dict[str, frozenset[str]], sizes: BatchSizes | None = None) -> OwedPayment | None:
         """The next batch of what the practices, each by its key with its root, owe: the first practice that owes
-        anything, its checks over the whole practice first, each check a batch of its own, since one check over the whole
-        of a large practice can take seconds, then as many of its owed nodes as sizes gives it (*BatchSizes*),
-        ``OWED_NODES_A_BATCH`` with none; none when nothing is owed."""
+        anything, its checks over the whole practice first (whole_checks, the slugs of each practice's by its key), each
+        check a batch of its own, since one check over the whole of a large practice can take seconds, then as many of
+        its owed nodes as sizes gives it (*BatchSizes*), ``OWED_NODES_A_BATCH`` with none; none when nothing is owed. A
+        rule owed by its name that checks no whole practice, such as a node rule, runs nothing as a batch, so every one
+        the practice owes is paid with its next batch: 32 Stories batches ran nothing at about 0.2 s each (card
+        8df196c59ccd)."""
         for key, root in practices.items():
             owed = RulesOwed(root)
-            if owed.checks:
-                return cls("batch", key, checks=frozenset(sorted(owed.checks)[:1]))
+            runs = owed.checks & whole_checks.get(key, frozenset())
+            idle = owed.checks - runs
+            if runs:
+                return cls("batch", key, checks=frozenset(sorted(runs)[:1]) | idle)
             if owed.nodes:
                 count = OWED_NODES_A_BATCH if sizes is None else sizes.nodes_of(key)
-                return cls("batch", key, nodes=frozenset(sorted(owed.nodes)[:count]))
+                return cls("batch", key, nodes=frozenset(sorted(owed.nodes)[:count]), checks=idle)
+            if idle:
+                return cls("batch", key, checks=idle)
         return None
 
     def __eq__(self, other: object) -> bool:

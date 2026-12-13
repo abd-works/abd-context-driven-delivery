@@ -64,6 +64,12 @@ class PracticeGraphRule:
         return self.reads is None or self.reads.changed_by(change, frozenset())
 
     @property
+    def checks_whole_practice(self) -> bool:
+        """Whether the check runs over the whole practice (``check_practice``), whose findings on a node can change when
+        any node of the practice changes."""
+        return type(self).check_practice is not PracticeGraphRule.check_practice
+
+    @property
     def checks_each_node(self) -> bool:
         """Whether the check finds anything node by node (``check``), beside or instead of over the whole practice."""
         return type(self).check is not PracticeGraphRule.check

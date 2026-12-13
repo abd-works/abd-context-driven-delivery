@@ -1,6 +1,6 @@
 """The check after an edit on a real-size graph that owes its rules, as a restart's catch-up leaves it: this repository's
 working copy read whole for the spec in a worker, every rule run on it, then made to owe the rules of every node and every
-check over the whole of each practice (*RulesOwed*), saved in a folder of the spec's own, and opened from there as a start
+check over the whole of each practice (*RulesOwed*), as a refresh owes them, saved in a folder of the spec's own, and opened from there as a start
 opens a session's saved graph, then checked in a real kept worker, as ``validate`` with ``edited_only`` checks two files.
 
 A catch-up after a restart reads with no rules and saves the graph before it pays them, so a restart before it pays keeps
@@ -141,7 +141,9 @@ class _CheckBehindCatchUp:
         self.graph.reads.current(True)
         for practice in self.graph.practices.opened.values():
             nodes = {node.node_id for node in practice.reading.in_graph.nodes()}
-            RulesOwed(practice.reading.in_graph.root).add(set(practice.reading.checks()), nodes)
+            # A refresh owes only the checks over the whole practice by name; a node rule is owed by its nodes.
+            whole = {slug for slug, check in practice.reading.checks().items() if check.checks_whole_practice}
+            RulesOwed(practice.reading.in_graph.root).add(whole, nodes)
         self.graph.save_json()
         self.graph.build.stop_worker()
         self.graph = Graph()

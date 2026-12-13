@@ -657,7 +657,7 @@ class GraphReads:
         with self.changing:
             if not self.holds_whole_read:
                 return False
-            pays = OwedPayment.from_owed(self._roots_opened(), self._batch_sizes)
+            pays = OwedPayment.from_owed(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes)
             if pays is None:
                 return False
             report_progress(f"Running the rules the graph's reads with none owe, {pays.practice}")
@@ -668,13 +668,21 @@ class GraphReads:
             self.changed_unsaved()
             while again := sorted(str(file) for file in graph.build.read_again_after_build()):
                 self._refreshed_once(again, task.reading_again())
-            ran = OwedPayment.from_owed(self._roots_opened(), self._batch_sizes) != pays
+            ran = OwedPayment.from_owed(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes) != pays
             self._batch_sizes.took(pays, time.monotonic() - started)
             return ran
 
     def _owes_rules(self) -> bool:
         """Whether the rules of a practice the graph holds open owe its refreshes that ran none (*RulesOwed*)."""
         return any(RulesOwed(root).is_owed for root in self._roots_opened().values())
+
+    def _whole_checks_opened(self) -> dict[str, frozenset[str]]:
+        """The slugs of the checks over the whole practice of each practice the graph holds open, by the practice's key:
+        what a batch of a catch-up runs of the rules owed by name."""
+        return {
+            key: frozenset(slug for slug, check in practice.reading.checks().items() if check.checks_whole_practice)
+            for key, practice in self._graph.practices.opened.items()
+        }
 
     def _roots_opened(self) -> dict[str, Node]:
         """The root of each practice the graph holds open, by the practice's key, which keeps what its rules owe."""
