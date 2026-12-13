@@ -25,7 +25,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.chat.chat import Chat
 from harness.graph.explorer import ExplorerEntry
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphReads
@@ -255,6 +255,33 @@ with description("a session's graph"):
 
         with it("should read the whole graph once"):
             expect(self.logged.count("graph rebuilt the whole graph")).to(equal(1))
+
+    # #216: the first graph.return_nodes after a restore placed every practice's explorer tree on the call's own thread,
+    # about 8 s of Python on this repository that every other call waited behind. The warm read places them.
+    with context("warmed, then read by a call that reads nodes' places in the explorer trees"):
+        with before.all:
+            def warmed_then_read(session):
+                placed_on: list[str] = []
+                rebuild = NodeTree.rebuild
+
+                def rebuilt(tree) -> None:
+                    placed_on.append(threading.current_thread().name)
+                    rebuild(tree)
+
+                with patch.object(NodeTree, "rebuild", rebuilt):
+                    session.session_graph.warm()
+                    session.session_graph._warming.join(10)
+                    read_on = len(placed_on)
+                    session.graph.return_nodes({"name": "Ticket"})
+                return placed_on[:read_on], placed_on[read_on:]
+
+            self.by_the_warm_read, self.by_the_call = _read_once(warmed_then_read)
+
+        with it("should have the warm read place the trees"):
+            expect(self.by_the_warm_read).to(contain("warm-graph-checkout-flow"))
+
+        with it("should leave no tree for the call to place"):
+            expect(self.by_the_call).to(equal([]))
 
     # A warm read a chat's call starts reads as that call (#157): its build runs in the worker, and the changes it makes
     # are written to the graph's file once they stop, so the next server after a restart loads them instead of reading

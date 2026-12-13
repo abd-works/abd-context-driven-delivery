@@ -260,10 +260,14 @@ class SessionGraph(WriteFailuresTold):
         check after a start costs what a later one does (card 2f5349326f11): only while a live chat has the session
         open (``_open_in_a_live_chat``), asked once its turn comes, and one session's worker at a time (``_WORKER_WARMS``),
         since each holds a whole graph in a process of its own. A session no live chat has open warms its worker when a
-        chat opens it, which warms the graph again."""
+        chat opens it, which warms the graph again. Within its turn, once the graph is current, the warm read places
+        the practices' explorer trees (``GraphPractices.place_each_tree``), giving way as it goes: the first call that
+        read one, such as graph.return_nodes, placed every tree on its own thread, about 8 s of Python on this
+        repository that every other call waited behind (#216)."""
         with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
             with BACKGROUND_RUNS.one_at_a_time():
                 self._warmed_here(call)
+                self.graph.practices.place_each_tree()
             with _WORKER_WARMS:
                 if not self._open_in_a_live_chat:
                     return

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from harness.agent_tools.progress import report_progress
+from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import UnknownPractice
 
@@ -54,7 +54,9 @@ class GraphPractices:
         self._trees_to_place: dict[str, PracticeGuidance] = {}
         # How many placements are under way, one inside another when a tree placed reads a node of another practice.
         self._placing_trees = 0
-        self._trees_lock = threading.RLock()
+        # A call waiting here for a tree another thread places, such as the warm read in the background, holds no
+        # interpreter, so the slow-call watch counts the wait as waiting (#216).
+        self._trees_lock = WaitedLock()
         # Whether the practices' explorer trees are placed as they change: false for a worker's graph, whose trees no
         # one reads, since the graph that holds the worker's answer places them again from it (``GraphBuild.carry_out``).
         self.places_trees = True
@@ -228,6 +230,17 @@ class GraphPractices:
                         practice.reading.in_graph.root.tree.rebuild()
             finally:
                 self._placing_trees -= 1
+
+    def place_each_tree(self) -> None:
+        """Place the explorer tree of each practice rebuilt since the trees were last placed, a practice at a time, the
+        trees' lock let go of between two, as the warm read places them in the background after restoring a saved graph:
+        a call reading a node's place then waits for one practice's tree at most, and finds the rest placed. Placing
+        them on the first call that read one held that call's thread for about 8 s of Python on this repository, which
+        every other call of the cdd server waited behind (#216)."""
+        with self._trees_lock:
+            rebuilt = list(self._trees_to_place.values())
+        for practice in rebuilt:
+            self.place_trees([practice])
 
     def _taken_to_place(self, of: Iterable[PracticeGuidance] | None) -> dict[str, PracticeGuidance]:
         """The trees still to place, or those of the practices read as of's are, taken off the trees still to place."""

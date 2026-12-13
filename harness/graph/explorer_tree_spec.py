@@ -3,12 +3,16 @@ invoking the next, is placed whole, however much deeper it runs than Python's ca
 
 import json
 import sys
+import threading
 import time
+from collections.abc import Callable
+from unittest.mock import patch
 
-from expects import be_below, equal, expect
-from mamba import before, description, it
+from expects import be_above, be_below, equal, expect
+from mamba import before, context, description, it
 
-from harness.graph.graph import Graph, NodeTree
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
+from harness.graph.graph import Graph, Node, NodeTree
 from harness.graph.location import Location
 from harness.graph.node_filter import Filter
 from harness.installation.data_class import data_of
@@ -18,6 +22,8 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 _CHAIN = sys.getrecursionlimit() * 2
 # A unit example's budget, in seconds.
 _UNIT_BUDGET_SECONDS = 0.1
+# How long the tree placed in the background holds a call reading it, in seconds.
+_HELD_FOR_SECONDS = 0.05
 
 
 with description("a practice's explorer tree"):
@@ -299,3 +305,88 @@ with description("a practice's explorer tree placed again after a part of a clas
 
     with it("should place the member under the part, where a tree placed whole from the same edges places it"):
         expect(_placed(self.part)).to(equal(_placed(self.whole)))
+
+
+# #216: graph.return_nodes, the first read of the explorer trees after the cdd server restored this repository's saved
+# graph, placed every practice's tree on the call's own thread, about 8 s of Python every other call waited behind. The
+# warm read places them in the background instead, a practice at a time, giving way to the calls beside it, and a call
+# that reads a tree while it is placed waits for it, counted as waiting, not as holding the interpreter.
+_OPERATIONS_OF_A_CLASS = 300
+
+
+def _class_of_many_operations() -> tuple[Graph, Node]:
+    """A graph whose Clean Engineering practice holds a class of many operations, its tree still to place."""
+    graph = Graph()
+    part = graph.practices.named("clean_engineering").reading.in_graph
+    cart = part.add_file("OoadClass", "cart.py", "Cart")
+    graph.edges.link("owns", part.root, cart)
+    for index in range(_OPERATIONS_OF_A_CLASS):
+        graph.edges.link("owns", cart, part.add_file("Operation", f"step{index}"))
+    graph.practices.rebuild_trees()
+    return graph, cart
+
+
+def _in_the_background(placing: Callable[[], None]) -> threading.Thread:
+    """placing run on a thread of its own as a run in the background, as the warm read runs, started."""
+    def placed() -> None:
+        with BACKGROUND_RUNS.running("placing the explorer trees"):
+            placing()
+
+    thread = threading.Thread(target=placed, name="placing the explorer trees")
+    thread.start()
+    return thread
+
+
+with description("a graph's explorer trees placed in the background, as the warm read after a restore places them"):
+    with context("given a class of many operations"):
+        with before.all:
+            graph, self.cart = _class_of_many_operations()
+            self.gave_way = []
+            self.placed_on = []
+            rebuild = NodeTree.rebuild
+
+            def rebuilt(tree) -> None:
+                self.placed_on.append(threading.current_thread().name)
+                rebuild(tree)
+
+            with patch("harness.agent_tools.thread_waits.GIVE_WAY_EVERY", 10), \
+                    patch.object(BACKGROUND_RUNS, "_give_way", side_effect=lambda *_: self.gave_way.append(1)), \
+                    patch.object(NodeTree, "rebuild", rebuilt):
+                _in_the_background(graph.practices.place_each_tree).join()
+                self.children = list(self.cart.children)
+
+        with it("should give way to the calls beside it as it places"):
+            expect(len(self.gave_way)).to(be_above(_OPERATIONS_OF_A_CLASS // 10 - 1))
+
+        with it("should place the tree on the run in the background alone, leaving none for a call to place"):
+            expect(self.placed_on).to(equal(["placing the explorer trees"]))
+
+        with it("should place the class's operations under it"):
+            expect(len(self.children)).to(equal(_OPERATIONS_OF_A_CLASS))
+
+    with context("given a call reading a node's place while the tree is placed"):
+        with before.all:
+            graph, self.cart = _class_of_many_operations()
+            placing, go_on = threading.Event(), threading.Event()
+            rebuild = NodeTree.rebuild
+
+            def rebuilt_once_told(tree) -> None:
+                placing.set()
+                go_on.wait(5)
+                rebuild(tree)
+
+            with patch.object(NodeTree, "rebuild", rebuilt_once_told):
+                background = _in_the_background(graph.practices.place_each_tree)
+                placing.wait(5)
+                threading.Timer(_HELD_FOR_SECONDS, go_on.set).start()
+                thread = threading.get_ident()
+                waited = THREAD_WAITS.seconds_waited(thread)
+                self.children = list(self.cart.children)
+                self.waited = THREAD_WAITS.seconds_waited(thread) - waited
+                background.join()
+
+        with it("should count its wait for the tree as waiting"):
+            expect(self.waited).to(be_above(_HELD_FOR_SECONDS / 2))
+
+        with it("should read the node's place once the tree is placed"):
+            expect(len(self.children)).to(equal(_OPERATIONS_OF_A_CLASS))
