@@ -372,15 +372,13 @@ class DescribedClasses:
         in_graph = self._in_graph
         found = {_kebab(node.name) for node in in_graph.nodes_read_now("OoadClass")}
         found.update(_kebab(name) for kind, name in in_graph.loading.forgotten_names if kind == "OoadClass")
-        folders = {node.source.file: node for node in folders_of(in_graph)}
         described = sorted(self._documents.described_now(found), key=lambda pair: -_depth(_described_folder(pair[0])))
         for relative, oclass in described:
-            folder = _described_folder(relative)
-            code = self._code_of(folder, oclass)
+            code = self._code_of(_described_folder(relative), oclass)
             if code is not None:
                 self._joins.join(relative, code, oclass)
                 continue
-            self.add_described(relative, folders.get(folder, self._in_graph.root), oclass)
+            self.add_described(relative, self._documents.holder_of(relative), oclass)
 
     def add_described(self, relative: str, folder: "Node", oclass: OoadClass) -> None:
         """Add oclass, a class the document at relative describes and no code declares yet, under folder, the folder its

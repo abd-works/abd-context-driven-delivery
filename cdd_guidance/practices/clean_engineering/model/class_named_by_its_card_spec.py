@@ -12,7 +12,7 @@ import re
 import json
 import time
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect
 from mamba import before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -27,13 +27,15 @@ from space.session.spec_support.throwaway_project import ThrowawayProject
 _MODEL = "tools/.context/tools-model.md"
 _FILES = {
     "tools/.context/module-context.md": "# tools\n",
-    _MODEL: "# tools\n\n## Queue\n\nThe work a chat has queued.\n\n------\n----\n+ show(): Queue\n",
+    _MODEL: "# tools\n\n## Queue\n\nThe work a chat has queued.\n\n------\n----\n+ show(): Queue\n\n## GivenAnswer\n\nAn answer waiting to be sent.\n",
     "tools/prompt_queue/prompt_queue.py": 'class Queue:\n    def show(self) -> "Queue":\n        return self\n\n    def accept_reviews(self) -> dict:\n        """Approve every review waiting on the queue."""\n        return {}\n',
 }
 _CODE = "tools/prompt_queue/prompt_queue.py"
 _DRAWING = "tools/.context/tools-model.drawio"
 # The path the graph holds the class at: the package of the code that declares it, under the module.
 _QUEUE = "tools/prompt-queue/queue"
+# The path of a class only the card declares: the module the model markdown describes.
+_GIVEN_ANSWER = "tools/given-answer"
 _TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
 
 
@@ -80,9 +82,16 @@ with description("a class of a module's model markdown that code declares too, n
         self.project = _ToolsProject()
 
     with description("at a path the graph holds no class of the card at"):
+        with before.all:
+            # The first call reads the project's graph, which takes longer than one example may.
+            try:
+                self.project.call("ooad-class.new_member", file=_MODEL, read_path="Queue", declaration="accept_reviews(): dict")
+                self.refused = None
+            except PersistentNodeNotFound as refused:
+                self.refused = refused
+
         with it("should refuse, naming the path of each class the card's file holds"):
-            expect(lambda: self.project.call("ooad-class.new_member", file=_MODEL, read_path="Queue", declaration="accept_reviews(): dict")).to(
-                raise_error(PersistentNodeNotFound, contain(_QUEUE)))
+            expect(str(self.refused)).to(contain(_QUEUE))
 
     with description("at the path its code gives it"):
         with before.all:
@@ -124,3 +133,36 @@ with description("a member the code of a class already declares, added on the cl
 
         with it("should write it in every format within a second, as one node edit does"):
             expect(self.seconds < 1.0).to(equal(True))
+
+
+with description("a class added just after a class card of a module's model markdown"):
+    # Card 68ad8c8d44f3: ooad-class.new_class_after after GivenAnswer in tools/.context/tools-model.md was refused with
+    # OwnLinesNotWritten, since every class of a module's model markdown is held under the module it describes.
+    with description("that only the card declares"):
+        with before.all:
+            self.project = _ToolsProject()
+            started = time.perf_counter()
+            self.project.call("ooad-class.new_class_after", file=_MODEL, read_path=_GIVEN_ANSWER, name="NewItem", description="An item a call creates whole.")
+            self.seconds = time.perf_counter() - started
+
+        with it("should write the new class's card, its description under it, after that card"):
+            expect(self.project.text(_MODEL)).to(contain("## GivenAnswer\n\nAn answer waiting to be sent.\n\n## NewItem\n\nAn item a call creates whole.\n"))
+
+        with it("should hold the new class in the module the markdown describes, where its tools find it"):
+            self.project.call("ooad-class.edit_description", file=_MODEL, read_path="tools/new-item", description="An item made whole.")
+            expect(self.project.text(_MODEL)).to(contain("## NewItem\n\nAn item made whole.\n"))
+
+        with it("should write it within a second, as one node edit does"):
+            expect(self.seconds < 1.0).to(equal(True))
+
+    with description("that the code declares too, named at the path its code gives it"):
+        with before.all:
+            self.project = _ToolsProject()
+            self.project.call("ooad-class.new_class_after", file=_MODEL, read_path=_QUEUE, name="Bot", description="A robot the chat hands cards to.")
+
+        with it("should write the new class's card between that card and the next"):
+            expect(self.project.text(_MODEL)).to(contain("+ show(): Queue\n\n## Bot\n\nA robot the chat hands cards to.\n\n## GivenAnswer\n"))
+
+        with it("should hold the new class in the module the markdown describes, not the code's package"):
+            self.project.call("ooad-class.edit_description", file=_MODEL, read_path="tools/bot", description="A robot.")
+            expect(self.project.text(_MODEL)).to(contain("## Bot\n\nA robot.\n"))

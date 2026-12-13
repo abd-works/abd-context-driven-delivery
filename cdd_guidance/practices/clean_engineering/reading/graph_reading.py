@@ -688,6 +688,16 @@ class ModelDocuments:
     def _classes_of(self, model: CleanEngineeringModel) -> list[OoadClass]:
         return [oclass for module in model.modules for oclass in module.classes]
 
+    def holder_of(self, relative: str) -> Node:
+        """The node the graph holds each class the document at relative, its path from the source root, describes and
+        no code declares under: the folder the document describes, the one holding its ``.context``, else the
+        practice's root. A class put beside any card of the document goes there too, whichever folder the code of the
+        class beside it is in, so it is held where a read of the document holds it."""
+        in_graph = self._reading.in_graph
+        folder = Path(relative).parent.parent.as_posix()
+        held = (in_graph.node(f"clean_engineering:{kind}:{folder}") for kind in FOLDER_TYPES)
+        return next((node for node in held if node is not None), in_graph.root)
+
     def _text_of(self, file: Path) -> str:
         """The text of one model document, as it is on disk now."""
         return file.read_text(encoding="utf-8")

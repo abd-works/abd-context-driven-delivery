@@ -157,10 +157,17 @@ class OoadClass(OoadNode):
     @persisted
     def new_class_after(self, name: str, description: str = "") -> OoadClass:
         """Add a class called name, with description as its intent, just after this class's card in its markdown file,
-        under the same parent, its card at the level of this one's as the markdown format writes a card
-        (``MarkdownOoadClass.card_beside``), and answer it (``PersistentNode.put_after``)."""
+        its card at the level of this one's as the markdown format writes a card (``MarkdownOoadClass.card_beside``),
+        and answer it. A model document holds each class it adds where a read of the document holds a class no code
+        declares (``ModelDocuments.holder_of``): under the folder the document describes, else the practice's root,
+        whichever folder the code of this class is in. Under that folder, not under this class's parent, which is the
+        folder of its code or another file's node, so an add beside any card of a module's model document is written
+        (card 68ad8c8d44f3)."""
         markdown = type(self).kind_written_by(self._graph_node.practice.formats.adapter_class("markdown"))
-        return self.put_after(markdown(name, 1, intent=description.strip()).card_beside(self._own_heading_lines("add").text[0]))
+        heading = self._own_heading_lines("add")
+        lines = markdown(name, 1, intent=description.strip()).card_beside(heading.text[0])
+        holder = self._graph_node.practice.reading.model_documents.holder_of(self.change_file)
+        return self._taken_in(lambda: heading.put_after(lines), holder)
 
     @mcp
     @agent_tool
