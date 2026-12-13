@@ -6,6 +6,7 @@ import os
 import shutil
 import stat
 import tempfile
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -18,12 +19,38 @@ if TYPE_CHECKING:
     from space.session.session import Session
 
 
+class _CheckedGraphsInUse:
+    """The checked-graph folders the validate calls running in this process build or read, so a newer report saved
+    beside them leaves them in place. A validate cut off by its server ending claims nothing in the next server, so its
+    folder is dropped there with the other earlier ones."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._folders: set[Path] = set()
+
+    def claim(self, folder: Path) -> None:
+        with self._guard:
+            self._folders.add(folder.resolve())
+
+    def release(self, folder: Path) -> None:
+        with self._guard:
+            self._folders.discard(folder.resolve())
+
+    def holds(self, folder: Path) -> bool:
+        with self._guard:
+            return folder.resolve() in self._folders
+
+
+CHECKED_GRAPHS_IN_USE = _CheckedGraphsInUse()
+
+
 class ReportFiles:
     """The report files a validate call claims in its session, one *ValidationReport* for each fidelity it checks.
 
     They are claimed when the call is made, before the graph is built, so the graph the call checks can be built for
     its judge, and the report's violations, with the nodes they were found on, saved beside it for as long as the
-    report is kept."""
+    report is kept. The call claims its graph's folder from when it names where the graph is written until it is
+    released, so a validate of the same fidelity that saves a newer report meanwhile leaves the folder in place."""
 
     def __init__(self, session: Session, checked: list[CheckedFidelity]) -> None:
         self._session = session
@@ -36,6 +63,7 @@ class ReportFiles:
         if self._reports:
             graph = self._reports[0].checked_graph
             graph.parent.mkdir(parents=True, exist_ok=True)
+            CHECKED_GRAPHS_IN_USE.claim(graph.parent)
             return graph
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=folder, prefix="edited-graph-", suffix=".json", delete=False) as file:
@@ -48,6 +76,12 @@ class ReportFiles:
             report.write(text)
             self._drop_older_checked_graphs(report)
 
+    def release(self) -> None:
+        """End this call's claim on its checked graph, once the call has saved its report or failed: the next newer
+        report of its fidelity may drop it, as it drops every earlier one."""
+        for report in self._reports:
+            CHECKED_GRAPHS_IN_USE.release(report.checked_graph.parent)
+
     def where(self) -> str:
         """The saved reports, or the session's work folder when the call claimed none."""
         return ", ".join(str(report.file) for report in self._reports) if self._reports else str(Path(self._session.work_folder))
@@ -58,11 +92,13 @@ class ReportFiles:
 
     def _drop_older_checked_graphs(self, report: ValidationReport) -> None:
         """Remove the whole graphs built for the earlier reports of report's fidelity: their judges have judged them,
-        and each runs to a hundred megabytes for a whole repository."""
+        and each runs to a hundred megabytes for a whole repository. A graph a validate still running in this process
+        builds or reads stays, since that validate reads it back once its graph is built."""
         folders = self._checked_graphs.glob(f"{report.fidelity.slug}-*") if self._checked_graphs.is_dir() else []
         for folder in folders:
             # Each folder is named as the report it was built for, whose own file may be gone.
-            if folder.is_dir() and report.is_newer_than(ValidationReport(folder.with_suffix(".md"), report.fidelity)):
+            earlier = folder.is_dir() and report.is_newer_than(ValidationReport(folder.with_suffix(".md"), report.fidelity))
+            if earlier and not CHECKED_GRAPHS_IN_USE.holds(folder):
                 shutil.rmtree(folder, onexc=self._writable_then_retried)
 
     def _writable_then_retried(self, remove: Callable[[str], Any], path: str, error: BaseException) -> None:

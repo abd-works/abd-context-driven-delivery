@@ -81,8 +81,8 @@ class Validate(GuidanceAction):
         self._work_on(guidance)
         self._rule = self._rule_named(rule, paths)
         self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))
-        report = self._report(graph_named=bool(graph))
-        return self._saved(report)
+        report = self._report_released(graph_named=bool(graph))
+        return report
 
     def _rule_named(self, name: str | None, paths: list[str] | None) -> Rule | None:
         """The rule name names among the rules the listed guidance checks, each at the fidelity this call works at, and
@@ -96,6 +96,14 @@ class Validate(GuidanceAction):
         if found is None:
             raise UnknownRule(name, list(dict.fromkeys(rule.slug for rule in rules)))
         return found
+
+    def _report_released(self, graph_named: bool) -> str:
+        """The report, saved, with this call's claim on its checked graph ended once it is saved or has failed: a newer
+        report of its fidelity may then drop the graph, as it drops every earlier one."""
+        try:
+            return self._saved(self._report(graph_named))
+        finally:
+            self._graph.reports.release()
 
     def _saved(self, report: str) -> str:
         """Save the report into this call's report files, with the violations of the graph it checked beside them, and

@@ -61,7 +61,12 @@ class CheckedGraph:
         self._built_from = self._graph_prefixes()
         self._reports = ReportFiles(session, self._checked_fidelities)
         self._checked: SavedGraph | None = None
-        self._files: list[Path] = self._graph_files()
+        try:
+            self._files: list[Path] = self._graph_files()
+        except BaseException:
+            # The call ends here, so its claim on its checked graph ends with it: it is logged and raised as it was.
+            self._reports.release()
+            raise
 
     @property
     def session(self) -> Session:
