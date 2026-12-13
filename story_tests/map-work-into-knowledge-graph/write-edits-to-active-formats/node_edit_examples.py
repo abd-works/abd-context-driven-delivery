@@ -18,6 +18,8 @@ CLASS_MODEL_TEXT = """# Change Log Persistence Model
 
 The session's record of every edit, see [ChangeLog](#changelog).
 
+------
+----
 + append(change: NodeChange): NodeChange
 - _write(change: NodeChange): None
 
@@ -25,6 +27,7 @@ The session's record of every edit, see [ChangeLog](#changelog).
 
 One edit to the model.
 
+------
 + position: int
 """
 # The same class model with members on each card: ChangeLog's constructor, property and operation under the card's

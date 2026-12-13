@@ -314,7 +314,7 @@ with story("Write Node Edit To Markdown"):
             #   -> HeadingNodeLines.moved_before -> MovedInGraph.made -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.move_before", file=CLASS_MODEL, read_path="node-change", other={"file": CLASS_MODEL, "read_path": "change-log"})
         with then("harness/graph/.context/change-log-persistence-model.md holds the card of NodeChange just before the card of ChangeLog, every other line as it was"):
-            expect(self.project.written.splitlines()).to(equal(["# Change Log Persistence Model", "", "## NodeChange <<Value Object>>", "", "One edit to the model.", "", "+ position: int", "", "## ChangeLog", "", "The session's record of every edit, see [ChangeLog](#changelog).", "", "+ append(change: NodeChange): NodeChange", "- _write(change: NodeChange): None"]))
+            expect(self.project.written.splitlines()).to(equal(["# Change Log Persistence Model", "", "## NodeChange <<Value Object>>", "", "One edit to the model.", "", "------", "+ position: int", "", "## ChangeLog", "", "The session's record of every edit, see [ChangeLog](#changelog).", "", "------", "----", "+ append(change: NodeChange): NodeChange", "- _write(change: NodeChange): None"]))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
@@ -515,7 +515,7 @@ with story("Write Node Edit To Markdown"):
             #   -> HeadingNodeLines at the class's place in the card file -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.move_before", file=CLASS_MODEL, read_path="graph/node-change", other={"file": CLASS_MODEL, "read_path": "graph/change-log"})
         with then("harness/graph/.context/change-log-persistence-model.md holds the card of NodeChange just before the card of ChangeLog, every other line as it was"):
-            expect(self.project.written).to(equal("# Change Log Persistence Model\n\n## NodeChange <<Value Object>>\n\nOne edit to the model.\n\n+ position: int\n\n## ChangeLog\n\nThe session's record of every edit, see [ChangeLog](#changelog).\n\n+ append(change: NodeChange): NodeChange\n- _write(change: NodeChange): None\n"))
+            expect(self.project.written).to(equal("# Change Log Persistence Model\n\n## NodeChange <<Value Object>>\n\nOne edit to the model.\n\n------\n+ position: int\n\n## ChangeLog\n\nThe session's record of every edit, see [ChangeLog](#changelog).\n\n------\n----\n+ append(change: NodeChange): NodeChange\n- _write(change: NodeChange): None\n"))
         with and_("the knowledge graph places each node of harness/graph/.context/change-log-persistence-model.md at the lines a read of the files does now"):
             held = self.project.places_held()
             expect(held).to(equal(self.project.places_read_again()))
@@ -532,7 +532,7 @@ with story("Write Node Edit To Markdown"):
             #   -> python writes no line -> lines_written_in("markdown") -> HeadingNodeLines at the card -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.move_before", file=CLASS_CODE, read_path="graph/node-change", other={"file": CLASS_CODE, "read_path": "graph/change-log"})
         with then("harness/graph/.context/change-log-persistence-model.md holds the card of NodeChange just before the card of ChangeLog, every other line as it was"):
-            expect(self.project.written).to(equal("# Change Log Persistence Model\n\n## NodeChange <<Value Object>>\n\nOne edit to the model.\n\n+ position: int\n\n## ChangeLog\n\nThe session's record of every edit, see [ChangeLog](#changelog).\n\n+ append(change: NodeChange): NodeChange\n- _write(change: NodeChange): None\n"))
+            expect(self.project.written).to(equal("# Change Log Persistence Model\n\n## NodeChange <<Value Object>>\n\nOne edit to the model.\n\n------\n+ position: int\n\n## ChangeLog\n\nThe session's record of every edit, see [ChangeLog](#changelog).\n\n------\n----\n+ append(change: NodeChange): NodeChange\n- _write(change: NodeChange): None\n"))
         with and_("the knowledge graph places each node of harness/graph/.context/change-log-persistence-model.md at the lines a read of the files does now"):
             held = self.project.places_held()
             expect(held).to(equal(self.project.places_read_again()))
