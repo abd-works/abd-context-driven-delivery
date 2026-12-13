@@ -1,6 +1,7 @@
 """A practice's explorer tree, built from its edges: a long chain of relationship edges, such as operations each
 invoking the next, is placed whole, however much deeper it runs than Python's call stack."""
 
+import gc
 import json
 import sys
 import threading
@@ -9,12 +10,13 @@ from collections.abc import Callable
 from unittest.mock import patch
 
 from expects import be_above, be_below, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.graph.graph import Graph, Node, NodeTree
 from harness.graph.location import Location
 from harness.graph.node_filter import Filter
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 
@@ -66,9 +68,15 @@ with description("a practice's explorer tree"):
                 other = part.add_file("OoadClass", f"other{index}.py", f"Other{index}")
                 graph.edges.link("owns", part.root, other)
                 graph.edges.relate("depends_on", self.cart, other)
+            # The cdd server settles its heap once a graph is built, so the collections a rebuild sets off walk only
+            # what the rebuild made, never the graph or what the rest of the process holds.
+            SETTLED_HEAP.settle_held()
             started = time.perf_counter()
             part.root.tree.rebuild()
             self.seconds = time.perf_counter() - started
+
+        with after.all:
+            gc.unfreeze()
 
         with it("should place every class it depends on under one group for the kind"):
             groups = [child for child in self.cart.children if child.is_group]
@@ -88,9 +96,15 @@ with description("a practice's explorer tree"):
                 for index in range(100):
                     graph.edges.link("owns", held, part.add_file("Operation", f"c{number}step{index}"))
                 self.classes.append(held)
+            # The cdd server settles its heap once a graph is built, so the collections a rebuild sets off walk only
+            # what the rebuild made, never the graph or what the rest of the process holds.
+            SETTLED_HEAP.settle_held()
             started = time.perf_counter()
             part.root.tree.rebuild()
             self.seconds = time.perf_counter() - started
+
+        with after.all:
+            gc.unfreeze()
 
         with it("should place each class's operations under it"):
             expect({len(held.children) for held in self.classes}).to(equal({100}))

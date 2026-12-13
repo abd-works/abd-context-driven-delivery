@@ -1060,25 +1060,29 @@ class NodeTree:
         node named for the edge's kind, made when the first such edge is placed. Edges are placed kind by kind, but for
         the parts its practice lists in source order, which are placed in the order their file writes them. A kind no
         one filters by, the belongsTo back-edge and scopes, is no part of the explorer tree. The node's edges are read
-        once, by kind, and a node no edge leaves, as most are, places nothing."""
-        index = self._node.practice.reading.in_graph.edge_index
-        leaving = index.leaving_by_kind(self._node)
+        once, by kind, and whether each follows its file's order is asked once an edge: a class of thousands of
+        operations asked it four times an edge. A node no edge leaves, as most are, places nothing."""
+        node = self._node
+        index = node.practice.reading.in_graph.edge_index
+        leaving = index.leaving_by_kind(node)
         if not leaving:
             return
         types = offered.of(index)
-        kinds = [edge_type.kind for edge_type in types if edge_type.kind in leaving]
-        written = self._parts_in_source_order(kinds, leaving)
+        marked = [[(edge, self._follows_source(edge)) for edge in leaving[edge_type.kind]] for edge_type in types if edge_type.kind in leaving]
+        # The node's parts its practice lists in source order, in the order their file writes them whatever their kind:
+        # a describe's states and observations, or a story's background and scenarios, read as the file has them.
+        written = sorted((edge for edges in marked for edge, follows in edges if follows and edge.display == "direct"), key=self._source_position)
         gathered = self._gathered_parts(types)
-        for kind in kinds:
-            for edge in self._edges_in_source_order(leaving[kind]):
-                if id(edge.child) in gathered:
+        for edges in marked:
+            for edge, follows in self._edges_in_source_order(edges):
+                if gathered and id(edge.child) in gathered:
                     continue
-                if not self._is_written_part(edge):
-                    yield edge.child, self._node if edge.display in ("direct", GATHERED) else self._holder_for(edge.kind)
+                if not follows or edge.display != "direct":
+                    yield edge.child, node if edge.display in ("direct", GATHERED) else self._holder_for(edge.kind)
                     continue
                 # The node's parts of every kind are placed together, where the first of them comes.
                 for part in written:
-                    yield part.child, self._node
+                    yield part.child, node
                 written = []
 
     def _gathered_parts(self, types: list[EdgeType]) -> set[int]:
@@ -1090,16 +1094,6 @@ class NodeTree:
         edges = self._node.graph.edges
         parts = [edge.child for edge_type in types if edge_type.display == "direct" for edge in edges.from_parent(edge_type.kind, self._node)]
         return {id(edge.child) for part in parts for kind in gathering for edge in edges.from_parent(kind, part) if edge.child is not part}
-
-    def _parts_in_source_order(self, kinds: list[str], leaving: dict[str, list[Edge]]) -> list[Edge]:
-        """The direct edges of kinds to the node's parts its practice lists in source order, in the order their file
-        writes them, whatever their kind: a describe's states and observations, or a story's background and scenarios,
-        read as the file has them, not kind by kind. leaving holds the node's edges by kind."""
-        parts = [edge for kind in kinds for edge in leaving[kind] if self._is_written_part(edge)]
-        return sorted(parts, key=self._source_position)
-
-    def _is_written_part(self, edge: Edge) -> bool:
-        return edge.display == "direct" and self._follows_source(edge)
 
     def _holder_for(self, kind: str) -> Node:
         """The child named for kind that grouped and relationship edges of that kind sit under, made the first time."""
@@ -1118,18 +1112,20 @@ class NodeTree:
         self._holders[kind] = holder
         return holder
 
-    def _edges_in_source_order(self, matched: list[Edge]) -> list[Edge]:
-        """matched, edges of one kind leaving the node, with those to parts its practice lists in source order in the
-        order their file writes them, each in a place such a part held."""
-        ordered = sorted((edge for edge in matched if self._follows_source(edge)), key=self._source_position)
+    def _edges_in_source_order(self, matched: list[tuple[Edge, bool]]) -> list[tuple[Edge, bool]]:
+        """matched, edges of one kind leaving the node, each with whether it leads to a part its practice lists in
+        source order, with those parts in the order their file writes them, each in a place such a part held."""
+        ordered = sorted((edge for edge, follows in matched if follows), key=self._source_position)
+        if not ordered:
+            return matched
         cursor = 0
-        placed: list[Edge] = []
-        for edge in matched:
-            if self._follows_source(edge):
-                placed.append(ordered[cursor])
+        placed: list[tuple[Edge, bool]] = []
+        for edge, follows in matched:
+            if follows:
+                placed.append((ordered[cursor], True))
                 cursor += 1
             else:
-                placed.append(edge)
+                placed.append((edge, False))
         return placed
 
     def _follows_source(self, edge: Edge) -> bool:

@@ -1,6 +1,8 @@
 """Mamba spec: a Clean Engineering model drawn on a Claude Whiteboard as its drawio is drawn, and read back as the same
 model."""
 
+import shutil
+import tempfile
 from pathlib import Path
 from expects import be_above, be_false, be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
@@ -10,7 +12,9 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import Clea
 from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import DiagramArrow
 from cdd_guidance.practices.clean_engineering.model.diagram.class_view import CLASSES_ON_ONE_PAGE
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import DiagramClass
-from harness.guidance.practice_formats import Written
+from cdd_guidance.actions.render.rendered_file import RenderedFile
+from harness.guidance.practice_formats import Rendered, Written
+from harness.markdown.format import Format
 from harness.whiteboard import Box
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -109,8 +113,10 @@ def cards_of(board: Whiteboard, role: str = "class") -> dict:
     return {element.text.split("**")[1]: element for element in board.elements if isinstance(element, Shape) and element.role == role}
 
 
+# Each context draws its own model once for its examples, which only read the board: a board drawn again for each
+# example, and again by each context inside another, took most of a unit example's budget.
 with description("a class model drawn on a Claude whiteboard") as self:
-    with before.each:
+    with before.all:
         self.source = orders_class_model()
         self.text = WhiteboardCleanEngineeringModel().render(self.source)
         self.board = Whiteboard.from_text(self.text)
@@ -122,7 +128,7 @@ with description("a class model drawn on a Claude whiteboard") as self:
         ]))
 
     with context("with a class folded into another's card"):
-        with before.each:
+        with before.all:
             self.source = orders_class_model()
             cart = self.source.modules[0].classes[0]
             repository = _class_with("CartRepository", 4, [Property(name="carts", type_hint="List[Cart]")])
@@ -165,7 +171,8 @@ with description("a class model drawn on a Claude whiteboard") as self:
         expect(summary(WhiteboardCleanEngineeringModel().parse(self.text))).to(equal(summary(self.source)))
 
     with context("where a class depends on the class that holds it"):
-        with before.each:
+        with before.all:
+            self.source = orders_class_model()
             line = self.source.modules[0].classes[1]
             line.dependencies.append(Relationship(target="Cart", kind="dependency", label="totals"))
             self.board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(self.source))
@@ -178,7 +185,7 @@ with description("a class model drawn on a Claude whiteboard") as self:
             expect(joining).to(equal(["composition"]))
 
     with context("that is too big for one page"):
-        with before.each:
+        with before.all:
             self.source = two_module_model(CLASSES_ON_ONE_PAGE // 2 + 1)
             self.text = WhiteboardCleanEngineeringModel().render(self.source)
             self.board = Whiteboard.from_text(self.text)
@@ -195,7 +202,8 @@ with description("a class model drawn on a Claude whiteboard") as self:
 
         # Each of the two pages shows the other module's class on a card of its own, so each draws the inheritance.
         with context("where a class of one module derives from a class of the other"):
-            with before.each:
+            with before.all:
+                self.source = two_module_model(CLASSES_ON_ONE_PAGE // 2 + 1)
                 self.source.modules[1].classes[1].bases = ["Billing2"]
                 self.board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(self.source))
 
@@ -455,14 +463,13 @@ with description("a modules view drawn on a Claude whiteboard") as self:
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
-    import tempfile
-    from cdd_guidance.actions.render.rendered_file import RenderedFile
-    from harness.guidance.practice_formats import Rendered
-    from harness.markdown.format import Format
-
-    file = Path(tempfile.mkdtemp(prefix="board-title-")) / name
-    RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
-    return Whiteboard.from_text(file.read_text(encoding="utf-8"))
+    folder = Path(tempfile.mkdtemp(prefix="board-title-"))
+    try:
+        file = folder / name
+        RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
+        return Whiteboard.from_text(file.read_text(encoding="utf-8"))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 with description("a Clean Engineering board saved as its file") as self:

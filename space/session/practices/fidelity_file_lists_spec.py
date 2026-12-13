@@ -169,8 +169,11 @@ with description("the code a fidelity that writes a folder for each module lists
         (self.repo / ".git").mkdir()
         (self.repo / "shop").mkdir()
         (self.repo / "shop" / "basket.py").write_text("class Basket:\n    pass\n", encoding="utf-8")
-        Sessions(self.repo).switch("alpha", self.repo, create=True)
-        self.session = Sessions(self.repo).current()
+        # The sessions a call finds, serving one answer as a call does: sessions made anew read the session's record
+        # from its file for every fact a fidelity's files are found by, 400 times for one listing.
+        sessions = self.home.sessions(self.repo)
+        sessions.switch("alpha", self.repo, create=True)
+        self.session = sessions.current()
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)

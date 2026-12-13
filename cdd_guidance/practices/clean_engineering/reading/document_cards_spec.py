@@ -38,86 +38,117 @@ _CART = "export class Cart {\n  total() { return 1; }\n}\n"
 _TILL = "export class Till {\n  ring() { return 2; }\n}\n"
 
 
-with description("a model document describing two classes of the code, each in its own file"):
-    with before.each:
+class _Shop:
+    """A shop's code and its model document in a folder of their own, read into a graph."""
+
+    def __init__(self) -> None:
         self.root = Path(tempfile.mkdtemp(prefix="cdd-cards-"))
         (self.root / "src" / ".context").mkdir(parents=True)
         self.document = self.root / "src" / ".context" / "shop-model.md"
         self.document.write_text(_MODEL, encoding="utf-8")
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
         (self.root / "src" / "till.ts").write_text(_TILL, encoding="utf-8")
-
-        def loaded() -> Graph:
-            graph = Graph()
-            graph.kept_in = Path(tempfile.mkdtemp(prefix="cdd-cards-kept-", dir=self.root))
-            graph.load_files(str(self.root), ["clean_engineering"], ["src"])
-            return graph
-
-        self.loaded = loaded
-        self.graph = loaded()
+        self.graph = self.loaded()
         self.reading = self.graph.practices.opened["clean_engineering"].reading
 
-        def rewritten(text: str) -> list[str]:
-            self.document.write_text(text, encoding="utf-8")
-            return [path.name for path in self.reading.read_with([self.document])]
+    def loaded(self) -> Graph:
+        """A graph built afresh from the shop's files."""
+        graph = Graph()
+        graph.kept_in = Path(tempfile.mkdtemp(prefix="cdd-cards-kept-", dir=self.root))
+        graph.load_files(str(self.root), ["clean_engineering"], ["src"])
+        return graph
 
-        def refreshed_as_built() -> dict:
-            self.graph.refresh([str(self.document)])
-            return state_differences(graph_state(self.graph), graph_state(loaded()))
+    def rewritten(self, text: str) -> list[str]:
+        """The names of the code files the reading reads again once the document holds text."""
+        self.document.write_text(text, encoding="utf-8")
+        return [path.name for path in self.reading.read_with([self.document])]
 
-        self.rewritten, self.refreshed_as_built = rewritten, refreshed_as_built
+    def refreshed_as_built(self) -> dict:
+        """How the graph, refreshed with the document, differs from a fresh build of the files."""
+        self.graph.refresh([str(self.document)])
+        return state_differences(graph_state(self.graph), graph_state(self.loaded()))
 
-    with after.each:
+    def leave(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
 
+
+# Each context reads its shop once for its examples, which read what it found and refresh the graph after it, in turn:
+# a shop read afresh for each example took most of a unit example's budget before the example began.
+with description("a model document describing two classes of the code, each in its own file"):
     with context("with one class's description reworded"):
-        with before.each:
-            self.read = self.rewritten(_MODEL.replace("Rings up a cart.", "Rings up a whole cart."))
+        with before.all:
+            self.shop = _Shop()
+            self.read = self.shop.rewritten(_MODEL.replace("Rings up a cart.", "Rings up a whole cart."))
+
+        with after.all:
+            self.shop.leave()
 
         with it("should read again the code of that class alone"):
             expect(self.read).to(equal(["till.ts"]))
 
         with it("should leave the graph a fresh build leaves"):
-            expect(self.refreshed_as_built()).to(equal({}))
+            expect(self.shop.refreshed_as_built()).to(equal({}))
 
     with context("with lines added above every card"):
-        with before.each:
-            self.read = self.rewritten(_MODEL.replace("## shop\n", "## shop\n\nThe shop's classes.\n", 1).replace("### Cart", "A line above the cart.\n\n### Cart", 1))
+        with before.all:
+            self.shop = _Shop()
+            self.read = self.shop.rewritten(_MODEL.replace("## shop\n", "## shop\n\nThe shop's classes.\n", 1).replace("### Cart", "A line above the cart.\n\n### Cart", 1))
+
+        with after.all:
+            self.shop.leave()
 
         with it("should read again the code of every class"):
             expect(self.read).to(equal(["cart.ts", "till.ts"]))
 
     with context("with a line added to the first card, moving the card below it"):
-        with before.each:
-            self.read = self.rewritten(_MODEL.replace("Holds what a shopper picked.", "Holds what a shopper picked.\nKept until checkout."))
+        with before.all:
+            self.shop = _Shop()
+            self.read = self.shop.rewritten(_MODEL.replace("Holds what a shopper picked.", "Holds what a shopper picked.\nKept until checkout."))
+
+        with after.all:
+            self.shop.leave()
 
         with it("should read again the code of the first class alone"):
             expect(self.read).to(equal(["cart.ts"]))
 
         with it("should leave the graph a fresh build leaves, the second class at its card's new lines"):
-            expect(self.refreshed_as_built()).to(equal({}))
+            expect(self.shop.refreshed_as_built()).to(equal({}))
 
     with context("with a member the code does not declare taken off a card"):
-        with before.each:
-            self.read = self.rewritten(_MODEL.replace("+ empty(): boolean\n", ""))
+        with before.all:
+            self.shop = _Shop()
+            self.read = self.shop.rewritten(_MODEL.replace("+ empty(): boolean\n", ""))
+
+        with after.all:
+            self.shop.leave()
 
         with it("should read again the code of that class"):
             expect(self.read).to(equal(["cart.ts"]))
 
         with it("should leave the graph a fresh build leaves"):
-            expect(self.refreshed_as_built()).to(equal({}))
+            expect(self.shop.refreshed_as_built()).to(equal({}))
 
     with context("with a card taken out"):
-        with before.each:
-            self.read = self.rewritten(_MODEL[: _MODEL.index("### Till")].rstrip() + "\n")
+        with before.all:
+            self.shop = _Shop()
+            self.read = self.shop.rewritten(_MODEL[: _MODEL.index("### Till")].rstrip() + "\n")
+
+        with after.all:
+            self.shop.leave()
 
         with it("should read again the code of the class it described"):
             expect(self.read).to(equal(["till.ts"]))
 
         with it("should leave the graph a fresh build leaves"):
-            expect(self.refreshed_as_built()).to(equal({}))
+            expect(self.shop.refreshed_as_built()).to(equal({}))
 
     with context("with the document taken away"):
+        with before.all:
+            self.shop = _Shop()
+            self.shop.document.unlink()
+
+        with after.all:
+            self.shop.leave()
+
         with it("should read again the code of every class it described"):
-            self.document.unlink()
-            expect([path.name for path in self.reading.read_with([self.document])]).to(equal(["cart.ts", "till.ts"]))
+            expect([path.name for path in self.shop.reading.read_with([self.shop.document])]).to(equal(["cart.ts", "till.ts"]))

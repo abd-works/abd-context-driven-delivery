@@ -66,6 +66,10 @@ def _told(changes: GraphChanges) -> dict:
 
 
 with description("what changed in a graph since it was answered last"):
+    with before.all:
+        # The first graph a process reads loads the code's parsers and the practices' guidance, 70 ms once.
+        _Shop().leave()
+
     with before.each:
         self.shop = _Shop()
 
@@ -101,9 +105,24 @@ with description("what changed in a graph since it was answered last"):
             answered, whole = self.shop.refreshed("src/till.ts", _FILES["src/till.ts"].replace("try { return cart.total(); } catch (e) { }", "return cart.total();"))
             expect(_told(answered)).to(equal(_told(whole)))
 
-        with it("should be the same for each of several changes, one after another"):
-            told = [self.shop.refreshed("src/cart.ts", text) for text in (_GROWN, _SWAPPED, None, _FILES["src/cart.ts"])]
-            expect([_told(answered) for answered, _ in told]).to(equal([_told(whole) for _, whole in told]))
+        # Four refreshes of one graph take longer than a unit example: they are made once for the examples below.
+        with context("for several changes, one after another"):
+            with before.all:
+                shop = _Shop()
+                self.told = [shop.refreshed("src/cart.ts", text) for text in (_GROWN, _SWAPPED, None, _FILES["src/cart.ts"])]
+                shop.leave()
+
+            with it("should be the same after the first, a member added"):
+                expect(_told(self.told[0][0])).to(equal(_told(self.told[0][1])))
+
+            with it("should be the same after the second, two members changing places"):
+                expect(_told(self.told[1][0])).to(equal(_told(self.told[1][1])))
+
+            with it("should be the same after the third, the file deleted"):
+                expect(_told(self.told[2][0])).to(equal(_told(self.told[2][1])))
+
+            with it("should be the same after the fourth, the file written again"):
+                expect(_told(self.told[3][0])).to(equal(_told(self.told[3][1])))
 
         with it("should be the same after more nodes were touched than are kept for a reader"):
             self.shop.graph.practices.opened["clean_engineering"].reading.in_graph.touched.forget()

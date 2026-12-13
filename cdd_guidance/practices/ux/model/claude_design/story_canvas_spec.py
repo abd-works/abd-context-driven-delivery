@@ -142,12 +142,9 @@ with description("a link from outside a story canvas to one node of its explorer
 
 
 with description("a Claude Design story map") as self:
-    # The first canvas a process draws reads the canvas's templates and imports its writers, which later draws use as
-    # they are; draw one here, so the first example does not pay for that.
+    # The canvas of the story map whose step is shown on a screen, drawn once for every example that only reads it: each
+    # draw takes tens of milliseconds, and the contexts that draw a canvas of their own paid for this one too.
     with before.all:
-        GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
-
-    with before.each:
         self.files = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
         self.canvas = json.loads(self.files["project/canvas.json"])
 
