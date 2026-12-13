@@ -409,31 +409,47 @@ class EdgeIndex:
         """Take removed out of every index, each child that lost its direct edge given its next one, and the places of
         the nodes it changed forgotten: each child of a direct edge, and its siblings of that kind after it, whose
         place among them it changed."""
-        moved_places: list[Node] = []
-        for edge in removed:
-            self._edges[edge.kind].take_out(edge)
-            moved_places.extend(self._unindexed(edge))
-        for child in {id(edge.child): edge.child for edge in removed if edge.display == "direct"}.values():
+        moved_places = self._unindexed(removed)
+        direct_children = {id(edge.child): edge.child for edge in removed if edge.display == "direct"}
+        for child in direct_children.values():
             self._direct_edge_found_again(child)
-        for node in {id(node): node for node in moved_places}.values():
+        moved_places.update(direct_children)
+        for node in moved_places.values():
             self._placed(node)
 
-    def _unindexed(self, edge: Edge) -> list[Node]:
-        """Take edge, already off its kind's list, out of the pairs, the parent's and the child's edges; the nodes whose
-        place it changed: for a direct edge its child and the siblings of its kind after it."""
-        kind = edge.kind
-        self._touch(edge)
-        self._logged(WENT, edge)
-        self._pairs[kind].discard((id(edge.parent), id(edge.child)))
-        siblings = self._from_parent[kind].get(id(edge.parent), [])
-        at = next((index for index, held in enumerate(siblings) if held is edge), len(siblings))
-        after = [held.child for held in siblings[at + 1:]]
-        del siblings[at:at + 1]
-        if not siblings:
-            self._from_parent[kind].pop(id(edge.parent), None)
-        reaching = self._to_child.get(id(edge.child), [])
-        self._to_child[id(edge.child)] = [held for held in reaching if held is not edge]
-        return [edge.child, *after] if edge.display == "direct" else []
+    def _unindexed(self, removed: list[Edge]) -> dict[int, Node]:
+        """Take removed out of their kinds' lists, the pairs, the parents' and the children's edges; the nodes whose
+        place that changed, by ``id``, in order: for a direct edge its child and the siblings of its kind after it. Each
+        parent's edges of a kind, and each child's edges, are looked through once for all of removed: taking them out
+        one at a time looked through them once for each, and a worker's answer dropping the 10,000 parts of one node
+        held the server thread taking it for 3.6 s, which every other call of the cdd server waited behind (#215, #216)."""
+        leaving: dict[tuple[str, int], set[int]] = {}
+        reaching: dict[int, set[int]] = {}
+        for edge in removed:
+            self._edges[edge.kind].take_out(edge)
+            self._touch(edge)
+            self._logged(WENT, edge)
+            self._pairs[edge.kind].discard((id(edge.parent), id(edge.child)))
+            leaving.setdefault((edge.kind, id(edge.parent)), set()).add(id(edge))
+            reaching.setdefault(id(edge.child), set()).add(id(edge))
+        for child_key, gone in reaching.items():
+            self._to_child[child_key] = [held for held in self._to_child.get(child_key, []) if id(held) not in gone]
+        return self._left_by_parents(leaving)
+
+    def _left_by_parents(self, leaving: dict[tuple[str, int], set[int]]) -> dict[int, Node]:
+        """Take the edges whose ``id`` leaving names out of each parent's edges of their kind, which leaving keys by the
+        kind and the parent's ``id``; the nodes whose place that changed, by ``id``, in order: for a direct kind each
+        child of the parent's edges from the first taken out on, the children taken out among them."""
+        moved: dict[int, Node] = {}
+        for (kind, parent_key), gone in leaving.items():
+            siblings = self._from_parent[kind].get(parent_key, [])
+            first = next((at for at, held in enumerate(siblings) if id(held) in gone), len(siblings))
+            if first < len(siblings) and siblings[first].display == "direct":
+                moved.update((id(held.child), held.child) for held in siblings[first:])
+            siblings[:] = [held for held in siblings if id(held) not in gone]
+            if not siblings:
+                self._from_parent[kind].pop(parent_key, None)
+        return moved
 
     def _direct_edge_found_again(self, child: Node) -> None:
         """Give child its first direct edge again, among those still reaching it, once one of its direct edges changed:
@@ -528,8 +544,7 @@ class EdgeIndex:
         two parents' children forgotten."""
         kind, child = moved.kind, moved.child
         edge = Edge(moved.type, parent, child, moved.facts)
-        self._edges[kind].take_out(moved)
-        changed = self._unindexed(moved)
+        changed = list(self._unindexed([moved]).values())
         put_in_kind(self._edges[kind], edge)
         siblings = self._from_parent[kind].setdefault(id(parent), [])
         siblings.insert(at_under_parent(siblings), edge)

@@ -165,3 +165,77 @@ with description("an edge index dropping the edges touching some nodes that a te
 
         with it("should keep the edges of another kind"):
             expect([edge.child for edge in self.index.of("owns")]).to(equal([self.caller]))
+
+
+# #215 and #216: a worker's answer that drops every edge of one kind leaving a node, as it does when their order changed,
+# was taken out one edge at a time, each looking through its parent's other edges and its child's: 10,000 parts of one
+# node took 3.6 s, and 20,000 took 15 s, of Python on the server thread taking the answer, which every other call of
+# the cdd server waited behind. They are taken out together, each parent's edges and each child's looked through once.
+_MANY = 10_000
+
+
+def _parent_of_many(count: int) -> tuple[EdgeIndex, _Node, list[_Node], list]:
+    """An index holding a parent's count parts, the nodes each change of a part's place was told of, and the parent."""
+    placed: list = []
+    index = EdgeIndex(lambda: None, placed.append)
+    parent = _Node("parent")
+    parts = [_Node(f"part{at}") for at in range(count)]
+    for part in parts:
+        index.record(_OWNS, parent, part)
+    placed.clear()
+    return index, parent, parts, placed
+
+
+with description("an edge index dropping many edges at once"):
+    with context("given a parent of thousands of parts, every part dropped"):
+        with before.all:
+            self.index, self.parent, self.parts, self.placed = _parent_of_many(_MANY)
+            started = time.perf_counter()
+            self.dropped = self.index.drop(lambda edge: True)
+            self.seconds = time.perf_counter() - started
+
+        with it("should drop them within a unit example's budget"):
+            expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
+
+        with it("should hold no edge leaving the parent"):
+            expect(self.index.from_parent("owns", self.parent)).to(equal([]))
+
+        with it("should hang no part under the parent"):
+            expect([part for part in self.parts if self.index.direct_parent(part) is not None]).to(equal([]))
+
+    with context("given a node that thousands of callers call, every call dropped"):
+        with before.all:
+            self.index = EdgeIndex(lambda: None, lambda node: None)
+            self.called = _Node("called")
+            for at in range(_MANY):
+                self.index.record(_CALLS, _Node(f"caller{at}"), self.called)
+            started = time.perf_counter()
+            self.index.drop(lambda edge: True)
+            self.seconds = time.perf_counter() - started
+
+        with it("should drop them within a unit example's budget"):
+            expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
+
+        with it("should hold no edge reaching the node"):
+            expect(self.index.reaching(self.called)).to(equal([]))
+
+    with context("given a parent of five parts, the second and the fourth dropped"):
+        with before.each:
+            self.index, self.parent, self.parts, self.placed = _parent_of_many(5)
+            self.index.direct_parent(self.parts[0])
+            self.dropped = self.index.drop(lambda edge: edge.child in (self.parts[1], self.parts[3]))
+
+        with it("should answer the edges dropped, in the order they were recorded"):
+            expect([edge.child for edge in self.dropped]).to(equal([self.parts[1], self.parts[3]]))
+
+        with it("should keep the other parts under the parent, in their order"):
+            expect([edge.child for edge in self.index.from_parent("owns", self.parent)]).to(equal([self.parts[0], self.parts[2], self.parts[4]]))
+
+        with it("should tell of each part from the first dropped on, whose place changed, once each"):
+            expect(self.placed).to(equal(self.parts[1:]))
+
+        with it("should hang the dropped parts under no node"):
+            expect([self.index.direct_parent(part) for part in (self.parts[1], self.parts[3])]).to(equal([None, None]))
+
+        with it("should still hang the kept parts under the parent"):
+            expect([self.index.direct_parent(part) for part in (self.parts[0], self.parts[2], self.parts[4])]).to(equal([self.parent] * 3))
