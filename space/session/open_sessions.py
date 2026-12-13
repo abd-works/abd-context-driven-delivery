@@ -218,6 +218,8 @@ class SwitchedSession:
         if self.outside_worktree is not None:
             said.append(_switch_note("Outside worktree").format(chat=self._chat_works_in, session=self.session.name, worktree=self.outside_worktree) + "\n\n")
         said.append(self.told_on_opening)
-        if self.default_roots:
-            said.append(_switch_note("Default roots").format(roots=", ".join(self.default_roots)) + "\n\n")
+        # Worked out once: each practice's root reads session.json and the project's config again.
+        default_roots = self.default_roots
+        if default_roots:
+            said.append(_switch_note("Default roots").format(roots=", ".join(default_roots)) + "\n\n")
         return "".join(said) + self.session.log.instructions()
