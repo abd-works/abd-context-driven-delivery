@@ -475,10 +475,11 @@ class ClassDiagramWriter(ClassView):
         return positions, edges
 
     def _ids_now_of_held(self) -> Dict[str, str]:
-        """The id each card has now, by the id the drawing drawn over gives the same class's card when that differs."""
+        """The id each card has now, by the id the drawing drawn over gives the same class's card when that differs; a
+        class read for no node, as one a person drew, keeps the id it has."""
         now: Dict[str, str] = {}
         for cell_id, oclass in self.classes_by_cell.items():
-            held = DrawnPaths.held_id(oclass.node_path) if getattr(oclass, 'node_path', '') else None
+            held = DrawnPaths.held_id(oclass.node_path) if oclass.node_path else None
             if held and held != cell_id:
                 now[held] = cell_id
         return now
