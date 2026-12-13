@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import stat
 import threading
 import time
 from pathlib import Path
@@ -49,13 +50,18 @@ class FileSwap:
             raise
 
     def swap_in(self, staged: Path) -> None:
-        """Rename staged over the target."""
+        """Rename staged over the target. A target marked read-only refuses every try, so its refusal is raised at
+        once: waiting out the seconds only keeps the caller, such as a Story UI edit, from showing the failed save."""
         deadline = time.monotonic() + self._seconds
         while True:
             try:
                 os.replace(staged, self._target)
                 return
             except PermissionError:
-                if time.monotonic() >= deadline:
+                if time.monotonic() >= deadline or self._is_read_only():
                     raise
                 time.sleep(self._retry_seconds)
+
+    def _is_read_only(self) -> bool:
+        """Whether the target is marked read-only, which no reader letting go of it changes."""
+        return self._target.exists() and not self._target.stat().st_mode & stat.S_IWRITE

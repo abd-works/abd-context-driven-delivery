@@ -4,18 +4,21 @@ open a file to write it while a process maps it into memory, as ``git diff`` map
 
 import mmap
 import shutil
+import stat
 import tempfile
 import threading
 import time
 from pathlib import Path
 
-from expects import be_a, equal, expect
+from expects import be_a, be_below, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.process.file_swap import FileSwap
 
 # How long a reader keeps the file mapped before it lets go, as a git diff does for one file.
 _MAPPED_SECONDS = 0.03
+# Well under the swap's seconds of retries: a refusal given at once.
+_AT_ONCE_SECONDS = 0.5
 
 
 class _MappedFile:
@@ -77,6 +80,32 @@ with description("a file written whole by staging its text beside it") as self:
 
         with it("should hold the text once the reader lets go"):
             expect(self.file.read_text(encoding="utf-8")).to(equal("after"))
+
+        with it("should leave nothing beside it"):
+            expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
+
+    # Story UI spec "A delete the story map file refuses", 2026-12-13: a read-only story map refused each swap for the
+    # whole five seconds, so the Story UI showed the deleted story again only after its test stopped waiting.
+    with context("that is read-only"):
+        with before.each:
+            self.file.chmod(stat.S_IREAD)
+            started = time.monotonic()
+            try:
+                FileSwap(self.file).write_text("after")
+                self.refused = None
+            except PermissionError as refused:
+                self.refused = refused
+            self.waited = time.monotonic() - started
+            self.file.chmod(stat.S_IREAD | stat.S_IWRITE)
+
+        with it("should refuse the write"):
+            expect(self.refused).to(be_a(PermissionError))
+
+        with it("should refuse it at once, since waiting never makes the file writable"):
+            expect(self.waited).to(be_below(_AT_ONCE_SECONDS))
+
+        with it("should keep the text it held"):
+            expect(self.file.read_text(encoding="utf-8")).to(equal("before"))
 
         with it("should leave nothing beside it"):
             expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
