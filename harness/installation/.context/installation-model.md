@@ -86,8 +86,9 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 
 The line every file an install writes into a channel folder ends with, so a later install or a clean tells CDD's files from a person's.
 
-+ LINE: str
 ------
++ LINE: str
+----
 + on(text: str): str
 + is_on(file: Path): bool
 
@@ -96,8 +97,9 @@ The line every file an install writes into a channel folder ends with, so a late
 Where earlier catalogues put the files this catalogue publishes: a file named as one the install wrote, in the same channel, under the folder of a module the CDD repository holds or held. With the mark, it proves a file CDD wrote; a file neither proves is the person's own and is kept.
 
 + EarlierCatalogues(modules: ModuleFolders)
-+ of(repo: Path): EarlierCatalogues
 ------
+----
++ of(repo: Path): EarlierCatalogues
 + proves_written_by_cdd(file: Path, relative: str, listed: Iterable[str]): bool
 ---<<tells marked files by>>--> InstallMark
 ---<<reads module folders from>>--> RepositoryModuleFolders

@@ -310,10 +310,10 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 
 ## StoryType
 
+------
 + USER = "user"
 + SYSTEM = "system"
 + TECHNICAL = "technical"
-------
 + outline_mark: str
 	// (S), (S:system), or (S:technical)
 ----

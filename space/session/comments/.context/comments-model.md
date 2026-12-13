@@ -21,8 +21,6 @@ The comments a person writes for an AI chat on anything a pane shows: a node or 
 A session's comments, kept in its work folder's `comments.json` so they stay when a page reloads, and sent to a chat for the agent to act on. A comment is on lines of a file (the Files app) or on a subject that is not lines of a file (the board's violations and tickets); both kinds are kept, sent, edited and cleared by the same operations, by their anchor. Each change holds `comments.json` from its read to its write (`JsonFile.held`), since the board, the Files app and an agent's fix change one session's comments from several processes at once.
 
 + Comments(session: Session)
-+ load(session: str, call: ToolCall): Comments
-	// tool subject: the comments of the session whose session.json is session
 ------
 + session_file: str
 	// data field
@@ -33,6 +31,8 @@ A session's comments, kept in its work folder's `comments.json` so they stay whe
 + << composition >> subject_comments: list[SubjectComment]
 	// data field: every comment on a subject, such as a violation or a ticket, in the order written
 ----
++ load(session: str, call: ToolCall): Comments
+	// tool subject: the comments of the session whose session.json is session
 + show(): Comments
 	// every comment of the session, each with its state
 + on(path: str): list[LinesComment | NodeComment]
@@ -72,8 +72,6 @@ A session's comments, kept in its work folder's `comments.json` so they stay whe
 What every comment holds, whatever it is on: its words, and the chat and message it was sent in once it is sent. Its state is read from the chat's message, never kept twice.
 
 + Comment(text: str, sending: CommentSending | None = None)
-+ from_record(record: CommentRecord): LinesComment | NodeComment | SubjectComment
-	// on a subject when the record names one, else on lines of a file
 ------
 + text: str
 	// data field
@@ -89,6 +87,8 @@ What every comment holds, whatever it is on: its words, and the chat and message
 	// what the comment asks, its own words on one line, such as Name whose cart it is; the title of the card it becomes
 + sent_text: str
 ----
++ from_record(record: CommentRecord): LinesComment | NodeComment | SubjectComment
+	// on a subject when the record names one, else on lines of a file
 + reworded(text: str): LinesComment | NodeComment | SubjectComment
 	// abstract: the same place, new words, not sent
 + sent_in(sending: CommentSending): LinesComment | NodeComment | SubjectComment

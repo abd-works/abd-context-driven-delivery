@@ -26,11 +26,11 @@ One process CDD keeps under a name, such as a lane's cdd server, its front door,
 The per-user CDD launcher (`launcher.py`). A starter no Windows job holds starts the process itself; a starter inside a job, as every chat is, has a scheduled task Task Scheduler runs outside every job start it from a request file in `~/.cdd-launcher`, and waits up to 10 seconds for the answer. The task and its copy of `outside_job_launcher.py` are made by the installer or the first start.
 
 + OutsideJobLauncher(folder: Path, task_name: str, python: str | None = None)
-+ for_this_user(): OutsideJobLauncher
 ------
 + folder: Path
 + task_name: str
 ----
++ for_this_user(): OutsideJobLauncher
 + ensure(): None
 + start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
 	// raises OutsideJobStartFailed, saying what failed and how to fix it
