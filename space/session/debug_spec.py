@@ -40,6 +40,9 @@ with description("a session's debug instructions, which the chat bar's debug but
     with it("should write what it captured to a debug report in the session's folder"):
         expect(self.prompt).to(contain("session.write_file"))
 
+    with it("should name the report by its path from the project, in the session's record folder, not at the project's root"):
+        expect(self.prompt).to(contain(".sessions/<session>/debug/debug-{time}.md"))
+
     with it("should ask the person whether to fix the bug or log a defect"):
         expect([option in self.prompt for option in ('"Fix the bug"', '"Log a defect"', "AskUserQuestion")]).to(equal([True, True, True]))
 
