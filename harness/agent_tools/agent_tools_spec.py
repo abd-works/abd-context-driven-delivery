@@ -1441,6 +1441,25 @@ class Bin:
         return f"{self.label} on {other.label} of {other.shelf}"
 
 
+@agent_toolset
+class Drawer:
+    """A drawer of a cabinet its loader opens for the call, as a story node's loader opens its story map: two drawers one
+    call names are in the one cabinet the call opened."""
+
+    def __init__(self, label: str, cabinet: object) -> None:
+        self.label = label
+        self.cabinet = cabinet
+
+    @classmethod
+    @tool_subject
+    def load(cls, drawer: str, *, call: ToolCall) -> "Drawer":
+        return cls(drawer, call.made_once_while_loading("cabinet", object))
+
+    @_tool
+    def beside(self, other: "Drawer | None" = None) -> bool:
+        return other is not None and other.cabinet is self.cabinet
+
+
 with description("a domain class whose constructor takes collaborators"):
     # Actions log to the open session, so each example works on its own project rather than this repository's.
     with before.each:
@@ -1552,6 +1571,11 @@ with description("a domain class whose constructor takes collaborators"):
 
         with it("should load the object with the chat the call came from"):
             expect(self.lift.answer(self.call)).to(equal("pallet-1 lifted for chat-7"))
+
+    with context("whose loader opens what holds it for the call, with a tool that takes another of its kind"):
+        with it("should load both from what the call opened once while it loaded them"):
+            beside = ToolsetReference.of(Drawer).made().tools["beside"]
+            expect(beside.answer(ToolCall.sent({"drawer": "top", "other": "bottom"}, ThrowawayProject().root))).to(equal(True))
 
 
 with description("a toolset reference"):

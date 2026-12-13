@@ -68,9 +68,10 @@ _STEP_RENAME_BUDGET_SECONDS = 0.1
 # under alone: 0.27 to 0.32 s and 0.19 to 0.23 s here on 2026-12-13, where they took 0.39 to 0.50 s the day before on a
 # copy of the whole repository, adding 0.76 to 0.86 s and another actor 23 s before that; a story taken off is 0.14 to
 # 0.17 s, where it took 0.77 to 0.83 s; a story moved among those beside it 0.24 to 0.30 s, where it took 0.79 s
-# (card 2f5349326f11). The plan's budget is 100 ms for each.
+# (card 2f5349326f11), and 0.18 to 0.26 s once its story and the story it goes before were loaded from one map, made
+# once. The plan's budget is 100 ms for each.
 _STORY_ADDED_BUDGET_SECONDS = 0.5
-_STORY_MOVED_BUDGET_SECONDS = 0.6
+_STORY_MOVED_BUDGET_SECONDS = 0.5
 _STORY_REMOVED_BUDGET_SECONDS = 0.35
 _STEP_ADDED_BUDGET_SECONDS = 0.1
 # The most a change of a story map's node keeps in the Change Log, which keeps it in memory too until the graph is saved:

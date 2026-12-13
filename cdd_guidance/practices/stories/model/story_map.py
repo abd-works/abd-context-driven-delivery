@@ -2459,13 +2459,19 @@ class StoryMap(StoryNode, FormatAdapter):
     def load(cls, file: str, *, call: ToolCall) -> "StoryMap":
         """The story map in file, a Stories file named from the project: a story map, a scenario file, or a story test,
         as the knowledge graph of the session the call works in holds it, which the tools edit and save there. A file
-        outside the session's roots is refused (PathOutsideRootsError)."""
+        outside the session's roots is refused (PathOutsideRootsError). Two nodes one call names in the file, as a move
+        names the story moved and the story it goes before, are loaded from one map, made once
+        (``ToolCall.made_once_while_loading``): the second load made the map from the graph again, 85-90 ms on this
+        repository's story map (card 2f5349326f11)."""
         session = call.session
         path = session.paths.path_named(file)
-        files = session.session_files.file_manager
-        files.read(os.path.relpath(path, files.workpath))
-        opened = MAPS_KEPT_AFTER_EDITS.taken(path, session) or OpenedStoryMap(path, session)
-        return opened.shown(call)
+
+        def shown() -> StoryMap:
+            files = session.session_files.file_manager
+            files.read(os.path.relpath(path, files.workpath))
+            return (MAPS_KEPT_AFTER_EDITS.taken(path, session) or OpenedStoryMap(path, session)).shown(call)
+
+        return call.made_once_while_loading(f"story map {path.resolve()}", shown)
 
     @classmethod
     @mcp

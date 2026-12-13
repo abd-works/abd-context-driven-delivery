@@ -215,6 +215,28 @@ class ToolCall:
         """The node an edit tool changed for this call, which a chat is sent in place of the whole model the tool
         answers (``PersistentNode.for_chat``); none for a call that edited no node."""
         self._session: CallSession | None = None
+        self._made_while_loading: dict[str, Any] | None = None
+
+    @contextmanager
+    def loading_objects(self) -> Iterator[None]:
+        """While the tool loads the objects its call names, before it acts on any: what one loader makes for the call is
+        kept for the loaders after it (``made_once_while_loading``), so two objects named in one file, as a move names
+        the story moved and the story it goes before, open that file once. Nothing is kept once they are loaded, since the
+        tool may then change what was made."""
+        self._made_while_loading = {}
+        try:
+            yield
+        finally:
+            self._made_while_loading = None
+
+    def made_once_while_loading(self, key: str, make: Callable[[], Any]) -> Any:
+        """What make makes for key: made once while the call loads its objects, and answered again to each loader that
+        asks by the same key; made anew at any other time."""
+        if self._made_while_loading is None:
+            return make()
+        if key not in self._made_while_loading:
+            self._made_while_loading[key] = make()
+        return self._made_while_loading[key]
 
     def report_progress(self, message: str) -> None:
         """Tell whoever listens to this call what its tool is doing now, and keep it as its last progress; nothing is

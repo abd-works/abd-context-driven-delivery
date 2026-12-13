@@ -97,3 +97,28 @@ with description("a call being answered on a thread"):
             with CALLS_BEING_ANSWERED.answering(ToolCall()):
                 pass
             expect(list(CALLS_BEING_ANSWERED.threads_answering)).not_to(contain(threading.get_ident()))
+
+
+# A move names the story moved and the story it goes before, both on one story map: each loader made the map from the
+# graph, 85-90 ms each on this repository's story map (card 2f5349326f11).
+with description("a tool call loading the objects it names"):
+    with it("should make what two of its loaders ask for by one key once"):
+        call = ToolCall()
+        with call.loading_objects():
+            first = call.made_once_while_loading("story-map.md", object)
+            second = call.made_once_while_loading("story-map.md", object)
+        expect(first is second).to(equal(True))
+
+    with it("should make what they ask for by other keys apart"):
+        call = ToolCall()
+        with call.loading_objects():
+            first = call.made_once_while_loading("story-map.md", object)
+            second = call.made_once_while_loading("thin-slice.md", object)
+        expect(first is second).to(equal(False))
+
+    with context("that has loaded them"):
+        with it("should make again what is asked for after, since the call may have changed what it made"):
+            call = ToolCall()
+            with call.loading_objects():
+                first = call.made_once_while_loading("story-map.md", object)
+            expect(call.made_once_while_loading("story-map.md", object) is first).to(equal(False))

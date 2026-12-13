@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
 import importlib.util
 import inspect
@@ -891,15 +892,17 @@ class _OperationOnSubject:
         ]))
 
     def _body(self) -> ClassMember:
-        """The tool's body: load each object the call names, then the subject, then run the operation on it."""
+        """The tool's body: load each object the call names, then the subject, sharing what their loaders make for the
+        call (``ToolCall.loading_objects``), then run the operation on it."""
 
         @functools.wraps(self._operation)
         def on_subject(**arguments: Any) -> Any:
             call = arguments.get(SERVED_CALL)
             # What each object argument's loader takes from the call, the call itself included, as the subject's loader is handed it.
             from_call = {name: arguments[name] for name in self._taken if name in arguments}
-            self._load_named_objects(arguments, from_call)
-            found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            with call.loading_objects() if isinstance(call, ToolCall) else contextlib.nullcontext():
+                self._load_named_objects(arguments, from_call)
+                found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
             for name in self._taken:
                 arguments.pop(name, None)
             return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))

@@ -399,6 +399,23 @@ with description("a story map an edit saved, opened by the next call"):
             expect(self.names).to(equal(["Wrap Order", "Pay Order"]))
 
 
+with description("a story map two of whose stories one call names, as a move names the story and the story it goes before"):
+    with context("while the call loads them"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").rename("Wrap Order")
+            call = ToolCall({}, self.project.root)
+            with call.loading_objects():
+                self.moved = Story.load(_MAP_FILE, "sell-books/take-orders/pay-order", call=call)
+                self.before = Story.load(_MAP_FILE, "sell-books/take-orders/wrap-order", call=call)
+
+        with after.all:
+            self.project.removed()
+
+        with it("should load both from one map, made once"):
+            expect(self.moved.story_map is self.before.story_map).to(equal(True))
+
+
 with description("a story map loaded first by a chat's call, no graph saved yet"):
     with before.all:
         self.project = _Project()
