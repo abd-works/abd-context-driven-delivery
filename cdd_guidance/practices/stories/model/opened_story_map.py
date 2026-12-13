@@ -313,7 +313,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if not nodes or not others or not is_story_map_file(self._path):
             self._refused_off_own_lines()
         old_path, new_path = moved.read_path, self._path_under(before.read_path.rpartition("/")[0], moved)
-        shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path)))
+        kind = EditKind.MOVE if new_path == old_path else None
+        shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path), kind=kind))
         folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
@@ -779,7 +780,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         its increments again."""
         drawing = self._slice_drawing(format)
         if drawing is not None and before is not None:
-            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).taken_out(before)
+            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).taken_out(before, self._session.graph)
         self.slice_drawn_again(format)
 
     def _slice_drawing(self, format: str) -> Path | None:
@@ -1219,8 +1220,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         return shown
 
     def _shown_after(self, edit: LinesEdit) -> StoryMap:
-        """The map the graph holds once it took edit: for a story given another actor or kind, and a story or an epic renamed,
-        added to or removed from a story map, the map edited, whose part renamed or added takes its path and links from the graph
+        """The map the graph holds once it took edit: for a story given another actor or kind, a story or an epic renamed,
+        added to or removed from a story map, or moved among those beside it, the map edited, whose part renamed or added takes its path and links from the graph
         (``GraphStoryMap.take_now``), every other part being as the graph holds it already; else the map made from the
         graph again (``_shown_as_held``), as it is when another part's path ends as the old or new one of a part edited
         does, whose heading's anchor a file may number by how many are named alike."""
@@ -1236,6 +1237,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap, with_parts
 
         part, in_graph = edit.part, GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root)
+        if edit.kind is EditKind.MOVE:
+            in_graph.take_places(self._model)
+            return True
         if edit.kind is EditKind.REMOVAL:
             if not self._no_other_ends_as({each.read_path for each in with_parts(part)}, part):
                 return False

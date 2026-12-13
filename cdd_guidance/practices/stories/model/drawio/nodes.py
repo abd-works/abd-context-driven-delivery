@@ -34,7 +34,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap
 from harness.annotations.name import Name
 from harness.graph.drawn_ids import DrawnPaths
 from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
-from harness.guidance.practice_formats import Written
+from harness.guidance.practice_formats import PartDrawnWhole, Written
 from harness.whiteboard import Box
 
 # A sub-epic's estimate is never drawn narrower than this, however little room its bar leaves.
@@ -441,7 +441,15 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         """Draw the story map. Written in a folder, each epic, sub-epic, and story cell links to its ``story-map.md``
         entry there, and a story to its own file when one exists. With no target file, the cell has no link. Each cell
         the previous drawing held stays where it stood there, so the cards a person moved stay put."""
+        return self._drawn_from(canonical, written, "")
+
+    def render_alone(self, canonical: StoryMap, path: str, written: Written = Written()) -> str:
+        return self._drawn_from(canonical, written, path)
+
+    def _drawn_from(self, canonical: StoryMap, written: Written, alone: str) -> str:
+        """canonical drawn over the drawing written holds, only its epic at alone when alone names one."""
         drawn = self.copy_of(canonical)
+        drawn.alone = alone
         if written.folder is not None:
             drawn.links = StoryMapLinks(written.folder)
         drawn.kept_places = _KeptPlaces.from_text(written.previous or None)
@@ -463,11 +471,15 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         if not misread:
             return drawn
         drawn = self._drawn_with(self.kept_places.without(misread))
-        return drawn if not self._epics_read_otherwise(drawn) else self._drawn_with(None)
+        if not self._epics_read_otherwise(drawn):
+            return drawn
+        if self.alone:
+            raise PartDrawnWhole(f"the epic at {self.alone} reads back otherwise once laid out afresh")
+        return self._drawn_with(None)
 
     def _drawn_with(self, kept: Optional[_KeptPlaces]) -> str:
         """This story map drawn with each cell where kept places it; laid out afresh with none."""
-        vertices = [vertex for epic in self.epics for vertex in epic.cells()]
+        vertices = [vertex for epic in self.drawn_epics for vertex in epic.cells()]
         drawing = DrawioFile()
         page = drawing.add_page("Story Map", "story-map")
         for vertex in vertices:
@@ -481,12 +493,12 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
     def _epics_read_otherwise(self, drawn: str) -> Set[str]:
         """The cell id of each top epic of this map that drawn reads back with other stories, sub-epics, order or
         actors; every top epic when drawn reads back with other top epics."""
-        read = DrawIOStoryMap().parse(drawn).epics
-        if [drawn_shape(epic) for epic in read] == [drawn_shape(epic) for epic in self.epics]:
+        read, epics = DrawIOStoryMap().parse(drawn).epics, self.drawn_epics
+        if [drawn_shape(epic) for epic in read] == [drawn_shape(epic) for epic in epics]:
             return set()
-        if len(read) != len(self.epics):
-            return {epic.cell_id for epic in self.epics}
-        return {epic.cell_id for epic, back in zip(self.epics, read) if drawn_shape(epic) != drawn_shape(back)}
+        if len(read) != len(epics):
+            return {epic.cell_id for epic in epics}
+        return {epic.cell_id for epic, back in zip(epics, read) if drawn_shape(epic) != drawn_shape(back)}
 
     def parse(self, text: str, file: str = "") -> "DrawIOStoryMap":
         """Read the story map by where its cells sit, not their order in the file: draw.io saves cells back to

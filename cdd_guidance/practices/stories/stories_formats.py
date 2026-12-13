@@ -46,6 +46,18 @@ class ThinSlicedMap:
         return diagram().copy_of(self.story_map).render_thin_slice(written)
 
 
+class EpicDrawnAlone:
+    """The epic at path, at the top of story_map, to be drawn alone over a drawing of the map, each of its cells placed
+    where a drawing of the whole map places it (``DiagramStoryMap.render_alone``)."""
+
+    def __init__(self, story_map: StoryMap, path: str) -> None:
+        self.story_map = story_map
+        self.path = path
+
+    def semantic_type(self) -> str:
+        return self.story_map.semantic_type()
+
+
 class StoriesFormats(PracticeFormats):
     """The formats Stories reads and writes. Every render of Stories files draws the story map the session's knowledge
     graph holds of them: a story test in code carries its epic and sub-epic only in its folders, under the story map
@@ -121,6 +133,15 @@ class StoriesFormats(PracticeFormats):
         part = self._drawn_map(drawn).part_at(path)
         return ThinSlicedMap(part) if isinstance(drawn, ThinSlicedMap) else part
 
+    def part_drawn_alone(self, drawn: StoryMap | ThinSlicedMap, path: str) -> EpicDrawnAlone | None:
+        """The epic at path, at the top of drawn, drawn alone where a drawing of the whole map places it
+        (*EpicDrawnAlone*), from a copy of drawn holding only what a drawing shows (*DrawnMap* ``shown``); none for a thin
+        slice, whose lanes place each story by the epics and increments around it."""
+        if isinstance(drawn, ThinSlicedMap) or not any(epic.read_path == path for epic in drawn.epics):
+            return None
+        # Made once for every drawing an edit draws while the graph is held still (*HeldStill*).
+        return EpicDrawnAlone(HeldStill.made(("story map shown", id(drawn)), lambda: DrawnMap(drawn, with_slice=False).shown()), path)
+
     def _drawn_map(self, drawn: StoryMap | ThinSlicedMap) -> DrawnMap:
         return DrawnMap(drawn.story_map, with_slice=True) if isinstance(drawn, ThinSlicedMap) else DrawnMap(drawn, with_slice=False)
 
@@ -146,6 +167,9 @@ class StoriesFormats(PracticeFormats):
         if isinstance(request.drawn, ThinSlicedMap):
             diagram = self.adapter_class(request.format)
             return Rendered(request.format, request.drawn.drawn_by(diagram, request.written), layout_kept=diagram.keeps_thin_slice_layout)
+        if isinstance(request.drawn, EpicDrawnAlone):
+            drawn = request.drawn
+            return Rendered(request.format, self.adapter(request.format).render_alone(drawn.story_map, drawn.path, request.written), layout_kept=self._keeps_layout(request.format))
         if self._writes_scenarios_files(request):
             model = request.drawn if request.drawn is not None else self._object_model(request.content, request.source_format)
             markdown = self.adapter(request.format).copy_of(model)

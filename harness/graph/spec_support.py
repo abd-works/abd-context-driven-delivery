@@ -13,7 +13,7 @@ from typing import Any
 from harness.drawio import DrawioFile
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
-from harness.guidance.practice_formats import DrawnPart, Rendered
+from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, Rendered
 from harness.markdown.format import Format
 from harness.whiteboard import Box
 
@@ -90,10 +90,12 @@ def node_sent(entry: dict) -> dict:
 
 
 class DrawnModel:
-    """A model a drawing draws: its nodes, each its path and its label."""
+    """A model a drawing draws: its nodes, each its path and its label, and the turn of each in the whole model it is
+    a part of, which places its cell; a node's own turn in this model when it is the whole."""
 
-    def __init__(self, *nodes: tuple[str, str]) -> None:
+    def __init__(self, *nodes: tuple[str, str], turns: tuple[int, ...] = ()) -> None:
         self.nodes = list(nodes)
+        self.turns = turns or tuple(range(len(nodes)))
 
 
 class GraphOfModel:
@@ -120,10 +122,13 @@ class DrawingFormats:
     """A practice's formats that draw a *DrawnModel* in draw.io: each node a cell whose id is its path's last part,
     said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes."""
 
-    def __init__(self) -> None:
+    def __init__(self, misreads: bool = False) -> None:
         self.renders = 0
         # How many nodes its renders drew, one for each cell.
         self.nodes_drawn = 0
+        # Whether a part drawn alone reads back as another part, so it is drawn whole; and how many nodes the whole has.
+        self.misreads = misreads
+        self.whole = 0
 
     def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
         return graph.model
@@ -137,7 +142,9 @@ class DrawingFormats:
         self.nodes_drawn += len(request.drawn.nodes)
         drawing = DrawioFile()
         page = drawing.add_page("Model", "model")
-        for turn, (path, label) in enumerate(request.drawn.nodes):
+        if self.misreads and len(request.drawn.nodes) < self.whole:
+            raise PartDrawnWhole("the part reads back as another")
+        for turn, (path, label) in zip(request.drawn.turns, request.drawn.nodes):
             cell = f"n--{path.rsplit('/', 1)[-1]}"
             DrawnPaths.drawn(cell, path)
             page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
@@ -153,3 +160,10 @@ class PartDrawingFormats(DrawingFormats):
 
     def part_drawn(self, drawn: DrawnModel, path: str) -> DrawnModel:
         return DrawnModel(*[node for node in drawn.nodes if node[0] == path or node[0].startswith(path + "/")])
+
+    def part_drawn_alone(self, drawn: DrawnModel, path: str) -> DrawnModel | None:
+        """The node at path, a node at the top of the model, with every node under it, each at its turn in the whole
+        model, so its cell is placed as a render of the whole places it."""
+        self.whole = len(drawn.nodes)
+        held = [(turn, node) for turn, node in zip(drawn.turns, drawn.nodes) if node[0] == path or node[0].startswith(path + "/")]
+        return DrawnModel(*[node for _turn, node in held], turns=tuple(turn for turn, _node in held))

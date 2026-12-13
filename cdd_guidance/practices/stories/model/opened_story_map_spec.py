@@ -157,7 +157,7 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should say each part, its path and its links as the graph holds them"):
             expect(self.said).to(equal(self.held))
 
-    with context("of a story and a sub-epic added and removed, and a story given another actor and kind, each edit after the last"):
+    with context("of a story and a sub-epic added, moved among those beside them and removed, and a story given another actor and kind, each edit after the last"):
         with before.all:
             self.project = _Project()
             edits = (
@@ -165,8 +165,10 @@ with description("a story map opened in a session, an edit of one of its nodes s
                 lambda story_map: story_map.epics[0].new_epic("Return Orders"),
                 lambda story_map: story_map.epics[0].epics[0].stories[0].change_actor("Friend"),
                 lambda story_map: story_map.epics[0].epics[0].stories[0].change_kind("technical"),
-                lambda story_map: story_map.epics[0].epics[0].stories[0].remove(),
-                lambda story_map: story_map.epics[0].epics[1].remove(),
+                lambda story_map: story_map.epics[0].epics[0].stories[-1].move_before(story_map.epics[0].epics[0].stories[0]),
+                lambda story_map: story_map.epics[0].epics[1].move_before(story_map.epics[0].epics[0]),
+                lambda story_map: story_map.epics[0].epics[1].stories[0].remove(),
+                lambda story_map: story_map.epics[0].epics[0].remove(),
             )
             self.same_map, self.said, self.held = [], [], []
             for edit in edits:
@@ -181,7 +183,7 @@ with description("a story map opened in a session, an edit of one of its nodes s
             self.project.removed()
 
         with it("should be the map each was made on, not one made again"):
-            expect(self.same_map).to(equal([True] * 6))
+            expect(self.same_map).to(equal([True] * 8))
 
         with it("should say each part, its path, its number and its links as the graph holds them"):
             expect(self.said).to(equal(self.held))

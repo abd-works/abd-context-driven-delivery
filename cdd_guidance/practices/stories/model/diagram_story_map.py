@@ -308,6 +308,21 @@ class DiagramStoryMap(StoryMap):
     base_width = 200
     row_height = 100
     epic_class = DiagramEpic
+    # The path of the one epic at the top of the map a render draws alone, each of its cells placed where a render of
+    # the whole map places it (``StoriesFormats.part_drawn_alone``); empty when the whole map is drawn.
+    alone = ""
+
+    @property
+    def drawn_epics(self) -> List[Epic]:
+        """The epics at the top of the map a render draws: the one drawn alone, else every one."""
+        return [epic for epic in self.epics if epic.read_path == self.alone] if self.alone else list(self.epics)
+
+    def render_alone(self, canonical: StoryMap, path: str, written: Written = Written()) -> str:
+        """The epic at path, at the top of canonical, drawn alone over the drawing written holds, which holds only the
+        cells of that epic: each cell placed where a render of the whole of canonical places it, and kept where the
+        drawing had it while it reads back as that epic. One that still reads back otherwise once laid out afresh
+        raises *PartDrawnWhole*, since the whole map is then laid out afresh. Each diagram format draws its own."""
+        raise NotImplementedError(f"{type(self).__name__} must draw an epic alone")
 
     def place_cells(self, cells: List[DiagramStoryCell]) -> List[DiagramStoryCell]:
         """Read the epics and stories cells draw into this map by where they sit: epics left to right, each sub-epic

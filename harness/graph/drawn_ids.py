@@ -32,11 +32,14 @@ _NAMING = re.compile(r'(?<![\w-])(id|parent|source|target)="([^"]*)"')
 # a cell, so a page's, a diagram's or a geometry's attribute that happens to equal a cell's id stays as it was.
 _CELL_TAG = re.compile(r'<(?:mxCell|UserObject|object)\b[^>]*>')
 # The cells every draw.io page holds, drawn for no node.
-_PAGE_CELLS = frozenset({"0", "1"})
+PAGE_CELLS = frozenset({"0", "1"})
 # A draw.io cell, written on its own or wrapped to carry a link, with what it holds, the indent before it and the line
 # break after it, so taking it out leaves every other line as it was.
 _CELL = re.compile(r'[ \t]*<(mxCell|UserObject)\b[^>]*?(?:/>|>.*?</\1>)[ \t]*(?:\r?\n)?', re.DOTALL)
 _DRAWIO = "drawio"
+# The geometry of a draw.io cell, and where it says the cell starts across the page and how wide it is.
+_GEOMETRY = re.compile(r'<mxGeometry\b[^>]*>')
+_ACROSS = re.compile(r'(?<![\w-])(x|width)="([^"]*)"')
 _NAMING_ATTRIBUTES = ("id", "parent", "source", "target")
 # The words a draw.io cell says: its value, or the label of the object that wraps it to carry a link.
 _WORDS = re.compile(r'(?<![\w-])(value|label)="([^"]*)"')
@@ -72,6 +75,15 @@ class DrawnKeys:
         drawn = {cell: key for cell, key in self.keys.items() if any(_at_or_under(path, node) for path in key[:-1])}
         return DrawnKeys(tuple(cell for cell in self.ids if cell in drawn), drawn)
 
+    def with_part(self, before: DrawnKeys, after: DrawnKeys) -> DrawnKeys:
+        """These keys once a part of the drawing was drawn again alone: the cells before drew taken out, and the cells
+        after draws put in where the first of them was, in the order after drew them."""
+        gone = set(before.ids)
+        at = next((turn for turn, cell in enumerate(self.ids) if cell in gone), len(self.ids))
+        kept = [cell for cell in self.ids[:at] if cell not in gone]
+        ids = (*kept, *after.ids, *(cell for cell in self.ids[at:] if cell not in gone))
+        return DrawnKeys(ids, {**{cell: key for cell, key in self.keys.items() if cell not in gone}, **after.keys})
+
     def said(self) -> dict[str, object]:
         """These keys as a change keeps them."""
         return {"ids": list(self.ids), "keys": {cell: list(key) for cell, key in self.keys.items()}}
@@ -81,6 +93,12 @@ class DrawnKeys:
         """What a change keeps (``said``)."""
         keys = said.get("keys", {})
         return cls(tuple(said.get("ids", ())), {cell: tuple(key) for cell, key in keys.items()} if isinstance(keys, dict) else {})
+
+
+def _cell_id(cell: str) -> str:
+    """The id of cell, a draw.io cell written on its own or wrapped to carry a link."""
+    found = _CELL_ID.match(cell.lstrip())
+    return found.group(1) if found is not None else ""
 
 
 def _at_or_under(path: str, node: str) -> bool:
@@ -233,6 +251,74 @@ class DrawnIds:
                 key = keys[above]
                 keys[cell] = (*key[:-1], f"{key[-1]}{cell[len(above):]}")
 
+    def only(self, text: str, ids: Collection[str]) -> str:
+        """text, a drawing in the format, holding only the cells or elements of ids, with the page it draws them on:
+        the drawing a part of it drawn alone is drawn over, so each of its cells keeps where it stood."""
+        wanted = set(ids) | PAGE_CELLS
+        if self._format.name == _DRAWIO:
+            return _CELL.sub(lambda cell: cell.group(0) if _cell_id(cell.group(0)) in wanted else "", text)
+        board = json.loads(text)
+        board["elements"] = {key: element for key, element in board.get("elements", {}).items() if key in wanted}
+        board["order"] = [key for key in board.get("order", []) if key in wanted]
+        return json.dumps(board, indent=1, ensure_ascii=False)
+
+    def replaced(self, text: str, ids: Collection[str], part: str) -> str | None:
+        """text, a drawing in the format, with the cells or elements of ids taken out and every cell part, a drawing of
+        one part of it, draws put in where the first of them was, every other character as it was; none when text
+        holds none of ids."""
+        if self._format.name == _DRAWIO:
+            return self._cells_replaced(text, set(ids), [cell.group(0) for cell in _CELL.finditer(part) if _cell_id(cell.group(0)) not in PAGE_CELLS])
+        return self._elements_replaced(text, set(ids), json.loads(part))
+
+    def _cells_replaced(self, text: str, gone: set[str], cells: list[str]) -> str | None:
+        written: list[str] = []
+        put, last = False, 0
+        for cell in _CELL.finditer(text):
+            if _cell_id(cell.group(0)) not in gone:
+                continue
+            written.append(text[last:cell.start()])
+            if not put:
+                written.extend(cells)
+                put = True
+            last = cell.end()
+        if not put:
+            return None
+        written.append(text[last:])
+        return "".join(written)
+
+    def _elements_replaced(self, text: str, gone: set[str], part: dict) -> str | None:
+        board = json.loads(text)
+        elements, order = board.get("elements", {}), [key for key in board.get("order", []) if key in board.get("elements", {})]
+        order += [key for key in elements if key not in order]
+        at = next((turn for turn, key in enumerate(order) if key in gone), None)
+        if at is None:
+            return None
+        drawn = part.get("elements", {})
+        new_order = [key for key in part.get("order", []) if key in drawn]
+        new_order += [key for key in drawn if key not in new_order]
+        order = [*(key for key in order[:at] if key not in gone), *new_order, *(key for key in order[at:] if key not in gone and key not in drawn)]
+        held = {**{key: element for key, element in elements.items() if key not in gone}, **drawn}
+        board["order"] = order
+        board["elements"] = {key: held[key] for key in order}
+        return json.dumps(board, indent=1, ensure_ascii=False)
+
+    def spans(self, text: str) -> dict[str, tuple[float, float]]:
+        """Where each cell or element of text, a drawing in the format, starts and ends across the drawing, by its id;
+        none for one placed nowhere, such as an arrow."""
+        if not text.strip():
+            return {}
+        if self._format.name == _DRAWIO:
+            found = {}
+            for cell in _CELL.finditer(text):
+                geometry = _GEOMETRY.search(cell.group(0))
+                if geometry is not None:
+                    across = dict(_ACROSS.findall(geometry.group(0)))
+                    left = float(across.get("x", 0) or 0)
+                    found[_cell_id(cell.group(0))] = (left, left + float(across.get("width", 0) or 0))
+            return found
+        elements = json.loads(text).get("elements", {})
+        return {key: (float(element["x"]), float(element["x"]) + float(element.get("w", 0) or 0)) for key, element in elements.items() if "x" in element}
+
     def paired(self, before: DrawnKeys, after: DrawnKeys) -> dict[str, str]:
         """Each id the render before an edit gave (before) that the render after it gives as another (after), paired by
         the cell's key: each cell before is the cell after drawn for the same nodes, the keys before already written
@@ -249,7 +335,7 @@ class DrawnIds:
         takes it off rather than keep it beside the one drawn now. A person's own cells are none of them, since no render
         gives their ids (card de297ab137fd)."""
         drawn_after = set(after.ids)
-        return [cell for cell in before.ids if cell not in before.keys and cell not in drawn_after and cell not in _PAGE_CELLS]
+        return [cell for cell in before.ids if cell not in before.keys and cell not in drawn_after and cell not in PAGE_CELLS]
 
     def rekeyed(self, text: str, keys: dict[str, str]) -> str:
         """text, a drawing in the format, with each cell or element keyed by one of keys given its new id, and every

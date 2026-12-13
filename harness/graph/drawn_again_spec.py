@@ -9,6 +9,7 @@ from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.drawn_ids import DrawnIds
 from harness.graph.file_texts import FileTexts
 from harness.graph.spec_support import DrawingFormats, DrawnModel, GraphOfModel, PartDrawingFormats
 from harness.markdown.format import Format
@@ -249,6 +250,115 @@ with description("a drawing of a practice that says the parts its drawings show"
 
         with it("should render the whole model"):
             expect(self.nodes_drawn).to(equal(3))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+
+with description("a drawing of a practice that draws a part at the top of its model alone") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        self.file = self.root / "model.md"
+        self.file.write_text("# Model\n", encoding="utf-8")
+        self.drawing = self.root / "model.drawio"
+
+    def drawn_after(self, formats: DrawingFormats, *models: DrawnModel | str) -> str:
+        """The drawing formats leave once the model the graph holds becomes each of models in turn, each drawn again
+        over the drawing, or once the node at each path of them is taken off it, drawn first from a model of two parts at its top, a and b, with a person's note beside it,
+        Total's cell moved by the person, and b's cells moved right, leaving room for a's to grow."""
+        texts = FileTexts()
+        graph = GraphOfModel(DrawnModel(("a", "Order"), ("a/x", "Total"), ("b", "Line"), ("b/y", "Price")))
+        self.drawing.unlink(missing_ok=True)
+        again = DrawnAgain(texts, self.drawing, _DRAWIO)
+        again.drawn_from_graph(formats, graph, [self.file])
+        note = '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>'
+        self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", note).replace('x="240"', 'x="250"').replace('x="440"', 'x="1040"').replace('x="640"', 'x="1240"'), encoding="utf-8")
+        # Drawn again over the note, so the drawing is as a render writes it.
+        again.drawn_from_graph(formats, graph, [self.file])
+        self.drawn_before = formats.nodes_drawn
+        for model in models:
+            if isinstance(model, str):
+                removed = again.before_removal(formats, graph, self.file, self.root, model)
+                graph.model = DrawnModel(*[node for node in graph.model.nodes if node[0] != model and not node[0].startswith(model + "/")])
+                again.taken_out(removed, graph)
+                continue
+            graph.model = model
+            again.drawn_from_graph(formats, graph, [self.file])
+        self.nodes_drawn = formats.nodes_drawn - self.drawn_before
+        return self.drawing.read_text(encoding="utf-8")
+
+    def both(self, *models: DrawnModel, misreads: bool = False) -> None:
+        self.whole = self.drawn_after(DrawingFormats(), *models)
+        self.alone = self.drawn_after(PartDrawingFormats(misreads=misreads), *models)
+
+    with context("once a node is added under one part at its top"):
+        with before.each:
+            self.both(DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")))
+
+        with it("should render only that part"):
+            expect(self.nodes_drawn).to(equal(3))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("once one part at its top changed, then another"):
+        with before.each:
+            added = DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price"))
+            self.both(added, DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price"), ("b/w", "Weight")))
+
+        with it("should render only each part as it changed"):
+            expect(self.nodes_drawn).to(equal(6))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("once the same part at its top changed twice"):
+        with before.each:
+            added = DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price"))
+            self.both(added, DrawnModel(("a", "Order"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")))
+
+        with it("should write the cells a render of the whole model writes"):
+            expect(sorted(DrawnIds(_DRAWIO).of(self.alone))).to(equal(sorted(DrawnIds(_DRAWIO).of(self.whole))))
+
+        with it("should keep the cell of the node taken out, which only the drawing holds now, among the cells of its part"):
+            expect(DrawnIds(_DRAWIO).of(self.alone)).to(equal(["0", "1", "n--a", "n--z", "n--x", "n--b", "n--y", "note"]))
+
+    with context("once a node is added under one part at its top that crowds the part after it"):
+        with before.each:
+            self.both(DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("a/v", "Vat"), ("a/u", "Duty"), ("a/t", "Fee"), ("b", "Line"), ("b/y", "Price")))
+
+        with it("should render the part, then the whole model"):
+            expect(self.nodes_drawn).to(equal(6 + 8))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("once a node under one part at its top is taken off, then another added there"):
+        with before.each:
+            self.both("a/x", DrawnModel(("a", "Order"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")))
+
+        with it("should render only the node taken off, to find its cells, then that part for the node added"):
+            expect(self.nodes_drawn).to(equal(1 + 2))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("once nodes under two parts at its top changed"):
+        with before.each:
+            self.both(DrawnModel(("a", "Order"), ("a/x", "Totals"), ("b", "Lines"), ("b/y", "Price")))
+
+        with it("should render the whole model"):
+            expect(self.nodes_drawn).to(equal(4))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("once a node is added under one part at its top, which drawn alone reads back as another"):
+        with before.each:
+            self.both(DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")), misreads=True)
+
+        with it("should render the part, then the whole model"):
+            expect(self.nodes_drawn).to(equal(3 + 5))
 
         with it("should write the drawing a render of the whole model writes"):
             expect(self.alone).to(equal(self.whole))

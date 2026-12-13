@@ -739,7 +739,7 @@ class PersistentNode(ModelNode):
         if format not in DRAWN_FORMATS:
             return True
         practice = graph.practices.named(change.practice)
-        return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change).written_in(format)
+        return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change, graph).written_in(format)
 
     @classmethod
     def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
@@ -814,7 +814,7 @@ class PersistentNode(ModelNode):
         kept = change.written_at.drawings.get(format)
         if kept is not None and not DrawnBefore.from_said(kept).draws_its_node:
             return self._removal_drawn_again(format, DrawnBefore.from_said(kept))
-        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change).written_in(format)
+        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change, self.persisted_on).written_in(format)
 
     def _removal_drawn_again(self, format: str, before: DrawnBefore) -> bool:
         """Draw a removal of this node, which the drawing in format drew only inside another node's cell (before), by

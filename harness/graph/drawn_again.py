@@ -24,10 +24,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
+from harness.graph.drawn_ids import PAGE_CELLS, DrawnIds, DrawnKeys, DrawnPaths
 from harness.graph.renamed_alone import RenamedAlone
 from harness.guidance.kept_document import KeptDocument
-from harness.guidance.practice_formats import DrawnPart, RenderRequest
+from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, RenderRequest
 from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
 
@@ -96,6 +96,32 @@ class RenderKept:
     written: str | None = None
     rendered: Any = None
     changes: tuple[int, int] = (0, 0)
+    # The cells it drew over the drawing, each keyed by the nodes it draws (*CellsDrawn*), none when it was made for its
+    # ids alone or wrote a rename over the drawing's cells.
+    cells: CellsDrawn | None = None
+
+
+class CellsDrawn:
+    """The cells a render drew over a drawing, each keyed by the nodes it draws, as its adapter said while it drew them:
+    worked out from what it said only when a part of the drawing is first drawn again alone, so a render that no edit of
+    one part follows pays nothing for them."""
+
+    def __init__(self, format: Format, rendered: str = "", said: dict[str, Any] | None = None, keys: DrawnKeys | None = None) -> None:
+        self._format = format
+        self._rendered = rendered
+        self._said = said or {}
+        self._keys = keys
+
+    @property
+    def keys(self) -> DrawnKeys:
+        if self._keys is None:
+            self._keys = DrawnIds(self._format).keyed(self._rendered, self._said)
+            self._rendered, self._said = "", {}
+        return self._keys
+
+    def with_part(self, before: DrawnKeys, after: DrawnKeys) -> CellsDrawn:
+        """These cells once a part of the drawing, which before keyed, was drawn again alone as after keys it."""
+        return CellsDrawn(self._format, keys=self.keys.with_part(before, after))
 
 
 class RendersKept:
@@ -117,6 +143,17 @@ class RendersKept:
         """The last render of drawing in format from files, whatever the graph took since."""
         with self._guard:
             return self._kept.get(_render_key(drawing, format, files))
+
+    def taken_out(self, drawing: Path, format: Format, held: str, text: str, removed: DrawnBefore) -> None:
+        """Keep, as the last render of drawing in format that wrote held, the drawing as text, once the removal removed
+        took its node's cells off it: that render's parts but the removed node's and those under it, its cells but those
+        removed took off."""
+        with self._guard:
+            for key, kept in list(self._kept.items()):
+                if key[:2] != (str(drawing), format.name) or kept.written != held or kept.parts is None or kept.cells is None:
+                    continue
+                parts = tuple(part for part in kept.parts if not _at_or_under(part.path, removed.path))
+                self._kept[key] = replace(kept, parts=parts, written=text, cells=kept.cells.with_part(removed.drawn, DrawnKeys()))
 
     def keep(self, drawing: Path, format: Format, files: list[Path], graph: Any, render: RenderKept) -> None:
         """Keep render as the last one of drawing in format from files, made on graph as it is now."""
@@ -161,12 +198,49 @@ class DrawnAgain:
         the practice's, keeping what only the drawing held; nothing is rendered when the drawing already stands as drawn
         draws it (``_stands_as_drawn``)."""
         parts = formats.drawn_parts(drawn)
-        if self._stands_as_drawn(graph, files, parts):
+        if self._stands_as_drawn(graph, files, parts) or self._part_drawn_alone(formats, drawn, graph, files, parts):
             return
         held = self._held
-        written = self._kept_onto(held, formats.render(RenderRequest(self._format, previous=held, drawn=drawn)))
+        with DrawnPaths.gathering() as said:
+            rendered = formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
+        written = self._kept_onto(held, rendered)
         if parts is not None:
-            self._keep(graph, files, RenderKept(None, parts, written))
+            self._keep(graph, files, RenderKept(None, parts, written, cells=CellsDrawn(self._format, str(rendered.content), said)))
+
+    def _part_drawn_alone(self, formats: Any, drawn: object, graph: Any, files: list[Path], parts: tuple[DrawnPart, ...] | None) -> bool:
+        """Draw drawn by rendering alone the one part at the top of it that differs from what the last render drew, when
+        the drawing is as that render wrote it and the practice draws that part alone (``PracticeFormats.part_drawn_alone``):
+        the part rendered over the cells that render drew for it, the cells only the drawing held among them kept
+        (*KeptDocument*), then put in where those cells were, every other character of the drawing as it was, while
+        they stand clear of the parts beside them (``_stands_clear``); whether it could. A story added,
+        moved or given another actor drew this repository's whole story map, about 120 ms a drawing, where its epic
+        alone takes a tenth of that (card 2f5349326f11)."""
+        last = renders_kept(graph).last(self._drawing, self._format, files) if parts is not None else None
+        if last is None or last.cells is None or last.parts is None or last.written is None:
+            return False
+        top = _top_part_changed(last.parts, parts)
+        alone = formats.part_drawn_alone(drawn, top) if top else None
+        held = self._held
+        if alone is None or held != last.written:
+            return False
+        keys = last.cells.keys
+        before = keys.under(top)
+        if not before.ids:
+            return False
+        ids = DrawnIds(self._format)
+        own = ids.only(held, before.ids)
+        try:
+            with DrawnPaths.gathering() as said:
+                rendered = formats.render(RenderRequest(self._format, previous=own, drawn=alone))
+        except PartDrawnWhole:
+            return False
+        part = KeptDocument(self._format, rendered.layout_kept, self._drawing, rewritten=rendered.rewritten).onto(own, str(rendered.content)).text
+        text = ids.replaced(held, before.ids, part) if _stands_clear(ids, held, part, keys, before, [each for each, _parts in _by_top_part(parts)], top) else None
+        if text is None:
+            return False
+        self._written(text)
+        self._keep(graph, files, RenderKept(None, parts, text, cells=last.cells.with_part(before, ids.keyed(str(rendered.content), said))))
+        return True
 
     def _stands_as_drawn(self, graph: Any, files: list[Path], parts: tuple[DrawnPart, ...] | None) -> bool:
         """Whether the drawing is as its last render wrote it, and that render drew the same parts, so drawing them again
@@ -305,11 +379,17 @@ class DrawnAgain:
         draw. A node with cells of its own is taken off with no render (``taken_out``)."""
         return self.renamed(formats, graph, files, before, before.path)
 
-    def taken_out(self, removed: DrawnBefore) -> None:
+    def taken_out(self, removed: DrawnBefore, graph: Any = None) -> None:
         """Take a removal off the drawing: each cell the render before it drew for the removed node or a node under it
         (removed, *DrawnBefore* ``of_its_node``), each cell drawn inside one and each arrow that joins one, every other
-        line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths."""
-        self._written(DrawnIds(self._format).taken_out(self._held, removed.of_its_node().ids))
+        line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths.
+        The last render of the drawing graph keeps, when the drawing was as it wrote it, is kept without the removed
+        node's parts and cells (*RendersKept* ``taken_out``), so the next edit of one part still draws that part alone."""
+        held, own = self._held, removed.of_its_node()
+        text = DrawnIds(self._format).taken_out(held, own.ids)
+        self._written(text)
+        if graph is not None:
+            renders_kept(graph).taken_out(self._drawing, self._format, held, text, own)
 
     def _rendered_alone(self, formats: Any, drawn: object) -> tuple[DrawnKeys, Any]:
         """drawn rendered onto no drawing, and the ids it gives its cells, each keyed by the paths of the nodes it
@@ -330,6 +410,50 @@ class DrawnAgain:
         """Write text as the drawing, through the text the graph keeps of it, when it differs."""
         if text != self._held:
             self._texts.write(self._drawing, text.splitlines(keepends=True))
+
+
+def _top_part_changed(before: tuple[DrawnPart, ...], after: tuple[DrawnPart, ...]) -> str:
+    """The path of the one part at the top of a model whose parts, those at its path or under it, differ between before
+    and after, the parts a drawing showed and shows now, every other part at the top the same and in the same order;
+    empty when no part differs, or more than one does, or a part is held at no path."""
+    was, now = _by_top_part(before), _by_top_part(after)
+    if [top for top, _parts in was] != [top for top, _parts in now] or len({top for top, _parts in now}) != len(now):
+        return ""
+    changed = [top for (top, held), (_top, shown) in zip(was, now) if held != shown]
+    return changed[0] if len(changed) == 1 else ""
+
+
+def _stands_clear(ids: DrawnIds, held: str, part: str, keys: DrawnKeys, before: DrawnKeys, tops: list[str], top: str) -> bool:
+    """Whether part, the part at top drawn alone, stands clear across the drawing of every cell the last render drew for
+    the parts at the top of the model beside it (keys, the part's own cells before taken out), after those before it in
+    tops and before those after it, so the drawing read back by where its cells sit finds each part as it did: a story
+    added to an epic that crowds the next epic's cards is drawn with the whole map, which lays out again what it must."""
+    own, spans, at = set(before.ids), ids.spans(held), tops.index(top)
+    beside: tuple[list[float], list[float]] = ([], [])
+    for cell, key in keys.keys.items():
+        held_at = key[0].split("/", 1)[0] if len(key) > 1 else ""
+        if cell in own or cell not in spans or held_at not in tops or held_at == top:
+            continue
+        beside[tops.index(held_at) > at].extend(spans[cell])
+    drawn = [end for cell, span in ids.spans(part).items() if cell not in PAGE_CELLS for end in span]
+    left, right = beside
+    return not drawn or ((not left or max(left) <= min(drawn)) and (not right or max(drawn) <= min(right)))
+
+
+def _by_top_part(parts: tuple[DrawnPart, ...]) -> list[tuple[str, list[DrawnPart]]]:
+    """parts, in order, gathered by the part at the top of the model each is at or under."""
+    gathered: list[tuple[str, list[DrawnPart]]] = []
+    for part in parts:
+        top = part.path.split("/", 1)[0]
+        if not gathered or gathered[-1][0] != top:
+            gathered.append((top, []))
+        gathered[-1][1].append(part)
+    return gathered
+
+
+def _at_or_under(path: str, node: str) -> bool:
+    """Whether path is node's path or the path of a node under it."""
+    return bool(node) and (path == node or path.startswith(node + "/"))
 
 
 def _relative(path: Path, root: Path) -> str:

@@ -35,6 +35,8 @@ class EditKind(Enum):
     REMOVAL = "removal"
     # What the part's own heading says of it, such as a story's actor or kind.
     HEADING = "heading"
+    # A move of the part among the parts beside it, under the same parent, so its path and every other stay as they were.
+    MOVE = "move"
 
 
 @dataclass(frozen=True)
@@ -51,8 +53,8 @@ class LinesEdit:
     # Each heading that another file, in the format of the nodes' own lines, writes one of the nodes under, paired
     # with the write of the edit there.
     headings: list[tuple[Location, Callable[[], bool]]] = field(default_factory=list)
-    # The one way the edit changes the model when it only renames, adds or removes part, or says something else of it
-    # on its heading (*EditKind*): the model shown then takes the edit in place (``OpenedModel._shown_after``). None for
+    # The one way the edit changes the model when it only renames, adds, removes or moves part among the parts beside
+    # it, or says something else of it on its heading (*EditKind*): the model shown then takes the edit in place (``OpenedModel._shown_after``). None for
     # any other edit.
     kind: EditKind | None = None
 

@@ -13,7 +13,7 @@ declares, and the code that declares it, are written by the node's kind, which f
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
@@ -30,10 +30,12 @@ class RemovalWritten:
     """*RemovalWritten* writes one removal, the change, in the files of the project at root, a drawing from the cells
     the change keeps of the removed node."""
 
-    def __init__(self, texts: FileTexts, root: Path, change: NodeChange) -> None:
+    def __init__(self, texts: FileTexts, root: Path, change: NodeChange, graph: Any = None) -> None:
         self._texts = texts
         self._root = root
         self._change = change
+        # The graph whose last render of each drawing is kept without the removal (*RendersKept* ``taken_out``).
+        self._graph = graph
 
     def written_in(self, format: str) -> bool:
         """Write the removal in format, a drawing; whether it could. A drawing takes off the cells or elements the render
@@ -47,5 +49,5 @@ class RemovalWritten:
         if not drawn:
             return True
         before = DrawnBefore.from_said(drawn)
-        before.again(self._texts, self._root, Format(format)).taken_out(before)
+        before.again(self._texts, self._root, Format(format)).taken_out(before, self._graph)
         return True
