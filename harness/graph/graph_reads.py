@@ -202,11 +202,13 @@ class GraphReads:
         """The graph's reads, taken for a read or change of it, waiting while another call holds them; refused once the
         graph is let go of, also for a call that waited for them while it was."""
         with self.changing:
-            self._refused_once_let_go()
+            self.refused_once_let_go()
             yield
 
-    def _refused_once_let_go(self) -> None:
-        """Stop the call with *GraphLetGo* when the graph's holder let go of it (``let_go``)."""
+    def refused_once_let_go(self) -> None:
+        """Stop the call with *GraphLetGo* when the graph's holder let go of it (``let_go``): also asked by a thread
+        that took the reads back after letting them go, as a drawing rendered after an edit's answer does
+        (*WritesAfterAnswer* ``graph_let_go``), since taking them back is no read the graph refuses."""
         if self._let_go:
             raise GraphLetGo(self._graph.scope.folder)
 
@@ -460,7 +462,7 @@ class GraphReads:
         them. The whole working copy is still read again when what the graph was read from changed. A practice held as
         it was saved is checked whole the first time one is named; for a chat's call naming files, only the changed
         files among those it names are read before it answers, and the rest after (``_read_changed_of``)."""
-        self._refused_once_let_go()
+        self.refused_once_let_go()
         rebuilt = self._made_current(apart, practices, files)
         self._replayed_once(apart)
         return rebuilt
@@ -568,7 +570,7 @@ class GraphReads:
         graph holds it. An edit reads no file this way: it takes a hand edit as it writes, so a hand edit that
         conflicts with it is told. Nothing is read for a graph that holds no manifest, or while another call changes
         the graph: the next view reads it."""
-        self._refused_once_let_go()
+        self.refused_once_let_go()
         manifest = self._graph.manifest
         if manifest is None or self.changing.is_held_elsewhere:
             return False
@@ -895,7 +897,7 @@ class GraphReads:
         the graph holds the whole working copy, is not stale, holds no node read from any of them, and has read each as
         it is now, or no practice reads it. A file a practice may read that the graph's manifest does not keep as it is
         now, such as one written since outside CDD or one put off to read later, may give a node, so then it says no."""
-        self._refused_once_let_go()
+        self.refused_once_let_go()
         graph = self._graph
         if not files or graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
             return False
@@ -921,7 +923,7 @@ class GraphReads:
         holds now and the files are read after it, in a worker process (``put_off``), so the server never holds a chat
         waiting on the read. A call answered in this process for no chat, such as a spec's or a command's, reads them
         now: no other chat waits on it, and its next read finds them read rather than half read."""
-        self._refused_once_let_go()
+        self.refused_once_let_go()
         if answers_a_chat():
             self.put_off.add(paths)
             return
@@ -945,7 +947,7 @@ class GraphReads:
         worker runs, so the read does not wait the minutes another call's build, such as a validate's, takes (#137). A
         graph that does not hold it yet, or is stale, is read whole first, in its turn, and one read whole with some
         practices first is waited for (*ViewsFirst*)."""
-        self._refused_once_let_go()
+        self.refused_once_let_go()
         self._views_first.wait()
         graph = self._graph
         if graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
@@ -960,7 +962,7 @@ class GraphReads:
         since a read of it first writes the changes the graph keeps unsaved (*UnsavedGraphs*), so a validate of the
         session's graph reads it here: writing and parsing a saved graph of two hundred megabytes took about three
         seconds of a five-second validate on this repository (card 2f5349326f11)."""
-        self._refused_once_let_go()
+        self.refused_once_let_go()
         if not self.holds_whole_read:
             return None
         with SERVER_TURN:

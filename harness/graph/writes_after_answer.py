@@ -12,6 +12,8 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from harness.graph.graph_reads import GraphLetGo
+
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
 
@@ -98,12 +100,15 @@ class WritesAfterAnswer:
     def graph_let_go(graph: Any) -> Iterator[None]:
         """Let go of graph's reads and its change log's turn while the block runs, when this thread draws the drawings
         waiting after edits' answers (``draws_after_answers``), then take them back, in the order an edit takes them;
-        nothing for another thread."""
+        nothing for another thread. Stopped with *GraphLetGo* when the graph's holder let go of it meanwhile
+        (``GraphReads.let_go``), as a session does when its root or work folder moves: the practices hold none of its
+        nodes then, and the drawing written after failed on in_graph None (card 6c9326c23bcb)."""
         if not _DRAWING_AFTER_ANSWERS.get():
             yield
             return
         with graph.reads.changing.let_go(), graph.changes.turn_let_go():
             yield
+        graph.reads.refused_once_let_go()
 
     def _written_then_drawn(self) -> None:
         self.write_waiting_before_an_edit()
@@ -127,9 +132,12 @@ class WritesAfterAnswer:
         """Make drawing's write, logging a write that fails, with its error, so the drawings after it are still drawn:
         this thread is the last that could catch it, and one failure ended it with every later drawing left waiting
         (card 5503fe95fede). The node's write has told the chat of it already (*WriteFailuresTold*,
-        ``PersistentNode._written_unchanging``)."""
+        ``PersistentNode._written_unchanging``). A drawing of a graph its holder let go of meanwhile stops with
+        *GraphLetGo*, logged naming the graph: its change waits in the log for the graph the holder makes next."""
         try:
             drawing()
+        except GraphLetGo as let_go:
+            _LOG.warning("A drawing's write after an edit's answer stopped: %s", let_go)
         except Exception:  # noqa: BLE001 - the thread drawing after edits' answers logs what no caller is left to catch.
             _LOG.exception("A drawing's write after an edit's answer failed; the drawings after it are still drawn")
 

@@ -22,6 +22,7 @@ from harness.annotations.name import Name
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
 from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside, FileTexts
+from harness.graph.graph_reads import GraphLetGo
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.removal_places import RemovalPlaces
@@ -1098,10 +1099,13 @@ class PersistentNode(ModelNode):
         names, such as a drawing's render failing, is told as a failed write in each of those formats still behind the
         change, its change waiting in the log for ``graph.synch``, then raised again for the thread to log
         (*WritesAfterAnswer*): no caller is left to hear it, so the chat hears it through *WriteFailuresTold* (card
-        875265a2c6b8)."""
+        875265a2c6b8). A graph its holder let go of meanwhile (*GraphLetGo*) is no failed write: the change waits in the
+        log for the graph the holder makes next, and the thread logs that the drawing stopped (card 6c9326c23bcb)."""
         try:
             with self.persisted_on.reads.unchanging():
                 self._written_after_answer(change, call, drawings)
+        except GraphLetGo:
+            raise
         except Exception as error:
             self._told_unwritten_after_answer(change, drawings, error)
             raise

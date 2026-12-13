@@ -11,11 +11,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from harness.agent_tools.thread_waits import WaitedLock
 from harness.drawio import DrawioFile
 from harness.graph.change_log import ChangeLog
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
+from harness.graph.graph_reads import GraphReads
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, Rendered
 from harness.markdown.format import Format
 from harness.whiteboard import Box
@@ -123,13 +123,13 @@ class GraphOfModel:
 
 class EditedGraphOfModel(GraphOfModel):
     """A *GraphOfModel* edited as the graph is: with a Change Log whose turn each edit takes, and the reads a refresh
-    holds (``reads.changing``), which a drawing drawn after an edit's answer lets go of while it renders
+    holds (*GraphReads* ``changing``), which a drawing drawn after an edit's answer lets go of while it renders
     (*WritesAfterAnswer* ``graph_let_go``)."""
 
     def __init__(self, model: DrawnModel | None) -> None:
         super().__init__(model)
         self.changes = ChangeLog(None)
-        self.reads = SimpleNamespace(changing=WaitedLock())
+        self.reads = GraphReads(self)
 
 
 class DrawingFormats:

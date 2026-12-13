@@ -6,13 +6,15 @@ missing arrow, 65 s, and the next edit waited for it."""
 import logging
 import threading
 from contextlib import contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 
-from expects import contain, equal, expect, have_len, raise_error
+from expects import be_false, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.change_log import ChangeLog
+from harness.graph.graph_reads import GraphReads
 from harness.graph.writes_after_answer import DrawingsAwaitedInsideATurn, WritesAfterAnswer
 
 # How long an example waits for a thread it started before it fails, rather than hang.
@@ -51,7 +53,8 @@ class _EditsOfAGraph:
     """A graph's Change Log and reads, the writes after its edits' answers, and what each write and edit did, in order."""
 
     def __init__(self) -> None:
-        self.graph = SimpleNamespace(changes=ChangeLog(None), reads=SimpleNamespace(changing=WaitedLock()))
+        self.graph = SimpleNamespace(changes=ChangeLog(None), scope=SimpleNamespace(folder=Path("work-folder-moved-from")), practices=SimpleNamespace(let_go=lambda: None))
+        self.graph.reads = GraphReads(self.graph)
         self.writes = WritesAfterAnswer(self.graph.changes)
         self.done: list[str] = []
         self.rendering = threading.Event()
@@ -150,3 +153,25 @@ with description("the writes of node edits made after each edit's answer") as se
 
         with it("should draw the next edit's drawing"):
             expect(self.edits.done).to(contain("second drawn"))
+
+    # Card 6c9326c23bcb: a session lets go of its graph as its root or work folder moves (GraphReads.let_go), and a
+    # drawing still rendering with the graph let go of took its reads back after and wrote on a graph no practice holds,
+    # failing on in_graph None.
+    with context("with an edit's drawing still rendering when its session lets go of the graph"):
+        with before.each:
+            self.logs = _LogsKept()
+            logging.getLogger("harness.graph.writes_after_answer").addHandler(self.logs)
+            self.edits.answered("first", drawn_slowly=True)
+            self.edits.rendering.wait(_WAIT_SECONDS)
+            self.edits.graph.reads.let_go()
+            self.edits.rendered.set()
+            self.edits.writes.write_waiting()
+
+        with after.each:
+            logging.getLogger("harness.graph.writes_after_answer").removeHandler(self.logs)
+
+        with it("should not write the drawing"):
+            expect("first drawn" in self.edits.done).to(be_false)
+
+        with it("should log that the drawing stopped, naming the graph let go of"):
+            expect([message for message in self.logs.messages if "work-folder-moved-from was let go of" in message]).to(have_len(1))
