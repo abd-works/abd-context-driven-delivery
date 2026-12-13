@@ -1382,6 +1382,29 @@ with description("a practice's nodes"):
         with it("should rebuild no tree"):
             expect(self.rebuilds).to(equal([]))
 
+    # Card 7c08e35f88b9: an operation's parameter hangs under no direct edge, only a hasParameter relationship, and it
+    # read a fact of its operation through its parser's parent or the explorer tree's, which a node held from a saved
+    # graph never has and the tree takes away when it lets the node go: after a node edit the graph's parameter held no
+    # description where one read again from its file held its operation's ''. It now reads it through the edge.
+    with context("asked for a fact a node of its file keeps that a relationship, not a direct edge, leads to it from"):
+        with before.each:
+            self.graph = Graph()
+            part = self.graph.practices.named("clean_engineering").reading.in_graph
+            operation = part.add_file("Operation", "cart.py", "add")
+            self.parameter = part.add_file("Parameter", "cart.py", "item")
+            self.graph.edges.relate("hasParameter", operation, self.parameter)
+            operation.data["audit_fact"] = "kept on the operation"
+            self.graph.practices.rebuild_trees([part.root.practice])
+
+        with context("while its explorer tree is placed"):
+            with it("should answer the fact the node the relationship leads from keeps"):
+                expect(self.parameter.get_fact("audit_fact")).to(equal("kept on the operation"))
+
+        with context("once its explorer tree has let it go"):
+            with it("should answer the fact the node the relationship leads from keeps"):
+                self.parameter.tree.leave()
+                expect(self.parameter.get_fact("audit_fact")).to(equal("kept on the operation"))
+
 
 with description("a graph given practices"):
     with before.each:

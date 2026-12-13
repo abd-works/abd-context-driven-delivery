@@ -580,6 +580,21 @@ class EdgeIndex:
         edge = self.direct_edge(child)
         return edge.parent if edge is not None else None
 
+    def belongs_to(self, child: Node) -> Node | None:
+        """The node child belongs to: the node its first direct edge hangs it under, else the node of its own file that
+        the first edge reaching it, of a kind the explorer offers, leads from, as an operation's hasParameter leads to its
+        parameter; none when neither does. Read from the edges alone, so it is the same whether the explorer tree is
+        placed or not."""
+        direct = self.direct_parent(child)
+        if direct is not None:
+            return direct
+        file = child.source.file if child.source is not None else None
+        for edge in self.reaching(child):
+            parent = edge.parent
+            if edge.type.is_offered and parent.source is not None and parent.source.file == file:
+                return parent
+        return None
+
     def direct_edge(self, child: Node) -> Edge[Node] | None:
         """The first direct edge to child, which hangs it under its parent and says by its kind which of the parent's
         children it is among; none when no direct edge leads to it."""

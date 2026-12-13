@@ -594,7 +594,10 @@ class Node:
         node no practice holds yet has only the ancestors its parser gave it; a held node's ancestors are those its
         practice's direct edges hang it under, read from the edges, never from the explorer tree, whose ``parent``
         places the practice's whole tree first: a node write asks for facts this way, and rebuilt the tree each time
-        (#203)."""
+        (#203). A held node no direct edge hangs, such as an operation's parameter, goes up to the node of its file an
+        edge the explorer offers leads to it from (``belongs_to``): the parent its parser gave it is no part of the graph, so
+        a node held from a saved graph or a worker's answer has none, and the tree's parent is gone once the tree lets
+        the node go (card 7c08e35f88b9)."""
         node, visited = self, set()
         while node is not None and id(node) not in visited:
             # Read once: a fact the parsed object keeps may be a property it works out each time it is read.
@@ -604,7 +607,7 @@ class Node:
             if key in node.data:
                 return node.data[key]
             visited.add(id(node))
-            node = node._parent if node.practice is None else (node.graph.edges.direct_parent(node) or node._parent)
+            node = node._parent if node.practice is None else (node.graph.edges.belongs_to(node) or node._parent)
         return default
 
     def keep_fact(self, key: str, fact: FactValue) -> None:
@@ -2255,6 +2258,10 @@ class GraphEdges:
         """The node a direct edge of the child's practice hangs the child under; available before populate sets
         ``parent``."""
         return self._graph.practices.part_of(child.practice).edge_index.direct_parent(child)
+
+    def belongs_to(self, child: Node) -> Node | None:
+        """The node child belongs to, by the edges of its practice alone (*EdgeIndex* ``belongs_to``)."""
+        return self._graph.practices.part_of(child.practice).edge_index.belongs_to(child)
 
     def direct_children(self, parent: Node) -> list[Node]:
         """The nodes the direct edges of the parent's practice hang under parent, of every kind."""
