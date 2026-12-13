@@ -800,3 +800,43 @@ edge from the dropped story, so all 8,016 steps are linked again.
 The prototype (a refresh of the map alone: the map read by itself, the map nodes' edges carried to the nodes read again,
 the facts their parts give copied over) is described step by step on the card's first step. It still loses 1,252
 conforms-to-schema findings of the whole build, which must be settled before it ships.
+
+## Robot 18: the story map edited by hand, the rest of it; a story test edited by hand (2026-12-13, card 2f5349326f11)
+
+Measured on C:/g2f5 at main 6d1e7c1e7, its graph built again from that code (208 s), with each fix applied to the clone.
+Times are of one run each, the machine shared with other robots, so they move by about half a second.
+
+| What was timed | Before | After | Change |
+|---|---|---|---|
+| A description added to a story by hand on the story map, then read (first refresh after the graph is opened) | 8.9-9.2 s | 4.6-4.9 s | <span style="color:green">better</span> |
+| The same edit put back | 4.8-5.0 s | 2.0-2.3 s | <span style="color:green">better</span> |
+| Working set over that edit | 904 to 1,008 MB | 899 to about 1,000 MB | <span style="color:gray">about the same</span> |
+| A step of a story test reworded by hand (`view_story_map_story.test.md`), then read | 86 s (69-84 s in the worker, lead) | not fixed yet | <span style="color:red">far over</span> |
+| The same edit put back | 78 s | not fixed yet | <span style="color:red">far over</span> |
+| Working set over the story test edit | 898 to 1,584 MB, put back to 1,794 MB, peak 1,822 MB | not measured again | <span style="color:red">worse with each edit</span>, retention to measure without gc.freeze |
+
+What each fix took away from the story map edit, each committed with its spec and pushed:
+
+| Commit | What it stops | Time it took (profiled) |
+|---|---|---|
+| c5f565801 | The person-stories rule worked out the people the product serves once for each scenario of a person's story; now once for a run of the rules | 2.4 s |
+| 49aef4a91 | A dropped document's links to kept nodes marked their files as having lost an edge, so the map's 175 links linked again every step of 108 story files; the refreshed file draws its links again | about 3 s |
+| c9af72dc2 | The TDD overlay worked out every test's reach again when Clean Engineering read nothing again, and always on the first refresh after a start | 1.1 s |
+| ef073033c | The CDD architecture overlay parsed all 2,250 code files on the first refresh after a start; a refresh now reads only the files it names and each practice's module | 1.3 s |
+| 04573a3f4 | Every refresh linked every step to the examples it observes, 15,926 lookups; now only the steps read again, those whose file lost an edge, and the Thens of those Givens | about 1 s |
+
+Compared with the graph before the edit, the edit and its putting back leave 78 records different, the same 78 with
+these changes and without them: Clean Engineering violation texts and the sections of `stories.md`. They come from the
+saved graph, not from these changes; to look at separately.
+
+Why a story test edited by hand takes 86 s: `StoriesReadAgain.files_with` reads every story file again when a story the
+file writes is not on the story map, and the four stories of `view_story_map_story.test.md` are held only by that file,
+under an epic the condensed map holds. Every Stories node is then read anew, so the refresh counts as whole: every step
+is linked to the code again (18.6 s profiled), every step is checked (`scenarios.py` `_class_keys`, 20 s), BDD links
+every spec again (50 s), Clean Engineering reads again (31 s), and `story_map_of` puts the whole map together (26.8 s).
+Next: let the refresh read such a file alone, its stories put back under the epic the map holds, then profile what is
+left.
+
+Added to the plan table's paths: the story test edited by hand (above); and, from the Fixes robot (f72dd7615), a fresh
+read of a 3-file project makes about 110 `Path.resolve` calls (`graph.py` `_root` 26 calls, about 5 ms; `ContextConfig`
+14 calls, about 3 ms): a shared resolve cache would take most of them, which keeps a node edit near its 100 ms budget.
