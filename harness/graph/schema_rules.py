@@ -1,7 +1,8 @@
 """PracticeSchema. The rule slugs, types, and fidelities one practice's ``model/schema.yaml`` declares, with what each
 applied pattern's schema adds.
 
-A type also carries the rules of each type its schema says it is (``is:``). A practice that extends another, such as
+A type also carries the rules of each type its schema says it is (``is:``), in every practice, and the checks naming
+those types run on it: UX's story demo control is a control, so the control's rules run on it. A practice that extends another, such as
 DDD building on Clean Engineering, anchors its types to that practice's types with the ``is:`` words the other practice
 declares (``class`` is a Clean Engineering class), and its types carry the anchored type's rules too. Each practice
 declares what it extends on its *PracticeGuidance* class and its anchor words on its reading part, so the schema reader names no practice.
@@ -38,23 +39,32 @@ class PracticeSchema:
         self._added = SchemaOverlays(self.key, self.overlays)
         # The schema type that writes each field for each node type, worked out once (``declaring``).
         self._declaring: dict[tuple[str, str], SchemaType | None] = {}
+        # The types a node of each node type is, worked out once (``types_it_is``).
+        self._types_it_is: dict[str, tuple[str, ...]] = {}
 
     @cached_property
     def types(self) -> frozenset[str]:
         """Every node type the practice's schema and the patterns' schemas name."""
         found = _type_names(self._base) | self._added.types
         found.update(self._direct_rules)
-        found.update(self._supertypes)
         return frozenset(found)
 
     @cached_property
     def _rules(self) -> dict[str, tuple[str, ...]]:
-        """Each node type with the rule slugs it carries: its own, its supertypes', and its anchored type's."""
-        extended = self.practice.working_set.extended
-        if extended is None:
-            return dict(self._direct_rules)
-        anchored_rules = self._extended_schema._direct_rules
-        return {node_type: self._carried_rules(node_type, anchored_rules) for node_type in sorted(self.types)}
+        """Each node type with the rule slugs it carries: its own, those of each type its ``is:`` chain names in this
+        practice, and, in a practice that extends another, its anchored type's. Every practice carries them, so a
+        subtype such as UX's story demo control runs the rules of the control it is without listing them again."""
+        return {node_type: self._carried_rules(node_type) for node_type in sorted(self.types)}
+
+    def types_it_is(self, node_type: str) -> tuple[str, ...]:
+        """node_type, then the node type of each type its ``is:`` chain names in this practice, then the extended
+        practice's type it is anchored to: every type whose checks run on a node of node_type, so a check naming
+        ``Control`` runs on a ``StoryDemoControl``. Each rule of every node asks it, so each answer is kept."""
+        if node_type not in self._types_it_is:
+            found = [node_type, *(SchemaKey(key).node_type for key in self._supertype_keys(node_type))]
+            anchor = self.anchor_type(node_type)
+            self._types_it_is[node_type] = tuple(dict.fromkeys([*found, anchor] if anchor else found))
+        return self._types_it_is[node_type]
 
     @cached_property
     def _extended_schema(self) -> PracticeSchema:
@@ -88,12 +98,9 @@ class PracticeSchema:
         own = self.practice.reading.anchor_types
         if own:
             return node_type if node_type in own.values() else None
-        extended = self.practice.working_set.extended
-        if extended is None:
-            return None
-        anchors = extended.reading.anchor_types
-        last = self._supertype_chain(node_type)[-1]
-        return anchors.get(self._supertypes.get(last, ""))
+        anchors = self._anchor_words
+        words = (self._local_supertypes.get(key, "") for key in (*self._keys_of(node_type), *self._supertype_keys(node_type)))
+        return next((anchors[word] for word in words if word in anchors), None)
 
     def declaring(self, node_type: str, field: str) -> SchemaType | None:
         """The schema type that writes field for a node of node_type: its own type, else the nearest type its ``is:``
@@ -247,51 +254,62 @@ class PracticeSchema:
         return self.practice.schema
 
     @cached_property
-    def _direct_rules(self) -> dict[str, tuple[str, ...]]:
-        """Rule slugs each type's ``rules:`` block lists, in the practice's schema and the patterns' schemas."""
-        found = _rules_of(self._base)
-        for node_type, slugs in self._added.rules.items():
-            found[node_type] = _merged(found.get(node_type, ()), slugs)
+    def _key_rules(self) -> dict[str, tuple[str, ...]]:
+        """Rule slugs each schema key's ``rules:`` block lists, in the practice's schema and the patterns' schemas."""
+        found = dict(self._base.rules())
+        for key, slugs in self._added.rules_by_key.items():
+            found[key] = _merged(found.get(key, ()), slugs)
         return found
 
     @cached_property
-    def _supertypes(self) -> dict[str, str]:
-        """Each node type with the ``is:`` reference its schema type names: a local type, an anchor word, or
-        ``practice.type``. A pattern's ``is:`` naming the same practice's same type extends it rather than replacing it."""
-        found = _supertypes_of(self._base)
-        for schema in self._added.schemas:
-            for node_type, reference in _supertypes_of(schema).items():
-                if not self._names_itself(node_type, reference):
-                    found[node_type] = reference
-        return found
+    def _direct_rules(self) -> dict[str, tuple[str, ...]]:
+        """Rule slugs each node type's own schema types list; ``given``, ``when``, and ``then`` are each a Step."""
+        return _by_node_type(self._key_rules)
+
+    @cached_property
+    def _anchor_words(self) -> dict[str, str]:
+        """The ``is:`` words of the practice this one extends, each with the type it names there; none when it extends
+        none."""
+        extended = self.practice.working_set.extended
+        return extended.reading.anchor_types if extended is not None else {}
 
     @cached_property
     def _fidelities(self) -> dict[str, list[str]]:
         return self.practice.schema.node_fidelities(list(self.practice.fidelities.entries))
 
-    def _carried_rules(self, node_type: str, anchored_rules: dict[str, tuple[str, ...]]) -> tuple[str, ...]:
-        inherited = [self._direct_rules.get(step, ()) for step in self._supertype_chain(node_type)]
-        anchor = self.anchor_type(node_type)
+    def _carried_rules(self, node_type: str) -> tuple[str, ...]:
+        """node_type's own rules, those of each schema type its ``is:`` chain names (a background takes a given's and
+        a step's, not a then's, though every step is read as a Step), and its anchored type's in the extended practice."""
+        inherited = [self._key_rules.get(key, ()) for key in self._supertype_keys(node_type)]
+        anchor = self.anchor_type(node_type) if self._anchor_words else None
         if anchor:
-            inherited.append(anchored_rules.get(anchor, ()))
+            inherited.append(self._extended_schema._direct_rules.get(anchor, ()))
         return _merged(self._direct_rules.get(node_type, ()), *inherited)
 
-    def _supertype_chain(self, node_type: str) -> tuple[str, ...]:
-        """node_type, then each local supertype its ``is:`` names, up to the first anchor word."""
-        anchors = self.practice.working_set.extended.reading.anchor_types if self.practice.working_set.extended is not None else {}
-        chain: list[str] = []
-        current = node_type
-        while current and current not in chain:
-            chain.append(current)
-            reference = self._supertypes.get(current)
-            if not reference or reference in anchors:
-                break
-            current = SchemaKey(reference.split(".", 1)[-1]).node_type
-        return tuple(chain)
+    def _supertype_keys(self, node_type: str) -> tuple[str, ...]:
+        """The schema key of each type the ``is:`` chains of node_type's own keys name in this practice, nearest first,
+        up to the first anchor word of the extended practice."""
+        own = self._keys_of(node_type)
+        chain = list(own)
+        for key in chain:
+            supertype = self._local_supertypes.get(key, "")
+            if supertype and supertype not in self._anchor_words and supertype not in chain:
+                chain.append(supertype)
+        return tuple(chain[len(own):])
 
-    def _names_itself(self, node_type: str, reference: str) -> bool:
-        prefix, _, tail = reference.partition(".")
-        return bool(tail) and prefix == self.key and SchemaKey(tail).node_type == node_type
+    def _keys_of(self, node_type: str) -> tuple[str, ...]:
+        """The schema keys of the practice's and the patterns' schemas that name node_type, such as ``nodeRoot`` for a
+        ``NodeRoot`` and ``given``, ``when``, ``then`` and ``step`` for a ``Step``."""
+        return self._keys_by_node_type.get(node_type, ())
+
+    @cached_property
+    def _keys_by_node_type(self) -> dict[str, tuple[str, ...]]:
+        found: dict[str, tuple[str, ...]] = {}
+        for schema in (self._base, *self._added.schemas):
+            for key in schema.types:
+                named = SchemaKey(key).node_type
+                found[named] = _merged(found.get(named, ()), (key,))
+        return found
 
     def _longest_prose(self, collection: RulesCollection | None) -> dict[str, str]:
         """Each rule slug in one rules collection with its longest prose body; a later collection's prose wins."""
@@ -328,13 +346,18 @@ class SchemaOverlays:
         return {node_type for schema in self.schemas for node_type in _type_names(schema)}
 
     @cached_property
-    def rules(self) -> dict[str, tuple[str, ...]]:
-        """The rules the patterns' schemas and rule files declare, without the practice's own."""
+    def rules_by_key(self) -> dict[str, tuple[str, ...]]:
+        """The rules the patterns' schemas and rule files declare, by schema key, without the practice's own."""
         found: dict[str, tuple[str, ...]] = {}
         for schema in [*self.schemas, *(Schema.load(path) for path in self._files("rules.yaml"))]:
-            for node_type, slugs in _rules_of(schema).items():
-                found[node_type] = _merged(found.get(node_type, ()), slugs)
+            for key, slugs in schema.rules().items():
+                found[key] = _merged(found.get(key, ()), slugs)
         return found
+
+    @cached_property
+    def rules(self) -> dict[str, tuple[str, ...]]:
+        """The rules the patterns' schemas and rule files declare, by node type, without the practice's own."""
+        return _by_node_type(self.rules_by_key)
 
     @cached_property
     def relationship_kinds(self) -> frozenset[str]:
@@ -359,18 +382,13 @@ class SchemaOverlays:
         return sorted(path for path in found if path.is_file())
 
 
-def _rules_of(schema: Schema) -> dict[str, tuple[str, ...]]:
-    """Node type with the rule slugs its schema types list; ``given``, ``when``, and ``then`` are each a Step."""
+def _by_node_type(rules_by_key: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
+    """Node type with the rule slugs its schema keys list; ``given``, ``when``, and ``then`` are each a Step."""
     found: dict[str, tuple[str, ...]] = {}
-    for key, slugs in schema.rules().items():
+    for key, slugs in rules_by_key.items():
         node_type = SchemaKey(key).node_type
         found[node_type] = _merged(found.get(node_type, ()), slugs)
     return found
-
-
-def _supertypes_of(schema: Schema) -> dict[str, str]:
-    """Each node type with the ``is:`` reference its schema type names."""
-    return {SchemaKey(key).node_type: kind.supertype for key, kind in schema.types.items() if kind.supertype}
 
 
 def _type_names(schema: Schema) -> set[str]:

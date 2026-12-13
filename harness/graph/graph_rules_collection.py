@@ -42,7 +42,8 @@ class GraphRule:
 
     @property
     def runs(self) -> bool:
-        """Whether its check runs on this node: the check applies to the node's type, or to the type it is anchored to.
+        """Whether its check runs on this node: the check applies to the node's type, to a type it is, or to the type it
+        is anchored to.
         Worked out the first time it is asked: a saved graph's restore makes every rule of each node holding a violation
         to give it back, and asks none of them whether it runs, which took about a fifth of a second of a start on this
         repository for 245 000 rules (card 2f5349326f11)."""
@@ -56,11 +57,10 @@ class GraphRule:
         return self._check.check(self.node, context) if self._check is not None else []
 
     def _applying_types(self, schema: PracticeSchema) -> set[str]:
-        """The node types whose checks apply to this rule's node: its own, and the type of the extended practice it is
-        anchored to, such as a Clean Engineering class for a DDD entity, as its node's schema says."""
-        node = self.node
-        anchor = schema.anchor_type(node.type)
-        return {node.type, anchor} if anchor else {node.type}
+        """The node types whose checks apply to this rule's node: its own, each type its ``is:`` chain names, such as the
+        control a UX story demo control is, and the type of the extended practice it is anchored to, such as a Clean
+        Engineering class for a DDD entity, as its node's schema says."""
+        return set(schema.types_it_is(self.node.type))
 
     @property
     @data_field
