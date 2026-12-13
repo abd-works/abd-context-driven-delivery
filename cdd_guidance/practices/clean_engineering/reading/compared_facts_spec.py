@@ -243,6 +243,24 @@ with description("a refresh of one code file"):
         with it("should run no part"):
             expect(self.run).to(be_empty)
 
+    # Card 3f1a7a65122c (Tools 2, card 7244275cad9b): a class card's description reworded by hand in a model document
+    # ran every part over the whole practice before the next node tool's edit, 3.4 s of 9.4 s on this repository.
+    with context("that rewords a card's description in a model document beside the code it describes"):
+        with before.all:
+            model = "# shop\n\n## Till\n\nTakes payment.\n\n------\n----\n+ pay(cart): int\n"
+            files = {**_COPIED, "shop/.context/shop-model.md": model}
+            self.fixture = practice_from_files(files)
+            reworded = model.replace("Takes payment.", "Takes the payment for a cart.")
+            (self.fixture.root / "shop/.context/shop-model.md").write_text(reworded, encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/.context/shop-model.md")
+            self.fresh = practice_from_files({**files, "shop/.context/shop-model.md": reworded})
+
+        with it("should not run again a part that reads no class's description, such as the one finding copied bodies"):
+            expect(self.run).not_to(contain("BodyCopies"))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
     with context("that assigns a collection of values outside any class"):
         with before.all:
             self.fixture = practice_from_files(_COPIED)

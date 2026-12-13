@@ -10,7 +10,7 @@ with the folders that read takes, for each read: what one read finds stays on th
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
@@ -223,20 +223,28 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     def code_files_read_again(self, change: "ChangeSoFar") -> list[str] | None:
         """The files the refresh under way names that the practice reads, each from its source root, when each is a
-        code file still there whose nodes the refresh dropped to read again, or one that gave no node before or now, as
-        a module of values alone does; none when the refresh names none, or names a model document, a module card, the
-        project's config, or a file gone or read for the first time, whose change a reading may read past what its nodes
-        hold. A file the practice reads nothing of, such as a scenarios file Stories reads with its story tests, is left
-        out: a step reworded in one worked out every compared fact and every test's reach again (card 3f1a7a65122c)."""
+        code file or a class model document still there whose nodes the refresh dropped to read again, or one that gave
+        no node before or now, as a module of values alone, or a document whose every card its code declares, does;
+        none when the refresh names none, or names a module card, the project's config, or a file gone or read for the
+        first time, whose change a reading may read past what its nodes hold. What a document says of a class is facts
+        of the class's node, which a reading that reads them is asked about. A file the practice reads nothing of, such
+        as a scenarios file Stories reads with its story tests, is left out: a step reworded in one worked out every
+        compared fact and every test's reach again, and a card reworded by hand in a model document every compared
+        fact, 3.4 s (card 3f1a7a65122c)."""
         named = [path for path in self.scope.named or [] if self.may_read([Path(path)])]
         held = self.in_graph.loading.from_root(named)
         if not named or len(held) != len(named) or not all(Path(path).is_file() for path in named):
             return None
         suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
         read_now = {node.source.file for node in self.in_graph.nodes_read_now()}
-        if any(Path(file).suffix not in suffixes or (file not in change.dropped_files and file in read_now) for file in held):
+        if any(not (Path(file).suffix in suffixes or self._is_model_document(file)) or (file not in change.dropped_files and file in read_now) for file in held):
             return None
         return sorted(held)
+
+    def _is_model_document(self, file: str) -> bool:
+        """Whether file, from the source root, is a class model document in a ``.context``."""
+        path = PurePosixPath(file)
+        return path.parent.name == ".context" and path.name.endswith(MODEL_DOCUMENT_ENDING)
 
     def warms_caches_with(self, file: Path) -> bool:
         """Whether file is production code in a language the practice reads: reading one again warms the parse, the
