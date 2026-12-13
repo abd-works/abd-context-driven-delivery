@@ -332,6 +332,7 @@ class WaitedLock:
         # How many times the thread holding the lock has taken it, and the call it was answering when it first did.
         self._depth = 0
         self._holder: ToolCall | None = None
+        self._holding_thread: int | None = None
 
     def __enter__(self) -> WaitedLock:
         self.take()
@@ -386,10 +387,15 @@ class WaitedLock:
             self._holder = holder
 
     def release(self) -> None:
-        """Let go of the lock this thread took once."""
+        """Let go of the lock this thread took once. A thread that does not hold it fails as the lock does, and the
+        count and the holder stay as they were."""
+        if not self.is_held_here:
+            self._lock.release()
+            return
         self._depth -= 1
         if self._depth == 0:
             self._holder = None
+            self._holding_thread = None
         self._lock.release()
 
     def _taken(self) -> None:
@@ -397,6 +403,7 @@ class WaitedLock:
         self._depth += 1
         if self._depth == 1:
             self._holder = CALLS_BEING_ANSWERED.current
+            self._holding_thread = threading.get_ident()
 
     @property
     def waited_for(self) -> str:
@@ -411,7 +418,7 @@ class WaitedLock:
     @property
     def is_held_here(self) -> bool:
         """Whether this thread holds the lock now."""
-        return self._lock._is_owned()
+        return self._holding_thread == threading.get_ident()
 
     @property
     def is_held_elsewhere(self) -> bool:

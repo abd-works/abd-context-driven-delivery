@@ -132,6 +132,39 @@ with description("a lock whose taking counts as waiting"):
                     taken_twice = True
             expect(taken_twice).to(equal(True))
 
+    with context("that this thread took twice and let go of once"):
+
+        with it("should still be held here"):
+            self.lock.take()
+            self.lock.take()
+            self.lock.release()
+            held = self.lock.is_held_here
+            self.lock.release()
+            expect([held, self.lock.is_held_here]).to(equal([True, False]))
+
+        with it("should not be held here by another thread"):
+            holder = _held_by_another_thread(self.lock, WAIT_SECONDS)
+            held_here = self.lock.is_held_here
+            holder.join()
+            expect(held_here).to(equal(False))
+
+        with it("should stay held by its holder when another thread releases it"):
+            self.lock.take()
+            outcome = []
+
+            def release_elsewhere():
+                try:
+                    self.lock.release()
+                except RuntimeError:
+                    outcome.append("refused")
+
+            thread = threading.Thread(target=release_elsewhere)
+            thread.start()
+            thread.join()
+            held = self.lock.is_held_here
+            self.lock.release()
+            expect([outcome, held, self.lock.is_held_here]).to(equal([["refused"], True, False]))
+
     with context("that is let go"):
 
         with it("should be free for another thread"):
@@ -149,7 +182,7 @@ with description("a lock whose taking counts as waiting"):
             self.lock.take()
             self.lock.take()
             self.free_meanwhile = _free_while_let_go(self.lock)
-            self.held_after = self.lock._lock._is_owned()
+            self.held_after = self.lock.is_held_here
             self.lock.release()
             self.lock.release()
 
@@ -157,7 +190,7 @@ with description("a lock whose taking counts as waiting"):
             expect(self.free_meanwhile).to(equal(True))
 
         with it("should be held as many times again after"):
-            expect([self.held_after, self.lock._lock._is_owned()]).to(equal([True, False]))
+            expect([self.held_after, self.lock.is_held_here]).to(equal([True, False]))
 
 
 # Issue #197: after-edit checks and a graph.batch waited a minute for a graph's worker, at a plain lock, and the slow-call
