@@ -47,6 +47,13 @@ class PutOffSave:
             self._waiting = True
             UNSAVED_GRAPHS.keep(self._graph.saved_file.path, self)
 
+    def drop(self) -> None:
+        """Write none of the changes waiting, as a graph let go of asks (``GraphReads.let_go``): its practices hold none
+        of its nodes, so a write would put a graph of nothing over its file. The file keeps the older graph, whose
+        manifest names the files to read again."""
+        with self._guard:
+            self._waiting = False
+
     def wait_until_saved(self) -> None:
         """Write the graph now when it holds changes its file does not, waiting while another call changes it; when it
         holds none, answer at once."""

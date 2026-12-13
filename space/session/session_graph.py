@@ -185,11 +185,13 @@ class SessionGraph(WriteFailuresTold):
         self._settled_once_let_go(worth_settling)
 
     def _let_go_of(self, graph: Graph) -> bool:
-        """Have the session's practices hold nothing of graph, which it no longer holds (``GraphPractices.let_go``): it
-        keeps them for its next graph, and their readings held the one let go of whole (card e7b35642083b). Whether
-        graph was worth settling the heap for, asked before its nodes are forgotten."""
+        """Have the session's practices hold nothing of graph, which it no longer holds, once no call reads or changes
+        it (``GraphReads.let_go``): it keeps them for its next graph, and their readings held the one let go of whole
+        (card e7b35642083b). A call that began on graph finishes on it first, and one that reaches it after stops with
+        *GraphLetGo* (card ef3fb5c98c36). Whether graph was worth settling the heap for, asked before its nodes are
+        forgotten."""
         worth_settling = graph.build.worth_settling
-        graph.practices.let_go()
+        graph.reads.let_go()
         return worth_settling
 
     def _settled_once_let_go(self, worth_settling: bool) -> None:
@@ -445,12 +447,15 @@ class SessionGraph(WriteFailuresTold):
     def forget(self) -> None:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
         for; its practices hold none of it, and the heap is settled whole, once it is let go of (``_let_go_of``,
-        ``_settled_once_let_go``)."""
+        ``_settled_once_let_go``). The files a catch-up put off are not read into it: the one under way is read on it,
+        then the catch-up ends (``PutOffReads.stop``), since a catch-up that went on read a graph its practices had let
+        go of (card ef3fb5c98c36). Its changes not saved are not written either, as the old work folder may be going."""
         with self._practices.lock:
             graph, self._graph = self._graph, None
             self._forgotten += 1
         if graph is None:
             return
+        graph.reads.put_off.stop()
         graph.build.stop_worker()
         worth_settling = self._let_go_of(graph)
         del graph

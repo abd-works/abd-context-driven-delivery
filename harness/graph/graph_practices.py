@@ -254,7 +254,8 @@ class GraphPractices:
         the graph, so one the idle sweep let go of stayed whole in the cdd server, about 640 MB of this repository's
         (card e7b35642083b). The overlay of each supplement the practices hold, which lives on with them, keeps nothing
         of the graph either (``GraphOverlay.let_go_of``). A practice held in another graph since, such as the graph the
-        session made next, keeps its reading."""
+        session made next, keeps its reading. Asked only by ``GraphReads.let_go``, holding the graph's reads, so no call
+        reading the graph loses its nodes part way (card ef3fb5c98c36)."""
         with self._trees_lock:
             self._trees_to_place = {}
             self.opened = {}

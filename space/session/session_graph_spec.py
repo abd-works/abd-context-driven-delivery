@@ -32,7 +32,7 @@ from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_rebuilt import GraphRebuilt
-from harness.graph.graph_reads import GraphReads
+from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.saved_graph import GraphChanges
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -97,6 +97,14 @@ class _Settles:
 
     def __exit__(self, *_exc) -> None:
         self._patch.stop()
+
+
+def _waited_until(condition) -> None:
+    """Wait until condition holds, as a thread of the example reaches the point it waits on, or the longest an example
+    waits for another thread (``SIDE_BY_SIDE_WAIT_SECONDS``) has passed."""
+    deadline = time.monotonic() + SIDE_BY_SIDE_WAIT_SECONDS
+    while not condition() and time.monotonic() < deadline:
+        time.sleep(0.001)
 
 
 def _session_of_its_own(example) -> None:
@@ -934,3 +942,65 @@ with description("a session's graph"):
 
         with it("should keep the graph it holds"):
             expect(self.session.session_graph.graph).to(be(self.held))
+
+    # Card ef3fb5c98c36: a session forgets its graph when its root or work folder moves, and its practices then hold none
+    # of the graph's nodes (card e7b35642083b), while a call that began on the graph, such as a catch-up after a restart,
+    # still read it and found no nodes. Such a call finishes on the graph it began on, or stops with a named error.
+    with context("forgotten, as its root or work folder moves"):
+        with before.all:
+            _session_of_its_own(self)
+
+        with after.all:
+            self.home.close()
+
+        with context("while a call reads it"):
+            with before.all:
+                graph = self.session.session_graph.graph
+                practice = graph.practices.held["clean_engineering"]
+                forgetting = threading.Thread(target=self.session.session_graph.forget)
+                graph.reads.changing.take()
+                forgetting.start()
+                _waited_until(lambda: graph.reads.changing.waiters or not forgetting.is_alive())
+                self.held_while_reading = practice.reading.graph is graph
+                graph.reads.changing.release()
+                forgetting.join()
+                self.held_once_read = practice.reading.graph is graph
+
+            with it("should leave its practices holding it until the call ends, so the call finishes on it"):
+                expect(self.held_while_reading).to(be(True))
+
+            with it("should let its practices go of it once the call ends"):
+                expect(self.held_once_read).to(be(False))
+
+        with context("while a catch-up reads the files changed since it was saved"):
+            with before.all:
+                graph = self.session.session_graph.graph
+                practice = graph.practices.held["clean_engineering"]
+                self.read_on = []
+
+                def read_put_off(reads, paths, checks):
+                    reads.changing.take()
+                    self.read_on.append((list(paths), practice.reading.graph is graph))
+                    reads.changing.release()
+
+                with patch.object(GraphReads, "read_put_off", read_put_off):
+                    forgetting = threading.Thread(target=self.session.session_graph.forget)
+                    graph.reads.changing.take()
+                    graph.reads.put_off.add([TICKET_FILE, BOARD_FILE], checks=False)
+                    _waited_until(lambda: graph.reads.changing.waiters)
+                    forgetting.start()
+                    _waited_until(lambda: graph.reads.put_off.waiting == [TICKET_FILE] or not forgetting.is_alive())
+                    graph.reads.changing.release()
+                    forgetting.join()
+                    graph.reads.put_off.wait_until_read()
+
+            with it("should finish the file it was reading on the graph, and read no other"):
+                expect(self.read_on).to(equal([([TICKET_FILE], True)]))
+
+        with context("reached by a call once it is let go of"):
+            with before.all:
+                self.let_go_graph = self.session.session_graph.graph
+                self.session.session_graph.forget()
+
+            with it("should refuse the call, naming the graph let go of"):
+                expect(lambda: self.let_go_graph.reads.current(False)).to(raise_error(GraphLetGo))

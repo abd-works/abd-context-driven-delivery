@@ -45,6 +45,18 @@ _LOG = logging.getLogger(__name__)
 # How often a read run in the background looks whether the calls it gives way to still wait (``GraphReads.give_way``).
 _GIVE_WAY_LOOK_SECONDS = 0.01
 
+
+class GraphLetGo(Exception):
+    """A call reached a graph its holder let go of (``GraphReads.let_go``), such as a session's graph made on the root
+    or work folder the session has since moved from: the practices it was made with hold none of its nodes any more, so
+    the call stops here, naming the graph, rather than read nodes no practice holds. The call asks its holder for the
+    graph it holds now."""
+
+    def __init__(self, folder: Path | None) -> None:
+        self.folder = folder
+        super().__init__(f"The graph of {folder} was let go of, so no read or change of it is made: ask for the graph held now")
+
+
 class JoinedRefresh:
     """The after-edit refreshes waiting for one graph, built where apart says, carried out as one: the first of them to
     take the graph refreshes the files of every check that joined it (checks) in one build and answers each, so the
@@ -166,6 +178,35 @@ class GraphReads:
         self._ahead = ReadsAhead()
         # How many nodes each batch of the rules a catch-up runs in the background takes, sized by the time it takes.
         self._batch_sizes = BatchSizes()
+        # Whether the graph's holder let go of it (``let_go``), so every read or change of it from then on is refused.
+        self._let_go = False
+
+    def let_go(self) -> None:
+        """Let go of the graph, as a session does of a graph it no longer holds: once no call reads or changes it, its
+        practices hold none of its nodes (``GraphPractices.let_go``), and every read or change of it from then on stops
+        with *GraphLetGo*. The graph's reads are taken first, so a call reading or changing it now finishes on the graph
+        it began on: the practices were let go of at once, and a call still reading found none of their nodes (card
+        ef3fb5c98c36). A save left waiting is dropped, since the graph would write none of its practices over its file;
+        its holder writes the save it wants kept before (``wait_until_saved``). The reads put off and the graph's worker
+        are its holder's to stop first (``put_off``, ``GraphBuild.stop_worker``): the put-off reads wait for the reads,
+        and a build in the worker lets them go while it runs."""
+        with self.changing:
+            self._let_go = True
+            self.saving.drop()
+            self._graph.practices.let_go()
+
+    @contextmanager
+    def _taken(self) -> Iterator[None]:
+        """The graph's reads, taken for a read or change of it, waiting while another call holds them; refused once the
+        graph is let go of, also for a call that waited for them while it was."""
+        with self.changing:
+            self._refused_once_let_go()
+            yield
+
+    def _refused_once_let_go(self) -> None:
+        """Stop the call with *GraphLetGo* when the graph's holder let go of it (``let_go``)."""
+        if self._let_go:
+            raise GraphLetGo(self._graph.scope.folder)
 
     @property
     def stale_because(self) -> GraphRebuilt | None:
@@ -176,7 +217,7 @@ class GraphReads:
     def open(self, folder: Path) -> None:
         """Open the graph on folder with every practice it holds rooted there, holding no node yet."""
         graph = self._graph
-        with self.changing:
+        with self._taken():
             # Holding no node yet, the graph stands on none of the working copy until a load reads it.
             graph.scope = LoadScope(folder, [])
             graph.manifest = None
@@ -199,7 +240,7 @@ class GraphReads:
         graph = self._graph
         held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.open(folder)
-        with self.changing, SETTLED_HEAP.paused():
+        with self._taken(), SETTLED_HEAP.paused():
             copy = graph.build.copy_for_open() if answers_a_chat() else None
             try:
                 saved = graph.saved_file.read(copy)
@@ -241,7 +282,7 @@ class GraphReads:
         one of them on the same root with the same overlays and the load is not forced, else from the working copy,
         which is then saved; in a worker process when apart."""
         graph = self._graph
-        with self.changing:
+        with self._taken():
             report_progress("Checking the saved graph")
             if force:
                 report_progress("Scanning the folder")
@@ -290,7 +331,7 @@ class GraphReads:
     def edited_files(self, apart: bool) -> GraphLoaded:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules
         on them; the saved graph is never touched."""
-        with self.changing:
+        with self._taken():
             return GraphLoaded(f"Loaded {self._read_named('Reading the edited files', apart)} edited files.")
 
     def practice_roots(self, apart: bool) -> GraphLoaded:
@@ -305,7 +346,7 @@ class GraphReads:
         roots, each still as the last load read it, with nothing changed in the graph since, reads nothing: the graph
         already holds them so, and reading a whole repository's roots again takes minutes (Ryder-3)."""
         graph = self._graph
-        with self.changing:
+        with self._taken():
             folder = graph.scope.folder
             roots = {practice: folders for practice in graph.practices.shown.values() if (folders := [root for root in practice.session_roots if root.is_dir()])}
             if folder is None or not roots:
@@ -349,6 +390,7 @@ class GraphReads:
         them. The whole working copy is still read again when what the graph was read from changed. A practice held as
         it was saved is checked whole the first time one is named; for a chat's call naming files, only the changed
         files among those it names are read before it answers, and the rest after (``_read_changed_of``)."""
+        self._refused_once_let_go()
         rebuilt = self._made_current(apart, practices, files)
         self._replayed_once(apart)
         return rebuilt
@@ -376,7 +418,7 @@ class GraphReads:
             waiting = graph.practices_behind_on_log()
             if waiting:
                 # Held here, so a load another call makes now is waited for, never read as last held.
-                with self.changing:
+                with self._taken():
                     self._made_current(apart, waiting, None)
             self._replaying_on = threading.current_thread()
             try:
@@ -401,7 +443,7 @@ class GraphReads:
         if self.changing.is_held_elsewhere and self.holds_whole_read:
             report_progress("Reading the graph as last held, while another call changes it")
             return None
-        with self.changing:
+        with self._taken():
             if graph.scope.folder is None or not graph.practices.held:
                 return None
             self._choose_every_practice(graph.scope.folder)
@@ -434,6 +476,7 @@ class GraphReads:
         graph holds it. An edit reads no file this way: it takes a hand edit as it writes, so a hand edit that
         conflicts with it is told. Nothing is read for a graph that holds no manifest, or while another call changes
         the graph: the next view reads it."""
+        self._refused_once_let_go()
         manifest = self._graph.manifest
         if manifest is None or self.changing.is_held_elsewhere:
             return False
@@ -560,10 +603,10 @@ class GraphReads:
         thread that holds the reads already, as an after-edit check does, waits for no turn: no edit is being made
         while it holds them, and an edit waiting for them may have the turn."""
         if self.changing.is_held_here:
-            with self.changing:
+            with self._taken():
                 yield
             return
-        with self._graph.changes.taking_turns, self.changing:
+        with self._graph.changes.taking_turns, self._taken():
             yield
 
     def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
@@ -576,7 +619,7 @@ class GraphReads:
         The explorer trees are not placed for change: a node's parent and children place them as they are read
         (``Node.parent``), and a change that moves a node queues its practice's tree to be placed again, so an edit
         answers without placing every node of a practice it never reads the tree of."""
-        with self.changing:
+        with self._taken():
             since = self._graph.build.revision
             if not change():
                 return False
@@ -605,14 +648,14 @@ class GraphReads:
         """Write the graph to its JSON file with its manifest when it holds the whole working copy as read, and nothing
         when it holds less, or may hold half a failed refresh: a restarted server trusts what the file holds. A file a
         refresh under way reads is saved as the manifest kept it before (``manifest_held``)."""
-        with self.changing:
+        with self._taken():
             if self.holds_whole_read:
                 self._graph.save_json()
 
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory, running the rules on them unless checks
         is off, as for a view that shows no violations."""
-        with self.changing:
+        with self._taken():
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
 
     def catch_up(self) -> None:
@@ -628,7 +671,7 @@ class GraphReads:
         if not answers_a_chat():
             return
         graph = self._graph
-        with self.changing:
+        with self._taken():
             if graph.scope.folder is None or not self.holds_whole_read:
                 return
             self._choose_every_practice(graph.scope.folder)
@@ -654,7 +697,7 @@ class GraphReads:
         c62eddea46ce). Whether it paid a batch: none for a graph that owes nothing, does not hold the whole working copy
         as read, or whose batch stayed owed, as a build that failed leaves it, so a payment never runs for ever."""
         graph = self._graph
-        with self.changing:
+        with self._taken():
             if not self.holds_whole_read:
                 return False
             pays = OwedPayment.from_owed(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes)
@@ -747,7 +790,7 @@ class GraphReads:
         (``BuildTask.lets_reads_go``): the call that put them off and the next ones read and change the graph meanwhile
         rather than wait out the build, and a file one changes meanwhile is read again once the answer is taken. One
         story test read in the server's own process took its interpreter for 17 s (card a8f3f31312ab)."""
-        with self.changing:
+        with self._taken():
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=True, checks=checks, stays_apart=True))
 
     def holds_none_of(self, files: list[str | Path]) -> bool:
@@ -756,6 +799,7 @@ class GraphReads:
         the graph holds the whole working copy, is not stale, holds no node read from any of them, and has read each as
         it is now, or no practice reads it. A file a practice may read that the graph's manifest does not keep as it is
         now, such as one written since outside CDD or one put off to read later, may give a node, so then it says no."""
+        self._refused_once_let_go()
         graph = self._graph
         if not files or graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
             return False
@@ -781,6 +825,7 @@ class GraphReads:
         holds now and the files are read after it, in a worker process (``put_off``), so the server never holds a chat
         waiting on the read. A call answered in this process for no chat, such as a spec's or a command's, reads them
         now: no other chat waits on it, and its next read finds them read rather than half read."""
+        self._refused_once_let_go()
         if answers_a_chat():
             self.put_off.add(paths)
             return
@@ -791,7 +836,7 @@ class GraphReads:
         graph when that holds it, when it does not yet: a validate judges links across practices, which a graph holding
         only some files cannot."""
         graph = self._graph
-        with self.changing:
+        with self._taken():
             if graph.scope.folder is None or (graph.scope.over_whole and self._stale_because is None):
                 return
             graph.scope = LoadScope(graph.scope.folder)
@@ -802,6 +847,7 @@ class GraphReads:
         is, between a build's changes: a build changes the graph only as it takes its worker's answer, never while the
         worker runs, so the read does not wait the minutes another call's build, such as a validate's, takes (#137). A
         graph that does not hold it yet, or is stale, is read whole first, in its turn."""
+        self._refused_once_let_go()
         graph = self._graph
         if graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
             self.hold_whole(apart)
@@ -815,6 +861,7 @@ class GraphReads:
         since a read of it first writes the changes the graph keeps unsaved (*UnsavedGraphs*), so a validate of the
         session's graph reads it here: writing and parsing a saved graph of two hundred megabytes took about three
         seconds of a five-second validate on this repository (card 2f5349326f11)."""
+        self._refused_once_let_go()
         if not self.holds_whole_read:
             return None
         with SERVER_TURN:
@@ -840,12 +887,12 @@ class GraphReads:
         as a session's check of a changed artifact holds them for its whole check: the check carrying it out takes the
         reads back once its worker answers, and waited for ever behind the check waiting on it (card 9dff947f583e)."""
         if not joins:
-            with self.changing:
+            with self._taken():
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
             return
         joined = self._join(CheckedFiles(paths, checked), apart)
         self._graph.build.wait_for_worker()
-        with self.changing:
+        with self._taken():
             self._carry_out_joined(joined)
         self._answered_with_reads_let_go(joined)
 
@@ -870,7 +917,7 @@ class GraphReads:
         every call reads and changes the graph meanwhile, and a check that arrives between two of them is carried out
         between them. The warm runs in the background (``in_background``): a call waiting for the graph's worker takes it
         before the next refresh of the warm."""
-        with self.changing:
+        with self._taken():
             if not self.holds_whole_read or not self._graph.build.stands_on_saved_file:
                 return
             manifest, opened = self._graph.manifest, list(self._graph.practices.opened.values())
@@ -878,7 +925,7 @@ class GraphReads:
         # takes a few tenths of a second on this repository, which every call waiting for the graph would wait out.
         with self.in_background():
             for file in self._written_last_by_practice(manifest, opened):
-                with self.changing:
+                with self._taken():
                     self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True, pays=OWED_OF_READ))
 
     @staticmethod
@@ -933,7 +980,7 @@ class GraphReads:
         """Apply pattern overlays and, when a folder is open with practices chosen, load it again with them; answer the
         graph, which now applies them."""
         graph = self._graph
-        with self.changing:
+        with self._taken():
             graph.overlays = list(overlays or [])
             if graph.scope.folder is not None and graph.practices.chosen:
                 graph.scope = LoadScope(graph.scope.folder)
