@@ -191,15 +191,15 @@ def _code_and_specs(files: dict[str, str]) -> RuleFixture:
 
 
 def _walked_in_refresh(fixture: RuleFixture, file: str) -> list[str]:
-    """Refresh the fixture's graph for file; answer each spec whose code was walked for the members it calls."""
+    """Refresh the fixture's graph for file; answer each spec whose code was walked for what it reaches."""
     walked: list[str] = []
-    called_in = CodeFile.members_called_in
+    reach_of = CodeFile.reach_of
 
     def counted(code_file: CodeFile, span):
         walked.append(code_file.relative)
-        return called_in(code_file, span)
+        return reach_of(code_file, span)
 
-    with patch.object(CodeFile, "members_called_in", counted):
+    with patch.object(CodeFile, "reach_of", counted):
         fixture.practice.reading.graph.refresh([str(fixture.root / file)])
     return sorted(each for each in walked if each.endswith("_spec.py"))
 
