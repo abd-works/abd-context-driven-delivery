@@ -103,6 +103,22 @@ with description("the ids a render gives a drawing's cells"):
                 rekeyed = DrawnIds(Format("drawio")).rekeyed(paged, {"m--order": "m--purchase"})
                 expect('<diagram id="m--order" name="Order">' in rekeyed).to(equal(True))
 
+            # Card 37dc7b374712: a rename drawn onto the drawing as it is finds a renamed node's cell by the id the
+            # drawing still gives it under the old name.
+            with context("that is drawn onto the drawing as it is"):
+                with it("should say, while it is drawn, the id the drawing gives the cell drawn for the renamed node"):
+                    with DrawnPaths.held(_keyed(_DRAWING, _SAID).renamed("m/order", "m/purchase")):
+                        expect(DrawnPaths.held_id("m/purchase")).to(equal("m--order"))
+
+                with it("should say no id once it is drawn"):
+                    with DrawnPaths.held(_keyed(_DRAWING, _SAID).renamed("m/order", "m/purchase")):
+                        pass
+                    expect(DrawnPaths.held_id("m/purchase")).to(equal(None))
+
+                with it("should say no id for a cell the drawing does not draw"):
+                    with DrawnPaths.held(_keyed(_DRAWING, _SAID).renamed("m/order", "m/purchase")):
+                        expect(DrawnPaths.held_id("m/purchase", part="badge")).to(equal(None))
+
         with context("of a node removed"):
             with it("should keep only the cells drawn for the node or a node under it, the arrow that joins it to another included"):
                 expect(_keyed(_DRAWING, _SAID).under("m/order").ids).to(equal(("m--order", "m--order/total", "m--order-to-m--line")))
