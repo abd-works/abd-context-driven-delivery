@@ -951,3 +951,32 @@ Left, by gain:
    in 110-170 ms; the plan's 100 ms per edit is still two to three times away.
 3. A frozen server collects an edit's garbage late (threshold 10,000): the working set rises 30-40 MB over a few dozen
    edits before falling. Not kept, but worth a budget if it grows.
+
+## Robot 21: the hand edits' memory held by a heavy spec; a move loads its map once (2026-12-13, card 2f5349326f11)
+
+Measured on a copy of this repository's files at HEAD (git archive without `.sessions` and the design canvas versions,
+68 MB, 6 s), opened from a copy of the main session's saved graph (99,480 nodes) with each practice's root and the
+manifest's project named as the copy, each edit read again in the process. Memory is private bytes after
+`gc.collect()`, and the highest working set sampled every 5 ms while the refresh ran. Colours:
+<span style="color:green">green is better</span>, <span style="color:goldenrod">amber about the same</span>.
+
+| What was timed | Robots 18 and 19 | Now | Change |
+|---|---|---|---|
+| The first edit after the graph is opened, a scenario of `view_story_map_story.test.md` reworded, read with its rules | 2.8-3.1 s, working set +165 MB, peak 1,218 MB | 5.0 s, +99-100 MB kept, +115 MB at most while it ran | <span style="color:green">memory better</span>, time worse here (see below) |
+| The same edit read as the Story editor reads it (`read_changed_by_hand`, no rules) | not measured | 1.1 s, +21 MB | |
+| Each edit after it, put back or edited again | put back +3 MB | 0 to 6 MB kept, 5 to 11 MB at most while it ran | <span style="color:goldenrod">about the same</span> |
+| A description added to a story on the story map by hand, read as the Story editor reads it | 4.6-4.9 s with rules | 1.6-2.2 s, no rules; 2.3-2.4 s with rules | <span style="color:green">better</span> |
+| Sixteen story map edits in a row | not measured | 13 MB kept between them, flat after the third | <span style="color:green">nothing piles up</span> |
+| A story moved among the stories beside it | 256-325 ms | 183-262 ms | <span style="color:green">better</span> |
+
+- 26037b461: `hand_edit_memory_heavy_spec` holds these: the first edit with its rules under 160 MB kept and 200 MB at
+  most while it runs, each later edit under 20 MB kept and 60 MB at most, four rounds under 40 MB between them, a story
+  map edit under 3.5 s and a story test's under 2 s. Nothing was over a budget at HEAD, so it could not be written red:
+  the hand edits' memory was fixed by robots 18 and 19 before it.
+- dbd1dffc9: a tool call loads the objects it names inside `ToolCall.loading_objects`, and `StoryMap.load` makes its map
+  there once (`made_once_while_loading`), so a move's story and the story it goes before share one map; the second
+  load made the map from the graph again, 85-90 ms. `story_map_budgets_heavy_spec`'s move budget is 0.5 s.
+
+The first edit read with its rules took 5.0 s here against robot 19's 2.8-3.1 s on a clone with its own graph: most of
+it is the TDD overlay (`graph_overlay.read`, about half the profiled time) and the code-use checks working out each
+test's reach cold, robot 19's item 3. The start's warm could fill them.
