@@ -19,6 +19,7 @@ _ORDER_PAID = "ordering/order/order_paid.py"
 _DOMAIN_MODEL = ".context/domain-model.md"
 _SUBMIT_ORDER = "story_tests/check-out/place-order/submit-order/submit_order_story.test.py"
 _PACK_ORDER = "story_tests/fulfil-order/pack-order/pack_order_story.test.py"
+_CHANGE_QUANTITY = "story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md"
 
 
 class _CountedSteps:
@@ -283,6 +284,19 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should work out the calls of that story test's steps from their code again"):
             expect(sorted(set(self.reached_now))).to(equal([_PACK_ORDER]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card 3f1a7a65122c: a step of a scenarios file no story test writes in code kept, as the digest of what its link
+    # read, the file's text as Clean Engineering's member answers first read it, so the first refresh after a step of
+    # the file was reworded held the text before the rewording and a whole read the text after
+    # (graph_incremental_heavy_spec). The working copy is read whole again, so no refresh before it read the file.
+    with context("that is read whole and then rewords a Then of a scenarios file no story test writes in code"):
+        with before.all:
+            self.project = BookshopWorkingCopy()
+            _edited(self.project, _CHANGE_QUANTITY, "*Then* the Cart total is <total>", "*Then* the Cart totals <total>")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))

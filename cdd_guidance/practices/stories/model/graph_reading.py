@@ -842,10 +842,15 @@ class StoryLinks:
 
     def _link_read(self, step: "Node", body: str, before: str) -> str:
         """A digest of what step's link reads: the story file its code is in, that file's text, its body, and before,
-        the code that runs before it."""
+        the code that runs before it. The file's text is the text on disk now, as the kept code files hold it, read again
+        only when it changed (*KeptCodeFiles*): the member answers keep the text they first read of a file Clean
+        Engineering reads nothing of, such as a scenarios file in markdown, so a refresh after a step of it was reworded
+        took the text before the rewording, and a whole read the text after (card 3f1a7a65122c)."""
         file = story_file_of(step)
         if file not in self._file_digests:
-            self._file_digests[file] = text_digest(self.clean.code_index.answers.text_of(self._code_file(file).relative) or "").hex()
+            index = self.clean.code_index
+            kept = index.kept_files.file(Path(index.source_root) / self._code_file(file).relative)
+            self._file_digests[file] = text_digest(kept.text if kept is not None else "").hex()
         return text_digest(f"{file}\n{self._file_digests[file]}\n{body}\n{before}").hex()
 
     def _reach_of(self, step: "Node", body: str, before: str) -> SpanReach:
