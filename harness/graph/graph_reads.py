@@ -371,14 +371,18 @@ class GraphReads:
         self._stale_because = None
         return GraphLoaded("Loaded the working copies.", rebuilt)
 
-    def _reads_views_first(self, apart: bool) -> bool:
+    def _reads_views_first(self, apart: bool, held_before: bool) -> bool:
         """Whether a whole read reads the practices whose reading says it is read first before the rest (*ViewsFirst*):
         for a chat's call building apart, when the graph chooses some practices read first and some that are not. A
         spec's or a command's read, which no chat waits on, reads the whole working copy before it answers, as its next
-        read expects."""
+        read expects. So does a call that held the graph's reads before it made the graph current, or holds the Change
+        Log's turn, as a batch of edits does from its first edit to its last (*NodeBatch*): its next edit naming another
+        practice would let the reads go for the rest, and the rest would read the first edit's file again before the
+        batch wrote it, so the graph lost that edit."""
         chosen = self._graph.practices.chosen
         first = [practice for practice in chosen if practice.reading.read_first]
-        return apart and answers_a_chat() and bool(first) and len(first) < len(chosen)
+        alone = not held_before and not self._graph.changes.holds_turn
+        return apart and alone and answers_a_chat() and bool(first) and len(first) < len(chosen)
 
     def _read_views_first(self, rebuilt: GraphRebuilt, manifest: GraphManifest) -> None:
         """Read the practices read first from the whole working copy, with no rules, starting from nothing of them, and
@@ -634,12 +638,13 @@ class GraphReads:
             with self._taken_beside_views():
                 if self._views_first.under_way and not held_before:
                     continue
-                rebuilt = self._made_current_held(apart, practices, files)
+                rebuilt = self._made_current_held(apart, practices, files, held_before)
             self._read_first_or_waited(practices if practices is not None else drawn)
             return rebuilt
 
-    def _made_current_held(self, apart: bool, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
-        """``_made_current`` once the graph's reads are taken."""
+    def _made_current_held(self, apart: bool, practices: list[str] | None, files: list[Path] | None, held_before: bool) -> GraphRebuilt | None:
+        """``_made_current`` once the graph's reads are taken, by a call that held them before, as held_before says, or
+        took them now."""
         graph = self._graph
         if graph.scope.folder is None or not graph.practices.held:
             return None
@@ -659,7 +664,7 @@ class GraphReads:
             rebuilt = check.rebuilt
         self._unchecked = set()
         if rebuilt is not None:
-            self._rebuild(rebuilt, sources, check, apart)
+            self._rebuild(rebuilt, sources, check, apart, held_before)
             return rebuilt
         self._read_changed(check, apart)
         return None
@@ -726,15 +731,17 @@ class GraphReads:
         self._unchecked = set(graph.practices.roots_by_key)
         return None
 
-    def _rebuild(self, rebuilt: GraphRebuilt, sources: GraphSources, check: ManifestCheck | None, apart: bool) -> None:
+    def _rebuild(self, rebuilt: GraphRebuilt, sources: GraphSources, check: ManifestCheck | None, apart: bool, held_before: bool) -> None:
         """Read the whole working copy again, saying why, and save it with the manifest of its files: the one the check
-        made, or one made now, hashed before the read, so a file changed while it is read is found by the next check."""
+        made, or one made now, hashed before the read, so a file changed while it is read is found by the next check;
+        the practices read first before the rest when ``_reads_views_first`` says, for a call that did not hold the
+        graph's reads before, as held_before says."""
         graph = self._graph
         report_progress(rebuilt.progress)
         folder = graph.scope.folder
         graph.scope = LoadScope(folder)
         manifest = check.manifest if check is not None and check.manifest is not None else GraphManifest.made(folder, sources.key, sources.files)
-        if self._reads_views_first(apart):
+        if self._reads_views_first(apart, held_before):
             self._read_views_first(rebuilt, manifest)
             return
         self._read_whole(rebuilt, apart, manifest)

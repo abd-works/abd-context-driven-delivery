@@ -272,6 +272,48 @@ class _ChangesBesideTheRest:
         return _ids_of(graph, "stories")
 
 
+class _BatchOnTheShop:
+    """A chat's batch of two edits on the shop with no saved graph, made in one ``GraphReads.unchanging`` naming Stories
+    and Clean Engineering, as *NodeBatch* makes it: the story renamed, its node found by making the graph current for
+    Stories, then the shop's class renamed, its node found by making the graph current for Clean Engineering; each change
+    kept in the Change Log, and the files written once, when the last edit is made, as the batch holds its writes
+    (``FileTexts.held``). Every build is carried out at once."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.graph = _shop(folder)
+        self.builds = _BuildsInProcess(self.graph)
+        self.builds.let_go()
+        reads = self.graph.reads
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            with reads.unchanging(["stories", "clean_engineering"]):
+                reads.current(True, ["stories"], [folder / _STORY_MAP])
+                reads.changed_in_place([folder / _STORY_MAP], self._story_renamed, ["stories"])
+                reads.current(True, ["clean_engineering"], [folder / "shop" / "cart.py"])
+                reads.changed_in_place([folder / "shop" / "cart.py"], self._class_renamed, ["clean_engineering"])
+                (folder / _STORY_MAP).write_text("# Sell Items\n\n## Sell One Item\n", encoding="utf-8")
+                (folder / "shop" / "cart.py").write_text("class Basket:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+        _rest_threads_ended()
+        self.whole_after = reads.holds_whole_read
+        self.stories_after = [node.name for node in self.graph.practices.opened["stories"].reading.in_graph.nodes()]
+        self.classes_after = {node.name for node in self.graph.practices.opened["clean_engineering"].reading.in_graph.nodes("OoadClass")}
+        self.tasks = [(task.step, task.checks) for task in self.builds.tasks]
+        reads.saving.wait_until_saved()
+        self.saved_text = self.graph.saved_file.path.read_text(encoding="utf-8") if self.graph.saved_file.path.is_file() else ""
+
+    def _story_renamed(self) -> bool:
+        self.graph.changes.append(NodeChange("Story", "sell-items/sell-item", _STORY_MAP, "rename", {"name": "Sell One Item"}, practice="stories"))
+        story = next(node for node in self.graph.practices.opened["stories"].reading.in_graph.nodes() if node.name == "Sell Item")
+        story.name = "Sell One Item"
+        return True
+
+    def _class_renamed(self) -> bool:
+        self.graph.changes.append(NodeChange("OoadClass", "shop/cart/Cart", "shop/cart.py", "rename", {"name": "Basket"}, practice="clean_engineering"))
+        cart = next(node for node in self.graph.practices.opened["clean_engineering"].reading.in_graph.nodes("OoadClass") if node.name == "Cart")
+        cart.name = "Basket"
+        return True
+
+
 class _LoadBesideTheRest:
     """A chat's view of Stories made current on the shop, the read of the rest held; then, on a thread of its own, a load
     of Stories alone on the shop (``Graph.load_working_copy``), which chooses what the graph holds."""
@@ -428,6 +470,28 @@ with description("a graph read whole for a chat's view with no saved graph to ho
 
         with it("should hold the story under the name the edit gave it, once"):
             expect([name for name in self.unlogged.names_after if name in ("Sell Item", "Sell One Item")]).to(equal(["Sell One Item"]))
+
+    # A batch holds the graph's reads and the Change Log's turn from its first edit to its last, and its files are
+    # written only after the last: a views-first read begun by its first edit would read the rest while the batch let
+    # the reads go for its next edit, and read the first edit's file again before the batch wrote it.
+    with context("that a batch of a Stories edit then a Clean Engineering edit made on it"):
+        with before.all:
+            self.batch = _BatchOnTheShop(self.folder / "batched")
+
+        with it("should read the whole working copy in place, with the rules, reading nothing first"):
+            expect(self.batch.tasks).to(equal([(BuildStep.READ, True)]))
+
+        with it("should hold the story under the name the Stories edit gave it"):
+            expect([name for name in self.batch.stories_after if name in ("Sell Item", "Sell One Item")]).to(equal(["Sell One Item"]))
+
+        with it("should hold the class under the name the Clean Engineering edit gave it"):
+            expect(self.batch.classes_after).to(contain("Basket"))
+
+        with it("should hold the whole working copy"):
+            expect(self.batch.whole_after).to(be_true)
+
+        with it("should save the graph with the Stories edit"):
+            expect(self.batch.saved_text).to(contain("Sell One Item"))
 
     with context("that a load choosing the practices made while the rest is read"):
         with before.all:
