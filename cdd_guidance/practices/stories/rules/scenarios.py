@@ -7,6 +7,7 @@ examples are its edges, so a graph reloaded from graph.json is checked the same 
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from harness.graph.practice_rule import PracticeGraphRule
@@ -326,7 +327,12 @@ class FlaggedWritesIntendedGwt(PracticeGraphRule):
 
 class GivenNamesComplexStateRootFirst(StepRule):
     """Which concept is an aggregate root and which are its owned parts comes from the DDD model loaded beside the
-    stories. Without a DDD model the graph cannot tell a root from an owned part, so the rule passes."""
+    stories. Without a DDD model the graph cannot tell a root from an owned part, so the rule passes.
+
+    The owned parts are worked out once for a run of the rules (``worked_out``), and the scenario or step holding each
+    step is found by the graph's direct edge to it: looking through every step of the practice for the one holding each
+    of this repository's 3,473 Givens, and gathering the model's owned parts as often, took a run of the rules 0.9 s
+    (card 36153fc81736)."""
 
     slug = "given-names-complex-state-root-first"
     node_types = ("Given", "Step")
@@ -336,11 +342,11 @@ class GivenNamesComplexStateRootFirst(StepRule):
             return []
         text = self.text(node)
         earlier = " ".join(self.text(step) for step in self._earlier_steps(node, context))
-        for part, root in self._owned_parts(context).items():
-            part_at = self._first_mention(part, text)
-            if part_at is None or self._first_mention(root, earlier) is not None:
+        for part, root in context.worked_out(_owned_parts).items():
+            part_at = _first_mention(part, text)
+            if part_at is None or _first_mention(root, earlier) is not None:
                 continue
-            root_at = self._first_mention(root, text)
+            root_at = _first_mention(root, text)
             if root_at is None or root_at > part_at:
                 return [Finding(node, f"Given {text!r} names {part} before its aggregate root {root}; open with {root}, then its owned parts.")]
         return []
@@ -348,47 +354,54 @@ class GivenNamesComplexStateRootFirst(StepRule):
     def _earlier_steps(self, step: Node, context: RuleCheckContext) -> list[Node]:
         """Its story's background steps and the steps before it in its scenario: a root one of them names is already
         open, so a later step may name that root's parts alone."""
-        for edge in context.edges("steps"):
-            if edge.child is step:
-                steps = context.targets(edge.parent, "steps")
-                before = [each for earlier in steps[: steps.index(step)] for each in self._with_ands(earlier, context)]
-                tree = context.practice.reading.story_tree
-                return tree.background_steps(tree.story_of(edge.parent)) + before
+        edge = context.graph.edges.direct_edge(step)
+        if edge is None or edge.kind not in ("steps", "ands"):
+            return []
+        holder = edge.parent
+        if edge.kind == "steps":
+            steps = context.targets(holder, "steps")
+            before = [each for earlier in steps[: steps.index(step)] for each in self._with_ands(earlier, context)]
+            tree = context.practice.reading.story_tree
+            return tree.background_steps(tree.story_of(holder)) + before
         # An And or But line is held among the ands of the step it continues.
-        for edge in context.edges("ands"):
-            if edge.child is step:
-                ands = context.targets(edge.parent, "ands")
-                before = [each for earlier in ands[: ands.index(step)] for each in self._with_ands(earlier, context)]
-                return self._earlier_steps(edge.parent, context) + [edge.parent] + before
-        return []
+        ands = context.targets(holder, "ands")
+        before = [each for earlier in ands[: ands.index(step)] for each in self._with_ands(earlier, context)]
+        return self._earlier_steps(holder, context) + [holder] + before
 
     def _with_ands(self, step: Node, context: RuleCheckContext) -> list[Node]:
         """The step and every And or But line that continues it."""
         return [step, *(each for continued in context.targets(step, "ands") for each in self._with_ands(continued, context))]
 
-    def _owned_parts(self, context: RuleCheckContext) -> dict[str, str]:
-        """Each entity and value object an aggregate in the DDD model owns, mapped to the name of that aggregate's root."""
-        graph = context.graph
-        ddd = context.practice.reading.domain_model
-        if ddd is None:
-            return {}
-        owned: dict[str, str] = {}
-        for aggregate in ddd.in_graph.nodes("Aggregate"):
-            roots = [edge.child.name for edge in graph.edges.from_parent("root", aggregate)]
-            if not roots:
-                continue
-            for edge in graph.edges.from_parent("owns", aggregate):
-                if edge.child.type in _OWNED_PART_TYPES:
-                    owned[edge.child.name] = roots[0]
-        return owned
 
-    def _first_mention(self, concept: str, text: str) -> int | None:
-        """Where text first names a model concept, written as the class (LineItem) or as words (line items)."""
-        words = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", concept) or [concept]
-        # A word joined to another by a hyphen describes it, as "line" does in "one-line cart", so it is no mention.
-        pattern = r"(?<![\w-])" + r"[\s_-]*".join(re.escape(word) for word in words) + r"s?(?![\w-])"
-        found = re.search(pattern, text, re.I)
-        return found.start() if found else None
+def _owned_parts(context: RuleCheckContext) -> dict[str, str]:
+    """Each entity and value object an aggregate in the DDD model owns, mapped to the name of that aggregate's root."""
+    graph = context.graph
+    ddd = context.practice.reading.domain_model
+    if ddd is None:
+        return {}
+    owned: dict[str, str] = {}
+    for aggregate in ddd.in_graph.nodes("Aggregate"):
+        roots = [edge.child.name for edge in graph.edges.from_parent("root", aggregate)]
+        if not roots:
+            continue
+        for edge in graph.edges.from_parent("owns", aggregate):
+            if edge.child.type in _OWNED_PART_TYPES:
+                owned[edge.child.name] = roots[0]
+    return owned
+
+
+def _first_mention(concept: str, text: str) -> int | None:
+    """Where text first names a model concept, written as the class (LineItem) or as words (line items)."""
+    found = _mention_of(concept).search(text)
+    return found.start() if found else None
+
+
+@lru_cache(maxsize=4096)
+def _mention_of(concept: str) -> re.Pattern[str]:
+    """The pattern that finds concept named in a step, made once for each concept."""
+    words = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])", concept) or [concept]
+    # A word joined to another by a hyphen describes it, as "line" does in "one-line cart", so it is no mention.
+    return re.compile(r"(?<![\w-])" + r"[\s_-]*".join(re.escape(word) for word in words) + r"s?(?![\w-])", re.I)
 
 
 class ScenariosNameAStoryOnTheMap(PracticeGraphRule):

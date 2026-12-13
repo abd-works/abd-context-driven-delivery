@@ -7,7 +7,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect  # noqa: E402
+from expects import be_below, contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from cdd_guidance.practices.stories.model.story_map import Background, Epic, Scenario, Step, StepType, Story, StoryMap  # noqa: E402
@@ -92,6 +92,24 @@ def _scenario_hits(rule, context: RuleCheckContext) -> list[str]:
 
 def _given_hits(context: RuleCheckContext) -> list[str]:
     return SchemaRuleRun(GivenNamesComplexStateRootFirst(), context).hits()
+
+
+def _lookups_of_one_run(rule, context: RuleCheckContext) -> list[tuple[str, ...]]:
+    """Run rule on every node it runs on, in one run of the rules as the graph runs it, and answer each kind of edge it
+    looked up among the practice's edges and each node type it gathered from the DDD model, once for each time it did."""
+    looked_up: list[tuple[str, ...]] = []
+    edge_index = context.practice.reading.in_graph.edge_index
+    edges_of = edge_index.of
+    edge_index.of = lambda kind=None: looked_up.append((kind,)) or edges_of(kind)
+    in_ddd = context.practice.reading.domain_model.in_graph
+    nodes = in_ddd.nodes
+    in_ddd.nodes = lambda *kinds: looked_up.append(kinds) or nodes(*kinds)
+    run = RuleCheckContext(context.practice)
+    for node in context.nodes():
+        entry = node.rules.entries.get(rule.slug)
+        if entry is not None and entry.runs:
+            entry.check(run)
+    return looked_up
 
 
 def _term_hits(context: RuleCheckContext) -> list[str]:
@@ -251,6 +269,21 @@ with description("a scenario on a story graph"):
             with it("should be told to open with the Order root"):
                 steps = [("Given", "a customer named Ann"), ("And", "a line item for two lamps")]
                 expect(len(_given_hits(_loaded(_scenario(steps), self.graph)))).to(equal(1))
+
+        # A run of the rules over this repository's stories checked 3,473 Givens with this rule in 0.9 s: for each, it
+        # looked for the step holding it among every step of the practice and gathered the model's owned parts again.
+        # Worked out once for the run, the same Givens took 0.11 s (card 36153fc81736).
+        with context("with several Givens checked in one run of the rules"):
+            with before.each:
+                steps = [("Given", "an Order for two lamps"), ("And", "its line item for the lamps is backordered"), ("And", "a ShippingAddress in Leeds")]
+                checked = _loaded(_scenario(steps), self.graph)
+                self.looked_up = _lookups_of_one_run(GivenNamesComplexStateRootFirst(), checked)
+
+            with it("should look through the practice's steps no more than once for the whole run"):
+                expect(self.looked_up.count(("steps",))).to(be_below(2))
+
+            with it("should gather the domain model's aggregates once for the whole run"):
+                expect(self.looked_up.count(("Aggregate",))).to(equal(1))
 
     with context("that names a domain concept"):
         with context("with no examples anywhere"):
