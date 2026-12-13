@@ -24,14 +24,15 @@ def _made(root: Path, relative: str) -> Path:
 
 
 class _Scanned:
-    """A working copy of two code files and a note, scanned once for its code files through a graph's kept scans."""
+    """A working copy of two code files and a note, scanned once for its code files through the kept scans of a graph of
+    no practice: a graph of every practice needs the practices registered, which a spec run alone has not done."""
 
     def __init__(self) -> None:
         self.root = Path(tempfile.mkdtemp(prefix="cdd-kept-scans-")).resolve()
         self.cart = _made(self.root, "shop/cart.py")
         _made(self.root, "shop/till.py")
         self.note = _made(self.root, "shop/notes.md")
-        self.kept = KeptScans.of(Graph())
+        self.kept = KeptScans.of(Graph([]))
         self.first = self.files(LoadScope(self.root))
 
     def files(self, scope: LoadScope) -> tuple[Path, ...]:
