@@ -1,7 +1,9 @@
 """scripts/test.ps1 run for real by PowerShell over a planted folder of spec files: one that passes, one in a folder
 whose name has a space, and one that holds no example. Heavy: each spec file is run by Mamba in a process of its own."""
+import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -13,6 +15,9 @@ PASSING_SPEC = 'from mamba import description, it\n\nwith description("a planted
 FAILING_SPEC = PASSING_SPEC.replace("should pass", "should fail").replace("assert True", 'assert False, "the spec in the spaced folder ran"')
 # How long the three planted spec files have to run, each in its own Mamba process.
 RUN_SECONDS = 300
+# The planted folder is no checkout the record of test runs keeps (harness/release/test_runs.py), and holds no harness
+# package to record a run with, so its run is started as one recorded already.
+UNRECORDED = {**os.environ, "CDD_TEST_RUN_RECORDED": "1"}
 
 
 with description("the heavy tier run by test.ps1") as self:
@@ -24,7 +29,7 @@ with description("the heavy tier run by test.ps1") as self:
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(text, encoding="utf-8")
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"), "-Suite", "heavy"]
-        self.run = subprocess.run(command, cwd=self.root, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+        self.run = subprocess.run(command, cwd=self.root, env=UNRECORDED, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
                                   errors="replace", timeout=RUN_SECONDS, check=False)
 
     with after.all:
@@ -48,3 +53,49 @@ with description("the heavy tier run by test.ps1") as self:
     with context("with a file that failed"):
         with it("should exit 1"):
             expect(self.run.returncode).to(equal(1))
+
+
+# A unit spec that makes a temporary folder and never removes it, as tens of thousands of spec runs did in %TEMP%.
+LEAVING_SPEC = ('import tempfile\nfrom mamba import description, it\n\nwith description("a spec that leaves a folder"):\n'
+                '    with it("should pass"):\n        tempfile.mkdtemp(prefix="left-behind-")\n')
+UNNAMED_SPEC = FAILING_SPEC.replace("the spec in the spaced folder ran", "a spec nobody named ran")
+UNIT_GUARD = TEST_SCRIPT.parent / "unit_guard" / "budget_formatter.py"
+
+
+with description("named spec files run by test.ps1 -Path") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-path-"))
+        planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
+                   "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
+                   "leaves/leaves_spec.py": LEAVING_SPEC, "good/good_heavy_spec.py": PASSING_SPEC,
+                   "unnamed/unnamed_spec.py": UNNAMED_SPEC}
+        for name, text in planted.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        # The run's own temporary folder, as %TEMP% is for a person's run: whatever a run leaves there stays on the disk.
+        self.temp = self.root / "temp"
+        self.temp.mkdir()
+        environment = {**UNRECORDED, "TEMP": str(self.temp), "TMP": str(self.temp),
+                       "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"),
+                   "-Path", "leaves/leaves_spec.py,good/good_heavy_spec.py"]
+        self.run = subprocess.run(command, cwd=self.root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=RUN_SECONDS, check=False)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should run each named file in its own tier"):
+        expect(self.run.stdout).to(contain("2/2 files passed"))
+
+    with it("should run no file it was not named"):
+        expect(self.run.stdout).not_to(contain("a spec nobody named ran"))
+
+    with it("should name the folder a spec left in its temporary folder"):
+        expect(self.run.stdout).to(contain("left-behind-"))
+
+    with it("should leave nothing in the temporary folder it was started with"):
+        expect(sorted(entry.name for entry in self.temp.iterdir())).to(equal([]))
+
+    with it("should exit 0"):
+        expect(self.run.returncode).to(equal(0))

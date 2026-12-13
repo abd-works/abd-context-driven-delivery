@@ -10,6 +10,8 @@
 #   e2e   (alias agent) - *_e2e_spec.py (a real browser through Playwright), agentic BDD
 #           (*_agent_spec.py, which drive a real agent), and the kanban app's Playwright suite: the board's layout and
 #           every *.story.ui.spec.ts under story_tests. Only this tier may start an agent.
+# -Path runs only the spec files and story tests it names, each in its own tier, in the same throwaway temporary folder
+# and cdd home as a whole tier: the way to run one change's specs, which leaves nothing behind in %TEMP%.
 param(
     [ValidateSet("unit", "vanilla", "heavy", "e2e", "agent")]
     [string]$Suite = "unit",
@@ -17,7 +19,9 @@ param(
     [int]$ExampleBudgetMs = 100,
     # The e2e tier without the agentic BDD specs, whose agents' answers are judged: the browser specs and the
     # Playwright suite alone, for a check after each fix before a judge round.
-    [switch]$SkipAgents
+    [switch]$SkipAgents,
+    # The spec files and story tests to run instead of a whole tier, from the current folder or the repository's top.
+    [string[]]$Path = @()
 )
 if ($Suite -eq "vanilla") { $Suite = "unit" }
 if ($Suite -eq "agent") { $Suite = "e2e" }
@@ -42,7 +46,8 @@ $mambaModule = @("-m", "mamba.cli")
 # theirs, or another test.ps1, runs a tier of this checkout, this waits and says so. Two runs at once start the same
 # servers on the same ports and fail on each other. A run the runner started is recorded already, and says so.
 $runRecordedVariable = "CDD_TEST_RUN_RECORDED"
-if ($Suite -ne "unit" -and -not [Environment]::GetEnvironmentVariable($runRecordedVariable)) {
+# Named files are no tier's run, so they are not recorded as one.
+if ($Suite -ne "unit" -and $Path.Count -eq 0 -and -not [Environment]::GetEnvironmentVariable($runRecordedVariable)) {
     $shellPythonPath = $env:PYTHONPATH
     $env:PYTHONPATH = "$repo$([IO.Path]::PathSeparator)$shellPythonPath"
     & $python -m harness.release.test_runs $Suite $repo --script $PID
@@ -141,6 +146,40 @@ function Get-RepoFiles {
     foreach ($path in ($found.ToArray() | Sort-Object)) {
         Write-Output $path
     }
+}
+
+# The named files, each as its whole path, or none when the run takes a whole tier. A name that is no file in the
+# repository ends the run before it starts, since a run that silently tests nothing proves nothing.
+function Resolve-NamedFiles {
+    $named = New-Object System.Collections.Generic.List[string]
+    foreach ($name in @($Path | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() })) {
+        $candidates = @([IO.Path]::GetFullPath((Join-Path (Get-Location) $name.Trim())), [IO.Path]::GetFullPath((Join-Path $repo $name.Trim())))
+        $found = $candidates | Where-Object { (Test-Path -LiteralPath $_ -PathType Leaf) -and $_.StartsWith($repo, [StringComparison]::OrdinalIgnoreCase) } | Select-Object -First 1
+        if (-not $found) {
+            Write-Host "FAILED $name is no spec file or story test in $repo"
+            exit 1
+        }
+        $named.Add($found)
+    }
+    return $named.ToArray()
+}
+
+# The files a tier runs: those of the whole repository whose names it takes, or, when files are named, those of them.
+function Get-TierFiles {
+    param([scriptblock]$IncludeName)
+    if ($namedFiles.Count -eq 0) { return Get-RepoFiles $IncludeName }
+    foreach ($file in $namedFiles) {
+        if (& $IncludeName ([IO.Path]::GetFileName($file))) { Write-Output $file }
+    }
+}
+
+# The tier a named file runs in, by its name, as the whole tiers take their files.
+function Get-FileTier {
+    param([string]$File)
+    $name = [IO.Path]::GetFileName($File)
+    if ((Test-EndToEnd $name) -or (Test-AgenticBdd $name)) { return "e2e" }
+    if (Test-Heavy $name) { return "heavy" }
+    return "unit"
 }
 
 function Test-AgenticBdd {
@@ -263,6 +302,11 @@ function Start-SpecBatch {
     $env:CDD_HOME = Join-Path $OutputFolder ("home-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force $env:CDD_HOME | Out-Null
     $env:CDD_CHATS_FOLDER = Join-Path $env:CDD_HOME "chats"
+    # Each batch gets a temporary folder of its own, so what its specs leave there is seen and named by the batch.
+    $temp = Join-Path $OutputFolder ("temp-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    New-Item -ItemType Directory -Force $temp | Out-Null
+    $env:TEMP = $temp
+    $env:TMP = $temp
     $out = Join-Path $OutputFolder ([guid]::NewGuid().ToString("N") + ".out")
     # Start-Process joins its arguments with spaces, so a path that holds one is quoted, or Mamba is handed its halves
     # as two paths, finds neither, and runs nothing.
@@ -271,7 +315,19 @@ function Start-SpecBatch {
         -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError "$out.err"
     # Windows PowerShell reads a started process's exit code only when its handle was taken while it ran.
     $null = $process.Handle
-    return [pscustomobject]@{ Process = $process; Key = $Key; Relatives = $Relatives; Out = $out; Clock = [Diagnostics.Stopwatch]::StartNew(); Seconds = 0.0 }
+    return [pscustomobject]@{ Process = $process; Key = $Key; Relatives = $Relatives; Out = $out; Temp = $temp; Clock = [Diagnostics.Stopwatch]::StartNew(); Seconds = 0.0 }
+}
+
+# What a batch's specs made in its temporary folder and left there: each such spec leaves the same in %TEMP% when it is
+# run without this script, which filled the disk with tens of thousands of folders. The run removes them all the same.
+function Write-LeftBehind {
+    param($Batch)
+    $left = @(Get-ChildItem -LiteralPath $Batch.Temp -Force -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+    if ($left.Count -eq 0) { return }
+    $script:leftBehindBatches++
+    $shown = ($left | Select-Object -First 5) -join ", "
+    $more = if ($left.Count -gt 5) { ", and $($left.Count - 5) more" } else { "" }
+    Write-Host "Left in its temporary folder: $($left.Count) ($shown$more)"
 }
 
 function Get-FailedFiles {
@@ -349,19 +405,29 @@ function Invoke-Reported {
         Write-Host ""
         Write-Host "[$($batch.Key)] $($batch.Relatives.Count) files, $([Math]::Round($batch.Seconds, 1)) s"
         Get-Content $batch.Out, "$($batch.Out).err" -ErrorAction SilentlyContinue | Out-Host
+        Write-LeftBehind $batch
         Get-FailedFiles $batch | ForEach-Object { Write-Output $_ }
     }
+    # The next batches, and the tier after this one, make their folders in the run's own temporary folder again.
+    $env:TEMP = $script:runTemp
+    $env:TMP = $script:runTemp
     Remove-Item -Recurse -Force $outputFolder -ErrorAction SilentlyContinue
 }
 
+$namedFiles = @(Resolve-NamedFiles)
+# Named files run in the tiers their names put them in, in this order; otherwise the run is the one tier asked for.
+$tiers = if ($namedFiles.Count -gt 0) { @("unit", "heavy", "e2e" | Where-Object { $tier = $_; @($namedFiles | Where-Object { (Get-FileTier $_) -eq $tier }).Count -gt 0 }) } else { @($Suite) }
+$leftBehindBatches = 0
 Set-TestEnvironment
 # Only the e2e suite may start a real agent; in the others a spec that opens the agent command line fails at once.
-if ($Suite -ne "e2e") { $env:CDD_AGENT_RUNS_OFF = "1" } else { Remove-Item Env:CDD_AGENT_RUNS_OFF -ErrorAction SilentlyContinue }
+if ($tiers -notcontains "e2e") { $env:CDD_AGENT_RUNS_OFF = "1" } else { Remove-Item Env:CDD_AGENT_RUNS_OFF -ErrorAction SilentlyContinue }
 Push-Location $repo
 try {
     $failures = New-Object System.Collections.Generic.List[string]
+    $total = 0
 
-    if ($Suite -eq "unit") {
+  foreach ($tier in $tiers) {
+    if ($tier -eq "unit") {
         # The unit tier's time budget: every spec process reports through scripts/unit_guard/budget_formatter.py, a Mamba
         # output format that logs each example slower than the budget with its spec file, so that file fails here.
         $guardLog = Join-Path ([IO.Path]::GetTempPath()) ("cdd-unit-guard-" + [guid]::NewGuid().ToString("N") + ".log")
@@ -370,11 +436,11 @@ try {
         $env:PYTHONPATH = "$(Join-Path $repo "scripts\unit_guard")$([IO.Path]::PathSeparator)$env:PYTHONPATH"
         # A story channel's rendered outputs under _examples/actual import an examples module that is not rendered
         # beside them; the channel feature checks them, so they do not run as story tests here.
-        $stories = @(Get-RepoFiles { param($name) $name -like "*_story.test.py" } | Where-Object {
+        $stories = @(Get-TierFiles { param($name) $name -like "*_story.test.py" } | Where-Object {
             $_ -notlike "*\_examples\actual\*"
         })
         # A sub-epic's story tiers, `{sub_epic}.story.domain.spec.py` and `.story.server.spec.py`, are its acceptance tests.
-        $specs = @(Get-RepoFiles { param($name) $name -like "*_spec.py" -or $name -like "*.story.*.spec.py" } | Where-Object {
+        $specs = @(Get-TierFiles { param($name) $name -like "*_spec.py" -or $name -like "*.story.*.spec.py" } | Where-Object {
             $name = [IO.Path]::GetFileName($_)
             -not (Test-AgenticBdd $name) -and -not (Test-Heavy $name) -and -not (Test-EndToEnd $name)
         })
@@ -387,7 +453,7 @@ try {
         foreach ($relative in @($storyFailures) + @($specFailures)) {
             if ($relative) { $failures.Add($relative) | Out-Null }
         }
-        $total = @($stories).Count + @($specs).Count
+        $total += @($stories).Count + @($specs).Count
         # Eight spec processes at once slow each other down, so a file over the budget in the parallel pass runs again,
         # one process at a time; only an example still over the budget on that quiet run fails its file.
         $flagged = @(Read-SlowExamples $guardLog | Select-Object -ExpandProperty Spec -Unique | ForEach-Object { Join-Path $repo $_ })
@@ -416,8 +482,8 @@ try {
             }
             Remove-Item $guardLog -ErrorAction SilentlyContinue
         }
-    } elseif ($Suite -eq "heavy") {
-        $heavySpecs = @(Get-RepoFiles { param($name) Test-Heavy $name })
+    } elseif ($tier -eq "heavy") {
+        $heavySpecs = @(Get-TierFiles { param($name) Test-Heavy $name })
         # Heavy specs start servers and browsers, so each runs in its own process, one at a time.
         $heavyFailures = @()
         foreach ($heavy in $heavySpecs) {
@@ -426,10 +492,10 @@ try {
         foreach ($relative in @($heavyFailures)) {
             if ($relative) { $failures.Add($relative) | Out-Null }
         }
-        $total = @($heavySpecs).Count
+        $total += @($heavySpecs).Count
     } else {
         # A browser or an agent per example: one file at a time, so they do not fight over the machine.
-        $endToEndSpecs = @(Get-RepoFiles { param($name) $name -like "*_spec.py" } | Where-Object {
+        $endToEndSpecs = @(Get-TierFiles { param($name) $name -like "*_spec.py" } | Where-Object {
             $name = [IO.Path]::GetFileName($_)
             (Test-EndToEnd $name) -or ((-not $SkipAgents) -and (Test-AgenticBdd $name))
         })
@@ -440,21 +506,26 @@ try {
         foreach ($relative in @($agentFailures)) {
             if ($relative) { $failures.Add($relative) | Out-Null }
         }
+        $total += @($endToEndSpecs).Count
         # The kanban app's Playwright suite drives the board and the Files viewer in a real browser, the story UI
         # specs under story_tests among them. Its config starts its own board server and cdd server, so it runs alone.
-        $playwrightApp = Join-Path $repo "space/kanban/app"
-        Write-Host ""
-        Write-Host "Playwright suite (space/kanban/app)"
-        Push-Location $playwrightApp
-        try {
-            & npx playwright test 2>&1 | Out-Host
-            $playwrightExit = $LASTEXITCODE
-        } finally {
-            Pop-Location
+        # Named files are run without it, since they name no Playwright spec.
+        if ($namedFiles.Count -eq 0) {
+            $playwrightApp = Join-Path $repo "space/kanban/app"
+            Write-Host ""
+            Write-Host "Playwright suite (space/kanban/app)"
+            Push-Location $playwrightApp
+            try {
+                & npx playwright test 2>&1 | Out-Host
+                $playwrightExit = $LASTEXITCODE
+            } finally {
+                Pop-Location
+            }
+            if ($playwrightExit -ne 0) { $failures.Add("space/kanban/app (Playwright)") | Out-Null }
+            $total += 1
         }
-        if ($playwrightExit -ne 0) { $failures.Add("space/kanban/app (Playwright)") | Out-Null }
-        $total = @($endToEndSpecs).Count + 1
     }
+  }
 } finally {
     Pop-Location
     $env:TEMP = $script:shellTemp
@@ -473,6 +544,9 @@ $failed = @($failures | Where-Object { $_ })
 $passed = $total - $failed.Count
 Write-Host ""
 Write-Host "$passed/$total files passed"
+if ($leftBehindBatches -gt 0) {
+    Write-Host "$leftBehindBatches spec batches left folders in their temporary folder (listed under each batch): this run removed them, a run without test.ps1 leaves them in %TEMP%"
+}
 foreach ($relative in $failed) {
     Write-Host "FAILED $relative"
 }
