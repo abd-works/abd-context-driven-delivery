@@ -897,6 +897,13 @@ class PersistentNode(ModelNode):
         its card took a member off, or the card line of a member its code took; nothing for a kind whose edit the graph
         took whole from that file."""
 
+    def file_in(self, format: str) -> str:
+        """The file the graph places it in, in format (``Node.places``), which a write in format writes and fails on, as
+        a scenario's story test in python is; the file its tools named it by when the graph places it in none in format.
+        A failed write named the scenarios file python never writes (issue #218)."""
+        place = self._graph_node.places.get(format)
+        return place.file if place is not None else self.change_file
+
     def _other_place_in(self, format: str) -> Location | None:
         """Its place in format, as the graph places it by the format each file is written in (``Node.places``), when
         that is a file other than the one its tools named it by; none when the graph places it in no other file in
@@ -1156,7 +1163,7 @@ class PersistentNode(ModelNode):
             self._told_failed(FailedWrite(change, format, getattr(error, "filename", "") or self.change_file, str(error)), log)
             return
         if not written:
-            self._told_failed(FailedWrite(change, format, self.change_file, f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
+            self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
             return
         self._passed_in(needing, change.position)
 

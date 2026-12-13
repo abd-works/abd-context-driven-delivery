@@ -29,7 +29,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapEditRefused  # noqa: E402
-from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
+from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session import Sessions  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
@@ -2868,6 +2868,38 @@ with description("a story map edited through its tools") as self:
 
             with it("should move the scenario before the first one after it that the story test holds"):
                 expect([line.strip() for line in self.project.text(STORY_TEST_FILE).splitlines() if "with scenario(" in line]).to(equal(['with scenario("Press twice keeps it open"):', 'with scenario("Press opens the editor"):']))
+
+        # Issue #218: python failed a scenario's move, "python cannot write one Scenario's own lines yet", where its story
+        # test held the scenario just before its target already, so the move had nothing to write there. The story's
+        # block is made to take no move, as the block python failed on did not, so only a move that writes nothing passes.
+        with context("with a scenario moved before one its story test already holds it just before"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n\n## Scenario: Press closes the editor\n\n*When* the Person presses the side panel button again\n\n## Scenario: Press twice keeps it open\n\n*When* the Person presses the side panel button twice\n")
+                self.held = 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n\n    with scenario("Press twice keeps it open"):\n        pass\n\n    with scenario("Press closes the editor"):\n        pass\n'
+                self.project.write(STORY_TEST_FILE, self.held)
+                with patch.object(StoryNode, "parts_moved_in_code", return_value=False):
+                    self.project.call_from_chat("scenario.move_before", **self.project.named("Press twice keeps it open", FIRST_SCENARIOS_FILE), other=self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE))
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should leave the story test as it was"):
+                expect(self.project.text(STORY_TEST_FILE)).to(equal(self.held))
+
+        # Issue #218: the failed write named the scenarios file, which python never writes, not the story test it failed on.
+        with context("with a scenario moved before one its story test holds it after, the story's block taking no move"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n\n## Scenario: Press closes the editor\n\n*When* the Person presses the side panel button again\n\n## Scenario: Press twice keeps it open\n\n*When* the Person presses the side panel button twice\n")
+                self.project.write(STORY_TEST_FILE, 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n\n    with scenario("Press closes the editor"):\n        pass\n\n    with scenario("Press twice keeps it open"):\n        pass\n')
+                with patch.object(StoryNode, "parts_moved_in_code", return_value=False):
+                    self.project.call_from_chat("scenario.move_before", **self.project.named("Press twice keeps it open", FIRST_SCENARIOS_FILE), other=self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE))
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should name the story test python could not write"):
+                expect(self.changes.failure_of("python")).to(contain(f"to {STORY_TEST_FILE}: python cannot write one Scenario's own lines yet"))
 
         # Card f21325449365: a step is at a path its place gives it (step-1), not its name, so a step renamed, then its
         # scenario renamed, is found again at the scenario's new path and its own step-1 when a format behind writes it.

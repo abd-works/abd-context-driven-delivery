@@ -501,10 +501,11 @@ class StoryNode(PersistentNode, ABC):
         """Write its move in each story test of format that writes it: the block of its parent there rendered through
         the format's adapter with its block, and those of the steps chained onto it, moved before the block of the first
         node from the one it moved before on that the story test writes (``parts_moved_in_code``), since a story test
-        need not write every scenario its scenarios file holds. Where the story test writes none of them, its block
-        belongs after every other it writes, so the move is written when it stands there already
-        (``_last_in_code``). Whether each story test that writes it took the move, a move having nothing to write when
-        no story test writes it (card 890959b3ddf7)."""
+        need not write every scenario its scenarios file holds. A move whose block the story test holds just before
+        that node's already is written there (``_just_before_in_code``), as is one whose block, where the story test
+        writes none of them, stands after every other it writes, where it belongs (``_last_in_code``): python failed a
+        move it had nothing to write for (issue #218). Whether each story test that writes it took the move, a move
+        having nothing to write when no story test writes it (card 890959b3ddf7)."""
         held = self._blocks_held(format)
         moved, following = (held[0] if held else []), held[1:]
         written = True
@@ -512,10 +513,17 @@ class StoryNode(PersistentNode, ABC):
             lines = sorted({block.line for block in moved if block.node.places[format].file == file})
             targets = next((found for found in ([block.line for block in blocks if block.node.places[format].file == file] for blocks in following) if found), [])
             if targets:
-                written = self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), min(targets)) and written
+                written = (self._just_before_in_code(format, file, lines[-1], min(targets)) or self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), min(targets))) and written
             else:
                 written = self._last_in_code(format, file, lines[-1]) and written
         return written
+
+    def _just_before_in_code(self, format: str, file: str, line: int, before: int) -> bool:
+        """Whether its block, whose last part begins on line in file, a story test of format, stands before the block
+        that begins on line before, no other node under its parent written between them."""
+        opened = self.story_map.opened
+        others = (each for each in self.parent.holding(self) if each is not self)
+        return line < before and not any(line < block.line < before for each in others for block in opened.story_test_blocks(each.read_path, format) if block.node.places[format].file == file)
 
     def _last_in_code(self, format: str, file: str, line: int) -> bool:
         """Whether no other node under its parent is written in file, a story test of format, below line."""
@@ -660,6 +668,14 @@ class StoryNode(PersistentNode, ABC):
         """The blocks the node, and the node it moved before, were written as in format before the edit moved or
         removed them (``_code_blocks_of``); none when it was not moved or removed."""
         return self.__dict__.get("_blocks_before", {}).get(format, [])
+
+    def file_in(self, format: str) -> str:
+        """The story test of format its block was written in before a move or a removal took it out of the graph's
+        places (``_blocks_held``), which the write of that edit fails on; else the file the graph places it in."""
+        held = self._blocks_held(format)
+        if held and held[0]:
+            return held[0][0].node.places[format].file
+        return super().file_in(format)
 
     def took_over_from(self, edited: PersistentNode) -> None:
         """Hold the blocks edited, the node a move or a removal was made on, found its parts written as in each story
