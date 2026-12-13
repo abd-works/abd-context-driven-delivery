@@ -177,15 +177,21 @@ class SessionGraph(WriteFailuresTold):
         graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
 
-    def stop_reads_put_off(self) -> None:
-        """Stop the graph, once it is made, reading the files calls put off reading (``PutOffReads.stop``), and wait for
-        the save a call put off (``PutOffSave``), so a session let go of, such as a spec's project being removed, has no
-        read or write left of a folder that is going."""
+    def let_go(self) -> None:
+        """Let go of the session, such as a spec's project being removed: stop the graph, once it is made, reading the
+        files calls put off reading (``PutOffReads.stop``), wait for the save a call put off (``PutOffSave``), so no read
+        or write is left of a folder that is going, and end the kept workers of the graph and of the graph a viewer reads
+        one file into, which otherwise ran until the collector reached the graph or the process ended: a story test's run
+        kept one for each of its 53 examples' projects at once, about 2.6 GB (card 8cb4fcca706d)."""
         with self._practices.lock:
             graph = self._graph
         if graph is not None:
             graph.reads.put_off.stop()
             graph.reads.saving.wait_until_saved()
+            graph.build.stop_worker()
+        with self._alone_lock:
+            if self._alone is not None:
+                self._alone[1].stop_worker()
 
     def _graph_made(self) -> Graph:
         """A graph of every practice the session has, created for it and saved in its work folder: a graph saved

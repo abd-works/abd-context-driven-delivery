@@ -406,12 +406,12 @@ class HeldSessions:
             self._held[session.record_folder.resolve()] = session
         self._sessions.listing.forget()
 
-    def stop_reads_put_off(self) -> None:
-        """Stop the graph of every session held reading what calls put off (``SessionGraph.stop_reads_put_off``)."""
+    def let_go(self) -> None:
+        """Let go of every session held (``SessionGraph.let_go``): its graph reads nothing more and its workers end."""
         with self._held_lock:
             held = list(self._held.values())
         for session in held:
-            session.session_graph.stop_reads_put_off()
+            session.session_graph.let_go()
 
     def removed(self, session: Session) -> None:
         """Hold session no more, its folders deleted."""
@@ -449,13 +449,13 @@ class CallSessions:
     def forget_under(self, folder: Path) -> None:
         """Let go of the sessions of every checkout inside folder, such as a spec's throwaway project once it is removed,
         so their graphs and practices are not kept for as long as the process runs; a later call in a project there
-        makes its sessions again. Each session's graph first stops reading what calls put off, so none is left reading
-        a folder being removed."""
+        makes its sessions again. Each session is let go of (``HeldSessions.let_go``): its graph stops reading what calls
+        put off, so none is left reading a folder being removed, and its graph's kept worker ends."""
         top = folder.resolve()
         with self._lock:
             forgotten = [self._of_project.pop(root) for root in [root for root in self._of_project if root.is_relative_to(top)]]
         for sessions in forgotten:
-            sessions.held.stop_reads_put_off()
+            sessions.held.let_go()
 
     def saved_in(self, project: Path) -> Session:
         return self.of_project(project).current()
