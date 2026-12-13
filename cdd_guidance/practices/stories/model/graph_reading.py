@@ -129,6 +129,9 @@ class StoriesReading(PracticeReading):
     _map_alone: tuple[LoadScope, dict[str, dict], dict[tuple[str, ...], tuple[tuple[str, str], ...]]] | None = None
     # The scope of the refresh under way, with what each step it drops reached in the code (``refresh_begins``).
     _links_before: tuple[LoadScope, StepLinksBefore] | None = None
+    # The scope of the refresh under way, with the examples its files' scenarios use that sit in a file it keeps, such
+    # as an examples module (``StoriesReadAgain.examples_placed_apart``).
+    _placed_apart: tuple[LoadScope, list[Node]] | None = None
     # The kinds of edge from a node of the story map to a node of a story file: a refresh of the map alone leads each
     # from the node read again under the same identity (``carries_edges``), so no story file is read or linked again.
     linked_from_child_kinds = frozenset({"scenarios", "examples", "background", "invokes", "shownOn", "uses", "decomposedInto", "delivers", "retires"})
@@ -145,7 +148,8 @@ class StoriesReading(PracticeReading):
 
     def refresh_begins(self, files: list[Path]) -> None:
         """Note what each step read from files reached in the code (*StepLinksBefore*), which a step read again just as
-        it was takes back; and whether the refresh of files reads the story maps among them alone (``reads_map_alone``),
+        it was takes back; the examples the files' scenarios use that sit in a file the refresh keeps, which the read
+        takes back by their identity (``StoriesReadAgain.examples_placed_apart``); and whether the refresh of files reads the story maps among them alone (``reads_map_alone``),
         and if so the facts the story files gave each node the maps were read into, which the read of the maps gives
         back."""
         read_from = self.in_graph.loading.from_root(files)
@@ -153,6 +157,7 @@ class StoriesReading(PracticeReading):
         self._links_before = (self.graph.scope, StepLinksBefore(steps))
         self._map_alone = None
         again = StoriesReadAgain(self)
+        self._placed_apart = (self.graph.scope, again.examples_placed_apart(files))
         if not again.reads_map_alone(files):
             return
         given: dict[str, dict] = {}
@@ -437,7 +442,9 @@ class StoriesReading(PracticeReading):
             self.in_graph.loading.carry_edges()
             self._give_back_facts_of_story_files()
         if edited:
-            StoriesReadAgain(self).drop_epics_left_empty()
+            again = StoriesReadAgain(self)
+            again.drop_epics_left_empty()
+            again.drop_examples_left_unused(self._examples_placed_apart())
         self._link_background_givens()
         clean = self.object_model
         # A refresh links again only the steps and examples its change can reach (*RelinkedSteps*).
@@ -458,6 +465,11 @@ class StoriesReading(PracticeReading):
         ModelledAreas(self.story_tree).record()
         self._record_read_fidelities()
         self._warn_of_old_path_folders()
+
+    def _examples_placed_apart(self) -> list[Node]:
+        """The examples placed apart that the refresh under way kept (``refresh_begins``); none on any other read."""
+        held, self._placed_apart = self._placed_apart, None
+        return held[1] if held is not None and held[0] is self.graph.scope else []
 
     def _step_links_before(self) -> StepLinksBefore:
         """What the steps the refresh under way dropped reached in the code; nothing on any other read."""

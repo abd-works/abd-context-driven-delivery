@@ -8,7 +8,7 @@ take again. Clean Engineering then reads again no story test nobody changed."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.file_lines import long_path
 
@@ -27,6 +27,8 @@ if TYPE_CHECKING:
 _MAP_TYPES = ("Epic", "SubEpic", "Story", "Increment")
 # The node types that hold no part of a story: the practice's root and the file nodes.
 _UNHELD_TYPES = ("Practice", "File")
+# The node types a story file writes that hold the examples their steps use.
+_EXAMPLE_HOLDERS = ("Scenario", "Background")
 
 
 class StoriesReadAgain:
@@ -250,13 +252,24 @@ class StoriesReadAgain:
 
     def _parts_by_story(self) -> dict[int, tuple["Node", set[str]]]:
         """Each story with the files its parts were read from: the files of every node under it, and of every node an
-        edge from one of those reaches, such as an example an examples module declares that two stories' scenarios use."""
+        edge from one of those reaches. An example a scenario takes from an examples module, a file no story is written
+        in, is placed at its declaration there but named by the story file that uses it (``Example.record``), so the
+        module is none of the story's files: a read of the story's files takes the example back by its identity
+        (``examples_placed_apart``), and a refresh of the module itself reads every story again (``files_with``). Taken
+        as the story's, the module closed over every story of its sub-epic whose story test imports it, nine files read
+        again for one scenarios file reworded (card 3f1a7a65122c). An example a story node holds keeps the module among
+        its files, since the story node, read from the map, is kept and would keep the example as its own."""
         tree = self._reading.story_tree
         found: dict[int, tuple[Node, set[str]]] = {}
+        written_in = self._story_file_test()
 
         def take(story: "Node | None", node: "Node") -> None:
-            if story is not None:
-                found.setdefault(id(story), (story, set()))[1].update(_files_of(node))
+            if story is None:
+                return
+            files = _files_of(node)
+            if node.type == "Example" and not all(map(written_in, files)) and not self._held_by_a_story(node):
+                files = {file for file in files if written_in(file)}
+            found.setdefault(id(story), (story, set()))[1].update(files)
 
         for node in self._in_graph.nodes():
             if node.type not in (*_MAP_TYPES, *_UNHELD_TYPES):
@@ -265,6 +278,49 @@ class StoriesReadAgain:
             if edge.child.practice is self._reading.practice and edge.child.type not in (*_MAP_TYPES, *_UNHELD_TYPES):
                 take(edge.parent if edge.parent.type == "Story" else tree.story_of(edge.parent), edge.child)
         return found
+
+    def _story_file_test(self) -> "Callable[[str], bool]":
+        """Whether a file, named from the practice's root, is one a story is written in: a story test in code or a
+        markdown file scenarios may be written in, as ``files_with`` tells them; each file told once."""
+        story_files = self._reading.practice.story_files(self._root)
+        told: dict[str, bool] = {}
+
+        def written_in(file: str) -> bool:
+            if file not in told:
+                path = self._root / file
+                told[file] = story_files.reader_of(path) is not None or may_hold_scenarios(path)
+            return told[file]
+
+        return written_in
+
+    def _held_by_a_story(self, example: "Node") -> bool:
+        """Whether a story node, read from the story map, holds example under it."""
+        holder = self._reading.graph.edges.direct_parent(example)
+        return holder is not None and holder.type == "Story"
+
+    def examples_placed_apart(self, files: list[Path]) -> list["Node"]:
+        """The examples the scenarios and backgrounds read from files use that are placed in a file not among files,
+        such as a constant of an examples module a story test imports: a refresh of files keeps each, and the read of
+        files takes each it still uses back by its identity (``StoryRecording.add``), with the edges the example kept to
+        the code; those it no longer uses go after the read (``drop_examples_left_unused``)."""
+        read_from = self._in_graph.loading.from_root(files)
+        edges = self._reading.graph.edges
+        holders = [node for node in self._in_graph.naming_lines_where(read_from.__contains__) if node.type in _EXAMPLE_HOLDERS and node.source.file in read_from]
+        placed = {id(edge.child): edge.child for holder in holders for edge in edges.from_parent("examples", holder)}
+        return [example for example in placed.values() if example.source is not None and example.source.file not in read_from]
+
+    def drop_examples_left_unused(self, examples: list["Node"]) -> None:
+        """Drop each of examples, the examples placed apart a refresh kept (``examples_placed_apart``), that no node of
+        the practice uses after the read: an import taken out of the story test that used it."""
+        if not examples:
+            return
+        used = {id(edge.child) for edge in self._in_graph.edge_index.of("examples")}
+        unused = [example for example in examples if self._in_graph.holds_this(example) and id(example) not in used]
+        if not unused:
+            return
+        for practice in self._in_graph.graph.practices.opened.values():
+            practice.reading.in_graph.edge_index.drop_touching(unused)
+        self._in_graph.drop(unused)
 
     def _headed_in(self, files: set[str]) -> list["Node"]:
         """The stories whose heading or story call one of files writes."""

@@ -397,12 +397,21 @@ class StoryRecording:
           function or constant), so an example is linked to the properties it reads on the classes its code reaches;
         - ``export_names``: the names exported by the file the example comes from, when that is another file the map
           read (an examples module the story test imports); otherwise the story file's own apply."""
-        text = self._example_declarations.get(name, "")
+        declaring = self._declaring_source(file, name)
+        text = declaring.text if declaring is not None else self._example_declarations.get(name, "")
         facts = {"source_reads": sorted(set(_MEMBER_READ.findall(text)))}
         origin = self.source_of(self.source_of(file).example_source(name))
         if origin.file != file and origin.text:
             facts["export_names"] = list(origin.exported_names)
         return facts
+
+    def _declaring_source(self, file: str, name: str) -> StorySource | None:
+        """The file the read read that declares the example called name for the story file at file: the module file
+        imports it from, else file itself, whatever other file declares an example of that name, so a read of one story
+        file and a whole read read the same declaration (card 3f1a7a65122c); none when no such file declares it."""
+        module = self.source_of(file).imported_modules.get(name)
+        candidates = imported_files(file, {name: module}) if module is not None else [file]
+        return next((self.source_of(candidate) for candidate in candidates if name in self.source_of(candidate).declared_examples), None)
 
     def name_span(self, file: str, name: str, folder: str) -> "Source":
         """The line of file that names name; the folder alone when no line of file does."""

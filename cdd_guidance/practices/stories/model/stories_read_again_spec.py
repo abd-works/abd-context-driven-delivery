@@ -1,0 +1,101 @@
+"""A refresh of story files reads again only the files of the stories they write. An examples module the story tests of
+two stories import is none of either story's files: each example a story test takes from it is named by that story test
+and placed at its declaration in the module, so a step reworded in one story test reads that story test alone, takes its
+examples back by their identity, and leaves the graph a whole read of the same files leaves. Read as both stories'
+file, the module read again every story test of its sub-epic, nine files for one scenarios file reworded on this
+repository (card 3f1a7a65122c)."""
+
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
+from cdd_guidance.practices.stories.model.fixtures.bookshop_project import _BOOKSHOP, PRACTICES, BookshopWorkingCopy
+from harness.graph.graph import Graph
+from harness.graph.spec_support import graph_state, state_differences
+
+_PLACE_ORDER = "story_tests/check-out/place-order"
+_EXAMPLES = f"{_PLACE_ORDER}/order_examples.py"
+_AUTHORIZE = f"{_PLACE_ORDER}/authorize-payment/authorize_payment_story.test.py"
+_SUBMIT = f"{_PLACE_ORDER}/submit-order/submit_order_story.test.py"
+_EXAMPLES_TEXT = 'SMALL_ORDER = {"order": 1001, "total": 5}\nLARGE_ORDER = {"order": 1002, "total": 900}\nCART_WITH_TINY_TALES = {"book": "Tiny Tales"}\n'
+# Another examples module, which declares an order of the same name as the first and comes before it in the project.
+_CHECK_OUT_EXAMPLES = "story_tests/check-out/check_examples.py"
+_CHECK_OUT_EXAMPLES_TEXT = "SMALL_ORDER = Order.paid_with(card.limit)\n"
+
+
+def _importing(file: str, imports: str, uses: dict[str, str]) -> str:
+    """The Bookshop's story test at file with the import lines imports, each step of uses taking the example its body
+    names."""
+    text = (_BOOKSHOP / file).read_text(encoding="utf-8")
+    text = text.replace("then, when\n", f"then, when\n{imports}", 1)
+    for step, body in uses.items():
+        old = f'{step}"):\n            pass'
+        assert old in text, f"{file} no longer holds {old!r}"
+        text = text.replace(old, f'{step}"):\n            {body}', 1)
+    return text
+
+
+_WRITTEN = {
+    _EXAMPLES: _EXAMPLES_TEXT,
+    _CHECK_OUT_EXAMPLES: _CHECK_OUT_EXAMPLES_TEXT,
+    _AUTHORIZE: _importing(_AUTHORIZE, "from order_examples import LARGE_ORDER, SMALL_ORDER\n", {
+        "order 1001 with total 5": "order = SMALL_ORDER",
+        "order 1002 with total 900": "order = LARGE_ORDER",
+    }),
+    _SUBMIT: _importing(_SUBMIT, "from order_examples import CART_WITH_TINY_TALES\nfrom check_examples import SMALL_ORDER\n", {
+        "cart with Tiny Tales": "cart, order = CART_WITH_TINY_TALES, SMALL_ORDER",
+    }),
+}
+
+
+def _edited(project: BookshopWorkingCopy, file: str, old: str, new: str) -> list[str]:
+    """Replace old with new in file of project and refresh the graph with that file; answer the files Stories read
+    again for it, from the project's root."""
+    path = project.root / file
+    text = path.read_text(encoding="utf-8")
+    assert old in text, f"{file} no longer holds {old!r}"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    read = project.graph.practices.named("stories").reading.read_with([path.resolve()])
+    project.graph.refresh([file])
+    return sorted(Path(found).resolve().relative_to(project.root).as_posix() for found in read)
+
+
+def _whole_read(project: BookshopWorkingCopy) -> dict:
+    """The state a whole read of project's files as they are now leaves, from nothing."""
+    graph = Graph()
+    graph.load_working_copy(str(project.root), {key: str(project.root) for key in PRACTICES}, force=True)
+    return graph_state(graph)
+
+
+with description("a Bookshop working copy whose place-order story tests take their orders from one examples module") as self:
+    with before.all:
+        self.project = BookshopWorkingCopy(written=_WRITTEN)
+
+    with it("should hold an example of each story test for each example it takes from the module"):
+        examples = sorted(node.name for node in self.project.stories.nodes("Example") if node.source.file == _EXAMPLES)
+        expect(examples).to(equal(["CART_WITH_TINY_TALES", "LARGE_ORDER", "SMALL_ORDER"]))
+
+    with it("should read an example's members from the module its story test imports it from"):
+        small = [node.get_fact("source_reads") for node in self.project.stories.nodes("Example") if node.name == "SMALL_ORDER" and node.source.file == _EXAMPLES]
+        expect(small).to(equal([[]]))
+
+    with context("that rewords a Then of one of those story tests"):
+        with before.all:
+            self.read = _edited(self.project, _AUTHORIZE, 'with then("the Payment Provider answers authorized")', 'with then("the Payment Provider answers that it authorized it")')
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should read again that story test alone"):
+            expect(self.read).to(equal([_AUTHORIZE]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    with context("that takes one of the examples it used out of that story test"):
+        with before.all:
+            self.read = _edited(self.project, _AUTHORIZE, "            order = LARGE_ORDER", "            pass")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))

@@ -749,8 +749,13 @@ class Example(StoryNode):
         return node
 
     def recorded_facts(self, recording: StoryRecording, file: str) -> dict:
-        """The facts this example records with: those the story file at file gives the example of its name."""
-        return recording.example_facts(file, self.name)
+        """The facts this example records with: those the story file at file gives the example of its name, read
+        through the story test in code that writes its scope again when there is one, whose imports say which module
+        declares it: a scenarios file in markdown imports nothing, and an example of its table took the declaration of
+        whichever file the read held first, so a read of one story's files and a whole read disagreed (card
+        3f1a7a65122c)."""
+        code_file = getattr(self.scope, "code_file", "") if self.scope is not None else ""
+        return recording.example_facts(code_file or file, self.name)
 
     @property
     def declaration(self) -> Optional[tuple]:
