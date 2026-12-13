@@ -13,7 +13,7 @@ import { cpSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, fixtureRoot, fixtureText, resetSessions, seedActive, step, storyCard, test, writeInto } from '../../../space/kanban/app/tests/story-ui'
+import { expect, failureShown, fixtureRoot, fixtureText, resetSessions, seedActive, step, storyCard, test, writeInto } from '../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
 
 const MAP_FILE = '.context/story-map.md'
@@ -104,7 +104,6 @@ async function named(page: Page, selector: string, name: string): Promise<Locato
 const epicLane = (page: Page, name: string) => named(page, '.epic-lane', name)
 const subEpicLane = (page: Page, name: string) => named(page, '.sub-epic-lane', name)
 const incrementRow = (page: Page, name: string) => named(page, '.increment-row', name)
-const failureShown = (page: Page) => page.locator('.edit-failure')
 
 // Drag by the handle of from and release on the left edge of onto, so it lands before onto, as a person drags with the
 // mouse: the page starts a drag on the task after dragstart, so the pointer moves in steps rather than jumping. What
