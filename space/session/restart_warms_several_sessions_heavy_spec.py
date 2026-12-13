@@ -1,0 +1,161 @@
+"""Heavy spec: board.overview and server-health.report answered while a restarted cdd server warms several open sessions
+at once, each restoring a large saved graph and catching up a file changed since it was saved (#217).
+
+Seen on main, 2026-12-13: right after a restart, server-health.report held a server thread over 10 s beside
+board.overview, and after the next one board.overview held one over 10 s beside four sessions' warms. Reproduced on a
+throwaway server holding copies of three sessions' saved graphs of some 220 MB each: every session's catch-up ran on a
+thread of its own at once, each taking its worker's answers into the graph and saving the graph in the server's
+interpreter, and none of them gave way to the calls beside them. Here three sessions of a throwaway project each hold a
+saved graph of tens of megabytes, chats have each one open, and the warm runs as ``McpHost.warm_open_sessions`` starts
+it, with real kept workers, while board.overview and server-health.report are asked again and again as a chat's calls."""
+import json
+import threading
+import time
+from pathlib import Path
+
+from expects import be_below, contain, expect
+from mamba import after, before, description, it
+
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
+
+import cdd_guidance.patterns  # noqa: E402,F401 - registers the patterns with the graph's overlays
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from harness.agent_tools.chat_pointer import ChatPointer  # noqa: E402
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS  # noqa: E402
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, SESSION_OPENING, ToolCall, ToolRequest  # noqa: E402
+from harness.diagnostics.server_health import ServerHealth  # noqa: E402
+from harness.installation.data_class import data_of  # noqa: E402
+from space.kanban.board_tools_examples import ProjectTools  # noqa: E402
+from space.session.sessions import SERVED_SESSIONS  # noqa: E402
+from space.work_state import WorkState  # noqa: E402
+
+# How many copies of the shop's code each session's saved graph holds: some 170 MB, a restore of seconds.
+COPIES = 6000
+CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
+TILL = "import { Cart } from './cart';\n\nexport class Till {\n  charge(cart: Cart): number { return cart.total(); }\n}\n"
+# The folder of the shop's code, as the graph's nodes name it.
+SHOP = "shop/src/"
+# How many files of the shop no catch-up reads again.
+UNCHANGED_FILES = 8
+# The sessions chats have open, each warmed as the server starts.
+SESSIONS = ("main", "second", "third")
+# The longest board.overview or server-health.report may take by the clock while the sessions warm.
+CALL_BUDGET_SECONDS = 2.0
+# The longest the warms and their catch-ups are given to end.
+WARM_LIMIT_SECONDS = 300.0
+# How long a call waits before it is asked again.
+ASKED_AGAIN_SECONDS = 0.2
+# The threads a restart's warm starts for each session: its warm read, its worker's warm and its catch-up's reads.
+WARM_RUNS = ("warm-graph-", "warm-worker-", "put-off-reads")
+
+
+def _shop_saved_in(project: ProjectTools, session: str) -> None:
+    """The session's saved graph written as its own graph reads the project whole and saves it, with its manifest, then
+    the nodes and edges of the shop's code copied COPIES times, each copy in a folder of its own: the saved graph holds
+    the session's roots, so a start opens on it and catches up only what changed since."""
+    sessions = SERVED_SESSIONS.of_project(project.root.resolve())
+    held = sessions.named(session) or sessions.create(session)
+    graph = held.session_graph.graph
+    graph.current()
+    graph.save_json()
+    saved = held.session_graph.saved_file
+    document = json.loads(saved.read_text(encoding="utf-8"))
+    practice = document["practices"]["clean_engineering"]
+    shop_nodes = [json.dumps(node) for node in practice["nodes"] if SHOP in json.dumps(node)]
+    shop_edges = [json.dumps(edge) for edge in practice["edges"] if SHOP in json.dumps(edge)]
+    practice["nodes"] += [json.loads(node.replace(SHOP, f"{SHOP}copy{index}/")) for index in range(COPIES) for node in shop_nodes]
+    practice["edges"] += [json.loads(edge.replace(SHOP, f"{SHOP}copy{index}/")) for index in range(COPIES) for edge in shop_edges]
+    saved.write_text(json.dumps(document, separators=(",", ":")), encoding="utf-8")
+
+
+def _opened_by_a_chat_each(project: ProjectTools) -> None:
+    """A chat working in the project with each session open, as the cdd server keeps them by the chat's id."""
+    for index, session in enumerate(SESSIONS):
+        WorkState(project.root.resolve(), f"restart-warms-several-sessions-{index}").session = session
+
+
+def _warm_started(project: ProjectTools) -> None:
+    """The server's warm of the open sessions, as ``McpHost.warm_open_sessions`` starts it."""
+    with BACKGROUND_RUNS.running("warm-open-sessions, restoring the open sessions' saved graphs as the server starts"):
+        SESSION_OPENING.warm_open_in(ToolCall(project=project.root.resolve(), request=ToolRequest(answers_a_chat=True)))
+
+
+def _warming() -> list[str]:
+    """The threads of the warm and its catch-ups running now."""
+    return [thread.name for thread in threading.enumerate() if thread.name.startswith(WARM_RUNS)]
+
+
+class _CallsAsked:
+    """board.overview and server-health.report asked again and again as a chat's calls, each the longest it took."""
+
+    def __init__(self, project: ProjectTools) -> None:
+        self._project = project
+        self._root = project.root.resolve()
+        self.longest = {"board.overview": 0.0, "server-health.report": 0.0}
+        self.runs_seen: set[str] = set()
+
+    def asked_once(self) -> None:
+        self._timed("board.overview", lambda call: self._project.server.answer("board.overview", call))
+        self._timed("server-health.report", lambda call: ServerHealth(self._root).report())
+        self.longest = {tool: 0.0 for tool in self.longest}
+
+    def asked_until_warmed(self) -> None:
+        began = time.monotonic()
+        while time.monotonic() - began < WARM_LIMIT_SECONDS:
+            warming = _warming()
+            self.runs_seen.update(warming)
+            if not warming and self.runs_seen:
+                return
+            self._timed("board.overview", lambda call: self._project.server.answer("board.overview", call))
+            self._timed("server-health.report", lambda call: ServerHealth(self._root).report())
+            time.sleep(ASKED_AGAIN_SECONDS)
+
+    def _timed(self, tool: str, answered) -> None:
+        call = ToolCall({}, self._root, ToolRequest(tool=tool, chat=ChatPointer("restart-warms-several-sessions-0"), answers_a_chat=True))
+        began = time.perf_counter()
+        with CALLS_BEING_ANSWERED.answering(call):
+            json.dumps(answered(call), default=data_of)
+        self.longest[tool] = max(self.longest[tool], time.perf_counter() - began)
+
+
+with description("a restarted cdd server warming several open sessions' large saved graphs at once") as self:
+    with before.all:
+        self.project = ProjectTools()
+        shop = self.project.root / "shop" / "src"
+        shop.mkdir(parents=True)
+        (shop / "cart.ts").write_text(CART, encoding="utf-8")
+        (shop / "till.ts").write_text(TILL, encoding="utf-8")
+        # Files unchanged beside the one changed, so the catch-up reads that one again rather than the whole project.
+        for index in range(UNCHANGED_FILES):
+            (shop / f"shelf{index}.ts").write_text(f"export class Shelf{index} {{\n  size() {{ return {index}; }}\n}}\n", encoding="utf-8")
+        for session in SESSIONS:
+            _shop_saved_in(self.project, session)
+        # A file changed since the graphs were saved, which each session's catch-up reads in its worker.
+        (shop / "cart.ts").write_text(CART.replace("return 1", "return 12"), encoding="utf-8")
+        _opened_by_a_chat_each(self.project)
+        SERVED_SESSIONS.forget_under(self.project.root.resolve())
+        self.calls = _CallsAsked(self.project)
+        # Each asked once before the warm, so what is timed is the warm beside them, not their own first answer.
+        self.calls.asked_once()
+        warm = threading.Thread(target=_warm_started, args=(self.project,), name="warm-open-sessions")
+        warm.start()
+        warm.join()
+        self.calls.asked_until_warmed()
+
+    with after.all:
+        SERVED_SESSIONS.forget_under(self.project.root.resolve())
+        self.project.close()
+
+    with it("should warm each open session"):
+        expect(self.calls.runs_seen).to(contain(*(f"warm-graph-{session}" for session in SESSIONS)))
+
+    with it("should catch up the file changed since the graphs were saved"):
+        expect(self.calls.runs_seen).to(contain("put-off-reads"))
+
+    with it("should answer board.overview within its budget all along"):
+        expect(self.calls.longest["board.overview"]).to(be_below(CALL_BUDGET_SECONDS))
+
+    with it("should answer server-health.report within its budget all along"):
+        expect(self.calls.longest["server-health.report"]).to(be_below(CALL_BUDGET_SECONDS))

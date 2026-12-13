@@ -252,15 +252,17 @@ class SavedPractice:
     @classmethod
     def from_practice(cls, practice: PracticeGuidance, files: SavedFiles) -> SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
-        keeps."""
+        keeps, giving way between nodes and edges on a run in the background (``BACKGROUND_RUNS.through``), as a
+        catch-up's save is: three sessions' saves made in the server's interpreter at once held board.overview over 2 s
+        after a restart (#217)."""
         nodes = files.kept_nodes(practice.reading.in_graph)
         edges = files.kept_edges(practice.reading.in_graph.edge_index, nodes)
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
             practice.reading.in_graph.root.facts,
-            [SavedNode.from_node(node) for node in nodes],
-            [edge.saved for edge in edges],
+            [SavedNode.from_node(node) for node in BACKGROUND_RUNS.through(nodes)],
+            [edge.saved for edge in BACKGROUND_RUNS.through(edges)],
             [violation for node in nodes for violation in node.violations],
         )
 
@@ -657,8 +659,8 @@ class SavedFiles:
         kinds = [kind for kind in in_graph.node_types if not reading.is_on_demand(kind)]
         chosen = self._surveyed.get(id(in_graph))
         if chosen is None or self._some_written_in is not False:
-            return [node for kind in kinds for node in in_graph.nodes(kind) if self.reads(node) or node.holds_violation_over_all]
-        return [node for kind in kinds for node in in_graph.nodes(kind) if id(node) in chosen]
+            return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if self.reads(node) or node.holds_violation_over_all]
+        return [node for kind in kinds for node in BACKGROUND_RUNS.through(in_graph.nodes(kind)) if id(node) in chosen]
 
     def keeps(self, edge: Edge[Node]) -> bool:
         """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
@@ -677,7 +679,7 @@ class SavedFiles:
         it of every edge of the graph took about half a second of a one-file check on this repository (card
         2f5349326f11)."""
         if self._named is None:
-            return [edge for edge in index.of() if self.keeps(edge)]
+            return [edge for edge in BACKGROUND_RUNS.through(index.of()) if self.keeps(edge)]
         near = {id(edge): edge for node in nodes if self.reads(node) for edge in (*index.leaving(node), *index.reaching(node))}
         kinds = {kind: place for place, kind in enumerate(index.kinds)}
         return sorted((edge for edge in near.values() if self.keeps(edge)), key=lambda edge: kinds[edge.kind])
@@ -731,25 +733,31 @@ class SavedGraphFile:
     def __init__(self, folder: Path, report_progress: Callable[[str], None], path: Path | None = None) -> None:
         self.path = path if path is not None else folder / ".context" / GRAPH_FILE_NAME
         self._report_progress = report_progress
-        # Written whole and swapped in, so a chat reading it never meets half a graph another chat's worker is saving.
-        self._file = JsonFile(self.path, compact=True)
+        # Held by one holder at a time, in any process, while it is read or written (``save``).
+        self._file = JsonFile(self.path)
         # The practices the file held when this object last read or wrote it, with the file's time and size then.
         self._practices_kept: tuple[tuple[int, int], frozenset[str]] | None = None
 
-    def read(self) -> SavedGraph:
+    def read(self, copy: Path | None = None) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
         or it is not a saved graph of the shape this code writes, with a manifest that can be read. The file is a copy
         of what a load reads from the folder, so a load reads the folder again instead, and says why: also when another
         holder keeps the file past the wait, whether for the changes this process's graph holds for it, written first,
         or for the read itself. The file is held only while its text is copied, never while that text is parsed, which
         takes seconds for a graph of a hundred megabytes, so no other reader queues behind the parse (card
-        09397f680bfb)."""
+        09397f680bfb).
+
+        With copy named, the bytes read are written there too, a file no other holder writes, so a worker can be given
+        the graph read even once another holder, such as the cdd server a restart replaces, saves the file again (#217).
+        The bytes are written in one call, which lets the interpreter go while the disk writes them."""
         try:
             UNSAVED_GRAPHS.save_before_reading(self.path)
             with self._file.held():
                 data, stamp = self._copied()
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
+        if copy is not None:
+            copy.write_bytes(data)
         saved = self._parsed(data)
         self._practices_kept = None if stamp is None else (stamp, frozenset(saved.practices))
         return saved
@@ -790,12 +798,14 @@ class SavedGraphFile:
         that cannot be used keeps nothing worth keeping, since a load would not read it, so saved replaces it. The file
         is read for them only when saved may not hold every practice it keeps: a graph saved after each edit holds them
         all, and reading the whole file to keep none of it held every other call on the graph for seconds. A save waits
-        while another holder reads or writes the file, then refuses (*JsonFileBusy*)."""
+        while another holder reads or writes the file, then refuses (*JsonFileBusy*). The document is written a part at
+        a time, giving way between parts on a run in the background (*JsonParts*): one ``json.dumps`` of it held every
+        call of the cdd server for seconds as a restart's catch-up saved a 223 MB graph (#217)."""
         with self._file.held():
             merged = saved if self._holds_every_practice_kept(saved) else saved.merged_over(self._older())
-            written = self._file.write(merged.document)
+            JsonParts(merged.document, _RECORDS_DEPTH, BACKGROUND_RUNS.through).swapped_in_at(self.path)
             self._keep_practices(merged)
-        return written
+        return self.path
 
     def _older(self) -> SavedGraph | None:
         """What the file holds, read while this holder has it; none when it cannot be used."""

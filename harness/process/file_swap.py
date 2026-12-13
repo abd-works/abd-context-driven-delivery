@@ -5,7 +5,9 @@ import os
 import stat
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TextIO
 
 # How long a swap keeps trying while Windows refuses it, and how long apart its tries are.
 SWAP_SECONDS = 5.0
@@ -30,22 +32,29 @@ class FileSwap:
         fails on Windows while another process maps it into memory, as ``git diff`` does each tracked file it reads,
         with ``OSError [Errno 22] Invalid argument``; the swap is refused then instead, and tried again until it is
         let go. newline, as ``open`` takes it, writes line endings as they are with ``""``."""
-        self._staged_and_swapped(lambda staged: open(staged, "w", encoding="utf-8", newline=newline), text)
+        self._staged_and_swapped(lambda staged: open(staged, "w", encoding="utf-8", newline=newline), lambda file: file.write(text))
 
     def write_bytes(self, data: bytes) -> None:
         """Write data as the whole target, as ``write_text`` writes text: staged beside it, then swapped in."""
-        self._staged_and_swapped(lambda staged: open(staged, "wb"), data)
+        self._staged_and_swapped(lambda staged: open(staged, "wb"), lambda file: file.write(data))
 
-    def _staged_and_swapped(self, opened, content) -> None:
-        """Make target's folder, write content into a file staged beside target, named for this process and thread so
-        two writers never share one, as opened opens it, and swap it in; a refused swap takes the staged file away."""
+    def write_through(self, write: Callable[[TextIO], object], buffering: int = -1) -> None:
+        """Have write write the whole target's text, in UTF-8 with line endings as they are, a piece at a time, as a
+        document of hundreds of megabytes is written without ever being held as one text: staged beside it, then swapped
+        in, as ``write_text`` writes. buffering, as ``open`` takes it, is how much is gathered before it goes to disk."""
+        self._staged_and_swapped(lambda staged: open(staged, "w", encoding="utf-8", newline="", buffering=buffering), write)
+
+    def _staged_and_swapped(self, opened, written: Callable) -> None:
+        """Make target's folder, have written write into a file staged beside target, named for this process and thread
+        so two writers never share one, as opened opens it, and swap it in; a refused swap, or a write that fails, takes
+        the staged file away."""
         self._target.parent.mkdir(parents=True, exist_ok=True)
         staged = self._target.with_name(f"{self._target.name}.{os.getpid()}.{threading.get_ident()}{STAGED_SUFFIX}")
-        with opened(staged) as file:
-            file.write(content)
         try:
+            with opened(staged) as file:
+                written(file)
             self.swap_in(staged)
-        except OSError:
+        except BaseException:
             staged.unlink(missing_ok=True)
             raise
 

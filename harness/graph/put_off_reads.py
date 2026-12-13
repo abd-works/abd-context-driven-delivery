@@ -7,6 +7,7 @@ import time
 import weakref
 from typing import TYPE_CHECKING
 
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.worker_process import WorkerStopped
 
 if TYPE_CHECKING:
@@ -155,12 +156,17 @@ class PutOffReads:
         saving the graph now and then while a catch-up runs, until nothing is left or the reads are halted; then save the
         graph when a file put off asked for it. A refresh that fails leaves the graph stale, so the next read of it reads
         it whole again and says why; the failure is raised on this thread, and the files put off since wait for the next
-        call that puts one off. A refresh the server's stop cut off is put back, and the reads halt."""
+        call that puts one off. A refresh the server's stop cut off is put back, and the reads halt. It is a run in the
+        background (``BACKGROUND_RUNS``), so a save gives way to the calls beside it and the slow-call watch names it, and
+        each batch, save and payment of the rules owed takes the background's turn (``BACKGROUND_RUNS.one_at_a_time``):
+        right after a restart every open session catches up, and three sessions' catch-ups taking their workers' answers
+        and saving their graphs at once in the server's interpreter held board.overview 3 s, and over 10 s on main (#217)."""
         try:
-            with self._reads.in_background():
+            with BACKGROUND_RUNS.running("put-off-reads, reading the files a call put off into the graph"), self._reads.in_background():
                 while self._take():
                     self._reads.give_way()
-                    self._reads.read_put_off(self._taken, checks=self._checks_taken)
+                    with BACKGROUND_RUNS.one_at_a_time():
+                        self._reads.read_put_off(self._taken, checks=self._checks_taken)
                     self._saved_now_and_then()
         except WorkerStopped:
             self._put_back()
@@ -197,9 +203,11 @@ class PutOffReads:
         way first to the calls waiting for the graph: otherwise the first edit after a restart paid them all, every node
         of 26 000 the catch-up's reads reached, while the person waited (card b0242b16771f). The save comes first, so a
         restart while the rules run keeps what was read; the graph the rules change is saved once its changes stop."""
-        self._reads.save_caught_up()
+        with BACKGROUND_RUNS.one_at_a_time():
+            self._reads.save_caught_up()
         self._reads.give_way()
-        self._reads.pay_owed_rules()
+        with BACKGROUND_RUNS.one_at_a_time():
+            self._reads.pay_owed_rules()
 
     def _saved_now_and_then(self) -> None:
         """Save the graph when a file put off asked for it, files are left to read, and the reads have run
@@ -208,7 +216,8 @@ class PutOffReads:
             due = self._saves and bool(self._waiting) and not self._halted and time.monotonic() - self._saved_at >= self.save_every_seconds
         if not due:
             return
-        self._reads.save_caught_up()
+        with BACKGROUND_RUNS.one_at_a_time():
+            self._reads.save_caught_up()
         with self._guard:
             self._saved_at = time.monotonic()
 

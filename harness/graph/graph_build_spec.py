@@ -357,6 +357,31 @@ with describe("the graph's saved file, holding what the graph holds"):
             expect(self.answer.file).to(equal(self.saved))
 
 
+# #217: right after a restart, the server it replaced saved the shared file again as it stopped, so the graph had no
+# file left to name, and its first build wrote the whole graph into the worker's order in the server's interpreter.
+with describe("a copy of the saved file's bytes a restarted server opened the graph from"):
+    with before.each:
+        self.answer = HeldAnswer(_LiveWorker())
+        self.copy = self.answer.copy_for_open()
+        self.copy.write_text("{}", encoding="utf-8")
+        self.answer.opened_from(self.copy, self.answer.revision)
+
+    with after.each:
+        shutil.rmtree(self.copy.parent, ignore_errors=True)
+
+    with it("stands for the graph, so a worker's order names it instead of holding the graph written in"):
+        expect(self.answer.file).to(equal(self.copy))
+
+    with it("names the copy's time and size, so a worker reads it only as it was copied"):
+        expect(self.answer.saved_stamp).to(equal(file_stamp(self.copy)))
+
+    with context("that a worker's answer replaced, once another build takes the worker's turn"):
+        with it("is removed, as one of the graph's own files"):
+            self.answer.keep(_answer_on_disk(self.copy.parent, "answer-9.json"))
+            _answered_another(self.answer, 0)
+            expect(self.copy.is_file()).to(be_false)
+
+
 with describe("the graph's saved file, saved while a worker's answer stands for the graph"):
     with before.each:
         self.folder = Path(tempfile.mkdtemp())

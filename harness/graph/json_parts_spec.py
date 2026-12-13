@@ -89,6 +89,25 @@ with description("a JSON document written a part at a time"):
         with it("should write far less than the whole text at once"):
             expect(max(self.writes.lengths) * 50).to(be_below(self.whole))
 
+        # #217: the cdd server's own save of a 223 MB graph was one json.dumps, which held every call for seconds.
+        with it("should go through the given way after each part, so a run in the background can give way"):
+            turns = []
+            JsonParts(self.document, 4, lambda items: (turns.append(item) or item for item in items)).written_to(_Writes())
+            expect(len(turns)).to(be_above(400))
+
+    with context("swapped in over a file another holder reads"):
+        with before.each:
+            self.document = _graph_document(200)
+            self.file = self.folder / "graph.json"
+            self.file.write_text('{"version":0}', encoding="utf-8")
+            JsonParts(self.document, 4).swapped_in_at(self.file)
+
+        with it("should hold exactly the text json.dumps writes"):
+            expect(self.file.read_bytes()).to(equal(json.dumps(self.document, separators=_SEPARATORS).encode("utf-8")))
+
+        with it("should leave no staged file beside it"):
+            expect(sorted(path.name for path in self.folder.iterdir())).to(equal(["graph.json"]))
+
     with context("a saved graph and the changes a refresh made, as a worker writes them"):
         with before.each:
             self.saved = SavedGraph(["lern"], {})

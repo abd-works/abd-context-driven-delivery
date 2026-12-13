@@ -183,13 +183,18 @@ class GraphReads:
         no node until a load reads it. The saved graph held, the heap is settled without walking it
         (``GraphBuild.heap_settled_unwalked``), so an edit after a restart is never held by a collection walking
         it; the collector waits until then (``SETTLED_HEAP.paused``), since the objects read set off thousands of
-        collections."""
+        collections.
+
+        For a chat's call, whose builds go to a worker, the bytes read are kept in a file of the graph's own as well
+        (``GraphBuild.copy_for_open``), which the first build in a worker names: the cdd server a restart replaces saves
+        the shared file again as it stops, after this one opened it (#217)."""
         graph = self._graph
         held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.open(folder)
         with self.changing, SETTLED_HEAP.paused():
+            copy = graph.build.copy_for_open() if answers_a_chat() else None
             try:
-                saved = graph.saved_file.read()
+                saved = graph.saved_file.read(copy)
             except SavedGraphUnusable:
                 return
             graph.overlays = list(saved.overlays)
@@ -199,9 +204,19 @@ class GraphReads:
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest
                 self._unchecked = set(graph.practices.roots_by_key)
-                # The graph holds what its saved file holds, so the first build in a worker names that file.
-                graph.build.saved_as(graph.saved_file.path, graph.saved_file.stamp_held, graph.build.revision)
+                self._stand_on_opened(copy)
+            elif copy is not None:
+                copy.unlink(missing_ok=True)
             saved.let_go()
+
+    def _stand_on_opened(self, copy: Path | None) -> None:
+        """The graph holds what the file it was opened from holds, so the first build in a worker names that file: the
+        copy kept of its bytes when one was, else the saved file itself, while it holds them still."""
+        graph = self._graph
+        if copy is not None:
+            graph.build.opened_from(copy, graph.build.revision)
+            return
+        graph.build.saved_as(graph.saved_file.path, graph.saved_file.stamp_held, graph.build.revision)
 
     def load_saved(self, folder: Path, apart: bool, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Hold the graph saved in its JSON file for folder, unless the graph is open on folder already, then read again

@@ -65,6 +65,34 @@ with description("a file written whole by staging its text beside it") as self:
         with it("should leave nothing beside it"):
             expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
 
+    # #217: a saved graph of hundreds of megabytes is written a part at a time, never held as one text.
+    with context("written a piece at a time"):
+        with before.each:
+            FileSwap(self.file).write_through(lambda out: [out.write(piece) for piece in ("one", "\r\n", "two")])
+
+        with it("should hold the pieces as they were written"):
+            expect(self.file.read_bytes()).to(equal(b"one\r\ntwo"))
+
+        with it("should leave nothing beside it"):
+            expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
+
+    with context("whose write fails part way"):
+        with before.each:
+            def failing(out) -> None:
+                out.write("half")
+                raise ValueError("a part that cannot be written")
+
+            try:
+                FileSwap(self.file).write_through(failing)
+            except ValueError:
+                pass
+
+        with it("should keep the file as it was"):
+            expect(self.file.read_text(encoding="utf-8")).to(equal("before"))
+
+        with it("should leave nothing beside it"):
+            expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
+
     with context("in a folder not made yet"):
         with before.each:
             self.file = self.folder / "work" / "edited-graph.json"

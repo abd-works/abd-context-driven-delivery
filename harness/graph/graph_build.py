@@ -423,14 +423,18 @@ class HeldAnswer:
     change an edit made in place by writing files leaves the file standing for the graph once those files are read again
     (``file_with_edits``), so the next refresh starts from it rather than from the whole graph. The answers live in a
     folder of the graph's own, removed with it; the saved file is never removed, and stands only while it holds what it
-    held then, by its time and size (``saved_stamp``), since another cdd server may save the same session's graph."""
+    held then, by its time and size (``saved_stamp``), since another cdd server may save the same session's graph. A
+    graph a cdd server opened from its saved file stands on a copy of the bytes it read, in its answers folder
+    (``copy_for_open``), which no other server saves again, and which is removed once an answer replaces it (#217)."""
 
     def __init__(self, worker: KeptWorkerProcess) -> None:
         self._folder: Path | None = None
         self._file: Path | None = None
-        # The saved file's time and size when it stood for the graph, while _file is the graph's own saved file; none
-        # while _file is a worker's answer.
+        # The saved file's time and size when it stood for the graph, while _file is the graph's own saved file or the
+        # copy it was opened from; none while _file is a worker's answer.
         self._saved_stamp: tuple[int, int] | None = None
+        # Whether _file is one of the graph's own files, in its answers folder, removed once another replaces it.
+        self._owned = False
         self._revision = 0
         self._taken_at = -1
         # The count up to which every change since the answer was taken came from edits writing the files in _edited.
@@ -499,8 +503,23 @@ class HeldAnswer:
         """The graph now holds what file says; the answer it held before is no longer needed, though a worker carrying
         out another build's order may still be reading it, so it is removed only once a build next takes the worker's
         turn (``drop_replaced``)."""
-        self._stand_on(file, None, self._revision)
+        self._stand_on(file, None, self._revision, owned=True)
         self._generation = self._worker.generation
+
+    def copy_for_open(self) -> Path:
+        """A file of this graph's for the copy of its saved file's bytes a start opens it from (``opened_from``)."""
+        return self.next_file()
+
+    def opened_from(self, copy: Path, revision: int) -> None:
+        """Note that copy, a file of this graph's (``copy_for_open``), holds the bytes of its saved file a start opened it
+        from, what the graph held at revision: the next order names copy, at its time and size, so the worker reads the
+        graph opened even when the server a restart replaced saves the shared file again as it stops, after this one
+        opened it. Standing on the shared file, that save left the graph no file to name, and the restart's first build
+        sent the worker the whole graph, written in the server's interpreter, which held calls for seconds (#217)."""
+        if revision != self._revision:
+            copy.unlink(missing_ok=True)
+            return
+        self._stand_on(copy, file_stamp(copy), revision, owned=True)
 
     def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
         """Note that the graph's saved file, at stamp, its time and size, holds what the graph held at revision, as it
@@ -514,13 +533,14 @@ class HeldAnswer:
             return
         self._stand_on(file, stamp, revision)
 
-    def _stand_on(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
-        """Have file, the graph's saved file at stamp or a worker's answer when stamp is none, stand for the graph as it
-        was at revision, with no edit since; a worker's answer it replaces is removed later (``drop_replaced``)."""
-        if self._file is not None and self._saved_stamp is None and self._file != file:
+    def _stand_on(self, file: Path, stamp: tuple[int, int] | None, revision: int, owned: bool = False) -> None:
+        """Have file, a saved graph at stamp or a worker's answer when stamp is none, stand for the graph as it was at
+        revision, with no edit since; a file of the graph's own it replaces (owned) is removed later (``drop_replaced``)."""
+        if self._file is not None and self._owned and self._file != file:
             self._replaced.append(self._file)
         self._file = file
         self._saved_stamp = stamp
+        self._owned = owned
         self._taken_at = revision
         self._edited_at = revision
         self._edited = set()
@@ -831,6 +851,14 @@ class GraphBuild:
     def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
         """Note that the graph's saved file, at stamp, holds what the graph held at revision (``HeldAnswer.saved_as``)."""
         self._answer.saved_as(file, stamp, revision)
+
+    def copy_for_open(self) -> Path:
+        """A file of the graph's own for the bytes of its saved file a start opens it from (``HeldAnswer.copy_for_open``)."""
+        return self._answer.copy_for_open()
+
+    def opened_from(self, copy: Path, revision: int) -> None:
+        """Note that copy holds the saved bytes the graph was opened from, what it held at revision (``HeldAnswer.opened_from``)."""
+        self._answer.opened_from(copy, revision)
 
     @property
     def stands_on_saved_file(self) -> bool:

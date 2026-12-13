@@ -328,13 +328,15 @@ class SessionGraph(WriteFailuresTold):
         return False
 
     def _warmed_here(self, call: ToolCall | None) -> None:
-        """Make the graph current on this thread, unless the saved graph it opens on holds the whole read."""
-        if self.graph.reads.holds_whole_read:
-            # The saved graph is held: each view reads again only its own practice's changed files (``current_of``),
-            # so the story map never waits for, or reads, code changed since the graph was saved.
-            return
+        """Make the graph current on this thread, unless the saved graph it opens on holds the whole read. The graph is
+        opened within the warm's call, as a chat's call, so it keeps a copy of the saved bytes its worker reads, never the
+        shared file the server a restart replaced saves again as it stops (#217)."""
         try:
             with CALLS_BEING_ANSWERED.answering(self._warm_call):
+                if self.graph.reads.holds_whole_read:
+                    # The saved graph is held: each view reads again only its own practice's changed files
+                    # (``current_of``), so the story map never waits for, or reads, code changed since it was saved.
+                    return
                 self._made_current(call, None)
         except Exception as failure:
             self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")

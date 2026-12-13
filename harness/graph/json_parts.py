@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, TextIO
 
+from harness.process.file_swap import FileSwap
+
 # The separators every graph file is written with: no spaces, as ``json.dumps(..., separators=(",", ":"))`` writes it.
 _SEPARATORS = (",", ":")
 # How much text the file gathers before it writes to disk.
@@ -27,11 +29,17 @@ class JsonParts:
     key and item by item, and each part below them is encoded on its own. A graph of hundreds of megabytes is written
     this way because ``json.dumps`` makes its whole text as one string and writing that string makes a second, encoded
     copy, beside the graph and its document already in memory: a worker answering a big graph so ran out of memory
-    (card 06ab4d2fc3ae). The file holds exactly the text ``json.dumps`` writes with compact separators."""
+    (card 06ab4d2fc3ae). The file holds exactly the text ``json.dumps`` writes with compact separators.
 
-    def __init__(self, document: Any, depth: int) -> None:
+    A part encodes in microseconds, so the interpreter changes threads between parts as it does between any two lines of
+    Python, where ``json.dumps`` of a whole graph is one call into C that holds it for every thread of the process until
+    it ends: the cdd server's own save of a 223 MB graph held every call for seconds (#217). The write goes through the
+    turns ``through`` gives it after each part, which a run in the background pauses in (``BackgroundRuns.through``)."""
+
+    def __init__(self, document: Any, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter) -> None:
         self._document = document
         self._depth = depth
+        self._turns = iter(through(itertools.count()))
 
     def written_at(self, file: str | Path) -> Path:
         """Write the document as the whole of file, making its folder when there is none; the file written."""
@@ -40,6 +48,12 @@ class JsonParts:
         with open(path, "w", encoding="utf-8", newline="", buffering=_BUFFER_BYTES) as out:
             self.written_to(out)
         return path
+
+    def swapped_in_at(self, file: Path) -> Path:
+        """Write the document as the whole of file, written beside it and swapped in, so a reader, such as another
+        cdd server opening a saved graph, never meets half of it (*FileSwap*); the file written."""
+        FileSwap(file).write_through(self.written_to, _BUFFER_BYTES)
+        return file
 
     def written_to(self, out: TextIO) -> None:
         """Write the document to out, a part at a time: no single write holds more than one part below depth."""
@@ -64,6 +78,7 @@ class JsonParts:
             out.write("]")
         else:
             out.write(json.dumps(value, separators=_SEPARATORS))
+            next(self._turns)
 
 
 class JsonPartsRead:
