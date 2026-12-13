@@ -724,6 +724,42 @@ with description("a session"):
                 with it("should say the worktree belongs to the ticket"):
                     expect(self.instructions).to(contain("so its session is alpha, not beta"))
 
+        # A server can serve a worktree that is no ticket's own, such as a scratch worktree a spec made: a session placed
+        # there works on that worktree's files, so its graph, log and progress cache stay in the worktree. Kept in the
+        # main clone's .sessions/main, a server on the worktree read the live graph, found its roots another
+        # checkout's, and saved the worktree's whole graph over it (card 9bdc641bb67d).
+        with context("from a linked worktree that is no ticket's own"):
+            with before.each:
+                held = MockGit(self.repo.resolve())
+                held.make_clone()
+                Sessions(self.repo).create("beta")
+                Sessions(self.repo).named("beta").folder.move_to_closed()
+                self.worktree = Path(tempfile.mkdtemp()).resolve() / "scratch"
+                held.add_worktree("scratch", self.worktree)
+                self.main = Sessions(self.worktree).named("main")
+
+            with after.each:
+                shutil.rmtree(self.worktree.parent, ignore_errors=True)
+
+            with it("should keep main's record in the repository's own .sessions"):
+                expect(self.main.record_folder).to(equal(self.repo.resolve() / ".sessions" / "main"))
+
+            with it("should keep main's work in the worktree's .sessions"):
+                expect(self.main.work_folder).to(equal(self.worktree / ".sessions" / "main"))
+
+            with it("should save main's graph in the worktree"):
+                expect(self.main.session_graph.saved_file).to(equal(self.worktree / ".sessions" / "main" / "graph.json"))
+
+            with it("should keep an open ticket's work in the worktree's .sessions"):
+                expect(Sessions(self.worktree).named("alpha").work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
+
+            # A closed session's work was brought beside its record when it closed, so it is read there from any checkout.
+            with it("should keep a closed session's work beside its record"):
+                expect(Sessions(self.worktree).named("beta").work_folder).to(equal(self.repo.resolve() / ".sessions" / "_complete" / "beta"))
+
+            with it("should keep main's work beside its record when read from the repository's own folder"):
+                expect(Sessions(self.repo).named("main").work_folder).to(equal(self.repo.resolve() / ".sessions" / "main"))
+
         with context("with a repo path"):
             with before.each:
                 self.instructions = Sessions(self.repo).switch("alpha", create=True)

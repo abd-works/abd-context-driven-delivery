@@ -403,8 +403,8 @@ class SessionDecisionTools:
 @agent_toolset
 class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionLogTools, SessionDecisionTools):
     """One named piece of work in a project. Its record, the session.json the board reads, is kept on main in
-    ``.sessions/{name}/`` (``record_folder``); everything else it writes goes to its work folder, the same folder in its
-    ticket's worktree when it has one (``work_folder``). It holds where it works, the practices it
+    ``.sessions/{name}/`` (``record_folder``); everything else it writes goes to its work folder, the same folder in the
+    worktree it works in when that is not the main clone (``work_folder``). It holds where it works, the practices it
     uses, and its title; its log, files, handoffs, decision records, and chat injections are objects of their own, made
     with it. It holds the *Sessions* that loaded it and their repository, which keep one Session for each session
     folder, so every call made in the session, from any chat, works on this one object: its graph and its one instance
@@ -484,12 +484,24 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         if root != self._checkout_root:
             self._checkout_root = root
             self.context_config = ContextConfig(root, self._sessions.answers)
-        is_own = worktree is not None and worktree.root.resolve() != self.repo.main_clone.root.resolve()
-        self.work_folder = worktree.root / SESSIONS_FOLDER / self.name if is_own else self.record_folder
+        self.work_folder = self._work_folder_in(root, is_its_own=worktree is not None)
         workpath = self._chosen_workpath(root)
         if self.workpath is None or self.work_root != workpath:
             self.workpath = workpath
         return self
+
+    def _work_folder_in(self, checkout: Path, is_its_own: bool) -> Path:
+        """Where the session working in checkout writes its work: ``<checkout>/.sessions/{name}/`` when checkout is a
+        worktree, its ticket's own (is_its_own) or one a server serves, such as a scratch worktree whose main session
+        reads that worktree's files; else its record folder in the main clone. A closed session works beside its
+        record, where its work was brought when it closed, unless the worktree it kept is still its own. Kept in the
+        main clone, the graph and progress cache of a session working in another checkout were written over the main
+        checkout's own (card 9bdc641bb67d)."""
+        in_main_clone = checkout.resolve() == self.repo.main_clone.root.resolve()
+        is_open = self.record_folder.parent == self._sessions.folder
+        if in_main_clone or not (is_open or is_its_own):
+            return self.record_folder
+        return checkout / SESSIONS_FOLDER / self.name
 
     def _chosen_workpath(self, checkout: Path) -> Path:
         """A workpath a person chose by hand in its session.json, in checkout, while that folder is there; else checkout.
@@ -554,9 +566,9 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     def work_folder(self) -> Path | None:
         """The folder everything else the session writes goes to: its log, hook logs, handoffs, validation reports,
-        graph, progress cache, violation history, comments, and chat injections. For a ticket with its own worktree it
-        is ``<worktree>/.sessions/{name}/``, so the work stays on the ticket's branch; for a session with none, such as
-        main, it is the record folder. None for a session not yet kept in one."""
+        graph, progress cache, violation history, comments, and chat injections. For a session working in a worktree,
+        its ticket's own or one a server serves, it is ``<worktree>/.sessions/{name}/``, so the work stays with that
+        checkout; in the main clone it is the record folder. None for a session not yet kept in one."""
         return self._work_folder
 
     @work_folder.setter
