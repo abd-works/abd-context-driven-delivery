@@ -88,6 +88,29 @@ with description("a class card taken off the graph with its parts"):
             expect(self.in_graph.file_node(_CARDS_FILE)).to(equal(None))
 
 
+# The last card's lines taken out of the file first, as a removal by its node tool takes them out (*PersistentNode*
+# ``removed``): the card and its property, all on lines taken out, are moved onto the line the lines were taken from,
+# the card ending on the line above it (card 987711de48dd).
+with description("the file's last class card taken off the graph once its lines are taken out of its file"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "shop" / ".context").mkdir(parents=True)
+        (self.root / _CARDS_FILE).write_text(_CARDS, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["clean_engineering"], [_CARDS_FILE])
+        self.in_graph = self.graph.practices.named("clean_engineering").reading.in_graph
+        entry = next(node for node in self.in_graph.nodes("OoadClass") if node.name == "Entry")
+        HeadingNodeLines(entry, self.graph.file_texts).taken_out_with_under()
+        MovedInGraph(self.in_graph, _CARDS_FILE).removed("entry")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should take off the property its group holds with it"):
+        held = sorted((node.type, node.name) for node in self.in_graph.nodes() if node.source is not None and node.source.file == _CARDS_FILE and node.type in ("OoadClass", "Property"))
+        expect(held).to(equal([("OoadClass", "Ledger"), ("Property", "total")]))
+
+
 def _children_as_read(graph: Graph) -> dict:
     """Each node of the trip model the graph holds, by its kind and name, with its children of the file, by the kind of
     edge each hangs by, in the graph's order."""

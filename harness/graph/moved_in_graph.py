@@ -25,9 +25,14 @@ _CHILD_COUNT_FACT = "child_count"
 
 
 def _written_within(part: Node, node: Node) -> bool:
-    """Whether part is written within node's own lines of the same file."""
+    """Whether part is written within node's own lines of the same file. A node whose lines were all taken out of the
+    file stands on the line they were taken from and ends on the line above it, its parts on that same line
+    (``node_lines._replaced``), so it holds the parts on its first line."""
     held, within = part.source, node.source
-    return held is not None and within is not None and held.file == within.file and bool(held.start_line) and (within.start_line or 0) <= held.start_line <= (within.end_line or within.start_line or 0)
+    if held is None or within is None or held.file != within.file or not held.start_line:
+        return False
+    start = within.start_line or 0
+    return start <= held.start_line <= max(within.end_line or 0, start)
 
 
 class PartsAsRead(Protocol):
