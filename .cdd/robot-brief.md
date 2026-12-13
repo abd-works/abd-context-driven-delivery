@@ -25,8 +25,8 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 ## Gotchas not written elsewhere
 
 - Mark every operation the band or another chat calls `@mcp` as well as `@agent_tool`: without it the server never serves the tool, and unit specs still pass.
-- Run a spec with `PYTHONUTF8=1 CDD_HOME=$(mktemp -d) .venv/Scripts/python.exe -m mamba.cli <spec>`: without UTF-8 its text misreads on Windows, without its own CDD home it reads the running server's.
-- Run a story test through `story_test` (`PYTHONPATH=cdd_guidance/practices/stories/templates/py`), never plain Mamba.
+- Run your change's spec files and story tests with `powershell -NoProfile -File scripts/test.ps1 -Path <file>,<file>` from the repository's top, never with Mamba, `story_test` or `CDD_HOME=$(mktemp -d)` by hand. It runs each file in its tier with UTF-8, a CDD home of its own and story tests through `story_test`, and puts every temporary folder the specs make in a run folder it removes at the end: specs run by hand left over 70,000 folders in %TEMP% and filled the disk. Under each batch it names what the specs left there; report those names to the lead.
+- When your card ends, remove what you made outside the checkout: each scratch worktree with `git worktree remove --force <folder>`, each clone, and each copy of a graph or a project you made to time or reproduce something, in your scratchpad, %TEMP% or the drive's root. They take gigabytes each and nobody else knows they can go. One you still need for a later card stays, named in your report with its size.
 - Test a mod with `claude.exe plugin test <folder>` and `plugin validate`; claude.exe is under the Claude app's `claude-code` folder, not on PATH.
 - One node edit writes every format within one second: work on node edits carries a performance spec.
 - The server serves this checkout from disk; restarts, plugin reloads and repins are the lead's.

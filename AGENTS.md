@@ -45,13 +45,15 @@ python scripts/install.py --ide Claude     # or Cursor, "VS Code", Kilo
 
 ```
 python -m venv .venv && .venv/bin/pip install -e .     # Windows: .venv\Scripts\pip
-PYTHONUTF8=1 .venv/bin/mamba --format documentation path/to/thing_spec.py
-PYTHONUTF8=1 PYTHONPATH=cdd_guidance/practices/stories/templates/py .venv/bin/python -m story_test path/to/thing_story.test.py
+powershell -NoProfile -File scripts/test.ps1 -Path path/to/thing_spec.py,path/to/thing_story.test.py
 ```
 
-Run a story test (`*_story.test.py`) through `story_test`, never through `mamba` alone: `story_test` turns each story and scenario into Mamba examples and keeps the file's `from __future__` import first, so plain `mamba` stops on that import with a `SyntaxError`.
+Run the spec files and story tests of a change with `scripts/test.ps1 -Path`, which runs each file in its tier the way the whole tier does:
 
-Run a spec file with `PYTHONUTF8=1` (PowerShell: `$env:PYTHONUTF8 = "1"`), as `scripts/test.ps1` does: Mamba reads each spec file with the system's encoding, so on Windows without it the spec's own text, such as a `—` or a byte-order mark, reads as Windows-1252 and examples fail that pass in the suite.
+- **A temporary folder it removes.** Every folder the specs make goes in one run folder under %TEMP%, removed when the run ends, and the run names under each batch what its specs left there. Specs run by hand left over 70,000 folders in %TEMP% and filled the disk.
+- **A CDD home of its own**, so a spec never reads or writes the running cdd server's.
+- **`PYTHONUTF8=1`.** Mamba reads each spec file with the system's encoding, so on Windows without it the spec's own text, such as a `—` or a byte-order mark, reads as Windows-1252 and examples fail that pass in the suite.
+- **Story tests through `story_test`.** `story_test` turns each story and scenario into Mamba examples and keeps the file's `from __future__` import first, so plain `mamba` stops on that import with a `SyntaxError`.
 
 `scripts/test.ps1` runs one of three tiers. Cloud sessions run `scripts/cloud-setup.sh`.
 
