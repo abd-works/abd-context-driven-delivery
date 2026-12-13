@@ -7,6 +7,7 @@ carrying the facts its rules read."""
 from __future__ import annotations
 
 import copy
+import logging
 import os
 from pathlib import Path, PurePosixPath
 
@@ -20,6 +21,7 @@ from cdd_guidance.patterns.cdd_architecture.access_facts import AccessFile
 from cdd_guidance.patterns.cdd_architecture.practice_facts import ModelParseFile, PracticeFile
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
+LOG = logging.getLogger(__name__)
 _TEXT_SUFFIXES = frozenset({".py", ".ts", ".tsx"})
 
 
@@ -51,6 +53,8 @@ class CddArchitectureOverlay(GraphOverlay):
 
     def _read_file(self, graph: Graph, nodes: PracticeNodes, root: Path, file: Path, relative: str, named: set[str] | None) -> None:
         parsed = PARSED_FILES.of(file, relative, asked=named is None or os.path.normcase(relative) in named)
+        if parsed is None:
+            return
         for node_type, facts in parsed.facts:
             nodes.add_file(node_type, parsed.relative, file.name).set_facts(copy.deepcopy(facts))
         if parsed.practice_text is not None:
@@ -86,24 +90,35 @@ class ParsedFiles:
 
     def __init__(self) -> None:
         self._kept: dict[Path, tuple[tuple[int, int], ParsedFile]] = {}
+        self.passed_over: list[str] = []
 
-    def of(self, file: Path, relative: str, asked: bool = True) -> ParsedFile:
+    def of(self, file: Path, relative: str, asked: bool = True) -> ParsedFile | None:
         """What file, at relative from the working copy's root, says now: kept while its time and size are those it
-        was parsed at; kept unasked, when not asked, once it was parsed at relative."""
+        was parsed at; kept unasked, when not asked, once it was parsed at relative. A file the scan lists but the
+        system cannot stat or read (gone, renamed since the listing, or a path too long) is passed over: none, named in
+        passed_over and in the log, so one such file does not end the read."""
         kept = self._kept.get(file)
         if not asked and kept is not None and kept[1].relative == relative:
             return kept[1]
-        status = os.stat(file)
-        stamp = (status.st_mtime_ns, status.st_size)
-        if kept is not None and kept[0] == stamp and kept[1].relative == relative:
-            return kept[1]
-        parsed = ParsedFile(relative, file.read_text(encoding="utf-8", errors="replace"))
+        try:
+            status = os.stat(file)
+            stamp = (status.st_mtime_ns, status.st_size)
+            if kept is not None and kept[0] == stamp and kept[1].relative == relative:
+                return kept[1]
+            text = file.read_text(encoding="utf-8", errors="replace")
+        except OSError as unreadable:
+            self._kept.pop(file, None)
+            self.passed_over.append(relative)
+            LOG.warning("the architecture overlay passed over %s, which it could not read: %s", relative, unreadable)
+            return None
+        parsed = ParsedFile(relative, text)
         self._kept[file] = (stamp, parsed)
         return parsed
 
     def forget(self) -> None:
         """Forget every file parsed, so each is parsed again when next read."""
         self._kept.clear()
+        self.passed_over.clear()
 
 
 PARSED_FILES = ParsedFiles()

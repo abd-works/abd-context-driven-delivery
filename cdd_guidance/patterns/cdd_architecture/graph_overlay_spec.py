@@ -71,6 +71,30 @@ with description("the CDD architecture overlay reading a working copy again") as
             _read(self.fixture)
             expect(_parse_nodes(self.fixture)).to(equal(["views/story_view.py"]))
 
+    with context("after a listed file is gone before it is read"):
+        with before.each:
+            graph_overlay.PARSED_FILES.forget()
+            real_stat = os.stat
+            gone = self.fixture.root / "shop" / "shelf.py"
+
+            def stat(path, *args, **kwargs):
+                if str(path) == str(gone):
+                    raise FileNotFoundError(3, "The system cannot find the path specified", str(path))
+                return real_stat(path, *args, **kwargs)
+
+            self.patch = patch.object(graph_overlay.os, "stat", stat)
+            self.patch.start()
+
+        with after.each:
+            self.patch.stop()
+
+        with it("should go on and read the other files"):
+            expect(_read(self.fixture)).to(equal(["views/story_view.py"]))
+
+        with it("should name the file it passed over"):
+            _read(self.fixture)
+            expect(graph_overlay.PARSED_FILES.passed_over).to(equal(["shop/shelf.py"]))
+
     with context("after one file changed"):
         with before.each:
             changed = self.fixture.root / "shop" / "shelf.py"
