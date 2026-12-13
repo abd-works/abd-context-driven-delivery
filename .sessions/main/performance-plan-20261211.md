@@ -840,3 +840,53 @@ left.
 Added to the plan table's paths: the story test edited by hand (above); and, from the Fixes robot (f72dd7615), a fresh
 read of a 3-file project makes about 110 `Path.resolve` calls (`graph.py` `_root` 26 calls, about 5 ms; `ContextConfig`
 14 calls, about 3 ms): a shared resolve cache would take most of them, which keeps a node edit near its 100 ms budget.
+
+## Robot 19: a story test edited by hand; the first check after a start (2026-12-13, card 2f5349326f11)
+
+Measured on C:/g2f5 at main d951e382f with each change copied in, its graph built again from that code (194 s; 152 s
+with a manifest for the check). Times are of one run each on a machine shared with other robots.
+
+| What was timed | Before | After | Change |
+|---|---|---|---|
+| A scenario of `view_story_map_story.test.md` reworded by hand, then read (first refresh after the graph is opened) | 86 s | 2.8-3.1 s | <span style="color:green">far better</span>, over the 300 ms budget |
+| The same edit put back | 78 s | 0.6-0.8 s | <span style="color:green">far better</span>, over the budget |
+| The same edit again, warm | not measured | 0.75-0.9 s | over the budget |
+| Working set over the edit | 898 to 1,584 MB, peak 1,822 MB | 1,039 to 1,204 MB, peak 1,218 MB | <span style="color:green">better</span> |
+| The first check after a start, as `check_one_file_heavy_spec` does it (5 s) | 6.05 s in the lead's run | 2.7-2.8 s, three runs | <span style="color:green">within the budget</span> |
+| The same, with the explorer trees placed in the background beside the warm | not measured | 3.1 s | within the budget |
+| The worker's warm after a start (60 s) | 27-29 s, about 34 s in the server | 21-22 s alone, 25 s with the trees placed beside it | within the budget |
+| A check of one file after the first (1.2 s) | not measured | 0.5-0.55 s | within the budget |
+
+Why the story test took 86 s: the file's four stories are on no story map. They are held under no epic, by the file
+alone, so `StoriesReadAgain.files_with` refused to read the file by itself and every story file was read again, which
+counts as a whole read. What each change took away, each pushed with its spec:
+
+| Commit | What it stops | Time it took (profiled) |
+|---|---|---|
+| 836b1e340 | A refresh of a scenarios file whose stories no map holds read every story file again; now it reads that file, and keeps its stories under no epic as a whole read keeps them (`_unplaced_from`, `write_stories_read_again`) | about 80 s |
+| 836b1e340 | Reading the map for a refresh of some stories gave every story the scenarios of all 160 scenarios files; now only those of the files read (`MarkdownStoryMap.with_scenarios_of`) | 3 s |
+| 836b1e340 | A step's graph id asked the graph for its scenario through `parent`, which placed every practice's explorer tree; now it reads the parents the map read gave it (`Step._held_in`) | 4 s |
+| 1e59f0866 | The files Stories' nodes name were each resolved on every refresh of a story file, 667 resolves | about 50 ms |
+
+Compared with the graph before the edit, the edit leaves only the renamed scenario's 17 records different in Stories,
+and putting it back leaves only Clean Engineering violation texts different, the kind robot 18 found before these changes.
+
+What is left of the first refresh's 3 s is cold work any first refresh after opening the graph does: the code-use checks
+(1.0-1.2 s) and the TDD overlay (0.6 s) work out what the ways of reaching code reach, kept after that. Of a warm 0.8 s
+the parts are spread thin: `_parts_by_story` walks every Stories node to find which files a story's parts were read from
+(about 0.08 s), the term links, the schema check, the UX reading and the recording each about 0.05 s.
+
+The first check after a start is under its budget on a clean copy, with or without the trees placed beside the warm:
+f817cdf19 is not on the spec's path, which holds no session graph and takes the worker's answer without placing a tree.
+What f817cdf19 did change is the server's warm: `SessionGraph._warmed` places every tree (6.2-6.4 s) before it warms the
+worker, on the same thread, which is the 34 s against 27-29 s. The worker warm mostly waits on the worker process, so
+the two could overlap, once the trees' lock is held against the main graph taking each answer.
+
+`Path.resolve` in `graph.py` `_root`: 23 calls, about 5 ms profiled in a warm refresh of a story file; not worth a cache.
+
+Next, by gain:
+
+1. A story added, moved or given another actor draws both drawings of the story map whole (Robot 14's item 2).
+2. The server's warm: overlap the explorer trees' placement with the worker's warm (space/session).
+3. The first refresh after opening the graph: the code-use checks and the TDD overlay worked out cold, about 1.6 s;
+   the start's warm could fill them.
