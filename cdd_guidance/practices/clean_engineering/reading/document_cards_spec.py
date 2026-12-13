@@ -9,7 +9,6 @@ from pathlib import Path
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
-from harness.graph.document_files import SECTIONS
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -62,16 +61,9 @@ with description("a model document describing two classes of the code, each in i
             self.document.write_text(text, encoding="utf-8")
             return [path.name for path in self.reading.read_with([self.document])]
 
-        def state_of(graph: Graph) -> dict:
-            # A File node's heading sections are kept the first time a view or a move of its lines asks for them
-            # (*DocumentFiles*), so whether a graph holds them says what was asked of it, not what it read.
-            for node in graph.practices.opened["clean_engineering"].reading.in_graph.nodes("File"):
-                node.data.pop(SECTIONS, None)
-            return graph_state(graph)
-
         def refreshed_as_built() -> dict:
             self.graph.refresh([str(self.document)])
-            return state_differences(state_of(self.graph), state_of(loaded()))
+            return state_differences(graph_state(self.graph), graph_state(loaded()))
 
         self.rewritten, self.refreshed_as_built = rewritten, refreshed_as_built
 

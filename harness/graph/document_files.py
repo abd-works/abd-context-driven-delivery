@@ -79,6 +79,15 @@ class DocumentFiles:
             self.keep_sections(node)
         return [HeadingSection(*section) for section in node.get_fact(SECTIONS)]
 
+    def keep_sections_where_none(self, nodes: list[Node]) -> None:
+        """Keep the heading sections of each of nodes, a practice's File nodes, that keeps none: every File node a
+        practice holds keeps them once a read is done, whether the read linked it or not, so a refresh and a fresh build
+        of the same files hold the same facts, as a load of a folder links only the files it counts read (card
+        8aaf12d6c750)."""
+        for node in nodes:
+            if not node.has_fact(SECTIONS):
+                self.keep_sections(node)
+
     def keep_sections(self, node: Node) -> None:
         """Read again the heading sections of node's file, as it reads now."""
         markdown = Path(node.source.file).suffix.lower() in MARKDOWN_SUFFIXES

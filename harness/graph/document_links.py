@@ -63,13 +63,14 @@ class DocumentLinks:
         self._documents: dict[int, MarkdownText] = {}
 
     def link(self) -> None:
-        """Keep the heading sections of each File node this read links, and draw the edges between the practices'
-        nodes its links reach."""
+        """Keep the heading sections of each File node this read links, and of each the practice holds with none kept,
+        and draw the edges between the practices' nodes its links reach."""
         changed = self._changed_names()
         for practice in self._practices:
             for node in self._linking(practice, changed):
                 self._graph.documents.keep_sections(node)
                 self._link_file(node, beyond=False)
+            self._graph.documents.keep_sections_where_none(practice.reading.in_graph.nodes(FILE_NODE_TYPE))
 
     def link_beyond(self, node: Node) -> None:
         """Draw the edges the build leaves to the graph's *DocumentFiles*: from node, a practice's File node, to each
