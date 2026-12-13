@@ -18,6 +18,12 @@ if TYPE_CHECKING:
     from harness.graph.rule_context import RuleCheckContext
 
 
+# What every rule that found nothing on its node holds, shared rather than made for each (``GraphRule._none_found``).
+_NONE_FOUND: tuple[()] = ()
+_NO_MESSAGES: frozenset[str] = frozenset()
+_NO_VIOLATIONS_KEPT: frozenset[Violation] = frozenset()
+
+
 class GraphRule:
     """One schema rule on one node: its slug, its prose, the graph check that runs it when one exists, whether that
     check runs here, and the violations it found there. The check is a part it holds; a rule an agent judges has none,
@@ -38,11 +44,7 @@ class GraphRule:
         self._schema = schema
         # Whether its check runs on this node, once asked (``runs``).
         self._runs: bool | None = None
-        self._violations: list[Violation] = []
-        # The messages and the violations it keeps, so a finding or a restored violation is kept once without comparing
-        # it with each kept before it: 4,950 findings on one node took 4.1 s to record that way (card 3014eca50504).
-        self._messages: set[str] = set()
-        self._kept: set[Violation] = set()
+        self._none_found()
 
     @property
     def runs(self) -> bool:
@@ -117,9 +119,7 @@ class GraphRule:
     def forget_found(self) -> None:
         """Forget every violation this rule found here, so its check finds each again."""
         if self._violations:
-            self._violations = []
-            self._messages = set()
-            self._kept = set()
+            self._none_found()
             self.node.violations_changed()
 
     def restore(self, violation: Violation) -> None:
@@ -129,7 +129,19 @@ class GraphRule:
             self._kept_as_found(restored)
             self.node.violations_changed()
 
+    def _none_found(self) -> None:
+        """Hold no violation, sharing the empty collections every rule that found nothing holds: a graph holds about
+        245,000 rules and nearly all find nothing, and an empty list and two empty sets of each one's own took about 490
+        of its 964 bytes (card 1e44d8314d0e). The messages and the violations it keeps, made with its first, keep a
+        finding or a restored violation once without comparing it with each kept before it: 4,950 findings on one node
+        took 4.1 s to record that way (card 3014eca50504)."""
+        self._violations: list[Violation] | tuple[()] = _NONE_FOUND
+        self._messages: set[str] | frozenset[str] = _NO_MESSAGES
+        self._kept: set[Violation] | frozenset[Violation] = _NO_VIOLATIONS_KEPT
+
     def _kept_as_found(self, violation: Violation) -> None:
+        if self._violations is _NONE_FOUND:
+            self._violations, self._messages, self._kept = [], set(), set()
         self._violations.append(violation)
         self._messages.add(violation.message)
         self._kept.add(violation)

@@ -3,6 +3,7 @@ and what it finds is an error."""
 
 import json
 import time
+import tracemalloc
 from pathlib import Path
 
 from expects import be_false, be_true, equal, expect
@@ -132,3 +133,29 @@ with description("a graph rule recording many different findings on one node"):
 
     with it("should record 3,000 of them within 50 ms"):
         expect(_seconds_recording_different_findings(_FINDINGS_ON_ONE_NODE)[0] < _RECORDING_BUDGET_SECONDS).to(be_true)
+
+
+# A graph holds a rule of each node for every rule that applies to it, about 245,000 on this repository, and nearly all
+# find nothing: each held an empty list and two empty sets of its own, about 490 bytes of its 964 (card 1e44d8314d0e).
+_RULES_MADE = 1_000
+_BYTES_A_RULE_WITH_NO_FINDINGS = 600
+
+
+def _bytes_a_rule_with_no_findings() -> float:
+    """How many bytes each of many rules on one operation takes, none of them having found anything."""
+    place = _operation_ruled_by(_CountedRule())
+    check, schema = _CountedRule(), place.schema
+    tracemalloc.start()
+    try:
+        before = tracemalloc.get_traced_memory()[0]
+        rules = [GraphRule(place, _SLUG, check, schema) for _rule in range(_RULES_MADE)]
+        taken = tracemalloc.get_traced_memory()[0] - before
+    finally:
+        tracemalloc.stop()
+    del rules
+    return taken / _RULES_MADE
+
+
+with description("a graph rule that has found nothing on its node"):
+    with it("should hold no list or sets of its own, under 600 bytes a rule"):
+        expect(_bytes_a_rule_with_no_findings() < _BYTES_A_RULE_WITH_NO_FINDINGS).to(be_true)
