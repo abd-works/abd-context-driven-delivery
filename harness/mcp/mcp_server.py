@@ -1284,6 +1284,8 @@ class HttpEndpoints:
         if not daemon.this_process.belongs_to_a_run:
             # On a thread of its own, so finding the session never holds up the server answering.
             threading.Thread(target=self._host.warm_open_sessions, name="warm-open-sessions", daemon=True).start()
+            # A spec run's server leaves the person's folders alone, so only a lane's own server clears them.
+            daemon.this_process.clear_left_behind_later()
         ended = "it stopped listening"
         try:
             asyncio.run(server.serve(sockets=[listener]), loop_factory=_ListeningLoop(server).new_event_loop)

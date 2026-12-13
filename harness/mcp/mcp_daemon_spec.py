@@ -4,6 +4,7 @@ The server's address and its port are stubbed at the boundaries *McpDaemon* asks
 this spec opens no socket and starts and stops no process. ``mcp_daemon_heavy_spec.py`` states the same behaviors
 against a real closed port and a real port that never answers. The cdd server process says in its log when it answers
 and when it ends, so a server that stopped answering and was started again can be traced (issue 112)."""
+import json
 import os
 import shutil
 from pathlib import Path
@@ -16,6 +17,7 @@ from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout, ServingProcess
 from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, RecordingProcess, SilentAddress, StartedProcess
+from harness.process.left_behind_clearing import LeftBehindClearing, RemovedFolder
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PORT = 47999
@@ -26,6 +28,32 @@ PRIVATE_PORT = 63426
 def _lines_logged(home: CddHome) -> list[str]:
     """The lines written to the server's log, each without the time it starts with."""
     return [line.split(" ", 1)[1] for line in home.log_path.read_text(encoding="utf-8").splitlines()]
+
+
+# No process runs with an id this large, so a heartbeat naming it is one a server wrote before it ended.
+_ENDED_SERVER = 999_999_999
+# How long the spec waits for the clearing's thread, which waits for nothing once its delay is none.
+_THREAD_JOIN_SECONDS = 5
+
+
+def _runtime_build_in(home: CddHome, commit: str, bytes_held: int) -> Path:
+    """A runtime build folder in home, holding one file of bytes_held bytes."""
+    folder = home.folder / f"runtime-{commit}"
+    folder.mkdir(parents=True)
+    (folder / "AGENTS.md").write_bytes(b"x" * bytes_held)
+    return folder
+
+
+def _heartbeat_in(home: CddHome, name: str, pid: int) -> Path:
+    """The heartbeat a server of process pid wrote in home."""
+    home.heartbeats.folder.mkdir(parents=True, exist_ok=True)
+    beat = home.heartbeats.folder / f"{name}.json"
+    beat.write_text(json.dumps({"pid": pid, "port": 1, "source": str(SERVED), "commit": "", "at": 0}), encoding="utf-8")
+    return beat
+
+
+def _held_folder() -> list[RemovedFolder]:
+    raise OSError("a folder is held")
 
 
 with description("the cdd server stopped") as self:
@@ -116,6 +144,58 @@ with description("the cdd server process") as self:
 
             with it("should log that it ended, with its pid, its port and why"):
                 expect(_lines_logged(self.home)[-1]).to(equal(f"the cdd server, pid {os.getpid()}, on port {PORT} ended: its listener stopped"))
+
+    # Card eb3ecfb2cd64: drive C: filled, since a server stopped from outside leaves its graph folders, the runtime builds
+    # its lane no longer serves and its heartbeat. The graph's sweep is a step of the clearing's own, standing for every
+    # step a higher layer registers, so this spec touches no folder outside its home.
+    with context("that clears, as it starts, what ended processes and older code left behind"):
+        with before.each:
+            self.served = _runtime_build_in(self.home, "aaaaaaaaaaaa", bytes_held=10)
+            self.unused = _runtime_build_in(self.home, "bbbbbbbbbbbb", bytes_held=300)
+            self.home.runtime_record.write_text(json.dumps({"source": str(self.served), "mode": CddHome.PINNED, "commit": "aaaaaaaaaaaa"}), encoding="utf-8")
+            self.ended_heartbeat = _heartbeat_in(self.home, "ended", _ENDED_SERVER)
+            self.live_heartbeat = _heartbeat_in(self.home, "live", os.getpid())
+            self.serving.clearing = LeftBehindClearing()
+            self.serving.clearing.clear_with(lambda: [RemovedFolder(Path("C:/temp/cdd-graph-answers-1-ended"), 1000)])
+
+        with context("that has cleared"):
+            with before.each:
+                self.serving.clear_left_behind()
+
+            with it("should log how much it freed, from how many folders, and how many ended servers' heartbeats it removed"):
+                expect(_lines_logged(self.home)[-1]).to(equal(
+                    f"the cdd server, pid {os.getpid()}, as it started, freed 1.3 KB by removing 2 folders ended processes and older "
+                    "code left behind; removed the heartbeat files of 1 ended server"))
+
+            with it("should remove the runtime build no lane serves"):
+                expect(self.unused.exists()).to(equal(False))
+
+            with it("should keep the runtime build its lane serves"):
+                expect(self.served.is_dir()).to(equal(True))
+
+            with it("should remove the heartbeat of the server that ended"):
+                expect(self.ended_heartbeat.exists()).to(equal(False))
+
+            with it("should keep its own heartbeat"):
+                expect(self.live_heartbeat.exists()).to(equal(True))
+
+        with context("with a step that fails"):
+            with before.each:
+                self.serving.clearing.clear_with(_held_folder)
+                self.serving.clear_left_behind()
+
+            with it("should name the step's failure in its line, beside what the other steps freed"):
+                expect(_lines_logged(self.home)[-1]).to(equal(
+                    f"the cdd server, pid {os.getpid()}, as it started, freed 1.3 KB by removing 2 folders ended processes and older "
+                    "code left behind; could not clear: OSError: a folder is held; removed the heartbeat files of 1 ended server"))
+
+        with context("that is started on a thread of its own"):
+            with before.each:
+                self.serving.clearing_delay_seconds = 0
+                self.serving.clear_left_behind_later().join(_THREAD_JOIN_SECONDS)
+
+            with it("should clear once it has waited"):
+                expect(self.unused.exists()).to(equal(False))
 
 
 # Card 703a6e508e51: an update of a pinned lane names the commit it pinned, with what the pin reported, such as an edit

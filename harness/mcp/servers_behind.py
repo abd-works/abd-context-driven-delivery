@@ -47,7 +47,7 @@ class ServersBehind:
 
     def __init__(self, daemon: McpDaemon) -> None:
         self._daemon = daemon
-        self._heartbeats = daemon.home.folder / "heartbeats"
+        self._heartbeats = daemon.home.heartbeats.folder
         # How long a server swapped away from is given to finish its calls; a spec gives it less.
         self.restart_wait_seconds = RESTART_WAIT_SECONDS
         # How long a new server is given to beat and answer, and at most while its heartbeat is fresh; a spec gives less.

@@ -16,6 +16,7 @@ from harness.mcp.front_door import FAULT_FILE, FaultFile, FrontDoorScript, Heart
 from harness.mcp.lane_front_door import FrontDoorStatus, LaneFrontDoor
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress, PingReplyUnreadable
 from harness.process.capped_log_file import CappedLogFile
+from harness.process.left_behind_clearing import LEFT_BEHIND_CLEARING, ClearedSpace
 from harness.process.process import ExclusivePort, RunningProcess
 from harness.process.process_ending import PROCESS_ENDING
 from harness.process.server_daemon import RunningServer, ServerDaemon
@@ -27,6 +28,10 @@ SERVER_OWNER_ENV = "CDD_SERVER_OWNER"
 # How often a throwaway server checks that the process it belongs to still runs.
 OWNER_CHECK_SECONDS = 2
 _PING_SECONDS = 2
+# How long a starting server waits before it removes what ended processes left behind: the server it replaced finishes
+# its calls for up to RESTART_WAIT_SECONDS and is then stopped, which can take a few seconds more, and until then it
+# still holds its graph folders and the build it runs.
+_CLEARING_DELAY_SECONDS = RESTART_WAIT_SECONDS + 30
 # The command an IDE runs before it connects; an install copies it into ``~/.cdd``.
 CONNECT_SCRIPT = Path(__file__).resolve().parent / "scripts" / "connect.py"
 
@@ -269,6 +274,31 @@ class ServingProcess:
         self.address = address
         # The server's log, where it says when it answers and when it ends, beside what it writes to its output.
         self.log = CappedLogFile(home.log_path)
+        # The steps that remove what ended processes left behind, which higher layers register; a spec gives its own.
+        self.clearing = LEFT_BEHIND_CLEARING
+        # How long a starting server waits before it clears; a spec gives none.
+        self.clearing_delay_seconds = _CLEARING_DELAY_SECONDS
+
+    def clear_left_behind(self) -> ClearedSpace:
+        """Remove what ended processes and older code left behind: each registered step's folders, such as the graph's
+        temp folders, the runtime builds no lane uses, and the heartbeat files of servers that ended; log one line saying
+        how much that freed and each step that could not clear (card eb3ecfb2cd64)."""
+        cleared = self.clearing.clear(self.home.remove_unused_builds)
+        ended = self.home.remove_ended_heartbeats()
+        servers = "server" if ended == 1 else "servers"
+        self.log.write_line(f"the cdd server, pid {os.getpid()}, as it started, {cleared}; removed the heartbeat files of {ended} ended {servers}")
+        return cleared
+
+    def clear_left_behind_later(self) -> threading.Thread:
+        """Clear what was left behind (``clear_left_behind``) on a thread of its own, once ``clearing_delay_seconds`` have
+        passed, so the server it replaced has finished its calls and ended and holds none of its folders."""
+        clearing = threading.Thread(target=self._clear_after_delay, name="cdd-left-behind-clearing", daemon=True)
+        clearing.start()
+        return clearing
+
+    def _clear_after_delay(self) -> None:
+        time.sleep(self.clearing_delay_seconds)
+        self.clear_left_behind()
 
     def claim_port(self) -> socket.socket:
         """A listening socket on a free private port, which the system chooses."""

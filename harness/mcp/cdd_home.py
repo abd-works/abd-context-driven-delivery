@@ -13,11 +13,11 @@ from harness.git.checkout import Checkout
 from harness.git.folder_deletion import FolderDeletion
 from harness.git.git import Git, RepoConnectError
 from harness.mcp.claude_marketplace import ClaudeMarketplace
-from harness.mcp.front_door import Heartbeat
+from harness.mcp.lane_heartbeats import LaneHeartbeats
 from harness.mcp.mcp_address import DEV_LANE_FOLDER
 from harness.mcp.runtime_build import BUILD_PREFIX, BUILD_READYING, BUILDING_SUFFIX, PinFailed, RuntimeBuild
 from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
-from harness.process.process import PythonInterpreter, RunningProcess
+from harness.process.process import PythonInterpreter
 
 CDD_HOME_ENV = "CDD_HOME"
 
@@ -70,6 +70,8 @@ class CddHome:
         self.state_file = JsonFile(self.folder / "server.json", ServerStateUnreadable)
         # The Claude Code marketplace this home publishes: the cdd plugin and the mods of the code the server runs.
         self.marketplace = ClaudeMarketplace(self.folder / "claude-plugins", self)
+        # Where each server behind this lane's front door writes its heartbeat and the pid file of its start.
+        self.heartbeats = LaneHeartbeats(self.folder / "heartbeats")
 
     @property
     def is_dev_lane(self) -> bool:
@@ -256,6 +258,12 @@ class CddHome:
         removed = (RemovedFolder.removed(build, lambda folder: FolderDeletion(folder).delete()) for build in self.unused_builds())
         return [folder for folder in removed if folder is not None]
 
+    def remove_ended_heartbeats(self) -> int:
+        """Remove the heartbeat and pid files of every server of both lanes whose process has ended
+        (*LaneHeartbeats.remove_ended*); answer how many servers' files were removed. A cdd server's start runs it, since
+        a server stopped from outside leaves them (card eb3ecfb2cd64)."""
+        return sum(home.heartbeats.remove_ended() for home in self.lane_homes)
+
     def _used_folders(self) -> list[Path]:
         """The folder this lane's runtime record serves, and each folder a live server of this lane runs, by its
         heartbeat."""
@@ -263,11 +271,7 @@ class CddHome:
             served = [self.source] if self.is_installed else []
         except RuntimeRecordUnreadable as unreadable:
             raise ClearingRefused(f"no runtime build was removed: {unreadable}") from unreadable
-        return served + [Path(source) for source in self._live_server_sources()]
-
-    def _live_server_sources(self) -> list[str]:
-        beats = [Heartbeat(path).read() for path in sorted((self.folder / "heartbeats").glob("*.json"))]
-        return [str(beat["source"]) for beat in beats if beat.get("source") and RunningProcess(int(beat.get("pid") or 0)).alive]
+        return served + [Path(source) for source in self.heartbeats.live_sources()]
 
     def serve_current(self, checkout: Path | str, keeps_edits: bool = True) -> str:
         """Serve ``checkout``'s current code the way the server already serves it: as it is on disk for a person working
