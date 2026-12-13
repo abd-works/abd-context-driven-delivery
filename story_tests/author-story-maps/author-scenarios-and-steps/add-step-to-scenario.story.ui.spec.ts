@@ -12,6 +12,9 @@ const SAVED_MILLISECONDS = 30_000
 const SCENARIO_MILLISECONDS = 180_000
 
 const LAST_STEP = '*Then* the results show Dune\n'
+// The scenarios template ends every step line another step line follows in two spaces, a markdown line break, so the
+// step that was last gains one when a step is added after it (card a5a69512f194).
+const LAST_STEP_FOLLOWED = '*Then* the results show Dune  \n'
 
 test.use({ viewport: { width: 2400, height: 1400 } })
 
@@ -27,7 +30,7 @@ test.describe('Add Step To Scenario', () => {
       await (await scenarioPanel(page, 'A shopper finds a book by its title')).getByTitle('Add Step', { exact: true }).click()
     })
     await step(page, 'Then the scenarios file holds Given New step after the scenario\'s last step', async () => {
-      await expect.poll(() => contentLines(fixtureText(SCENARIOS_FILE)), { timeout: SAVED_MILLISECONDS }).toEqual(contentLines(SCENARIOS.replace(LAST_STEP, `${LAST_STEP}*Given* New step\n`)))
+      await expect.poll(() => contentLines(fixtureText(SCENARIOS_FILE)), { timeout: SAVED_MILLISECONDS }).toEqual(contentLines(SCENARIOS.replace(LAST_STEP, `${LAST_STEP_FOLLOWED}*Given* New step\n`)))
     })
     await step(page, 'And the Story UI shows New step last in the scenario', async () => {
       const panel = await scenarioPanel(page, 'A shopper finds a book by its title')
@@ -37,7 +40,7 @@ test.describe('Add Step To Scenario', () => {
       await typeInto(await fieldHolding(page, '.step-text-input', 'New step'), 'the result names its author')
     })
     await step(page, 'Then the scenarios file holds what the new step says', async () => {
-      await expect.poll(() => contentLines(fixtureText(SCENARIOS_FILE)), { timeout: SAVED_MILLISECONDS }).toEqual(contentLines(SCENARIOS.replace(LAST_STEP, `${LAST_STEP}*Given* the result names its author\n`)))
+      await expect.poll(() => contentLines(fixtureText(SCENARIOS_FILE)), { timeout: SAVED_MILLISECONDS }).toEqual(contentLines(SCENARIOS.replace(LAST_STEP, `${LAST_STEP_FOLLOWED}*Given* the result names its author\n`)))
     })
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
