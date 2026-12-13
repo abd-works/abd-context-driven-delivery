@@ -1,0 +1,26 @@
+{
+  "is_on": false,
+  "prompts": [],
+  "themes": {},
+  "kinds": {},
+  "handed_off": {
+    "handoff": "handoff-20261213T055029.md",
+    "cards": [
+      "2f5349326f11",
+      "8cb4fcca706d",
+      "11a3bfc23838",
+      "e813a4656eb7",
+      "70cf48280cc1",
+      "7c08e35f88b9",
+      "02de9f06659d",
+      "109d678065c5",
+      "26568a7db1db",
+      "f2b2db7458cd",
+      "9ceed8d7cc49",
+      "987711de48dd"
+    ]
+  },
+  "handoffs": [
+    "handoff-20261213T055029.md"
+  ]
+}
