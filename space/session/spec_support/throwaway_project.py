@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Iterator
 
 from harness.mcp.cdd_home import CDD_HOME_ENV
+from space.session.spec_support.folder_reaper import HELD_FOLDERS, remove_folder
 from space.repo.repo import SERVED_CHECKOUTS, Repo
 from space.session.sessions import SERVED_SESSIONS, Sessions
 
@@ -25,7 +26,8 @@ CLAUDE_CONFIG_ENV = "CLAUDE_CONFIG_DIR"
 class _FolderSweeper:
     """Removes the folders specs are done with on a thread of its own, so an example does not wait while its project is
     deleted: deleting a project's folders took a tenth of a board spec's time. The run waits for every folder to go
-    before it ends, so none is left behind."""
+    before it ends; one it could not remove, and every folder of a process ended before that, the process's reaper
+    removes (*HeldFolders*)."""
 
     def __init__(self) -> None:
         self._folders: queue.SimpleQueue[Path | None] = queue.SimpleQueue()
@@ -50,7 +52,7 @@ class _FolderSweeper:
 
     def _sweep(self) -> None:
         while (folder := self._folders.get()) is not None:
-            shutil.rmtree(folder, ignore_errors=True)
+            remove_folder(folder)
 
 
 # The one sweeper of a spec run: every project's folders go through it, so the run waits for all of them once.
@@ -75,6 +77,7 @@ class _SpecRunHome:
             return
         if self._folder is None:
             self._folder = Path(tempfile.mkdtemp(prefix="cdd-spec-home-"))
+            HELD_FOLDERS.hold(self._folder)
             atexit.register(shutil.rmtree, self._folder, True)
         os.environ[CDD_HOME_ENV] = str(self._folder)
 
@@ -104,6 +107,7 @@ class ExampleHome:
     def __init__(self) -> None:
         self._saved = {name: os.environ.get(name) for name in (CDD_HOME_ENV, CLAUDE_CONFIG_ENV)}
         self.folder = Path(tempfile.mkdtemp(prefix="cdd-example-home-"))
+        HELD_FOLDERS.hold(self.folder)
         os.environ[CDD_HOME_ENV] = str(self.folder)
         os.environ[CLAUDE_CONFIG_ENV] = str(self.folder / "claude")
         # The sessions of each checkout this example asked for, by the checkout's top.
@@ -202,6 +206,8 @@ class ThrowawayProject:
         # A short name: a story test copied in at its real path, five folders deep, must stay under Windows' 260
         # character path limit below the temporary folder.
         self._folder = Path(tempfile.mkdtemp(prefix="cdd-p-"))
+        # Removed once this process ends, however it ends, should the project not be closed by then.
+        HELD_FOLDERS.hold(self._folder)
         self.root = (self._folder / name).resolve() if name else self._folder
         self.root.mkdir(exist_ok=True)
         self._saved = os.environ.get("CDD_PROJECT")
