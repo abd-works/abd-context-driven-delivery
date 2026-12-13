@@ -32,6 +32,7 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 - The server serves this checkout from disk; restarts, plugin reloads and repins are the lead's.
 - Heavy and e2e specs run last (the person, 2026-12-13): a robot names the ones its card touches in its report and runs none; the lead keeps the list and runs them all once at the end of the queue, not after each card, so their minutes and the machine they take do not hold the other robots back.
 - Leave `C:\dev\paradise-mobile\pml-web`, MERN and oss_portal alone.
+- The lead closes, without asking, every session whose worktree is gone, and stops every cdd server left from a spec or an earlier day (one on a temporary CDD home, not the live server), then removes its temporary home (the person, 2026-12-13: "Always"): each holds a whole graph and gigabytes nobody uses. A robot that finds one names it in its report.
 
 ## Decisions for the person
 
