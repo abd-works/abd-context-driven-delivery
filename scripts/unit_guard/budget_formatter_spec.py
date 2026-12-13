@@ -52,6 +52,19 @@ with description("a unit spec process whose output the unit tier's format writes
         with it("should move what is still held out of the collector's reach"):
             expect(gc.get_freeze_count()).to(be_above(self.frozen_before))
 
+    # Freezing is never undone in the process: unfreezing before each collection made every settle walk the whole heap
+    # again, 151 settles over the clean engineering specs in one process taking 21.6 s instead of 0.46 s.
+    with context("that froze a cycle at one top-level subject's start, let go of before the next starts"):
+        with before.each:
+            cycle = _Held()
+            self.cycle = weakref.ref(cycle)
+            _subject_started(nested=False)
+            del cycle
+            _subject_started(nested=False)
+
+        with it("should keep it until the process ends, since a frozen object is never collected again"):
+            expect(self.cycle()).not_to(be_none)
+
     with context("as a subject nested in another starts"):
         with before.each:
             gc.freeze()

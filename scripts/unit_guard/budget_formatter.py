@@ -78,7 +78,15 @@ class SettledBetweenSubjects:
     pass holds the objects of up to 27 spec files, and the full collections an example's objects set off walked all of
     them, up to 881 ms charged to whichever example was running (card dd03e081ec4c). Settled, a collection walks only
     what was made since the subject started, and the collection here walks only what the subjects since the last
-    settle made. What a spec unfreezes itself, as the settled heap's specs do, is settled again at the next subject."""
+    settle made. What a spec unfreezes itself, as the settled heap's specs do, is settled again at the next subject.
+
+    A frozen object is never collected again in the process: a cycle of objects alive at one settle and let go of later,
+    such as an entry a cache evicts in a later subject, stays until the process ends, and so does a leak made by a cycle
+    that was alive at a settle, unseen. The cdd server settles once, after it builds a graph it keeps; a spec process
+    settles at every top-level subject, so what it keeps this way can only grow over its life. It is not undone, because
+    unfreezing before each collection makes every settle walk the whole heap again: over the 68 clean engineering spec
+    files in one process, 151 settles took 21.6 s instead of 0.46 s and the run 44.8 s instead of 23.7 s. A spec process
+    lives for one batch of files, and its peak memory fell with the settle (579 to 522 MB on 166 files)."""
 
     def started(self, subject: ExampleGroup) -> None:
         """Settle the heap when subject is a top-level one; a subject nested in another was settled with it."""
