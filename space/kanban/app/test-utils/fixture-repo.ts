@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, parse } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // A throwaway git repository with no remote, so nothing a spec presses can reach real work.
 // On Windows it is `cbs` at the drive's root: the deepest story file under the temp folder's long name is 291 characters,
@@ -19,14 +19,27 @@ const STORY_MAP_FILE = '.context/story-map.md'
 const SOURCE_FILE = 'app/checkout/order.py'
 const STORY_MAP_TEXT = ['# Check Out Order', '', '## Payment', '', '- Enter Card Details', '- Handle Payment', '- Confirm Order', ''].join('\n')
 
-// The graph validate saved beside the story map's report, in the shape harness/graph/saved_graph.py writes (version 8).
+// The module that writes and reads every saved graph, in the checkout these specs belong to.
+const SAVED_GRAPH_MODULE = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..', 'harness', 'graph', 'saved_graph.py')
+
+// The shape harness/graph/saved_graph.py writes a graph in, read from its SAVED_SHAPE_VERSION each run: the server
+// reads a saved graph of any other shape as out of date and lists no rule from it, so a literal here goes stale with
+// the next shape, as version 8 did when the graph moved to shape 9.
+function savedShapeVersion(): number {
+  const found = /^SAVED_SHAPE_VERSION = (\d+)$/m.exec(readFileSync(SAVED_GRAPH_MODULE, 'utf-8'))
+  if (!found) throw new Error(`${SAVED_GRAPH_MODULE} names no SAVED_SHAPE_VERSION, so the fixture cannot write a saved graph the server reads`)
+  return Number(found[1])
+}
+
+// A graph validate saved beside a report, with these practices, in the shape the server reads.
+export function savedGraph(practices: Record<string, unknown>): { version: number; overlays: string[]; practices: Record<string, unknown> } {
+  return { version: savedShapeVersion(), overlays: [], practices }
+}
+
+// The graph validate saved beside the story map's report.
 const STORY_MAP_NODE = { node_id: 'node-1', name: '', type: 'Story', practice: 'stories', file: STORY_MAP_FILE, line: 6, end_line: 6, stage: '', facts: {} }
 const STORY_MAP_HIT = { rule: 'verb-noun-format', message: 'Name the story with a verb', practice: 'stories', node_id: 'node-1', location: STORY_MAP_FILE, line: 6, end_line: 6 }
-const STORY_MAP_GRAPH = {
-  version: 8,
-  overlays: [],
-  practices: { stories: { source_root: '', root_facts: {}, nodes: [STORY_MAP_NODE], edges: [], violations: [STORY_MAP_HIT] } },
-}
+const STORY_MAP_GRAPH = savedGraph({ stories: { source_root: '', root_facts: {}, nodes: [STORY_MAP_NODE], edges: [], violations: [STORY_MAP_HIT] } })
 
 const generated = (practice: string, fidelity: string) => `${STAMP} generate /work ${practice} ${fidelity} markdown ${practice} no-chat`
 const validated = (practiceClass: string, fidelity: string) => `${STAMP} validate ${practiceClass} ${fidelity} no-chat`

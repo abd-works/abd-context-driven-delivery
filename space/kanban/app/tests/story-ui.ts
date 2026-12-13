@@ -18,7 +18,7 @@ export type { Locator, Page } from '@playwright/test'
 
 export * from './support'
 export { step } from './step-capture'
-export { STAMP, fixtureRoot, resetSessions, writeInto, writeSession } from '../test-utils/fixture-repo'
+export { STAMP, fixtureRoot, resetSessions, savedGraph, writeInto, writeSession } from '../test-utils/fixture-repo'
 
 const CHAT_GONE_MILLISECONDS = 22_000
 const CHAT_CHECKED_IN_MILLISECONDS = 10_000

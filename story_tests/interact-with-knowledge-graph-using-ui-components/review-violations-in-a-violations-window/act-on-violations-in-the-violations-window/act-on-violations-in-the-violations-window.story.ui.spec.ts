@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { CHECKOUT_FLOW_REPORTS, connectChat, expect, fixtureRoot, generatedLine, openBoard, openBoardWithChat, openStoryMapReport, reportPanel, resetSessions, step, test, validatedLine, writeInto, writeSession } from '../../../../space/kanban/app/tests/story-ui'
+import { CHECKOUT_FLOW_REPORTS, connectChat, expect, fixtureRoot, generatedLine, openBoard, openBoardWithChat, openStoryMapReport, reportPanel, resetSessions, savedGraph, step, test, validatedLine, writeInto, writeSession } from '../../../../space/kanban/app/tests/story-ui'
 import type { FakeChat, Locator, Page } from '../../../../space/kanban/app/tests/story-ui'
 
 // The fixture's own report of checkout-flow's story map, with verb-noun-format on .context/story-map.md line 6.
@@ -22,12 +22,8 @@ const STORY_MAP_REPORT = 'stories-story-map-20261101T100000'
 const JUDGED_REPORT = '# Graph rule validation\n\n## Judgment — `.context/story-map.md`\n\n### `do-not-invent-requirements` — Fail\n- story-map.md:7 `Confirm Order`: no source names this story.\n'
 const CLEAN_REPORT = 'stories-story-map-20261101T120000'
 const CLEAN_STAMP = '2026-11-01T12:00:00Z'
-// A graph validate saved with no hits, in the shape harness/graph/saved_graph.py writes (SAVED_SHAPE_VERSION 6).
-const CLEAN_GRAPH = {
-  version: 8,
-  overlays: [],
-  practices: { stories: { source_root: '', root_facts: {}, nodes: [{ node_id: 'node-1', name: '', type: 'Story', practice: 'stories', file: '.context/story-map.md', line: 6, end_line: 6, stage: '', facts: {} }], edges: [], violations: [] } },
-}
+// A graph validate saved with no hits.
+const CLEAN_GRAPH = savedGraph({ stories: { source_root: '', root_facts: {}, nodes: [{ node_id: 'node-1', name: '', type: 'Story', practice: 'stories', file: '.context/story-map.md', line: 6, end_line: 6, stage: '', facts: {} }], edges: [], violations: [] } })
 
 // What the project keeps of the violations a person accepted (space/session/validation/accepted_violations.py).
 const ACCEPTED_FILE = join(fixtureRoot, '.context', 'violations-accepted.json')
@@ -35,19 +31,15 @@ const acceptedInProject = (): { rule: string; node_id: string; message: string }
 // A later validate of the story map that finds the same rule on the same node, saying something else.
 const REWORDED_REPORT = 'stories-story-map-20261101T120000'
 const REWORDED_STAMP = '2026-11-01T12:00:00Z'
-const REWORDED_GRAPH = {
-  version: 8,
-  overlays: [],
-  practices: {
-    stories: {
-      source_root: '',
-      root_facts: {},
-      nodes: [{ node_id: 'node-1', name: '', type: 'Story', practice: 'stories', file: '.context/story-map.md', line: 6, end_line: 6, stage: '', facts: {} }],
-      edges: [],
-      violations: [{ rule: 'verb-noun-format', message: 'Name the story with a verb and a noun', practice: 'stories', node_id: 'node-1', location: '.context/story-map.md', line: 6, end_line: 6 }],
-    },
+const REWORDED_GRAPH = savedGraph({
+  stories: {
+    source_root: '',
+    root_facts: {},
+    nodes: [{ node_id: 'node-1', name: '', type: 'Story', practice: 'stories', file: '.context/story-map.md', line: 6, end_line: 6, stage: '', facts: {} }],
+    edges: [],
+    violations: [{ rule: 'verb-noun-format', message: 'Name the story with a verb and a noun', practice: 'stories', node_id: 'node-1', location: '.context/story-map.md', line: 6, end_line: 6 }],
   },
-}
+})
 const storyMapTile = (page: Page) => page.locator('.details-body [data-tile="stories-story-map"]')
 
 async function acceptStoryMapViolation(page: Page): Promise<Locator> {
