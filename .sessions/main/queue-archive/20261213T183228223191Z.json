@@ -1,0 +1,2978 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-13T18:32:28.223191+00:00",
+  "prompts": [
+    {
+      "id": "88ed6033c692",
+      "text": "From the lead, ahead of 65dea786592b and c62eddea46ce: 4c9388b7f broke harness/graph/graph_worker_heavy_spec.py, 35 of 41 failing: TypeError: _CountingReads.__init__.<locals>.counted() takes from 0 to 3 positional arguments but 4 were given, raised from graph_build.py:1150 self._read_working_copy(reach, read, checks, pays_owed). Fix the spec's patched reader to take pays_owed, as graph_build_spec was fixed; run green, commit --only and push.",
+      "steps": [
+        {
+          "text": "Give the spec's counted reader the pays_owed argument",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Run graph_worker_heavy_spec green (41 of 41), committed ff1876ea9 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "The graph worker heavy spec passes again after the pays_owed change"
+    },
+    {
+      "id": "9dff947f583e",
+      "text": "Found by the lead at 16:34Z, server pid 46168 (started 16:13:25Z, the restart that shipped cec8b49f7's neighbours, 380d0f957, 0a3dea8f0, 3ca9af0ab, ce4dc3feb and 98b7f2003's 430 changed spec files). validate.validate (clean-engineering-model, edited_only, two spec_support model paths) and render.render answered still_running for over 20 minutes. py-spy dump kept at .sessions/main/debug/pyspy-deadlock-20261213T1634.txt: every thread waits on GraphReads.changing (WaitedLock._waited_for_holder) and none is running: validate at GraphReads.refreshed graph_reads.py:808; three put-off-reads threads (two at BackgroundRuns.one_at_a_time put_off_reads.py:168, one at GraphReads.read_put_off graph_reads.py:713); put-off-checks at changed_artifact.py:166; PracticeFormats.graph_drawn -> GraphReads.refresh graph_reads.py:607; check_changed_artifact's WorkerBuild._run_with_reads_let_go graph_build.py:702 waiting to take the reads back after its worker answered; and JoinedRefresh.answer graph_reads.py:74 waiting on that join. No thread visibly holds the lock: find who took GraphReads.changing and never let go (a thread that ended or raised while holding it, a let_go() whose re-take raced another taker, or a holder waiting on the worker turn), with WaitedLock's own record of its holder. The log also shows 'sending the worker the whole graph for a refresh: the worker holds no answer of this graph' four times after the start, which cec8b49f7 was meant to end. Failing heavy spec first that reproduces the hang (a check_changed_artifact refresh letting go of the reads while a put-off read and a validate wait), then the fix. Never ignore: every chat's graph calls hang until the server restarts.",
+      "steps": [
+        {
+          "text": "Find who held the reads lock: found. ChangedArtifact.check takes GraphReads.changing (take_if_free) for its whole check, then GraphReads.refreshed(joins=True). A second check that joined a refresh another check leads finds it taken and waits in JoinedRefresh.answer still holding the reads from take_if_free (thread 29940 in the dump). The leader (22968) let the reads go while its worker ran, and cannot take them back after the worker answers: deadlock; every other caller (validate, put-off reads holding the background's turn, put-off checks, graph_drawn) then waits on the reads behind them. Not caused by BackgroundRuns.one_at_a_time; the put-off read holding the turn is a victim.",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec red first: harness/graph/joined_check_holding_reads_heavy_spec.py (two checks holding the reads join one refresh in a real worker while another refresh has the worker; both stayed waiting). Unit example too in graph_reads_spec.py, red without the fix.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed in GraphReads.refreshed (_answered_with_reads_let_go): a joined check not yet answered waits with the reads let go; a check its own refresh answered keeps them (#135). Committed 4bbad3d86, pushed.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Whole-graph sends: the four in server.log (04:00Z, 13:38Z twice, 14:15Z) all come from servers started before cec8b49f7 (15:02Z) was served; none since the 15:08Z server, none in the dev lane log. Live pid 1396 py-spy dumped at .sessions/main/debug/pyspy-validate-behind-catchup-20261213.txt: deadlocked again in the same pattern (44428 leader retaking at graph_build.py:702, 57256 holding the reads in JoinedRefresh.answer); the edited_only validate is no longer in it.",
+          "state": "done"
+        },
+        {
+          "text": "Specs run: graph_reads_spec, changed_artifact_spec (unit), joined_check_holding_reads_heavy_spec, graph_refresh_beside_check_heavy_spec, check_one_file_heavy_spec: all pass. Report to lead; lead restarts to ship 4bbad3d86.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Every graph call on the live server waits forever on the graph's reads lock after a restart"
+    },
+    {
+      "id": "3d7f3b5a1825",
+      "text": "Fix https://github.com/abd-works/abd-context-driven-delivery/issues/218 (report .sessions/main/debug/debug-20261213T161500.md): python refused change 1882, a scenario move_before in a *_story.test.md file, as changed by hand, though the file held the scenario where the move put it. One hand-edit check per file across the formats that write it; a change whose result the file already holds is passed.",
+      "steps": [
+        {
+          "text": "Read the change log persistence model and find where a format's hand-edit check compares the file: found. The graph keeps ONE FileTexts (Graph.__init__, graph.py:2375) shared by every format, so a markdown write already updates the stamp python checks: the brief's cause (a per-format hand-edit check) is refuted. Two real failures in the logs instead: (1) at the move, ~11:44Z, server.log line 38925: 'python could not write change 1882 ... python cannot write one Scenario's own lines yet' (PersistentNode.write_in 'not written' branch: Scenario.code_edit_written -> StoryNode.moved_in_code returned False), the FailedWrite naming the .md (change_file) though python writes the .py; (2) at the 15:44:40Z restart, two chat failures: HandEditConflict 'was changed by hand and no longer holds', told by Graph._synched when _found_for raised LookupError, during the load replay (replayed_from_log). The .py was restored to HEAD at 08:34 local by someone after python had written the scenario stub into it.",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: reproduce on throwaway copies. Done, NOT reproduced live (scratchpad repro218b.py). Lead's decision: specs built from the conditions are enough.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix (a) test-first: done, commit 380d0f957. Graph._not_found answers a plain FailedWrite ('the graph loaded without X where the change puts it ... waits for graph.synch, which reads <file> again') while replaying_log; graph_synch_spec context 'whose change was made on a node the graph did not find as it loaded', red then green.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix (b) and (c) test-first: done, commit 0a3dea8f0. (b) StoryNode._just_before_in_code passes a move whose block the story test holds just before its target's, no sibling between (a fresh in-order story test already passed; the live failure's exact trigger was not reproduced, so the spec makes the story's block take no move). (c) PersistentNode.file_in / StoryNode.file_in (from the blocks the move held) name the story test .py in the failed write. story_map_edits_spec, two contexts, each red first.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs (story_map_edits_spec, persistent_node_spec, graph_synch_spec: 3/3 passed), commit --only, push (380d0f957, 0a3dea8f0), graph.synch (nothing waiting); commented on #218, report Status: resolved, failure-fix.report fixed, issue closed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A markdown format's write is never a hand edit for the python format of the same file"
+    },
+    {
+      "id": "0f4a1d0f9762",
+      "text": "Fix https://github.com/abd-works/abd-context-driven-delivery/issues/217: right after a restart, server-health.report held a server thread over 10 s beside board.overview (4 s). Suspect: the new server pickles the whole graph for its kept worker in its own interpreter (graph_build.py 'sending the worker the whole graph for a refresh'). Report: .sessions/main/debug/debug-20261213T134110.md.",
+      "steps": [
+        {
+          "text": "Read the restart path: the whole-graph send is GraphBuild._order, taken when HeldAnswer._kept_file is None: no saved_as at open, the saved file's stamp changed since (another save of graph.json), or answer_gone",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced on a throwaway SpecServer serving a separate clone C:/rs217 (first try on a worktree wrote over live main graph.json, restored byte for byte, card 9bdc641bb67d). Holds caught: (1) the replaced server saves graph.json as it stops, so the restarted server's first refresh sends the whole graph built in its own interpreter; (2) SavedGraphFile.save was one json.dumps holding the GIL; (3) with three sessions open (lead's new evidence, debug-20261213T143000), every session's catch-up ran at once on plain put-off-reads threads, taking worker answers and saving in the server's interpreter, never giving way: board.overview 2.9 s",
+          "state": "done"
+        },
+        {
+          "text": "Fixed, heavy specs red first: harness/graph/restart_hand_over_heavy_spec.py (whole send, save hold) and space/session/restart_warms_several_sessions_heavy_spec.py (three sessions of ~170 MB: board.overview 8.4 s red, under 2 s green). open_saved for a chat's call keeps a copy of the bytes it read and stands on it; the warm opens its graph inside its chat call; saves write a part at a time and build their document giving way; put-off reads are a background run taking the background turn. Verifying on the 3-session clone (run7)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the changed specs, commit --only and push to main",
+          "state": "done"
+        },
+        {
+          "text": "Comment on and close issue #217, set both debug reports resolved, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Restart",
+      "title": "Calls right after a restart answer within 2 s (issue #217)"
+    },
+    {
+      "id": "2f5349326f11",
+      "text": "The person, word for word (2026-12-11), through /python-performance-optimization: \"create a reall performance opimiozatin plan and execute it - blazing fast is teh goal! add to graph bot  as higest prioritiy item ; all graph builder node tools patterns overlays etc tools need to be fast as F\"\n\nRead the skill first: C:\\Users\\jeffa\\.claude\\skills\\python-performance-optimization\\SKILL.md and its references/details.md. Profile before optimizing, and fix the hot paths.\n\nThis takes in card b9cd2b3b9702's remaining steps (3-5): the worker's whole-graph answer, the one-file check, the CddArchitectureOverlay re-parse, and the budget specs.\n\n**Scope.** Every CDD tool that goes through the graph:\n- graph build, load and save: graph.json is 128 MB and takes about 6 s to open;\n- graph.refresh, graph.synch and graph.batch;\n- every practice's node tools: stories, scenarios, DDD, clean engineering, UX map, thin slice;\n- the after-edit check and validate of each fidelity;\n- the overlays: CDD architecture, TDD and the others;\n- the patterns (LERN, cdd architecture; not MERN, not oss_portal);\n- ux.render_story_canvas and the canvas's graph.js;\n- board.overview, as measured alone.\n\n**Budgets, measured on this repository with the server warm:**\n- a node edit, every format written: under 100 ms;\n- the first edit after a start: under 2 s;\n- a one-file after-edit check: under 300 ms;\n- validate of one fidelity: under 2 s;\n- graph.refresh of one file: under 300 ms;\n- loading the graph at start: under 3 s;\n- an overlay's refresh after one file changes: under 100 ms;\n- board.overview: under 100 ms.\n\n**Plan.**\n1. Profile every path with cProfile and py-spy, using a scratch copy and its own throwaway CDD_HOME, never the live .sessions/main. Write a table to .sessions/main/performance-plan-20261211.md: path, its top functions by cumulative time, its time now, its budget, and the planned fix.\n2. Fix the structural causes first, test-first:\n   - the worker answers only changes;\n   - every reading and overlay keeps its parsed facts per file, by mtime and size, and re-reads only changed files;\n   - rules and checks run only over what a changed file reaches;\n   - graph.json loads and saves fast, through a faster format or a lazy, per-file load;\n   - nothing reads a whole large file (the 28 MB violation history, change-log.jsonl) on every call.\n3. Then fix the remaining hot functions by profile: data structures, repeated walks, copies, and regexes compiled in loops.\n4. Write a heavy spec holding each budget, then rerun the table, before and after, colour-coded better or worse.\n5. Commit --only and push each fix. Report when every budget holds, or with what still overruns and why.",
+      "steps": [
+        {
+          "text": "The story map edited by hand: read again only what the edit touched. DONE by robot 17 (2026-12-13), f8fba9f15 and 255f5d531, pushed: maps-alone read (StoriesReadAgain.reads_map_alone, PracticeReading.refresh_begins, StoriesReading.carries_edges, ProjectStoryFiles.maps_alone, keep_fact of story-file facts, Epic.parts_held_elsewhere). On C:/g2f5: story described by hand 31.0 s -> 9.2 s, put back 25.9 -> 5.0 s.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The hand edit's remaining 9 s. DONE by robot 18 (2026-12-13), each with its spec, pushed: c5f565801, 49aef4a91, c9af72dc2, ef073033c, 04573a3f4 (see the plan's 'Robot 18' section). On C:/g2f5: story described 8.9-9.2 s -> 4.6-4.9 s, put back 4.8-5.0 -> 2.0-2.3 s. 78 differences vs the graph before the edit are pre-existing (Clean Engineering violation texts, stories.md sections). Left smaller, in the plan: checks 2.4 s profiled, carry_edges 0.6, forget_paths 0.6.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A story test file edited by hand. DONE by robot 19 (2026-12-13), 836b1e340 and 1e59f0866 pushed. See the plan's 'Robot 19' section: first refresh after open 86 s -> 2.8-3.1 s, put back 78 s -> 0.6-0.8 s; warm edit 0.75-0.9 s; working set +165 MB (was +690).",
+          "state": "done"
+        },
+        {
+          "text": "The background warm after a start, and the first check after it. DONE by robot 19 (measured, no code change): first check 2.7-2.9 s, under budget. SessionGraph._warmed places every tree before warm_worker: raised to the lead (card b14fc4051d25, Session).",
+          "state": "done"
+        },
+        {
+          "text": "Node edits. DONE by Graph robot 20 (2026-12-13), 7e2cbac10 pushed: an edit inside one top epic draws that epic alone over each story map drawing (DrawnAgain._part_drawn_alone, EpicDrawnAlone from DrawnMap.shown); a removal keeps the drawings' last renders current; a move within one parent takes the map in place (EditKind.MOVE). story_map_budgets_heavy_spec.py tightened, NOT RUN: the lead runs it.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Memory. DONE. Node edits by Graph robot 20 (15e05a173, 83151ffb4). Hand edits by Graph robot 21: 26037b461 harness/graph/hand_edit_memory_heavy_spec.py (copy of the repository at HEAD opened from the main saved graph; the first edit read with its rules keeps 99-100 MB, peak +115 MB, 5.0 s; each later edit 0-6 MB, peak +5-11 MB; story map edit 1.6-2.2 s, story test 0.6-1.1 s; rounds pile nothing up). Not red at HEAD: robots 18/19 had fixed the memory already. Plan section 'Robot 21' (3cc4b5c6d). Left: the first edit's TDD overlay and code-use checks worked out cold (about 5 s here), which the start's warm could fill.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A move's tool loads the story map once per call. DONE by Graph robot 21, dbd1dffc9: objects a call names load inside ToolCall.loading_objects; StoryMap.load makes its map once there (made_once_while_loading). Move 256-325 ms -> 183-262 ms. Touches harness/agent_tools (tool_call.py, agent_tools.py _OperationOnSubject._body). story_map_budgets_heavy_spec move budget 0.6 -> 0.5 s, NOT RUN: the lead runs it.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Make every graph, node, pattern and overlay tool blazing fast, by a measured plan carried out end to end",
+      "is_open": true
+    },
+    {
+      "id": "8cb4fcca706d",
+      "text": "Found by the lead (2026-12-13 00:40): while Reading ran story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.py (started 00:33), 46 python processes ran 'python -m harness.graph.graph_worker --kept', about 2.6 GB of working set: 26 children of the story_test process and 22 of venv launchers started 00:33-00:34, so about 13 kept workers for one run. Each example appears to start a kept worker that is not stopped when the example ends. Reproduce: run the story test with a throwaway CDD_HOME and count the graph_worker --kept processes during and after it (Get-CimInstance Win32_Process). Find what starts each worker (harness/graph/graph_build.py stop_worker and its callers) and why it is not stopped, fix it test-first, and hold it in a heavy spec: after a run of examples and after a server stop, no kept worker is left, and at most one runs per graph at a time.",
+      "steps": [
+        {
+          "text": "Reproduce: done. The story test's run kept 53 kept workers at once (106 processes, launcher and child), 105 started in all, one per example's throwaway project; none left after the run ends, since the pipes close. KeptWorkerProcess.stop ends launcher and child.",
+          "state": "done"
+        },
+        {
+          "text": "Find why: each example's MarkdownProject makes a ThrowawayProject it never closes, and even a closed one only stopped its graph's put-off reads (SERVED_SESSIONS.forget_under -> SessionGraph.stop_reads_put_off): nothing stopped the graph's worker, so it ran until the collector reached the graph or the process ended.",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec harness/graph/kept_worker_lifetime_heavy_spec.py written and seen red (workers 1,1,2 while open, 2 left after closing, 3 for one graph)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed in 9f6106f8a: SessionGraph.let_go (was stop_reads_put_off) and HeldSessions.let_go end the graph's and the viewer graph's kept workers; the story test closes the example before's project. Story test now at most 1 worker at a time, passes; heavy spec 6/6 green; session_log and session_graph specs pass.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Workers",
+      "title": "A story test run leaves no kept graph workers running"
+    },
+    {
+      "id": "11a3bfc23838",
+      "text": "Found by the Board robot (card 7986289f7ca4). The board app's validation report panel shows no rule from a saved graph. Server tier space/kanban/app tests/kanban/files-and-reports files_and_reports.behavior.server.spec.ts fails 2 of 5 at HEAD and also at dc4dd3168: 'should list each rule the report names with its violations': AssertionError: expected [] to deeply equal [ 'verb-noun-format' ]; 'should give a violation the line it failed on': AssertionError: expected +0 to deeply equal 6. The fixture's report is the saved graph STORY_MAP_GRAPH (version 8) in space/kanban/app/test-utils/fixture-repo.ts. The same cause fails 15 Playwright examples: [e2e-tier] the two 'with validation reports saved for a fidelity' examples; [story-actions] story-actions.spec.ts:299, :306, :316, :326, :387; [story-ui] read-violations-in-the-violations-window.story.ui.spec.ts:25 and all 8 of act-on-violations-in-the-violations-window.story.ui.spec.ts. Find where the report is read from the saved graph (the saved format and its reader in harness/graph, or the report tool the panel calls), say which commit broke it, and fix it test-first from the server tier; then run the three Playwright projects' report examples (npx playwright test --project=e2e-tier --project=story-actions --project=story-ui, on its own port and fixture) and say what passes.",
+      "steps": [
+        {
+          "text": "Reproduce the server tier failure and find where the report is read from the saved graph: reproduced 2 of 5. space/kanban/report.py report() reads the saved graph with SavedGraph (harness/graph/saved_graph.py); the fixture's graph is shape 8, the reader wants SAVED_SHAPE_VERSION 12, so SavedGraphOutdated gives no rules and the report says out of date. The board and the reader are right; the fixture is stale.",
+          "state": "done"
+        },
+        {
+          "text": "Find the commit that broke it: 0d98d420f (2026-12-11, shape 9) moved the three Python saved-graph fixtures but not the board's TS fixture, which hard-codes version 8; fff472ddd, 5bde807d9 and 2bba23fd6 moved it on to 12.",
+          "state": "done"
+        },
+        {
+          "text": "Fix it test-first from the server tier: done in 73ccccc00. fixture-repo.ts savedGraph() reads SAVED_SHAPE_VERSION from harness/graph/saved_graph.py; act-on-violations story UI spec and side-panel-client.spec use it. Server spec 5/5, side-panel-client 35/35, tsc clean.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the three Playwright projects' report examples on their own port (8891) and fixture (C:\\cbs11): 17 of 17 pass (e2e-tier 3, story-actions 5, story-ui 9).",
+          "state": "done"
+        },
+        {
+          "text": "Commit and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "A saved validation report lists its rules and their lines again (board app report panel empty)"
+    },
+    {
+      "id": "e813a4656eb7",
+      "text": "Found by the Board robot (card 7986289f7ca4), failing at HEAD and at dc4dd3168: story_tests/author-story-maps/build-expand-rearrange-and-plan-story-map/add-remove-and-rename-map-nodes.story.ui.spec.ts:135 'A delete the story map file refuses': Timed out 8000ms waiting for expect(locator).toBeVisible() ... waiting for locator('.story-card').filter({ has: locator('.story-name-input').filter({ hasText: /^View Book$/ }) }).first(). The story 'View Book' never shows in the Story UI. Find whether the graph or the Story UI drops it, fix it test-first, and run the spec.",
+      "steps": [
+        {
+          "text": "Reproduce add-remove-and-rename-map-nodes.story.ui.spec.ts:135 on its own port (8892) and a fixture under the scratchpad: fails as reported; passes when the test waits 3 s more.",
+          "state": "done"
+        },
+        {
+          "text": "Find whether the graph or the Story UI drops 'View Book': neither. The cdd server refuses story.remove correctly (502 EditNotSaved, graph and file keep View Book; checked in Python too) and the Story UI puts View Book back once the refusal arrives. The refusal is slow: harness/process/file_swap.py FileSwap.swap_in retries a PermissionError for SWAP_SECONDS=5 s, and a read-only story map refuses os.replace every time. Broken by 98250efaf (2026-12-10). Also: 'Then the Story UI shows the failed save' passed before the 502 arrived, so failureShown matched something else first (reported to the lead).",
+          "state": "done"
+        },
+        {
+          "text": "Fix it test-first in harness/process: cba86dd49, FileSwap.swap_in raises at once for a target marked read-only; file_swap_spec read-only example red at 5.0 s, then 14/14.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the spec, remove the temporary logging, commit and report: story UI spec 12/12, temporary logging removed, spec file as committed.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "The Story UI shows a story the story map holds (add-remove-and-rename-map-nodes :135)"
+    },
+    {
+      "id": "70cf48280cc1",
+      "text": "Found by the Graph robot (2026-12-12): cdd_guidance/practices/tdd/rules/coverage_rules_spec.py fails 2 of 26, both 'walk the spec's code again' examples: \"expected: [] to equal ['cart_spec.py']\". The same 2 fail at 2bba23fd6, before this card's latest work. Likely cause: the spec counts walks by patching CodeFile.members_called_in, which the test-file walk may no longer call; the sibling examples checking reached operations pass. Find which: if the walk is no longer done, the examples must observe the walk where it now happens (not a patched private); if the walk should happen and doesn't, fix the code. Test-first; run the spec.",
+      "steps": [
+        {
+          "text": "Run coverage_rules_spec.py and reproduce the 2 failing 'walk the spec's code again' examples: reproduced, expected [] to equal ['cart_spec.py']",
+          "state": "done"
+        },
+        {
+          "text": "Find where the test-file walk now happens on refresh: TestFileCalls.called (tdd/graph_overlay.py) walks with CodeFile.reach_of since 5bde807d9, no longer members_called_in, so the walk still happens and the spec's patch no longer sees it",
+          "state": "done"
+        },
+        {
+          "text": "Fix the spec: observe the walk at CodeFile.reach_of, the operation the walk calls; the 'walk no spec's code again' example still holds. No production change",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run coverage_rules_spec.py (26 of 26), commit 5bfa6fefc",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "coverage_rules_spec's two 'walk the spec's code again' examples fail (already at 2bba23fd6)"
+    },
+    {
+      "id": "7c08e35f88b9",
+      "text": "Found by Graph robot 11 at 31b44217b. The story test write_node_edit_to_markdown fails 8 of 160 at HEAD, with and without robot 11's changes: a held Parameter's description is None where the node read again from the file has ''. It looks like Clean Engineering's model reading. Reproduce: PYTHONUTF8=1 PYTHONPATH=cdd_guidance/practices/stories/templates/py .venv/Scripts/python -m story_test on the write_node_edit_to_markdown story test file (find it under story_tests/). Find which side is wrong, fix it test-first, and make all 160 pass.",
+      "steps": [
+        {
+          "text": "Run write_node_edit_to_markdown story test: reproduced 8 of 160 failing, all Clean Engineering class model scenarios; a held Parameter's get_fact('description') None, read again ''",
+          "state": "done"
+        },
+        {
+          "text": "Find which side is wrong: the held side. A Parameter has no direct edge (hasParameter is a relationship), so Node.get_fact fell back to _parent: the parser's parent on a fresh read, none once the explorer tree lets the node go or for a node held from a saved graph or worker answer. Broke at bf3ba0f39 (#203); bf3ba0f39~1 passes. Bug in harness/graph Node.get_fact, not Clean Engineering's reading",
+          "state": "done"
+        },
+        {
+          "text": "Fix test-first in harness/graph: graph_spec examples (red at HEAD), then EdgeIndex.belongs_to: direct parent, else the node of its own file an offered edge leads from; get_fact walks it before _parent. A get_fact without any _parent fallback broke operation_checks' long getter example, so _parent stays last",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Story test 160 of 160; graph_spec 233, edge_index 23, edge 19, operation_checks 15, ce_rules 98; commit 6666a3fdd",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A held Parameter's description matches the one read again"
+    },
+    {
+      "id": "02de9f06659d",
+      "text": "Found by the Panel robot at e482d3cb5. In the Story UI, double-click a story card's header and type a new name; rename that story in story-map.md by hand; press Enter before the page's next two-second read. The rename call answers 200, the markdown badge is red with 1, and the status text says 'saved', though the file does not hold the edit. Cause: PersistentNode._waiting (harness/graph/persistent_node.py:1265) raises EditWaitsInChangeLog only for a chat and answers the Story UI normally, so the page's 'waits in the change log: click its format's badge to write it' is never shown; story-map-client.spec.tsx about line 1481 passes on an answer the server no longer gives. 5bc27c4ac chose to show the wait by the badge, not to say 'saved'. Make the status say the edit waits, keeping the edit in the log and the badge as they are. Second fault, same path: clicking the red badge while the conflict is still there changes its tooltip to 'markdown could not write change 1 ... no StoryNode ...', which no longer says the file was changed by hand or that putting the old name back clears it. Make it say so. Hold both in switch-format-on-and-synch-it.story.ui_e2e_spec.py and make the stubbed page spec answer as the server does.",
+      "steps": [
+        {
+          "text": "Write the two scenarios: the status says a rename that meets a hand edit waits; a red badge clicked while the conflict is there still says the file was changed by hand and that putting the old name back clears it (switch_format_on_and_synch_it_story.test.md, left uncommitted for review; story.new_scenario also put a stub scenario in the domain-tier .test.py, taken out, since the e2e runs it)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Flow A: ran the rename-over-hand-rename for real (e2e, own cdd and board servers, throwaway project): status said 'saved'; the badge click said only no node found; and after that failed click, putting the name back and clicking again left the badge red, since the failed file was kept from the project and never read again. All captured in switch-format-on-and-synch-it.story.ui_e2e_spec.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: graph.synch tells a HandEditConflict (write_failures.py) naming the file changed by hand, the node and that putting it back writes the change, and keeps the file on disk (Graph._not_found, _on_disk); graph_synch_spec holds it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix the Story UI: status waits while an active format of the answered map failed (statusAnswered); unused EditWaitsInChangeLog refusal removed from the api; story-map-client.spec.tsx answers as the server does",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ux"
+            ],
+            "fidelities": [
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran graph_synch, removal_replayed, addition_replayed specs, the Story UI vitest and the e2e (19/19); committed 1501df93f and pushed; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Story UI",
+      "title": "The Story UI says saved while an edit waits on a conflict"
+    },
+    {
+      "id": "109d678065c5",
+      "text": "Found by Graph robot 15 and confirmed by the lead at 9fd7bb7bd: harness/graph/kept_scans_spec.py fails on main, with or without 5a09b3886. Each failure: 'Failure/Error: harness/graph/kept_scans_spec.py self.scanned.leave()' then \"AttributeError: 'ExecutionContext' object has no attribute 'scanned'\". The spec came with 411076401 (2026-12-12, the TDD overlay and the project's ways of reaching code take a scan's files from the last scan). Reproduce: run the spec alone with PYTHONUTF8=1 and a throwaway CDD_HOME. Find whether a before hook that sets self.scanned fails or never runs, fix the spec or the code it shows to be wrong, and make every example pass.",
+      "steps": [
+        {
+          "text": "Reproduce: done, 7 of 7 fail alone with the AttributeError in after.each",
+          "state": "done"
+        },
+        {
+          "text": "Found: before.each raised PracticesNotRegistered: Graph() makes every practice, and a run of the spec alone never imports cdd_guidance.practices; the after.each's AttributeError hid it. The code was right.",
+          "state": "done"
+        },
+        {
+          "text": "Fixed the spec in c889c3325: Graph([]), a graph of no practice; 7 of 7 pass alone and through test.ps1",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Workers",
+      "title": "The kept-scans spec fails every example on main"
+    },
+    {
+      "id": "26568a7db1db",
+      "text": "The person, word for word (2026-12-13): \"we should aslo valdiate we arent creating temp files foldoers and leaving them eithert intests ort produitrcion , and ta worm tree files etc get cleanred up we are currently killing drive space\" and \"YES we need to fix code /a gents / whatev to sopt leavinf al lrtias twnmp  shuit around\".\n\nMeasured by the lead at 00:45: C: has 18 GB free. The user temp folder (%TEMP%) holds about 60,000 folders: by name about 1,850 tmp.*, 1,490 tmp*, 1,260 session-board*, 1,090 render-beside*, 980 cdd-p*, 560 render-board*, 500 refund-order*, 380 tmp<n>, 330 board-title*, 120 json-file*, 100 claude-config*, plus about 52,000 with names of random letters. At the drive's root: robot clones C:\\g2f5 (2.2 GB) and C:\\g2c (460 MB), and Playwright fixture folders C:\\cbs11 and C:\\cbs12. Also check worktrees (git worktree list, .git/worktrees, C:\\w*), .sessions/*/.context/checked-graphs, and cdd-check-one-file-* folders.\n\nFor each kind: find the code that makes it (spec helper, story test harness, Playwright global setup, server code, robot habit), make it remove what it made (an after hook, a context manager, a finally, or the server's own cleanup on stop), and hold it in a spec that runs it and finds nothing left. Code in harness/graph goes to the lead for Graph, code in space/kanban/app to the lead for Board: write their failing case and send it, don't change it. Do not delete existing leftovers yourself: list them by kind, count and size for the person, with the one PowerShell command that removes each kind, since a folder in use by another chat would break its run.",
+      "steps": [
+        {
+          "text": "Inventory the leftovers by kind and find their makers. Found: %TEMP% 74,000 entries, nearly all from spec files run OUTSIDE scripts/test.ps1 (which since 7db3defa2 points TEMP/TMP at a cdd-run-* folder and removes it): 64,500 tmpXXXXXXXX (mkdtemp() with no prefix; 70% prompt-queue specs), 1,850 tmp.XXXXXXXXXX (the brief's own `CDD_HOME=$(mktemp -d)` habit), and the prefixed spec folders (cdd-p throwaway projects 590 MB, render-*, session-board, board-title, ...). Production makers (session probe, guidance probe, install set-aside, document graph) remove theirs; Graph's answers/build folders already sweep by owner pid (graph_temp_folders.py). Robot habits: scratchpad worktrees and clones (Temp/claude/s 7.6 GB), cdd-bc-*/cdd-rt-* graph copies (2.1 GB), C:\\g2f5, C:\\t, C:\\tmp. Board: Playwright fixture root at the drive's root (C:\\cbs, and C:\\cbs11, cbs12, zipfx from BOARD_FIXTURE_ROOT) is never removed by globalTeardown. .git/worktrees: 68 admin folders with no gitdir (5 KB each, git worktree prune clears them)",
+          "state": "done"
+        },
+        {
+          "text": "Done in 24ba1a062 (pushed): scripts/test.ps1 -Path a,b runs the named spec files and story tests, each in its tier (unit with the budget guard, heavy, e2e without Playwright), in the run's throwaway temp folder and cdd home, which it removes; each batch gets its own TEMP and the run prints 'Left in its temporary folder: N (names)' under each batch that left something, and a count at the end (a warning, not a failure yet). Held by scripts/test_ps1_heavy_spec.py, 10 of 10 (its heavy-tier describe now sets CDD_TEST_RUN_RECORDED=1, as the planted folder has no harness to record with)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Robot habit: .cdd/robot-brief.md (lines 28-29) and AGENTS.md 'Setup and tests' run specs and story tests with `powershell -NoProfile -File scripts/test.ps1 -Path <files>`, never CDD_HOME=$(mktemp -d) or plain mamba/story_test; and a robot removes the scratch worktrees (git worktree remove), clones and graph copies it made when its card ends",
+          "state": "done"
+        },
+        {
+          "text": "Board failing case (space/kanban/app, send to the lead, not change): playwright.config.ts globalTeardown (test-utils/behavior-test/stop-run-cdd-home.ts) removes the fixture root fixture-repo.ts made (fixtureRoot: C:\\cbs or BOARD_FIXTURE_ROOT), with its worktrees beside it; a run with BOARD_FIXTURE_ROOT=C:\\cbs11 leaves no C:\\cbs11 after it. Graph needs none (graph_temp_folders.py already sweeps by owner pid)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Report: leftovers by kind, count and size, with one PowerShell command per kind for the person",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "Nothing CDD runs or tests leaves temp folders, clones or worktrees behind"
+    },
+    {
+      "id": "f2b2db7458cd",
+      "text": "The person, word for word (2026-12-13): \"also the botrs are suppoed to be creating ahndoffs when gettingpast 50 %handoff and the lead is siuppsoed to do te saame thing eg handoff- new chat- transger  and staet\".\n\nThe robots' rule is now in .cdd/global-robot-brief.md (section Handing off before your context fills). Add the lead's to the queue's standing instructions for the lead (the text the prompt queue's hook gives this chat, in tools/prompt_queue): once the lead's context is past half full, it writes a handoff (session.write_handoff) with the queue saved beside it, the person opens a new chat that takes it up, loads the queue and its robots from the handoff file (queue.load_from_file), and starts the robots on their cards from the step each stands at. Find whether the queue or the band can tell how full a chat's context is (the transcript's token counts) and say so to the lead at the half mark, so the lead does not have to guess. Test-first in tools/prompt_queue's specs.",
+      "steps": [
+        {
+          "text": "Find the causes (overlays: cdd_claude_mod for the band). FOUND: (1) the empty handoff queue file was not write_handoff's doing: session.log shows session.write_handoff at 05:50:29Z wrote the cards, then the lead called queue.save_to_file onto handoff-20261213T055029.prompt-queue.json at 05:50:36Z, overwriting it with the queue write_handoff had just emptied. (2) Queue._found raises PromptHandedOff for a handed-off card, so a robot's item.set_steps / item-step.edit is refused. (3) The band already reads how full the lead's context is ($.session.usage().context.percent) and each robot's (agent tokenCount / contextWindowSize), but tells the lead only in finishTurn while the queue is playing, and again on every turn past half.",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first in prompt_queue_spec.py, then the code in prompt_queue.py: queue.save_to_file refuses to write over a handoff's kept queue (SavedOverHandoffQueue); a handed-off card takes its robot's step updates into the handoff's queue file, handed_off now names the file, each change answers handed_off (chosen over waiting for the robots' stop reports, since write_handoff is one server call that cannot wait on sub-agents' turns); load_from_file takes the cards it loads off handed_off. DONE in d2847aef1; tools-model.md edited by hand after ooad-class.new_class_after answered still_running for over a minute",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The band tells the lead once, at the half mark, whenever its queue is on, playing or not (register.test.tsx first, seen failing 2 of 3, then prompt-queue.ts). DONE in 7abfc1bba",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The lead's standing instruction in queue-instructions.md: new section Hand off past half, included in Queue and Sub-agent mode and in Hand off at half full; fixture copied; module context updated. DONE in 7abfc1bba and 8ab30af54",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched specs and plugin tests, commit --only, report: prompt_queue_spec.py 430 passed, 3 handoff/save/load story tests passed, plugin test 552 passed, plugin validate passed; pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "The lead and its robots hand off once their context is past half full"
+    },
+    {
+      "id": "9ceed8d7cc49",
+      "text": "Found by Board on card e813a4656eb7 (commit cba86dd49): in story_tests/author-story-maps/build-expand-rearrange-and-plan-story-map/add-remove-and-rename-map-nodes.story.ui.spec.ts:135, the step \"Then the Story UI shows the failed save\" passed before the server's 502 arrived. Its locator failureShown ('.edit-failure, .format-badge.failed') matched something else first, probably a format badge already marked failed, so the step can pass when no failed save is shown. Reproduce by holding the 502 back (or answering 200) and checking that the step still passes; make the step look for the failed save of this edit alone, see it fail on a success, then pass on the refusal. Check the other Story UI specs that use failureShown the same way.",
+      "steps": [
+        {
+          "text": "Find why failureShown passes before the refusal. Found: the saving progress line (WaitShownView, story-map-progress.tsx:48) has class 'edit-failure wait-shown', so '.edit-failure' matched it. Fixed in a327cc30a: tests/story-ui.ts failureShown is '.edit-failure[role=\"alert\"], .format-badge.failed'; :135 passes on a refusal and fails on a successful save",
+          "state": "done"
+        },
+        {
+          "text": "build-expand-rearrange-and-plan-story-map.story.ui.spec.ts:107 has its own local failureShown ('.edit-failure'), which also matches the progress line: use the shared one or narrow it the same way",
+          "state": "pending"
+        },
+        {
+          "text": "Run the Story UI specs that import failureShown: author-examples, author-scenarios-and-steps, build-expand-rearrange-and-plan-story-map, edit-story-map-files-in-story-ui; on your own port and fixture folders under your scratchpad, removed before you report",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "The Story UI's failed-save step passes only on a failed save"
+    },
+    {
+      "id": "987711de48dd",
+      "text": "Found by Reading on card 7c08e35f88b9 (commit 6666a3fdd): in node_edit_examples' CLASS_MODEL_TEXT, the '+ append(change: NodeChange): NodeChange' and '+ position: int' lines of a class card with no '----' divider are not read as members; ChangeLog's only child is '_write'. Find in Clean Engineering's class model markdown reading whether a card without a divider is meant to hold members (check the template and clean-engineering-model rules), and if so read them, test-first, with an example in the reading's own spec.",
+      "steps": [
+        {
+          "text": "Write the failing example first: done in markdown_class_model_round_trip_spec.py ('a class card whose members stand above a missing ------'), 7 examples, failed before the fix",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "ClassCard takes a constructor only from a signature named after the class: done in 835959fc1; every other signature above ------ goes to MarkdownOoadClass.members_above_divider (a graph fact), never read as a member; ooad-model.md updated. Real model docs that write a factory beside the constructor (comments-model Comments.load/Comment.from_record, process-model OutsideJobLauncher.for_this_user, installation-model InstallMark LINE/EarlierCatalogues.of, story-model StoryType values) now get reported instead of losing their constructor",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Report members above the ------ divider through a graph rule: done in 7de2725be, new write-members-under-the-divider (model fidelity, class rules in schema.yaml, clean_engineering.md, markdown _examples pair, its own spec)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Put ------ above the members of both cards in CLASS_MODEL_TEXT and update write_node_edit_to_markdown's expected lines: done in f57746741. It exposed a graph defect: removing NodeChange left its property on the graph (parts on the taken-out lines failed _written_within); fixed test-first in 38a663c2c (harness/graph/moved_in_graph.py, example in moved_in_graph_spec.py)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run only the touched specs and story tests through scripts/test.ps1 -Path, commit --only, push, and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A class card with no divider line still has its members read"
+    },
+    {
+      "id": "77d22a8267ce",
+      "text": "Found by Cleanup on card 26568a7db1db: a Playwright run of the board makes its throwaway git repository at the drive's root (C:\\cbs, or BOARD_FIXTURE_ROOT) and the ticket worktrees beside it (C:\\cbs-<ticket>), and never removes them. globalTeardown, test-utils/behavior-test/stop-run-cdd-home.ts, only closes the run's cdd home. That is how C:\\cbs11, C:\\cbs12 and C:\\zipfx were left. Each run makes the fixture again in its webServer command, so nothing needs it after the run. Failing case first, a Vitest spec beside the teardown (stop-run-cdd-home.spec.ts): make the fixture with createFixtureRepo at a BOARD_FIXTURE_ROOT under a temp parent plus a '<root>-checkout-flow' worktree beside it, call the teardown, expect both gone. Fix: the teardown reads BOARD_FIXTURE_ROOT, runs removeWorktrees first, then removes the repository with the rmSync retries fixture-repo.ts already has (the board server may hold a file a moment). Also remove cdd-board-surface-opened-chats.txt from the run folder. Nothing is blocked; it costs disk space.",
+      "steps": [
+        {
+          "text": "Failing Vitest spec stop-run-cdd-home.spec.ts: fixture root and its worktree are gone after the teardown",
+          "state": "pending"
+        },
+        {
+          "text": "Teardown removes worktrees, then the fixture root with retries, and the opened-chats file",
+          "state": "pending"
+        },
+        {
+          "text": "Run the spec and one story-ui Playwright spec end to end; check no fixture folder is left; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "A board Playwright run removes the fixture repository it made at the drive's root"
+    },
+    {
+      "id": "9adeb33aee8e",
+      "text": "Found by Board on card 77d22a8267ce (d38d8c4e4): in one Playwright story-ui run with the five author-scenarios-and-steps specs before it, story_tests/.../add-rename-reorder-and-remove-increments.story.ui.spec.ts fails all 4 tests with \"Timed out 8000ms waiting for toBeVisible\". Run alone, twice, it passes 4 of 4. So something an earlier spec file leaves behind (the fixture repository's state, the board server's open session or graph, or the page's stored state) breaks it. Reproduce with the same combined run (port of your own, short fixture root such as C:\\fx9), find what the earlier specs leave that the increments spec depends on, and fix whichever side is wrong: the earlier spec cleans up, or the increments spec sets up what it needs. Then run the combined set again.",
+      "steps": [
+        {
+          "text": "Reproduce: the combined story-ui run fails the increments spec, alone it passes",
+          "state": "pending"
+        },
+        {
+          "text": "Find what an earlier spec file leaves that the increments spec depends on",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the side that is wrong, then the combined run passes; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "The increments Story UI spec passes when run after other spec files"
+    },
+    {
+      "id": "c70e3a5eb7dd",
+      "text": "Found by the lead verifying card f2b2db7458cd (d2847aef1, 7abfc1bba, 8ab30af54): `scripts/test.ps1 -Path tools/prompt_queue/prompt_queue_spec.py` runs 430 examples, all pass, but the file fails because one example runs over the 100 ms unit budget when run alone (0.3 s and 0.8 s in two runs; one run named \"Queue / whose card is marked waiting / it never hands a bot a card that waits on another chat\" at 321 ms). Find the real boundary it crosses (a file, a lock, a sleep, a process) and fake it at the class the code already sends through, moving the real crossing to prompt_queue_heavy_spec.py, by the TDD supplement's slow-test rule. Second, found by the Queue robot: `scripts/test.ps1 -Path C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call\\load-queue-from-file\\load_queue_from_file_story.test.py` fails with \"Exception calling \\\"GetFullPath\\\" with \\\"1\\\" argument(s): \\\"The given path's format is not supported.\\\"\" at line 156, then \"<path> is no spec file or story test\"; relative paths work. Make whole paths work, with an example in scripts/test_ps1_heavy_spec.py.",
+      "steps": [
+        {
+          "text": "Done: test.ps1 -Path whole paths fixed with heavy example (e545d063b)",
+          "state": "done"
+        },
+        {
+          "text": "Done: read JsonFile; the queue writes through harness JsonFile, archive and attachments write real files",
+          "state": "done"
+        },
+        {
+          "text": "Done: tools/prompt_queue/in_memory_json_file.py; unit spec patches prompt_queue.JsonFile with it, 6 s to 1.4 s",
+          "state": "done"
+        },
+        {
+          "text": "Done: lock, byte-order mark, cut-off and non-object file examples moved to prompt_queue_heavy_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Done: unit file run twice, heavy once, passed; committed and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "The prompt queue spec runs under its unit budget, and test.ps1 -Path takes whole paths"
+    },
+    {
+      "id": "b97feee978d2",
+      "text": "Found by Reading on card 987711de48dd (835959fc1, 7de2725be): the new Clean Engineering rule write-members-under-the-divider reports member lines written above a class card's '------'. Until now each such card lost its real constructor, because the last signature line was taken as the constructor. Move each line below '------' (properties) or '----' (operations), through the ooad-class node tools where they work, else by direct edit under the class-model template, then validate each file: space/session/comments/.context/comments-model.md (Comments.load, Comment.from_record); harness/process/.context/process-model.md (OutsideJobLauncher.for_this_user); harness/installation/.context/installation-model.md (InstallMark '+ LINE: str', EarlierCatalogues.of); cdd_guidance/practices/stories/model/.context/story-model.md (StoryType's three values). Also check their drawio class diagrams show the same members.",
+      "steps": [
+        {
+          "text": "Move each listed member line below its card's divider, in markdown and its drawio",
+          "state": "pending"
+        },
+        {
+          "text": "Validate the four files: write-members-under-the-divider reports none; commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "Moved every member line written above a card's ------ below it in all other *-model.md class models (commit 52ae16b58); chk.py reports 0 on all but editor-apps-model.md, the pml-web archive and the template.",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Four model docs write their members below the class card's divider"
+    },
+    {
+      "id": "68cc84a71a9d",
+      "text": "Found by Reading on card 987711de48dd: cdd_guidance/practices/practice_rules_spec.py fails on main with \"expected: ['ux: step-links-reach-a-step on StoryDemoControl'] to equal []\": the UX rule step-links-reach-a-step names a node type, StoryDemoControl, that the rule's reach or the schema does not account for. Find which side is right (the rule's node types or the UX schema) and fix it test-first, then run practice_rules_spec.py and the UX rules' specs.",
+      "steps": [
+        {
+          "text": "Reproduce the failure of practice_rules_spec.py and read what it checks: reproduced, 'ux: step-links-reach-a-step on StoryDemoControl'. PracticeSchema.applicable (harness/graph/schema_rules.py) follows is: only for a practice that extends another, so UX's storyDemoControl (is: control) carries only the rules its own schema block lists",
+          "state": "done"
+        },
+        {
+          "text": "Decide which side is right: the rule's node types name StoryDemoControl on purpose (commit 4619be120: a StoryDemoControl is a Control, holds showsSteps and interactions, and its step links go stale the same way), so the schema is missing the rule on storyDemoControl",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "ux"
+            ],
+            "fidelities": [
+              "ux-mockup"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix it test-first: practice_rules_spec.py is the red test; step-links-reach-a-step added to storyDemoControl's rules in cdd_guidance/practices/ux/model/schema.yaml",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run practice_rules_spec.py and the UX rules' specs, commit and push: 5/5 passed (practice_rules, practice_schemas, screen_rules, canvas_rules, stale_step_links); commit 6d1e7c1e7 pushed to main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "UX",
+      "title": "The practice rules spec passes: StoryDemoControl's UX rule reach"
+    },
+    {
+      "id": "0d142eea8e66",
+      "text": "Found by UX on card 68cc84a71a9d (6d1e7c1e7): in the UX schema, storyDemoControl says `is: control`, but PracticeSchema._rules in harness/graph/schema_rules.py passes no rules down through is: when the practice extends no other practice. So the rules listed only on control never run on StoryDemoControl nodes in validate: shown-links-name-a-node, steps-reach-a-screen-through-pairs, interaction-names-are-unique, controls-match-interaction-decisions, brand-is-opt-in and stub-catalogue-honest. practice_rules_spec cannot catch it, because those rules name only Control in their node types. The lead chose the general fix over listing each rule again on storyDemoControl: a node type takes the rules of the type it is, in every practice, so a new subtype cannot miss them. Failing example first in schema_rules_spec.py (a subtype in a practice that extends none runs its supertype's rules), then the fix, then each rule's node types answer for the subtype (a rule naming Control also reaches StoryDemoControl), then practice_rules_spec and the UX rules' specs, and remove step-links-reach-a-step's own storyDemoControl listing if it becomes redundant.",
+      "steps": [
+        {
+          "text": "Failing example in schema_rules_spec.py: a subtype in a practice that extends none (UX storyDemoControl is: control) carries its supertype's rules and runs its checks; a Background takes given and step rules, not then's: done, 4 examples failed for the right reasons",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix PracticeSchema._rules: carry each type's is: chain rules in every practice by schema key (types_it_is, _supertype_keys, _keys_of), anchored rules only when it extends one; GraphRule._applying_types uses types_it_is. Commit 4b5e6cc72. Slug diff over every practice and overlay: only additions (UX StoryDemoControl +6, Stories Background +10, cdd_architecture CE types +33 OoadClass rules, LERN bdd/stories spec types); DDD unchanged",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Rules' node types answer for the subtype through types_it_is (a check naming Control runs on StoryDemoControl); step-links-reach-a-step's storyDemoControl listing and its StoryDemoControl node type removed. Commit 90686b1bb",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran schema_rules_spec, practice_rules_spec, UX screen_rules, canvas_rules, story_demo_control, checked_graph, stale_step_links, slice_links, graph_reading specs: all pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Schema",
+      "title": "A node type's rules pass down through is: in a practice that extends no other"
+    },
+    {
+      "id": "e02c6b7d36d3",
+      "text": "Found by the lead and Graph robot 17: the run folders test.ps1 -Path makes (%TEMP%\\cdd-run-xxxxxxxx\\cdd-spec-run-<32 hex>\\temp-xxxxxxxx\\cdd-p-xxxxxxxx\\...) push spec fixture paths past Windows' 260 characters. keep-node-edit-in-change-log.story.server_heavy_spec.py fails 42 of 42 with \"[WinError 3] The system cannot find the path specified\", and story_map_edits_spec.py fails 165 with \"[WinError 206] The filename or extension is too long\"; both pass under plain mamba with a short TEMP. Make the run folders short so the deepest path is no longer than a plain run's, held by an example in scripts/test_ps1_heavy_spec.py; then both specs pass through test.ps1 -Path.",
+      "steps": [
+        {
+          "text": "Short run folder names, held by test_ps1_heavy_spec",
+          "state": "pending"
+        },
+        {
+          "text": "story_map_edits_spec and the change-log heavy spec pass through test.ps1 -Path; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "test.ps1 -Path keeps spec paths as short as a plain run's"
+    },
+    {
+      "id": "2aa6941b3e22",
+      "text": "Found by the #215/#216 robot reproducing on a clone of this repository: a session's first whole read failed in cdd_guidance/patterns/cdd_architecture/graph_overlay.py, PARSED_FILES.of, with FileNotFoundError [WinError 3] on a story_tests e2e spec path the clone could not stat, so check_changed_artifact could not be run end to end there. A file the overlay lists but cannot stat (gone, renamed between listing and reading, or a path past Windows' length) must be passed over and named, not end the read. Reproduce with a story test file listed then removed before the overlay reads it; failing spec first beside graph_overlay.py; then the read goes on without it.",
+      "steps": [
+        {
+          "text": "Write failing spec beside graph_overlay.py: a listed file gone before read",
+          "state": "in_progress"
+        },
+        {
+          "text": "Fix ParsedFiles.of to pass over and name unstatable files",
+          "state": "pending"
+        },
+        {
+          "text": "Run spec, commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fixes",
+      "title": "The architecture overlay reads a story_tests path it cannot stat without failing the whole read"
+    },
+    {
+      "id": "451d72c07d13",
+      "text": "Found by Reading and the #215/#216 robot: in story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.py, the example \"A tactical building block code declares is edited / makes a domain service of @domain_service in place of @factory / the knowledge graph holds the class ... as a fresh read of ordering/order/order.py does\" takes 103-104 ms against the 100 ms unit budget, so test.ps1 fails the whole file though all 112 examples pass. It was as slow before 3440eb889. By the slow-test rule, find the real boundary it crosses (a fresh read of the file from disk, a parse) and fake it at the class the code already sends through, or move the real crossing to a heavy example under the same story.",
+      "steps": [
+        {
+          "text": "Make passed_over a set: done",
+          "state": "done"
+        },
+        {
+          "text": "Resolve once in CodeRead; session.work_root already memoized by SessionPaths.resolved (no change); dedupe roots in guidance _session_roots_now: done",
+          "state": "done"
+        },
+        {
+          "text": "Measured, specs and story test run twice, committed and pushed: done",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fixes",
+      "title": "The domain service code edit example runs under its unit budget"
+    },
+    {
+      "id": "b14fc4051d25",
+      "text": "Found by Graph robot 19 on card 2f5349326f11: since f817cdf19, SessionGraph._warmed (space/session/session_graph.py) places every explorer tree (6.2-6.4 s) and only then warms the graph's worker, on the same background thread, so the server's background warm after a start takes 34 s where it took 27-29 s. The worker warm mostly waits on the worker process, so the two can run side by side: lay out the trees while the worker warms, holding the trees' lock (a WaitedLock) while the main graph takes each of the worker's answers, so no reader sees a tree half placed. Test-first in session_graph_spec.py (the warm runs the trees and the worker side by side, and a tree read during the warm waits as a counted wait), then time the warm on this repository against 27-29 s, and run session_graph_heavy_spec.py and explorer_trees_after_restore_heavy_spec.py.",
+      "steps": [
+        {
+          "text": "Read SessionGraph._warmed, GraphPractices.place_each_tree, GraphReads.warm_worker and the trees' lock: found the worker's answer taken in GraphPractices.take or .hold (graph_build _take_answer), each taking the trees' lock only inside rebuild_trees; tree placement takes no other lock, so take/hold may hold the trees' lock whole (order SERVER_TURN, reads, trees)",
+          "state": "done"
+        },
+        {
+          "text": "Write the failing examples in session_graph_spec.py: trees placed while the kept worker warms; a node's place read while the worker's answer is taken waits, counted as waiting; no tree placed while it is taken (2 red first)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Make the warm lay out the trees while the worker warms on a thread of its own (SessionGraph._worker_warmed), GraphPractices.take and hold holding the trees' WaitedLock whole: committed a0a61c059, session_graph_spec 50 pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Time the warm on a clone of main with its own saved graph: whole warm 37.3-37.9 s to 32.5-32.8 s; after the restore 29.0-29.6 s to 24.1-24.3 s; worker warm 23.4-23.8 s alone, 24.1-24.3 s beside the trees. Recorded in the performance plan (b2 commit), clone removed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "The server's warm after a start lays out the explorer trees beside the worker warm, not before it"
+    },
+    {
+      "id": "d1f1c8813eb8",
+      "text": "Found by the lead: harness/graph/check_one_file_heavy_spec.py, \"it should take about a warm check's time over the first check after a start, under 5 seconds\", failed three runs in a row through test.ps1 -Path on the main checkout: 6.05 s, 5.875 s, 5.92 s (the last after 836b1e340 and 1e59f0866). Graph robot 19 measured 2.7-2.9 s on a clean copy at HEAD, so the gap is not the code alone: it is what the main checkout holds that a clean copy does not (its saved graph and .sessions, the uncommitted design canvas files under harness/.context/ux/design-canvas/version-5, other untracked files), or load from robots running beside it. Run the spec on the main checkout and on a clean worktree at the same commit, back to back with no robot running if you can, profile the first check in both, and fix what makes the main checkout's first check slower; if it is only load, say so with the numbers and make the spec's measure robust to it.",
+      "steps": [
+        {
+          "text": "Checked a copy of .sessions/main/graph.json (09:32 local): it owes rules (Clean Engineering 18 checks + 14,572 nodes, BDD 2 + 2,871, DDD 18 + 19, Stories 64 nodes) and lags the working copy by 206 of 3,289 files, so the spec's first check paid both",
+          "state": "done"
+        },
+        {
+          "text": "check_one_file_heavy_spec reads the working copy whole in a worker for itself (current(True)), saves it in its own folder, opens it in a new Graph as a start does, and asserts it owes nothing; never opens the live graph. The test-file-calls re-save is gone (a graph this code saves keeps them)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "check_one_file_heavy_spec passed 8/8 on main through scripts/test.ps1 (212 s); committed 37a3baba8 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "The first check after a start stays under 5 s on the main checkout, as on a clean copy"
+    },
+    {
+      "id": "4eeb9d1d1fcc",
+      "text": "Found by Workers on card 8cb4fcca706d (9f6106f8a): write_node_edit_to_markdown kept one graph worker per example's project (53 at once, about 2.6 GB) because nothing closed its ThrowawayProjects; that story test now closes each before making the next, and closing a project now stops its graph's kept worker (SessionGraph.let_go). No other story test closes its throwaway projects, so any that builds a graph in a worker per example still keeps one worker per example until the process ends. Fix it once for every story test, in the story_test runner (cdd_guidance/practices/stories/templates/py) or its shared fixtures: after each example, close the projects it opened (OPEN_PROJECTS.close_all() or the like). Then remove write_node_edit_to_markdown's own closing if the runner now does it. Hold it in a heavy spec: a story test run of several examples that each build a graph in a worker leaves at most one kept worker running at a time and none after. Count only processes your run started.",
+      "steps": [
+        {
+          "text": "Read the runner, the shared fixture and the story tests that open throwaway projects: found story_test.py (template, copied to other projects, so it can import nothing of CDD) turns each scenario into a Mamba group whose before_all holds its givens and whens; six story tests open ThrowawayProjects (replay_change_log_on_load, switch_format_on_and_synch_it, write_node_edit_to_code/drawio/json/markdown), only markdown closes them. Plan: the runner enters a story tree's shared fixtures around each scenario, found as story_fixtures.py in the story file's folder or any above it (as pytest's conftest); story_tests/story_fixtures.py closes the projects the scenario opened (OpenProjects.closing_those_opened)",
+          "state": "done"
+        },
+        {
+          "text": "Flow A: runner enters story_fixtures.py's around_scenario() before each scenario's givens, leaves it after its thens (ScenarioFixtures, SCENARIO_FIXTURES); OpenProjects.closing_those_opened; story_tests/story_fixtures.py; markdown's own close_all removed. Real runs, this run's kept workers sampled: markdown, code, drawio, whiteboard, json all pass, at most 1 at a time and 0 at the end; drawio without the fixtures keeps 19 at its end. Committed 822d9adf8",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Heavy spec cdd_guidance/practices/stories/story_test_runner_heavy_spec.py: a story test of 3 graph-building scenarios and one more counts [1,1,1,0] of its own kept workers (space/session/spec_support/kept_workers.py); red with the fixture made a no-op, green with it, 6 s. Committed 822d9adf8",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Unit specs story_test_runner_spec.py (fixtures entered before the first given, left after the last then, left when a given fails; red with the leave removed) and space/session/spec_support/throwaway_project_spec.py (closing_those_opened); Stories architecture-context and session module-context updated. Committed b7c763d0d",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran the touched specs (both unit specs, stories_spec, the heavy spec) and the six story tests, each checked for leftover workers: all pass; pushed 822d9adf8 and b7c763d0d; scratch removed; report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Workers",
+      "title": "Every story test run closes each example's throwaway project, so no kept worker outlives its example"
+    },
+    {
+      "id": "a1ede57ae23a",
+      "text": "Found by the Story UI robot on card 02de9f06659d, session main, branch main, at 63534c728 or later (fix 1501df93f): validate.validate answered still_running on every call for several minutes. Arguments: guidance \"stories-scenarios\", paths [\"story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.md\"], edited_only true. Answer, word for word, each time: {\"still_running\":{\"tool\":\"validate.validate\",\"seconds\":10,...}}. Reproduce with the same call on a throwaway server (py-spy dump there, never the live one), find where it waits, fix it test-first so validating one scenarios file with edited_only answers in seconds, and run the call again on that file.",
+      "steps": [
+        {
+          "text": "Reproduce on a throwaway server (clone C:/tv1 at 3cc4b5c6d, main's saved graph, SpecServer): DONE. The same edits then validate took 267-269 s. py-spy: validate waits in GraphReads.refreshed -> wait_for_worker 98.6 s, then for the worker turn, behind a put-off read (PutOffReads, checks=False) of 83 files the first node load after the restart found changed since graph.json was saved (179 s with its read-again passes); then its own refresh ~90 s (TddOverlay TestFileCalls 11 s, rules 12 s of which DomainTermsLinkToModel._class_keys 5.4 s, StoryLinks/CodeFile.reach_of 11 s). Live: server restarted 11:27:53Z, graph.json last saved 10:16Z (240 files changed since). Without the edits, validate after a start 27 s (worker cold). In process, warm, one step reworded: 13.5-14 s each time: StoryLinks._reach_of relinks every step of the file (~6 s), Clean Engineering read_working_copy ComparedFacts on an .md refresh (~3 s), rules ~1.5 s (DomainTermsLinkToModel 0.6 s), TDD overlay ~1 s.",
+          "state": "done"
+        },
+        {
+          "text": "Failing example in scenarios_spec.py: domain-terms-link-to-model gathers the model's classes once per rule run: DONE, red 14 calls vs 4",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix: DomainTermsLinkToModel uses RuleCheckContext.worked_out(_model_class_keys): DONE, 8b54858e0. Left for other robots (to the lead): (1) Graph: an after-edit check or node load waits behind the put-off catch-up read and its read-again passes on the one kept worker; graph.json not saved across server swaps, so each restart catches up more files; (2) Reading: StoryLinks relinks every step of a re-read scenarios file, Clean Engineering reads (ComparedFacts) on an .md refresh, TDD overlay TestFileCalls",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran scenarios_spec.py and term_links_spec.py: pass; committed and pushed 8b54858e0",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tools",
+      "title": "validate.validate answers still_running for minutes on one scenarios file"
+    },
+    {
+      "id": "890959b3ddf7",
+      "text": "Found by the Story UI robot on card 02de9f06659d (1501df93f), session main, branch main: adding a scenario with story.new_scenario and its steps with scenario.new_step on story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.md did three wrong things. (1) They appended a stub scenario with empty `pass` bodies to the domain-tier switch_format_on_and_synch_it_story.test.py, a test that always passes and so proves nothing; a new scenario's test should fail until written (or not be written at all), never pass empty. (2) They rewrote that .py file with CRLF line endings where it had LF. (3) They wrote the Given line in the .md without the trailing two spaces that make a markdown line break, so it runs into the next line. The robot put the .py back as at HEAD. Reproduce each on a throwaway copy of that story folder, write a failing example for each, fix the node tools, and run the same calls again.",
+      "steps": [
+        {
+          "text": "Reproduced in process (stub_repro.py, HEAD's story map and the switch-format story's .md and .py): (1) the .py steps got `pass` bodies from PythonStoryWriting.placeholder, so the scenario passed empty; (2) new_step appended a step without ending the step above in two spaces; (3) scenario.move_before failed in python because the story test does not hold the scenario moved before, and FailedWrite names the .md, the file the node was named by, so python was never pointed at the .md; (4) CRLF is not the tools': a file keeps its own ending, and git core.autocrlf=true checked it out CRLF.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown",
+              "python"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Failing examples in story_map_edits_spec, python_spans_spec and stories_spec: raise NotImplementedError bodies, the line break on the step above, and a move before a scenario the story test lacks (with and without a held scenario after it).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed (d4368a7cf): PythonStoryWriting.placeholder = PYTHON.unfinished; ScenarioNodeLines.step_put_after_its_steps breaks the step line above; Scenario.moved_in_code goes before the first held scenario after the target, else stands when already last; the py scenarios template and language-tools reference say raise NotImplementedError. stub_repro rerun: all three faults gone.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs: 16 stories files pass (story_map_edits, python_spans, python_story_map, shared_story_file_edits, scenario_node_lines, markdown_scenario_round_trip, links_followed, scenario_outline_edits, story_file, opened_story_map, stories, story_test_runner, test_runs, read_fidelity, write_node_edit_to_code and _to_markdown story tests). switch_format_on_and_synch_it story test fails its drawio-badge example on origin/main without this change too: reported to the lead.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Tools",
+      "title": "story.new_scenario and scenario.new_step write an always-passing stub test, CRLF endings, and a broken line break"
+    },
+    {
+      "id": "2090e6dd0d45",
+      "text": "Found by the lead's heavy run, bisected by the Story UI robot: harness/graph/graph_replay_heavy_spec.py fails 1 of 3 on main, \"a graph replaying its change log as a chat's call loads it, onto a drawing changed by hand it should keep the change waiting for the drawing, for graph.synch\", at expect(self.project.drawio_behind).to(equal(1)): \"AssertionError: expected: 0 to equal 1\". First bad commit 5d9cf9593 (\"A refresh after the map drawings change on disk reads only the drawings, and settles what it read\", card 1fe90e0e984f, which changed graph_build.py, graph_reads.py, the stories graph_reading.py, stories_read_again.py and code_read.py); it passes at 5d9cf9593^. Since then the drawio format is no longer left behind when a replayed change meets a drawing changed by hand, so the change is written or passed over instead of waiting for graph.synch, which can write over or lose a person's hand edit. Reproduce through test.ps1 -Path on main, find where the drawings-only read settles the drawio format as current, and make it leave the format behind when the drawing was changed by hand, keeping 5d9cf9593's speed (0.7-0.8 s).",
+      "steps": [
+        {
+          "text": "Reproduced: graph_replay_heavy_spec 1 of 3 failed. Cause: Graph._read_as_is asked practice.reading.may_read for a file changed since read; 5d9cf9593 made Stories.may_read False for the drawing of a story map it holds (the drawings-only refresh), so a hand edit there counted as no hand edit and drawio wrote change 5 over it (the hand cell survived only because a render keeps every line)",
+          "state": "done"
+        },
+        {
+          "text": "Fixed test-first (graph_reads_spec 'with the drawing of its story map, changed by hand since it was saved' red, then green): PracticeReading.keeps_hand_edits_of (default may_read), Stories answers it for the map drawing too; Graph._read_as_is asks it. may_read and the 0.7-0.8 s drawings-only refresh unchanged. graph.synch afterwards writes the change on top, hand cell kept (checked by hand). Commit 4cc9cafd7",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran graph_reads_spec, story_file_refresh_spec, node_batch_spec, stories graph_reading_spec, graph_spec (all pass) and graph_replay_heavy_spec (3 of 3 pass). Lead to run: story_map_budgets_heavy_spec (drawings refresh budget)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A change replayed onto a story map drawing changed by hand waits for graph.synch again"
+    },
+    {
+      "id": "01e03b756548",
+      "text": "Found by the Tools robot on card a1ede57ae23a with py-spy on a throwaway server (scripts in the lead's scratchpad: srv.py, cum.py). Two causes of validate.validate and node tools answering still_running for minutes. (1) The first node load after a restart puts off a read of every file changed since graph.json was saved (PutOffReads); 83 files took 179 s on the one kept worker, and a validate waited in GraphReads.refreshed: wait_for_worker 98.6 s, then again for the worker's turn. A call waiting on the graph must not wait behind the whole catch-up: let a waiting check or node load take the worker between the catch-up's passes, or read the catch-up in small batches. (2) On the live server graph.json was last saved at 10:16Z though servers were swapped in at 10:45, 11:03 and 11:27, so every restart catches up more files (240 by then): a server swapped out by cdd.restart does not save its graph first. Make a swapped-out server save its graph (or the new one save once caught up), so the catch-up after a restart covers only what changed since. Hold both in heavy specs: a call after a restart with many changed files answers within its budget; after a restart the saved graph is no older than the restart.",
+      "steps": [
+        {
+          "text": "Read PutOffReads, GraphReads.refreshed, the kept worker's turn, and the swap/stop path. Found (Graph 22): (a) why a swapped-out server saves nothing: the old server's /stop-when-idle (mcp_server._answer_stop_when_idle) calls WORKER_PROCESSES.stop_every() before the process ends. A build still running then (a catch-up PutOffReads, a validate, a warm) fails, and GraphReads._build_or_mark_stale marks the graph stale. holds_whole_read is then False, so PROCESS_ENDING's UNSAVED_GRAPHS.save_all -> save_whole writes nothing. server.log fits this: the one swap with no calls running (10:16:26Z) saved graph.json at 10:16:31Z, and the five after it, each with 2-13 calls running, saved none. Also, a saved graph held at a start is never made current whole: _warmed_here returns at once, and each view catches up only its own practice's files. (b) why a call waits minutes: a put-off read takes every waiting file in one refresh, and any later build waits for the whole worker run. Measured on Graph 21's 05:16 copy: 301 files changed. One file costs 0.1-2 s a refresh (ooad-model.md 32 s); 5 files take 8.9 s, 10 take 9.9 s, 20 take 42 s; save_json takes 4 s",
+          "state": "done"
+        },
+        {
+          "text": "Let a waiting call take the worker between the catch-up's passes: PutOffReads reads PUT_OFF_BATCH=5 files a refresh and gives way before each batch (GraphReads.in_background / must_give_way / give_way, from WaitedLock.waiters and WaitedTurn.waiters, through the new LockWaiters in thread_waits.py). A background build's WorkerBuild._turn_taken gives way too, and warm_worker runs in the background. Unit specs: put_off_reads_spec.py (new), graph_catch_up_spec.py (new), thread_waits_spec.py",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The new server saves the graph once it is caught up (the card's second option; the old server's save at its end is unchanged): SessionGraph._warmed -> _caught_up -> GraphReads.catch_up puts off every file changed since the save (checks off, saves on). PutOffReads saves once nothing is left (GraphReads.save_caught_up), waiting until no build runs apart; GraphBuild.running_apart now counts builds. Added an example to session_graph_spec",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Heavy spec harness/graph/catch_up_after_restart_heavy_spec.py (4 examples, 2.3 s): a chat's check answers while the catch-up still has files to read (red with batching taken out), and the saved graph is written after the restart, holding each changed file. Real run on the main checkout from the 05:16 copy: 308 files put off in 1.3 s; a check answered in 19.9 s with 298 still waiting (98.6 s before); caught up in 23 min, then saved",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Touched unit specs pass (thread_waits, put_off_reads, graph_catch_up, graph_reads, graph_build, graph_current, session_graph, plus ddd, node_batch, opened_model, kanban_tools, changed_artifact). Committed 8fbd88579 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Calls after a restart wait minutes behind the catch-up read, and a swapped-out server never saves its graph"
+    },
+    {
+      "id": "3f1a7a65122c",
+      "text": "Found by the Tools robot on card a1ede57ae23a (8b54858e0 fixed domain-terms-link-to-model's part): warm and in-process, validate.validate of one scenarios file after rewording one step takes 13.5-14 s every time. Where it goes: StoryLinks _reach_of relinks every step of the re-read file (about 6 s); Clean Engineering read_working_copy (ComparedFacts) runs on a refresh of a markdown file that holds no code (about 3 s); the TDD overlay's TestFileCalls (about 1 s, 11 s after a catch-up). A validate right after a start takes 27 s, since the worker starts cold. Make the refresh of one edited markdown file relink only the steps that changed, skip the Clean Engineering working-copy read when no code file changed, and keep the TDD overlay's reach to the files that changed; hold it in a heavy budget spec: validate of one scenarios file after one step's rewording answers in under 2 s warm.",
+      "steps": [
+        {
+          "text": "Reading 1: reproduced on clone C:/rd1 (scripts in scratchpad/rd: val.py, prof.py, callees.py, insp*.py), 11.5-12 s before. StoryLinks reuses an unchanged step's links (StepLinksBefore, link_read digest; RelinkedSteps.reaches_as_before): f3f83152a. Compared facts carried for a reworded scenarios step and for a model card reworded by hand: f3f83152a, 53c54c1f9. Now 4.6-4.9 s warm",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix graph_incremental_heavy_spec: done in aaf37832c. StoryLinks._link_read took the story file's text from CE's member answers (answers.text_of), which keep the first text of a file CE reads nothing of (a markdown scenarios file); now from KeptCodeFiles (time and size checked). relinked_steps_spec context red then green; heavy spec 18/18; rd1 validate 4.9-5.0 s warm",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "StoriesReadAgain reads only the edited file and its own story test: done in 89f0af1d9. rd1: 2 files read instead of 9, validate 5.0 -> 2.5 s warm. Found, not fixed: CE root fact imported_classes_outside differs refresh vs whole build (card 3c944b9ef248)",
+          "state": "done"
+        },
+        {
+          "text": "Model-document widening: done in 0ef604394. CE reads again only the code of classes whose card changed (DocumentCards, card_read fact set in ClassJoins.join, compared in GraphReading.read_with); kept nodes joined again at the card's new place, ClassJoins._held_from adds back document-only members. PracticeNodes.holds_this from an identity set (~1 s of NodesByFile catch-up). TermLinks ModelHeadings.nodes_in by file. CodeUnderTest.record no longer runs on the scenarios validate (TDD overlay 0.11 s). rd1 with the server's gc threshold: tools-model.md validate 5.4-5.7 -> 1.3-1.5 s; scenarios validate 1.6-1.9 s. Refresh == whole build (measures aside) for reword, line added, member added, card removed (scratch inc4.py). document_cards_spec red on HEAD, green",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Heavy budget spec and plan: done in d421db11d. read_again_budgets_heavy_spec (slice: tools, sub-epic, story map, config): add after a hand edit + the graph.synch it asks for under 1 s (2.0 s at 92b1ccf7c, red; 0.6-0.7 s now), scenarios validate under 2 s (passes on the slice either way). 'Reading 1-3' section in .sessions/main/performance-plan-20261211.md. Scratch folder removed when card 3c944b9ef248 is done",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Validating after rewording one step takes 13.5-14 s: links, Clean Engineering and TDD reread everything"
+    },
+    {
+      "id": "68ad8c8d44f3",
+      "text": "Found by the Tools robot on card 7244275cad9b, on a throwaway server: ooad-class.new_class_after after tools/given-answer in tools/.context/tools-model.md was refused with \"OwnLinesNotWritten: markdown cannot write the add of MarkdownOoadClass GivenAnswer on its own lines\", as the first edit after a start (15.6 s) and right after a hand edit (5.4 s). The graph also holds only 4 classes written in tools-model.md (PromptNotify, ToastFile, StageCounts, GivenAnswer), though the file has many more class cards, so most of its classes are not read. Find why the file's other class cards are not read and why a class cannot be added after GivenAnswer, fix both test-first on a copy of that file, and make the add answer within a second.",
+      "steps": [
+        {
+          "text": "Reproduce on a copy of tools-model.md: which class cards are read, and the refused add. Found (Tools 2): the markdown parse reads all 47 cards. Only 4 nodes have tools-model.md as their source because the other 43 are declared in code and are joined to the code's node by design (DescribedClasses/ClassJoins in clean_engineering/reading/code_read.py): their path is the code's, e.g. tools/prompt-queue/saved-queue-not-found, and the card is their written_at place. So no class card is unread. The refusal: PersistentNode.put_after (harness/graph/persistent_node.py:633) refuses any parent read from another file, and every class of a module's model document sits under the folder the document describes (tools), so new_class_after can never add a class to a module's model document; ClassModelAsRead.recorded already records a class under its folder.",
+          "state": "done"
+        },
+        {
+          "text": "Reading of the file's class cards: nothing to fix (joined to code by design); the example of a card's class found at its code's path is already held by class_named_by_its_card_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix the add after a class card of a module's model document: done in c24fe50aa. OoadClass.new_class_after puts the card under ModelDocuments.holder_of(document) (the folder the document describes, else root; DescribedClasses.add reads it too). class_named_by_its_card_spec: adds after a card-only class and after a code-declared class, both within a second (14 examples pass). The real tools-model.md call is timed on card 7244275cad9b.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Tools",
+      "title": "ooad-class.new_class_after is refused with OwnLinesNotWritten after a class card in tools-model.md"
+    },
+    {
+      "id": "84a709f18acd",
+      "text": "Found by Tools robot 2 (d4368a7cf), failing on a clean clone of origin/main at 53c54c1f9 without its change: story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.py, \"A synch that fails leaves the format red with its reason \u2014 Then the drawio badge is red, its tooltip naming the error\", expects 'cannot be read' and gets \"\u2026story-map.drawio was changed by hand since the graph kept its text, so drawio did not write change 1 (rename on sell-books/fill-cart/add-book) over it\". Likely since 4cc9cafd7 (PracticeReading.keeps_hand_edits_of: Stories now keeps hand edits of the map drawing, so Graph._read_as_is refuses a changed drawing as a hand edit before the write finds it unreadable). A drawing that does not parse is not a hand edit to keep: it should still say it cannot be read. Confirm the first bad commit, fix it test-first keeping graph_replay_heavy_spec 3/3 (a readable hand-edited drawing still waits for graph.synch), and run the story test and graph_reads_spec.",
+      "steps": [
+        {
+          "text": "Confirm the first bad commit: confirmed 4cc9cafd7 (the story test passes at 4cc9cafd7^, fails at 4cc9cafd7, each run with its own worktree's test.ps1, since test.ps1 puts its own checkout on PYTHONPATH)",
+          "state": "done"
+        },
+        {
+          "text": "An unreadable drawing reports cannot be read; a readable hand edit still waits: Graph._read_as_is takes a drawing or board whose text reads as none (new DrawnFile.cannot_be_read) as no hand edit, so KeptDocument refuses it with ExistingFileUnreadable. graph_reads_spec context red then green; drawn_file_spec. 92b1ccf7c",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Story test, graph_reads_spec, graph_spec, file_texts_spec, drawn_file_spec and graph_replay_heavy_spec (3/3) pass; committed and pushed 92b1ccf7c",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A story map drawing that cannot be read is told as a hand edit, not as unreadable"
+    },
+    {
+      "id": "4f01d4c31b2c",
+      "text": "Found by Graph robot 22 on card 01e03b756548 (8fbd88579). (1) A server swapped out by cdd.restart saves nothing: mcp_server._answer_stop_when_idle calls WORKER_PROCESSES.stop_every(), which kills any build still running, GraphReads._build_or_mark_stale then marks the graph stale, and the save at process end writes nothing (server.log: only a swap with no calls running saved graph.json). Make the stop let a running build finish or save what the graph holds as current before stopping its workers, so a swap never throws away caught-up reads. (2) A full catch-up of about 300 files takes about 23 min and saves only at its end, so a restart before then (restarts are frequent while robots ship fixes) loses all of it and the next start begins again. Save between batches every few minutes (about 4 s a save), on a thread that does not hold calls. (3) One slow file in a batch holds a waiting call up to the whole batch: ooad-model.md took 32 s, so a check waited 19.9 s. Let a call go ahead between files, not only between batches, or read a file known to be slow alone. Hold each in a heavy spec on a throwaway server.",
+      "steps": [
+        {
+          "text": "Read the stop and save path. Found (Graph 23): cdd.restart retires the asking server through _retire_this_process (POST /stop-when-idle to itself, then PROCESS_ENDING.end -> save_all); a swap_in from a repin/install retires the old server with taskkill /F, so nothing run at process end ran at all. A refresh advances graph.manifest before its worker builds, so a killed batch marked the graph stale, and any save while a build ran apart kept a manifest naming files the graph did not hold",
+          "state": "done"
+        },
+        {
+          "text": "A swap mid-build saves what the graph holds: /stop-when-idle runs PROCESS_ENDING.stopping (new when_stopping steps) before stop_every; UnsavedGraphs.save_all_before_stop halts every PutOffReads (PUT_OFF_READINGS), stops workers, saves each graph. KeptWorkerProcess raises WorkerStopped for a worker stop_every ended; a refresh it ends puts its files back as before (ReadsAhead.stopped) and the graph stays not stale (a whole READ still stale). Graph.save_json saves GraphReads.manifest_held (files of refreshes under way kept as before). f05acfa61",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A long catch-up saves every CATCH_UP_SAVE_SECONDS (180 s) while files are left (PutOffReads._saved_now_and_then -> GraphReads.save_caught_up, which gives way first and no longer waits for other builds, manifest_held keeps their files as before). f05acfa61",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A waiting call goes ahead between files: PUT_OFF_BATCH = 1. Measured on main's 313-file catch-up (scratchpad g22/batches.py): 10 one-file refreshes avg 2.2 s, four 5-file refreshes avg 16 s (3.2 s/file, one 37 s), so one file a refresh costs nothing. f05acfa61",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Unit specs pass (worker_process, process_ending, reads_ahead, put_off_reads, graph_catch_up, unsaved_graphs, graph_reads, graph_manifest, saved_graph, graph_build, graph_current, session_graph, mcp_host_calls, stop_gate, servers_behind); heavy catch_up_after_restart_heavy_spec 9/9 and new restart_saves_before_stop_heavy_spec 1/1 (red without the stop call). Committed and pushed f05acfa61",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A catch-up keeps its progress across a restart, and a swapped-out server saves its graph"
+    },
+    {
+      "id": "3c944b9ef248",
+      "text": "Found by Reading robot 2 on card 3f1a7a65122c, not caused by it: on a clone of this repository (C:\\rd1, at 89f0af1d9), the Clean Engineering root fact imported_classes_outside differs between a refresh and a whole build. A refresh records the imports of files outside its scope (conftest.py, r.py); a whole build records none. A graph must hold the same whatever way it got there. Find which is right (code_read.py, keep_imports), make the other agree, test-first with a refresh-against-whole-build example, and run graph_incremental_heavy_spec.",
+      "steps": [
+        {
+          "text": "Read OutsideScope.keep_imports, module_exposure and code_use, decide: the refresh is right. Both readers want every production caller no folder keeps; a whole build dropped a root script's imports (CodeFolders.take returned the root without recording), so a class only conftest.py or r.py names was private after a build, public after a refresh",
+          "state": "done"
+        },
+        {
+          "text": "Failing example then fix, in 95bfd8aff: CodeFolders._record_outside keeps root files' imports in imported_classes_outside on every read; CodeRead.read answers the root facts it changed and ComparedFacts seeds them as written, since the rule reach leaves the root out (refresh of a root script importing another class kept the old public_classes). module_exposure_spec red then green; cdr 0003 and ooad-model updated",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Took the strip out of inc4.py (inc3.py had none); on C:/rd1 at 95bfd8aff reword and addline of tools-model.md leave no root difference. Only Module:tools files_measured differs, a code-measure fact a named read keeps by design, which inc4's measure strip leaves out",
+          "state": "done"
+        },
+        {
+          "text": "graph_incremental_heavy_spec passed (18 examples, 120 s); report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Clean Engineering's imported_classes_outside differs between a refresh and a whole build"
+    },
+    {
+      "id": "2b40b87b69e9",
+      "text": "Found by the lead in ~/.cdd/server.log after 12:34Z: a validate of clean-engineering-code crashed in CheckedGraph._built_at -> SavedGraph.from_file (harness/graph/saved_graph.py:468), and the thread \"put-off-check C:\\dev\\abd-context-driven-delivery\\cdd_guidance\\practices\\tdd\\graph_overlay.py\" crashed in space/session/validation/changed_artifact.py:181 (path.read_bytes()), both with \"FileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\dev\\\\abd-context-driven-delivery\\\\.sessions\\\\main\\\\.context\\\\checked-graphs\\\\clean-engineering-code-20261213T123401\\\\graph.json'\". A checked graph's folder was removed (or never written) while a validate and a put-off check still read it. Reproduce: two validates of one guidance close together, or a check started while a validate's checked graph is cleaned up. Find who removes the folder, make a reader of a checked graph that is gone answer cleanly (or the cleaner wait for its readers), test-first, and say which chat's call it was if the log shows it.",
+      "steps": [
+        {
+          "text": "Reproduce: found. Two put-off after-edit checks of chat 675abeb0 (session main), both validating clean-engineering-code, ran side by side: T123401 (tdd/graph_overlay.py) and T123404. T123404 saved first and ReportFiles._drop_older_checked_graphs removed T123401's checked-graphs folder before CheckedGraph._built_at read it back. The cleaner dropped every older folder, running or not.",
+          "state": "done"
+        },
+        {
+          "text": "Fixed test-first: ReportFiles.graph_file claims its folder (CHECKED_GRAPHS_IN_USE), Validate._report_released and CheckedGraph's failed build release it; a newer report drops only unclaimed earlier folders. New report_files_spec.py, red then green",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran report_files, checked_graph, validate, changed_artifact and changed_artifact_placement specs: all pass. Committed 5b69a8bcd and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fixes",
+      "title": "The changed-artifact check crashes reading a validate's checked graph that was removed under it"
+    },
+    {
+      "id": "5a3e470bceeb",
+      "text": "Found by the lead in ~/.cdd/server.log before 12:25Z: a queue call with a step direction practices [\"tdd\"] was refused: \"tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No practice 'tdd' in CDD; CDD has: stories, ddd, ux, clean-engineering, bdd.\" (tools/prompt_queue/cdd_direction.py:59, practice_named). The TDD supplement (cdd_guidance/practices/tdd/tdd.md) supplements every implementation fidelity and robots name it on their steps. Decide from the practice catalogue whether a supplement belongs in a direction: either accept supplements such as tdd in a step's direction, or make the refusal say that tdd is a supplement and which practice's fidelity to name instead. Test-first in cdd_direction's spec.",
+      "steps": [
+        {
+          "text": "Failing examples in cdd_direction_spec: a step naming tdd keeps it, marks it, reads 'TDD'; tdd beside Clean Engineering code; a refusal lists supplements",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Decided from the catalogue and robot-cdd-tools.md (a step about tests alone names tdd): accept supplements. _HeldPractices reads PRACTICE_CATALOGUE.supplement_classes beside the practices for practice_named and practice_mark; Tdd.COLOUR #FFD93D so the band draws its mark",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran cdd_direction_spec and tdd_spec: pass. Committed d1a66cf7f and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fixes",
+      "title": "A queue step's direction naming tdd is refused, though TDD is a practice supplement robots work under"
+    },
+    {
+      "id": "5c2ff9398558",
+      "text": "Found by Graph robot 23 on card 4f01d4c31b2c (f05acfa61): when a server stop cuts off the kept worker's warm, SessionGraph._worker_warmed (space/session/session_graph.py) writes it to the session error log as a failure, each restart. A stop that ends the warm is the server ending, not a failure, and an error line on every restart trains everyone to ignore the session error log. Log a warm ended by a stop (WorkerStopped) as an ordinary line, keep real warm failures as errors, test-first in session_graph_spec. Also, from the same report: if the stop never comes after the stop-when-idle call, the halted catch-up does not resume in that server; make it resume when the stop is called off.",
+      "steps": [
+        {
+          "text": "Failing examples written: session_graph_spec (a stop-ended warm writes no error line, writes a graph line; a real failure still errors), put_off_reads_spec (a halted / cut-off catch-up whose stop is called off reads the files left and saves), process_ending_spec (steps for a stop called off run)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed: SessionGraph._worker_warmed logs WorkerStopped as a graph line (ChatLog.graph_event). The stop being called off is the stop gate's reopening timer in McpHost.close_for_stop: it now runs _stop_called_off -> PROCESS_ENDING.stop_called_off -> PUT_OFF_READINGS.resume_every -> PutOffReads.resume. harness/graph module-context updated",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran session_graph, put_off_reads, process_ending, unsaved_graphs, graph_catch_up, stop_gate specs: all pass. Committed 41926542f and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Fixes",
+      "title": "A worker warm cut off by a server stop is logged as a session error on every restart"
+    },
+    {
+      "id": "7fd634e383a4",
+      "text": "Found by the lead after 41926542f: space/session/session_graph_spec.py failed its file once through test.ps1 -Path with \"Examples over the unit budget of 100 ms, run alone\", then passed 54/54 on three reruns. Every run prints \"Exception in thread warm-worker-checkout-flow\" with a traceback from space/session/session_graph.py:311 (_worker_warmed -> self.graph.reads.warm_worker(), a unittest.mock call raising) in the context \"warmed as a start warms it, while a live chat working in its checkout has it open / it should place them while its kept worker warms\". Per the slow-test rule: find the example that goes over (run with the per-example timings), fake the boundary it crosses so it answers at once, and move any real crossing to a heavy example. Make the warm thread in that context end cleanly (the mock's side effect should not raise out of a thread, or the thread should be joined and its error asserted), so the spec's output carries no traceback.",
+      "steps": [
+        {
+          "text": "Find the over-budget example and the raising mock warm: no single slow example; the top-level before.each made an ExampleHome and a session (Sessions.switch create) for every example, 40-50 ms each, most never read; the traceback is the 'warm fails' context's RuntimeError re-raised by SessionGraph._worker_warmed on its thread",
+          "state": "done"
+        },
+        {
+          "text": "Done: _session_of_its_own in the before.all of the seven contexts that read self.session; _read_once collects; threading.excepthook patched in _logged_once_the_worker_warm_raised and the raise asserted (two new examples)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ten runs passed with no traceback; slowest example 26-32 ms; committed 1955e0e45 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "session_graph_spec: an example went over its 100 ms budget, and a warm thread raises unhandled from a mock"
+    },
+    {
+      "id": "b0242b16771f",
+      "text": "Found by Graph robot 24 bisecting hand_edit_memory_heavy_spec (3 of 9 over budget: first edit keeps 192 MB against 160, rises 207 against 200, rounds keep 44.8 against 40): no commit is the cause; today's .sessions/main/graph.json owes rules (RulesOwed: Clean Engineering 18 checks over 21,127 nodes, BDD 2 over 5,008, Stories 196, DDD 14), left by refreshes that run no rules (the restart catch-up since 8fbd88579, and views' read_changed_by_hand). The first edit read with its rules pays all of it, and Node.rules caches a GraphRulesCollection on every node it checks (graph.py:2026 _check_each_node -> 2050 _check_node -> 684 Node.rules -> graph_rules_collection.py:41,163), so about 95 MB of rule objects stay for good (trace: scratchpad\\r24\\trace-owed.txt). The lead's decision, all three: (1) a check keeps no GraphRulesCollection on a node once checked, or keeps it shared per node type, so paying a large debt costs no lasting memory; (2) the restart catch-up pays the owed rules in the kept worker, in the background, so no person's first edit after a restart pays 26,000 nodes of rules; (3) hand_edit_memory_heavy_spec measures a graph kept for the spec (built at the spec's start, or a snapshot under its own folder), never the live server's .sessions/main/graph.json, and budgets the first edit on a graph that owes nothing; a separate example budgets paying a debt. Test-first for each.",
+      "steps": [
+        {
+          "text": "Failing example then fix: a node checked with nothing found keeps no rule objects. Done in 7adf26e8e: PracticeRuleRun._check_node calls Node.let_rules_go_unless_found, PracticeNodes.rules_let_go drops it from _ruled; practice_rule_run_spec red then green, rule_reach_spec notes rules made during the refresh",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing example then fix: the restart catch-up pays the owed rules in the kept worker, in the background. Done in c5c7de4a5: PutOffReads._caught_up saves, gives way, calls GraphReads.pay_owed_rules (a refresh of no files with the rules, stays apart); catch_up puts off nothing-but-pay when the saved graph owes (RulesOwed.is_owed). put_off_reads_spec, graph_catch_up_spec red then green; checked through a real worker by hand (scratchpad/r25/pay_apart.py)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "hand_edit_memory_heavy_spec measures a graph kept for itself. Done in a8823b0dc: reads the copy whole in a worker (current(True)) into its own kept folder, checks it owes nothing before the first edit, and a separate description owes every node's rules then pays them in process (60 MB kept, 250 MB rise: estimates, not yet run; the lead's heavy run confirms them)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran practice_rule_run, practice_nodes_order, rules, rule_reach, schema_conformance, judged_rule, practice_supplement_checks, rule_category, rule_scope, saved_graph, schema_rules, violation_correction, violation, explorer_tree, put_off_reads, graph_catch_up specs: all pass. Committed and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Paying owed rules keeps 95 MB of rule objects for good, and the first edit after a catch-up pays them all"
+    },
+    {
+      "id": "9bdc641bb67d",
+      "text": "Found by the #217 fix robot (card 0f4a1d0f9762) at 13:55:52Z: a SpecServer serving a scratch git worktree C:/rs217 opened the MAIN checkout's .sessions/main (a worktree's main session lives in the main checkout's .sessions/main, Session.work_folder), found the saved graph's roots were C:/dev/... not C:/rs217, read the whole graph of C:/rs217, and saved it over the live .sessions/main/graph.json (235.7 MB, roots C:/rs217). The robot stopped its processes and restored the file byte for byte (222,936,227 bytes, its old time; the lead checked it holds no rs217 path). Left: progress-cache.json keys naming C:/rs217, and a session.log line \"graph rebuilt the whole graph: the saved graph read bdd from C:/dev/... not C:/rs217\". Any server serving a worktree (a ticket worktree on the dev lane, a robot's scratch worktree, a spec) can do the same and throw away the live server's graph. A server must never save a graph over a session graph whose roots are another checkout's: either a worktree's main session keeps its graph in the worktree's own folder, or the save refuses (and the read does not adopt) a saved graph whose roots are not the server's checkout. Test-first with a heavy example on a throwaway main checkout and a worktree of it; clean the rs217 keys from progress-cache.json.",
+      "steps": [
+        {
+          "text": "Weigh the two fixes against space/session's context: decided the work folder follows the checkout. module-context says the work folder holds everything the session writes (log, progress cache, violation history, graph) and goes with its work; Session.placed puts an open session with no worktree of its own in its record folder on the main clone even when the server serves a worktree, so graph.json AND progress-cache.json were written over main's. Fix: an open session placed in a checkout that is not the main clone keeps its work in <checkout>/.sessions/<name> (main's log there is gitignored). A save guard in saved_graph.py would leave the progress cache polluted, and saved_graph.py is under another robot's change",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples: session_spec 'from a linked worktree that is no ticket's own' (3 red), space/session/worktree_work_folder_heavy_spec.py (real git main + worktree in %TEMP%, SpecServer with its own CDD_HOME on the worktree, graph.load_files + graph.save_json): red reproduced the fault exactly, main's .sessions/main/graph.json overwritten with source_root = the scratch worktree",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed in a4de69407: Session._work_folder_in; module-context and session-model updated; session_spec green (budget failures on other examples vary run to run under load), heavy spec green",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Progress caches: no rs217 key left in .sessions/main/progress-cache.json or any other session's (the live server rewrote it since); .sessions/main/graph.json reads every practice from C:\\dev\\abd-context-driven-delivery. No file under the main checkout's .sessions changed during either heavy run (find -newer, graph.json mtime unchanged)",
+          "state": "done"
+        },
+        {
+          "text": "Get session_spec under the unit budget on a busy machine. Done: da6a5735f (guidance selection press shared in before.all, _GuidanceProject), bc8508141 (switch works out default roots once). Measured alone (mamba with budget_formatter, CDD_UNIT_EXAMPLE_BUDGET_MS=0): median 35 ms, p90 57 ms, 78 examples over 50 ms (54 'a session', 28 'a ticket's session whose own branch...', 17 guidance selection, 13 'a chat in a worktree the desktop app made', 10 'a practice'); slowest 131 ms. Shared cost, from cProfile of the whole file: file system calls (27k opens, 118k stats, 31k resolves, 5k mkdirs) are about half its time. Sessions a spec makes serve no answer (ServedAnswers._is_serving false), so every HeldForAnswer value is read again on every ask and HeldJsonFile reads session.json again on every read while the file is under 2 s old (is_settled): BranchOwners is read ~12 times an example (_claims_of re-reads every session's record, ~9 ms of a 46 ms ticket example), session.fields ~40 times; PRACTICE_CATALOGUE.create_all (~9 ms, markdown parse of 6 practices) once per new Session object, 353 times. Next: decide between (a) specs serving answers, so a Sessions a spec makes holds reads per answer as production does (a write begins a new answer; a spec writing a file by hand must begin one), and (b) per-describe before.all sharing of one project and Sessions where examples only read; (a) is one change for every example but changes what the examples prove about freshness, so it is a design question for the lead",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A cdd server serving a git worktree writes over the main checkout's live session graph"
+    },
+    {
+      "id": "8aaf12d6c750",
+      "text": "Found by Reading robot 3 on card 3f1a7a65122c (0ef604394): the lazily kept `sections` fact on a File node (harness/graph/document_files.py) makes a refresh differ from a fresh build, on a small project, before its change too; document_cards_spec removes that fact before comparing, and that strip should come out once fixed. A graph must hold the same whatever way it got there: either keep sections the same way on both paths, or keep it out of the record compared and saved. Also from the lead: harness/graph/graph_spec.py failed its file once with \"Examples over the unit budget of 100 ms, run alone\", then passed 233/233 four runs in a row (the run's slow example was not captured); run it with per-example timings under load, and per the slow-test rule fake the boundary the slowest example crosses. Also measured by Reading 3, for a later speed pass: GraphBuild._finish writing the saved texts of checked files (SavedGraph.from_read, 0.23-0.28 s) and DocumentLinks.link (0.14-0.18 s) are most of what is left on a model-document validate.",
+      "steps": [
+        {
+          "text": "Found: DocumentLinks.link keeps sections only on File nodes it links; a load of a folder (load_files ['src']) counts only code files read now (nodes_read_now leaves out .context documents), so a fresh build held the model document's File node with no sections, a refresh of it held them",
+          "state": "done"
+        },
+        {
+          "text": "Fix in 6c8006f55: DocumentFiles.keep_sections_where_none, from DocumentLinks.link, keeps sections on every File node a practice holds; document_cards_spec's strip dropped, red then green; document_files, document_links, node_lines specs green",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "graph_spec in 3b712577a: slowest example run alone was 'whole folder deleted and refreshed' at 132 ms, every practice reading and checking a folder only Clean Engineering's classes are asked of; its refresh examples now open Clean Engineering alone (78 ms worst, the first cold refresh). graph_spec green within budget",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "graph_incremental_heavy_spec passed (18 examples, 119 s). C:/rd1 at 3b712577a, inc4 with both strips taken out: a reworded tools-model.md refresh equals a whole build but for Module:tools files_measured, a code-measure fact a named read keeps by design. rd scratch folder removed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A File node's sections fact differs between a refresh and a fresh build; graph_spec went over budget once"
+    },
+    {
+      "id": "81a03d844366",
+      "text": "Found by Reading robot 4 (95bfd8aff, 6c8006f55). (1) RuleReach.setting_fact (harness/graph/rule_reach.py) ignores facts set on a practice's root node, because PlacesHeld leaves the root out, so a root fact such as imported_classes_outside never reaches a rule's EarlierReads; the code_use rules read that fact and can skip a re-check when only a root script's imports changed and the module's public_classes did not (95bfd8aff covers ModuleExposure through ComparedFacts only). Reproduce: practice_from_files with left/graph.py plus run.py importing Node, rewrite run.py, refresh [\"run.py\"], and setting_fact on clean_engineering:Practice:.:clean_engineering reports not held before. (2) On a load of a folder, nodes_read_now (harness/graph/graph.py about line 1432, through PracticeLoading.from_root) leaves out the nodes read from .context documents (the File node and members only the document declares), so DocumentLinks does not link those File nodes on a fresh load_files of a folder and their links edges are missing until a refresh. Both make a graph depend on how it was read. Test-first for each, and run graph_incremental_heavy_spec.",
+      "steps": [
+        {
+          "text": "Failing examples in rule_reach_spec: a fact set on the practice's root counts as changed (ChangeSoFar.facts), and a root script that now imports another class runs delete-unused-classes again and equals a fresh build: 3 red",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed in 5edb217dc: RuleReach keeps each open practice's root by id and setting_fact notes a fact set on it in facts_set_of; 95bfd8aff's changed_on_root workaround (CodeRead.read answer to ComparedFacts) removed, cdr 0003 updated. rule_reach, module_exposure, compared_facts specs green",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed in 466727fa5: nodes_read_now answers every node on a load (GraphBuild.refreshing false), since a load opens the practice from its root alone; document_links_spec 'two model documents in the .context of a folder the graph loads' red then green; graph, document_files, document_cards, relinked_files, CE and DDD graph_reading, relinked_steps specs green. DocumentFiles.keep_sections_where_none (6c8006f55) left in place as a guard",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "graph_incremental_heavy_spec passed 18/18 (124 s); both commits pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Rule reach misses facts on a practice's root, and a folder load leaves .context nodes unlinked"
+    },
+    {
+      "id": "d880257ca08a",
+      "text": "Graph 26's finding on session_spec (bc8508141, da6a5735f): run alone, median 35 ms, 78 examples over 50 ms, slowest 131 ms, so a busy machine fails the file 4 runs in 5. About half the time is file system calls (27k opens, 118k stats). The cause is that a Sessions a spec makes serves no answer (ServedAnswers._is_serving is false), so every held value is read again on every ask. Branch owners are worked out about 12 times per example, and session.record.fields is read about 40 times. HeldJsonFile reads again any file under 2 s old. PRACTICE_CATALOGUE.create_all parses every practice's markdown, about 9 ms, for each new Session, 353 times. Lead's decision: (a) a spec's Sessions serves one answer per example as production serves one per call, through a shared spec fixture. An example that proves another process's change is seen must begin a new answer itself, as a second call would, and it says so in its name. Plus (c): cache the parse of a practice's markdown by file path and modification time (harness/guidance, harness/markdown), so each Session still gets its own practice instances but parses only once per version of the file. This helps production too. Not (b), restructuring 80 examples into before.all. Done when session_spec passes 5 runs in a row through test.ps1 -Path with the slowest example well under 100 ms, and nothing else that uses Sessions slows or fails.",
+      "steps": [
+        {
+          "text": "Profile: baseline alone median 34 ms, p90 59, 74 over 50 ms, max 108. create_all warm alone 3.7 ms: the file read is already cached by path+version (READ_DOCUMENTS) but each section's text is parsed again per practice (MarkdownText headings scan, section_child_blocks, yaml_fields regex+deepcopy), PracticeGuidance.document and built_on_block read their file every time, and a supplement's front matter is yaml-parsed per instance. Specs make a new Sessions(...) per statement (277 in session_spec), so each makes new Session objects and practices",
+          "state": "done"
+        },
+        {
+          "text": "Done in 66c51f0c5: ParsedTexts (harness/markdown) holds one parse per section text, keeping headings, child blocks and yaml fields; PracticeGuidance.document/built_on_block through READ_DOCUMENTS; create_all 3.7 -> 1.6 ms. practice_catalogue_spec proves each reader still gets its own practices, fidelities and outputs",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Done in c2a309b90 + 0800769ae: ExampleHome.sessions(project) is the served Sessions of the checkout, held for the example and serving the answer its first ask began; ExampleHome.begin_answer() (lists worktrees again too) where git or another chat changed something behind the sessions' back, said in helper docstrings and a describe comment; 'another process first opens the session' keeps a fresh Sessions. Found and fixed on the way: CheckoutWorktrees.branch_names held branches 2 s across answers, so a branch made a moment before a call was missed: now once per answer (checkout_worktrees_spec red then green)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "session_spec passed 5 runs in a row through test.ps1; alone median 23 ms, 3-4 examples over 50 ms, slowest 70-79 ms (closed ticket's record names too; validation reports; saved graph read by another process). 37/37 space/session unit spec files pass; harness/markdown and harness/guidance specs touched pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "session_spec under its unit budget: a spec's Sessions serves one answer, and practice markdown is parsed once per file version"
+    },
+    {
+      "id": "1948ef8c99cc",
+      "text": "The whole unit tier (lead's end-of-queue run, 2026-12-13) fails cdd_guidance/practices/ux/model/claude_design/brand_tokens_spec.py, 3 of 44, every run, on committed files (nothing uncommitted in harness/.context/ux/guidance-page). (1) \"the canvas source files of the guidance page it should give every view the tokens line the theme's tokens and the practices' colours write\": expect(stale).to(be_empty), stale = ['BoardView.dc.html', 'ContentViewerView.dc.html', 'DesignCanvasView.dc.html', 'FailureDashboardView.dc.html', 'FileExplorerView.dc.html', 'GuidancePanelView.dc.html', 'KnowledgeGraphView.dc.html', 'LinesVi...]. (2) \"it should draw every colour of a view's script through its tokens\": BoardView.dc.html writes '#0B0B0B', '#111113', '#1B1B20', '#1A1A1E', '#2A2A2A', '#E8E8ED', '#9B9BA8', '#E5531A', ... directly. (3) \"it should draw the page, its views and the story explorer only in the brand's colours\": explorer.dc.html has '6B6B75'. Likely from the Guidance page commits after the brand tokens work (2ffb232e0, df9f6644b, card 609950304fc2; 5063eb907 for the explorer). Check first whether the chat of the session story-explorer-class-boxes-docked-below-with-examples is already on it (it has uncommitted design-canvas version-5 and a new version-7); if not, write each view's BRAND line again through BrandTokens and route the colours through it, and the explorer's grey through look.py's names. Run brand_tokens_spec and canvas_source_rules specs.",
+      "steps": [
+        {
+          "text": "Check whether another chat already owns the guidance page views",
+          "state": "pending"
+        },
+        {
+          "text": "Write each view's tokens line and draw its colours through BRAND; the explorer's grey through look.py",
+          "state": "pending"
+        },
+        {
+          "text": "brand_tokens_spec and the canvas source rule specs pass; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "UX",
+      "title": "The guidance page's committed canvas views break the brand colour spec"
+    },
+    {
+      "id": "ee63444a10da",
+      "text": "The whole unit tier (lead's end-of-queue run, 2026-12-13, 793/805 files passed) failed these on the 100 ms budget, run alone. Rewrite each per the slow-test rule: find the boundary it crosses and fake it, share setup in before.all, or move the real crossing to a heavy example under the same subject. harness/graph/graph_worker_spec.py: \"the garbage a kept graph worker collects between orders\" 465, 437, 264 ms (real gc collections: heavy). harness/graph/settled_heap_spec.py: 506, 483, 289 ms (real heap settles: heavy). harness/graph/explorer_tree_spec.py: \"fifty thousand operations under five hundred classes, rebuilt\" asserts its own budget, 0.1105 s against 0.1. story_canvas_spec 275 ms (\"drawn from a knowledge graph whose steps link their domain terms\"), ddd/reading/graph_reading_spec 209 ms, clean_engineering/reading/document_cards_spec 159 ms, whiteboard_class_model_spec 151 ms (\"too big for one page\"), class_model_trip_spec 111 ms, space/session/practices/fidelity_file_lists_spec 111 ms (\"search for it under the repository, never from the top of the drive\"), clean_engineering/measures/code_measures_spec 104 ms, harness/graph/answered_graph_spec 102 ms (\"the same for each of several changes\"). The full log is C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\135986053646\\scratchpad\\unit-tier.txt. Done when each file passes 3 runs in a row through test.ps1 -Path.",
+      "steps": [
+        {
+          "text": "Move the real garbage collections of graph_worker_spec and settled_heap_spec into *_heavy_spec.py files beside them: done (bbe6c4e82), graph_worker_collections_heavy_spec and settled_heap_heavy_spec hold the whole collections; the unit examples settle_held first so their real collections walk only what the example made",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "satisfy"
+            ]
+          }
+        },
+        {
+          "text": "Speed up explorer_tree_spec's rebuild and answered_graph_spec: done (3a49aed9f), NodeTree._placements asks each edge's source order once (rebuild ~50 ms), spec settles the heap before timing as the server does; answered_graph's four refreshes made once in a before.all",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "satisfy"
+            ]
+          }
+        },
+        {
+          "text": "Speed up the practice specs: done (3a49aed9f), story_canvas, document_cards and whiteboard_class_model share what their examples only read; DDD graph_reading, class_model_trip and code_measures run 30-53 ms alone, their tier overruns were full garbage collections in a process holding many spec files (reported to lead)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "satisfy"
+            ]
+          }
+        },
+        {
+          "text": "Speed up space/session fidelity_file_lists_spec: done (3a49aed9f), sessions from ExampleHome.sessions serve one answer, 84 to 26 ms",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "satisfy"
+            ]
+          }
+        },
+        {
+          "text": "Run each file 3 times in a row through test.ps1, commit, report: each of the 11 files passed 3 runs alone and 3 runs all together; pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "Eleven unit spec files over the 100 ms budget in the whole unit tier"
+    },
+    {
+      "id": "a5a69512f194",
+      "text": "The lead's end-of-queue Playwright run (2026-12-13), 8 of 9 Story UI author-story-maps tests passed. Failing: story_tests/author-story-maps/author-scenarios-and-steps/add-step-to-scenario.story.ui.spec.ts:24 \"Add Step To Scenario \u203a Add a step, then write what it says\", step \"Then the scenarios file holds Given New step after the scenario's last step\" (line 30). Expected \"*Then* the results show Dune\" then \"*Given* New step\"; received \"*Then* the results show Dune  \" (two trailing spaces added) then \"*Given* New step\". Timeout 30000 ms waiting on the predicate. Likely from d4368a7cf (Tools 2: \"the two-space markdown break is kept\"). Decide from the stories practice's scenario format and its templates which is right: if the house format writes no break, an added step must leave the line before it as it was; if it does write breaks, every step line carries one and the test's seed and expectation are wrong. Fix the one that is wrong, with the scenario.new_step unit spec red first. Reproduce: cd space/kanban/app; npx playwright test add-step-to-scenario.story.ui.spec.ts.",
+      "steps": [
+        {
+          "text": "Decide from the scenario format whether a step line carries the two-space break: it does. The scenarios template (templates/md/scenarios.md) ends every step line another step line follows in two spaces and the scenario's last in none, and every markdown writer already does so (markup.py scenario lines, read_lines.py, ScenarioNodeLines.step_put_after_its_steps since d4368a7cf). The writer is right; the Playwright spec's expectation was wrong, and its seed (BROWSE_CATALOGUE_SCENARIOS in space/kanban/app/tests/story-ui.ts) is written without the template's breaks",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Fix the test: add-step-to-scenario expects the last step line to gain the break when a step is added after it (a3eff673d); the writer's unit spec (story_map_edits_spec scenario.new_step) already asserts the break, so no writer change and no new red spec",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Run add-step-to-scenario and every author-scenarios-and-steps and author-examples Playwright spec: 9 of 9 pass; pushed a3eff673d to main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tools",
+      "title": "Adding a step in the Story UI puts a two-space break on the step before it"
+    },
+    {
+      "id": "43e699a916e8",
+      "text": "Found by Tools robot 3 on card a5a69512f194 (a3eff673d). The scenarios template (cdd_guidance/practices/stories/templates/md/scenarios.md) ends every step line that another step line follows in two spaces, and the scenario's last step with none; every markdown writer does the same. The shared Story UI seed BROWSE_CATALOGUE_SCENARIOS in space/kanban/app/tests/story-ui.ts writes its steps with no breaks, so the tests start from a file the practice would never write, and an add shows a break the seed never had. Make the seed follow the template, change the expected text of the specs that match its lines (seven author-story-maps specs), and check that a step removed from the end leaves the new last step without a break (remove-step-from-scenario). Run every story_tests/author-story-maps *.story.ui.spec.ts through Playwright.",
+      "steps": [
+        {
+          "text": "Seed follows the scenarios template's step line breaks",
+          "state": "pending"
+        },
+        {
+          "text": "Specs' expected text follows; removing the last step leaves the new last step without a break",
+          "state": "pending"
+        },
+        {
+          "text": "All author-story-maps Playwright specs pass; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tools",
+      "title": "The Story UI tests' bookshop seed writes steps without the scenarios template's line breaks"
+    },
+    {
+      "id": "1ea6ea9a7095",
+      "text": "Left by Tools robot 4 on card 43e699a916e8 (cd2e49564): no test removes a scenario's last step, so it is unproven that the step left last loses its two-space break, as the scenarios template wants (cdd_guidance/practices/stories/templates/md/scenarios.md). Add the scenario to remove-step-from-scenario (story map and scenarios file through the node tools, then its Story UI test) and the unit spec on the writer (ScenarioNodeLines), red first if the writer leaves the break. Also seen by the lead: keep-node-edit-in-change-log.story.ui.spec.ts:98 \"A single rename\" took 1083 ms against its 1000 ms budget once, in a 38-test parallel Playwright run, and passed twice alone; note whether the rename's answer is near the budget alone.",
+      "steps": [
+        {
+          "text": "Add the scenario 'Delete a scenario's last step' to Remove Step From Scenario through story.new_scenario, scenario.new_step and step.new_continuation: done, in story_tests/author-story-maps/author-scenarios-and-steps/remove-step-from-scenario/remove_step_from_scenario_story.test.md (new, left uncommitted for review). step.remove of the stray last Then reproduced the defect on the live server: the new last Then kept its two spaces. validate: 2 example-observed and 1 when-calls-operation hits, as the area's other Story UI scenarios",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Unit example on ScenarioNodeLines: done in 8135f4ced. ScenarioNodeLines.step_taken_out takes the break off the step line above when no step line follows; OpenedStoryMap step and And removal both go through it. scenario_node_lines_spec red first (break kept), then green; opened_story_map, simultaneous_node_edits, links_followed, shared_story_file_edits specs pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Playwright test 'Delete a scenario's last step': done in c41f6062f; red with the fix switched off (two spaces received), green with it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "author-scenarios-and-steps Playwright: 8 passed (57 s). Change-log story rename alone answered in 722, 803, 819 ms against its 1,000 ms budget (18-28% headroom)",
+          "state": "done"
+        },
+        {
+          "text": "Commit with --only, push, report: 8135f4ced and c41f6062f pushed to main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tools",
+      "title": "Removing a scenario's last step: the new last step loses its line break, with a test"
+    },
+    {
+      "id": "dd03e081ec4c",
+      "text": "Found by Speed robot 1 on card ee63444a10da (bbe6c4e82, 3a49aed9f). Examples that take 30-53 ms alone go over the 100 ms budget at random in a whole-tier run (DDD graph_reading_spec 209 ms, class_model_trip_spec 111 ms, code_measures_spec 104 ms this time). The runner's \"run again alone\" pass puts up to 27 spec files in one mamba process; measured on 166 clean_engineering, ddd and ux spec files in one process, Python ran 21 full collections over 15 ms each, up to 881 ms, 4.6 s in all, each charged to the example that happened to be running. Fix it in the runner (scripts/unit_guard/budget_formatter.py or scripts/test.ps1), outside the timed part: for example gc.collect() then gc.freeze() at the start of each spec file or top-level describe, as the cdd server settles its heap once a graph is built; or fewer files per batch in the re-run pass. The budget stays 100 ms and still catches an example that is slow by itself. Done when the whole unit tier, run twice, shows no over-budget example that is under 60 ms alone.",
+      "steps": [
+        {
+          "text": "Read how budget_formatter times examples and how test.ps1 batches the re-run pass: example time starts at example._start, after the group's example_group_started and before.all, so a settle there is charged to no example",
+          "state": "done"
+        },
+        {
+          "text": "Settle the heap outside the timed part: SettledBetweenSubjects in budget_formatter (gc.collect then gc.freeze as each top-level describe starts), budget_formatter_spec red then green. 166-file process: collections over 15 ms 3.8 s / max 560 ms before, 0.6 s / max 63 ms after; peak memory 579 to 522 MB",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "satisfy"
+            ]
+          }
+        },
+        {
+          "text": "Run the whole unit tier: run 1 found session_saves_spec leaving spinning save threads (session_spec 35 examples over), fixed; runs 2 and 3: over budget only examples that take 76-101 ms alone (cdd_home, practice_rules, names_exist, robot_brief) and agent_tools' named-chat call (57 ms alone, searched the person's ~/.claude), fixed with ExampleHome",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only, push, report: ce4dc3feb pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] One commit, ce4dc3feb; no correctness bug. The settle runs before each top-level describe's before.all and is charged to no example; nested describes are not settled; no spec that checks garbage collection is weakened; the session_saves and agent_tools spec changes are right; all three touched files pass (157 examples, 1.34 s). Problems, none blocking: (1) gc.freeze is never undone in the process, so a cycle made from objects alive at a settle is never collected and leaks after a settle are hidden; the class docstring should say so. (2) budget_formatter_spec names its contexts \"as a ... starts\" where the state-not-when rule asks for \"that ...\". (3) \"should collect what the subjects before it left\" frees its cycle just before the settle, where an automatic young collection could also free it, so its red-first proof is weaker than it looks; disable gc around the setup. (4) scripts/unit_guard/.context/module-context.md does not mention the settle. \u2014 answered 2026-12-13: \"Accepted\"",
+          "state": "done",
+          "title": "Runner's heap settle is correct; four small follow-ups queued for Speed"
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "The unit tier's re-run pass charges Python's full garbage collections to whichever example is running"
+    },
+    {
+      "id": "495ea92c53cf",
+      "text": "The person asked that no code or test leave temporary folders behind. %TEMP% holds 1,509 cdd-p-* folders: 1,492 made on 2026-12-13, 17 on 2026-12-12. ThrowawayProject (space/session/spec_support/throwaway_project.py line 204) makes them with tempfile.mkdtemp(prefix=\"cdd-p-\") and FOLDER_SWEEPER removes one on close(). test.ps1 gives each run a temporary folder it removes, so these come from somewhere else: a project never closed, a process killed before closing, robots' scratch scripts or mamba run by hand, the Playwright config's servers, or the cdd server itself. Find which by the folders' contents and times against today's runs, then fix the cause so a throwaway project is removed even when its process ends early (for example its folder under the spec run's own temporary folder, or a sweep at the next start of what an ended process left). Write a heavy spec that kills a process holding an open ThrowawayProject and checks nothing is left. Then remove the leftover cdd-p-* folders, only ones no running process holds.",
+      "steps": [
+        {
+          "text": "Find what leaves the cdd-p-* folders: found 1,509, all specs run outside test.ps1 (its run folder catches the rest). 1,430 made before 06:11 today are story test projects (write-markdown/code/drawio/whiteboard, shop) that no scenario closed until 822d9adf8; after it, heavy specs that never close their projects (graph_replay_heavy_spec's replay-drawio, the budgets specs) and processes ended early. Three gaps in ThrowawayProject: a project still open at exit is never removed, a killed process runs no atexit, and FOLDER_SWEEPER's rmtree(ignore_errors) leaves read-only files such as .git objects",
+          "state": "done"
+        },
+        {
+          "text": "Write the heavy spec first: throwaway_project_heavy_spec kills a process holding an open project (alone and with its tree), ends one without closing, and closes one holding a read-only file; all four red (folder left)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix the cause: folder_reaper.py (HeldFolders, FolderReaper), a reaper process started once per spec process through a launcher that ends at once, removes every cdd-p-/cdd-spec-home-/cdd-example-home- folder the process made when its pipe closes, read-only files too; sweeper clears read-only. Heavy spec 4/4 green, folder_reaper_spec and throwaway_project_spec green; commit 3ca9af0ab pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Remove the leftover cdd-p-* folders no running process holds: 1,508 removed (read-only cleared, long paths through \\\\?\\); cdd-p-bzov71ml left, made 10:55 today, under an hour old and possibly held by a running spec",
+          "state": "done"
+        },
+        {
+          "text": "agent-a93e08a39acb4f0a5 is a Claude Code sub-agent worktree made 2026-12-01 13:28 on 8b59c11ca; its registration in .git/worktrees is half removed (gitdir and HEAD gone, ORIG_HEAD/logs/refs left, 12-05 17:26) and its folders carry ReadOnly, so the removal stopped. Its 5 code and 2 context edits are line for line commit 823fa15fb (fix #113) on main; the rest is ignored files: 241 MB of .sessions from 12-01 (every session folder also in main) and a generated install.json. Left for the person",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "About 1,500 cdd-p-* throwaway project folders left in %TEMP% today"
+    },
+    {
+      "id": "caffa1efa7fb",
+      "text": "Found by Speed robot 1 on card dd03e081ec4c (ce4dc3feb), after the runner stopped charging garbage collections to examples. These take 69-101 ms run alone, so they still go over the 100 ms budget at random in the whole tier: harness/mcp/cdd_home_spec.py \"prompt queue mod has since lost its manifest\" 71-76 ms; cdd_guidance/practices/practice_rules_spec.py \"marked in the document on every rule a graph rule checks\" 84-101 ms; scripts/names_exist/names_exist_spec.py \"ruff does not run\" 91 ms; tools/prompt_queue/robot_brief_spec.py \"leaves a file the person already wrote as it is\" 92 ms; call_links_refresh_spec 69-72 ms; heading_node_lines_spec 92 ms; screen_files_spec's dc-import examples 72-78 ms. Rewrite each per the slow-test rule (fake the boundary it crosses, share setup in before.all, or move the real crossing to a heavy example). Also harness/graph/practice_files_spec.py \"should place every file within the time an after-edit check has for it\" failed under the whole tier's load: a timed assertion in a before.all; make its measure hold under load (time what the code does, not the process's wait) or move the timing to a heavy spec. Done when each file passes 3 runs in a row through test.ps1 -Path with its slowest example under 50 ms alone.",
+      "steps": [
+        {
+          "text": "cdd_home, practice_rules, names_exist, robot_brief: done, 606007f65. cdd_home: served checkout shared from before.all, mutating contexts serve their own there; practice_rules: each document read once in before.all; names_exist: not-ruff check run once in before.all; robot_brief: ExampleHome so check-in searches an empty Claude folder",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "call_links_refresh, heading_node_lines, screen_files: done, 128ce230d. Refreshes read once in before.all; read-only dc-import contexts share one copy; first graph read in before.all (the first example paid for the practices' guidance)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "practice_files' timed before.all holds under load: done, 128ce230d. Timed by time.thread_time, not perf_counter; passes with 16 busy processes beside it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Each file 3 runs in a row: all eight passed three runs at -ExampleBudgetMs 50; committed --only and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "Eight unit examples slow even alone, and a timed before.all that fails under load"
+    },
+    {
+      "id": "657277b07acc",
+      "text": "Review of card dd03e081ec4c (ce4dc3feb), problem 1: scripts/unit_guard/budget_formatter.py's SettledBetweenSubjects calls gc.freeze and nothing in the process undoes it, so objects alive at a settle that later become unreachable cycles (such as entries an LRU cache evicts in a later subject) are never collected until the process exits; memory can only grow over a spec process's life and a leak made after a settle is hidden. Say so in the class docstring, unlike the cdd server's long-lived settle it cites; and weigh whether each settle should unfreeze before it collects (gc.unfreeze; gc.collect; gc.freeze) so what the earlier subjects held is collected again, with a unit example proving an object frozen at one settle and let go of is freed at the next.",
+      "steps": [
+        {
+          "text": "Unit example: weighed unfreezing before each collect and kept freeze only: over the 68 clean engineering spec files in one process, 151 settles took 21.6 s unfrozen against 0.46 s frozen, the run 44.8 s against 23.7 s. So the example says the opposite: a cycle frozen at one settle and let go of is kept at the next (red with unfreeze first, green as written)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Docstring says what freezing keeps and why it is not undone; committed 5fb094718 and pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "Say in the runner's heap settle that frozen objects are never collected again"
+    },
+    {
+      "id": "5e5d1a913ed6",
+      "text": "Review of card dd03e081ec4c (ce4dc3feb), problem 2: scripts/unit_guard/budget_formatter_spec.py names its contexts \"as a top-level subject starts\" and \"as a subject nested in another starts\"; the BDD rule state-not-when asks for \"that ...\" (\"that a top-level subject starts\"), as every other spec here does. Rename them.",
+      "steps": [
+        {
+          "text": "Renamed the two contexts to \"that a top-level subject starts\" and \"that a subject nested in another starts\"; spec passed through test.ps1; committed 89db11723 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "Name budget_formatter_spec's contexts by state, not by event"
+    },
+    {
+      "id": "ce439b0f2d6f",
+      "text": "Review of card dd03e081ec4c (ce4dc3feb), problem 3: scripts/unit_guard/budget_formatter_spec.py \"should collect what the subjects before it left\" frees its cycle with del cycle just before the settle, where an automatic young-generation collection could free it too, so the example could pass without the fix. Disable gc around the setup (gc.disable, re-enabled in its after) so only the settle can collect it, and show it red with the settle taken out.",
+      "steps": [
+        {
+          "text": "Automatic collection off in the subject's before.each, back on in its after.each (as it was); red with the settle's gc.collect taken out, green with it; committed d615866a1 and pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "Make the settle spec's collection example fail without the fix for certain"
+    },
+    {
+      "id": "9653282b3868",
+      "text": "Review of card dd03e081ec4c (ce4dc3feb), problem 4: scripts/unit_guard/.context/module-context.md does not say that the unit tier's format now collects and freezes the spec process's heap as each top-level subject starts (SettledBetweenSubjects), so a reader looking into memory or collection in spec runs will not find it. Add it, with why (a full collection is charged to no example) and what it keeps (frozen objects are not collected again).",
+      "steps": [
+        {
+          "text": "Added the settle to module-context.md: what it does, why (no example pays for a full collection), what it keeps (frozen objects never collected again) and why it is not undone; SettledBetweenSubjects named in the seam's terms; committed 54c5d6f08 and pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-modules"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "document"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Speed",
+      "title": "Write the runner's heap settle into unit_guard's module context"
+    },
+    {
+      "id": "968f322736bd",
+      "text": "Found by Cleanup robot 1 on card 495ea92c53cf (3ca9af0ab). %TEMP% still holds about 70,000 folders specs left, made by specs that call mkdtemp themselves instead of going through spec support: tmp* (1,808 named tmp.*, about 69,600 other random names), session-board-* (1,555), render-beside-* (1,364), render-board-* (692), refund-order-* (633), board-title-* (409) and more. Find each spec that makes these (by prefix), and have it make its folder through spec support so the FolderReaper (space/session/spec_support/folder_reaper.py) removes it however the process ends; a spec that names no prefix gets one the reaper knows. Add a check, in the unit guard or a spec, that a spec file calling tempfile.mkdtemp or TemporaryDirectory directly is named, so new ones do not appear. Then remove the leftovers no running process holds (clear ReadOnly first), touching nothing else in %TEMP%. Also draw HeldFolders and FolderReaper in space/session/spec_support/.context/spec_support-model.drawio, as the markdown model already has them (fix in every format).",
+      "steps": [
+        {
+          "text": "Find the specs behind each leftover prefix: found. 411 spec files and 23 spec support helpers call tempfile.mkdtemp (418 with a prefix, 391 without) or TemporaryDirectory (129) themselves: session-board- session_spec, render-beside-/render-board- render_spec, refund-order- session_roots_examples, board-title- the four whiteboard model specs, tmp<random> mostly tools/prompt_queue specs (prompt-queue.json inside). Still made today: 5,792 tmp folders on 12-13 alone, from runs outside test.ps1. tmp.* (1,814) are shell mktemp -d, not specs.",
+          "state": "done"
+        },
+        {
+          "text": "SPEC_FOLDERS in spec support: space/session/spec_support/spec_folders.py (SpecFolders.made / .temporary answer what tempfile answers, named cdd-s-<prefix>, held by HELD_FOLDERS; folder_reaper REAPED_PREFIXES gains SPEC_FOLDER_PREFIX cdd-s-). FoldersMadeAlone names spec files calling tempfile.mkdtemp/TemporaryDirectory (git grep on tracked files, about 0.1 s, in before.all). Gotcha: mamba crashes on `with self.x.y() as f:` in a spec, so `with SPEC_FOLDERS.temporary() as f:` (Name.attr) is fine.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Moved all 424 spec files plus session_roots_examples to SPEC_FOLDERS (codemod on code tokens only, none dirty), harness/graph included; 448 unit spec files run, all pass but write_node_edit_to_markdown_story.test.py (not touched by this change: FailedWrite naming the code file, issue 218's area). spec_folders_spec green. Committed 98b7f2003, pushed.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Removed 77,314 leftover folders from %TEMP% (mkdtemp-shaped spec prefixes, tmp<random>, tmp.*; untouched 2 h; ReadOnly cleared; names a running process holds left: cdd-home-v2rvi_a7). Nine stayed past Windows' path limit: remove_folder now uses the \\\\?\\ path (571d77358, red then green), eight removed, tmp8qsyf4f2 held by a process. 419 recent folders left for their runs.",
+          "state": "done"
+        },
+        {
+          "text": "Draw HeldFolders, FolderReaper, SpecFolders and FoldersMadeAlone in spec_support-model.drawio (markdown model done in 98b7f2003); commit --only and push",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "drawio"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "Specs that make their own temp folders hand them to the folder reaper"
+    },
+    {
+      "id": "65dea786592b",
+      "text": "story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.py fails on main (found by Cleanup robot 2, confirmed by the lead through test.ps1 -Path): example 'A rename markdown cannot write yet fails for markdown alone and keeps the change it, Then the chat is sent a Failed Write naming the rename, the markdown format and the code file'; expect([told for told in self.failures.told if told.startswith(f\"markdown could not write change 1 (rename on ordering/order/order-repository) to {AGGREGATE_CODE}\")]).not_to(be_empty) -> expected: [] not to be empty. Most likely from 0a3dea8f0 (#218 fix (c): a format's failed write names the file it failed on, through PersistentNode.file_in / StoryNode.file_in). Bisect it with a scratch worktree's own scripts/test.ps1, then make the failed write name the file that format writes for every node kind, with this story test and graph_synch_spec green.",
+      "steps": [
+        {
+          "text": "Read the failing scenario, its story test and file_in for every node kind: confirmed red (story test line 1049 expects the code file; the failure now names .context/domain-model.md). Besides write_in's 'cannot write yet' (persistent_node.py 1166), two other-format failures still named change_file: the node gone after answer (1109) and an OSError with no filename (1163); a drawn format's failure named change_file since drawings are not in Node.places",
+          "state": "done"
+        },
+        {
+          "text": "Renamed the scenario's Then step through step.rename: '... naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes'. The scenarios file write_node_edit_to_markdown_story.test.md is left uncommitted for the person's review",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "iterate"
+            ]
+          }
+        },
+        {
+          "text": "Story test asserts DOMAIN_MODEL; 1109 and 1163 name file_in(format); file_in falls back to the drawing a drawn format writes; persistent_node_spec examples red first for every practice's node",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests",
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "iterate"
+            ]
+          }
+        },
+        {
+          "text": "Story test (160), graph_synch_spec, persistent_node_spec and story_map_edits_spec green; committed 36ab50c1a and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A failed markdown write names the wrong file since the #218 fix"
+    },
+    {
+      "id": "369967716e8d",
+      "text": "Seen by the lead after the restart that served 4bbad3d86 (server pid 54896): validate.validate guidance clean-engineering-model, paths space/session/spec_support/.context/spec_support-model.drawio and spec_support-model.md, edited_only true, answered still_running on six calls over more than two minutes. py-spy showed no thread waiting on the reads (no deadlock): validate sat in GraphReads.refreshed -> _carry_out_joined -> _refresh -> WorkerBuild.carry_out (graph_build.py:647), waiting on its worker, while the catch-up after the start had 98b7f2003's 430 changed spec files to read. An edited_only check reads just its paths and must answer in about 2 s (the validate budget, card 3f1a7a65122c) whatever the catch-up has left; a check of two model files should not wait for 430 spec files. Find what the worker does for it (a whole catch-up first, a cold worker, the rules owed paid first), hold it in a heavy spec (a saved graph many files behind, then an edited_only validate of two other files answers under 2 s), and fix it.",
+      "steps": [
+        {
+          "text": "Find what the edited_only validate's worker does after a start: found. The saved main graph owes the rules (RulesOwed) of 25,339 Clean Engineering nodes + 18 whole-practice checks, 9,269 BDD, 1,257 Stories nodes (catch-ups save before paying, and restarts cut the pay). Every refresh that runs rules paid ALL that is owed (PracticeRuleRun.check), so the first after-edit check after a start (or the start's warm_worker, which the check waits behind) paid them: probe on a copy of the saved graph, first edited_only check of the two spec_support model files 60.7 s, 10.6 s with nothing owed (cold worker), then 1.9 s. Server log: the lead's validate 16:45:11 -> 16:46:43 (92 s).",
+          "state": "done"
+        },
+        {
+          "text": "Red: graph_catch_up_spec 'a graph that owes its rules, checked after an edit' (owed checks and the catch-up's owed nodes paid by a check of another file) and edited_check_behind_catch_up_heavy_spec (repository graph owing every rule, saved, opened as a start, warmed, two edited_only checks): nothing left owed after the first check",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed in 4c9388b7f: BuildTask.pays_owed off for after-edit checks (refreshed joins) and the warm; PracticeRuleRun.check(reach, read_from) pays only owed node rules of the files read, by id; server keeps what the worker left owed (paid_owed). Heavy green: warm and first check under budget, the timed spec_support check 2.4 s (budget 3 s; the check itself costs that with nothing owed elsewhere). Left: pay_owed_rules still pays all in one worker build after the catch-up (~a minute holding the worker), a check arriving then waits it out.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "An edited_only validate right after a restart waits minutes behind the catch-up"
+    }
+  ]
+}

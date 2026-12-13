@@ -1,0 +1,195 @@
+{
+  "chat": "0a80d446-fe48-41ab-a04f-c7a5e8c2eb5b",
+  "taken_off": "2026-12-11T21:03:44.936589+00:00",
+  "prompts": [
+    {
+      "id": "26557c034f5d",
+      "text": "HIGHEST PRIORITY, from chat a80651f3 (queue-fixes), at the person's word. Defect, node tool hangs: story.edit_description never answers. Every call returns {\"still_running\": {\"tool\": \"story.edit_description\", \"seconds\": 10, ...}}; repeated identical calls over ~10 minutes (and across a cdd.restart at 434\u2192436 tools) never return a result, and the description is never written to .context/story-map.md. ~/.cdd/server.log shows no error for these calls.\n\nReproduce (main checkout C:\\dev\\abd-context-driven-delivery, branch main, HEAD 681625f33, session main, chat a80651f3 \"queue-fixes\"):\n  story.edit_description(file=\".context/story-map.md\", read_path=\"queue-prompts-for-later/nest-prompt-steps-in-queue/accept-all-reviews\", description=\"Built (2026-12-11, card f79fec4addf4, ...)\")\nThe story was made just before by epic.new_story(file=\".context/story-map.md\", read_path=\"queue-prompts-for-later/nest-prompt-steps-in-queue\", name=\"Accept All Reviews\", actor=\"Person\"), which returned at once; it sits at .context/story-map.md line ~3120 as \"### (S) Person --> Accept All Reviews\" (no link to its scenarios file). Its scenarios file story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/accept-all-reviews/accept_all_reviews_story.test.md was made by story.new_scenario, whose first call also answered still_running once, then answered on the second identical call.\n\nRelated: defect #197 (whole-graph rebuilds and resends to the worker holding the server's interpreter 60\u2013120 s, story.edit_description among them) is being fixed by another sub-agent in harness/graph and the worker. If the hang's cause is that, say so and coordinate rather than fixing it twice; a hang that never answers is probably its own cause (a lock, a wait on the worker, a refresh that never ends).\n\nReproduce (on a copy or a throwaway CDD_HOME server of your own, never the shared server), write the failing spec, fix, test. Then ask the lead to ship it with cdd.restart; the lead replies to chat a80651f3-a22e-4c65-a4be-e776b5fca1d7 when shipped.",
+      "steps": [
+        {
+          "text": "Reproduce on a scratch worktree, throwaway CDD_HOME: on a warm graph story.edit_description answers in 0.4-1 s; the cold first call takes ~240 s inside the whole-graph read (SessionGraph.current_of -> worker build)",
+          "state": "done"
+        },
+        {
+          "text": "Live timeline: the 20:19 restart cut off the first call; on pid 54096 graph.batch drawing facts resent the whole graph to the worker again and again, holding the interpreter and the change log's turn (#197). Change 916 was written: the description is at .context/story-map.md",
+          "state": "done"
+        },
+        {
+          "text": "Issue #198 Theme 1 (_put_back -> read_again -> refresh of story-map.md built in the worker, taken back on the server thread) is the same whole-stories refresh #197 removes; a live put-back starts from FileChangedOutside / a failure inside the edit when other chats hand-edit the shared story map",
+          "state": "done"
+        },
+        {
+          "text": "Retest on latest main (9376fddce), real map, put-backs counted, with story.new_scenario added: edit_description 0.4 s, epic.new_story 1.5 s, story.new_scenario on start-and-pause-robot 0.8 s, new_scenario making a scenarios file 7.9 s, edit_description after it 0.4 s; no call reached _put_back. Small-project runs with batches, drawio, and hand edits of the map and scenarios file: none either",
+          "state": "done"
+        },
+        {
+          "text": "No code change: the cost is #197's fix (refresh sends the worker only what changed); no failing spec could be written, since nothing fails on current main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "HIGHEST: story.edit_description never answers",
+      "is_open": true
+    },
+    {
+      "id": "303ed4258d71",
+      "text": "Found by Mockup on card 5a15cbcc0e35, in the cdd server log: node tools cannot edit pml-web's ux/ux.json, which is kept as a graph slice. They fail with `PersistentNodeNotFound: no UxMap at ... in ux/ux.json, as the knowledge graph reads it`, because the json format does not read a slice. That is likely why pml-web writes its interactions from its plan files with its own script. Make the UX node tools (screen.new_interaction, control.new_interaction, screen.relink_shown and the others) find and write the nodes of a UX map kept as a graph slice, through the same slice reader and LinkForm writer the render uses. Fix test-first; do not edit pml-web's files; never publish.",
+      "steps": [
+        {
+          "text": "Reproduce: a UX node tool on a slice ux.json loads its node but every edit wrote the nested map's records into the slice (corrupt JSON) or refused; relink_shown found nothing. Flow B: graph_slice_spec and interaction_tools_spec already run the slice and the node tools",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec first (BDD development): json/slice_edits_spec.py, 17 examples, red for the right reason",
+          "state": "done"
+        },
+        {
+          "text": "Production code (Clean Engineering code): edits on the graph, slice written again via UxGraphSlice.written with LinkForm; slice read gives story_keys, scenario_keys, step_pair from edges. Committed e232451de, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Defect #200: the cause was a replay of a screen removal in the UX context's markdown, which holds no screen, not a path drift. UxNode.removal_replayed_in passes it; spec in left_out_edits_spec.py red then green. Committed 5dec55f58, pushed, commented on #200, graph.synch answered nothing waiting",
+          "state": "done"
+        },
+        {
+          "text": "Run the specs beside the change, commit with --only and push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Node tools edit a UX map kept as a graph slice",
+      "is_open": true
+    },
+    {
+      "id": "602c21c704a5",
+      "text": "From chat a80651f3 (queue-fixes), related to the hang: (1) story.new_scenario / scenario.new_step with file=\".context/story-map.md\" and a scenario read_path answered StoryNodeNotFound; with file = the scenarios file it worked. Decide whether a scenario's tools should accept the story map file (find the scenario through the story's scenarios file by path) or refuse with a message naming the scenarios file to pass. (2) ooad-class.new_member(file=\"tools/.context/tools-model.md\", read_path=\"Queue\" or \"tools/Queue\", declaration=\"accept_reviews(): dict\") answered PersistentNodeNotFound: the graph holds Queue only from tools/prompt_queue/prompt_queue.py, not from the model markdown, so the model document cannot be edited through node tools. Make the Clean Engineering model markdown's classes readable to the node tools. Fix each test-first.",
+      "steps": [
+        {
+          "text": "Reproduce both: scenario.new_step named by .context/story-map.md refused with only 'no StoryNode on its story map'; ooad-class.new_member on tools/.context/tools-model.md at 'Queue' / 'tools/Queue' refused, though the class is at tools/prompt-queue/queue (the path its code gives it) and the tool writes the card member there",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: story_map_edits_spec (scenario tool named by the map names the scenarios file) and class_named_by_its_card_spec (refusal names the paths the card's file holds; the right path writes the member)",
+          "state": "done"
+        },
+        {
+          "text": "Fix at the cause: StoryNodeNotFound held_in (OpenedStoryMap.files_holding, by path identity) and PersistentNodeNotFound held_at (nodes of the kind written in the file); decided to refuse with the right file/path rather than resolve, so a node stays named by the file it is written in",
+          "state": "done"
+        },
+        {
+          "text": "Touched specs pass (story_map_edits 347, simultaneous_node_edits 26, old_path_folders 5, class_named_by_its_card 2, persistent_node 242, removal_replayed 4, graph_synch 5); committed a845d7ed9 and 1ef0a24d6, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Node tools: story writes by the story map and the model markdown"
+    },
+    {
+      "id": "58b116b9beaf",
+      "text": "Found by Panel on card 3cc47c7d0ff3 while writing the comment and review story map through node tools (session main, branch main, HEAD c16e71cf7). The slow graph.batch (17 edits, about 3 minutes) is defect #197 and is fixed apart; fix these three, each test-first:\n(1) In a batch of story.edit_description calls, the edit at position 915 failed: read_path 'interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover', error word for word 'StoryMapEditRefused: save on StoryMap refused: .context/story-map.md cannot write this edit on its own lines yet'. Sent alone afterwards with the same arguments it worked; it likely came from repeated identical graph.batch calls overlapping while the first run was still going. Make overlapping identical batches wait for the run already going (as an identical call should) or make the edit write on its own lines.\n(2) No Stories node tool sets a story's kind ((S:system) or (S:technical)); epic.new_story always writes (S). Add the way to set it (an argument on epic.new_story and a story tool to change it), through the story map's own writer and every format it keeps.\n(3) story-map.new_increment named a new increment 'Increment 15' while .context/thin-slice.md L661 still mentions an older Increment 15 (Track Changes In Git) merged into another increment. Number a new increment past every number the file uses, mentioned ones included, or by the increments' own identities. Do not edit the story map content by hand.",
+      "steps": [
+        {
+          "text": "Reproduce each of the three in a scratch project (scratchpad/stories/repro_batch*.py, ThrowawayProject + ProjectToolsets + McpHost). (3) reproduced: a thin slice mentioning 'Increment 7' got a new 'Increment 2'. (1) NOT reproduced: identical graph.batch calls, sequential or at once from two threads, take turns under ChangeLog.taking_turns (NodeBatch holds it for the whole batch); a repeated description-only batch succeeds; a 25-edit batch like Panel's (new_epic, move_before, goals, stories, descriptions, new_increment, add_story) succeeds. Found instead: a repeated batch's epic.new_epic of a sub-epic already there is refused with the same generic 'cannot write this edit on its own lines yet'; and epic.move_before puts the moved sub-epic's heading one line early when the story above the target has no blank line after it, so that story lands under the moved sub-epic in the file (reported to the lead)",
+          "state": "done"
+        },
+        {
+          "text": "(3) Increment number: IncrementNodeLines.increment_put_after numbers past the highest 'Increment N' the thin slice writes, headings and notes. Spec markdown/increment_node_lines_spec.py (new, red then green). Commit 838386cf9",
+          "state": "done"
+        },
+        {
+          "text": "(2) Story kind: epic.new_story(kind=) and new story.change_kind, heading mark written on the story map's own lines (markdown span_edited change_kind), drawio and whiteboard draw it again from the model (checked in scratch: story:system); unknown kind refused naming the kinds; story tests in code fail loudly (no own-lines writer for the Kind comment yet). OpenedStoryMap.save_actor_changed renamed save_heading_changed (that hunk rode on Reading's a845d7ed9). Spec opened_story_map_spec 5 new examples, red then green; story_map_edits_spec 347 pass. Commit 2683aee10",
+          "state": "done"
+        },
+        {
+          "text": "(1) Overlapping batch refusal: not reproduced (see step 1); no change made. Reported to the lead with the evidence; Reading's hang card 26557c034f5d works the same OpenedStoryMap code",
+          "state": "done"
+        },
+        {
+          "text": "Report",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "Stories node tools: overlapping batch refusal, story kind, increment number"
+    },
+    {
+      "id": "036b8610bc92",
+      "text": "Defect #201 (https://github.com/abd-works/abd-context-driven-delivery/issues/201), from the person's debug-session Fix of 2026-12-11. graph.synch held a server thread for over 60 s, on pid 13084. The synch thread's stack was ChangeLog._written_line (change_log.py:408) <- ChangeLog.passed (change_log.py:302) <- Graph._synched (graph.py:2027) <- Graph._synched_all <- Graph.synch. A second graph.synch waited at graph.py:1947 on `with self._synching`. No thread held the interpreter. Each change synch passes appends one line to .sessions/main/change-log.jsonl, opening and closing the file and calling os.fsync each time (passed 875, 876, 877, \u2026), so a synch over hundreds of changes spends its time flushing the disk. Fix test-first, Flow B: synch holds its passes the way a batch does (ChangeLog.passes_held / HeldPasses) and writes one position line per format, flushed once, when it ends. A failed write still records the passes before it. Write a spec that counts the file writes of a synch over many changes. Don't touch the graph refresh or worker code: the #197 sub-agent works there.",
+      "steps": [
+        {
+          "text": "Flow B. Failing spec first: harness/graph/graph_synch_spec.py, a synch over 40 changes in two formats wrote 80 lines and 80 syncs (red), and keeps the passes before a failed write",
+          "state": "done"
+        },
+        {
+          "text": "Production code: Graph._synched_all holds its passes (ChangeLog.passes_held, joining passes held already); passes_held writes its lines in one flush. Committed 1623ba6aa, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Specs beside the change pass; commented on #201; took out the UX override of removal_replayed_in that #199's generic fix made a duplicate (b0200b039); report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "graph.synch writes the change log once per change (#201)"
+    },
+    {
+      "id": "c4f8e77dac05",
+      "text": "Seen by Mockup on card 036b8610bc92 (#201): when graph.synch ends on a failed write, the same FailedWrite is told (failures_told.failed) once for each pass of Graph._synched_all's `while caught_up != 0` loop, 4 times for 2 formats in harness/graph/graph_synch_spec.py. Reproduce with that spec's failed-write example and count the failures told. Fix test-first so each failure of a synch is told once. Stay out of the graph refresh and worker code (#197 sub-agent).",
+      "steps": [
+        {
+          "text": "Failing spec first (BDD development, Flow B): graph_synch_spec 'should tell each format's failed write once' told ['markdown','drawio','markdown','drawio'] (red)",
+          "state": "done"
+        },
+        {
+          "text": "Production code (Clean Engineering code): Graph._failed_in_synch; a format whose write failed in this synch is skipped by its later passes, so it is told once and not retried",
+          "state": "done"
+        },
+        {
+          "text": "Specs beside the change pass. My staged hunks (graph.py, graph_synch_spec.py) were swept into another chat's commit 393fdacd4 ('Open Session For Robot's description on the story map...') between my git apply --cached and my commit; it is pushed to origin/main. Reported to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "A synch ending on a failed write tells the failure once per loop pass"
+    },
+    {
+      "id": "87fa1ecc2ab3",
+      "text": "Found by Board on card 58b116b9beaf. Fix both test-first, in the Stories markdown writer.\n(1) epic.move_before puts the moved heading one line too early when the story just above the target heading has no blank line after it, so that story ends up under the moved sub-epic. To reproduce: a story map holds `### (S) Person --> Answer Comment` directly followed by `## (E) Review Violations`. Run epic.new_epic \"Manage Comments\" under the top epic, then epic.move_before with other = review-violations. The file then reads `## (E) Manage Comments` / `### (S) Person --> Answer Comment` / `## (E) Review Violations`. With a blank line after the story the move is right. The script is C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\171378734043\\scratchpad\\stories\\repro_batch2.py.\n(2) epic.new_epic of a sub-epic name that already exists is refused with the generic \"save on StoryMap refused: \u2026 cannot write this edit on its own lines yet\". The refusal should say the sub-epic is already there.\nReading works opened_story_map.py for the story.edit_description hang (26557c034f5d). Re-read before editing it, and tell the lead if your fix is in the same code.",
+      "steps": [
+        {
+          "text": "Reproduce both in a scratch project: (1) repro_batch2.py, the moved Manage Comments heading put above Answer Comment; (2) a duplicate new_epic: through a tool call it was refused with the generic own-lines message, and through the model it wrote a second sub-epic heading",
+          "state": "done"
+        },
+        {
+          "text": "Write failing specs (BDD development, Flow B): outline_node_lines_spec, an epic added last moved before an epic listed on the line after a story (2 examples); opened_story_map_spec, a duplicate sub-epic and a duplicate epic refused by name (6 examples). All red for the right reason",
+          "state": "done"
+        },
+        {
+          "text": "Fix each at its cause (Clean Engineering code): (1) HeadingNodeLines.moved_before (harness/graph/heading_node_lines.py, shared markdown heading writer, not the refresh or worker code): lines ending the file go just before other's heading when no blank line stands above it; (2) StoryMap.refuse_epic_named, called by Epic.new_epic and StoryMap.new_epic, refuses a name whose path is already held. opened_story_map.py not touched. Checked through the tools in scratch",
+          "state": "done"
+        },
+        {
+          "text": "Specs run: outline_node_lines 26, opened_story_map 21, heading_node_lines 22, node_lines 18, story_map_edits 347, story_map 100, story_map_replay 16, graph_story_map 26, all passed. Commit 361a1785f, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "epic.move_before misplaces a heading; a duplicate new_epic refuses vaguely"
+    }
+  ]
+}

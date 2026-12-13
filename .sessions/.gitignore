@@ -4,3 +4,15 @@
 **/*.tmp
 **/*.lock
 **/_removing-*
+**/graph.json
+**/edited-graph.json
+**/change-log.jsonl
+**/session.err
+**/last-chat-injected-rules.md
+**/injected-rules.txt
+**/checked-graphs/
+**/chat-injections/
+**/logs/
+**/e2e-test-results/
+**/_removing-*/
+**/validation-reports/*.json

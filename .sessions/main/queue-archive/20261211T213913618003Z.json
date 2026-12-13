@@ -1,0 +1,64 @@
+{
+  "chat": "0a80d446-fe48-41ab-a04f-c7a5e8c2eb5b",
+  "taken_off": "2026-12-11T21:39:13.618003+00:00",
+  "prompts": [
+    {
+      "id": "6abdd11a0680",
+      "text": "Tool defect from robot Bolt (queue-fixes chat a80651f3, card f79fec4addf4), session main, branch main, commit d3f38ce4b, word for word:\n\nTool: ooad-class.new_member. Three calls on a class whose code ALREADY declares the member:\n1. {\"file\": \"tools/.context/tools-model.md\", \"read_path\": \"tools/prompt-queue/queue\", \"declaration\": \"accept_reviews(): dict\"} -> answered the Queue node, wrote the line in the model card. OK.\n2. {\"file\": \"tools/.context/tools-model.md\", \"read_path\": \"tools/prompt-queue/queue\", \"declaration\": \"accept_reviews_of(picked: Callable[[Item], bool]): dict\"} -> answered still_running after 10 s.\n3. {\"file\": \"tools/.context/tools-model.md\", \"read_path\": \"tools/prompt-queue/bot\", \"declaration\": \"accept_reviews(): dict\"} -> answered still_running after 10 s, then wrote minutes later.\n(A fourth call, declaration \"ACCEPTED: PersonsAnswer\" on queue, timed out with \"The operation timed out.\" and wrote nothing I can see.)\n\nWrong results:\na) Code duplicated: tools/prompt_queue/prompt_queue.py already has Queue.accept_reviews (@mcp @agent_tool, ~line 1972), Queue.accept_reviews_of (~1976) and Bot.accept_reviews (@mcp @agent_tool, ~1428). Call 2 appended a SECOND copy of both Queue.accept_reviews_of and Queue.accept_reviews at the end of class Queue (after _keep, ~line 2333), bodies copied without docstrings or annotations; call 3 appended a second Bot.accept_reviews after Bot._holds (~line 1441). The later def overrides the @mcp one, so the MCP tools would have lost their annotations. The tool should see the code already declares the member and write nothing there.\nb) Drawing duplicated: call 2 rewrote tools/.context/tools-model.drawio with a NEW first <diagram name=\"CleanEngineering Model\" id=\"CleanEngineering-model\"> page (lines 2-496) in front of the existing <diagram name=\"tools\" id=\"page-tools\"> page, instead of adding the member to the existing page's Queue cell. Copy kept at C:/Users/jeffa/AppData/Local/Temp/claude/s/938837958733/scratchpad/tools-model.drawio.dup.\nc) Call 3 put the Bot member at the end of the Bot card's members (after record_run), fine, but only after the still_running answer, minutes later.\n\nI removed the duplicated code and restored the drawing from HEAD, and made the model edits directly per the session's queue-fixes rule. Please fix and tell the lead chat a80651f3 when shipped.\n\nReproduce on a scratch copy, fix each test-first (a member the code already declares is matched by its path and not written again in code; the drawio adds to the page that holds the class; say why calls 2-4 were slow), commit --only, push; the lead ships with cdd.restart and tells a80651f3.",
+      "steps": [
+        {
+          "text": "Reproduced on a throwaway copy of tools at d3f38ce4b (card, drawio, prompt_queue code): new_member accept_reviews / accept_reviews_of / Bot accept_reviews took code from 2+1 defs to 4+2 and the drawio from 1 page to 2; the first call's writes after the answer took 42 s (drawio redrawn whole: class_layout ArrowRouter rerouting)",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs in class_named_by_its_card_spec: code declares the member once and keeps its docstring; the drawing keeps its one page 'tools' and draws the member there; a member the code lacks still goes into code, every format within a second",
+          "state": "done"
+        },
+        {
+          "text": "Fixed: OoadClass._member_put_on leaves a format's read class as it was when it already declares a member at that path (local name under the class), so its lines are not written again; ClassDiagramWriter draws a one-page diagram on the page the drawing already holds (_kept_single_page). Slowness: call 1's writes after its answer redraw the whole drawio (and whiteboard) of tools-model, which was ~40 classes behind the card, holding the change log's turn 18-40 s; calls 2-4 waited on that turn. Not in harness/graph check/refresh code",
+          "state": "done"
+        },
+        {
+          "text": "Touched specs pass (class_named_by_its_card 9, base_class_model 70, card_member_edits 8, code_class_edits 22, drawio round trip 19, drawio module model 61, clean_engineering_transform 33); committed 79818d970, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "ooad-class.new_member duplicates code the class already declares, and the drawio page"
+    },
+    {
+      "id": "e5986fc226b9",
+      "text": "From robot Panel (card 3cc47c7d0ff3), session main, branch main, after the 21:09:19Z restart:\n1. graph.batch hung: two story.edit_description edits on .context/story-map.md, read_paths .../queue-comments-as-cards/queue-sent-comment-as-card and .../queue-comments-as-cards/triage-comment-card-to-robot (texts now at L1444 and L1450); still_running over 2 minutes.\n2. validate hung: stories-scenarios (edited_only, paths [story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews]) still_running over 5 min; stories-story-map (edited_only, paths [.context/story-map.md]) over 10 min. server.log shows validate failing with FileNotFoundError: ... .sessions\\main\\.context\\checked-graphs\\clean-engineering-code-20261211T205113_5\\graph.json (checked_graph.py:294 _built_at, then saved_graph.py:470 from_file).\n3. In a batch, story.edit_description on list-queued-cards-of-node-on-hover refused: \"StoryMapEditRefused: save on StoryMap refused: .context/story-map.md cannot write this edit on its own lines yet\". Worked alone.\n4. .context/thin-slice.md has two increments numbered 15 (Track Changes In Git at L661, Comment And Review Management at L890): the increment number tool (838386cf9) did not see the merged one, or ran before it.\nReproduce each on a scratch copy, fix test-first, commit --only, push.",
+      "steps": [
+        {
+          "text": "graph.batch hang after the restart: not reproduced on a scratch copy of the live story map, its scenarios and the session's three story map formats (two edits 0.4 s, twelve 2.5 s, twelve again 2.4 s). The shared server had just restarted, so its first calls wait on the warm read of the whole working copy in the worker (#197, Graph's code); sent to the lead, no edit",
+          "state": "done"
+        },
+        {
+          "text": "validate hang and the checked-graphs FileNotFoundError: found in harness/graph/graph_reads.py (Graph's code): a check that joins a refresh returns from _carry_out_joined as soon as joined.taken is set, and the first check's build lets the graph's reads go (lets_reads_go), so the 13 after-edit checks of Panel's scenario files read their checked graph.json before the first check wrote it (server.log 30100-30640). Sent to the lead, no edit",
+          "state": "done"
+        },
+        {
+          "text": "Batched story.edit_description refusal: not reproduced (four batches on scratch copies of the live files). The own-lines refusal now says why: a node's lines did not take the edit, the graph could not take the change, or the graph holds no node at the path in the file (opened_model_spec red then green). Commit 51635fed9, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Two Increment 15: the new one was made before 838386cf9 landed; on a copy of the live files a new increment is numbered 16 now. Also fixed: a move or removal renumbered every heading in a row from the lowest number, so a move on the live thin slice (which skips merged Increment 3) would have renumbered 4..15 to 3..14; now each heading keeps the numbers the headings carried, sorted (increment_node_lines_spec red then green). Commit 1307bd2da, pushed. The live heading is left at 15: no node tool sets an increment's number; question to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead with the specs run and the heavy specs to run",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "Tool failures from robot Panel: graph.batch and validate hang after restart, a batched edit refused, two Increment 15"
+    }
+  ]
+}

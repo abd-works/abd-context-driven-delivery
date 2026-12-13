@@ -1,0 +1,28 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "109d678065c5",
+      "text": "Found by Graph robot 15 and confirmed by the lead at 9fd7bb7bd: harness/graph/kept_scans_spec.py fails on main, with or without 5a09b3886. Each failure: 'Failure/Error: harness/graph/kept_scans_spec.py self.scanned.leave()' then \"AttributeError: 'ExecutionContext' object has no attribute 'scanned'\". The spec came with 411076401 (2026-12-12, the TDD overlay and the project's ways of reaching code take a scan's files from the last scan). Reproduce: run the spec alone with PYTHONUTF8=1 and a throwaway CDD_HOME. Find whether a before hook that sets self.scanned fails or never runs, fix the spec or the code it shows to be wrong, and make every example pass.",
+      "steps": [
+        {
+          "text": "Find why self.scanned is never set",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it and run the spec",
+          "state": "pending"
+        },
+        {
+          "text": "Commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "The kept-scans spec fails every example on main",
+      "is_open": true
+    }
+  ],
+  "themes": {},
+  "kinds": {}
+}

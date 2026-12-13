@@ -1,0 +1,436 @@
+{
+  "chat": "0a80d446-fe48-41ab-a04f-c7a5e8c2eb5b",
+  "taken_off": "2026-12-11T20:22:11.347011+00:00",
+  "prompts": [
+    {
+      "id": "f963c5c95477",
+      "text": "The person checks each decision the lead and the robots made overnight, listed in C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\overnight-decisions.md, and says which stand and which to undo.",
+      "steps": [
+        {
+          "text": "[answered] The person checks each decision the lead and the robots made overnight, listed in C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\overnight-decisions.md, and says which stand and which to undo. \u2014 answered 2026-12-11: \"accept all\"",
+          "state": "done"
+        },
+        {
+          "text": "Run claude auth login so the Queue robot can rerun the end-to-end test",
+          "state": "pending"
+        },
+        {
+          "text": "Read each critical review item in overnight-decisions.md and keep or undo it",
+          "state": "pending"
+        },
+        {
+          "text": "Walk the rebuilt design canvas Mockup published and its walk report",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "Morning review of the overnight decisions"
+    },
+    {
+      "id": "d87e3172edec",
+      "text": "Review of 4e51459eee1f, problem 3. This predates the card. GuidancePage.dc.html:276-280: GIVEN_ACTIONS and STEP_ACTIONS are huge JSON literals carrying copies of pane data, whose {path} and {pane} placeholders filled() fills by words. So a story-map rename never reaches the page, which breaks the graph-identity rule (join by links and path identities only). Key them by the step's path identity, as the new GIVENS key does, and have the render write them from the graph rather than by hand, with a failing spec first. Do this after d59e918add46, which edits the same GIVEN_ACTIONS keys. Commit and push.",
+      "steps": [
+        {
+          "text": "Relink the stale GIVEN_ACTIONS keys and guard them by spec: done in 37392d07d (every GIVEN_ACTIONS and GIVENS key names a scenario a ux.json screen links)",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs first: step_paths_spec, guidance_page_spec (STEP_ACTIONS keyed by step paths, STEP_PATHS line current with ux.json), project_story_canvas_spec (render writes the line, warns of stale keys). Done in bd5e32482 and 67227d7e4",
+          "state": "done"
+        },
+        {
+          "text": "STEP_ACTIONS in GuidancePage.dc.html keyed by the When's path (201 keys, each mapped 1:1 through ux.json); STEP_PATHS (act -> When path) written by the render from the UX map (StepPaths, ScriptLine shared with BrandTokens), which also moves keys whose When the UX map now links by another path and names unreached keys in RenderedStoryCanvas.stale_keys. Done in bd5e32482, 67227d7e4",
+          "state": "done"
+        },
+        {
+          "text": "Ran guidance_page_spec, step_paths_spec, brand_tokens_spec, project_story_canvas_spec, enum_props_spec: all pass; committed with --only and pushed",
+          "state": "done"
+        },
+        {
+          "text": "Report to the lead in the brief's form",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "GuidancePage finds a Given's pane data by story path, not by words"
+    },
+    {
+      "id": "c6bd961c0950",
+      "text": "Found on d59e918add46 (canvas version 1796988409-f96c): 166 plays on 53 stories show the same screen at every step, because their scenarios have no interaction in ux.json. By screen: explore-content 54, track-changes 26, filter-stage-and-fidelity 21, work-in-a-session 16, open-uis 10, guidance-page-panes 8, arrange-panes 7, show-and-fix-errors 6. Through node tools (screen.new_interaction, control.new_interaction), add each scenario's When-Then pairs with the state the screen holds, enhancing the existing views and following the production code each screen copies, never redesigning. Work screen by screen, largest first. After each screen: render, validate and run the full screen_render walk. Give the arrange-panes interactions whose act is 'none' a real act. Publish after each screen or two, then walk the published version before reporting. Leave ux.json and the render uncommitted; commit prototype HTML changes with --only.",
+      "steps": [
+        {
+          "text": "Render and walk once for today's list: 160 unchanging plays. By screen: explore-content 54 (14 with an interaction whose step action changes no text, 40 with none), track-changes 26, filter-stage-and-fidelity 20, work-in-a-session 16, open-uis 10, guidance-page-panes 8, show-and-fix-errors 6, filter-by-format 4, guidance-page-layout 3, rules-and-violations 3, node-editor 2, guidance-page-arrange 2, content-viewer-edges 2, comment-on-any-window 1, arrange-panes 1.",
+          "state": "done"
+        },
+        {
+          "text": "Screen by screen, largest first: interactions (screen.new_interaction, set_interaction_pair, remove/new to move onto the screen that plays the scenario) and GuidancePage step actions for every unchanging play; render and walk after each. Done: the walk finds no play that shows the same page at every step (160 to 0); 4 value misses left on Show Failure Icon In Status Row, by design (tooltip text). Commits 527c5ef63, 0dca40c85, 93e1c0672, e61ca556b.",
+          "state": "done"
+        },
+        {
+          "text": "Give the arrange-panes interactions whose act was 'none' a real act (21 ap-* step actions, set through screen.set_interaction_pair) and move each onto the screen that plays its scenario; done in e61ca556b",
+          "state": "done"
+        },
+        {
+          "text": "Render, validate and publish: version-5 rendered with 0 unchanging plays (from 166) and 4 tooltip value misses; every-scenario-has-a-state at 0; published as ux-mockup.version-5 version 1797012759-db68 (https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc) for the lead to walk",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Give the 166 scenarios whose screen never changes their interactions, largest screens first",
+      "is_open": true
+    },
+    {
+      "id": "bea349e7e47c",
+      "text": "Review of 1f9a67ec31b2 (4853d48ac), problem 1: graph_reading_spec.py:556-570, 'should keep the relationship the person wrote', passes before the fix and also when code_read.py:458 drops every composition, aggregation and association whatever its facts, because whenever the till's file is linked again the model document is joined again (ClassCards.add -> described_now -> keep_relationships) and link_types (code_read.py:437-440) puts the written relationship straight back. Find a case where a refresh links a class's file without joining its model again, and test that the written relationship survives there and fails with the drop-everything change; or, if no such case can be reached, say the read mark is a safeguard and write that in the code and the module context. Failing spec first. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Find a refresh path that links a file without joining its model again. Found: a refresh reads only the model documents of the folders of the files it names and their parents (ModelDocuments._files), so a class in another folder that names a class read now is linked again without its model: pos/till.py with pos/.context/pos-model.md, refreshing shop/basket.py, links the till (it names Basket) but reads no pos model",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec there: a written relationship survives, red under drop-everything. Done, 1fa99190f (pushed): graph_reading_spec's written-relationship context now uses that case; 97 pass; with _is_relinked_edge dropping every field relationship, 'should keep the relationship the person wrote' fails (the aggregation is gone and a read association to Line takes its place)",
+          "state": "done"
+        },
+        {
+          "text": "Run the Clean Engineering reading specs, commit with --only, push, report. graph_reading_spec 97 pass; only the spec changed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A spec proves the read mark is what keeps a written relationship through a refresh"
+    },
+    {
+      "id": "2d981fb8cda1",
+      "text": "Review of 1f9a67ec31b2 (4853d48ac), problem 2: code_read.py:458 with harness/graph/edge.py:185-194. record() merges facts into an edge already there, so when a read makes 'association Till->Line' first (with reached: held as a field) and a person later writes '<< association >> line: Line' on Till's model, the written relationship becomes that same edge and keeps the read's fact. From then on every refresh that links till.py drops it; today it only comes back because the model is joined again, so any refresh that doesn't join the document would lose it for good (FieldLinks.link skips described classes). Make a written relationship clear the read facts when it is recorded, or mark read edges in a way a written relate does not merge into. Failing spec first (the reviewer's 'case B': read first, then the model written). Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Failing spec: read relationship first, then the person writes the same one; a refresh keeps it. Done: graph_reading_spec context 'a relationship a person writes on a class after the read found the same one' (till in pos, model written after the first read, then a refresh of shop/basket.py links the till without its model); red before: the written association kept the read mark",
+          "state": "done"
+        },
+        {
+          "text": "Make a written relationship drop the read mark. Done in Clean Engineering's own code, edge.py untouched: ClassNodes.link_types drops each read edge a person has written as the same relationship (_forget_read_of, one drop, only when one is found) before it records the written ones",
+          "state": "done"
+        },
+        {
+          "text": "Run the Clean Engineering reading specs, commit with --only, push, report. All 16 reading unit specs pass (graph_reading 100); c100b6151 pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Sound (c100b6151): the fix stays in Clean Engineering's reading code, matches edges by node identity, a written relationship never keeps the read mark through read, write, refresh, remove and write again, the new examples fail without it, and the extra cost on a refresh is one lookup per written relationship. Three small problems, none blocking:\n(1) code_read.py:448: _forget_read_of matches only the same kind, so a read association and a written composition between the same two classes both stand until the next refresh that links the class's file.\n(2) The commit message says a refresh 'would drop it as read'; in fact the relationship survived but turned into a read one. Wording only; a pushed message is not rewritten.\n(3) code_read.py:448-449: the written edge is recorded after the class's other edges of its kind, so the explorer's order of a class's relationships changes. Cosmetic.\nFix cards for (1) and (3) are queued for Reading.",
+          "state": "done",
+          "title": "Review: sound; a written relationship of another kind leaves the read one beside it until the next refresh"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A relationship a person writes is never counted as read, even on an edge the read made first"
+    },
+    {
+      "id": "3c459f46946b",
+      "text": "Review of 1f9a67ec31b2 (4853d48ac), problem 3: harness/graph/saved_graph.py:42, SAVED_SHAPE_VERSION = 9, was not raised. A graph.json saved before this commit holds read field relationships with no 'reached' fact, so _is_relinked_edge treats them as written and never drops them; on any existing project, such as pml-web, the stale composition after a rename stays until the working copy is read whole. Raise the saved shape version so an older save is read whole once, with a spec that a save of the old version is not loaded as it is. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Failing spec: a graph saved at the old shape version is read whole. Done: saved_graph_spec 'in the shape saved before a relationship read from a field kept that it was read' (shape 9 refused by name, its file read as no saved graph), red before",
+          "state": "done"
+        },
+        {
+          "text": "Raise SAVED_SHAPE_VERSION, run the saved graph specs, commit with --only, push, report. Done, fff472ddd: shape 10, the three saved-graph fixtures moved. Found and fixed with it: raising the shape refused every comment on a canvas version already published (PublishedSteps read graph.js through SavedGraph.from_text: 'SavedGraphOutdated: ...graph.js is in shape 9, not 10'); PublishedSteps now reads each saved practice with SavedPractice.from_record, as the UX slice is read; render_spec example red before. Passed: saved_graph 67, graph_sources 6, checked_graph 17, validate 88, render 173, graph_slice 13, stories graph_reading 35, code_story_round_trip 20, ux graph_reading 71",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Graphs saved before the rename fix are read whole once, so their stale relationships go"
+    },
+    {
+      "id": "502210db03b1",
+      "text": "Review of 1f9a67ec31b2 (4853d48ac), problem 4: graph_reading_spec.py:72-77, the helper _relationships_of_till types composition, aggregation and association again instead of importing FIELD_RELATIONSHIPS, which the commit made public so there would be one copy. Import it. Run graph_reading_spec, commit with --only and push.",
+      "steps": [
+        {
+          "text": "Import FIELD_RELATIONSHIPS in the helper, run graph_reading_spec, commit with --only, push. Done in c100b6151 (with card 2d981fb8cda1, same file): _relationships_of_till and the new _relationship_facts_of_till take the kinds from FIELD_RELATIONSHIPS; graph_reading_spec 100 pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "The reading spec takes the field relationship kinds from FIELD_RELATIONSHIPS"
+    },
+    {
+      "id": "eb658b554046",
+      "text": "Review of 2d981fb8cda1 (c100b6151), problem 1: cdd_guidance/practices/clean_engineering/reading/code_read.py:448, _forget_read_of drops a read field relationship only when the person writes the same kind. If the read found 'association' Till->Line and the person writes '<< composition >> line: Line' on Till's model, the graph holds both the written composition and the read association until the next refresh that links till.py. Drop any read field relationship (FIELD_RELATIONSHIPS, carrying the read mark) between the same two classes when a person writes one of any field kind between them, matched by node identity. Failing spec first: read association, then written composition, both before and after a refresh that does not read the model. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Failing spec: a written composition replaces a read association between the same classes. Done: graph_reading_spec 'a relationship of another kind a person writes on a class after the read found one' (shared setup _written_after_the_read), red before with [('composition', False), ('association', True)]",
+          "state": "done"
+        },
+        {
+          "text": "Drop read field relationships of any kind between the pair, run the Clean Engineering reading specs, commit with --only, push, report. Done, a3717d1e1 (pushed): _forget_read_of finds by node identity every read relationship between the two classes (any FIELD_RELATIONSHIPS kind carrying reached), unmarks one of the written kind in place and drops the others; all 16 reading unit specs pass (graph_reading 104)",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Sound (a3717d1e1, also card f8de84d0a6bc): every read relationship between the written pair gives way by node identity, a written one never keeps a read mark, the change is counted for saving, no legacy names, edge.py untouched, and the cost is a few lookups per written relationship. Two new examples fail without the fix. Three problems:\n(1) graph_reading_spec.py:649, the 'through a refresh that links the till again' example passes without the fix (the refresh already dropped the read association); the commit message calls it red before, which is wrong.\n(2) code_read.py:452: nothing checks that 'through' is removed too, or that the unmarked edge stays unmarked after the graph is saved and loaded again.\n(3) code_read.py:452: the pairs dict keeps one written kind per pair, so two written relationships of different kinds between the same classes drop and remake the earlier one at the end of the list. Rare.\nFix cards are queued for Reading.",
+          "state": "done",
+          "title": "Review: sound; one example never failed, the save of an unmarked edge is untested, two kinds on one pair misorder"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A written relationship replaces the read one between the same two classes whatever its kind"
+    },
+    {
+      "id": "f8de84d0a6bc",
+      "text": "Review of 2d981fb8cda1 (c100b6151), problem 3: code_read.py:448-449, dropping the read edge and recording the written one appends it after the class's other edges of that kind, so in the explorer Till's association with Line moves after Basket. Keep the edge where it stood (or order a class's relationships by something stable, such as the order the model writes them), with a spec on the order. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Spec on the order of a class's relationships after a written one replaces a read one. Done: 'should keep the association with Line before the one with Basket', taken right after the model is written; red before with ['Basket', 'Line']",
+          "state": "done"
+        },
+        {
+          "text": "Keep the order, run graph_reading_spec, commit with --only, push, report. Done in a3717d1e1 with eb658b554046 (same lines): a read edge of the written kind loses its read marks where it stands instead of being dropped and recorded again; graph_reading_spec 104 pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A written relationship keeps its place among the class's relationships"
+    },
+    {
+      "id": "a3a5677d42c4",
+      "text": "Review of eb658b554046 (a3717d1e1), problem 1: graph_reading_spec.py:649, 'should keep only the composition the person wrote through a refresh that links the till again', passes with code_read.py put back to its parent, because that refresh's _forget_links_of already dropped the read association. Make the example test what the fix adds (or remove it as a duplicate of the at-once example at line 647), and check each new example fails with code_read.py at a3717d1e1's parent. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Rework or remove the example at line 649 so each example fails without the fix. Removed as a duplicate: a refresh that links the till again drops every relationship read from its fields with or without the fix, and a refresh that does not link it leaves the graph as read straight after the model, so the fix shows only there. Checked in a scratch worktree at c100b6151 with the new spec: 'should keep only the composition the person wrote' fails ([('composition', False), ('association', True)]) and 'should keep the association with Line before the one with Basket' fails (['Basket', 'Line']); the two 'read from the till's field first' examples pass there, as they only check the setup",
+          "state": "done"
+        },
+        {
+          "text": "Run graph_reading_spec, commit with --only, push, report. graph_reading_spec 103 pass; 2c57d9ade pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Partly sound (2c57d9ade): the two remaining examples fail at the parent as claimed, and the spec rules are kept. But removing the example was wrong:\n(1) graph_reading_spec.py:649 (removed): it didn't prove a3717d1e1's fix, but it was the only test of FieldLinks._link_field (call_links.py ~136) skipping a pair that already has a written relationship of any kind. Changing that check to the read kind alone brings a read association back beside the written composition, and no spec fails; the aggregation context (~610) uses contain, not equal, so it misses it too.\n(2) graph_reading_spec.py:637-639: the new comment says the refresh drops read relationships but leaves out that it reads the fields again and skips pairs a person wrote on, the very behaviour now untested.\n(3) graph_reading_spec.py:100-101: _written_after_the_read still rewrites and refreshes basket.py for the composition context, which nothing checks any more.\nOne fix card for Reading covers all three, since restoring the example with a true comment resolves (2) and (3).",
+          "state": "done",
+          "title": "Review: the removed example was the only test that a refresh doesn't read a field relationship back beside a written one"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Every example of the written-over-read fix fails without it"
+    },
+    {
+      "id": "062b6de15bc1",
+      "text": "Review of eb658b554046 (a3717d1e1), problem 2: code_read.py:452 and graph_reading_spec.py:109: _relationship_facts_of_till checks only 'reached'. Nothing fails if THROUGH_FACT is dropped from _READ_FACTS, or if a save leaves out facts changed in place. Add examples: the written relationship carries neither 'reached' nor 'through', and still carries neither after the graph is saved and loaded again (SavedGraph round trip). Failing first where it can be made to fail. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Examples: no 'through' either, and none after a save and load. Done: the helper _relationship_marks_of_till lists each read mark (reached, through) a relationship carries; the written relationship carries none, and none in the graph SavedGraph.after_refresh writes straight after the model refresh, read back into a new Graph (the save a refresh writes, which keeps edges the reach says were left as they were). Failing checked in a scratch worktree: with _READ_FACTS missing THROUGH_FACT three examples fail ([('association', ['through'])]); with RuleReach comparing edges without their facts the save example fails ([('association', ['reached', 'through'])])",
+          "state": "done"
+        },
+        {
+          "text": "Run graph_reading_spec and saved_graph_spec, commit with --only, push, report. graph_reading 105 pass, saved_graph 67 pass; 094a313df pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A written relationship over a read one stays free of every read mark after a save and load"
+    },
+    {
+      "id": "af27ad3fcfee",
+      "text": "Review of eb658b554046 (a3717d1e1), problem 3: code_read.py:452, the pairs dict holds one written kind per pair of classes. If a person writes two relationships of different kinds between the same two classes (two properties of type Line), only the last kind counts, so a read edge matching the earlier kind is dropped and made again at the end of the class's list, the reordering f8de84d0a6bc fixed. Keep every written kind per pair. Failing spec first. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Failing spec first: two written kinds on one pair, the read edge of the first keeps its place. Done: context 'with two relationships of different kinds a person writes between the same two classes' (<< association >> line: Line, then << composition >> spare: Line); red before with ['Line', 'Basket', 'Line']",
+          "state": "done"
+        },
+        {
+          "text": "Keep every written kind per pair, run graph_reading_spec, commit with --only, push, report. Done, 2e1b1981c: _forget_read_of keeps each written (class, kind, class) and looks up each pair's read edges once; all 16 reading unit specs pass (graph_reading 107)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Two written relationships of different kinds between the same classes each keep their place"
+    },
+    {
+      "id": "30f81e1f461f",
+      "text": "Review of a3a5677d42c4 (2c57d9ade), problems 1-3: the removed example at graph_reading_spec.py:649 ('should keep only the composition the person wrote through a refresh that links the till again') was the only test that FieldLinks._link_field (call_links.py ~136) skips a pair that already has a relationship of any kind. With that check changed to the read kind alone, a read association comes back beside the written composition and no spec fails; the aggregation context (~610) checks with contain, not equal, so it misses it too. Put the example back, with a comment saying what it tests: the refresh drops the read relationships, reads the fields again, and skips any pair a person wrote a relationship on, whatever its kind (not a3717d1e1's fix). Make the aggregation context's check exact (equal), so a stray read relationship beside the written one fails it. That also gives the basket.py refresh in _written_after_the_read (lines 100-101) something to check. Show in a scratch worktree that both examples fail with the _link_field check narrowed to the read kind. Commit with --only and push.",
+      "steps": [
+        {
+          "text": "Restore the refresh example with a true comment; make the aggregation check exact. Done: 'should keep only the composition the person wrote through a refresh that links the till again' is back, its comment saying it tests the refresh (drop read relationships, read the fields again, make none for a pair a person wrote on, whatever its kind; FieldLinks), not a3717d1e1's fix; the card a3a5677d42c4 sentence that misdescribed the refresh is gone. The aggregation context checks exactly: Line [('aggregation', [])], Basket [('association', [reached, through])]",
+          "state": "done"
+        },
+        {
+          "text": "Show both fail with _link_field's check narrowed (scratch worktree only). Done: with the check narrowed to the read kind, the aggregation example fails with [('aggregation', []), ('association', ['reached', 'through'])] and the composition example with [('composition', []), ('association', ['reached', 'through'])]; worktree removed",
+          "state": "done"
+        },
+        {
+          "text": "Run the Clean Engineering reading specs, commit with --only, push, report. All 16 reading unit specs pass (graph_reading 108); f135ec59d pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Sound (f135ec59d): all 108 examples pass; narrowing FieldLinks._link_field's check (call_links.py:136) to the read kind fails exactly the two intended examples and nothing else; the wrong comment is gone and the new one is true; the exact checks are not brittle (marks are listed in a fixed order). Three minor wording problems, none blocking:\n(1) graph_reading_spec.py:607-610: the older comment still says only the read mark keeps the written aggregation, but FieldLinks' any-kind check is needed too.\n(2) graph_reading_spec.py:629: 'should keep only the relationship the person wrote' checks only the till's relationships with Line; the name should say so.\n(3) graph_reading_spec.py:675: the comment names commit a3717d1e1 where it should name the behaviour (ClassNodes._forget_read_of, which acts when the model is read).\nOne wording card for Reading covers all three, since they are in the same spec.",
+          "state": "done",
+          "title": "Review: sound; three wording fixes in the reading spec's comments and one example name"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A refresh that links the till again never reads a field relationship back beside a written one, and a spec says so"
+    },
+    {
+      "id": "c29ec97c0ff4",
+      "text": "Review of 30f81e1f461f (f135ec59d), three wording problems in cdd_guidance/practices/clean_engineering/reading/graph_reading_spec.py: (1) lines 607-610, the comment for cards 1f9a67ec31b2 and bea349e7e47c says only the read mark keeps the written aggregation from being dropped and read as an association; f135ec59d showed FieldLinks._link_field's any-kind check (call_links.py:136) is needed too, so say both. (2) line 629, 'should keep only the relationship the person wrote' checks only the till's relationships with Line; name it so ('...with Line'). (3) line 675, the comment names commit a3717d1e1; name the behaviour instead (ClassNodes._forget_read_of, which acts when the model is read). Comments and names only, no behaviour change. Run graph_reading_spec, commit with --only and push.",
+      "steps": [
+        {
+          "text": "Reword the three comments and the example name. Done: (1) the aggregation context's comment names both safeguards, no read mark (ClassNodes.link_types) and FieldLinks making none for a pair with one of any kind; (2) 'should keep only the relationship the person wrote with Line'; (3) the composition comment names ClassNodes._forget_read_of, not a3717d1e1",
+          "state": "done"
+        },
+        {
+          "text": "Run graph_reading_spec, commit with --only, push, report. graph_reading_spec 108 pass; 41d08d5dd pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Sound, no problems (41d08d5dd): comments and one example name only, no behaviour change; 108 examples pass. The aggregation comment's two safeguards match ClassNodes._forget_links_of (code_read.py:472-486) and FieldLinks._link_field's any-kind check (call_links.py ~136); the renamed example checks exactly the till's relationships with Line; ClassNodes._forget_read_of exists (code_read.py:445) and acts when the model is read. No fix cards queued.",
+          "state": "done",
+          "title": "Review: sound, no problems; wording only, every comment true against the code"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "The reading spec's comments and an example name say exactly what is tested"
+    },
+    {
+      "id": "3ceb3417e454",
+      "text": "From pml-web's lead chat (0c36d6c2), the person's request for the canvas render (CDD side). Fix it test-first with specs, push, and say what changed. Do not publish pml-web's canvas or any canvas: nothing is published unless the person says so in chat (fa0682868).\n\n\"The prototype must be as interactive as Leo's prototype, and not restricted to the steps and scenarios. A person can click through any combination of interactions on the canvas screens, including ones no scenario step covers, and that is fine. Today a screen only replays the interactions the scenario steps drive. Make the canvas screens free to use, the way Leo's prototype is, while the story explorer can still drive a step's interaction when a step is chosen.\"\n\nFind where a rendered screen limits its interactions to the steps' STEP_ACTIONS (story_screen.py, fixture_screen.py, step_paths.py, the screen's page script, explorer.dc.html's play), and make every control on a screen work on its own, through the screen's own handlers on the fixture state, while choosing a step in the story explorer still sets the screen to that step and drives its interaction. Keep the walk (screen_walk.py) checking each step's When changes the screen.",
+      "steps": [
+        {
+          "text": "Find what limits a screen to the steps' interactions: found StoryScreen (story_screen.py) wraps every screen's markup in a frame with onClickCapture=advance, so any button or link press before the last step group calls the explorer's go to the next step group; the props change, the fixture bar reloads and the ported component (GuidancePage, Leo's flow) resets to that step, wiping what the press did. The components' own handlers (GuidancePage controls(), flow's go) already work on their own state. The explorer's play and the walk (screen_walk.py) drive steps through props only, never through advance.",
+          "state": "done"
+        },
+        {
+          "text": "Flow B (known area: story_screen_heavy_spec runs the screen's script in Node): story_screen_spec and story_screen_heavy_spec now say a press leaves the explorer where it is; both failed for the right reason",
+          "state": "done"
+        },
+        {
+          "text": "Removed advance and the frame's onClickCapture from StoryScreen; story_screen.py docstring, story_canvas.md (prototype screens, explorer-drives-the-screen, selection-in-view) and ux.md rule 10 updated; story_screen_spec and ux_spec pass; committed cd4ce2e11 and pushed",
+          "state": "done"
+        },
+        {
+          "text": "Nothing re-rendered or published (fa0682868); heavy specs to run: story_screen_heavy_spec, screen_walk_heavy_spec, story_explorer_heavy_spec, project_story_canvas_heavy_spec; the next render drops the frame's click from every screen",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Canvas screens free to use, like Leo's prototype"
+    },
+    {
+      "id": "786ec81ea814",
+      "text": "From pml-web's lead chat (0c36d6c2), the person's request for the story explorer (CDD side). Fix it test-first with specs, push, and say what changed. Do not publish any canvas: nothing is published unless the person says so in chat.\n\n\"The examples in the story explorer:\n a) Each examples table is based on the domain class it represents, and only that class. For instance a plan has no cart example.\n b) The first column is labelled by the example's rationale, such as 'A plan with a recurring discount', not by the plan name.\n c) Each example's label is tied to the scenario it validates.\n d) Examples can be expanded from the steps. Clicking a domain term opens its class, and the class view shows that class's example table, filtered to the scenario.\nThe person thinks this is a missing edge in the graph (example to scenario, term to class to example), a missing part of the story explorer, or both: find which. Say what the examples markdown must hold so the graph reads it, such as the rationale column and the scenario link, so pml-web's examples files can be written to match.\"\n\nFirst find, on the knowledge graph and in the explorer, which of these exist: example to its class (only that class), example rationale, example to the scenario it validates, step's domain term to its class, class to its examples. Join only through links and path identities, never by name matching (graph-identity rule); examples hang under their story. Then fix what is missing in the Stories reading and/or the explorer (class_cards.py, explorer.dc.html, project_story_canvas.py), and write down the examples markdown format the graph reads (rationale column, scenario link) in the Stories guidance, so pml-web can write its examples files to match. pml-main-desktop's chat asked for this, so its earlier hold on class_cards.py and explorer.dc.html does not apply here; still check git log on those files first and re-read before editing.",
+      "steps": [
+        {
+          "text": "Find which joins exist on the graph and in the explorer: example to class, rationale, example to scenario, term to class, class to examples",
+          "state": "done"
+        },
+        {
+          "text": "Stories reading: a table holds one class's examples (group heading link, else first column header link); a row keeps its rationale column (160fa1878)",
+          "state": "done"
+        },
+        {
+          "text": "Class box data: a class's rows are only those that demonstrate it on the graph, labelled by rationale else name, with the paths of the scenarios that validate them, titled by their story or outline (c16e71cf7)",
+          "state": "done"
+        },
+        {
+          "text": "Explorer: the box starts filtered to what the reader picked, each row's label leads it and opens the scenario it validates (5063eb907); story_explorer_heavy_spec updated, for the lead to run",
+          "state": "done"
+        },
+        {
+          "text": "Stories guidance: the examples table format the graph reads, in stories.md scenarios Guidance (5f6ef8233); specs run, committed, pushed, reported",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Story explorer examples by class, rationale and scenario"
+    },
+    {
+      "id": "5a15cbcc0e35",
+      "text": "From pml-web's lead chat (0c36d6c2): fix test-first, push, and say what changed. Do not publish anything of pml-web's.\n\n\"pml-web's ux/ux.json now holds step links in two forms. About 272 showsSteps links read 'stories:<Kind>:tests/story_tests/\u2026'. The interaction links written from the plan files read 'stories:<Kind>:story_tests/\u2026', since the graph root is tests. Something in CDD rewrote the showsSteps form after 14:31 today, probably a node tool or the render. Whichever root the story canvas render loads, one set won't match. Say which form is right, make every writer use it, and give a way to settle the existing file.\"\n\nRead pml-web's ux/ux.json and its git log (C:\\dev\\paradise-mobile\\pml-web) only, never editing pml-web's files. Find which CDD writer (node tool, render's ux.json write-back, _name_prototypes, step_paths, interaction writers) wrote 'tests/story_tests/\u2026' after 14:31, decide the one right form by the graph-identity rule (path identity relative to the Stories practice's root), make every writer write it, and give pml-web a way to settle its existing file (a CDD tool or a render that rewrites old-form links by path identity, never word matching).",
+      "steps": [
+        {
+          "text": "Find the writer: the render's ux.json write-back (ProjectStoryCanvas._name_prototypes -> UxGraphSlice.text_of) writes each link under the id the graph that rendered gives it. ux.render_story_canvas through the cdd server reads with the session's graph, which names files from the project's root (tests/story_tests/..., tests/.context/story-map.md), and the slice read re-linked pml-web's story_tests/... links to those ids (SliceLinkRead._rerooted, 0016d0ca2) and wrote them back: that turned 269 showsSteps and 43 shows links into the tests/ form after 14:31. pml-web's render.py and plan-files script read Stories at tests (load_working_copy) and write story_tests/.... No CDD code writes showsSteps any more (d872bef19); none of my commits today touched these writers.",
+          "state": "done"
+        },
+        {
+          "text": "Decide the form: the id with its file named from the practice's folder in .context/config.json practice_folders (stories: tests -> story_tests/..., .context/story-map.md), the form at pml-web's HEAD; CDD's own config names '.', so CDD's ux.json is unchanged",
+          "state": "done"
+        },
+        {
+          "text": "Test-first in slice_links_spec (3 failed for the right reason), then LinkForm in slice_links.py: UxGraphSlice.of_file writes every link into another practice in that form, and restore_links reads that form by path, with the old form still re-linked by path (never words); slice_links, graph_slice, story_link and project_story_canvas specs pass; committed 681625f33 and pushed",
+          "state": "done"
+        },
+        {
+          "text": "Settling pml-web's file: its next canvas render (render.py or ux.render_story_canvas, once the server serves 681625f33) reads both forms by path and writes ux.json back with every link in the story_tests/ form; no pml-web file edited here",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "One form for the UX map's step links"
+    },
+    {
+      "id": "0df7a6804e8a",
+      "text": "From pml-web's lead chat (0c36d6c2): fix test-first, push, and say what changed. Do not publish anything of pml-web's: no board writes, no publish.\n\n\"render.render of clean-engineering-model to whiteboard on pml-web's src/.context/domain-model.md fails: 'RenderFailed: the render's worker process exited with 1: ValueError: The board already holds an element inheritance.af99f3dcd44e'. The drawio render of the same file worked. src/.context/domain-model.whiteboard stays stale. Reproduce it on pml-web's model.\"\n\nReproduce on a copy of pml-web's src/.context/domain-model.md (C:\\dev\\paradise-mobile\\pml-web; read only, never edit or render into pml-web's folder), find why the whiteboard render makes the same inheritance element twice (two classes with the same base, a base read twice, an id made from names that collide), fix it where the id or the element is made, keeping identities by path, and write the failing spec first.",
+      "steps": [
+        {
+          "text": "Reproduce the whiteboard render failure on a scratch copy of pml-web's src/.context/domain-model.md: reproduced, ValueError 'The board already holds an element inheritance.af99f3dcd44e' (markdown parse then WhiteboardCleanEngineeringModel.render, about 5 minutes on that model)",
+          "state": "done"
+        },
+        {
+          "text": "Find why the inheritance element is made twice: found. A model past one page draws a page per module, each showing the other module's classes as imported cards. A class of module X deriving from a class of module Y is drawn on both pages (page X imports the base, page Y imports the subclass as an inbound inheritance), and _ClassBoardPage._board_arrow keyed both arrows by kind + the two class names alone, so they shared one id.",
+          "state": "done"
+        },
+        {
+          "text": "Write the failing spec at the smallest case: whiteboard_class_model_spec 'too big for one page / where a class of one module derives from a class of the other' failed with ValueError The board already holds an element 'inheritance.409d171754da'",
+          "state": "done"
+        },
+        {
+          "text": "Fix in _ClassBoardPage._board_arrow: an arrow ending at an imported card is keyed by the page's names too (parts 'imported'), as the imported card is; arrows between the page's own classes keep their ids. whiteboard spec 43/43, class_model_trip 50/50, ddd whiteboard 23/23; pml-web copy renders OK",
+          "state": "done"
+        },
+        {
+          "text": "Commit with --only, push, report: 2c4cbd26d pushed to main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Board",
+      "title": "Whiteboard render of a model with inheritance"
+    },
+    {
+      "id": "9f6d9fbbde7e",
+      "text": "The lead's heavy run after card 786ec81ea814: story_explorer_heavy_spec.py fails one example. \"a story explorer whose steps link domain terms to their classes that a reader clicks a term in a step it should draw the class a member's own type edge names as a term naming that class's box\" raises CalledProcessError (node exited 1) on `steps()[2].pick(click('sm-term', 'ddd:EntityRoot:.context/domain-model.md:Cart')); return boxes()[0].sections[0].members[1].parts...`. Likely the filter now starting on (In scope only) hides the member, so members[1] is undefined. Fix it the right way: decide whether the spec or explorer.dc.html is wrong, keep the filter default you chose unless the cause says otherwise, and run the whole story_explorer_heavy_spec.py until it passes.",
+      "steps": [
+        {
+          "text": "Find the cause: the class box filter now starts on and hides lines, a member the picked step does not use, so members[1] is undefined; the explorer is right, the spec read a member it no longer showed",
+          "state": "done"
+        },
+        {
+          "text": "Fix the spec: switch the filter off in that example, whose subject is how a member's line draws its terms",
+          "state": "done"
+        },
+        {
+          "text": "Run the whole story_explorer_heavy_spec.py (92 pass), commit --only, push (9843adf93), report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "Story explorer heavy spec fails after the examples change",
+      "is_open": true
+    }
+  ]
+}
