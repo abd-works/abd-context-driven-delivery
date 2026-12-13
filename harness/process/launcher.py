@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 import subprocess
 import sys
 import time
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 from xml.sax.saxutils import escape as xml_escape
@@ -219,13 +221,50 @@ class OutsideJobLauncher:
         return completed.returncode == 0
 
 
+class EnvironmentChanges(NamedTuple):
+    """What a start's environment set or changed on top of the environment of the process that started it, and the
+    names it left out of it: all of a start's environment a pid file keeps. The starter's own variables, such as a
+    chat's messaging token and its account and organisation ids, stay out of the file, since it is plain text and
+    outlives the process; a start again takes them from its own environment."""
+
+    variables: dict[str, str]
+    left_out: tuple[str, ...]
+
+    @classmethod
+    def from_environment(cls, environment: Mapping[str, str], inherited: Mapping[str, str]) -> EnvironmentChanges:
+        """The changes environment makes to inherited, the environment of the process that starts it."""
+        variables = {name: value for name, value in environment.items() if inherited.get(name) != value}
+        return cls(variables, tuple(sorted(name for name in inherited if name not in environment)))
+
+    @classmethod
+    def from_fields(cls, fields: dict) -> EnvironmentChanges:
+        return cls(dict(fields["variables"]), tuple(fields["left_out"]))
+
+    def fields(self) -> dict:
+        return {"variables": self.variables, "left_out": list(self.left_out)}
+
+    def applied_to(self, inherited: Mapping[str, str]) -> dict[str, str]:
+        """inherited, without the names left out and with the variables set."""
+        kept = {name: value for name, value in inherited.items() if name not in self.left_out}
+        return {**kept, **self.variables}
+
+
 class ProcessStart(NamedTuple):
-    """What a launched process was started with, so it can be started again the same way."""
+    """What a launched process was started with, so it can be started again the same way: its environment as the
+    changes the start made to its starter's own, never the whole environment."""
 
     command: list[str]
     folder: Path
-    environment: dict[str, str]
+    environment_changes: EnvironmentChanges
     log_path: Path
+
+    @classmethod
+    def from_fields(cls, fields: dict) -> ProcessStart:
+        return cls(fields["command"], Path(fields["folder"]), EnvironmentChanges.from_fields(fields["environment_changes"]), Path(fields["log_path"]))
+
+    def fields(self) -> dict:
+        return {"command": self.command, "folder": str(self.folder), "environment_changes": self.environment_changes.fields(),
+                "log_path": str(self.log_path)}
 
 
 class LaunchedProcess:
@@ -246,8 +285,15 @@ class LaunchedProcess:
         """Start command in folder with environment, its output appended to log_path, and keep the process started as
         this one's; raises *OutsideJobStartFailed* saying what failed and how to fix it."""
         started = self._launcher.start(command, folder, environment, log_path)
-        self._record(started, ProcessStart(command, Path(folder), environment, Path(log_path)))
+        changes = EnvironmentChanges.from_environment(environment, os.environ)
+        self._record(started, ProcessStart(command, Path(folder), changes, Path(log_path)))
         return started
+
+    def start_again(self, previous: ProcessStart) -> RunningProcess:
+        """Start the process as previous started it, with this process's own environment and the changes previous made
+        to its starter's; raises *OutsideJobStartFailed* saying what failed and how to fix it."""
+        environment = previous.environment_changes.applied_to(os.environ)
+        return self.start(previous.command, previous.folder, environment, previous.log_path)
 
     @property
     def started_with(self) -> ProcessStart | None:
@@ -255,13 +301,11 @@ class LaunchedProcess:
         process it replaced again; none when it started none."""
         try:
             fields = json.loads(self._pid_file.read_text(encoding="utf-8")).get("start")
+            return ProcessStart.from_fields(fields) if fields else None
         except FileNotFoundError:
             return None
-        except ValueError as unreadable:
+        except (ValueError, KeyError, TypeError) as unreadable:
             raise PidFileUnreadable(self._pid_file, unreadable) from unreadable
-        if not fields:
-            return None
-        return ProcessStart(fields["command"], Path(fields["folder"]), fields["environment"], Path(fields["log_path"]))
 
     @property
     def running(self) -> RunningProcess | None:
@@ -296,9 +340,7 @@ class LaunchedProcess:
 
     def _record(self, process: RunningProcess, start: ProcessStart) -> None:
         started = process.started_at
-        fields = {"name": self.name, "pid": process.pid, "started_at": started.isoformat() if started else None,
-                  "start": {"command": start.command, "folder": str(start.folder), "environment": start.environment,
-                            "log_path": str(start.log_path)}}
+        fields = {"name": self.name, "pid": process.pid, "started_at": started.isoformat() if started else None, "start": start.fields()}
         self._pid_file.parent.mkdir(parents=True, exist_ok=True)
         writing = self._pid_file.with_name(f"{self._pid_file.name}.writing")
         writing.write_text(json.dumps(fields), encoding="utf-8")

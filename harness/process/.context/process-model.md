@@ -15,11 +15,39 @@ One process CDD keeps under a name, such as a lane's cdd server, its front door,
 + name: str
 + running: RunningProcess | None
 	// the process it started, while that still runs; raises PidFileUnreadable when its pid file holds something else
++ started_with: ProcessStart | None
+	// what it last started its process with, as its pid file keeps it; raises PidFileUnreadable when the file holds something else
 ----
 + start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
 	// raises OutsideJobStartFailed, saying what failed and how to fix it
++ start_again(previous: ProcessStart): RunningProcess
+	// starts it as previous started it, with this process's own environment and the changes previous made to its starter's
 + stop(wait_seconds: float): None
 ---<<starts through>>--> OutsideJobLauncher
+---<<keeps in its pid file>>--> ProcessStart
+
+## ProcessStart
+
+What a launched process was started with, kept in its pid file so a restart whose new code does not start can start the process it replaced again (`launcher.py`): the command, the folder it ran in, the log its output went to, and its environment as the changes the start made to the starter's own (*EnvironmentChanges*), never the whole environment.
+
+------
++ command: list[str]
++ folder: Path
++ << composition >> environment_changes: EnvironmentChanges
++ log_path: Path
+
+## EnvironmentChanges
+
+What a start's environment set or changed on top of the environment of the process that started it, and the names it left out of it: all of a start's environment a pid file keeps (`launcher.py`). The starter's own variables, such as a chat's messaging token and its account and organisation ids, stay out of the file, since it is plain text and outlives the process; a start again takes them from its own environment.
+
+------
++ variables: dict[str, str]
++ left_out: tuple[str, ...]
+----
++ {static} from_environment(environment: Mapping[str, str], inherited: Mapping[str, str]): EnvironmentChanges
++ {static} from_fields(fields: dict): EnvironmentChanges
++ fields(): dict
++ applied_to(inherited: Mapping[str, str]): dict[str, str]
 
 ## OutsideJobLauncher
 

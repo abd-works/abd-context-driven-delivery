@@ -150,7 +150,7 @@ class ServerDaemon(ABC):
         self.log.write_line(f"starting {self} again on the code it ran before: the restarted server did not start")
         with LockFile(self.log.path.with_name("start.lock"), self.START_SECONDS).held():
             try:
-                self.process.start(*previous)
+                self.process.start_again(previous)
                 return self._wait_until_answering()
             except (OutsideJobStartFailed, ServerDidNotStart) as failed:
                 self.log.write_line(f"{self} did not start again either: {failed}")
