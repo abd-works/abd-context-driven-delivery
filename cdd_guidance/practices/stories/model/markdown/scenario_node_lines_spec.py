@@ -12,6 +12,7 @@ from mamba import after, before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 from harness.graph.graph import Graph
+from harness.graph.node_lines import NodeLines
 
 MAP_FILE = "story-map.md"
 STORY_MAP = "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n"
@@ -84,3 +85,69 @@ with description("the lines a scenarios document writes a scenario on, moved bef
 
         with it("should leave every node on the lines a fresh read gives it"):
             expect(_lines_held(self.graph)).to(equal(_lines_held(_read(self.root))))
+
+
+BROKEN_SCENARIOS = (
+    "# Sub-epic: Fill Cart\n"
+    "\n"
+    "## Story: Add Book\n"
+    "\n"
+    "#### Scenario: Add one book\n"
+    "\n"
+    "*Given* an empty cart  \n"
+    "*When* the Shopper adds a book  \n"
+    "*Then* the cart holds the book  \n"
+    "  *And* the cart shows one line\n"
+    "\n"
+    "#### Scenario: Add no book\n"
+    "\n"
+    "*When* the Shopper adds nothing  \n"
+    "*Then* the cart is empty\n"
+)
+BROKEN_LINES = BROKEN_SCENARIOS.splitlines(keepends=True)
+
+
+def _step_lines(graph: Graph, scenario: str, held: str) -> tuple:
+    """The lines of the scenario named scenario, and those of its step, or a step chained onto one, whose line holds
+    held."""
+    nodes = graph.practices.named("stories").reading.in_graph.nodes()
+    owner = next(node for node in nodes if node.type == "Scenario" and node.name == scenario)
+    step = next(node for node in nodes if node.source is not None and node.source.file == SCENARIOS_FILE and node.type not in ("Scenario", "File") and held in node.name)
+    return ScenarioNodeLines(owner, graph.file_texts), NodeLines(step, graph.file_texts)
+
+
+with description("the lines a scenarios document writes a scenario on, a step of it taken out") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / SCENARIOS_FILE).parent.mkdir(parents=True)
+        (self.root / MAP_FILE).write_text(STORY_MAP, encoding="utf-8")
+        (self.root / SCENARIOS_FILE).write_text(BROKEN_SCENARIOS, encoding="utf-8")
+        self.graph = _read(self.root)
+        self.written = lambda: (self.root / SCENARIOS_FILE).read_text(encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that is its scenario's last step"):
+        with before.each:
+            scenario, step = _step_lines(self.graph, "Add no book", "the cart is empty")
+            scenario.step_taken_out(step)
+
+        with it("should write the step left last without the line break a step another step follows ends in"):
+            expect(self.written()).to(equal("".join([*BROKEN_LINES[:13], "*When* the Shopper adds nothing\n"])))
+
+    with context("that is a step chained onto its scenario's last step, the last line of its steps"):
+        with before.each:
+            scenario, step = _step_lines(self.graph, "Add one book", "the cart shows one line")
+            scenario.step_taken_out(step)
+
+        with it("should write the step it was chained onto without the line break"):
+            expect(self.written()).to(equal("".join([*BROKEN_LINES[:8], "*Then* the cart holds the book\n", *BROKEN_LINES[10:]])))
+
+    with context("that another step follows"):
+        with before.each:
+            scenario, step = _step_lines(self.graph, "Add one book", "the Shopper adds a book")
+            scenario.step_taken_out(step)
+
+        with it("should keep the line break of the step above it"):
+            expect(self.written()).to(equal("".join([*BROKEN_LINES[:7], *BROKEN_LINES[8:]])))

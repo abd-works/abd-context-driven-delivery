@@ -51,6 +51,27 @@ class ScenarioNodeLines(NodeLines):
                     first -= 1
             self._replace(first, last, [])
 
+    def step_taken_out(self, step: NodeLines) -> None:
+        """Take out step's lines, the line a step of the scenario opens with and the lines chained onto it, or a step
+        chained onto one; then end the step line above them without a markdown line break when no step line follows it
+        now, as the scenarios template writes a step no other step follows (card 1ea6ea9a7095); then take out each
+        heading of the scenario left heading nothing (``headings_heading_nothing_taken_out``)."""
+        above = step._span[0] - 1
+        step.take_out()
+        self._line_break_taken_off(above)
+        self.headings_heading_nothing_taken_out()
+
+    def _line_break_taken_off(self, at: int) -> None:
+        """End line at of the file without its markdown line break when it is a step line that ends in one and no step
+        line follows it."""
+        lines = self._stripped
+        if at < 1 or at > len(lines):
+            return
+        line = lines[at - 1]
+        following = lines[at] if at < len(lines) else ""
+        if STEP_LINE.match(line) and line.endswith(_LINE_BREAK) and not STEP_LINE.match(following):
+            self._replace(at, at, [line[:-len(_LINE_BREAK)]])
+
     def taken_out(self) -> None:
         """Take its lines out of the file with the blank line that parts it from the next, every line after them moved
         up."""
