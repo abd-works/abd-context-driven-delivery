@@ -134,7 +134,7 @@ The *ChangeLog* is the session's record of every edit not yet folded into the sa
 
 ## FailedWrite
 
-A *FailedWrite* is a change a node could not write in one format: the change, the format, the file and the error. It is what the chat is told, and what the chat synchs once it has fixed the file or the code.
+A *FailedWrite* is a change a node could not write in one format: the change, the format, the file and the error. The file is the one that format writes for the node (`PersistentNode.file_in`): where the graph places the node in that format, a drawing beside a file it is written in, and only else the file its tools named it by, since a failure naming a file the format never writes sends the chat to fix the wrong file (card 65dea786592b). It is what the chat is told, and what the chat synchs once it has fixed the file or the code.
 
 + FailedWrite(change: NodeChange, format: str, file: Path, error: str)
 ------

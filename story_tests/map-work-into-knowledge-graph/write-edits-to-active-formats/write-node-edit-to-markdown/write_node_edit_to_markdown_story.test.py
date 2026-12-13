@@ -1045,8 +1045,8 @@ with story("Write Node Edit To Markdown"):
             # Agent -> domain-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("markdown", change)
             #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> OwnLinesNotWritten -> WriteFailuresTold.failed(FailedWrite)
             self.project.call_from_chat("domain-class.rename", file=AGGREGATE_CODE, read_path="ordering/order/order-repository", name="OrderArchive")
-        with then("the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and the code file"):
-            expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/order/order-repository) to {AGGREGATE_CODE}")]).not_to(be_empty)
+        with then("the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and `.context/domain-model.md`, the model document markdown writes"):
+            expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/order/order-repository) to {DOMAIN_MODEL}")]).not_to(be_empty)
         with and_("`.context/domain-model.md` is as it was"):
             expect(self.project.written).to(equal(self.model_text))
         with and_("the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it"):

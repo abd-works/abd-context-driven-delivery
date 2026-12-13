@@ -15,6 +15,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -177,14 +178,21 @@ def _edited_node(base: type, made) -> object:
         self.name = name
         return self
 
+    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+        # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write;
+        # a drawing kept by a fidelity is counted as drawn, and one that cannot be opened raises an OSError naming no file.
+        outcome["drawn"] += 1
+        outcome.setdefault("drawn_by", []).append(id(self))
+        if outcome.get("draws") is OSError:
+            raise OSError("the drawing is open in another program")
+        return outcome.get("draws", False)
+
     kind = type(f"Edited{base.__name__}", (base,), {
         "persisted_on": property(lambda self: graph),
         "change_file": property(lambda self: "cart.md"),
         "change_path": property(lambda self: "cart"),
         "fidelities_writing": property(lambda self: self.__dict__.setdefault("_fidelities", [_Fidelity("model", ["markdown"])])),
-        # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write;
-        # a drawing kept by a fidelity is counted as drawn.
-        "lines_written_in": lambda self, format, change: outcome.__setitem__("drawn", outcome["drawn"] + 1) or outcome.setdefault("drawn_by", []).append(id(self)) or outcome.get("draws", False),
+        "lines_written_in": lines_written_in,
         "written_file": property(lambda self: Path(tempfile.gettempdir()) / "no-drawing-beside" / "cart.md"),
         "rename": persisted(rename),
     })
@@ -494,6 +502,49 @@ with shared_context("a persistent node of a practice"):
 
         with it("should keep the change waiting for that format"):
             expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+
+    # Card 65dea786592b: a format's failed write named the file the node's tools named it by, a file that format never
+    # writes, as markdown's named a class's code file for a repository its model document writes (issue #218).
+    with context("that the graph places in a drawing, renamed while drawio is switched on for it"):
+        with before.each:
+            self.node.data[WRITTEN_IN_FACT] = {"drawio": ["cart.drawio", 1, 4]}
+            type(self.node).fidelities_writing_in = lambda node, format: node.fidelities_writing
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+
+        with context("that cannot write its lines yet"):
+            with before.each:
+                self.node.rename("Basket")
+
+            with it("should name the drawing in the failed write"):
+                expect([each.file for each in self.graph.failures_told.told]).to(equal(["cart.drawio"]))
+
+        with context("that cannot open the drawing, its failure naming no file"):
+            with before.each:
+                self.outcome["draws"] = OSError
+                self.node.rename("Basket")
+
+            with it("should name the drawing in the failed write"):
+                expect([each.file for each in self.graph.failures_told.told]).to(equal(["cart.drawio"]))
+
+        with context("from a view, and no longer held by the graph once answered"):
+            with before.each:
+                self.graph.held = None
+                _renamed_in_a_call(self.node, "Basket", lambda: None)
+                WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+            with it("should name the drawing in the failed write"):
+                expect([each.file for each in self.graph.failures_told.told]).to(equal(["cart.drawio"]))
+
+    with context("drawn in a drawing beside its file, that the graph places in no drawing, with drawio switched on for it"):
+        with before.each:
+            folder = Path(SPEC_FOLDERS.made(prefix="drawn-beside-"))
+            (folder / "cart.md").write_text("# Cart\n", encoding="utf-8")
+            (folder / "cart.drawio").write_text("<mxfile/>\n", encoding="utf-8")
+            type(self.node).written_file = property(lambda node: folder / "cart.md")
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+
+        with it("should name the drawing as the file a write in drawio fails on"):
+            expect(self.node.file_in("drawio")).to(equal("cart.drawio"))
 
 
 

@@ -898,11 +898,16 @@ class PersistentNode(ModelNode):
         took whole from that file."""
 
     def file_in(self, format: str) -> str:
-        """The file the graph places it in, in format (``Node.places``), which a write in format writes and fails on, as
-        a scenario's story test in python is; the file its tools named it by when the graph places it in none in format.
-        A failed write named the scenarios file python never writes (issue #218)."""
+        """The file a write in format writes and fails on: the one the graph places it in, in format (``Node.places``),
+        as a scenario's story test in python is; else, for a drawing, the drawing beside a file it is written in
+        (``_drawn_in``), which the graph places nothing in; else the file its tools named it by. A failed write named the
+        scenarios file python never writes (issue #218), and a class's code file for a repository its model document
+        writes in markdown (card 65dea786592b)."""
         place = self._graph_node.places.get(format)
-        return place.file if place is not None else self.change_file
+        if place is not None:
+            return place.file
+        drawn = self._drawn_in(format)
+        return drawn[0].relative_to(self._source_root).as_posix() if drawn is not None else self.change_file
 
     def _other_place_in(self, format: str) -> Location | None:
         """Its place in format, as the graph places it by the format each file is written in (``Node.places``), when
@@ -1106,7 +1111,7 @@ class PersistentNode(ModelNode):
         except LookupError as gone:
             for format in self.persisted_on.active_formats:
                 if format != self.lines_format:
-                    self._told_failed(FailedWrite(change, format, change.file, str(gone)), self.persisted_on.changes)
+                    self._told_failed(FailedWrite(change, format, self.file_in(format), str(gone)), self.persisted_on.changes)
             return
         if node is not self:
             node.took_over_from(self)
@@ -1160,7 +1165,7 @@ class PersistentNode(ModelNode):
             self._told_hand_edit(HandEdit.of(change, refused, format), log)
             return
         except OSError as error:
-            self._told_failed(FailedWrite(change, format, getattr(error, "filename", "") or self.change_file, str(error)), log)
+            self._told_failed(FailedWrite(change, format, getattr(error, "filename", "") or self.file_in(format), str(error)), log)
             return
         if not written:
             self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
