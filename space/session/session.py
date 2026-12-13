@@ -497,7 +497,9 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         record, where its work was brought when it closed, unless the worktree it kept is still its own. Kept in the
         main clone, the graph and progress cache of a session working in another checkout were written over the main
         checkout's own (card 9bdc641bb67d)."""
-        in_main_clone = checkout.resolve() == self.repo.main_clone.root.resolve()
+        main_clone = self.repo.main_clone.root
+        # Resolved only when they differ as written: a resolve asks the file system, and a board places every session.
+        in_main_clone = checkout == main_clone or checkout.resolve() == main_clone.resolve()
         is_open = self.record_folder.parent == self._sessions.folder
         if in_main_clone or not (is_open or is_its_own):
             return self.record_folder

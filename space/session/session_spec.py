@@ -1895,6 +1895,26 @@ with description("a session whose story map is drawn on a whiteboard") as self:
             )
 
 
+class _GuidanceProject:
+    """A project of its own, in a cdd home of its own, whose session alpha is switched to and selects Discovery and
+    Stories: what a context makes once in its before.all, so its examples read what one press left instead of each
+    paying the switch, the selection and the press again, 50 to 100 ms that put examples over the unit budget."""
+
+    def __init__(self) -> None:
+        self._home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp(prefix="session-guidance-")).resolve()
+        (self.repo / ".git").mkdir()
+        (self.repo / "work").mkdir()
+        sessions = Sessions(self.repo)
+        sessions.switch("alpha", self.repo / "work", create=True)
+        self.session = sessions.current()
+        self.session.guidance.select(["discovery"], ["stories"], None)
+
+    def close(self) -> None:
+        shutil.rmtree(self.repo, ignore_errors=True)
+        self._home.close()
+
+
 # The chat bar's stage buttons, practice dots, and format chips, and the Files app's toggles, are one selection the
 # session holds; every change raises its version, which a page waits on.
 with description("a session's guidance selection") as self:
@@ -1903,8 +1923,10 @@ with description("a session's guidance selection") as self:
         self.repo = Path(tempfile.mkdtemp(prefix="session-guidance-")).resolve()
         (self.repo / ".git").mkdir()
         (self.repo / "work").mkdir()
-        Sessions(self.repo).switch("alpha", self.repo / "work", create=True)
-        self.session = Sessions(self.repo).current()
+        # One Sessions switches and answers the session, so its practices are made once, not again for a second Sessions.
+        sessions = Sessions(self.repo)
+        sessions.switch("alpha", self.repo / "work", create=True)
+        self.session = sessions.current()
 
     with after.each:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -1987,28 +2009,32 @@ with description("a session's guidance selection") as self:
     # Requested 2026-12-07 (issue #146): "toggles need to be independant of the filtering if the filter fails for ny
     # reason the chips still need to toggle". A press records the chip, stage or practice first; changing each fidelity's
     # formats comes after it and never undoes it, so the play button runs on what the chips show.
+    # The press is made once for the context's examples, in a project of its own (_GuidanceProject), read through the
+    # session it was made in; the example that presses again runs last.
     with context("that has Discovery and Stories selected, with the fidelities' formats failing to change"):
-        with before.each:
+        with before.all:
             from space.session.practices.guidance_selection import GuidanceSelection
-            self.session.guidance.select(["discovery"], ["stories"], None)
+            self.pressed_project = _GuidanceProject()
+            self.pressed = self.pressed_project.session
             self.failing = patch.object(GuidanceSelection, "_format_fields", side_effect=RuntimeError("the formats did not change"))
             self.failing.start()
-            self.selected = self.session.toggle_guidance("format", "diagram")
+            self.selected = self.pressed.toggle_guidance("format", "diagram")
 
-        with after.each:
+        with after.all:
             self.failing.stop()
+            self.pressed_project.close()
 
         with it("should turn the diagram chip on"):
             expect({group.label: group.is_chosen for group in self.selected.formats}["diagram"]).to(equal(True))
 
         with it("should keep the story map's formats as they were"):
-            expect(Sessions(self.repo).current().practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
+            expect(self.pressed.practice("stories").guidance.fidelities.entries["story_map"].session_output.chosen_formats).to(equal(["markdown"]))
 
         with it("should name the diagram's formats in the command the play button runs"):
-            expect(Sessions(self.repo).current().guidance_selection().command("generate")).to(contain("drawio"))
+            expect(self.pressed.guidance_selection().command("generate")).to(contain("drawio"))
 
         with it("should still switch a stage pressed next"):
-            expect([stage.name for stage in self.session.toggle_guidance("stage", "specification").stages if stage.is_selected]).to(equal(["discovery", "specification"]))
+            expect([stage.name for stage in self.pressed.toggle_guidance("stage", "specification").stages if stage.is_selected]).to(equal(["discovery", "specification"]))
 
     with context("that has Discovery and Stories selected"):
         with before.each:
@@ -2044,10 +2070,14 @@ with description("a session's guidance selection") as self:
 
         # Reported 2026-11-26 (pip-1): two presses at the same moment, from two chats or the chat bar and the Files app,
         # each worked out the selection from what it read before the other wrote, so the second put the first back.
+        # Both presses are made once for the context's examples, in a project of its own (_GuidanceProject); the
+        # examples read the file both wrote through a chat's session read anew.
         with context("that has two format chips pressed at the same moment"):
-            with before.each:
-                other_chat = Sessions(self.repo).current()
-                record = self.session.record
+            with before.all:
+                self.pressed_project = _GuidanceProject()
+                session = self.pressed_project.session
+                other_chat = Sessions(self.pressed_project.repo).current()
+                record = session.record
                 write = record.update
                 pressed = []
 
@@ -2057,16 +2087,20 @@ with description("a session's guidance selection") as self:
                     write(change, said)
 
                 record.update = pressed_by_the_other_chat_first
-                self.session.toggle_guidance("format", "markdown")
+                session.toggle_guidance("format", "markdown")
                 record.update = write
+                self.read_anew = Sessions(self.pressed_project.repo).current().guidance_selection()
+
+            with after.all:
+                self.pressed_project.close()
 
             with it("should keep both presses, diagram on and markdown off"):
-                chips = {group.label: group.is_chosen for group in Sessions(self.repo).current().guidance_selection().formats}
+                chips = {group.label: group.is_chosen for group in self.read_anew.formats}
                 expect(chips).to(equal({"diagram": True, "markdown": False}))
 
             # The chat bar and an action bar draw one chip, so the selection sends it as an action bar's chip is sent.
             with it("should send each format chip in the shape of an action bar's, without what it has made"):
-                chip = data_of(Sessions(self.repo).current().guidance_selection().formats[0])
+                chip = data_of(self.read_anew.formats[0])
                 expect(sorted(chip)).to(equal(["formats", "is_chosen", "label", "offered"]))
 
         with context("that has a part pressed there is none of"):
