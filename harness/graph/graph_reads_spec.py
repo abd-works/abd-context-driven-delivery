@@ -654,6 +654,28 @@ with description("a graph opened again from the graph saved for its folder") as 
         with it("should refuse it as a hand edit, since the graph's story map is drawn there"):
             expect(lambda: self.again.file_texts.of(self.drawing)).to(raise_error(FileChangedOutside))
 
+    # Card 84a709f18acd: text written over the drawing that is no drawing at all was refused as a hand edit to keep, so a
+    # synch said the drawing was changed by hand rather than that it cannot be read.
+    with context("with the drawing of its story map written over by hand with text that is not a drawing"):
+        with before.all:
+            folder = self.folder / "overwritten"
+            (folder / ".context").mkdir(parents=True)
+            text = "# (E) Sell Books\n\n## (S) Customer --> Add Book\n"
+            (folder / ".context" / "story-map.md").write_text(text, encoding="utf-8")
+            formats = PRACTICE_CATALOGUE.create("stories").formats
+            self.drawing = folder / ".context" / "story-map.drawio"
+            self.drawing.write_text(formats.adapter_class("drawio")().render(formats.adapter_class("markdown")().parse(text)), encoding="utf-8")
+            stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            stories.reads.open(folder)
+            stories.reads.current(False)
+            stories.save_json()
+            self.drawing.write_text("not a drawing", encoding="utf-8")
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should hold its text as it is, keeping no hand edit, so the write refuses it as a drawing that cannot be read"):
+            expect(self.again.file_texts.of(self.drawing)).to(equal(["not a drawing"]))
+
 
 # #210: a warm read opening a saved graph of 214 MB settled the heap after it with a whole collection, which walked
 # every object of the cdd server for over a second while every call waited for the interpreter.

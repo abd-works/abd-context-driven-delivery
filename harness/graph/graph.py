@@ -22,6 +22,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
+from harness.graph.drawn_file import DrawnFile
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
@@ -2370,8 +2371,11 @@ class Graph(GraphExplorer):
         """Whether the graph's read of the file at path still holds it as it is: a file it never read holds no hand edit,
         nor does a file its manifest keeps that no practice's nodes stand on (``keeps_hand_edits_of``), such as a story
         map's whiteboard, whose text now is what an edit writes on, so a server that held a graph saved before its last
-        write still writes it."""
+        write still writes it; nor does a drawing or board written over with text that is none (*DrawnFile*), which is
+        no hand edit to keep: the write then refuses it as a file that cannot be read, saying so (card 84a709f18acd)."""
         if self.manifest is None or not self.manifest.file_key.changed_since_read(path):
+            return True
+        if DrawnFile(path).cannot_be_read:
             return True
         return not any(practice.reading.keeps_hand_edits_of(path) for practice in self.practices.opened.values())
 
