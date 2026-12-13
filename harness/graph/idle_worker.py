@@ -67,15 +67,16 @@ class IdleWorkerStop:
 
     def stop_if_idle(self, now: float) -> bool:
         """Stop the worker when it has had no order for the idle time by now and no build runs on it or waits for it;
-        whether it stopped it. A stop that fails leaves the worker counted idle, so the next look tries it again."""
+        whether it stopped it. A stop that fails, or answers that fail to be told, leave the worker counted idle, so the
+        next look tries again: stopping a worker already stopped does nothing, and the answers are told then."""
         if self._last_order_at is None or now - self._last_order_at < self._watched_by.idle_seconds:
             return False
         if self._builds_running() or not self._turn.acquire(blocking=False):
             return False
         try:
             self._worker.stop()
-            self._last_order_at = None
             self._stopped()
+            self._last_order_at = None
         finally:
             self._turn.release()
         return True

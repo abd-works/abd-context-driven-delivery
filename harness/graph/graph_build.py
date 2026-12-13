@@ -11,6 +11,7 @@ would have read back from a saved graph.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import shutil
@@ -22,7 +23,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedTurn
@@ -445,6 +446,19 @@ class BuildOrder:
         return JsonParts(self._document, depth).written_at(file)
 
 
+def _one_at_a_time(method: Callable[..., Any]) -> Callable[..., Any]:
+    """Run a method of *HeldAnswer* under its lock, so a thread never reads or changes its state half changed by
+    another: the idle thread telling it a worker stopped (*IdleWorkerStop*) holds only the worker's turn, while edits,
+    saves and reads of it hold the graph's reads (card f2e37243e29c)."""
+
+    @functools.wraps(method)
+    def under_lock(self: HeldAnswer, *arguments: Any) -> Any:
+        with self._lock:
+            return method(self, *arguments)
+
+    return under_lock
+
+
 class HeldAnswer:
     """The file of the last answer a worker gave one graph, or the graph's own saved file, while the graph holds exactly
     what it says. It counts every change to what the graph holds: the count when the graph took the answer, or was
@@ -457,6 +471,8 @@ class HeldAnswer:
     (``copy_for_open``), which no other server saves again, and which is removed once an answer replaces it (#217)."""
 
     def __init__(self, worker: KeptWorkerProcess) -> None:
+        # Every read and change of the state below is made under it, one thread at a time (``_one_at_a_time``).
+        self._lock = threading.RLock()
         self._folder: Path | None = None
         self._file: Path | None = None
         # The saved file's time and size when it stood for the graph, while _file is the graph's own saved file or the
@@ -483,12 +499,14 @@ class HeldAnswer:
         # must send the worker the whole graph names, since that change is one no file read again accounts for.
         self.first_change = ""
 
+    @_one_at_a_time
     def worker_gave(self, file: Path | None) -> None:
         """Note that the kept worker now holds the graph it answered at file, the last order it carried out; none when
         that order failed, which leaves the worker holding no graph. An answer the worker no longer holds stands for the
         graph only while its file is on disk, since a refresh's answer is held by the worker alone (#129)."""
         self._worker_holds = file
 
+    @_one_at_a_time
     def changed(self) -> None:
         """Count a change to what the graph holds; the first change after the answer stood for the graph, or after the
         last edit that wrote files, is noted with where it came from (``first_change``)."""
@@ -496,6 +514,7 @@ class HeldAnswer:
             self.first_change = _caller_of_change()
         self._revision += 1
 
+    @_one_at_a_time
     def changed_by(self, files: list[Path], since: int) -> None:
         """Note that the changes counted after since came from an edit that wrote files, as an edit made in place does,
         so the answer stands for the graph again once they are read again; when an earlier change since the answer was
@@ -510,6 +529,7 @@ class HeldAnswer:
         """The changes counted so far."""
         return self._revision
 
+    @_one_at_a_time
     def drop_replaced(self) -> None:
         """Remove the answers the graph replaced, called by a build that holds the worker's turn, so no worker is
         reading one; the answer the graph holds now is kept. The list is taken before the removal starts, so an
@@ -520,6 +540,7 @@ class HeldAnswer:
             if replaced != self._file:
                 replaced.unlink(missing_ok=True)
 
+    @_one_at_a_time
     def next_file(self) -> Path:
         """A file of this graph's for the next worker's answer."""
         if self._folder is None:
@@ -530,6 +551,7 @@ class HeldAnswer:
         self._count += 1
         return self._folder / f"answer-{self._count}.json"
 
+    @_one_at_a_time
     def keep(self, file: Path) -> None:
         """The graph now holds what file says; the answer it held before is no longer needed, though a worker carrying
         out another build's order may still be reading it, so it is removed only once a build next takes the worker's
@@ -541,6 +563,7 @@ class HeldAnswer:
         """A file of this graph's for the copy of its saved file's bytes a start opens it from (``opened_from``)."""
         return self.next_file()
 
+    @_one_at_a_time
     def opened_from(self, copy: Path, revision: int) -> None:
         """Note that copy, a file of this graph's (``copy_for_open``), holds the bytes of its saved file a start opened it
         from, what the graph held at revision: the next order names copy, at its time and size, so the worker reads the
@@ -552,6 +575,7 @@ class HeldAnswer:
             return
         self._stand_on(copy, file_stamp(copy), revision, owned=True)
 
+    @_one_at_a_time
     def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
         """Note that the graph's saved file, at stamp, its time and size, holds what the graph held at revision, as it
         does once a start opens the graph from it or the graph is saved: the next order names that file rather than
@@ -565,6 +589,7 @@ class HeldAnswer:
             return
         self._stand_on(file, stamp, revision)
 
+    @_one_at_a_time
     def worker_stopped(self) -> None:
         """Note that the kept worker was stopped for having no order (*IdleWorkerStop*): a refresh's answer it held in
         memory, with no file on disk, stands for nothing now, so the graph's saved file stands for the graph again while
@@ -591,23 +616,27 @@ class HeldAnswer:
         self._edited = set()
 
     @property
+    @_one_at_a_time
     def saved_stamp(self) -> tuple[int, int] | None:
         """The saved file's time and size, when the file standing for the graph is the graph's own saved file, which a
         worker reads only while it still holds them; none for a worker's answer."""
         return self._saved_stamp if self._kept_file is not None else None
 
     @property
+    @_one_at_a_time
     def stands_on_saved_file(self) -> bool:
         """Whether the graph holds exactly what its own saved file holds, as a start opens it, with no worker's answer
         taken since: its kept worker has been given no graph of it yet."""
         return self.saved_stamp is not None and self.file is not None
 
     @property
+    @_one_at_a_time
     def file(self) -> Path | None:
         """The answer the graph holds, when it has not changed since it took it."""
         return self._kept_file if self._taken_at == self._revision else None
 
     @property
+    @_one_at_a_time
     def file_with_edits(self) -> tuple[Path, list[Path]] | None:
         """The answer and the files edits wrote since the graph took it, when those edits are every change since: the
         graph holds what the answer says once those files are read again."""
@@ -615,12 +644,14 @@ class HeldAnswer:
             return None
         return self._kept_file, sorted(self._edited)
 
+    @_one_at_a_time
     def answer_gone(self) -> None:
         """Note that the answer the graph holds is gone, held neither by the worker nor by its file, or that the saved
         file was written again since, so the next order starts from the graph itself (#192)."""
         self._file = None
         self._saved_stamp = None
 
+    @_one_at_a_time
     def why_whole(self) -> str:
         """Why a build sends the worker the whole graph rather than this answer: no answer is kept, or the graph changed
         since by something no file read again accounts for, named with where its first such change came from."""
