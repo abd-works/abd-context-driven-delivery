@@ -316,6 +316,36 @@ with describe("an answer on disk that the graph replaces with a newer one"):
             expect(sorted(answer.name for answer in self.folder.iterdir())).to(equal(["answer-2.json"]))
 
 
+class _WritingWorker(_LiveWorker):
+    """A kept worker that carries out each order at once, writing the graph it built, an empty one, as its answer."""
+
+    def run(self, files: list[str]) -> int:
+        Path(files[1]).write_text(SavedGraph.from_graph(Graph()).text, encoding="utf-8")
+        return 0
+
+
+# Card e16432afb63d: a cdd server kept each graph's last answer on disk, 121 to 244 MB each, after it had read it, and
+# a restart left them behind, 840 MB on a disk that was nearly full.
+with describe("a worker's answer the graph has taken"):
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made())
+        self.answer = self.folder / "answer-1.json"
+        self.held = HeldAnswer(_LiveWorker())
+        graph = Graph()
+        build = WorkerBuild(graph, _WritingWorker(), threading.Lock(), None, self.held)
+        build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(graph)), self.answer)
+        self.held.keep(self.answer)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("is removed from disk, so the space it took is free again"):
+        expect(list(self.folder.iterdir())).to(equal([]))
+
+    with it("still stands for the graph while the kept worker holds it in memory"):
+        expect(self.held.file).to(equal(self.answer))
+
+
 class _OrderRefused:
     """An order the disk refuses to write for lack of space."""
 

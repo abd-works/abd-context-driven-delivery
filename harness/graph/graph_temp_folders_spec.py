@@ -19,6 +19,34 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 # No process runs with an id this large, so a folder named for it is one an ended process left behind.
 _ENDED_PROCESS = 999_999_999
 _HOURS_AGO = time.time() - 7 * 60 * 60
+# The ids the fake process table answers for: one process that has ended and one still running.
+_ENDED = 101
+_RUNNING = 202
+
+
+class _ProcessTable:
+    """The processes running, by id, as the system would answer for them; a spec ends one when it says so."""
+
+    def __init__(self, *running: int) -> None:
+        self.running = set(running)
+
+    def __call__(self, pid: int) -> bool:
+        return pid in self.running
+
+
+class _Later:
+    """Each look a sweep asks for later, with the seconds it waits, carried out only when the spec says time has passed."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[float, object]] = []
+
+    def __call__(self, seconds: float, look) -> None:
+        self.asked.append((seconds, look))
+
+    def pass_time(self) -> None:
+        asked, self.asked = self.asked, []
+        for _, look in asked:
+            look()
 
 
 def _folder(root: Path, name: str, touched: float | None = None) -> Path:
@@ -54,9 +82,12 @@ with description("the temp folders of a process's graph builds"):
 
     with context("with folders other processes left"):
         with before.each:
-            self.ended_answers = _folder(self.root, f"{ANSWERS_PREFIX}{_ENDED_PROCESS}-abc123")
-            self.ended_build = _folder(self.root, f"{BUILD_PREFIX}{_ENDED_PROCESS}-def456")
-            self.running = _folder(self.root, f"{ANSWERS_PREFIX}{os.getppid()}-ghi789")
+            self.processes = _ProcessTable(_RUNNING)
+            self.later = _Later()
+            self.folders = GraphTempFolders(self.root, processes=self.processes, later=self.later)
+            self.ended_answers = _folder(self.root, f"{ANSWERS_PREFIX}{_ENDED}-abc123")
+            self.ended_build = _folder(self.root, f"{BUILD_PREFIX}{_ENDED}-def456")
+            self.running = _folder(self.root, f"{ANSWERS_PREFIX}{_RUNNING}-ghi789")
             self.unnamed_old = _folder(self.root, f"{ANSWERS_PREFIX}k2j4h6g8", touched=_HOURS_AGO)
             self.unnamed_recent = _folder(self.root, f"{BUILD_PREFIX}m1n3b5v7")
             self.other = _folder(self.root, "cdd-graph-canvas-x9y8z7", touched=_HOURS_AGO)
@@ -80,13 +111,41 @@ with description("the temp folders of a process's graph builds"):
         with it("should keep a folder of any other kind"):
             expect(self.other.exists()).to(be_true)
 
+        # Card e16432afb63d: a restart's new server swept while the server it replaced was still ending, so that
+        # server's answers folders, 840 MB, stayed until the next restart.
+        with context("and the process still running at the sweep ending since"):
+            with before.each:
+                self.processes.running.discard(_RUNNING)
+
+            with it("should remove its folder when it looks again a while later"):
+                self.later.pass_time()
+                expect(self.running.exists()).to(be_false)
+
+            with it("should look no more once no folder's process is left running"):
+                self.later.pass_time()
+                expect(self.later.asked).to(equal([]))
+
+        with context("and the process still running at the sweep running still"):
+            with it("should keep its folder when it looks again"):
+                self.later.pass_time()
+                expect(self.running.exists()).to(be_true)
+
+            with it("should look again a while later"):
+                self.later.pass_time()
+                expect(len(self.later.asked)).to(equal(1))
+
+        with context("and swept again while it waits to look"):
+            with it("should wait to look once"):
+                self.folders.sweep()
+                expect(len(self.later.asked)).to(equal(1))
+
         with context("and folders left again since the first it made"):
             with it("should answer each folder a later sweep removes, with the bytes it held"):
-                again = _folder(self.root, f"{BUILD_PREFIX}{_ENDED_PROCESS}-tuv654")
+                again = _folder(self.root, f"{BUILD_PREFIX}{_ENDED}-tuv654")
                 expect(self.folders.sweep()).to(equal([RemovedFolder(again, 2)]))
 
             with it("should leave them to the next process, sweeping once"):
-                again = _folder(self.root, f"{BUILD_PREFIX}{_ENDED_PROCESS}-qrs321")
+                again = _folder(self.root, f"{BUILD_PREFIX}{_ENDED}-qrs321")
                 self.folders.made(ANSWERS_PREFIX)
                 expect(again.exists()).to(be_true)
 

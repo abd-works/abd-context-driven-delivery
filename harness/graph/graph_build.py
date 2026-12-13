@@ -477,8 +477,11 @@ class HeldAnswer:
     what it says. It counts every change to what the graph holds: the count when the graph took the answer, or was
     opened from or saved to its file, names the graph as it was then, and any change since makes the file stale. A
     change an edit made in place by writing files leaves the file standing for the graph once those files are read again
-    (``file_with_edits``), so the next refresh starts from it rather than from the whole graph. The answers live in a
-    folder of the graph's own, removed with it; the saved file is never removed, and stands only while it holds what it
+    (``file_with_edits``), so the next refresh starts from it rather than from the whole graph. A worker writes its
+    answers in a folder of the graph's own, removed with it, and each answer's file is removed once the graph has taken
+    it (*WorkerBuild*), so an answer stands only while the kept worker that gave it holds it in memory; once that worker
+    is stopped, the graph's saved file stands when it holds what the graph holds, else the next order holds the graph
+    written in (card e16432afb63d). The saved file is never removed, and stands only while it holds what it
     held then, by its time and size (``saved_stamp``), since another cdd server may save the same session's graph. A
     graph a cdd server opened from its saved file stands on a copy of the bytes it read, in its answers folder
     (``copy_for_open``), which no other server saves again, and which is removed once an answer replaces it (#217)."""
@@ -604,8 +607,8 @@ class HeldAnswer:
 
     @_one_at_a_time
     def worker_stopped(self) -> None:
-        """Note that the kept worker was stopped for having no order (*IdleWorkerStop*): a refresh's answer it held in
-        memory, with no file on disk, stands for nothing now, so the graph's saved file stands for the graph again while
+        """Note that the kept worker was stopped for having no order (*IdleWorkerStop*): an answer it held in memory,
+        whose file is removed once the graph takes it, stands for nothing now, so the graph's saved file stands for the graph again while
         it holds what the graph holds, and the next worker restores the graph from it rather than from the graph written
         into its order."""
         self._worker_holds = None
@@ -747,6 +750,9 @@ class WorkerBuild:
             # ten of them for one file's answer of 20,000 members, while chats' calls waited (#219).
             with SERVER_TURN, SETTLED_HEAP.paused():
                 self._take_answer(answer, changes_file)
+            # The graph and the kept worker each hold what the answer says now, so its file, 120 to 250 MB on this
+            # repository, is removed at once: kept, one per graph, it filled a disk nearly full (card e16432afb63d).
+            answer.unlink(missing_ok=True)
 
     def _failed(self, exit_code: int, answer: Path, errors_file: Path) -> None:
         """Remove what the worker wrote of answer, then raise *WorkerAnswerNotWritten* when it exited for lack of space
