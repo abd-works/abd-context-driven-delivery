@@ -1,12 +1,13 @@
 """The change log of a knowledge graph: every edit kept the moment it is made, with where each format has written up to."""
 
 import shutil
+import threading
 from pathlib import Path
 
-from expects import equal, expect, raise_error
+from expects import be_a, be_false, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, FidelityFormat, NodeChange
+from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, EditTurn, FidelityFormat, NodeChange
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -14,6 +15,22 @@ MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
 DRAWIO = FidelityFormat("stories", "story_map", "drawio")
 SCENARIOS_DRAWIO = FidelityFormat("stories", "scenarios", "drawio")
 MODEL_DRAWIO = FidelityFormat("ddd", "model", "drawio")
+
+
+def _from_another_thread(act):
+    """What act gives, or the error it raises, run on a thread of its own."""
+    outcome = {}
+
+    def run():
+        try:
+            outcome["value"] = act()
+        except Exception as error:
+            outcome["error"] = error
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join()
+    return outcome
 
 
 def _change(name: str, practice: str = "stories") -> NodeChange:
@@ -263,3 +280,57 @@ with description("the change log a graph keeps its edits in"):
 
         with it("should keep the member's name on disk, read back by another log of the file"):
             expect(ChangeLog(self.file).after(0)[0].named_before).to(equal({"member": "append"}))
+
+
+with description("the turn the edits of one change log take"):
+    with before.each:
+        self.turn = EditTurn()
+
+    with it("should be held by no thread before it is taken"):
+        expect(self.turn.is_held_here).to(be_false)
+
+    with context("that a thread takes it twice, as an edit inside another edit does"):
+        with before.each:
+            self.turn.acquire()
+            self.turn.acquire()
+
+        with after.each:
+            while self.turn.is_held_here:
+                self.turn.release()
+
+        with it("should still be held by the thread once it lets go of it once"):
+            self.turn.release()
+            expect(self.turn.is_held_here).to(be_true)
+
+        with it("should be free for another thread once it lets go of it twice"):
+            self.turn.release()
+            self.turn.release()
+            expect(_from_another_thread(lambda: self.turn.acquire(blocking=False))["value"]).to(be_true)
+
+        with context("that another thread, which does not hold it, lets go of it"):
+            with before.each:
+                self.refused = _from_another_thread(self.turn.release)
+
+            with it("should refuse it"):
+                expect(self.refused["error"]).to(be_a(RuntimeError))
+
+            with it("should keep the turn held by the thread that took it"):
+                expect(self.turn.is_held_here).to(be_true)
+
+            with it("should still need the holder to let go of it twice"):
+                self.turn.release()
+                expect(self.turn.is_held_here).to(be_true)
+
+    with context("that a block holding it raises an error"):
+        with before.each:
+            try:
+                with self.turn:
+                    raise ValueError("the edit failed")
+            except ValueError:
+                pass
+
+        with it("should be let go of"):
+            expect(self.turn.is_held_here).to(be_false)
+
+        with it("should be free for another thread"):
+            expect(_from_another_thread(lambda: self.turn.acquire(blocking=False))["value"]).to(be_true)

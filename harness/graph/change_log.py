@@ -239,7 +239,11 @@ class EditTurn:
         return taken
 
     def release(self) -> None:
-        """Let go of the turn this thread took once."""
+        """Let go of the turn this thread took once. A thread that does not hold it fails as the lock does, and the
+        count and the holder stay as they were (card f2a3244065d2)."""
+        if not self.is_held_here:
+            self._lock.release()
+            return
         self._depth -= 1
         if self._depth == 0:
             self._holder = None
