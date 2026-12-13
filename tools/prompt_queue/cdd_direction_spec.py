@@ -43,6 +43,26 @@ with describe(CddDirection):
         with it("reads in words as the practice's name"):
             expect(CddDirection.from_record({"practices": ["clean_engineering"]}).words).to(equal("Clean Engineering"))
 
+    # Card 5a3e470bceeb: a step about tests alone names TDD, the supplement every implementation fidelity works under,
+    # as the robots' CDD tool list says, and the queue refused it as no practice of CDD.
+    with context("that names a practice supplement, as a step about tests alone names TDD"):
+        with before.each:
+            self.direction = CddDirection.from_record({"practices": ["tdd"], "actions": ["validate"]})
+
+        with it("keeps the supplement by its slug"):
+            expect(self.direction.record).to(equal({"practices": ["tdd"], "actions": ["validate"]}))
+
+        with it("marks the supplement alone, in its own colour"):
+            expect(self.direction.marks).to(equal([{"fidelity": "", "stage": "", "practice": "TDD", "colour": "#FFD93D"}]))
+
+        with it("reads in words as the supplement's name"):
+            expect(self.direction.words).to(equal("TDD · validate"))
+
+    with context("that names a practice supplement beside the practice whose fidelity it supplements"):
+        with it("keeps both, with the practice's fidelity"):
+            direction = CddDirection.from_record({"practices": ["Clean Engineering", "TDD"], "fidelities": ["code"]})
+            expect(direction.record).to(equal({"practices": ["clean-engineering", "tdd"], "fidelities": ["clean-engineering-code"]}))
+
     with context("that names a fidelity the practice does not have"):
         with it("is refused, naming the word and the fidelities the practice has"):
             expect(lambda: CddDirection.from_record({"practices": ["Stories"], "fidelities": ["wireframes"]})).to(
@@ -55,6 +75,9 @@ with describe(CddDirection):
     with context("that names a practice CDD does not have"):
         with it("is refused, naming CDD's practices"):
             expect(lambda: CddDirection.from_record({"practices": ["Poems"]})).to(raise_error(CddGuidanceUnknown, contain("clean-engineering")))
+
+        with it("is refused, naming CDD's practice supplements too"):
+            expect(lambda: CddDirection.from_record({"practices": ["Poems"]})).to(raise_error(CddGuidanceUnknown, contain("bdd, tdd.")))
 
     with context("that names an action CDD does not have"):
         with it("is refused, naming CDD's actions"):

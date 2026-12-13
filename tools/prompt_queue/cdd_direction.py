@@ -43,6 +43,7 @@ class _HeldPractices:
 
     def __init__(self) -> None:
         self._practices: PracticeSet | None = None
+        self._supplements: list[PracticeGuidance] | None = None
         self._lock = threading.Lock()
 
     def practices(self) -> PracticeSet:
@@ -51,12 +52,22 @@ class _HeldPractices:
                 self._practices = PRACTICE_CATALOGUE.create_all()
             return self._practices
 
+    def supplements(self) -> list[PracticeGuidance]:
+        """Every registered practice supplement, such as TDD, which a step about tests alone names: it has no fidelity
+        of its own, so a direction names it as a practice and the fidelity it supplements from that practice."""
+        with self._lock:
+            if self._supplements is None:
+                self._supplements = [supplement_class() for supplement_class in PRACTICE_CATALOGUE.supplement_classes]
+            return self._supplements
+
     def practice_named(self, word: str) -> PracticeGuidance:
-        """The practice word names by its slug, name or short name; one CDD does not have raises CddGuidanceUnknown."""
+        """The practice or practice supplement word names by its slug, name or short name; one CDD does not have raises
+        CddGuidanceUnknown."""
         slug = _slug_of(word)
-        found = next((practice for practice in self.practices() if slug in (practice.slug, practice.short_name.lower())), None)
+        every = [*self.practices(), *self.supplements()]
+        found = next((practice for practice in every if slug in (practice.slug, practice.short_name.lower())), None)
         if found is None:
-            raise CddGuidanceUnknown("practice", word, "CDD", [practice.slug for practice in self.practices()])
+            raise CddGuidanceUnknown("practice", word, "CDD", [practice.slug for practice in every])
         return found
 
     def fidelity_named(self, named: list[str], word: str) -> FidelityGuidance:
@@ -104,8 +115,9 @@ class _HeldPractices:
         return {"practice_slug": practice.slug, "fidelity": slug, "stage": fidelity.stage, "practice": practice.short_name, "colour": practice.colour}
 
     def practice_mark(self, slug: str) -> dict:
-        """The band's mark for a practice named with no fidelity of it; none for a slug no registered practice has."""
-        practice = self.practices().answering(slug)
+        """The band's mark for a practice or practice supplement named with no fidelity of it; none for a slug no
+        registered practice or supplement has."""
+        practice = self.practices().answering(slug) or next((supplement for supplement in self.supplements() if supplement.slug == slug), None)
         if not isinstance(practice, PracticeGuidance):
             return {}
         return {"practice_slug": slug, "fidelity": "", "stage": "", "practice": practice.short_name, "colour": practice.colour}

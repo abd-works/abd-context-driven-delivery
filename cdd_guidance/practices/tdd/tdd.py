@@ -24,6 +24,8 @@ class Tdd(PracticeSupplement):
     """# Instructions"""
 
     SHORT_NAME = "TDD"
+    # The colour the queue band draws a step's TDD mark in, apart from every practice's own.
+    COLOUR = "#FFD93D"
 
     @property
     def markdown_values(self) -> dict[str, str]:
