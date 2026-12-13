@@ -166,6 +166,13 @@ class Box:
         return (self.x + self.w / 2, self.y + self.h / 2)
 
 
+def _place_as_written(edge: object) -> float:
+    """An edge of a box as the record writes it: a number kept as it is, so a board read back and written again writes
+    20 where it read 20, not 20.0, and a drawing nobody changed changes nothing on disk; a number written as text is read
+    as one."""
+    return edge if isinstance(edge, (int, float)) else float(edge)
+
+
 @dataclass
 class BoardElement:
     """One record on a board, under its element id; each kind writes the fields the Whiteboard type reads."""
@@ -206,7 +213,7 @@ class BoardElement:
         known = {item.name for item in fields(kind)}
         values = {field_names.get(name, name): value for name, value in record.items()}
         if "box" in known:
-            values["box"] = Box(*(float(values.pop(edge, 0)) for edge in ("x", "y", "w", "h")))
+            values["box"] = Box(*(_place_as_written(values.pop(edge, 0)) for edge in ("x", "y", "w", "h")))
         return kind(id=element_id, **{name: value for name, value in values.items() if name in known and name != "id"})
 
     @property

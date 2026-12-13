@@ -90,6 +90,10 @@ with description("a whiteboard") as self:
                 equal((board.title, board.order, [element.record for element in board.elements]))
             )
 
+        with it("should write the text it was loaded from, each place written as it was, so a drawing read back and written changes nothing"):
+            board = board_of_two_cards(first_box=(20, 40.5, 60, 50))
+            expect(Whiteboard.from_text(board.save()).save()).to(equal(board.save()))
+
     with context("read back by kind"):
         with before.each:
             self.board = board_of_two_cards()
