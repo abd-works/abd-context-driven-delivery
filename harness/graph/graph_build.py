@@ -34,6 +34,7 @@ from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
+from harness.graph.overlays_read import OverlaysRead
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
 from harness.graph.rules_owed import EVERY_OWED, OwedPayment, OwedPaymentDocument
@@ -229,6 +230,8 @@ class AnswerGone(FileNotFoundError):
 # How deep an order's objects and arrays are written a part at a time: the order, the graph it holds when sent whole, a
 # practice of it, and its nodes, edges and violations, each of which is then encoded on its own (*JsonParts*).
 _ORDER_DEPTH = 5
+# How deep an order that names its graph's file, and holds no graph, is written a part at a time: the order alone.
+_NAMED_ORDER_DEPTH = 1
 
 
 class BuildOrderDocument(TypedDict):
@@ -418,8 +421,12 @@ class BuildOrder:
 
     def written_at(self, file: str | Path) -> Path:
         """Write the order as the whole of file a part at a time (*JsonParts*), down to each node and edge of the graph
-        it holds when it is sent whole, so the server never holds that graph as one text: the text ``text`` holds."""
-        return JsonParts(self._document, _ORDER_DEPTH).written_at(file)
+        it holds when it is sent whole, so the server never holds that graph as one text: the text ``text`` holds. An
+        order that names its graph's file holds no graph, so each of its parts is encoded whole: its manifest, half a
+        megabyte on this repository, encoded a file at a time took 0.03 s of each batch of the rules a catch-up pays,
+        where encoded whole it holds the interpreter a few milliseconds (card 0a45fcb26c4c)."""
+        depth = _ORDER_DEPTH if self._document["state"] is not None else _NAMED_ORDER_DEPTH
+        return JsonParts(self._document, depth).written_at(file)
 
 
 class HeldAnswer:
@@ -776,6 +783,8 @@ class GraphBuild:
         self._warming = False
         # How many changes to which nodes and edges the graph holds were counted, facts set on a node left out (``shape``).
         self._shape = 0
+        # The overlays the last builds read, kept while the graph has not changed since (*OverlaysRead*).
+        self._overlays_read = OverlaysRead()
 
     def wait_for_worker(self) -> None:
         """Wait, holding none of the graph's reads, until no build has the worker. A check's build lets the reads go
@@ -1146,9 +1155,10 @@ class GraphBuild:
         self.graph.schema_edges.syncs = False
         reach = None
         read = None
+        files = self.graph.scope.named or []
+        self._overlays_read.build_began(since, reads_files=step is not BuildStep.REFRESH or bool(files))
         if step is BuildStep.REFRESH:
             reach = self._reach = RuleReach(self.graph)
-            files = self.graph.scope.named or []
             for practice in self.graph.practices.opened.values():
                 practice.reading.refresh_begins(files)
             read = self._read_again(files, self._forget(files))
@@ -1311,8 +1321,9 @@ class GraphBuild:
         DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()
-        for overlay in overlays:
+        for overlay in self._overlays_read.left_to_read(overlays):
             overlay.read(graph)
+        self._overlays_read.read(overlays, self.revision)
         self._offer_overlay_types()
         if checks:
             self._check(reach, pays)

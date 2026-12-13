@@ -13,6 +13,8 @@ from typing import Any, Iterator
 # which only a whole settle frees (card e7b35642083b). This many is about 75 MB, settled whole every 20 or so edits, for
 # a collection of 1 to 3 s.
 FROZEN_GROWTH_WORTH_SETTLING = 500_000
+# The collector's generations, which hold only the objects made since the last freeze.
+_YOUNG_GENERATIONS = (0, 1, 2)
 
 
 class SettledHeap:
@@ -31,8 +33,10 @@ class SettledHeap:
 
     def __init__(self, collector: Any = gc) -> None:
         self._collector = collector
-        # How many objects were frozen right after the last whole settle, or the last restore settled without walking.
-        self._frozen_at_settle = 0
+        # How many objects settles of what is new froze since the last whole settle, or the last restore settled without
+        # walking, counted as each froze them: counting every frozen object (``get_freeze_count``) walks them all, 0.09 s
+        # on this repository's graph after every worker's answer (card 0a45fcb26c4c).
+        self._frozen_since_settle = 0
         self._guard = threading.Lock()
         # How many blocks, on any thread, keep the collector paused now, and whether it ran before the first of them.
         self._pauses = 0
@@ -63,7 +67,7 @@ class SettledHeap:
         collector.unfreeze()
         collector.collect()
         collector.freeze()
-        self._frozen_at_settle = collector.get_freeze_count()
+        self._frozen_since_settle = 0
 
     def settle_new(self) -> None:
         """Collect the youngest objects no longer held, those made since the collector last ran, then freeze everything
@@ -71,12 +75,14 @@ class SettledHeap:
         it walks only the few the last moments made. A full collection of everything the server made since the last
         settle held the interpreter after each worker's answer (#205). An object frozen let go of since in a cycle,
         or one let go of after a collection kept it, waits for the next ``settle``, which this is once the objects
-        frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last."""
+        frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last. What it freezes is counted as the young
+        objects still held once it has collected, every one made since the last freeze, so nothing walks the frozen."""
         collector = self._collector
-        if collector.get_freeze_count() - self._frozen_at_settle > FROZEN_GROWTH_WORTH_SETTLING:
+        if self._frozen_since_settle > FROZEN_GROWTH_WORTH_SETTLING:
             self.settle()
             return
         collector.collect(0)
+        self._frozen_since_settle += sum(len(collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
         collector.freeze()
 
     def settle_held(self) -> None:
@@ -85,9 +91,8 @@ class SettledHeap:
         free, and the whole collection ``settle`` makes held every call of the cdd server for over a second after a
         warm read restored a graph of 214 MB (#210). Garbage made in a cycle since the last collection waits for the
         next ``settle``. What it froze is held, so the objects frozen from here on are counted from it."""
-        collector = self._collector
-        collector.freeze()
-        self._frozen_at_settle = collector.get_freeze_count()
+        self._collector.freeze()
+        self._frozen_since_settle = 0
 
     @property
     def frozen(self) -> int:

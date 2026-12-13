@@ -36,6 +36,12 @@ class RulesOwed:
         """The ids of the nodes whose node rules are owed."""
         return frozenset(self._kept().get("nodes", ()))
 
+    def first_nodes(self, count: int) -> frozenset[str]:
+        """The ids of the first count nodes whose node rules are owed, in the sorted order they are kept, so a batch
+        takes them without sorting every id owed: a catch-up's batch sorted the tens of thousands owed several times
+        over (card 0a45fcb26c4c)."""
+        return frozenset(self._kept().get("nodes", ())[:count])
+
     @property
     def is_owed(self) -> bool:
         """Whether the rules owe anything: a check over the whole practice or a node's rules."""
@@ -55,12 +61,14 @@ class RulesOwed:
         """Owe the node rules of nodes and the checks over the whole practice of checks no longer, and everything else
         as before: a check after an edit ran the node rules of the nodes of the files it read, and a catch-up in the
         background pays the rest a batch at a time (card 369967716e8d, card c62eddea46ce); nothing kept when nothing is
-        left owed."""
-        left_checks, left = self.checks - checks, self.nodes - nodes
+        left owed. What is left keeps the sorted order it was kept in, so it is not sorted again (card 0a45fcb26c4c)."""
+        kept = self._kept()
+        left_checks = [check for check in kept.get("checks", ()) if check not in checks]
+        left = [node for node in kept.get("nodes", ()) if node not in nodes]
         if not left_checks and not left:
             self.paid()
             return
-        self._root.data[RULES_OWED_FACT] = {"checks": sorted(left_checks), "nodes": sorted(left)}
+        self._root.data[RULES_OWED_FACT] = {"checks": left_checks, "nodes": left}
 
     def _kept(self) -> dict:
         return self._root.data.get(RULES_OWED_FACT) or {}
@@ -141,9 +149,9 @@ class OwedPayment:
             idle = owed.checks - runs
             if runs:
                 return cls("batch", key, checks=frozenset(sorted(runs)[:1]) | idle)
-            if owed.nodes:
-                count = OWED_NODES_A_BATCH if sizes is None else sizes.nodes_of(key)
-                return cls("batch", key, nodes=frozenset(sorted(owed.nodes)[:count]), checks=idle)
+            nodes = owed.first_nodes(OWED_NODES_A_BATCH if sizes is None else sizes.nodes_of(key))
+            if nodes:
+                return cls("batch", key, nodes=nodes, checks=idle)
             if idle:
                 return cls("batch", key, checks=idle)
         return None

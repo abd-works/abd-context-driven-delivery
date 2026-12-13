@@ -139,6 +139,45 @@ with describe("a refresh of a few files that runs no rules"):
             expect(self.overlay.reads).to(equal(1))
 
 
+# Card 0a45fcb26c4c: each batch of the rules a catch-up pays is a refresh of no file in the graph's worker, and it read
+# every overlay over the whole graph again, the TDD supplement's and the CDD architecture pattern's, about 0.1 s of a
+# batch whose rules took 0.05 s, though nothing they read had changed.
+with describe("a refresh of no file that runs the rules, as a batch of the rules owed is"):
+    with before.each:
+        self.graph = Graph()
+        self.graph.scope = LoadScope(Path.cwd()).refreshing([])
+        self.overlay = _RecordingOverlay()
+        self.graph.applied_patterns.supplement_overlays_of = lambda practices: [self.overlay]
+        self.graph.build.run(BuildTask(BuildStep.REFRESH))
+
+    with context("with nothing changed in the graph since its overlays last read it"):
+        with it("reads no overlay again, since each would record what it recorded"):
+            self.graph.build.run(BuildTask(BuildStep.REFRESH))
+            expect(self.overlay.reads).to(equal(1))
+
+    with context("with the graph changed since its overlays last read it"):
+        with it("reads each overlay again"):
+            self.graph.build.changed()
+            self.graph.build.run(BuildTask(BuildStep.REFRESH))
+            expect(self.overlay.reads).to(equal(2))
+
+    with context("with a file named since"):
+        with it("reads each overlay again"):
+            self.graph.scope = LoadScope(Path.cwd()).refreshing(["a.md"])
+            self.graph.build.run(BuildTask(BuildStep.REFRESH))
+            expect(self.overlay.reads).to(equal(2))
+
+    with context("after a refresh that ran no rules, which reads no supplement's overlay"):
+        with it("reads the supplements' overlays"):
+            fresh = Graph()
+            fresh.scope = LoadScope(Path.cwd()).refreshing([])
+            overlay = _RecordingOverlay()
+            fresh.applied_patterns.supplement_overlays_of = lambda practices: [overlay]
+            fresh.build.run(BuildTask(BuildStep.REFRESH, checks=False))
+            fresh.build.run(BuildTask(BuildStep.REFRESH))
+            expect(overlay.reads).to(equal(1))
+
+
 class _EndedWorker:
     """A kept worker that has ended, so an answer stands only while its file is on disk."""
     is_alive = False

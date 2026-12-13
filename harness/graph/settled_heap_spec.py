@@ -2,7 +2,7 @@ import gc
 import threading
 import weakref
 
-from expects import be_above, be_false, be_none, be_true, equal, expect
+from expects import be_above, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, describe, it
 
 from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
@@ -14,18 +14,25 @@ class Held:
 
 
 class _Collector:
-    """The collector a heap settles through, counting the objects it holds frozen and noting each call, so an example
-    settles nothing of the process's own heap."""
+    """The collector a heap settles through, counting the objects made since its last freeze (young) and those it holds
+    frozen, and noting each call, so an example settles nothing of the process's own heap."""
 
     def __init__(self) -> None:
+        self.young = 0
         self.frozen = 0
         self.calls: list[str] = []
 
     def get_freeze_count(self) -> int:
+        self.calls.append("count frozen")
         return self.frozen
+
+    def get_objects(self, generation: int) -> list[object]:
+        return [object()] * self.young if generation == 0 else []
 
     def freeze(self) -> None:
         self.calls.append("freeze")
+        self.frozen += self.young
+        self.young = 0
 
     def unfreeze(self) -> None:
         self.calls.append("unfreeze")
@@ -87,25 +94,37 @@ with describe("the heap settled after a graph is built"):
         with describe("fewer than are worth a whole settle"):
 
             with it("settles only what is new"):
-                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING - 1
+                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING - 1
                 self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["collect 0", "freeze"]))
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["collect 0", "freeze", "collect 0", "freeze"]))
 
         with describe("more than are worth a whole settle"):
 
-            with it("settles the whole heap, so the garbage frozen among them is freed"):
-                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING + 1
+            with it("settles the whole heap at the next settle, so the garbage frozen among them is freed"):
+                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING + 1
                 self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["unfreeze", "collect", "freeze"]))
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["collect 0", "freeze", "unfreeze", "collect", "freeze"]))
 
         with describe("after a restore settled without walking it"):
 
             with it("counts only what is frozen after the restore"):
-                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING * 3
+                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING * 3
                 self.heap.settle_held()
-                self.collector.frozen += FROZEN_GROWTH_WORTH_SETTLING - 1
+                self.collector.young = FROZEN_GROWTH_WORTH_SETTLING - 1
                 self.heap.settle_new()
-                expect(self.collector.calls).to(equal(["freeze", "collect 0", "freeze"]))
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["freeze", "collect 0", "freeze", "collect 0", "freeze"]))
+
+        # Card 0a45fcb26c4c: counting every frozen object (gc.get_freeze_count walks them all) took 0.09 s of each batch
+        # of the rules a catch-up pays, on this repository's graph of 2.9 million objects, whatever the batch ran.
+        with describe("each settle of what is new"):
+
+            with it("counts only what it freezes, never every object frozen"):
+                self.collector.young = 10
+                self.heap.settle_new()
+                expect(self.collector.calls).not_to(contain("count frozen"))
 
     # Issue #210: settling after a warm read restored a 214 MB saved graph walked every object of the cdd server, over a
     # second in which every call waited for the interpreter.
