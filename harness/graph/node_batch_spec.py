@@ -6,6 +6,7 @@ import os
 import shutil
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from expects import equal, expect
@@ -15,6 +16,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
 from harness.graph.node_batch import NodeBatch
+from harness.graph.persistent_node import PersistentNode
 from harness.process.file_swap import FileSwap
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -118,6 +120,14 @@ class _MarkdownUnwritable(FileSwap):
         if self._target.name == "map.md":
             raise OSError(22, "Invalid argument")
         super().write_text(text, newline)
+
+
+def _node_telling_its_unwritten_formats(graph: _EditedGraph) -> SimpleNamespace:
+    """A node on graph that tells a failed write of the markdown format as a persistent node does after an edit's
+    answer (PersistentNode._told_unwritten_after_answer), the format being behind each change."""
+    node = SimpleNamespace(persisted_on=graph, _other_formats=lambda drawings: ["markdown"], fidelity_formats_on=lambda format: [_MARKDOWN], file_in=lambda format: "map.md")
+    node._told_failed = lambda failure, log: PersistentNode._told_failed(node, failure, log)
+    return node
 
 
 def _edit(name: str, tool: str = "story.rename") -> dict:
@@ -251,6 +261,13 @@ with description("a batch of node edits made in one call"):
 
         with it("should hold the failure told for every change of the batch, so no later write tells it again"):
             expect([self.graph.changes.failure_covers("markdown", position) for position in (1, 2)]).to(equal([True, True]))
+
+        # Card 1d01cf80a60d: each change of the batch the drawing's write failed for told the chat again.
+        with it("should tell the chat the failed write once, when each change of the batch then reaches the write after its answer"):
+            node = _node_telling_its_unwritten_formats(self.graph)
+            for change in self.graph.changes.after(0):
+                PersistentNode._told_unwritten_after_answer(node, change, True, KeyError("the drawing cannot be drawn"))
+            expect([(failed.format, failed.change.position) for failed in self.graph.failures_told.failed_writes]).to(equal([("markdown", 1)]))
 
         with it("should not hold the failure told for a change after the batch"):
             expect(self.graph.changes.failure_covers("markdown", 3)).to(equal(False))
