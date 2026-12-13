@@ -24,6 +24,7 @@ from harness.mcp.claude_marketplace import ClaudeMarketplace
 from harness.mcp.front_door import FrontDoorScript
 from harness.mcp.cdd_home_checkout_examples import BOARD_MOD, QUEUE_MOD, checkout_with_board_mod
 from harness.mcp.runtime_build import BuildNotChecked
+from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
 from harness.mcp.server_lanes import ServerLanes
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -425,3 +426,84 @@ with description("a lane switched to a build") as self:
             except BuildNotChecked:
                 pass
             expect(self.home.runtime_record.read_text(encoding="utf-8")).to(equal(self.record))
+
+
+# No process runs with an id this large, so a heartbeat naming it is one a server wrote before it ended.
+_ENDED_SERVER = 999_999_999
+
+
+def _runtime_build_in(home: CddHome, commit: str, bytes_held: int = 10) -> Path:
+    """A runtime build folder in home, holding one file of bytes_held bytes."""
+    folder = home.folder / f"runtime-{commit}"
+    folder.mkdir(parents=True)
+    (folder / "AGENTS.md").write_bytes(b"x" * bytes_held)
+    return folder
+
+
+def _serving(home: CddHome, folder: Path) -> None:
+    home.folder.mkdir(parents=True, exist_ok=True)
+    home.runtime_record.write_text(json.dumps({"source": str(folder), "mode": CddHome.PINNED, "commit": folder.name[8:]}), encoding="utf-8")
+
+
+def _beating(home: CddHome, pid: int, source: Path) -> None:
+    beats = home.folder / "heartbeats"
+    beats.mkdir(parents=True, exist_ok=True)
+    (beats / f"{pid}-{source.name}.json").write_text(json.dumps({"pid": pid, "port": 1, "source": str(source), "commit": "", "at": 0}), encoding="utf-8")
+
+
+with description("the runtime builds of a person's lanes") as self:
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made(prefix="lane-builds-"))
+        self.stable = CddHome(self.root / ".cdd")
+        self.dev = CddHome(self.root / ".cdd" / "dev")
+        self.served = _runtime_build_in(self.stable, "aaaaaaaaaaaa")
+        self.running = _runtime_build_in(self.stable, "bbbbbbbbbbbb")
+        self.ended_server_ran = _runtime_build_in(self.stable, "cccccccccccc", bytes_held=300)
+        self.unnamed = _runtime_build_in(self.stable, "dddddddddddd", bytes_held=200)
+        self.dev_served = _runtime_build_in(self.dev, "eeeeeeeeeeee")
+        self.dev_unnamed = _runtime_build_in(self.dev, "ffffffffffff", bytes_held=100)
+        self.being_written = _runtime_build_in(self.stable, "999999999999.building")
+        _serving(self.stable, self.served)
+        _serving(self.dev, self.dev_served)
+        _beating(self.stable, os.getpid(), self.running)
+        _beating(self.stable, _ENDED_SERVER, self.ended_server_ran)
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should name as unused each build no lane serves and no live server runs, in both lanes"):
+        expect(sorted(self.stable.unused_builds())).to(equal(sorted([self.ended_server_ran, self.unnamed, self.dev_unnamed])))
+
+    with it("should name the same builds from the dev lane's home"):
+        expect(sorted(self.dev.unused_builds())).to(equal(sorted(self.stable.unused_builds())))
+
+    with context("that are removed"):
+        with before.each:
+            self.removed = self.stable.remove_unused_builds()
+
+        with it("should answer each build removed with the bytes it held"):
+            expect(sorted(self.removed, key=lambda folder: folder.path)).to(equal(sorted(
+                [RemovedFolder(self.ended_server_ran, 300), RemovedFolder(self.unnamed, 200), RemovedFolder(self.dev_unnamed, 100)],
+                key=lambda folder: folder.path)))
+
+        with it("should keep the builds each lane serves"):
+            expect((self.served.is_dir(), self.dev_served.is_dir())).to(equal((True, True)))
+
+        with it("should keep the build a live server runs"):
+            expect(self.running.is_dir()).to(equal(True))
+
+        with it("should keep a build a pin is still writing"):
+            expect(self.being_written.is_dir()).to(equal(True))
+
+    with context("with both lanes serving checkouts on disk"):
+        with before.each:
+            self.stable.serve_from(self.root)
+            self.dev.serve_from(self.root)
+
+        with it("should name as unused every build no live server runs"):
+            expect(len(self.stable.unused_builds())).to(equal(5))
+
+    with context("with a lane's runtime record that does not read"):
+        with it("should refuse to name any, since which build that lane serves is not known"):
+            self.dev.runtime_record.write_text("{not json", encoding="utf-8")
+            expect(lambda: self.stable.unused_builds()).to(raise_error(ClearingRefused))

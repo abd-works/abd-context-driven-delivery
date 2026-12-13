@@ -15,7 +15,7 @@ BUILD_PREFIX = "runtime-"
 # How much of the commit names its build: enough to tell commits apart, short enough to keep Windows paths in bounds.
 BUILD_COMMIT_CHARS = 12
 # The folder a build is written into until every toolset in it imports.
-_BUILDING_SUFFIX = ".building"
+BUILDING_SUFFIX = ".building"
 
 
 class PinFailed(Exception):
@@ -122,7 +122,7 @@ class RuntimeBuild:
         of them import; otherwise remove it and refuse with *ToolsetsDoNotImport*. A build already checked is kept."""
         if self.is_checked:
             return
-        building = self.folder.with_name(self.folder.name + _BUILDING_SUFFIX)
+        building = self.folder.with_name(self.folder.name + BUILDING_SUFFIX)
         self._write_commit_into(building)
         try:
             ToolsetImportCheck(self._interpreter, building).require()

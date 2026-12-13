@@ -45,6 +45,11 @@ def folder_size(folder: Path) -> int:
     return total
 
 
+class ClearingRefused(Exception):
+    """A clearing step could not tell which of its folders are still used, such as runtime builds beside a lane's
+    runtime record that does not read, so it removed none of them."""
+
+
 @dataclass(frozen=True)
 class RemovedFolder:
     """One folder a clearing step removed, and the bytes it held."""
@@ -107,7 +112,7 @@ class LeftBehindClearing:
         for step in (*self._steps, *more):
             try:
                 removed.extend(step())
-            except OSError as failure:
+            except (OSError, ClearingRefused) as failure:
                 logger.info("a clearing step failed: %s", failure)
                 failures.append(f"{type(failure).__name__}: {failure}")
         return ClearedSpace(tuple(removed), tuple(failures))

@@ -13,13 +13,13 @@ from harness.git.checkout import Checkout
 from harness.git.folder_deletion import FolderDeletion
 from harness.git.git import Git, RepoConnectError
 from harness.mcp.claude_marketplace import ClaudeMarketplace
+from harness.mcp.front_door import Heartbeat
 from harness.mcp.mcp_address import DEV_LANE_FOLDER
-from harness.mcp.runtime_build import BUILD_PREFIX, BUILD_READYING, PinFailed, RuntimeBuild
-from harness.process.process import PythonInterpreter
+from harness.mcp.runtime_build import BUILD_PREFIX, BUILD_READYING, BUILDING_SUFFIX, PinFailed, RuntimeBuild
+from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
+from harness.process.process import PythonInterpreter, RunningProcess
 
 CDD_HOME_ENV = "CDD_HOME"
-# The builds a lane keeps: the one it serves and the ones before it, which a server still stopping may run from.
-BUILDS_KEPT = 3
 
 # The front door each lane's home runs (harness/mcp/front_door.py), which an install copies into the home.
 _FRONT_DOOR_SOURCE = Path(__file__).resolve().with_name("front_door.py")
@@ -219,26 +219,55 @@ class CddHome:
         return RuntimeBuild(self.folder, Path(checkout), self.interpreter)
 
     def switch_to(self, build: RuntimeBuild) -> None:
-        """Serve a checked build: the runtime record names it, the mods are published from it, and the builds older than
-        the last few are removed. An unchecked build is refused with *BuildNotChecked*."""
+        """Serve a checked build: the runtime record names it, the mods are published from it, and the builds no lane
+        uses are removed (``unused_builds``), each in a process of its own, so the switch does not wait on deleting them.
+        An unchecked build is refused with *BuildNotChecked*."""
         build.require_checked()
         self._save_runtime(build.checkout, self.PINNED, build.folder, commit=build.commit)
         self.marketplace.publish_mods(self.source)
-        self._remove_old_builds()
+        for unused in self.unused_builds():
+            FolderDeletion(unused).delete_apart()
 
     def check_served(self) -> None:
         """Refuse the code this lane serves with *ToolsetsDoNotImport* unless every toolset the server enrols imports
         there, in a separate Python, as a server restarting onto a checkout served from disk asks first."""
         ToolsetImportCheck(self.interpreter, self.source).require()
 
-    def _remove_old_builds(self) -> None:
-        """Remove the builds older than the last few, newest kept by when they were built, never the one served, each in
-        a process of its own, so the switch to the new build does not wait on deleting them."""
-        builds = sorted(self.folder.glob(f"{BUILD_PREFIX}*"), key=lambda folder: folder.stat().st_mtime, reverse=True)
-        served = self.source.resolve()
-        for build in builds[BUILDS_KEPT:]:
-            if build.is_dir() and build.resolve() != served:
-                FolderDeletion(build).delete_apart()
+    @property
+    def lane_homes(self) -> tuple[CddHome, CddHome]:
+        """Both lanes' homes, whichever this is: the stable lane's, and the dev lane's inside it."""
+        stable = self if not self.is_dev_lane else CddHome(self.lanes_folder)
+        return stable, self if self.is_dev_lane else CddHome(self.lanes_folder / DEV_LANE_FOLDER)
+
+    def unused_builds(self) -> list[Path]:
+        """The runtime builds (``runtime-<commit>``) in both lanes' homes that no lane uses: none of the lanes' runtime
+        records serves it, and no live server runs it, by the heartbeat each server writes, so a server swapped away
+        from a build keeps it while it finishes its calls. A build still being written (``.building``) is the pin's
+        writing it. A lane whose runtime record does not read refuses with *ClearingRefused*, since which build it
+        serves is not known."""
+        used = {folder.resolve() for home in self.lane_homes for folder in home._used_folders()}
+        builds = [folder for home in self.lane_homes if home.folder.is_dir() for folder in home.folder.glob(f"{BUILD_PREFIX}*")]
+        return [build for build in builds if build.is_dir() and not build.name.endswith(BUILDING_SUFFIX) and build.resolve() not in used]
+
+    def remove_unused_builds(self) -> list[RemovedFolder]:
+        """Remove every build ``unused_builds`` names, in this process, long paths and read-only files included
+        (*FolderDeletion*); answer each one removed with the bytes it held. A cdd server's start runs it, so builds a
+        pin made and a later pin or a switch to a checkout on disk left are freed (card eb3ecfb2cd64)."""
+        removed = (RemovedFolder.removed(build, lambda folder: FolderDeletion(folder).delete()) for build in self.unused_builds())
+        return [folder for folder in removed if folder is not None]
+
+    def _used_folders(self) -> list[Path]:
+        """The folder this lane's runtime record serves, and each folder a live server of this lane runs, by its
+        heartbeat."""
+        try:
+            served = [self.source] if self.is_installed else []
+        except RuntimeRecordUnreadable as unreadable:
+            raise ClearingRefused(f"no runtime build was removed: {unreadable}") from unreadable
+        return served + [Path(source) for source in self._live_server_sources()]
+
+    def _live_server_sources(self) -> list[str]:
+        beats = [Heartbeat(path).read() for path in sorted((self.folder / "heartbeats").glob("*.json"))]
+        return [str(beat["source"]) for beat in beats if beat.get("source") and RunningProcess(int(beat.get("pid") or 0)).alive]
 
     def serve_current(self, checkout: Path | str, keeps_edits: bool = True) -> str:
         """Serve ``checkout``'s current code the way the server already serves it: as it is on disk for a person working

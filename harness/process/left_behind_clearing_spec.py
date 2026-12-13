@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import be_none, contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.process.left_behind_clearing import ClearedSpace, LeftBehindClearing, RemovedFolder, folder_size
+from harness.process.left_behind_clearing import ClearedSpace, ClearingRefused, LeftBehindClearing, RemovedFolder, folder_size
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
@@ -84,6 +84,14 @@ with description("the clearing of what ended processes left behind") as self:
 
         with it("should name the failure in its line"):
             expect(str(self.cleared)).to(contain("could not clear: PermissionError: C:/Temp is not readable"))
+
+    with context("with a step that cannot tell which of its folders are still used"):
+        with it("should name why in its line"):
+            def refused() -> list[RemovedFolder]:
+                raise ClearingRefused("runtime.json does not read")
+
+            self.clearing.clear_with(refused)
+            expect(str(self.clearing.clear())).to(contain("could not clear: ClearingRefused: runtime.json does not read"))
 
     with context("with nothing left behind"):
         with it("should say it freed nothing"):
