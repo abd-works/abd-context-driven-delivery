@@ -65,7 +65,7 @@ class McpDaemon(ServerDaemon):
     @property
     def server_environment(self) -> dict[str, str]:
         """The environment a server behind the front door runs with."""
-        return {**os.environ, **self.home.server_environment}
+        return self.home.server_environment
 
     def running(self) -> RunningServer | None:
         """The front door answering on the lane's port, with the checkout its server serves; else a cdd server from
@@ -164,7 +164,7 @@ class McpDaemon(ServerDaemon):
         return self.home.folder
 
     def _environment(self) -> dict[str, str]:
-        return dict(os.environ)
+        return self.home.front_door_environment
 
 
 def copy_language_adapters(written: Path, runtime: Path, ide_folder: str) -> Path:

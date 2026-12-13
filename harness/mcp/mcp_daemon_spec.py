@@ -9,6 +9,7 @@ import os
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
@@ -18,6 +19,8 @@ from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout, ServingProcess
 from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, RecordingProcess, SilentAddress, StartedProcess
 from harness.process.left_behind_clearing import LeftBehindClearing, RemovedFolder
+from harness.process.examples.outside_job_examples import CHAT_ENVIRONMENT, LauncherStub
+from harness.process.launcher import LaunchedProcess
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PORT = 47999
@@ -119,6 +122,56 @@ with description("the cdd server restarted, from before its lane had a front doo
         with it("should restart as before"):
             self.restarted_with(None)
             expect(self.address.waits_asked).to(equal([RESTART_WAIT_SECONDS]))
+
+
+# The person's own Claude Code settings folder, the same for every chat, which the server reads.
+_SETTINGS_FOLDER = {"CLAUDE_CONFIG_DIR": "C:/Users/dev/.claude"}
+
+
+def _home_serving_a_checkout() -> CddHome:
+    """A home whose lane serves an empty checkout of its own, as the server's start environment needs one."""
+    home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
+    checkout = home.folder / "checkout"
+    checkout.mkdir()
+    (home.folder / "runtime.json").write_text(json.dumps({"source": str(checkout), "mode": "checkout"}), encoding="utf-8")
+    return home
+
+
+def _chat_variables_in(environment: dict[str, str]) -> list[str]:
+    """The names of the starting chat's variables environment holds."""
+    return [name for name in CHAT_ENVIRONMENT if name in environment]
+
+
+# Every cdd server held the whole environment of the chat whose connect script started it, its messaging token and its
+# account and organisation ids among it (card 370801940f61).
+with description("the cdd server started from a chat") as self:
+    with before.each:
+        self.home = _home_serving_a_checkout()
+        self.launcher = LauncherStub()
+        with patch.dict(os.environ, {**CHAT_ENVIRONMENT, **_SETTINGS_FOLDER}):
+            daemon = McpDaemon(self.home, SilentAddress(PORT), PortStub(PORT, None), NoFrontDoor())
+            daemon.process = LaunchedProcess("the cdd server's front door", self.home.folder / "server.pid", self.launcher)
+            daemon.spawn()
+            self.front_door = self.launcher.started[-1][2]
+            self.behind = daemon.server_environment
+
+    with after.each:
+        shutil.rmtree(self.home.folder, ignore_errors=True)
+
+    with it("should start its front door with none of the chat's token, key or ids"):
+        expect(_chat_variables_in(self.front_door)).to(equal([]))
+
+    with it("should start its front door with the computer's own variables, such as its PATH"):
+        expect(self.front_door["PATH"]).to(equal(os.environ["PATH"]))
+
+    with it("should start its front door with the person's own Claude Code settings folder"):
+        expect(self.front_door["CLAUDE_CONFIG_DIR"]).to(equal(_SETTINGS_FOLDER["CLAUDE_CONFIG_DIR"]))
+
+    with it("should start a server behind the front door with none of the chat's token, key or ids"):
+        expect(_chat_variables_in(self.behind)).to(equal([]))
+
+    with it("should start a server behind the front door with the home it serves"):
+        expect(self.behind["CDD_HOME"]).to(equal(str(self.home.folder)))
 
 
 with description("the cdd server process") as self:

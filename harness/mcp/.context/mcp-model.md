@@ -195,6 +195,8 @@ The user's cdd folder: which checkout the one server runs, the pinned copy of it
 + served_branch: str
 + served_worktree: Path | None
 + interpreter: PythonInterpreter
++ front_door_environment: dict[str, str]
+	// this process's environment without the variables Claude Code gives the one chat that started it (ChatEnvironment)
 + server_environment: dict[str, str]
 + << composition >> marketplace: ClaudeMarketplace
 + << composition >> heartbeats: LaneHeartbeats

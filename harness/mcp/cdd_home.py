@@ -16,6 +16,7 @@ from harness.mcp.claude_marketplace import ClaudeMarketplace
 from harness.mcp.lane_heartbeats import LaneHeartbeats
 from harness.mcp.mcp_address import DEV_LANE_FOLDER
 from harness.mcp.runtime_build import BUILD_PREFIX, BUILD_READYING, BUILDING_SUFFIX, PinFailed, RuntimeBuild
+from harness.process.claude_chat_process import ChatEnvironment
 from harness.process.left_behind_clearing import ClearingRefused, RemovedFolder
 from harness.process.process import PythonInterpreter
 
@@ -164,11 +165,20 @@ class CddHome:
         return PythonInterpreter(self._runtime().get("python") or sys.executable)
 
     @property
+    def front_door_environment(self) -> dict[str, str]:
+        """The environment the lane's front door runs with: this process's own, without the variables Claude Code gives
+        the one chat that may have started it, its messaging token and its account, organisation and session ids among
+        them, since the lane answers every chat (card 370801940f61)."""
+        return ChatEnvironment().left_out_of(os.environ)
+
+    @property
     def server_environment(self) -> dict[str, str]:
-        """What the server process needs to import the source checkout's packages and keep bytecode out of it: the
-        checkout's toolsets say both, as they do for the hook daemon."""
+        """The environment a server behind the front door runs with: the front door's, and what the server process needs
+        to import the source checkout's packages and keep bytecode out of it, which the checkout's toolsets say, as they
+        do for the hook daemon."""
         toolsets = RepositoryToolsets(self.source)
         return {
+            **self.front_door_environment,
             "PYTHONPATH": toolsets.pythonpath(),
             "PYTHONPYCACHEPREFIX": toolsets.pycache_prefix(),
             "PYTHONIOENCODING": "utf-8",

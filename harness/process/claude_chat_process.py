@@ -11,11 +11,17 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from harness.git.checkout import Checkout
 
+# How the names of the variables Claude Code gives a chat begin: CLAUDE_CODE_*, CLAUDECODE, CLAUDE_PID, CLAUDE_PLUGIN_ROOT,
+# CLAUDE_PROJECT_DIR, and ANTHROPIC_* for the API it calls.
+_CHAT_VARIABLE_PREFIXES = ("CLAUDE", "ANTHROPIC_")
+# The person's own Claude Code settings folder, the same for every chat, which CDD reads (claude_config_folder).
+_SETTINGS_FOLDER_VARIABLE = "CLAUDE_CONFIG_DIR"
 # The name Claude Code's own executable runs under, without its extension.
 CLAUDE_EXECUTABLE = "claude"
 # How far up the process tree the connect script looks for the Claude Code process it was started by: Claude Code may
@@ -51,6 +57,21 @@ def is_desktop_spare(folder: Path) -> bool:
     spares = (claude_config_folder() / "spares").resolve()
     resolved = folder.resolve()
     return resolved == spares or spares in resolved.parents
+
+
+class ChatEnvironment:
+    """The variables Claude Code gives the one chat it runs, such as its messaging token, its session's id and the ids of
+    the account and organisation it works for: every name that starts with CLAUDE or ANTHROPIC_ but CLAUDE_CONFIG_DIR,
+    the person's own settings folder. A process CDD starts for every chat, such as the cdd server, runs without them,
+    so it never holds one chat's token or ids, and a Claude Code it starts in turn is not taken for that chat's own."""
+
+    def is_the_chats(self, name: str) -> bool:
+        upper = name.upper()
+        return upper != _SETTINGS_FOLDER_VARIABLE and upper.startswith(_CHAT_VARIABLE_PREFIXES)
+
+    def left_out_of(self, environment: Mapping[str, str]) -> dict[str, str]:
+        """environment without the chat's variables."""
+        return {name: value for name, value in environment.items() if not self.is_the_chats(name)}
 
 
 class ClaudeSessionFileUnreadable(ValueError):

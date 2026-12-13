@@ -49,6 +49,15 @@ What a start's environment set or changed on top of the environment of the proce
 + fields(): dict
 + applied_to(inherited: Mapping[str, str]): dict[str, str]
 
+## ChatEnvironment
+
+The variables Claude Code gives the one chat it runs, such as its messaging token, its session's id and the ids of the account and organisation it works for, as every name that starts with CLAUDE or ANTHROPIC_ but CLAUDE_CONFIG_DIR, the person's own settings folder (`claude_chat_process.py`). A process CDD starts for every chat, such as the cdd server and its front door, runs without them (`left_out_of`), so it never holds one chat's token or ids, and a Claude Code it starts in turn is not taken for that chat's own.
+
+------
+----
++ is_the_chats(name: str): bool
++ left_out_of(environment: Mapping[str, str]): dict[str, str]
+
 ## OutsideJobLauncher
 
 The per-user CDD launcher (`launcher.py`). A starter no Windows job holds starts the process itself; a starter inside a job, as every chat is, has a scheduled task Task Scheduler runs outside every job start it from a request file in `~/.cdd-launcher`, and waits up to 10 seconds for the answer. The task and its copy of `outside_job_launcher.py` are made by the installer or the first start.
