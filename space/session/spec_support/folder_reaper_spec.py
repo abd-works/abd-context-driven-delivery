@@ -46,6 +46,27 @@ with description("a reaper whose spec process left a folder holding files past W
         expect(self.project.exists()).to(be_false)
 
 
+with description("a reaper whose spec process left a folder holding read-only folders"):
+    with before.each:
+        # A copy of this repository's folders keeps their read-only mark (shutil.copytree), as a heavy spec's project
+        # copied from tools/ does (card 0a8760bcdc2c).
+        self.project = Path(tempfile.mkdtemp(prefix="cdd-p-"))
+        copied = self.project / "tools" / ".context"
+        copied.mkdir(parents=True)
+        (copied / "tools-model.md").write_text("held", encoding="utf-8")
+        for folder in (copied, copied.parent):
+            os.chmod(folder, stat.S_IREAD | stat.S_IEXEC)
+        FolderReaper(io.StringIO(f"{self.project}\n")).run()
+
+    with after.each:
+        for parent, _folders, _files in os.walk(self.project):
+            os.chmod(parent, stat.S_IRWXU)
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    with it("should remove the folder and the folders it holds"):
+        expect(self.project.exists()).to(be_false)
+
+
 def _extended(folder: Path) -> str:
     """folder as a path Windows reads past its 260 character limit."""
     return f"\\\\?\\{folder.resolve()}" if os.name == "nt" else str(folder)

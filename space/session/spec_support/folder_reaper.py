@@ -40,11 +40,15 @@ _LAUNCH = "--launch"
 
 
 def remove_folder(folder: Path) -> bool:
-    """Remove folder with all it holds, read-only files too, as git keeps its objects, and files past Windows' path
-    limit, as the specs of long story test paths make, and answer whether it is gone. A file another process still
-    holds stays, and so do the folders above it."""
+    """Remove folder with all it holds, read-only files too, as git keeps its objects, read-only folders, as a copy of
+    this repository's folders keeps their mark (``shutil.copytree``), and files past Windows' path limit, as the specs of
+    long story test paths make, and answer whether it is gone. A file another process still holds stays, and so do the
+    folders above it."""
     path = _past_the_path_limit(folder)
     for parent, _folders, files in os.walk(path):
+        # Windows will not remove a folder marked read-only; owner's read, write and look-up clear the mark there and
+        # leave the folder walkable elsewhere.
+        os.chmod(parent, stat.S_IRWXU)
         for name in files:
             os.chmod(os.path.join(parent, name), stat.S_IWRITE)
     shutil.rmtree(path, ignore_errors=True)
