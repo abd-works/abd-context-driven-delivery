@@ -2764,6 +2764,22 @@ with description("a story map edited through its tools") as self:
             with it("should link the story on the story map to its scenarios file in the folder its path names"):
                 expect(self.project.map.read_text(encoding="utf-8")).to(contain(f"[Open Story UI Side Panel From Chat Bar](../{SCENARIO_FILE}#story-open-story-ui-side-panel-from-chat-bar)"))
 
+        # Card d5c47813ab39: story.new_scenario on the story map failed on 2026-12-12 for Switch Format On And Synch It,
+        # whose scenarios sit in its own folder's file headed by the story alone. The cause was a put-off read after a
+        # restart (fixed in 5a09b3886, card a8f3f31312ab); this holds that a story's own file, headed by no epic, takes a
+        # scenario added through the map, which only a sub-epic's file was shown doing.
+        with context("with a scenario added from a chat to a story named by the story map, its scenarios in its own folder's file headed by the story alone"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "## Story: Open Story UI Side Panel From Chat Bar\n\n### Domain terms\n\n- ++Side Panel++ — the pane beside the chat\n\n---\n\n## Behaviors\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.answer = self.project.call_from_chat("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Press closes the editor")
+
+            with it("should answer the addition, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should put the new scenario in after the story's last scenario in its own scenarios file"):
+                expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("*When* the Person presses the side panel button\n\n#### Scenario: Press closes the editor"))
+
         # Card 90d6cee13b0c: the story map shows none of a story's scenarios, so a scenario added to a story named by the
         # map is put in its story test by the name the change gives it.
         with context("with a scenario added from a chat to a story named by the story map, its scenarios in its sub-epic's scenarios file and its story test in Python"):
