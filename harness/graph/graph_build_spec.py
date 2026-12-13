@@ -15,7 +15,7 @@ from expects import be_false, be_true, contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph, NodeTree
-from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, AnswerGone, BuildOrder, BuildOrderNotWritten, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
+from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildOrderNotWritten, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerAnswerNotWritten, WorkerBuild
 from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedPractice, file_stamp
 from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
@@ -365,6 +365,53 @@ with describe("a worker's order the disk refuses to write for lack of space"):
 
     with it("lets the worker's turn go, so the next build takes it"):
         expect(self.turn.locked()).to(equal(False))
+
+
+# Card 7e9689727958: a worker that ran out of space writing its answer exited with 1, which raised GraphBuildFailed,
+# marked the graph stale and ended the put-off reads' thread.
+with describe("a worker that could not write its answer for lack of space"):
+    with before.each:
+        self.turn = threading.Lock()
+        self.folder = Path(SPEC_FOLDERS.made())
+        self.answer = self.folder / "answer-1.json"
+        self.answer.write_text("half an answer", encoding="utf-8")
+        graph = Graph()
+        build = WorkerBuild(graph, _AnsweringWorker(NO_SPACE_EXIT), self.turn, None, HeldAnswer(_LiveWorker()))
+        try:
+            build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), self.answer)
+            self.failure = None
+        except Exception as failure:
+            self.failure = failure
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("fails as an answer not written, so its build is known to have changed nothing"):
+        expect(type(self.failure)).to(equal(WorkerAnswerNotWritten))
+
+    with it("names the lack of space, so the reads in the background wait for space and try again"):
+        expect(self.failure.errno).to(equal(errno.ENOSPC))
+
+    with it("names the answer the worker could not write"):
+        expect(self.failure.filename).to(equal(str(self.answer)))
+
+    with it("removes what the worker wrote of its answer, so the space it took is free again"):
+        expect(self.answer.is_file()).to(equal(False))
+
+    with it("lets the worker's turn go, so the next build takes it"):
+        expect(self.turn.locked()).to(equal(False))
+
+    with context("whose exit is any other failure"):
+
+        with it("fails as the worker's build failed, as before"):
+            graph = Graph()
+            build = WorkerBuild(graph, _AnsweringWorker(1), threading.Lock(), None, HeldAnswer(_LiveWorker()))
+            failure = None
+            try:
+                build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), self.answer)
+            except Exception as failed:
+                failure = failed
+            expect(type(failure)).to(equal(GraphBuildFailed))
 
 
 with describe("a worker's order that starts from an answer on disk"):

@@ -7,7 +7,8 @@ last answer held, it also writes what the refresh changed to CHANGES, which is a
 goes to its stdout, one report a line, at most four a second, for the server that started it to pass on.
 
 A kept worker reads one order a line from its stdin, as JSON ``[ORDER, RESULT, CHANGES, ERRORS]``, and ends each with
-``KEPT_WORKER_DONE`` and the order's exit code; a failure's traceback goes to ERRORS. It keeps the graph it built: an
+``KEPT_WORKER_DONE`` and the order's exit code; a failure's traceback goes to ERRORS, and a write the disk refused for
+lack of space ends the order with ``NO_SPACE_EXIT``. It keeps the graph it built: an
 order that starts from its own last answer builds on that graph in memory, never reading the answer back from its file,
 and a refresh then writes only CHANGES, never the whole graph (#129). A refresh whose order holds the whole graph is
 carried out on the graph it holds too, once it has taken what changed since its last answer, so its caches stay as they
@@ -15,6 +16,7 @@ were and it still writes only CHANGES (#197)."""
 
 from __future__ import annotations
 
+import errno
 import gc
 import importlib
 import json
@@ -30,7 +32,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KEPT_WORKER_FLAG
 from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.graph import Graph
-from harness.graph.graph_build import ANSWER_GONE_EXIT, AnswerGone, BuildOrder, BuildStep
+from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildStep
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 from harness.installation.project_guidelines import PACKAGE_PREFIX, PROJECT_GUIDELINES
 from harness.mcp.tool_calls import ThrottledReporter
@@ -261,6 +263,14 @@ class OrderLines:
             self._waiting.put(None)
 
 
+def _exit_for(failure: Exception) -> int:
+    """The exit code an order that failed with failure is answered with: ``NO_SPACE_EXIT`` when the disk refused a write
+    for lack of space, so the server waits for space and tries again (card 7e9689727958), else 1."""
+    if isinstance(failure, OSError) and failure.errno == errno.ENOSPC:
+        return NO_SPACE_EXIT
+    return 1
+
+
 def _serve_kept() -> None:
     """Carry out one order a line from stdin until it closes, keeping the graph built between orders, and collecting
     garbage only between them (*CollectedBetweenOrders*)."""
@@ -283,10 +293,10 @@ def _serve_orders(collection: CollectedBetweenOrders) -> None:
             _failure_written_at(errors, traceback.format_exc())
             kept = KeptGraph()
             code = ANSWER_GONE_EXIT
-        except Exception:  # noqa: BLE001 - the order's failure goes to its errors file, and the worker serves the next.
+        except Exception as failure:  # noqa: BLE001 - the order's failure goes to its errors file, and the worker serves the next.
             _failure_written_at(errors, traceback.format_exc())
             kept = KeptGraph()
-            code = 1
+            code = _exit_for(failure)
         print(f"{KEPT_WORKER_DONE}{code}", flush=True)
         collection.collect(kept_graph=code == 0 and kept.kept_its_graph)
 

@@ -3,6 +3,7 @@ imported under the name the cdd server gave it when it started, so an overlay re
 found, and the worker says so and what fixes it, instead of failing on a bare missing module."""
 
 import contextlib
+import errno
 import gc
 import io
 import json
@@ -16,7 +17,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.graph_build import ANSWER_GONE_EXIT, BuildOrder, BuildStep, BuildTask
+from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, BuildOrder, BuildStep, BuildTask
 from harness.graph import graph_worker
 from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.saved_graph import SavedGraph, file_stamp
@@ -104,6 +105,34 @@ with description("a kept graph worker whose order fails and whose errors file ca
 
     with it("should report that it could not write the failure, and the failure itself"):
         expect(_kept_worker_failing("errors.txt", folder_in_its_place=True)[0]).to(contain("could not write the order's failure", "no-order.json"))
+
+
+def _kept_worker_refused_space() -> str:
+    """Have a kept worker serve one order whose answer the disk refuses to write for lack of space; what it printed."""
+
+    def refused(_kept, _order_file, result, _changes_file) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device", result)
+
+    folder = Path(SPEC_FOLDERS.made())
+    carry_out, stdin = KeptGraph.carry_out, sys.stdin
+    KeptGraph.carry_out = refused
+    sys.stdin = io.StringIO(json.dumps([str(folder / "order.json"), str(folder / "answer-1.json"), str(folder / "changes.json"), str(folder / "errors.txt")]) + "\n")
+    printed = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(printed):
+            _serve_kept()
+    finally:
+        KeptGraph.carry_out, sys.stdin = carry_out, stdin
+        gc.enable()
+        shutil.rmtree(folder, ignore_errors=True)
+    return printed.getvalue()
+
+
+# Card 7e9689727958: a worker that ran out of space writing its answer said it was done with 1, as any failure, so the
+# server marked the graph stale and its reads in the background stopped.
+with description("a kept graph worker whose order the disk refuses for lack of space"):
+    with it("should say it is done with the order with the exit for no space, so the server waits for space and tries again"):
+        expect(_kept_worker_refused_space()).to(contain(f"{KEPT_WORKER_DONE}{NO_SPACE_EXIT}"))
 
 
 def _kept_worker_serving_an_order_whose_answer_is_gone() -> str:

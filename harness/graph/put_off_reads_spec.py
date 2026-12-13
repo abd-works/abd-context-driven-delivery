@@ -14,6 +14,7 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 from harness.agent_tools.worker_process import WorkerStopped
+from harness.graph.graph_build import WorkerAnswerNotWritten
 from harness.graph.put_off_reads import PUT_OFF_BATCH, PutOffReads
 
 
@@ -37,6 +38,9 @@ class _Reads:
         self.saves_refused = 0
         self.reads_refused = 0
         self.on_refused = lambda: None
+        # The failure a refused read raises: the disk's own error, as for a worker's order, or a worker's answer not
+        # written.
+        self.read_refusal: type[OSError] = OSError
         # What the chat was told of each refusal: the file the disk refused.
         self.told: list[str] = []
 
@@ -58,20 +62,20 @@ class _Reads:
             raise WorkerStopped("harness.graph.graph_worker")
         if self.reads_refused:
             self.reads_refused -= 1
-            self._refused("read refused", "order.json")
+            self._refused("read refused", "order.json", self.read_refusal)
         self.done.append((list(paths), checks))
 
     def save_caught_up(self) -> None:
         if self.saves_refused:
             self.saves_refused -= 1
-            self._refused("save refused", "graph.json")
+            self._refused("save refused", "graph.json", OSError)
         self.done.append("saved")
 
-    def _refused(self, step: str, file: str) -> None:
-        """Refuse the write of file as a full disk does."""
+    def _refused(self, step: str, file: str, refusal: type[OSError]) -> None:
+        """Refuse the write of file as a full disk does, with refusal."""
         self.done.append(step)
         self.on_refused()
-        raise OSError(errno.ENOSPC, "No space left on device", file)
+        raise refusal(errno.ENOSPC, "No space left on device", file)
 
     def tell_no_space(self, refused: OSError, retry_seconds: float) -> None:
         self.told.append(refused.filename)
@@ -257,6 +261,21 @@ with description("the files a chat's call put off reading"):
 
         with it("should tell the chat, naming the file it could not write"):
             expect(self.reads.told).to(equal(["order.json"]))
+
+        with it("should read the file again after a wait, before the files after it"):
+            expect([paths for paths, _checks in (step for step in self.reads.done if isinstance(step, tuple))]).to(equal([[path] for path in self.files]))
+
+    # Card 7e9689727958: a worker that ran out of space writing its answer ended the reads' thread.
+    with context("whose read the worker could not answer for lack of space"):
+
+        with before.each:
+            self.files = _files(2)
+            self.reads.reads_refused = 1
+            self.reads.read_refusal = WorkerAnswerNotWritten
+            self.later = _refused_until_space(self.reads, self.files)
+
+        with it("should tell the chat once"):
+            expect(len(self.reads.told)).to(equal(1))
 
         with it("should read the file again after a wait, before the files after it"):
             expect([paths for paths, _checks in (step for step in self.reads.done if isinstance(step, tuple))]).to(equal([[path] for path in self.files]))

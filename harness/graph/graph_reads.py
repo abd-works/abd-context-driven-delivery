@@ -17,7 +17,7 @@ from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.change_log import ChangeLogUnreadable, NodeChange
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
-from harness.graph.graph_build import SERVER_TURN, BuildOrderNotWritten, BuildStep, BuildTask, CheckedFiles, answers_a_chat
+from harness.graph.graph_build import SERVER_TURN, BuildOrderNotWritten, BuildStep, BuildTask, CheckedFiles, WorkerAnswerNotWritten, answers_a_chat
 from harness.graph.graph_manifest import FileKey, GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
@@ -1278,14 +1278,14 @@ class GraphReads:
     def _built_reading_ahead(self, task: BuildTask, manifest: GraphManifest | None) -> None:
         """Have the graph keep manifest, which keeps the files its scope names as read, then carry the refresh task out:
         until it ends, a save keeps those files as the manifest kept them before (*ReadsAhead*). When the server's stop
-        ended its worker, or the disk refused its order, the graph took nothing from it, so they are put back so, and
-        the failure passed on."""
+        ended its worker, or the disk refused its order or its worker's answer, the graph took nothing from it, so they
+        are put back so, and the failure passed on."""
         graph = self._graph
         reading = self._ahead.started(list(graph.scope.named or []), graph.manifest)
         graph.manifest = manifest
         try:
             self._build_or_mark_stale(task)
-        except (WorkerStopped, BuildOrderNotWritten):
+        except (WorkerStopped, BuildOrderNotWritten, WorkerAnswerNotWritten):
             graph.manifest = self._ahead.stopped(reading, graph.manifest)
             raise
         finally:
@@ -1297,10 +1297,11 @@ class GraphReads:
         server's stop ended changed nothing, as a worker's answer is taken only once it comes, so the graph is not
         stale then, and can be saved as far as it read (card 4f01d4c31b2c); a read of the whole working copy is, since
         it opened every practice empty before its worker read. A build whose order the disk refused, as a full disk does,
-        ran no worker, so it is the same (card 239bd14224e3). A build from state starts from that graph, not the one held."""
+        ran no worker, so it is the same (card 239bd14224e3), and so is one whose worker had no space to write its
+        answer, which the graph never took (card 7e9689727958). A build from state starts from that graph, not the one held."""
         try:
             self._graph.build.run(task, state)
-        except (WorkerStopped, BuildOrderNotWritten) as stopped:
+        except (WorkerStopped, BuildOrderNotWritten, WorkerAnswerNotWritten) as stopped:
             if task.step is BuildStep.READ:
                 self._stale_because = GraphRebuilt.from_failure(stopped)
             raise

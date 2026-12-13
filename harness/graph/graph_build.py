@@ -11,9 +11,11 @@ would have read back from a saved graph.
 
 from __future__ import annotations
 
+import errno
 import functools
 import json
 import logging
+import os
 import shutil
 import threading
 import time
@@ -116,6 +118,13 @@ class BuildOrderNotWritten(OSError):
     space left on device'): the worker ran nothing, so the graph holds what it held, and the build may be tried again
     once the disk takes the order (*PutOffReads* waits for space). It keeps the error number and text the disk gave, and
     names the order file."""
+
+
+class WorkerAnswerNotWritten(OSError):
+    """The worker carrying out a build's order could not write its answer, as a full disk refuses it: it said so by
+    exiting with ``NO_SPACE_EXIT``. The graph took nothing from it, so it holds what it held, and the build may be tried
+    again once the disk has space (*PutOffReads* waits for space). It carries the lack of space (``errno.ENOSPC``) and
+    names the answer the worker was to write."""
 
 
 def _failure_said(exit_code: int, errors: str) -> str:
@@ -233,6 +242,10 @@ class BuildTask:
 # The exit code a kept worker answers an order with when the answer the order starts from is gone: the worker no longer
 # holds it and no file holds it any more, as when a temp folder clean-up removed the graph's answers folder (#192).
 ANSWER_GONE_EXIT = 3
+# The exit code a kept worker answers an order with when the disk refused one of its writes for lack of space: the server
+# then waits for space and tries again instead of marking the graph stale and ending its reads in the background (card
+# 7e9689727958).
+NO_SPACE_EXIT = 4
 
 
 class AnswerGone(FileNotFoundError):
@@ -708,7 +721,8 @@ class WorkerBuild:
     def carry_out(self, ordered: Callable[[], BuildOrder], answer: Path) -> None:
         """Make the order and write it, run the worker on it, which writes the graph it built to answer, then have the
         graph hold that graph, or take only the changes the worker answers when it answers them; ``GraphBuildFailed``
-        when the worker exits with an error, and then nothing is held and answer is gone. Making the order and holding
+        when the worker exits with an error, or *WorkerAnswerNotWritten* when it exits for lack of space, and then
+        nothing is held and answer is gone. Making the order and holding
         the answer each take the server's turn; the worker runs while other builds take theirs. One build at a time
         has the worker (``worker_turn``), from making its order to the worker's answer.
 
@@ -726,15 +740,22 @@ class WorkerBuild:
                 self._held.answer_gone()
                 exit_code = self._worker_answered(ordered, files, answer)
             if exit_code != 0:
-                answer.unlink(missing_ok=True)
-                said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
-                raise GraphBuildFailed(exit_code, said)
+                self._failed(exit_code, answer, errors_file)
             # The collector waits while the answer is taken, which makes the objects of every node it changes, and the
             # settle after the build collects what is no longer held once: collections the answer set off, each walking
             # everything made since the heap was last settled, held the cdd server's interpreter for 0.1 to 0.3 s each,
             # ten of them for one file's answer of 20,000 members, while chats' calls waited (#219).
             with SERVER_TURN, SETTLED_HEAP.paused():
                 self._take_answer(answer, changes_file)
+
+    def _failed(self, exit_code: int, answer: Path, errors_file: Path) -> None:
+        """Remove what the worker wrote of answer, then raise *WorkerAnswerNotWritten* when it exited for lack of space
+        (``NO_SPACE_EXIT``), else *GraphBuildFailed* with the errors it wrote."""
+        answer.unlink(missing_ok=True)
+        if exit_code == NO_SPACE_EXIT:
+            raise WorkerAnswerNotWritten(errno.ENOSPC, os.strerror(errno.ENOSPC), str(answer))
+        said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
+        raise GraphBuildFailed(exit_code, said)
 
     def _worker_answered(self, ordered: Callable[[], BuildOrder], files: list[str], answer: Path) -> int:
         """Write the order to the first of files and have the worker carry it out while this build has the worker's

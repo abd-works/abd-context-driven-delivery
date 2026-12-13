@@ -5,6 +5,7 @@ story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-wi
 explore-graph-in-files-app/."""
 import contextlib
 import gc
+import json
 import os
 import shutil
 import sys
@@ -22,6 +23,7 @@ from expects import be, be_below, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -1004,3 +1006,29 @@ with description("a session's graph"):
 
             with it("should refuse the call, naming the graph let go of"):
                 expect(lambda: self.let_go_graph.reads.current(False)).to(raise_error(GraphLetGo))
+
+    # Card 7e9689727958: what the graph's reads in the background tell the chat once the disk refuses them for lack of
+    # space, as card 239bd14224e3 sent it, had no example of its own.
+    with context("whose reads in the background the disk refused for lack of space"):
+        with before.all:
+            home = ExampleHome()
+            session = _session_with_code()
+            chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
+            try:
+                with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}):
+                    Chat(chats_folder / "chat-asking").check_in(folder=str(session.checkout.root))
+                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(chat=ChatPointer("chat-asking")))):
+                        session.session_graph.no_space("The graph's reads in the background could not write graph.json: No space left on device.")
+                    self.sent = Chat(chats_folder / "chat-asking").messages()
+            finally:
+                shutil.rmtree(chats_folder, ignore_errors=True)
+                home.close()
+
+        with it("should send the chat whose call it answered a failure"):
+            expect([message.kind for message in self.sent]).to(equal(["failure"]))
+
+        with it("should say what the reads could not write"):
+            expect(json.loads(self.sent[0].text)["failure"]).to(contain("could not write graph.json"))
+
+        with it("should tell the person to free space, with nothing to call again"):
+            expect(json.loads(self.sent[0].text)["context"]).to(equal("Free space on the drive; nothing needs calling again."))

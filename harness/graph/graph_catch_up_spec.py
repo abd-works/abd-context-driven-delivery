@@ -17,7 +17,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildOrderNotWritten
+from harness.graph.graph_build import NO_SPACE_EXIT, BuildOrderNotWritten
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.write_failures import WriteFailuresLogged
@@ -292,6 +292,23 @@ with description("a graph caught up after a restart, saved once the catch-up is 
         with it("should keep the file in its manifest as before, so the next refresh reads it again"):
             expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
 
+    # Card 7e9689727958: a worker that ran out of space writing its answer raised GraphBuildFailed and marked the graph
+    # stale.
+    with context("whose refresh's worker could not write its answer for lack of space"):
+
+        with before.all:
+            self.read_before = self.graph.manifest.file_key.state_of(_TILL).content_hash
+            self.refused = _refreshed_by_a_worker_out_of_space(self.graph, self.folder / _TILL)
+
+        with it("should pass on that the worker's answer was not written"):
+            expect(self.refused).to(equal("WorkerAnswerNotWritten"))
+
+        with it("should leave the graph not stale, since it took nothing from the worker"):
+            expect(self.graph.reads.stale_because).to(equal(None))
+
+        with it("should keep the file in its manifest as before, so the next refresh reads it again"):
+            expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))
+
     with context("whose reads in the background the disk refused for lack of space"):
 
         with it("should tell the graph's chat the file it could not write and when it tries again"):
@@ -322,6 +339,27 @@ def _refreshed_with_no_space(graph: Graph, file: Path) -> str:
             graph.reads.refresh([str(file)], apart=True, checks=False)
         except BuildOrderNotWritten as refused:
             return type(refused).__name__
+    return "nothing"
+
+
+class _WorkerOutOfSpace:
+    """A kept worker that runs out of space writing every answer, as a full disk refuses it, and says so by its exit."""
+
+    is_alive = True
+    generation = 0
+
+    def run(self, _files: list[str]) -> int:
+        return NO_SPACE_EXIT
+
+
+def _refreshed_by_a_worker_out_of_space(graph: Graph, file: Path) -> str:
+    """Refresh file, running the rules, in a worker that cannot write its answer for lack of space; the name of the
+    failure passed on."""
+    with patch.object(graph.build, "_worker", _WorkerOutOfSpace()):
+        try:
+            graph.reads.refresh([str(file)], apart=True, checks=True)
+        except Exception as failed:  # noqa: BLE001 - the example names whichever failure the refresh passed on.
+            return type(failed).__name__
     return "nothing"
 
 
