@@ -17,7 +17,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from harness.graph.change_log import FidelityFormat  # noqa: E402
-from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -53,12 +53,9 @@ CARD_ORDER_LINE = '#### OrderLine <<Value Object>>\n\n------\n+ title: Title\n+ 
 
 class MarkdownProject:
     """A throwaway project holding one practice's markdown file, whose node tools run on a cdd server's toolsets as an
-    agent's chat calls them, with markdown chosen for the fidelity that writes the file. The project of the example
-    before is closed first, which ends its graph's kept worker: a run kept one for each example at once (card
-    8cb4fcca706d)."""
+    agent's chat calls them, with markdown chosen for the fidelity that writes the file."""
 
     def __init__(self, file: str, text: str, practice: str, fidelity: str, also: dict[str, str] | None = None) -> None:
-        OPEN_PROJECTS.close_all()
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
         session = self.root / ".sessions" / SESSION

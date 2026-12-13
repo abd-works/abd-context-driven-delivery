@@ -4,12 +4,14 @@ and what its chats open is kept in a cdd home of the spec run's own instead of t
 from __future__ import annotations
 
 import atexit
+import contextlib
 import os
 import queue
 import shutil
 import tempfile
 import threading
 from pathlib import Path
+from typing import Iterator
 
 from harness.mcp.cdd_home import CDD_HOME_ENV
 from space.session.sessions import SERVED_SESSIONS
@@ -124,6 +126,19 @@ class OpenProjects:
     def close_all(self) -> None:
         while self._open:
             self._open[-1].close()
+
+    @contextlib.contextmanager
+    def closing_those_opened(self) -> Iterator[None]:
+        """Close, when the block ends, every project opened inside it and still open, last opened first, and leave open
+        those opened before it. A story test's scenario runs inside it (``story_tests/story_fixtures.py``), so each
+        scenario's projects, and the kept graph workers of their sessions, end with it: a run that closed none kept a
+        worker for each of its 53 examples at once, about 2.6 GB (card 4eeb9d1d1fcc)."""
+        before = list(self._open)
+        try:
+            yield
+        finally:
+            for project in [project for project in reversed(self._open) if project not in before]:
+                project.close()
 
 
 # The throwaway projects open in this process.

@@ -12,14 +12,23 @@
 #
 # Stubs for `with story / background / scenario / given / when / then / and_ / but_` blocks.
 # StoryNodeTransformer (below) compiles them into Mamba example groups at load time.
+#
+# A story test tree's shared fixtures go in a `story_fixtures.py` in the story file's folder or any folder above it, as
+# pytest's conftest.py does. Each one that defines `around_scenario()`, returning a context manager, has it entered
+# before every scenario's givens and left after its last then, so what a scenario opens, such as a throwaway project, is
+# closed when that scenario ends rather than kept until the process ends.
 
 from __future__ import annotations
 
 import ast
+import contextlib
+import hashlib
+import importlib.util
 import os
 import re
 import sys
 import types
+from pathlib import Path
 from typing import Iterator
 
 from mamba import nodetransformers
@@ -60,6 +69,55 @@ def and_(_name: str) -> None:
 
 def but_(_name: str) -> None:
     pass
+
+
+FIXTURES_FILE = "story_fixtures.py"
+
+
+class ScenarioFixtures:
+    """The shared fixtures entered around each scenario of a run: every ``story_fixtures.py`` in the story file's folder
+    or a folder above it, outermost first, that defines ``around_scenario()``. Each scenario enters them before its first
+    given and leaves them after its last then, so what the fixtures close, such as the projects a scenario opened, is
+    closed when it ends."""
+
+    def __init__(self) -> None:
+        self._modules: dict[Path, types.ModuleType] = {}
+        self._entered: list[contextlib.ExitStack] = []
+
+    def enter(self, story_file: str) -> None:
+        """Enter the fixtures of the folders above story_file, for the scenario about to run."""
+        entered = contextlib.ExitStack()
+        self._entered.append(entered)
+        for module in self._fixtures_above(Path(story_file).resolve().parent):
+            around = getattr(module, "around_scenario", None)
+            if around is not None:
+                entered.enter_context(around())
+
+    def leave(self) -> None:
+        """Leave the fixtures the scenario that ran entered, last entered first."""
+        if self._entered:
+            self._entered.pop().close()
+
+    def _fixtures_above(self, folder: Path) -> list[types.ModuleType]:
+        files = [above / FIXTURES_FILE for above in (folder, *folder.parents) if (above / FIXTURES_FILE).is_file()]
+        return [self._loaded(file) for file in reversed(files)]
+
+    def _loaded(self, file: Path) -> types.ModuleType:
+        if file not in self._modules:
+            name = "story_fixtures_" + hashlib.sha1(str(file).encode("utf-8")).hexdigest()[:12]
+            spec = importlib.util.spec_from_file_location(name, file)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self._modules[file] = module
+        return self._modules[file]
+
+
+# The fixtures of this run, entered by the hooks StoryNodeTransformer gives every scenario.
+SCENARIO_FIXTURES = ScenarioFixtures()
+
+# What a scenario's before_all runs first and its after_all runs, as StoryNodeTransformer writes them in.
+_ENTER_FIXTURES = "import story_test as _story_test_runner\n_story_test_runner.SCENARIO_FIXTURES.enter(__file__)\n"
+_LEAVE_FIXTURES = "import story_test as _story_test_runner\n_story_test_runner.SCENARIO_FIXTURES.leave()\n"
 
 
 def _slug(value: str) -> str:
@@ -244,23 +302,14 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
                 thens.append((label, stmt.body))
                 last_kind = "then"
 
-        setup_body: list[ast.stmt] = []
+        setup_body: list[ast.stmt] = self._fixture_statements(_ENTER_FIXTURES, node)
         for block in (*background_givens, *scenario_givens, *whens):
             setup_body.extend(block)
 
-        class_body: list[ast.stmt] = []
-        if setup_body:
-            class_body.append(
-                ast.copy_location(
-                    ast.FunctionDef(
-                        name="before_all",
-                        args=self._generate_argument("self"),
-                        body=setup_body,
-                        decorator_list=[],
-                    ),
-                    node,
-                )
-            )
+        class_body: list[ast.stmt] = [
+            self._hook("before_all", setup_body, node),
+            self._hook("after_all", self._fixture_statements(_LEAVE_FIXTURES, node), node),
+        ]
 
         for index, (label, body) in enumerate(thens):
             example_name = f"Then {label}" if index == 0 else label
@@ -285,6 +334,20 @@ class StoryNodeTransformer(nodetransformers.TransformToSpecsNodeTransformer):
             ),
             node,
         )
+
+    def _hook(self, name: str, body: list[ast.stmt], node: ast.AST) -> ast.FunctionDef:
+        return ast.copy_location(
+            ast.FunctionDef(name=name, args=self._generate_argument("self"), body=body, decorator_list=[]),
+            node,
+        )
+
+    def _fixture_statements(self, source: str, node: ast.AST) -> list[ast.stmt]:
+        """The statements of source, placed at the scenario's line, so a failing fixture names the scenario."""
+        statements = ast.parse(source).body
+        for statement in statements:
+            for part in ast.walk(statement):
+                ast.copy_location(part, node)
+        return statements
 
     def _make_example_function(
         self,
