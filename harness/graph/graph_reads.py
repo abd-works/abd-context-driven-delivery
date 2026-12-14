@@ -1123,7 +1123,7 @@ class GraphReads:
             with self.taken():
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
             return
-        joined = self._join(CheckedFiles(paths, checked), apart)
+        joined = self._join(CheckedFiles(paths, checked, edited_only=True), apart)
         self._graph.build.wait_for_worker()
         with self.taken():
             self._carry_out_joined(joined)

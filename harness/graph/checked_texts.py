@@ -40,20 +40,21 @@ class CheckedTexts:
     another; what each node was written as is kept beside it for the next (*NodeTexts*)."""
 
     def __init__(self) -> None:
-        self._last: tuple[weakref.ref[Graph], int, frozenset[str], str] | None = None
+        self._last: tuple[weakref.ref[Graph], int, frozenset[str], bool, str] | None = None
         self._nodes: weakref.WeakKeyDictionary[Graph, NodeTexts] = weakref.WeakKeyDictionary()
 
-    def text_of(self, graph: Graph, paths: list[str]) -> str:
+    def text_of(self, graph: Graph, paths: list[str], edited_only: bool = False) -> str:
         """The checked files' text for paths of graph as it is now: the text of the graph saved with only those files
-        (``SavedGraph.from_graph``)."""
+        (``SavedGraph.from_graph``); for the check after an edit (edited_only), without the nodes a rule over the whole
+        working copy found a violation on elsewhere (*SavedFiles*)."""
         named, revision, last = frozenset(paths), graph.build.revision, self._last
-        if last is not None and last[0]() is graph and last[1] == revision and last[2] == named:
-            return last[3]
+        if last is not None and last[0]() is graph and last[1] == revision and last[2] == named and last[3] == edited_only:
+            return last[4]
         nodes = self._nodes.get(graph)
         if nodes is None:
             nodes = self._nodes[graph] = NodeTexts(graph)
-        text = nodes.text_for(paths)
-        self._last = (weakref.ref(graph), revision, named, text)
+        text = nodes.text_for(paths, edited_only)
+        self._last = (weakref.ref(graph), revision, named, edited_only, text)
         return text
 
 
@@ -71,12 +72,13 @@ class NodeTexts:
         # Each node written, by its ``id``, with its text and its violations'.
         self._written: dict[int, tuple[Node, str, list[str]]] = {}
 
-    def text_for(self, paths: list[str]) -> str:
-        """The graph's text with only the nodes read from paths, and the edges and violations kept with them."""
+    def text_for(self, paths: list[str], edited_only: bool = False) -> str:
+        """The graph's text with only the nodes read from paths, and the edges and violations kept with them; of the
+        check after an edit with edited_only (*SavedFiles*)."""
         graph = self._graph
         opened = graph.practices.opened
         self._forget_touched()
-        files = SavedFiles(paths)
+        files = SavedFiles(paths, edited_only)
         files.survey([practice.reading.in_graph for practice in opened.values()])
         beside = files.folders_beside(graph)
         # Joined once, at the end: the text is megabytes, and each join copies it.

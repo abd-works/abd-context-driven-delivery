@@ -142,32 +142,36 @@ class CheckedFilesDocument(TypedDict):
 
     paths: list[str]
     file: str
+    edited_only: bool
 
 
 class CheckedFiles:
     """The files a validate checks after a refresh, each a file or folder from a practice's source root, and the file
     the nodes read from them are written to, as they save: the build that refreshes the graph writes it, in the worker
-    for a chat's call, so the server answering chats never serialises those nodes."""
+    for a chat's call, so the server answering chats never serialises those nodes. For the check after an edit
+    (edited_only) it holds the violations on those files' nodes alone, not every node a rule over the whole working copy
+    found one on (*SavedFiles*)."""
 
-    def __init__(self, paths: list[str], file: Path) -> None:
+    def __init__(self, paths: list[str], file: Path, edited_only: bool = False) -> None:
         self.paths = list(paths)
         self.file = Path(file)
+        self.edited_only = edited_only
 
     @classmethod
     def from_document(cls, document: CheckedFilesDocument | None) -> CheckedFiles | None:
         """The checked files an order names; none when it names none."""
-        return None if document is None else cls(list(document["paths"]), Path(document["file"]))
+        return None if document is None else cls(list(document["paths"]), Path(document["file"]), bool(document.get("edited_only")))
 
     @property
     def document(self) -> CheckedFilesDocument:
-        return {"paths": self.paths, "file": str(self.file)}
+        return {"paths": self.paths, "file": str(self.file), "edited_only": self.edited_only}
 
     def write(self, graph: Graph) -> None:
         """Write the nodes graph read from these files, the edges between them, and their violations: staged beside
         the file and swapped in (*FileSwap*), so a process that maps it as it reads it, as ``git diff`` does, never
         refuses the write. The text is the one written last for these files while the graph is unchanged since
         (*CheckedTexts*)."""
-        FileSwap(self.file).write_text(CHECKED_TEXTS.text_of(graph, self.paths))
+        FileSwap(self.file).write_text(CHECKED_TEXTS.text_of(graph, self.paths, self.edited_only))
 
 
 class BuildTaskDocument(TypedDict):

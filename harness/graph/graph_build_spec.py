@@ -1292,16 +1292,16 @@ with describe("the heap after a refresh in this process"):
             expect(made).to(equal([]))
 
 
-def _checked_twice(graph: Graph, folder: Path, between: Callable[[], None]) -> int:
+def _checked_twice(graph: Graph, folder: Path, between: Callable[[], None], second_edited_only: bool = False) -> int:
     """How many times the graph was saved for two checks of one file, writing their checked files, with between made
-    after the first."""
+    after the first; the second for the check after an edit with second_edited_only."""
     from harness.graph.checked_texts import NodeTexts
     from harness.graph.graph_build import CheckedFiles
 
     with patch.object(NodeTexts, "text_for", autospec=True, side_effect=NodeTexts.text_for) as written:
         CheckedFiles(["a.py"], folder / "first.json").write(graph)
         between()
-        CheckedFiles(["a.py"], folder / "second.json").write(graph)
+        CheckedFiles(["a.py"], folder / "second.json", edited_only=second_edited_only).write(graph)
     return written.call_count
 
 
@@ -1324,3 +1324,15 @@ with describe("the checked files a check writes, asked for twice"):
     with context("after the graph changed"):
         with it("should save the graph again"):
             expect(_checked_twice(self.graph, self.folder, self.graph.build.changed)).to(equal(2))
+
+    # Card 0ac705f75cda: the check after an edit keeps the violations on the edited files' nodes alone, so the text a
+    # validate wrote for the same files, with every node a rule over the whole working copy found one on, is not its.
+    with context("the second for the check after an edit"):
+        with it("should save the graph again"):
+            expect(_checked_twice(self.graph, self.folder, lambda: None, second_edited_only=True)).to(equal(2))
+
+        with it("should say so in the order a worker carries out"):
+            from harness.graph.graph_build import CheckedFiles
+
+            sent = BuildTask(BuildStep.REFRESH, checked=CheckedFiles(["a.py"], self.folder / "checked.json", edited_only=True))
+            expect(BuildTask.from_document(sent.document).checked.edited_only).to(equal(True))

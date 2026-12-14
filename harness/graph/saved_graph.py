@@ -577,10 +577,15 @@ def _overlays_named(overlays: list[str]) -> str:
 class SavedFiles:
     """Which of a graph's nodes and edges a save keeps: with files, each a file or folder from its practice's source
     root, the nodes read from them and the edges that join two of them or one of them to the practice's root; every
-    node and edge when no files are named."""
+    node and edge when no files are named. With files, a save also keeps every node holding a violation of a rule that
+    runs over the whole working copy, which a validate reports wherever it is, unless it saves for the check after an
+    edit (edited_only), which reports the violations on the edited files' nodes alone: the other files' stay with a full
+    validate, and keeping them wrote and read back 4,000 nodes, 14 MB, on every check of one file on this repository
+    (card 0ac705f75cda)."""
 
-    def __init__(self, files: list[str] | None) -> None:
+    def __init__(self, files: list[str] | None, edited_only: bool = False) -> None:
         self._named = None if files is None else [entry.replace("\\", "/").rstrip("/") for entry in files]
+        self._edited_only = edited_only
         # Whether a node, or a node above it, is written in one of the files besides its own, by the node's id: one save
         # asks it of every node, edge and folder, and each node below asks it again of every node above.
         self._written_in_named: dict[int, bool] = {}
@@ -608,7 +613,8 @@ class SavedFiles:
             named = in_graph.naming_lines_where(lambda file: self._names_file(file or ""))
             written.extend(node for node in named if node.data.get(WRITTEN_IN_FACT))
             chosen = {id(node) for node in named if self._names_file(node.source.file or "")}
-            chosen.update(map(id, in_graph.violated_over_all.nodes()))
+            if not self._edited_only:
+                chosen.update(map(id, in_graph.violated_over_all.nodes()))
             self._surveyed[id(in_graph)] = chosen
         self._some_written_in = any(self._written_besides_in_named(node) for node in written)
 
@@ -653,15 +659,15 @@ class SavedFiles:
 
     def kept_nodes(self, in_graph: PracticeNodes) -> list[Node]:
         """The nodes of one practice a save keeps, in the order it holds them: each read from the files, or holding a
-        violation of a rule that runs over the whole working copy, which a validate reports wherever it is. A node of a
-        type loaded only when asked for is never kept, so a graph opened from the save holds none until asked again.
+        violation of a rule that runs over the whole working copy, which a validate reports wherever it is, unless the save
+        is for the check after an edit (``edited_only``). A node of a type loaded only when asked for is never kept, so a graph opened from the save holds none until asked again.
         Whether a type is loaded only when asked for is asked once for each type, not of each node: a save asked it of
         each of a hundred thousand nodes (card 2f5349326f11)."""
         reading = in_graph.practice.reading
         kinds = [kind for kind in in_graph.node_types if not reading.is_on_demand(kind)]
         chosen = self._surveyed.get(id(in_graph))
         if chosen is None or self._some_written_in is not False:
-            return [node for kind in kinds for node in SAVE_TURNS.through(in_graph.nodes(kind)) if self.reads(node) or node.holds_violation_over_all]
+            return [node for kind in kinds for node in SAVE_TURNS.through(in_graph.nodes(kind)) if self.reads(node) or (not self._edited_only and node.holds_violation_over_all)]
         return [node for kind in kinds for node in SAVE_TURNS.through(in_graph.nodes(kind)) if id(node) in chosen]
 
     def keeps(self, edge: Edge[Node]) -> bool:
