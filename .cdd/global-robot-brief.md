@@ -26,7 +26,7 @@ What every robot of every project follows. Each line points at where CDD writes 
 ## Beside other robots
 
 - Edit only your own code area; a change or failing test in another robot's area goes to the lead.
-- Commit only your own files, with `git commit --only <your paths> -m "..."`, after checking `git diff --cached --stat`; where a file also holds another chat's lines, stage your hunks with `git apply --cached` and commit at once, since another chat's plain `git commit` takes whatever is staged. Never `git add -A`, `reset --hard`, `stash`, `checkout -- .` or `clean` (`worktree-ownership.md`).
+- Commit only your own files, with `git commit --only <your paths> -m "..."`, after checking `git diff --cached --stat`; where a file also holds another chat's lines, stage your hunks with `git apply --cached` and commit at once, since another chat's plain `git commit` takes whatever is staged. Never `git add -A`, `reset --hard`, `stash`, `pull --autostash` or `pull --rebase` with uncommitted files, `checkout -- .` or `clean` (`worktree-ownership.md`): when a push is refused because main moved, `git fetch` then `git rebase origin/main` only once your own files are committed, since an autostash hides every other chat's uncommitted work while it runs.
 - Never publish anything (a canvas, a whiteboard, an artifact): say it is ready to publish, and the lead asks the person, since only the person's word in chat publishes.
 - Run only your change's unit specs; heavy and e2e specs, restarts, plugin reloads and repins are the lead's (`test-timing.md`).
 - Never run `git worktree prune` or another repository-wide worktree command: it reaches other chats' worktrees. Leave a scratch worktree you cannot remove to the lead, who clears it with /clear-worktrees.
