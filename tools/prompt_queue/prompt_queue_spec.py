@@ -2075,6 +2075,47 @@ with describe("the lead's rule for heavy and e2e specs while robots work"):
             expect(self.rule).to(contain("once every robot is done, or when the person asks from the band"))
 
 
+# Card 53dbd3b2912d (the person, 2026-12-14): "accept messages and decision messages aren't clear ... this needs to be
+# readable by a person!" A review summary that opened with a commit id, class names and file:line made the person read
+# the code to learn whether the work was safe.
+PLAIN_FORM_IN_ORDER = r"(?s)the verdict or the question, in one sentence.*what could go wrong, and for whom.*the one you recommend first.*References:"
+
+with describe("the words the lead is told to write for the person"):
+
+    with context("that the queue's instructions give one plain form for a summary, a decision and a question"):
+
+        with before.all:
+            words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
+            self.sections = {section.split("\n", 1)[0]: section for section in words.split("\n## ")[1:]}
+
+        with it("puts the verdict or the question first, each problem as what could go wrong for whom, the recommended choice first, and the references last"):
+            expect(self.sections.get("Write for the person", "")).to(match(PLAIN_FORM_IN_ORDER))
+
+        with it("gives the reviewer's summary that form, so the [review summary] step opens with whether the work is safe"):
+            expect(self.sections["Review a robot's card"]).to(contain("{write for the person}"))
+
+        with it("gives a decision put back on the queue that form, its question first and its recommendation first among the choices"):
+            expect(self.sections["No answer to a decision"]).to(contain("{write for the person}"))
+
+        with it("gives the lead that form with the queue's rules, in sub-agent mode and at each hand-out alike"):
+            expect([name for name in ("Queue", "Sub-agent mode", "Hand out") if "{write for the person}" not in self.sections[name]]).to(equal([]))
+
+
+with describe("the words a robot is told to write for the person"):
+
+    with context("that the global robot instructions give the plain form for a question, a decision and a report"):
+
+        with before.all:
+            from tools.prompt_queue.robot_brief import GLOBAL_BRIEF
+            self.rule = GLOBAL_BRIEF.read_text(encoding="utf-8").partition("## Writing what the person reads")[2].split("\n## ", 1)[0]
+
+        with it("puts the verdict or the question first, each problem as what could go wrong for whom, the recommended choice first, and the references last"):
+            expect(self.rule).to(match(PLAIN_FORM_IN_ORDER))
+
+        with it("names the open question, the decision and the done report as what it covers"):
+            expect([kind for kind in ("open question", "decision", "report") if kind not in self.rule]).to(equal([]))
+
+
 with describe("the robot brief every robot reads"):
 
     with context("that the hand-out names it by its whole path instead of copying its rules"):

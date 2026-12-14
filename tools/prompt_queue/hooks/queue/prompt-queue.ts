@@ -1231,7 +1231,8 @@ export async function finishAgentTurn($: EngineInterface, agentId: string, isAbo
 
 /** A robot's sub-agent ended a turn with the card it was handed done: before the card counts as done, this chat is
  * asked, once for that card, to have a short-lived reviewer read only that card's commits and to put its summary on
- * the card as a [review summary] step, which leaves the card done and lists the summary among the decisions waiting
+ * the card as a [review summary] step, written as the instructions' Write for the person says (the verdict first, the
+ * references last), which leaves the card done and lists the summary among the decisions waiting
  * until the person ticks or answers it; the cdd server puts no [decision required] mark on the card for it, and a flush
  * keeps the card until the summary is ticked. */
 async function askForReview($: EngineInterface, agentId: string): Promise<void> {
@@ -1245,7 +1246,8 @@ async function askForReview($: EngineInterface, agentId: string): Promise<void> 
     return
   }
   await update($, reviewAsked, asked => [...asked, card])
-  const text = (await queueInstructions($)).of("Review a robot's card", { robot, card, chat: await $.session.id() })
+  const words = await queueInstructions($)
+  const text = words.of("Review a robot's card", { robot, card, chat: await $.session.id(), 'write for the person': words.of('Write for the person') })
   await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Asking for a review of ${robot}'s card [${card}]`))
 }
 
@@ -1467,7 +1469,8 @@ async function decisionTimedOut($: EngineInterface, wait: number): Promise<void>
   if (!(await isQueueOn($)) || asked === '') {
     return
   }
-  const text = (await queueInstructions($)).of('No answer to a decision', { card: asked })
+  const words = await queueInstructions($)
+  const text = words.of('No answer to a decision', { card: asked, 'write for the person': words.of('Write for the person') })
   $.prompt.submit({ text, asUser: true }).catch(thrown =>
     showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Waiting a minute for an answer, then moving play on'))
 }
@@ -1533,6 +1536,7 @@ function standingWords(words: QueueInstructions): Record<string, string | number
     'test only what changed': words.of('Test only what changed'),
     'check robot alive': words.of('Check robot alive'),
     'hand off past half': words.of('Hand off past half'),
+    'write for the person': words.of('Write for the person'),
     'restart once per robot': restart,
     'most robots at once': MOST_ROBOTS_AT_ONCE,
     'robot grouping rules': words.of('Robot grouping rules', { 'restart once per robot': restart, 'most robots at once': MOST_ROBOTS_AT_ONCE }),

@@ -6052,6 +6052,14 @@ test("the review's summary goes on the card as a [review summary] step the perso
   expect([review.includes('"[review summary] '), review.includes('[human review]')]).toEqual([true, false])
 })
 
+// Card 53dbd3b2912d (the person, 2026-12-14): "this needs to be readable by a person!"
+test("the review's summary is asked for with its verdict first and its commit ids and file names last, after References", async ($, on) => {
+  const { asked } = await robotStopped($, on, CARD_A_DONE)
+
+  const review = asked.find(text => text.includes('Reviewer: card a')) ?? ''
+  expect([review.indexOf('the verdict or the question, in one sentence') > -1, review.indexOf('the verdict or the question') < review.indexOf('References:')]).toEqual([true, true])
+})
+
 test('a problem the reviewer found is queued as a card on the same robot', async ($, on) => {
   const { asked } = await robotStopped($, on, CARD_A_DONE)
 

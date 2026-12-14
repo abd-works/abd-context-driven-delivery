@@ -1057,7 +1057,7 @@ class Item:
     @mcp
     @agent_tool
     def wait_on_person(self) -> dict:
-        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat. An item with a [review summary] step not ticked gets no mark: it waits on the person's tick already and asks nothing, so it is never listed as a decision. Answers only that it worked."""
+        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. Give the item, with item.edit, the question after the mark, written for the person: the question in one sentence first, then the choices with the one you recommend first, and file names, class names and commit ids last. It waits on no other chat. An item with a [review summary] step not ticked gets no mark: it waits on the person's tick already and asks nothing, so it is never listed as a decision. Answers only that it worked."""
         return self._held_queue.change(self._id, Item._wait_on_person)
 
     @mcp
@@ -1110,7 +1110,7 @@ class Item:
     @mcp
     @agent_tool
     def add_step(self, text: str, title: str = "", direction: DirectionRecord | None = None) -> dict:
-        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, and with direction, the CDD guidance the step's work uses: its practices (such as Stories, Clean Engineering), their fidelities (scenarios, code), the formats it writes (markdown, python) and the actions it runs (generate, validate), as typed fields the band draws the step's CDD marks from, never words in its text. Give every step of practice work its direction. A direction naming a practice, fidelity, format or action CDD does not have is refused, naming what CDD has, and nothing is added. Every step the item had keeps its state: a done item opens again, since it has work again, except for a reviewer's [review summary], which leaves it done and waits among the decisions for the person's tick. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
+        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, and with direction, the CDD guidance the step's work uses: its practices (such as Stories, Clean Engineering), their fidelities (scenarios, code), the formats it writes (markdown, python) and the actions it runs (generate, validate), as typed fields the band draws the step's CDD marks from, never words in its text. Give every step of practice work its direction. A direction naming a practice, fidelity, format or action CDD does not have is refused, naming what CDD has, and nothing is added. Every step the item had keeps its state: a done item opens again, since it has work again, except for a reviewer's [review summary], which leaves it done and waits among the decisions for the person's tick. Text that is only spaces adds nothing and opens nothing. Write a [human review] or [review summary] step for the person, who reads it without opening the code: first the verdict or the question in one sentence, then each problem as what could go wrong and for whom, then the choices with the recommended one first, and the file names, class names and commit ids last, after "References:". Answers only that it worked."""
         checked = CddDirection.from_record(direction or {}).record
         return self._held_queue.change(self._id, lambda found: found._add_step(text, title, checked))
 
@@ -1374,7 +1374,7 @@ class ItemStep:
     @mcp
     @agent_tool
     def set_title(self, title: str) -> dict:
-        """Give this step title, a short statement in plain words: for a [human review] or [review summary] step, its question in one line, which the queue band shows as the decision's title with the whole question folded under it. A title of no words takes its title off. Answers only that it worked."""
+        """Give this step title, a short statement in plain words: for a [human review] step, its question in one line, and for a [review summary], its verdict in one line, such as "Safe: the cleanup only removes what each test made", never a commit id or class name, which the queue band shows as the decision's title with the whole question folded under it. A title of no words takes its title off. Answers only that it worked."""
         return self._changing(lambda steps: steps.set_title(self._number, title))
 
     @mcp

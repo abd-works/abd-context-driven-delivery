@@ -25,6 +25,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - {plan on the queue}
 - {test only what changed}
 - {hand off past half}
+- {write for the person}
 - Queue new work in one call each: queue.new_item with its text, title and steps for one card, bot.new with a robot's name, theme and all its cards, each with its title and steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
 
 ## Queue, rules given
@@ -44,6 +45,15 @@ No steps yet: {cards}. Give each its major steps, five at most, with item.set_st
 ## Give each task its direction
 
 For every task you plan, decide which CDD guidance its work uses, and give the step that direction as its own fields, never as words in its text: {"text": "Scenarios of the pause button", "state": "pending", "direction": {"practices": ["Stories"], "fidelities": ["scenarios"], "formats": ["markdown"], "actions": ["generate"]}}, with item.set_steps, item.add_step or the steps of queue.new_item and bot.new. The practices are CDD's (Stories, DDD, UX, Clean Engineering, BDD), each fidelity one of those practices has, each format one its fidelities write, and each action one CDD runs (generate, validate, render, iterate, satisfy, document, repair); the queue refuses any other, naming what CDD has. The format follows the stage: drawio for discovery work a person will look at, markdown for other discovery work and for specification, the code's language for implementation. A task that reads, runs specs, commits or waits on the person ([human review]) uses no guidance and gets none. The band draws each step's CDD marks from its direction, so the person sees at a glance which practice, fidelity, format and action every step of the plan uses, and a step given none shows none.
+
+## Write for the person
+
+Write every review summary, decision and question that goes to the person so they understand it without opening the code, in this order:
+1. First, the verdict or the question, in one sentence: is the work safe to keep, or what needs deciding.
+2. Then each problem on a line of its own, saying what could go wrong, and for whom, in plain words.
+3. Then the choices, the one you recommend first, each with why in a few words.
+4. Last, after "References:", the file names, class names, commit ids and line numbers, for whoever opens the code.
+Such as: "Safe: the cleanup only removes folders each test made itself. Three small risks, being fixed on the Graph robot's next card: (1) a folder made by a shared helper during a test would be removed with it; (2) in two test files a failed setup shows a cleanup error instead of the real one. References: d45a6d8e9; spec_folders.py." Write it in plain English, using none of the words the writing guidelines ban: a commit id, class name or file and line ahead of the verdict makes the person read the code to learn what is at stake.
 
 ## Plan on the queue
 
@@ -117,6 +127,8 @@ Examine every robot card's plan before it is handed out, and give each step of p
 
 In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.
 
+{write for the person}
+
 {check robot alive}
 
 {test only what changed}
@@ -155,6 +167,7 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
+- When a robot passes on a question or a decision for the person, put it to them in this form, whatever form the robot wrote it in. {write for the person}
 - When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area with SendMessage, or keep it until that robot is done; never tell the reporting robot to fix it, since the owner may be editing that test and a fix from outside overwrites its uncommitted work.
 - {check robot alive}
 
@@ -211,7 +224,9 @@ Tell the person which robots are gone. For each card, read the uncommitted chang
 
 ## No answer to a decision
 
-No answer came within a minute. Put prompt [{card}] back on the queue as unfinished: give it with item.edit a text that starts with "[decision required]", then the question and your recommendation. Then take the next prompt on the queue.
+No answer came within a minute. Put prompt [{card}] back on the queue as unfinished: give it with item.edit a text that starts with "[decision required]", then the question and the choices, your recommendation first. Then take the next prompt on the queue.
+
+{write for the person}
 
 ## Answer a decision
 
@@ -263,4 +278,6 @@ You are given a JSON array of prompts a person queued for a coding agent. Group 
 
 ## Review a robot's card
 
-{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>", title="<the summary in one line>"), which leaves the card done and lists the summary among the decisions waiting until the person ticks or answers it. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it.
+{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found, written in the form below. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>", title="<the verdict, in one line>"), its words in the form below, rewritten by you when the reviewer's are not, which leaves the card done and lists the summary among the decisions waiting until the person ticks or answers it. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it.
+
+{write for the person}
