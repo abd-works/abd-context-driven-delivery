@@ -1,11 +1,11 @@
 # Graph rule validation
 
-**Generated:** 2026-12-14 02:46:26 UTC
+**Generated:** 2026-12-14 02:48:29 UTC
 **Project:** abd-context-driven-delivery
 **Action:** validate (graph JSON + AI rules)
 
 **Graph sources:**
-- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T024626\graph.json`
+- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T024829\graph.json`
 
 **The session's graph also held, and practice-wide rules compared against:**
 - `.`
@@ -91,7 +91,6 @@
 ## Summary
 
 **No graph rule violations.** All scanned graph rules passed.
-**Candidates for the judge to read:** 3. A rule that requires a judge listed each; none is a violation until the judge reads it and fails it.
 **AI rules in scope:** 40
 
 ## Rules
@@ -241,12 +240,6 @@ Rule text: [clean_engineering/clean_engineering.md:431](C:\dev\abd-context-drive
 ### `operation-has-a-proving-test`
 
 Rule text: [tdd/tdd.md:227](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\tdd\tdd.md#L227)
-
-**Candidates for the judge to read:** 3
-
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/practices/stories/model/relinked_steps.py](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\relinked_steps.py#L59): Operation `links_code_of`: No observation or step reaches the public operation 'links_code_of', directly or through an operation it invokes: add a test that invokes it.
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/practices/stories/model/relinked_steps.py](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\relinked_steps.py#L88): Operation `holds_a_name`: No observation or step reaches the public operation 'holds_a_name', directly or through an operation it invokes: add a test that invokes it.
-- [?] **CANDIDATE** **[graph rule]** - [cdd_guidance/practices/stories/model/relinked_steps.py](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\relinked_steps.py#L99): Operation `links_terms_of`: No observation or step reaches the public operation 'links_terms_of', directly or through an operation it invokes: add a test that invokes it.
 
 ### `class-demonstrated-by-a-test`
 
