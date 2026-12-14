@@ -27,7 +27,12 @@ _FIDELITIES = "fidelities"
 # older file chose them by (CDR 0006).
 _CLAUDE_ARTIFACT = "claude_artifact"
 _CANVAS_GROUP = "canvas"
-_REPLACED_BY_CLAUDE_ARTIFACT = frozenset({"whiteboard", "claude_design", _CANVAS_GROUP})
+_WHITEBOARD = "whiteboard"
+_REPLACED_BY_CLAUDE_ARTIFACT = frozenset({_WHITEBOARD, "claude_design", _CANVAS_GROUP})
+# The fidelities, by practice, whose Claude artifact is the design canvas: a whiteboard an older file chose there names a
+# board the fidelity no longer draws, so it is left out rather than read as the design canvas (card 49ff5963d921).
+_DESIGN_CANVAS_FIDELITIES = frozenset({("ux", "mockup")})
+_DIAGRAM_GROUP = "diagram"
 _GUIDANCE = "guidance"
 _TEST_TIERS = "test_tiers"
 # The tiers a module's tests can use: unit for every module, server for one that publishes operations through a server,
@@ -184,7 +189,9 @@ class SessionFields:
     chat = _Field("chat", "")
 
     def __init__(self, raw: dict) -> None:
-        self.raw = _upgraded(raw)
+        # What upgrading an older file left out, each said as the session log says it; none for a file in today's shape.
+        self.left_out: list[str] = []
+        self.raw = _upgraded(raw, self.left_out)
 
     @property
     def guidance(self) -> SelectionFields:
@@ -241,33 +248,39 @@ def _kept(practice: dict) -> dict:
     return {**kept, _FIDELITIES: fidelities} if fidelities else kept
 
 
-def _upgraded(raw: dict) -> dict:
+def _upgraded(raw: dict, left_out: list[str]) -> dict:
     """raw in today's shape: a practice's chosen root and each fidelity's roots and file names, kept apart under
     ``outputs`` by older files, and its formats, kept under the practice's ``formats``, are merged into one entry per
     fidelity under the practice; the whiteboard, the design canvas and the canvas group a fidelity chose are its Claude
-    artifact (CDR 0006). A file already in today's shape is answered as it is."""
+    artifact (CDR 0006), but a whiteboard chosen where the Claude artifact is the design canvas is left out, said in
+    left_out. A file already in today's shape is answered as it is."""
     held = dict(raw)
     practices = {key: dict(value) for key, value in dict(held.get(_PRACTICES) or {}).items()}
     outputs = dict(held.pop("outputs", None) or {})
-    for practice in practices.values():
+    for key, practice in practices.items():
         _merge_formats(practice)
-        _claude_artifacts_chosen(practice)
+        _claude_artifacts_chosen(key, practice, left_out)
     for key, chosen in outputs.items():
         _merge_outputs(practices.setdefault(key, {}), dict(chosen))
     if practices:
         held[_PRACTICES] = practices
     held.pop("repo_path", None)
-    _canvas_chip_dropped(held)
+    _canvas_chip_moved(held)
     return held
 
 
-def _canvas_chip_dropped(held: dict) -> None:
-    """Drop the canvas group's chip an older file kept among the format groups pressed: the canvas group went, its
-    design canvas drawn as a Claude artifact in the diagram group (CDR 0006)."""
+def _canvas_chip_moved(held: dict) -> None:
+    """Take the canvas group's chip an older file kept among the format groups pressed into the diagram group's: the
+    canvas group went, its design canvas drawn as a Claude artifact in the diagram group (CDR 0006), so a canvas chip
+    pressed presses the diagram chip, and one not pressed leaves it as it was."""
     selection = held.get(_GUIDANCE)
     chips = selection.get("chips") if isinstance(selection, dict) else None
-    if isinstance(chips, dict) and _CANVAS_GROUP in chips:
-        held[_GUIDANCE] = {**selection, "chips": {label: pressed for label, pressed in chips.items() if label != _CANVAS_GROUP}}
+    if not isinstance(chips, dict) or _CANVAS_GROUP not in chips:
+        return
+    moved = {label: pressed for label, pressed in chips.items() if label != _CANVAS_GROUP}
+    if chips[_CANVAS_GROUP]:
+        moved[_DIAGRAM_GROUP] = True
+    held[_GUIDANCE] = {**selection, "chips": moved}
 
 
 def _merge_formats(practice: dict) -> None:
@@ -276,14 +289,19 @@ def _merge_formats(practice: dict) -> None:
         _fidelity_of(practice, name)["formats"] = [chosen] if isinstance(chosen, str) else list(chosen)
 
 
-def _claude_artifacts_chosen(practice: dict) -> None:
+def _claude_artifacts_chosen(key: str, practice: dict, left_out: list[str]) -> None:
     """Read each fidelity's chosen whiteboard, design canvas and canvas group, the formats an older file kept before a
     Claude Whiteboard board and a Claude Design canvas were one format, as its one Claude artifact, in the place the
-    first held."""
+    first held; a whiteboard chosen at a fidelity whose Claude artifact is the design canvas is left out, said in
+    left_out, since reading it as the Claude artifact would switch the design canvas on for a session that chose a
+    board."""
     for name, fidelity in dict(practice.get(_FIDELITIES) or {}).items():
         chosen = fidelity.get("formats") if isinstance(fidelity, dict) else None
         if not chosen or not _REPLACED_BY_CLAUDE_ARTIFACT.intersection(chosen):
             continue
+        if (key, name) in _DESIGN_CANVAS_FIDELITIES and _WHITEBOARD in chosen:
+            chosen = [format for format in chosen if format != _WHITEBOARD]
+            left_out.append(f"the whiteboard chosen for {key} {name}: its Claude artifact is the design canvas, which draws no board")
         renamed = [_CLAUDE_ARTIFACT if format in _REPLACED_BY_CLAUDE_ARTIFACT else format for format in chosen]
         practice[_FIDELITIES] = {**practice[_FIDELITIES], name: {**fidelity, "formats": list(dict.fromkeys(renamed))}}
 
@@ -385,7 +403,23 @@ class SessionRecord:
         held = self._held
         if held is None:
             return SessionFields({})
-        return self._fields.get(self._session.answer, lambda: SessionFields(held.read()))
+        return self._fields.get(self._session.answer, lambda: self._upgrade_kept(SessionFields(held.read())))
+
+    def _upgrade_kept(self, fields: SessionFields) -> SessionFields:
+        """fields, read from session.json; when upgrading an older file left something out, the upgrade is written to
+        the file, saved on main and said in the session log, once: the next read finds nothing left to leave out."""
+        if not fields.left_out:
+            return fields
+        with self.held():
+            self._file.write(SessionFields(self._file.read()).as_dict())
+        self._left_out_said(fields)
+        self.saved("formats upgraded")
+        return fields
+
+    def _left_out_said(self, fields: SessionFields) -> None:
+        """Say in the session log each thing upgrading an older session.json left out, once the upgrade is written."""
+        for said in fields.left_out:
+            self._session.log.by(None).note(f"session.json upgraded: left out {said}")
 
     @property
     def fields_on_disk(self) -> SessionFields:
@@ -415,6 +449,7 @@ class SessionRecord:
                 fields = SessionFields(file.read())
                 change(fields)
                 file.write(fields.as_dict())
+            self._left_out_said(fields)
         finally:
             self._forget_what_was_read()
             ANSWER_READS.begin()
