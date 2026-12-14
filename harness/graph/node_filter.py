@@ -4,6 +4,7 @@ offers for a filter, and the filter made for one request, which matches the node
 from __future__ import annotations
 
 import os
+import posixpath
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator, TypedDict
 
@@ -153,6 +154,10 @@ class Filter:
         # Whether each file a node is read from is listed, by its source root and its file, worked out once for this
         # request: naming each of about 190,000 nodes' file from the folder took most of a 16.5-19.5 s view of one file.
         self._sources_listed: dict[tuple[str, str], bool] = {}
+        # Each folder files are read from, by its source root and its folder, named from the graph's folder once for this
+        # request: nodes are read from thousands of files in far fewer folders, and naming each file from the graph's
+        # folder took most of a view of one file.
+        self._folders_named: dict[tuple[str, str], str] = {}
         # The format group of each file suffix, worked out once for this request.
         self._suffix_groups: dict[str, str] = {}
         # The id of each node an edge of each kind starts or ends at, by the edge index and the kind, gathered once for
@@ -267,7 +272,20 @@ class Filter:
         folder = self.graph.folder
         if not folder or not source.root or not source.file:
             return None
-        return os.path.relpath(os.path.normpath(Path(source.root, source.file)), folder).replace("\\", "/")
+        directory, _, name = posixpath.normpath(source.file.replace("\\", "/")).rpartition("/")
+        if name in (".", ".."):
+            directory, name = posixpath.join(directory, name), ""
+        key = (source.root, directory)
+        named = self._folders_named.get(key)
+        if named is None:
+            named = self._folders_named[key] = self._from_folder(Path(source.root, directory), folder)
+        if named == "..":
+            # The file may be the graph's folder itself, which only the whole path names as ".".
+            return self._from_folder(Path(source.root, source.file), folder)
+        return posixpath.normpath(f"{named}/{name}")
+
+    def _from_folder(self, path: Path, folder: str) -> str:
+        return os.path.relpath(os.path.normpath(path), folder).replace("\\", "/")
 
     def _under_paths(self, file: str | None) -> bool:
         """True when ``file`` is one of the chosen paths or sits under one."""

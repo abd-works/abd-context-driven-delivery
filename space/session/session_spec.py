@@ -1256,6 +1256,66 @@ with description("a practice"):
     with after.each:
         self.home.close()
 
+    # One project for every example here, made once: each reads what the session and the calls after it answered and
+    # changes nothing, and making a project on disk and switching to its session for each example took one of them past
+    # the unit budget on a loaded machine (162 ms, card 301b0a3138e6).
+    with context("that a practice has been invoked, then asked for by the calls after it"):
+        with before.all:
+            self.asked_home = ExampleHome()
+            self.asked_repo = Path(SPEC_FOLDERS.made())
+            # Marked as a project's root, so finding the checkout that holds it stops here instead of climbing the temp folder.
+            (self.asked_repo / ".git").mkdir()
+            self.asked_work = self.asked_repo / "work"
+            self.asked_work.mkdir()
+            Sessions.of_project(self.asked_repo).switch("alpha", self.asked_work, create=True)
+            self.asked = Sessions.of_project(self.asked_repo).current()
+            self.asked_practice = self.asked.practice("bdd")
+            self.asked_graph = self.asked.graph
+            self.next_call = Sessions.of_project(self.asked_repo).current()
+            self.next_practice = self.next_call.practice("bdd")
+            self.extending = self.asked.practice("ddd").guidance.working_set.extended
+            self.extended = self.asked.practice("clean_engineering").guidance
+
+        # The process lets go of the project's sessions, and with them its graph and practices, so a run of many
+        # examples does not keep them to its end.
+        with after.all:
+            SERVED_SESSIONS.forget_under(self.asked_repo)
+            shutil.rmtree(self.asked_repo, ignore_errors=True)
+            self.asked_home.close()
+
+        with it("should hold that practice's guidance in memory"):
+            expect(isinstance(self.asked_practice.guidance, PracticeGuidance)).to(equal(True))
+
+        with it("should be the one practice the session's graph holds"):
+            expect(self.asked_graph.practices.held["bdd"]).to(be(self.asked_practice.guidance))
+
+        with it("should know the session's graph"):
+            expect(self.asked_practice.guidance.reading.graph).to(be(self.asked_graph))
+
+        with it("should be the same practice the next call in the session works with"):
+            expect(self.next_practice.guidance).to(be(self.asked_practice.guidance))
+
+        with it("should hold the practice it extends from the same session"):
+            expect(self.extending).to(be(self.extended))
+
+        with it("should open its graph on its workpath"):
+            expect(self.asked_practice.guidance.reading.in_graph.source_root).to(equal(str(self.asked_work.resolve())))
+
+        with it("should be the same graph on the next call in the session"):
+            expect(self.next_call.graph).to(be(self.asked_graph))
+
+        with it("should have one output for that practice, whichever call asks"):
+            expect(self.next_call.practices["bdd"]).to(be(self.asked_practice))
+
+        with it("should return that same practice on the next ask"):
+            expect(self.asked.practice("bdd") is self.asked_practice).to(equal(True))
+
+        with it("should list every practice CDD has, opened or not"):
+            expect(sorted(self.asked.practices)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+
+        with it("should start with the practice enabled"):
+            expect(self.asked_practice.enabled).to(equal(True))
+
     with context("that a practice has been invoked"):
         with before.each:
             self.repo = Path(SPEC_FOLDERS.made())
@@ -1274,30 +1334,6 @@ with description("a practice"):
             SERVED_SESSIONS.forget_under(self.repo)
             shutil.rmtree(self.repo, ignore_errors=True)
 
-        with it("should hold that practice's guidance in memory"):
-            expect(isinstance(self.opened.guidance, PracticeGuidance)).to(equal(True))
-
-        with it("should be the one practice the session's graph holds"):
-            expect(self.session.graph.practices.held["bdd"]).to(be(self.opened.guidance))
-
-        with it("should know the session's graph"):
-            expect(self.opened.guidance.reading.graph).to(be(self.session.graph))
-
-        with it("should be the same practice the next call in the session works with"):
-            expect(Sessions.of_project(self.called).current().practice("bdd").guidance).to(be(self.opened.guidance))
-
-        with it("should hold the practice it extends from the same session"):
-            expect(self.session.practice("ddd").guidance.working_set.extended).to(be(self.session.practice("clean_engineering").guidance))
-
-        with it("should open its graph on its workpath"):
-            expect(self.opened.guidance.reading.in_graph.source_root).to(equal(str(self.work.resolve())))
-
-        with it("should be the same graph on the next call in the session"):
-            expect(Sessions.of_project(self.called).current().graph).to(be(self.session.graph))
-
-        with it("should have one output for that practice, whichever call asks"):
-            expect(Sessions.of_project(self.called).current().practices["bdd"]).to(be(self.opened))
-
         # (S) Session --> Read Saved Graph When First Opened
         with context("with a graph loaded and saved in its workpath"):
             with before.each:
@@ -1308,15 +1344,6 @@ with description("a practice"):
                 reopened = Sessions(self.repo).current().graph
                 practice = reopened.practices.held["clean_engineering"]
                 expect([node.name for node in practice.reading.in_graph.nodes()]).to(contain("Order"))
-
-        with it("should return that same practice on the next ask"):
-            expect(self.session.practice("bdd") is self.opened).to(equal(True))
-
-        with it("should list every practice CDD has, opened or not"):
-            expect(sorted(self.session.practices)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
-
-        with it("should start with the practice enabled"):
-            expect(self.opened.enabled).to(equal(True))
 
         with context("with the practice default folders"):
             with it("should point that practice's folder at its default workspace folder under workpath"):
