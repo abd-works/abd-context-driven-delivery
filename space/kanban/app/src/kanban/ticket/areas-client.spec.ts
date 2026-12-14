@@ -4,12 +4,13 @@ import { BoardOnProject, ticketOn } from 'test-utils/board-page-support'
 
 import type { BoardPage } from '../board/board-page'
 
-// checkout-flow is the fixture's active ticket. Seed: the map its areas name nodes of.
+// checkout-flow is the fixture's active ticket. Seed: the map and the payment class its areas name nodes of.
 const TICKET = 'checkout-flow'
 const STORY_MAP = '# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Customer --> Add Book\n\n## (E) Check Out\n\n### (S) Customer --> Pay\n\n### (S) Customer --> Show Receipt\n'
 const FILL_CART = 'sell-books/fill-cart'
 const PAY = 'sell-books/check-out/pay'
 const SHOW_RECEIPT = 'sell-books/check-out/show-receipt'
+const PAYMENT = 'shop/payment'
 
 let board: BoardOnProject
 
@@ -20,6 +21,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await board.reset()
   board.write('.context/story-map.md', STORY_MAP)
+  board.write('shop/__init__.py', '')
+  board.write('shop/payment.py', 'class Payment:\n    def charge(self, amount: int) -> bool:\n        return amount > 0\n')
 })
 
 afterAll(() => board.close())
@@ -27,7 +30,8 @@ afterAll(() => board.close())
 const shown = (page: BoardPage) => page.store.state.rootChoice?.areas ?? null
 const namesIn = (page: BoardPage, area: string) => shown(page)?.nodes[area]?.map(node => [node.name, node.path])
 
-// Seed: checkout-flow with Fill Cart as its primary area of change and Pay as an area impacted, its areas open.
+// Seed: checkout-flow with Fill Cart as its primary area of change, Pay as an area impacted and the payment class as an
+// area depended on, its areas open.
 async function opened() {
   const { page } = await board.page()
   const session = ticketOn(page, TICKET).sessionClient
@@ -35,6 +39,7 @@ async function opened() {
   await session.matchingNodes('Pay')
   await session.setArea('primary_area_of_change', 'stories', [FILL_CART])
   await session.setArea('areas_impacted', 'stories', [PAY])
+  await session.setArea('areas_depended_on', 'clean_engineering', [PAYMENT])
   await page.roots.openFor(ticketOn(page, TICKET))
   return page
 }
@@ -47,7 +52,7 @@ describe('Choose Ticket Workpath And Areas', () => {
 
     it('should show each node by its name and path', async () => {
       const page = await opened()
-      expect([namesIn(page, 'primary_area_of_change'), namesIn(page, 'areas_impacted'), namesIn(page, 'areas_depended_on')]).toEqual([[['Fill Cart', FILL_CART]], [['Pay', PAY]], []])
+      expect([namesIn(page, 'primary_area_of_change'), namesIn(page, 'areas_impacted'), namesIn(page, 'areas_depended_on')]).toEqual([[['Fill Cart', FILL_CART]], [['Pay', PAY]], [['Payment', PAYMENT]]])
     })
 
     describe('that a person looks for a node to add to the areas impacted', () => {
@@ -64,7 +69,7 @@ describe('Choose Ticket Workpath And Areas', () => {
       })
 
       it('should not offer one the area already holds', async () => {
-        expect(shown(await found('pay'))?.finding?.found).toEqual([])
+        expect(shown(await found('pay'))?.finding?.found?.map(node => node.path)).toEqual([PAYMENT])
       })
 
       describe('and adds', () => {

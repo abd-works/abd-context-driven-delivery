@@ -252,7 +252,7 @@ with description("the nodes a person sees in a session's areas, and those found 
         self.node_paths = GraphNodePaths(session_on(
             stories=HeldNodes(
                 node_of("Sell Books", "sell-books", "Epic"),
-                node_of("Fill Cart", FILL_CART, "Epic"),
+                node_of("Fill Cart", FILL_CART, "Sub-epic"),
                 node_of("Pay", PAY, "Story"),
                 node_of("Pay", PAY, "Story"),
                 node_of("Pay by card", f"{PAY}/pay-by-card", "Scenario"),
@@ -288,7 +288,7 @@ with description("the nodes a person sees in a session's areas, and those found 
 
     with context("found by a node's whole path"):
         with it("should answer that node"):
-            expect(self.node_paths.matching(FILL_CART)).to(equal([AreaNode("stories", FILL_CART, "Fill Cart", "Epic")]))
+            expect(self.node_paths.matching(FILL_CART)).to(equal([AreaNode("stories", FILL_CART, "Fill Cart", "Sub-epic")]))
 
     with context("found by no word"):
         with it("should answer none"):
@@ -298,3 +298,38 @@ with description("the nodes a person sees in a session's areas, and those found 
         with it("should answer only the first twenty"):
             held = HeldNodes(*(node_of(f"Pay {number}", f"sell-books/pay-{number}", "Story") for number in range(30)))
             expect(GraphNodePaths(session_on(stories=held)).matching("pay")).to(have_len(20))
+
+
+class LinksInTo:
+    """Fake: the edge index of a graph where each of linking links to one node, and the tree holds no node under another."""
+
+    def __init__(self, linked: SimpleNamespace, *linking: SimpleNamespace) -> None:
+        self._linked = linked
+        self._edges = [SimpleNamespace(parent=node, child=linked, display="reference") for node in linking]
+
+    def reaching(self, node: SimpleNamespace) -> list[SimpleNamespace]:
+        return self._edges if node is self._linked else []
+
+    def leaving(self, node: SimpleNamespace) -> list[SimpleNamespace]:
+        return []
+
+    def direct_parent(self, node: SimpleNamespace) -> None:
+        return None
+
+    def direct_children(self, node: SimpleNamespace) -> list[SimpleNamespace]:
+        return []
+
+
+with description("the areas worked out from a graph where a story and the story map's file link to the primary area") as self:
+    with before.each:
+        fill_cart, pay = node_of("Fill Cart", FILL_CART, "Sub-epic"), node_of("Pay", PAY, "Story")
+        story_map = node_of("story-map.md", "story-map-md", "File")
+        held = HeldNodes(fill_cart, pay, story_map)
+        held.edge_index = LinksInTo(fill_cart, story_map, pay)
+        session = session_on(stories=held)
+        for node in held.nodes():
+            node.practice = session.graph.practices.opened["stories"]
+        self.impacted, _ = GraphNodePaths(session).reach({"stories": [FILL_CART]})
+
+    with it("should impact the story and not the file, which holds nodes and is none a person can put in an area"):
+        expect(self.impacted).to(equal({"stories": [PAY]}))

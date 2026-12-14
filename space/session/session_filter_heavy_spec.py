@@ -38,7 +38,10 @@ with description("the areas of a session whose graph holds a story map") as self
             (self.project.root / "shop" / name).write_text(text, encoding="utf-8")
         self.session = Sessions(self.project.root).current()
         self.session.session_graph.current()
-        self.session.filter.set("primary_area_of_change", "stories", [_TAKE_ORDERS])
+
+    with before.each:
+        # Every area is set again, the other two to nothing, since no story of the map links outside it.
+        self.session.filter.work_out({"stories": [_TAKE_ORDERS]})
 
     with after.all:
         self.session.session_graph.let_go()
@@ -56,8 +59,13 @@ with description("the areas of a session whose graph holds a story map") as self
         expect((worked_out["areas_impacted"], worked_out["areas_depended_on"])).to(equal(({"clean_engineering": ["shop/checkout"]}, {"clean_engineering": ["shop/payment"]})))
 
     with it("should name the nodes of each area as the graph holds them, for the board to show"):
-        self.session.filter.set("primary_area_of_change", "stories", [_TAKE_ORDERS])
-        expect(self.session.area_nodes()["primary_area_of_change"]).to(equal([AreaNode("stories", _TAKE_ORDERS, "Take Orders", "Epic")]))
+        self.session.filter.set("areas_impacted", "clean_engineering", ["shop/checkout"])
+        self.session.filter.set("areas_depended_on", "clean_engineering", ["shop/payment"])
+        expect(self.session.area_nodes()).to(equal({
+            "primary_area_of_change": [AreaNode("stories", _TAKE_ORDERS, "Take Orders", "Sub-epic")],
+            "areas_impacted": [AreaNode("clean_engineering", "shop/checkout", "Checkout", "Class")],
+            "areas_depended_on": [AreaNode("clean_engineering", "shop/payment", "Payment", "Class")],
+        }))
 
     with it("should find a story by a word of its name, in the whole graph and not only the session's areas"):
         self.session.filter.set("primary_area_of_change", "stories", [])

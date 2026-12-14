@@ -154,8 +154,9 @@ _TREE_DISPLAYS = frozenset({"direct", "gathered"})
 class _Reached:
     """The nodes a walk of links reached outside the nodes it started inside, kept as an area: their paths by practice,
     each once, in the order reached. A node the tree holds one of those nodes under, such as the package a class sits
-    in, is not reached by being its container; and a node under another reached node is said by that node alone, so a
-    class stands for the operations it holds."""
+    in, is not reached by being its container; a file, such as the story map's, is no node of the model, so it is not
+    reached either; and a node under another reached node is said by that node alone, so a class stands for the
+    operations it holds."""
 
     def __init__(self, inside: dict[int, Node]) -> None:
         self._inside = inside
@@ -164,7 +165,7 @@ class _Reached:
 
     def add(self, nodes: Iterable[Node]) -> None:
         for node in nodes:
-            if id(node) in self._inside or id(node) in self._above_inside or node.practice is None:
+            if id(node) in self._inside or id(node) in self._above_inside or node.practice is None or node.type == FILE_NODE_TYPE:
                 continue
             self._reached.setdefault(id(node), node)
 
