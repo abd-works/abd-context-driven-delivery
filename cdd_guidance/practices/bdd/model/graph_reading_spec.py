@@ -427,25 +427,27 @@ with description("a describe of a spec on the knowledge graph, edited through it
 
     with context("that is given a new context"):
         with it("should answer the new context, taken from the line the render put it on"):
-            added = self.shelf.context_added("with two books")
+            self.shelf.new_context("with two books")
+            added = self.reading.in_graph.node_at_path("shelf-spec/a-shelf/with-two-books")
             expect((added.name, added.path, added.source.start_line, added.source.end_line)).to(equal(("with two books", "shelf-spec/a-shelf/with-two-books", 11, 12)))
 
         with it("should keep every block it held at its lines, and end at the new context's last line"):
-            self.shelf.context_added("with two books")
+            self.shelf.new_context("with two books")
             expect((_lines_of(self.reading.in_graph, self.shelf), self.shelf.source.end_line)).to(
                 equal(([("should start empty", 4, 5), ("with a book", 7, 9), ("with two books", 11, 12)], 12))
             )
 
     with context("that is given a new it"):
         with it("should hold the it at the line the render put it on"):
-            self.shelf.observation_added("should name its section")
+            self.shelf.new_observation("should name its section")
             expect(_lines_of(self.reading.in_graph, self.shelf)).to(
                 equal([("should name its section", 11, 12), ("should start empty", 4, 5), ("with a book", 7, 9)])
             )
 
     with context("that has a context moved before another"):
         with it("should give each block the lines its describe's own lines now read it at"):
-            books = self.shelf.context_added("with two books")
+            self.shelf.new_context("with two books")
+            books = self.reading.in_graph.node_at_path("shelf-spec/a-shelf/with-two-books")
             book = next(node for node in self.reading.in_graph.nodes("Context") if node.name == "with a book")
             books.move_before(book)
             expect(_lines_of(self.reading.in_graph, self.shelf)).to(

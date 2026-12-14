@@ -23,12 +23,14 @@ description:
   name: string
   sequential_order: number
   belongsTo: spec
-  alignsWith?: class
+  class_links?: [string]
+  alignsWith?: [class]
   contexts?: [context]
   observations?: [observation]
   where:
     - plain-English subject, state, or observable condition
     - a describe nested in another is read as a context of it
+    - alignsWith is the class it describes, linked on the line under its own, else the imported class its words name
     - sibling describes are mutually exclusive
     - reading this describe through each nested that and with to it should is one sentence
   rules:
@@ -69,7 +71,8 @@ observation:
   belongsTo: [context | description]
   demonstrates?: class
   invokes?: [operation | property]
-  specifies?: scenario
+  scenario_links?: [string]
+  specifies?: [scenario]
   where:
     - one observable outcome a stakeholder can verify
     - behavior fidelity is a signature with no assertion body
@@ -77,7 +80,7 @@ observation:
     - invokes is the operation or property the call surface exercises
     - invokes lists what the nearest enclosing setup calls first, then what the observation's own body calls or reads
     - realization fidelity draws invokes, each followed through the clean engineering model's interactions for that operation
-    - specifies is the story scenario this observation makes executable
+    - specifies is the story scenario this observation makes executable, linked on the line under its own
   rules:
     - observable-behavior
     - full-surface-coverage

@@ -4,25 +4,18 @@ in code."""
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.block_links import links_read
 from cdd_guidance.practices.bdd.model.nodes import BehaviorNode, Observation
 from cdd_guidance.practices.bdd.model.sketch.sketch_bdd_model import SketchBddModel
 
-# How a BDD realization document is named: ``{scope}-bdd-realization.md``, in a ``.context`` folder.
-_BDD_REALIZATION_ENDING = "-bdd-realization.md"
 # The title a BDD realization writes its spec's name in: ``# BDD Realization — Comment Box``.
 _TITLE = re.compile(r"^#\s+BDD Realization\s*[—–-]\s*(.+?)\s*$")
 # A heading of the notation: its marks, then its name.
 _HEADING = re.compile(r"^(#+)\s+(.*?)\s*$")
 # The heading level a realization heads its subjects at, one under its `## behavior driven development:` section.
 _SUBJECT_DEPTH = 3
-
-
-def is_bdd_realization(file: Path) -> bool:
-    """Whether file is named as a BDD realization document."""
-    return Path(file).name.endswith(_BDD_REALIZATION_ENDING)
 
 
 class RealizationSpec:
@@ -65,7 +58,8 @@ class RealizationBlocks:
         first = lines[0].strip() if lines else ""
         if first.startswith("it "):
             observation = Observation(first[3:].strip())
-            observation.line = observation.end_line = numbered_from
+            observation.line = numbered_from
+            observation.end_line = numbered_from + links_read(observation, lines[1:])
             observation.read_in = self
             return observation
         heading = _HEADING.match(first)
@@ -78,11 +72,15 @@ class RealizationBlocks:
         block.read_in = self
         return block
 
+    def block_indented(self, block: BehaviorNode, depth: int) -> None:
+        """Nothing for block, moved to depth levels under its spec: a render of the spec gives each heading the level
+        of its place, where a spec in code indents the lines it read."""
+
     def block_rendered(self, block: BddModel | BehaviorNode) -> list[str]:
         """block as a render of the whole realization writes it: the spec under its title, a describe or context under
         its heading at the level it was read at, an `it` as its line."""
         if isinstance(block, BddModel):
             return [f"# BDD Realization — {block.name}", "", *SketchBddModel().render(block).splitlines()]
         if isinstance(block, Observation):
-            return [f"it {block.name}"]
+            return SketchBddModel().observation_lines(block)
         return "\n\n".join(SketchBddModel().heading_blocks(block, block.heading_depth or _SUBJECT_DEPTH)).splitlines()

@@ -14,6 +14,7 @@ from harness.graph.graph import Graph
 from cdd_guidance.practices.bdd.model.spec_reshape import SpecReshape
 from harness.guidance.practice_formats import Reshaped, Written
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.block_links import links_read, links_written
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
 from cdd_guidance.practices.bdd.model.spec_source import SIGNATURE
 
@@ -182,6 +183,7 @@ class CodeBddModel(BddModel):
             opened.append(f"{indent}{self.block_open(self._kind(node, len(parents)), node.name)}")
             closing = self._foreign(node.written and node.written.closing_body, inner)
             closed = [f"{indent}{line}" for line in self.block_close()]
+        opened.extend(f"{inner}{self.language.comment(line)}" for line in links_written(node))
         if isinstance(node, Observation):
             return opened + self._render_body(node, path, written) + closed
         return opened + self._render_inside(node, path, written) + closing + closed
@@ -226,6 +228,8 @@ class CodeBddModel(BddModel):
         """Read the lines inside one block: setup before the first child, each child with the lines above it,
         and return the lines after the last child. Every line between two children belongs to the child below it, and
         the comment and blank lines right above the first child belong to that child (``_comment_above_first``)."""
+        if not isinstance(node, BddModel):
+            inside = (inside[0] + links_read(node, self._lines[slice(*inside)]), inside[1])
         setup, leads, closing = InsideLines(self._lines, inside).split([(first, last) for first, last, _ in children])
         if children:
             setup, leads[0] = self._comment_above_first(setup, leads[0])
@@ -238,12 +242,36 @@ class CodeBddModel(BddModel):
 
     def _gap_read(self, holder: Union[BddModel, Description, Context], index: int) -> Optional[List[str]]:
         """The blank lines holder was read with above the block at index among those it holds, when it was read in this
-        language; none for a block past those it was read with, or a holder read in another format, as a spec read from
-        markdown is."""
+        language: for a block past those it was read with, put in since, those above its last, or the gap this language
+        leaves when it held one block or none; none for a holder read in another format, as a spec read from markdown
+        is."""
         written = holder.written
-        if written is None or written.language is not self.language or index >= len(holder.read_gaps):
+        if written is None or written.language is not self.language:
             return None
-        return holder.read_gaps[index]
+        if index < len(holder.read_gaps):
+            return holder.read_gaps[index]
+        if len(holder.read_gaps) > 1:
+            return holder.read_gaps[-1]
+        return self._gap(0 if isinstance(holder, BddModel) else 1, first=index == 0 and not self._statements(written.inside))
+
+    def _statements(self, lines: List[str]) -> List[str]:
+        """What each of lines says besides a comment, blank lines and whole comments left out."""
+        said = (line.split(self.language.line_comment)[0].strip() for line in lines)
+        return [line for line in said if line]
+
+    def block_indented(self, block: BehaviorBlock, depth: int) -> None:
+        """Have the lines block and every block under it were read with stand at depth levels, the indent of the place
+        block was moved to, each line by as much; a line that does not open with block's own indent is inside a text
+        of several lines, and stays as it is."""
+        first = block.written.heading[0]
+        was, now = first[: len(first) - len(first.lstrip())], self.language.indent * depth
+        pending = [block]
+        while pending:
+            each = pending.pop()
+            pending.extend(each.children_blocks())
+            for part in ("lead", "heading", "inside", "closing", "close"):
+                lines = getattr(each.written, part)
+                setattr(each.written, part, [now + line[len(was):] if line.strip() and line.startswith(was) else line for line in lines])
 
     def _numbered_from(self, first: int) -> None:
         """Number every block this spec read at the lines of its file, the text it read starting at line first of the
@@ -276,12 +304,16 @@ class CodeBddModel(BddModel):
         body = node.setup.in_language_of(kept.setup if kept is not None else CodeBody(), self.language)
         as_read = written.inside_for(body) if written is not None and body.language is self.language else None
         setup = as_read if as_read is not None else body.lines_in(self.language, inner, "")
+        children, statements = node.children_in_order(), self._statements(setup)
+        if children and statements and statements == self.empty_block():
+            # What the language writes in a block that holds nothing, such as `pass`, goes once it holds a block.
+            setup = []
         lines = list(setup)
-        for index, child in enumerate(node.children_in_order()):
+        for index, child in enumerate(children):
             lines.extend(self._render_block(child, path, first=index == 0 and not setup, gap=self._gap_read(node, index)))
-        if lines or as_read is not None:
+        if children or statements:
             return lines
-        return [f"{inner}{line}" for line in self.empty_block()]
+        return lines + [f"{inner}{line}" for line in self.empty_block()]
 
     def _written(self, node: Union[BddModel, BehaviorBlock], path: tuple) -> Optional[WrittenBlock]:
         """The node's own lines when it was read in this language, else the previous file's for the same block at the
@@ -338,7 +370,8 @@ class CodeBddModel(BddModel):
 
     def _read_observation(self, observation: Observation, inside: List[str]) -> Observation:
         """What an `it` holds inside: its realization's call graph when its lines are comments above the signature
-        marker, else its test body."""
+        marker, else its test body; the links it opens with are its own (``links_read``)."""
+        inside = inside[links_read(observation, inside):]
         observation.written.inside = inside
         text = "\n".join(inside)
         call_graph = self._kept_lines.call_graph(text)

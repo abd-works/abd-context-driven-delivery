@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
+from typing import Any
 
+from harness.graph.change_log import NodeChange
 from harness.graph.model_node import ModelChildren
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.mcp.mcp_annotations import mcp
@@ -16,7 +19,8 @@ from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, pe
 from harness.graph.graph import Graph
 
 
-from cdd_guidance.practices.bdd.model.nodes import Context, Description, HoldsBlocks, Observation, private_probe_in_text
+from cdd_guidance.practices.bdd.model.spec_files import SpecFiles
+from cdd_guidance.practices.bdd.model.nodes import Context, Description, HoldsBlocks, Observation, holder_edit_written, private_probe_in_text, spec_written_in
 from cdd_guidance.practices.bdd.model.spec_source import has_signature_marker, is_developed
 from cdd_guidance.practices.source_code import CodeBody
 from harness.guidance.practice_formats import FormatAdapter, Written
@@ -50,6 +54,8 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         "imported_classes",
     )
     _belongs = {("Description", "Spec")}
+    child_kinds = {"Description": {}}
+    tool_details = {"new_description": "It is a top describe, a subject of its own beside those the spec describes."}
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a spec: its own code holds its describe tree, so takes an edit of a block it holds
@@ -101,6 +107,57 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         if top is not None:
             NodeNames(self._graph_node.practice.reading.in_graph).call(top, name)
         return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_spec(self, file: str, describe: str) -> "BddModel":
+        """Write a new spec file at file, a path from the project in a language the practice reads, such as
+        ``shop/till_spec.py``, holding one top describe called describe, and take it into the knowledge graph; answer
+        the spec it was asked of. A file already there, or one the project's specs are not named as, is refused
+        (*SpecFileRefused*)."""
+        self._added = SpecFiles(self).added(file, describe)
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_to(self, file: str) -> "BddModel":
+        """Move this spec's file, the one it is named by, to file, a path from the project, with what it imports by a
+        relative path reached from there and its realization naming it there, and have the knowledge graph read it
+        there; answer the spec. A file already there, or one the project's specs are not named as, is refused
+        (*SpecFileRefused*)."""
+        SpecFiles(self).moved(file)
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> "BddModel":
+        """Take this spec away: its file, with every describe in it, and the realization that draws it where markdown is
+        on, off the disk, and the spec off the knowledge graph; answer the spec taken out."""
+        SpecFiles(self).removed()
+        return self
+
+    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+        """Write change in format, besides the spec's own file: a spec added or moved changes no other format's lines,
+        and one removed takes its file of format away (``removal_replayed_in``)."""
+        if change.operation in ("new_spec", "move_to"):
+            return True
+        if change.operation == "remove":
+            return self.removal_replayed_in(self.persisted_on, change, format, None)
+        if change.operation == "new_description":
+            return holder_edit_written(self, format, change)
+        return super().lines_written_in(format, change)
+
+    @classmethod
+    def removal_replayed_in(cls, graph: Graph, change: NodeChange, format: str, call: Any) -> bool:
+        """Take away each file that wrote the removed spec in format, as change keeps them."""
+        root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
+        places = change.written_at
+        for file in [*filter(None, [places.cards.get(format)]), *places.code.get(format, [])]:
+            (root / file).unlink(missing_ok=True)
+        return True
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name on lines, the spec's own lines in its file: the spec read from them by its format's adapter, named

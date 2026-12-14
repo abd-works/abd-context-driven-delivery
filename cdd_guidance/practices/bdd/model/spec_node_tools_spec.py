@@ -1,0 +1,275 @@
+"""BDD's node tools over the specs of one small shop (*SpecsOnGraph*): each edit the practice's schema asks for, made
+through one file, and the lines each format that holds the block is then written with. A new fact is one more line of a
+table here. The graph after each edit is compared with a fresh read of the files."""
+
+from expects import equal, expect, raise_error
+from mamba import after, before, context, description, it
+
+from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
+from cdd_guidance.practices.bdd.model.spec_files import SpecFileRefused
+from cdd_guidance.practices.bdd.model.specs_on_graph import ADD_ONE, BASKET_SPEC, CART_REALIZATION, CART_SPEC, COUPON_REALIZATION, FILES, SpecsOnGraph
+
+_CART, _EMPTY, _FILLED, _TILL = "cart/a-cart", "cart/a-cart/that-is-empty", "cart/a-cart/with-a-book-added", "cart/a-till"
+_HOLDS, _HOLDS_NONE = f"{_FILLED}/should-hold-the-book", f"{_EMPTY}/should-hold-no-book"
+_BASKET, _COUPON = "basket-spec/a-basket", "coupon/a-coupon"
+_COUPON_CLASS = "shop/coupon"
+_COUPON_LINK = "[Coupon](#shop/coupon)"
+
+# Each block added: the edit, then the lines each file that holds its spec is written with.
+_ADDED = {
+    "a context before another": (
+        lambda shop: shop.standing(Description, _CART).new_context("that is new", before=_EMPTY),
+        {
+            CART_SPEC: '        self.cart = Cart()\n\n    with context("that is new"):\n        pass\n\n    with context("that is empty"):\n',
+            CART_REALIZATION: "### a cart\n\n#### that is new\n\n#### that is empty\n",
+        },
+    ),
+    "a context after every other": (
+        lambda shop: shop.standing(Description, _CART).new_context("that is full"),
+        {
+            CART_SPEC: '.to(equal(1))\n\n    with context("that is full"):\n        pass\n\n\nwith description("a till"):\n',
+            CART_REALIZATION: "it should total one\n```\n\n#### that is full\n\n### a till\n",
+        },
+    ),
+    "a context made through the realization": (
+        lambda shop: shop.named_by(Description, _CART, CART_REALIZATION).new_context("that is new", before=_EMPTY),
+        {
+            CART_SPEC: '    with context("that is new"):\n        pass\n\n    with context("that is empty"):\n',
+            CART_REALIZATION: "### a cart\n\n#### that is new\n\n#### that is empty\n",
+        },
+    ),
+    "a context of a TypeScript spec": (
+        lambda shop: shop.standing(Description, _BASKET).new_context("that is new", before=f"{_BASKET}/that-is-empty"),
+        {BASKET_SPEC: 'describe("a basket", () => {\n  describe("that is new", () => {\n  });\n\n  describe("that is empty", () => {\n'},
+    ),
+    "a context of a spec only its realization writes": (
+        lambda shop: shop.standing(Description, _COUPON).new_context("that is new", before=f"{_COUPON}/that-is-spent"),
+        {COUPON_REALIZATION: "it should take one off\n```\n\n#### that is new\n\n#### that is spent\n"},
+    ),
+    "an it before another": (
+        lambda shop: shop.standing(Context, _FILLED).new_observation("should be open", before=f"{_FILLED}/should-total-one"),
+        {
+            CART_SPEC: '        with it("should be open"):\n            pass  # BDD: SIGNATURE\n\n        with it("should total one"):\n',
+            CART_REALIZATION: "it should be open\nit should total one\n",
+        },
+    ),
+    "an it as the first block of a context that holds none": (
+        lambda shop: (
+            shop.standing(Description, _CART).new_context("that is full"),
+            shop.standing(Context, f"{_CART}/that-is-full").new_observation("should refuse"),
+        ),
+        {
+            CART_SPEC: '    with context("that is full"):\n        with it("should refuse"):\n            pass  # BDD: SIGNATURE\n',
+            CART_REALIZATION: "#### that is full\n\n```\nit should refuse\n```\n",
+        },
+    ),
+    "a describe before another": (
+        lambda shop: shop.standing(BddModel, "cart").new_description("a shop", before=_TILL),
+        {
+            CART_SPEC: '\n\nwith description("a shop"):\n    pass\n\n\nwith description("a till"):\n',
+            CART_REALIZATION: "### a shop\n\n### a till\n",
+        },
+    ),
+}
+
+# Each block moved under another block, its lines indented, or headed, for where it now is.
+_MOVED = {
+    "a context under the one before it": (
+        lambda shop: shop.standing(Context, _FILLED).move_under(_EMPTY),
+        {
+            CART_SPEC: '        # A book is what a customer reads.\n        with context("with a book added"):\n            with before.each:\n                self.cart.add("Dune")\n',
+            CART_REALIZATION: "##### with a book added\n\n```\n-> Cart.add(book)\nit should hold the book\n```\n",
+        },
+    ),
+    "an it out of its context, before a context": (
+        lambda shop: shop.standing(Observation, _HOLDS).move_under(_CART, before=_EMPTY),
+        {
+            CART_SPEC: '    with it("should hold the book"):\n        expect(self.cart.books).to(equal(["""Dune\nby Herbert""", "Dune"][1:]))\n\n    with context("that is empty"):\n',
+            CART_REALIZATION: "### a cart\n\n```\n-> Cart.add(book)\nit should hold the book\n```\n\n#### that is empty\n",
+        },
+    ),
+    "an it under another describe": (
+        lambda shop: shop.standing(Observation, _HOLDS).move_under(_TILL),
+        {
+            CART_SPEC: '        pass  # BDD: SIGNATURE\n\n    with it("should hold the book"):\n        expect(self.cart.books).to(equal(["""Dune\nby Herbert""", "Dune"][1:]))\n',
+            CART_REALIZATION: "it should start closed\n```\n\n```\n-> Cart.add(book)\nit should hold the book\n```\n",
+        },
+    ),
+    "the only it of a context, which is then empty": (
+        lambda shop: shop.standing(Observation, _HOLDS_NONE).move_under(_FILLED, before=_HOLDS),
+        {
+            CART_SPEC: '    with context("that is empty"):\n        pass\n\n    # A book is what a customer reads.\n',
+            CART_REALIZATION: "#### that is empty\n\n#### with a book added\n\n```\nit should hold no book\n```\n",
+        },
+    ),
+    "a context of a TypeScript spec": (
+        lambda shop: shop.standing(Context, f"{_BASKET}/with-a-book-added").move_under(f"{_BASKET}/that-is-empty"),
+        {BASKET_SPEC: '    describe("with a book added", () => {\n      it("should hold the book", () => {\n        expect(new Basket().books).toEqual([`Dune\nby Herbert`]);\n      });\n    });\n  });\n});\n'},
+    ),
+    "a context of a spec only its realization writes": (
+        lambda shop: shop.standing(Context, f"{_COUPON}/that-is-spent").move_under(f"{_COUPON}/that-is-applied"),
+        {COUPON_REALIZATION: "##### that is spent\n\n```\nit should take nothing off\n```\n"},
+    ),
+}
+
+# Each link written under its block's opening line.
+_LINKED = {
+    "a describe to the class it describes": (
+        lambda shop: shop.standing(Description, _CART).link("alignsWith", _COUPON_CLASS),
+        {
+            CART_SPEC: f'with description("a cart"):\n    # aligns with: {_COUPON_LINK}\n    with before.each:\n',
+            CART_REALIZATION: f"### a cart\n\naligns with: {_COUPON_LINK}\n\n#### that is empty\n",
+        },
+    ),
+    "a describe of a TypeScript spec to its class": (
+        lambda shop: shop.standing(Description, _BASKET).link("alignsWith", _COUPON_CLASS),
+        {BASKET_SPEC: f'describe("a basket", () => {{\n  // aligns with: {_COUPON_LINK}\n  describe("that is empty", () => {{\n'},
+    ),
+    "an it to the scenario it makes executable": (
+        lambda shop: shop.standing(Observation, _HOLDS).link("specifies", ADD_ONE),
+        {
+            CART_SPEC: f'        with it("should hold the book"):\n            # specifies: {ADD_ONE}\n            expect(self.cart.books)',
+            CART_REALIZATION: f"it should hold the book\n  specifies: {ADD_ONE}\n```\n",
+        },
+    ),
+    "an it only its realization writes to its scenario": (
+        lambda shop: shop.standing(Observation, f"{_COUPON}/that-is-applied/should-take-one-off").link("specifies", ADD_ONE),
+        {COUPON_REALIZATION: f"it should take one off\n  specifies: {ADD_ONE}\n```\n"},
+    ),
+}
+
+# A spec file added, moved or removed: the edit, then the lines of each file written, and the files no longer there.
+_SPEC_FILES = {
+    "added in Python": (
+        lambda shop: shop.standing(BddModel, "cart").new_spec("shop/till_spec.py", "a till"),
+        {"shop/till_spec.py": 'with description("a till"):\n    pass\n'},
+        [],
+    ),
+    "added in TypeScript, in a folder of its own": (
+        lambda shop: shop.standing(BddModel, "cart").new_spec("shop/ui/till.spec.ts", "a till"),
+        {"shop/ui/till.spec.ts": 'describe("a till", () => {\n});\n'},
+        [],
+    ),
+    "moved, with the realization that draws it": (
+        lambda shop: shop.standing(BddModel, "cart").move_to("shop/carts/cart_spec.py"),
+        {"shop/carts/cart_spec.py": FILES[CART_SPEC], CART_REALIZATION: "<!-- spec: shop/carts/cart_spec.py -->\n"},
+        [CART_SPEC],
+    ),
+    "moved, with what it imports by a relative path": (
+        lambda shop: shop.standing(BddModel, "basket-spec").move_to("shop/ui/bag.spec.ts"),
+        {"shop/ui/bag.spec.ts": 'import { Basket } from "../basket";\n'},
+        [BASKET_SPEC],
+    ),
+    "removed, with the realization that draws it": (
+        lambda shop: shop.standing(BddModel, "cart").remove(),
+        {},
+        [CART_SPEC, CART_REALIZATION],
+    ),
+    "removed, written only in its realization": (
+        lambda shop: shop.standing(BddModel, "coupon").remove(),
+        {},
+        [COUPON_REALIZATION],
+    ),
+}
+
+
+def _edits_made(table: dict) -> dict[str, tuple[list[str], list[str]]]:
+    """For each edit of table, made on a shop of its own: each file not written as the table says, with its text, and
+    each file left that should have gone; then what the graph holds otherwise than a fresh read of the files."""
+    return {change: _edit_made(*case) for change, case in table.items()}
+
+
+def _edit_made(edit, written: dict[str, str], gone: tuple[str, ...] | list[str] = ()) -> tuple[list[str], list[str]]:
+    shop = SpecsOnGraph()
+    try:
+        edit(shop)
+        unlike = [f"{file}:\n{shop.text_of(file)}" for file, lines in written.items() if lines not in shop.text_of(file)]
+        return unlike + [file for file in gone if (shop.root / file).exists()], shop.behind
+    finally:
+        shop.removed()
+
+
+def _unlike(made: dict[str, tuple[list[str], list[str]]], which: int) -> dict[str, list[str]]:
+    """The edits of made that left something, each with what: its files unlike the table, or the graph unlike a read."""
+    return {change: left[which] for change, left in made.items() if left[which]}
+
+
+with description("the specs of a shop, edited by BDD's node tools"):
+    with context("given a new block"):
+        with before.all:
+            self.made = _edits_made(_ADDED)
+
+        with it("should write it at its place in each format that holds the spec"):
+            expect(_unlike(self.made, 0)).to(equal({}))
+
+        with it("should hold on the graph what a fresh read of the files gives"):
+            expect(_unlike(self.made, 1)).to(equal({}))
+
+    with context("with a block moved under another"):
+        with before.all:
+            self.made = _edits_made(_MOVED)
+
+        with it("should write it there in each format that holds the spec, indented for its new place"):
+            expect(_unlike(self.made, 0)).to(equal({}))
+
+        with it("should hold on the graph what a fresh read of the files gives"):
+            expect(_unlike(self.made, 1)).to(equal({}))
+
+    with context("with a block linked to what it is about"):
+        with before.all:
+            self.made = _edits_made(_LINKED)
+
+        with it("should write the link under the block's opening line in each format that holds the spec"):
+            expect(_unlike(self.made, 0)).to(equal({}))
+
+        with it("should hold on the graph what a fresh read of the files gives"):
+            expect(_unlike(self.made, 1)).to(equal({}))
+
+    with context("with a spec file added, moved or removed"):
+        with before.all:
+            self.made = _edits_made(_SPEC_FILES)
+
+        with it("should leave each file as the spec is now written, and none it was written in before"):
+            expect(_unlike(self.made, 0)).to(equal({}))
+
+        with it("should hold on the graph what a fresh read of the files gives"):
+            expect(_unlike(self.made, 1)).to(equal({}))
+
+    with context("whose describe is linked to a class, then to none"):
+        with before.all:
+            self.shop = SpecsOnGraph()
+            cart = self.shop.standing(Description, _CART)
+            self.by_name = self.shop.linked(_CART, "alignsWith")
+            cart.link("alignsWith", _COUPON_CLASS)
+            self.linked = self.shop.linked(_CART, "alignsWith")
+            self.shop.standing(Description, _CART).unlink("alignsWith", _COUPON_CLASS)
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should align it with the class it names while the link is written"):
+            expect(self.linked).to(equal([_COUPON_CLASS]))
+
+        with it("should align it again with the class its words name"):
+            expect(self.shop.linked(_CART, "alignsWith")).to(equal(self.by_name))
+
+        with it("should leave the files as they were"):
+            expect([self.shop.text_of(file) for file in (CART_SPEC, CART_REALIZATION)]).to(equal([FILES[CART_SPEC], FILES[CART_REALIZATION]]))
+
+    with context("asked for a spec file that cannot be one"):
+        with before.all:
+            self.shop = SpecsOnGraph()
+            self.cart = self.shop.standing(BddModel, "cart")
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should refuse a file already there"):
+            expect(lambda: self.cart.new_spec(BASKET_SPEC, "a till")).to(raise_error(SpecFileRefused))
+
+        with it("should refuse a name no spec of the project has"):
+            expect(lambda: self.cart.new_spec("shop/till.py", "a till")).to(raise_error(SpecFileRefused))
+
+        with it("should refuse a file outside the project"):
+            expect(lambda: self.cart.new_spec("../till_spec.py", "a till")).to(raise_error(SpecFileRefused))
