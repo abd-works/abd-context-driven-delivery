@@ -15,13 +15,14 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
 from harness.graph.edit_write import EditWrite
+from harness.graph.field_text import FieldNotEditable
 from harness.graph.location import Location
 from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LinkText, links_relinked
 from harness.markdown.format import Format
 from harness.graph.node_add import NodeAdd
-from harness.graph.persistent_node import persisted
+from harness.graph.persistent_node import PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
 
@@ -29,6 +30,7 @@ from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
+from .screen_links import ScreenLinks
 from .shown_links import SERVED_LINKS, SHOWN_LINK_DETAILS, SHOWN_LINKS
 from .story_link import SERVED_KINDS, SHOWS_STEPS, StepPair, StepPlaceOutOfRange, StepServedAlone, StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
@@ -77,6 +79,7 @@ class StoryStep:
         return {"kind": self.kind, "label": self.label, "step": self.run_target}
 
 
+@agent_toolset
 class Interaction(UxNode):
     """One When→Then pair of a scenario carried out on a screen: the When, with its And and But, is what sets it off
     (its trigger), and the Thens that answer that When, with theirs, are what it shows (its effect). It belongs to the
@@ -86,6 +89,17 @@ class Interaction(UxNode):
 
     _semantic_type_name = "Interaction"
     graph_facts = ("trigger", "effect", "step_pair", "state", "example_states")
+    editable_fields = {"trigger": str, "effect": str, "state": dict, "example_states": dict}
+    editable_links = {"destination": ScreenLinks("destination", "destination")}
+    movable_under = ("Control", "StoryDemoControl", "Screen")
+    tool_details = {
+        "edit_field": "The state is where the screen is while its pair runs, such as {\"page\": \"plans\"}, and example_states each outline "
+                      "example's own state, by the example's node id. Its pair is set on the screen or control that carries it out "
+                      "(``screen.set_interaction_pair``, ``control.set_interaction_pair``).",
+        "link": "The destination is the one screen of the map it goes to, so linking another takes the place of the one it had.",
+    }
+    fact_tools = {"step_pair": "control.set_interaction_pair", "whenStep": "control.set_interaction_pair", "thenSteps": "control.set_interaction_pair"}
+    facts_not_edited = {"step_pair_broken": "a read works it out from the pair and the story's steps"}
     # The trigger of an interaction a bound list's items each set off, the When an item runs with its words filled in.
     EACH_ITEM = "each item"
 
@@ -137,6 +151,32 @@ class Interaction(UxNode):
     def destination_name(self) -> str:
         """The name of the screen it goes to; blank while it goes to none."""
         return self.destination.name if self.destination is not None else ""
+
+    def fact_edited(self, change: Any) -> str:
+        """The interactions of the screen or control that carries it out, which is what every edit of one changes, so a
+        drawing or a board, which draws no interaction, passes it."""
+        return "interactions"
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its interactions as, such as the JSON document's."""
+        return adapter.interaction_type
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: Interaction) -> Interaction:
+        """Move this interaction to just before other, an interaction of the same screen or control, in its record, and
+        answer it (``moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Interaction:
+        """Take this interaction, with its links to its When→Then pair, off the screen or control that carries it out
+        and off the knowledge graph, and answer it."""
+        return self.removed()
 
 
 class InteractionNotFound(ValueError):
@@ -573,10 +613,26 @@ class Control(ServesStories):
 
     _semantic_type_name = "Control"
     graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "steps_served_alone")
-    editable_fields = {"control_type": str, "label": str, "bound_field": str, "bound_property": str}
+    schema_types = ("control", "storyDemoControl")
+    # The fields a Story Demo control holds besides, which a plain control refuses.
+    STORY_DEMO_FIELDS = ("set_input", "item_value", "item_label")
+    editable_fields = {"control_type": str, "label": str, "bound_field": str, "bound_property": str, "states": list, **dict.fromkeys(STORY_DEMO_FIELDS, str)}
     editable_links = SHOWN_LINKS
     movable_under = ("Region",)
-    tool_details = SHOWN_LINK_DETAILS
+    tool_details = {
+        **SHOWN_LINK_DETAILS,
+        "edit_field": "The bound_property is a link to the heading of the class whose property it shows, the link's term the property's name. "
+                      "Only a Story Demo control holds set_input, the scenario input its value fills, item_value, the field of an item that is "
+                      "the value picked, and item_label, the template each item shows.",
+    }
+    fact_tools = {"storyDemoControl.boundField": "edit_field"}
+
+    def field_edited(self, field: str, text: str) -> PersistentNode:
+        """Write text as field, as every node does; a field only a Story Demo control holds is refused on a plain one
+        before any line is written (*FieldNotEditable*)."""
+        if field in self.STORY_DEMO_FIELDS and self._graph_node.type != StoryDemoControl._semantic_type_name:
+            raise FieldNotEditable(self, field)
+        return super().field_edited(field, text)
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:
@@ -789,7 +845,7 @@ class Screen(ServesStories):
 
     _semantic_type_name = "Screen"
     graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "state",
-                   "domain_terms", "image", "prototype", "view", "steps_served_alone")
+                   "domain_terms", "domain_concepts", "inactive_tabs", "image", "prototype", "view", "steps_served_alone")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A screen called name; its slug, layout, description, and the screen it is the chrome of are set on it once
@@ -816,10 +872,20 @@ class Screen(ServesStories):
 
     # The component a screen's view declares is called by the screen's name in Pascal case, then View.
     view_component = "{name}View"
-    editable_fields = {"slug": str, "layout": str, "image": str, "prototype": str, "view": str, "state": dict}
-    editable_links = SHOWN_LINKS
+    editable_fields = {"slug": str, "layout": str, "image": str, "prototype": str, "view": str, "state": dict,
+                       "inactive_tabs": list, "domain_terms": list, "domain_concepts": list}
+    editable_links = {**SHOWN_LINKS, "chromeOf": ScreenLinks("chromeOf", "chrome_of")}
     child_kinds = {"Region": {"area": str}}
-    tool_details = {**SHOWN_LINK_DETAILS, "edit_field": "The state is where the screen opens for its story before any interaction's pair runs, such as {\"page\": \"plans\"}."}
+    tool_details = {
+        **SHOWN_LINK_DETAILS,
+        "link": f"{SHOWN_LINK_DETAILS['link']} ``chromeOf`` leads to the one screen of the map whose chrome it shares, such as the screen a tab "
+                "belongs to, so linking another takes the place of the one it had.",
+        "edit_field": "The state is where the screen opens for its story before any interaction's pair runs, such as {\"page\": \"plans\"}. "
+                      "Each of domain_terms is a link to a class's heading in the domain model, ``[Book](../.context/domain-model.md#book-entity)``, "
+                      "which joins the screen to that class.",
+    }
+    fact_tools = {"domainTerms": "edit_field"}
+    facts_not_edited = {"belongsTo": "a screen belongs to the one map its file holds"}
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a screen: its description too is written by rendering its record through each

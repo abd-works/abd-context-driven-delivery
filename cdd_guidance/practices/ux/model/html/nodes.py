@@ -301,7 +301,8 @@ class PageShell:
     again only the parts its screens are drawn in, each found between the lines of the template around it."""
 
     # The markers whose parts a node edit can change: what the page shows of its screens.
-    DRAWN = frozenset({"@@TITLE@@", "@@SCREENS@@", "@@EXPLORER_TREE@@", "@@TRANSITIONS_JS@@"})
+    DRAWN = frozenset({"@@TITLE@@", "@@SCREENS@@", "@@EXPLORER_TREE@@", "@@TRANSITIONS_JS@@",
+                       "@@STORY_IMPORTS@@", "@@OBJECT_IMPORTS@@", "@@ENSURE_HINT@@"})
 
     def __init__(self) -> None:
         self._template = _SHELL_PATH.read_text(encoding="utf-8")

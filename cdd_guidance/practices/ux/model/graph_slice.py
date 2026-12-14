@@ -386,7 +386,8 @@ class FollowedMap:
         node = self.map_node
         ux_map = JsonUxMap.create(name=node.name)
         ux_map.scope = node.get_fact("scope") or ""
-        ux_map.position_settings = list(node.get_fact("position_settings") or [])
+        for name in ("position_settings", "story_references", "object_references"):
+            setattr(ux_map, name, list(node.get_fact(name) or []))
         for name in _CANVAS_FACTS:
             setattr(ux_map, name, node.get_fact(name) or ({} if name not in ("theme", "theme_tokens") else ""))
         for context in self._children("context", node):
@@ -420,7 +421,8 @@ class FollowedMap:
         for name in ("slug", "layout", "description", "image", "prototype", "view"):
             setattr(screen, name, node.get_fact(name) or "")
         screen.state = dict(node.get_fact("state") or {})
-        screen.domain_terms = list(node.get_fact("domain_terms") or [])
+        for name in ("domain_terms", "domain_concepts", "inactive_tabs"):
+            setattr(screen, name, list(node.get_fact(name) or []))
         screen.chrome_of = self._screen_at("chromeOf", node)
         self._show(screen, node)
         for order, region_node in enumerate(self._children("regions", node)):
@@ -430,7 +432,7 @@ class FollowedMap:
             for control_order, control_node in enumerate(self._children("controls", region_node)):
                 region.append_control(self._control(control_node, control_order, ux_map))
             screen.append_region(region)
-        self._interactions(screen, node)
+        self._interactions(screen, node, ux_map)
 
     def _control(self, node: Node, order: int, ux_map: "JsonUxMap") -> Control:
         control_type = ux_map.story_demo_control_type if node.type == StoryDemoControl._semantic_type_name else ux_map.control_type
@@ -438,14 +440,16 @@ class FollowedMap:
         control.control_type, control.label = node.get_fact("control_type") or "", node.get_fact("label") or ""
         control.bound_field, control.bound_property = node.get_fact("bound_field") or "", node.get_fact("bound_property") or ""
         control.states = list(node.get_fact("states") or [])
+        if isinstance(control, StoryDemoControl):
+            control.set_input, control.item_value, control.item_label = (node.get_fact(name) or "" for name in Control.STORY_DEMO_FIELDS)
         self._show(control, node)
-        self._interactions(control, node)
+        self._interactions(control, node, ux_map)
         return control
 
-    def _interactions(self, holder: Screen | Control, node: Node) -> None:
+    def _interactions(self, holder: Screen | Control, node: Node, ux_map: "JsonUxMap") -> None:
         """Carry out on holder each interaction node holds: its trigger, effect, destination, pair and states."""
         for interaction_order, interaction_node in enumerate(self._children("interactions", node)):
-            interaction = self._made(Interaction, interaction_node, interaction_order)
+            interaction = self._made(ux_map.interaction_type, interaction_node, interaction_order)
             interaction.trigger, interaction.effect = interaction_node.get_fact("trigger") or "", interaction_node.get_fact("effect") or ""
             interaction.destination = self._screen_at("destination", interaction_node)
             state = interaction_node.get_fact("state")

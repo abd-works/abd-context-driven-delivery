@@ -44,11 +44,15 @@ class UxMap(UxNode, FormatAdapter):
     context. Its tools add a screen to it, each written in the map's own file as the format writes it."""
 
     _semantic_type_name = "UxMap"
-    graph_facts = ("scope", "position_settings", "theme", "theme_tokens", "prototype_screen", "production_views")
-    editable_fields = {"scope": str, "theme": str, "theme_tokens": str, "prototype_screen": dict, "production_views": dict}
+    graph_facts = ("scope", "position_settings", "story_references", "object_references", "theme", "theme_tokens", "prototype_screen", "production_views")
+    schema_types = ("map",)
+    editable_fields = {"scope": str, "position_settings": list, "story_references": list, "object_references": list,
+                       "theme": str, "theme_tokens": str, "prototype_screen": dict, "production_views": dict}
     child_kinds = {"Screen": {"layout": str}}
     tool_details = {
-        "edit_field": "The scope is the markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; the "
+        "edit_field": "The scope is the markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; "
+                      "position_settings, the settings kept as a screen's position though their values are text or numbers; story_references and "
+                      "object_references, the paths of the story and object-model JavaScript a mockup's page imports; the "
                       "theme, the one theme of the design system every screen is drawn in; theme_tokens, the path from the map's folder of "
                       "the stylesheet that holds that theme's design tokens, whose colours a screen draws with (``colours-from-the-theme``); "
                       "prototype_screen, the component of the story canvas that draws every screen; and production_views, each view's "
@@ -62,6 +66,7 @@ class UxMap(UxNode, FormatAdapter):
     transition_type: type[Transition] = Transition
     content_type_type: type[ContentType] = ContentType
     nav_component_type: type[NavComponent] = NavComponent
+    interaction_type: type[Interaction] = Interaction
     """The node types this format's map is made of; a format that writes a node its own way names its subclass here,
     and every reader and copy of the map makes its nodes through them."""
 
@@ -111,6 +116,13 @@ class UxMap(UxNode, FormatAdapter):
         if edit == "relink_stale_step" and format != self.lines_format:
             return EditWrite.NOTHING
         return super().writes_edit_in(format, edit)
+
+    def _context_written_in(self, format: str, change: Any) -> bool:
+        """Write an edit of the map's scope on the scope line of its context file (``_context_file_written``); no other
+        edit of the map changes that file."""
+        if change.operation != "edit_field" or change.arguments["field"] != "scope":
+            return True
+        return self._context_file_written(format, lambda adapter, text: adapter.scope_written(text, self._graph_node.get_fact("scope") or ""))
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -239,7 +251,7 @@ class UxMap(UxNode, FormatAdapter):
         return copy
 
     def _interaction_copy(self, interaction: Interaction, screens: ScreenCopies) -> Interaction:
-        copy = Interaction(interaction.name, interaction.sequential_order)
+        copy = self.interaction_type(interaction.name, interaction.sequential_order)
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
         copy.pair = interaction.pair

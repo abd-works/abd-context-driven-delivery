@@ -61,7 +61,7 @@ _INDENT = 2
 _HELD_IN = {"Screen": "screens", "Region": "regions", "Control": "controls", "StoryDemoControl": "controls",
             "Interaction": "interactions"}
 # The operation of a record that puts a whole record of each kind a part moves as last among its kind (``moved_under``).
-_APPENDED_BY = {"Region": "append_region", "Control": "append_control", "StoryDemoControl": "append_control"}
+_APPENDED_BY = {"Region": "append_region", "Control": "append_control", "StoryDemoControl": "append_control", "Interaction": "append_interaction"}
 
 
 class RecordSpan:
@@ -182,7 +182,10 @@ class JsonRecordNode:
     def span_read(self, lines: list[str], adapter: type) -> Any:
         """What lines write, read by adapter, the class of its format's adapter (``record_read``): this node's record
         alone, or the whole map of a page."""
-        return adapter().record_read(lines)
+        read = adapter().record_read(lines)
+        if read is not None:
+            read.records_read.map_path = self._graph_node.path.split("/", 1)[0]
+        return read
 
     def span_render(self, read: Any) -> list[str]:
         """read rendered by the map that read it, as a render of the whole document writes it (``record_rendered``)."""
@@ -233,8 +236,7 @@ class JsonRecordNode:
         with its other fields, among the records of that kind read holds: just before the one it goes before, else
         last."""
         held = getattr(read, _HELD_IN[add.kind])
-        # An interaction is written inside the record of the screen or control it is carried out on, not as one of its own.
-        part = Interaction(add.name, len(held)) if add.kind == "Interaction" else written_by.record_kind(add.kind).named(add.name)
+        part = written_by.record_kind(add.kind).named(add.name)
         for field, value in add.fields.items():
             setattr(part, field, value)
         held.append(part)
@@ -284,11 +286,15 @@ class JsonRecordNode:
         self._held_put_before(read, path, before)
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
-        """Have the knowledge graph take operation's edit (``_edit_taken``), then place what its record holds again at the
-        lines that name it once an interaction was taken out of it, or write the slice again from the graph when the map
-        is kept as one (``_placed_again``)."""
+        """Have the knowledge graph take operation's edit (``_edit_taken``), link the node again to what a field of it
+        names in the domain model (``UxReading.model_links_followed``), then place what its record holds again at the
+        lines that name it once an interaction was taken out of it or it refers to another screen, or write the slice
+        again from the graph when the map is kept as one (``_placed_again``)."""
         self._edit_taken(moved, operation, arguments)
-        if operation == "take_interaction_out" or self._in_slice(self._graph_node.source.file):
+        if operation == "edit_field":
+            self._graph_node.practice.reading.model_links_followed(self._graph_node, arguments["field"])
+        refers = operation in LINK_EDITS and arguments["relation"] in SCREEN_REFERENCE_KINDS
+        if refers or operation == "take_interaction_out" or self._in_slice(self._graph_node.source.file):
             self._placed_again(self._graph_node)
 
     def _edit_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
@@ -452,8 +458,7 @@ class JsonRecordNode:
         node = self._graph_node
         in_graph = node.practice.reading.in_graph
         kind = _HELD_IN[add.kind]
-        held = len(in_graph.edge_index.from_parent(kind, node))
-        part = Interaction(add.name, held) if add.kind == "Interaction" else self._adapter_of(self.change_file)().record_kind(add.kind).named(add.name)
+        part = self._adapter_of(self.change_file)().record_kind(add.kind).named(add.name)
         for field, value in add.fields.items():
             setattr(part, field, value)
         sibling = add.sibling
@@ -552,27 +557,38 @@ class JsonServesStories(ServesStories):
         return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys, **self.steps_served_alone}
 
     def read_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
-        """Each interaction the record writes: its destination the screen it names, its When→Then pair the steps it
-        links (``pair``), and the state the screen keeps while the pair runs."""
+        """Each interaction the record writes, read by its own record."""
         for index, written in enumerate(record.get("interactions", [])):
-            interaction = Interaction(written.get("name", f"Interaction {index}"), index)
-            interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
-            interaction.destination = ux_map.screen_referenced(written.get("destination"))
-            interaction.step_pair = written.get("pair") or {}
-            interaction.state = dict(written["state"]) if written.get("state") is not None else None
-            interaction.example_states = {row: dict(kept) for row, kept in (written.get("examples") or {}).items()}
-            self.append_interaction(interaction)
+            self.append_interaction(ux_map.interaction_type.from_record(written, index, ux_map))
 
     def interactions_record(self) -> list[dict[str, Any]]:
-        return [
-            _named({"trigger": interaction.trigger, "effect": interaction.effect,
-                    "destination": screen_reference(interaction.destination),
-                    **({"pair": interaction.step_pair} if interaction.pair is not None else {}),
-                    **({"state": dict(interaction.state)} if interaction.state is not None else {}),
-                    **({"examples": {row: dict(kept) for row, kept in interaction.example_states.items()}}
-                       if interaction.example_states else {})}, interaction)
-            for interaction in self.interactions
-        ]
+        return [interaction.as_record() for interaction in self.interactions]
+
+
+class JsonInteraction(JsonRecordNode, Interaction):
+    """An interaction as the JSON document writes it, inside the record of the screen or control it is carried out on:
+    its trigger and effect, its destination a reference to a screen, its When→Then pair the steps it links (``pair``),
+    and the state the screen keeps while the pair runs, with each outline example's own (``examples``)."""
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> "JsonInteraction":
+        interaction = cls(record.get("name", f"Interaction {index}"), index)
+        interaction.trigger, interaction.effect = record.get("trigger", ""), record.get("effect", "")
+        interaction.destination = ux_map.screen_referenced(record.get("destination"))
+        interaction.step_pair = record.get("pair") or {}
+        interaction.state = dict(record["state"]) if record.get("state") is not None else None
+        interaction.example_states = {example: dict(kept) for example, kept in (record.get("examples") or {}).items()}
+        return interaction
+
+    def as_record(self) -> dict[str, Any]:
+        return _named({
+            "trigger": self.trigger,
+            "effect": self.effect,
+            "destination": screen_reference(self.destination),
+            **({"pair": self.step_pair} if self.pair is not None else {}),
+            **({"state": dict(self.state)} if self.state is not None else {}),
+            **({"examples": {example: dict(kept) for example, kept in self.example_states.items()}} if self.example_states else {}),
+        }, self)
 
 
 class JsonControl(JsonRecordNode, Control, JsonServesStories):
@@ -766,6 +782,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
     transition_type = JsonTransition
     content_type_type = JsonContentType
     nav_component_type = JsonNavComponent
+    interaction_type = JsonInteraction
 
     def parse(self, text: str | dict, file: str = "") -> UxMap:
         """A new map of this format read from a JSON document: its own fields, then each screen, each transition,
@@ -891,7 +908,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
     def record_kind(self, node_type: str) -> type[JsonRecordNode]:
         """The class this format writes a record of node_type as: the map's own node types (``screen_type``)."""
         kinds = {"UxMap": type(self), "Screen": self.screen_type, "Region": self.region_type, "Control": self.control_type,
-                 "StoryDemoControl": self.story_demo_control_type, "Transition": self.transition_type,
+                 "StoryDemoControl": self.story_demo_control_type, "Interaction": self.interaction_type, "Transition": self.transition_type,
                  "ContentType": self.content_type_type, "NavComponent": self.nav_component_type}
         return kinds[node_type]
 
@@ -917,6 +934,8 @@ class RecordsRead(JsonUxMap):
     def __init__(self, name: str = "UxMap", sequential_order: int = 0, graph: Any = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.referenced: dict[str, _ReferencedScreen] = {}
+        # The path on the knowledge graph of the map the record is in, which the paths of its screens start with.
+        self.map_path = ""
         self._indent = ""
         self._comma = False
 
@@ -930,6 +949,7 @@ class RecordsRead(JsonUxMap):
             "Region": lambda: self.region_type.from_record(record, 0, self),
             "Control": lambda: self.control_type.from_record(record, 0, self),
             "StoryDemoControl": lambda: self.control_type.from_record(record, 0, self),
+            "Interaction": lambda: self.interaction_type.from_record(record, 0, self),
             "Transition": lambda: self.transition_type.from_record(record, 0, self),
             "ContentType": lambda: self.content_type_type.from_record(record, 0),
             "NavComponent": lambda: self.nav_component_type.from_record(record, 0, self),
@@ -955,6 +975,10 @@ class RecordsRead(JsonUxMap):
         if not path:
             raise ScreenNotOnMap(f"{reference.get('name', '')} (named without a path)")
         return self.referenced.setdefault(path, _ReferencedScreen(path))
+
+    def path_on_map(self, screen: Screen) -> str:
+        """The path on the knowledge graph of screen, one the record refers to by its path on the map."""
+        return f"{self.map_path}/{screen.local_name}"
 
     def reference_renamed(self, old: str, new: str) -> None:
         """Have the record refer to the screen at path old by new, its path once renamed."""

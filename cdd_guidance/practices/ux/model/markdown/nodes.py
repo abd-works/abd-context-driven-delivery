@@ -74,6 +74,15 @@ class MarkdownUxMap(UxMap):
             return context.save()
         return context._written_onto(written.previous, written.model_written_over(self))
 
+    def context_beside(self, map_file: Path) -> Path:
+        """The context file of the map in map_file: ``ux-context.md`` in the ``.context`` folder beside it."""
+        return map_file.parent / ".context" / _CONTEXT_FILE_NAME
+
+    def scope_written(self, text: str, scope: str) -> str:
+        """text, the context file's, with scope on its scope line, every other line kept."""
+        context = type(self).create()
+        context.scope = scope
+        return "\n".join(context._with_scope(text.splitlines())) + "\n"
 
     def _written_onto(self, previous: str, held: UxMap) -> str:
         """previous, the context file's text, with what this map holds and held, the map read from that text, lacks."""
@@ -87,8 +96,11 @@ class MarkdownUxMap(UxMap):
         return "\n".join(lines) + "\n"
 
     def _with_scope(self, lines: List[str]) -> List[str]:
-        """lines with this map's scope on the scope line; with no such line, on a line of its own under the title."""
+        """lines with this map's scope on the scope line; with no such line, on a line of its own under the title; and
+        with no scope line for a map that has none."""
         at = next((index for index, line in enumerate(lines) if line.strip().startswith(_SCOPE)), -1)
+        if not self.scope:
+            return lines if at < 0 else [*lines[:at], *lines[at + 1:]]
         if at >= 0:
             return [*lines[:at], f"{_SCOPE}{self.scope}", *lines[at + 1:]]
         under = next((index + 1 for index, line in enumerate(lines) if line.strip() == _TITLE), 0)

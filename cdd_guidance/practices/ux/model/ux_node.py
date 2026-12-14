@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from pathlib import Path
+from typing import Any, Callable, List, Optional
 
 from harness.graph.edit_write import EditWrite
 from harness.markdown.format import Format
@@ -32,6 +33,7 @@ class UxNode(PersistentNode):
         ("StoryDemoControl", "Region"),
         ("Interaction", "Control"),
         ("Interaction", "StoryDemoControl"),
+        ("Interaction", "Screen"),
     }
 
     @property
@@ -69,18 +71,41 @@ class UxNode(PersistentNode):
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and
-        their parts, as the UX context holds only the map's scope and notes: there it has nothing to write; nor in a
+        their parts, as the UX context holds only the map's scope and notes: there only an edit of one of them is
+        written (``_context_written_in``); nor in a
         format of another fidelity that places the node nowhere (``_placed_nowhere_in``). A field
         written in a drawing is drawn as a rename is (``_drawn_renamed``), each element of the drawing paired with the id
         the render now gives it, since a field can be part of that id, as a board keys a region by its area: drawn again
         without the pairing, the element under its old id would stay beside the new one."""
         if not self.holds_screens_in(format):
-            return True
+            return self._context_written_in(format, change)
         if format in DRAWN_FORMATS and change.operation == "edit_field":
             return self._drawn_renamed(format, change)
         if self._placed_nowhere_in(format):
             return self._nothing_to_write_in(format)
         return super().lines_written_in(format, change)
+
+    def _context_written_in(self, format: str, change: Any) -> bool:
+        """Write change in format's file, which holds the map's scope, notes and invariants alone: nothing for a node
+        that holds none of them."""
+        return True
+
+    def _context_file_written(self, format: str, edited: Callable[[Any, str], str]) -> bool:
+        """Write the map's context file of format, where its fidelity places it beside the map's own file or else where
+        its adapter does (``context_beside``), as edited makes its text with that adapter; nothing when the project
+        keeps none there."""
+        adapter = self._formats_writing(format).adapter_class(format)()
+        own = Path(self._source_root) / self.change_file
+        file = self._drawing_beside(own, format) or adapter.context_beside(own)
+        if not file.is_file():
+            return True
+        texts = self.persisted_on.file_texts
+        before = "".join(f"{line.rstrip()}\n" for line in texts.of(file))
+        after = edited(adapter, before)
+        if after != before:
+            ending = texts.new_line(file)
+            texts.write(file, [line + ending for line in after.splitlines()])
+        return True
 
     def _placed_nowhere_in(self, format: str) -> bool:
         """Whether format is a format besides its own file's, neither drawn again from the graph nor code, in which the

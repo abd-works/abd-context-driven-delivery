@@ -233,6 +233,14 @@ class UxReading(PracticeReading):
         a read of its file keeps them."""
         _ServedStoryLinks(self).without_path_kept(node)
 
+    def model_links_followed(self, node: Node, field: str) -> None:
+        """Link node again to what it names in the domain model, once an edit wrote field: a screen to the class each of
+        its domain terms links to, a Story Demo control to the property its bound property links; nothing for a field
+        that names no node of the model."""
+        links = {"domain_terms": _DomainTermLinks, "bound_property": _StoryDemoControlLinks}.get(field)
+        if links is not None:
+            links(self).followed_again(node)
+
     def pair_unlinked(self, interaction: Node) -> None:
         """Drop interaction's links to its When→Then pair, and each step's ``pairedOn`` it, as it is taken out."""
         _InteractionPairLinks(self).unlinked(interaction)
@@ -724,10 +732,24 @@ class _DomainTermLinks(_LinksToModelHeadings):
 
     def link(self) -> None:
         for screen in self._reading.in_graph.nodes("Screen"):
-            for term in screen.get_fact("domain_terms") or []:
-                for _, linked in self._classes_linked(screen, term):
-                    self._graph.edges.relate("domainTerms", screen, linked)
-                    self._graph.edges.relate("domainTerms", linked, screen)
+            self._link_terms(screen)
+
+    def _link_terms(self, screen: Node) -> None:
+        for term in screen.get_fact("domain_terms") or []:
+            for _, linked in self._classes_linked(screen, term):
+                self._graph.edges.relate("domainTerms", screen, linked)
+                self._graph.edges.relate("domainTerms", linked, screen)
+
+    def followed_again(self, screen: Node) -> None:
+        """screen's edges to its domain classes, and each class's edge back, dropped, then linked again as its domain
+        terms now read."""
+        edges = self._reading.in_graph.edge_index
+        held = edges.from_parent("domainTerms", screen)
+        for owner in {id(edge.child.practice): edge.child.practice for edge in held}.values():
+            theirs = self._graph.practices.part_of(owner).edge_index
+            theirs.drop_edges([back for edge in held if edge.child.practice is owner for back in theirs.from_parent("domainTerms", edge.child) if back.child is screen])
+        edges.drop_edges(held)
+        self._link_terms(screen)
 
 
 class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
@@ -739,8 +761,19 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
 
     def link(self) -> None:
         for control in self._reading.in_graph.nodes("StoryDemoControl"):
-            for bound in self._properties_linked(control):
-                self._graph.edges.relate("boundField", control, bound)
+            self._link_bound(control)
+
+    def _link_bound(self, control: Node) -> None:
+        for bound in self._properties_linked(control):
+            self._graph.edges.relate("boundField", control, bound)
+
+    def followed_again(self, control: Node) -> None:
+        """control's edge to the property it shows dropped, then linked again as its bound property now reads; a plain
+        control, which shows no property, is linked to none."""
+        edges = self._reading.in_graph.edge_index
+        edges.drop_edges(edges.from_parent("boundField", control))
+        if control.type == "StoryDemoControl":
+            self._link_bound(control)
 
     def _properties_linked(self, control: Node) -> list[Node]:
         """The properties control's bound property links: on the class each link leads to, its property the link's
