@@ -777,14 +777,25 @@ The stories only story tests in code hold, which the story map has no story for,
 ------
 ----
 + holds(node: Node): bool
++ read_with(files: set[str]): dict[int, Node]
++ beside(names: Iterable[str]): dict[int, Node]
++ top_epics_on_the_map(files: set[str]): list[Node]
 ## StoriesReadAgain
 
 Which files a refresh of a few story files reads with them: every file a part of the stories they write was read from, so each of those stories is read whole and every other story keeps its nodes. A story off the map is read with the others under its top epic (*StoriesOffTheMap*).
 
+------
+----
++ files_with(files: list[Path]): list[Path] | None
 ## StoryPartFiles
 
 The files the parts of a story were read from: the files of the nodes under it, each file it is headed in, and each file in code that writes one of its scenarios; and the stories with a part read from a file.
 
+------
+----
++ stories_in(files: Iterable[str]): dict[int, Node]
++ closed_over(stories: dict[int, Node]): set[str]
++ files_of(story: Node): set[str]
 ## MapReadAlone
 
 The story maps among the files of one refresh, read by themselves: the map they hold, what the graph held of them that only story files give, and the nodes the refresh keeps, since each reads from the map just as the graph holds it but for its lines.
