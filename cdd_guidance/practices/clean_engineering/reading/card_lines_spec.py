@@ -42,3 +42,10 @@ with description("the lines of a markdown model document"):
     with description("asked for a member of a class no card describes"):
         with it("should answer none"):
             expect(CardLines(DOCUMENT).member_line("FileTexts", "append")).to(be_none)
+
+    # Card b79f8c85c203: a section read as a class named by its whole heading kept line 0, which a saved graph reads as
+    # the document's first line, so an add beside it wrote at the end of the document's title.
+    with description("asked for the card of a class named by its whole heading"):
+        with it("should answer the lines under that heading"):
+            text = DOCUMENT + "\n\n## GraphReads (graph_reads.py)\n\nThe reads of the graph.\n"
+            expect(CardLines(text).card_of("GraphReads (graph_reads.py)")).to(equal((17, 19)))

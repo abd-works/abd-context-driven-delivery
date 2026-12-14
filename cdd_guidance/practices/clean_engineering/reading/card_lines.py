@@ -62,9 +62,12 @@ class CardLines:
         oclass.source_facts.take_lines(self._lines)
 
     def card_of(self, name: str) -> tuple[int, int] | None:
-        """The first and last line of the class card called name: the deepest heading whose first word is name, as a
-        card sits under the module or aggregate that may share its name; none when no heading names it."""
-        named = [(number, level) for number, level, text in self._headings if self._first_word(text) == name]
+        """The first and last line of the class card called name: the deepest heading whose first word is name, or that
+        reads name whole, as a section read as a class is named by its words (`What a practice declares on its
+        PracticeGuidance`, `GraphReads (graph_reads.py)`), as a card sits under the module or aggregate that may share
+        its name; none when no heading names it. A class no heading places keeps no line, which a graph read back from
+        its saved file holds as the document's first, so an edit of it would write on another card (card b79f8c85c203)."""
+        named = [(number, level) for number, level, text in self._headings if name in (self._first_word(text), text)]
         return self._lines_under(max(named, key=lambda found: (found[1], -found[0]))) if named else None
 
     def member_line(self, class_name: str, name: str) -> int | None:

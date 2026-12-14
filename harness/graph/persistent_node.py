@@ -631,7 +631,7 @@ class PersistentNode(ModelNode):
         practice's node class declares the tool, such as a bounded context's new aggregate, and renders its lines."""
         node = self._graph_node
         heading = self._own_heading_lines("add")
-        return self._taken_in(lambda: heading.put_after_with_under(lines), node)
+        return self._taken_in(heading, lambda: heading.put_after_with_under(lines), node)
 
     def put_after(self, lines: list[str]) -> Node:
         """Put lines, the own lines of a new node as its format renders them, after this node's lines and every node
@@ -645,15 +645,19 @@ class PersistentNode(ModelNode):
         parent = in_graph.edge_index.direct_parent(node)
         if parent is not in_graph.root and (parent is None or parent.source is None or parent.source.file != self.change_file):
             raise OwnLinesNotWritten(self, "add")
-        return self._taken_in(lambda: heading.put_after(lines), parent)
+        return self._taken_in(heading, lambda: heading.put_after(lines), parent)
 
-    def _taken_in(self, put: Callable[[], int], parent: Node) -> Node:
-        """Put the new node's lines in (put, which answers the line the node begins on), and have the knowledge graph
-        take the part the file now begins there under parent (*MovedInGraph* ``added_at``); the graph's new node. A file
-        whose read begins no part there refuses it (*OwnLinesNotWritten*)."""
+    def _taken_in(self, lines: NodeLines, put: Callable[[], int], parent: Node) -> Node:
+        """Put the new node's lines in beside lines (put, which answers the line the node begins on), and have the
+        knowledge graph take the part the file now begins there under parent (*MovedInGraph* ``added_at``); the graph's
+        new node. A file whose read begins no part there refuses it (*OwnLinesNotWritten*), the lines put in taken out
+        again (``NodeLines.taken_back``), so the file is as it was: a refused add left a card in the file that no node
+        of the graph held (card b79f8c85c203)."""
         taken = MovedInGraph(self._graph_node.practice.reading.in_graph, self.change_file).added_at(put(), parent)
         if taken is None:
+            lines.taken_back()
             raise OwnLinesNotWritten(self, "add")
+        self._added = taken
         return taken
 
     # The fact a read of its file keeps the paragraphs under its heading in; none when the read keeps none.
@@ -663,10 +667,13 @@ class PersistentNode(ModelNode):
         """Its heading and the lines under it in the markdown file its tools named it by: the file it was read from, or
         its place in that file when it is read from another, such as the card of a class code declares, since a node is
         one node by its path whichever formats write it. A node its tools named by a file of another format, or written
-        otherwise, such as a class written in a block inside its root's card, refuses edit (*OwnLinesNotWritten*)."""
+        otherwise, such as a class written in a block inside its root's card, or at no line of the file, refuses edit
+        (*OwnLinesNotWritten*): a node at no line would edit the file's last line."""
         node = self._graph_node
         place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
         if self.lines_format != "markdown" or (place is None and self.change_file != node.source.file):
+            raise OwnLinesNotWritten(self, edit)
+        if not (place.line if place is not None else node.source.start_line):
             raise OwnLinesNotWritten(self, edit)
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
         if lines.level > MARKED_LEVELS:
@@ -1092,11 +1099,21 @@ class PersistentNode(ModelNode):
                 return answer
             call = CALLS_BEING_ANSWERED.current
             if call is not None and not replaying:
-                call.edited = self
+                call.edited = self._edited
                 writes.add(lambda: self._written_unchanging(logged, call, drawings=False), lambda: self._written_unchanging(logged, call, drawings=True))
             else:
                 self._written_in_other_formats(logged)
             return answer
+
+    # The node of the graph its add took in (``_taken_in``); none until it adds one.
+    _added: Node | None = None
+
+    @property
+    def _edited(self) -> object:
+        """The node its edit changed, which a chat is sent (``for_chat``): the node an add took in, such as the class
+        ``new_class_after`` put beside this one, else this node. An add that answered the node it was called on told the
+        chat nothing of the node it made (card b79f8c85c203)."""
+        return self._added if self._added is not None else self
 
     def for_chat(self, call: ToolCall) -> object:
         """What a chat's call that answered this node is sent in its place (``McpHost.answer_for_chat``): the node the

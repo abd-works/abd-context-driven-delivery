@@ -167,7 +167,7 @@ class OoadClass(OoadNode):
         heading = self._own_heading_lines("add")
         lines = markdown(name, 1, intent=description.strip()).card_beside(heading.text[0])
         holder = self._graph_node.practice.reading.model_documents.holder_of(self.change_file)
-        return self._taken_in(lambda: heading.put_after(lines), holder)
+        return self._taken_in(heading, lambda: heading.put_after(lines), holder)
 
     @mcp
     @agent_tool
