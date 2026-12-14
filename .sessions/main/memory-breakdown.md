@@ -387,3 +387,61 @@ even where the first refresh shows little difference.
 |---|---|---|
 | The nodes a refresh replaced, kept by a reader of Clean Engineering's kept operations that is asked again only when its rules run (`BodyCopies`, `KeptOperations.taken` in `cdd_guidance/practices/clean_engineering/reading/kept_bodies.py`): it keeps them in its own `held` and in its touched nodes until it is next asked | 11,000-13,000 parsed nodes after the second and third refresh, one refresh's worth | Queued for the lead: it is in Clean Engineering's reading, another robot's code |
 | Free blocks Python's allocator keeps inside its arenas | 210-290 MB after a big refresh | Reused by the next refresh; the idle stop (card c890c6a84557) gives them back to Windows |
+
+# The kept worker's last answer without a second copy of the graph — 2026-12-13
+
+Card bf5aab794c17, robot Graph. Code changed: commit 80aa367fb.
+
+**Short answer.** The kept worker's last answer (*AnsweredGraph*) kept a copy of every node's record and every edge,
+186 MB in use for main's graph, so a refresh could tell what it changed. The graph the worker holds is that answer, so
+the answer now keeps only a fingerprint of each node's record, of each edge's type and facts beside the ids of the nodes
+it reaches, and of each node's violations, 50 MB; a refresh compares what it touched, as it is now, with those
+fingerprints, and still answers only what changed. The worker holds 136 MB less after a refresh, and 151 MB less
+private memory once it has restored the graph. Main's saved graph is 247 MB on disk; a worker that has just restored it
+now uses 705 MB inside Python's allocator (2.9 times the file) and 847 MB of private memory (3.4 times).
+
+## How it was measured
+
+- The method of card d8e1a081e014, so the numbers compare: a copy of main's saved graph (`.sessions/main/graph.json`,
+  247 MB: 106,133 nodes, 451,348 edges, 15,818 violations) in the chat's scratchpad, restored and refreshed in a Python
+  process of its own, with a CDD home and a temp folder of its own, as a kept worker does it (`KeptGraph.carry_out`):
+  the first order restores the saved file, then three refresh orders, each starting from the worker's last answer,
+  each reading the same 360 files of this checkout again (240 code files of `harness` and `cdd_guidance`, 120 scenarios
+  files of `story_tests`) without running the rules.
+- After each order: garbage collected, then private bytes, their peak, and the memory in use and free inside Python's
+  allocator (`sys._debugmallocstats`). At the end, the memory in use before and after letting go of the worker's last
+  answer: what the answer holds alone.
+- Before is commit 42810392d, after is 80aa367fb; two runs each. Other robots used the machine at the same time.
+
+## Before and after
+
+| After the order | Before | After | Change |
+|---|---|---|---|
+| What the worker's last answer holds alone, in use | 186 MB | 50 MB | <span style="color:green">better</span>, 136 MB less |
+| Worker started, graph restored: time | 10.9-11.6 s | 12.2-13.1 s | <span style="color:red">worse</span>, about 1.3 s: each node's record is written as JSON once to take its fingerprint |
+| Worker started: memory in use inside Python's allocator | 820 MB | 705 MB | <span style="color:green">better</span>, 115 MB less |
+| Worker started: private bytes | 998-1,000 MB | 847 MB | <span style="color:green">better</span>, 151 MB less |
+| Worker started: peak private bytes | 1,151 MB | 1,169-1,170 MB | <span style="color:gray">about the same</span> |
+| First refresh of the 360 files: memory in use | 1,083-1,084 MB | 951 MB | <span style="color:green">better</span>, 133 MB less |
+| First refresh: private bytes | 1,722-1,723 MB | 1,592 MB | <span style="color:green">better</span>, 130 MB less |
+| Third refresh: memory in use | 1,122-1,123 MB | 987 MB | <span style="color:green">better</span>, 135 MB less |
+| Third refresh: private bytes | 1,748-1,752 MB | 1,618-1,620 MB | <span style="color:green">better</span>, 130 MB less |
+| Third refresh: peak private bytes | 1,825-1,830 MB | 1,691-1,694 MB | <span style="color:green">better</span>, 135 MB less |
+| Time of a refresh of the 360 files | 61-75 s | 60-74 s | <span style="color:gray">about the same</span> |
+| What the third refresh answered, the files unchanged since the second | 542-7,486 bytes | 542 bytes | <span style="color:gray">about the same</span>: only what changed; the second and third runs before read files other robots were writing |
+
+**The worker's memory against the file.** Main's graph is 247 MB on disk. A worker that has restored it now holds 705 MB
+in use (2.9 times the file); after a refresh of 360 files, 951-987 MB in use (3.9-4.0 times) and 1.6 GB of private
+memory, of which about 220 MB is free blocks Python's allocator keeps for the next refresh. The rest is the graph
+itself, the parsed nodes a refresh keeps, and Clean Engineering's code index and caches, measured on card d8e1a081e014.
+
+## What is left in the answer
+
+| What stays | Size | Why |
+|---|---|---|
+| The id each node was answered under, by the node object's identity (`_id_of`) | about 15 MB | A node renamed in place is found gone from under its old id |
+| A fingerprint of each node's record, by its id | about 10 MB | Tells whether a node the refresh touched changed |
+| By each node edges leave and each kind, the ids of the nodes they reach, in order, and each edge's fingerprint | about 25 MB | Tells which edges went, came, changed or moved; an edge with no facts shares one fingerprint with every edge of its type |
+
+Queued next for the graph's memory: card 8ec20655334b (Clean Engineering's kept operations keep the nodes a refresh
+replaced) and card aef258b862b9 (memory near the file size, by object kind).
