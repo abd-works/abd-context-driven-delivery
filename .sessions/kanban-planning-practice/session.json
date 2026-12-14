@@ -4,5 +4,13 @@
   "scope": "feature",
   "workpath": "cdd_guidance/practices/kanban",
   "branch": "kanban-planning-practice",
-  "worktree": "C:\\dev\\abd-cdd-kanban-planning-practice"
+  "worktree": "C:\\dev\\abd-cdd-kanban-planning-practice",
+  "guidance": {
+    "stages": [
+      "discovery",
+      "specification",
+      "implementation"
+    ],
+    "version": 2
+  }
 }
