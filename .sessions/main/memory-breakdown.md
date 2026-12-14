@@ -491,3 +491,4 @@ Opened: 793 MB of private bytes, 666 MB in use inside Python's allocator, 2.7 ti
 |---|---|---|---|
 | Before | 793 MB | 666 MB | |
 | An edge keeps fixed fields (`__slots__`), and an edge keeping no fact shares one empty mapping | 756 MB | 629 MB | <span style="color:green">better</span>, 37 MB less |
+| The edge index keeps no set of each edge's two ends; an edge held twice is found along the shorter of its parent's edges of its kind and the edges reaching its child, which the index keeps anyway | 685 MB | 579 MB | <span style="color:green">better</span>, 50 MB less in use, 72 MB less private; opening took the same 3.2 s |

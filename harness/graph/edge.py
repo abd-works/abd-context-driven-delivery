@@ -264,8 +264,8 @@ def _facts_key(facts: dict) -> tuple:
 
 class EdgeIndex:
     """The edges one practice holds, by kind, with the EdgeType of each kind, and the indexes a build reads them by:
-    the pairs of nodes each kind joins, which keep an edge from being recorded twice, the edges of each kind leaving each
-    parent, and the parent a direct edge hangs each child under. Every change to the edges goes through here, so the
+    the edges of each kind leaving each parent, and those reaching each child, which together keep an edge from being
+    recorded twice, and the parent a direct edge hangs each child under. Every change to the edges goes through here, so the
     indexes change with them, and each change is counted through changed, the count of changes to what the graph
     holds. A change to a direct edge also calls placed, since a direct edge places a node in its tree and so gives it
     its path: with the child a new edge places, or with none when an edge dropped or moved may have changed any node's
@@ -276,7 +276,6 @@ class EdgeIndex:
         self._placed = placed
         self._edges: dict[str, EdgesOfKind] = {}
         self.types: dict[str, EdgeType] = {}
-        self._pairs: dict[str, set[tuple[int, int]]] = {}
         self._from_parent: dict[str, dict[int, list[Edge]]] = {}
         # The edges of every kind reaching each child, so an edit finds a node's edges without reading every edge.
         self._to_child: dict[int, list[Edge]] = {}
@@ -342,14 +341,11 @@ class EdgeIndex:
         """Hold an edge of edge_type from parent to child in every index, or keep facts on the one held: true for a new
         edge, false for facts kept on one held, none when nothing changed."""
         kind = edge_type.kind
-        pairs = self._pairs.get(kind)
-        if pairs is None:
-            pairs = self._pairs[kind] = set()
         parent_id, child_id = id(parent), id(child)
-        if (parent_id, child_id) in pairs:
+        held = self._held_between(kind, parent, child)
+        if held is not None:
             if not facts:
                 return None
-            held = next(edge for edge in self._from_parent[kind][parent_id] if edge.child is child)
             self._logged(WENT, held)
             held.keep_facts(facts)
             self._logged(CAME, held)
@@ -363,7 +359,6 @@ class EdgeIndex:
         if of_kind is None:
             of_kind = self._edges[kind] = EdgesOfKind()
         of_kind.append(edge)
-        pairs.add((parent_id, child_id))
         leaving = self._from_parent.get(kind)
         if leaving is None:
             leaving = self._from_parent[kind] = {}
@@ -384,6 +379,18 @@ class EdgeIndex:
         if edge_type.display == "direct" and self._direct_edges is not None and child_id not in self._direct_edges:
             self._direct_edges[child_id] = edge
         return True
+
+    def _held_between(self, kind: str, parent: Node, child: Node) -> Edge | None:
+        """The edge of kind this index holds from parent to child; none when it holds none. Looked for along the shorter
+        of parent's edges of kind and the edges reaching child, which the index keeps anyway: a set of every edge's two
+        ends beside them held 75 MB of main's graph, more than the edges themselves (card aef258b862b9)."""
+        leaving = self._from_parent.get(kind, {}).get(id(parent))
+        reaching = self._to_child.get(id(child)) if leaving else None
+        if not reaching:
+            return None
+        if len(leaving) <= len(reaching):
+            return next((edge for edge in leaving if edge.child is child), None)
+        return next((edge for edge in reaching if edge.parent is parent and edge.type.kind == kind), None)
 
     def keep_log(self) -> None:
         """Start a log of each edge that comes or goes, or whose facts change, which a refresh's rule reach takes once
@@ -479,7 +486,7 @@ class EdgeIndex:
             self._placed(node)
 
     def _unindexed(self, removed: list[Edge]) -> dict[int, Node]:
-        """Take removed out of their kinds' lists, the pairs, the parents' and the children's edges; the nodes whose
+        """Take removed out of their kinds' lists, the parents' and the children's edges; the nodes whose
         place that changed, by ``id``, in order: for a direct edge its child and the siblings of its kind after it. Each
         parent's edges of a kind, and each child's edges, are looked through once for all of removed: taking them out
         one at a time looked through them once for each, and a worker's answer dropping the 10,000 parts of one node
@@ -490,7 +497,6 @@ class EdgeIndex:
             self._edges[edge.kind].take_out(edge)
             self._touch(edge)
             self._logged(WENT, edge)
-            self._pairs[edge.kind].discard((id(edge.parent), id(edge.child)))
             leaving.setdefault((edge.kind, id(edge.parent)), set()).add(id(edge))
             reaching.setdefault(id(edge.child), set()).add(id(edge))
         for child_key, gone in reaching.items():
@@ -542,10 +548,10 @@ class EdgeIndex:
         led_all: list[Edge] = []
         for edge, child in leads:
             kind, parent = edge.kind, edge.parent
-            if (id(parent), id(child)) in self._pairs.get(kind, set()):
+            if self._held_between(kind, parent, child) is not None:
                 self.drop_edges([edge])
                 self.record(edge.type, parent, child, edge.facts or None)
-                led_all.append(next(held for held in self._from_parent[kind][id(parent)] if held.child is child))
+                led_all.append(self._held_between(kind, parent, child))
                 continue
             led_all.append(self._led(edge, child))
         if leads:
@@ -561,9 +567,6 @@ class EdgeIndex:
         self._edges[kind].put_in_place_of(edge, led)
         siblings = self._from_parent[kind][id(parent)]
         siblings[next(index for index, held in enumerate(siblings) if held is edge)] = led
-        pairs = self._pairs[kind]
-        pairs.discard((id(parent), id(edge.child)))
-        pairs.add((id(parent), id(child)))
         reaching = [held for held in self._to_child.get(id(edge.child), []) if held is not edge]
         if reaching:
             self._to_child[id(edge.child)] = reaching
@@ -609,7 +612,6 @@ class EdgeIndex:
         put_in_kind(self._edges[kind], edge)
         siblings = self._from_parent[kind].setdefault(id(parent), [])
         siblings.insert(at_under_parent(siblings), edge)
-        self._pairs[kind].add((id(parent), id(child)))
         self._to_child.setdefault(id(child), []).append(edge)
         self._touch(edge)
         self._logged(CAME, edge)
@@ -685,7 +687,6 @@ class EdgeIndex:
         """Forget every edge and every kind offered."""
         self.types = {}
         self._edges = {}
-        self._pairs = {}
         self._from_parent = {}
         self._to_child = {}
         self._direct_edges = None
