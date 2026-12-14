@@ -1,5 +1,23 @@
 {
   "name": "performance-overlay",
   "title": "Performance overlay",
-  "scope": "feature"
+  "scope": "feature",
+  "overlays": [
+    "cdd_architecture"
+  ],
+  "practices": {
+    "stories": {
+      "fidelities": {
+        "story_map": {
+          "formats": [
+            "markdown",
+            "drawio"
+          ]
+        }
+      }
+    }
+  },
+  "guidance": {
+    "version": 6
+  }
 }
