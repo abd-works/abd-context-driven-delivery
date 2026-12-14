@@ -80,12 +80,12 @@ with describe("a robot's session"):
 
             with it("keeps the session open while the robot's last card waits on the person's review"):
                 card = self.queue.bot("Bolt").items[0]
-                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.on(1)))
+                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.done(1)))
                 expect((self.queue.bot("Bolt").is_session_done, self.queue.closing_sessions)).to(equal((False, [])))
 
             with it("names the session for closing, with the close choices, once the person accepted the last review"):
                 card = self.queue.bot("Bolt").items[0]
-                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.on(1)))
+                self.queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.done(1)))
                 self.queue.bot("Bolt").accept_reviews()
                 expect(self.queue.closing_sessions).to(equal([{"robot": "Bolt", "session": "pause-button", "leaving": ["handoff", "commit", "push", "merge"]}]))
 

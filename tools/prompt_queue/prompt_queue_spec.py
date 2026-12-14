@@ -179,8 +179,8 @@ with describe(Queue):
             with it("keeps its title through a step back with no number"):
                 expect(self.title_after(lambda item: item.step(0).back())).to(equal("Write the scenarios of the queue band"))
 
-            with it("keeps its title through a step on"):
-                expect(self.title_after(lambda item: item.step(1).on())).to(equal("Write the scenarios of the queue band"))
+            with it("keeps its title through a step done"):
+                expect(self.title_after(lambda item: item.step(1).done())).to(equal("Write the scenarios of the queue band"))
 
             with it("keeps its title through opening it again once done"):
                 expect(self.title_after(lambda item: (item.done(), item.reopen()))).to(equal("Write the scenarios of the queue band"))
@@ -288,7 +288,7 @@ with describe(Queue):
 
         with context("with a step of a card under way"):
             with before.each:
-                self.queue.item(self.heavy).step(1).on()
+                self.queue.item(self.heavy).step(1).done()
 
             with it("answers that card's steps, each with its state"):
                 expect(self.queue.show()).to(contain("✓ Run the specs", "→ Fix what fails"))
@@ -1202,8 +1202,8 @@ with describe(Queue):
             with it("refuses the agent's item-step.done on the human step, naming it"):
                 expect(lambda: self.queue.item(self.goal).step(2).done()).to(raise_error(HumanStepIsThePersons, contain("[human review] Look at the story map")))
 
-            with it("refuses the agent's item-step.on over the human step"):
-                expect(lambda: self.queue.item(self.goal).step().on()).to(raise_error(HumanStepIsThePersons))
+            with it("refuses the agent's item-step.done with no number, on the human step the pointer stands on"):
+                expect(lambda: self.queue.item(self.goal).step().done()).to(raise_error(HumanStepIsThePersons))
 
             with it("refuses steps the agent sets that mark the human step done"):
                 expect(lambda: self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "done"}, {"text": "Render the map", "state": "pending"}])).to(raise_error(HumanStepIsThePersons))
@@ -1488,8 +1488,8 @@ with describe(Queue):
         with it("refuses a step the prompt does not have"):
             expect(lambda: self.queue.item(self.goal).step(4).remove()).to(raise_error(StepNotPlanned))
 
-        with it("moves the pointer on: its step done, the next worked"):
-            self.queue.item(self.goal).step().on()
+        with it("marks the step the pointer stands on done when given no number, and works the next"):
+            self.queue.item(self.goal).step().done()
             expect([state for _, state in self.steps()]).to(equal(["done", "done", "in_progress"]))
 
         with it("changes a step's text"):
@@ -1507,8 +1507,8 @@ with describe(Queue):
         with it("answers only that it worked when a step is changed"):
             expect(self.queue.item(self.goal).step(2).done()).to(equal({"ok": True}))
 
-        with it("moves the pointer on from a step it names: that step done, the one after it worked"):
-            self.queue.item(self.goal).step(2).on()
+        with it("marks a step done and works the next step not started, so a robot ticks its steps with one call"):
+            self.queue.item(self.goal).step(2).done()
             expect([state for _, state in self.steps()]).to(equal(["done", "done", "in_progress"]))
 
         with it("moves the pointer back: the done step above worked again, every later step not started"):
@@ -2158,6 +2158,9 @@ with describe("the robot brief every robot reads"):
 
         with it("tells the robot to name each step's CDD tool from the robots' official CDD tool list, unless the card names one"):
             expect(self.brief).to(contain("robot-cdd-tools.md"))
+
+        with it("has the robot tick each step with item-step.done alone, which starts the next, as the tool does"):
+            expect(self.brief).not_to(contain("item-step.on"))
 
         with it("leaves a [human review] step to the person"):
             expect(self.brief).to(contain('"[human review]" is the person\'s'))

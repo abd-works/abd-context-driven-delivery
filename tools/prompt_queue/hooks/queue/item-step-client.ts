@@ -25,8 +25,9 @@ export async function itemStepBack($: EngineInterface, item: string, step: numbe
   return changeTool($, 'item-step.back', { item, step })
 }
 
-export async function itemStepOn($: EngineInterface, item: string, step: number = 0): Promise<Answered> {
-  return changeTool($, 'item-step.on', { item, step })
+/** The step is done, and the first step not done, when not started, is the one worked. */
+export async function itemStepDone($: EngineInterface, item: string, step: number = 0): Promise<Answered> {
+  return changeTool($, 'item-step.done', { item, step })
 }
 
 /** The person's tick of a human step, one the cdd server names in the item's human_steps: it is done and the next is worked. */

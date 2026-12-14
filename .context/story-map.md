@@ -3189,7 +3189,7 @@ Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5
 
 ### (S) Person --> [Move Step Pointer](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-move-step-pointer)
 
-Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`Item.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`item-step.back`); ▼ marks its step done and starts the next (`item-step.on`). A step's ↑, ↓ and ✕ each call one tool too (`item-step.move`, `item-step.remove`), so the mod and the agent follow the server's one rule.
+Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`Item.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`item-step.back`); ▼ marks its step done and starts the next (`item-step.done` with no step number, the same call the agent ticks its steps with). A step's ↑, ↓ and ✕ each call one tool too (`item-step.move`, `item-step.remove`), so the mod and the agent follow the server's one rule.
 
 ### (S) Agent --> [Stop At Human Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/stop-at-human-step/stop_at_human_step_story.test.md#story-stop-at-human-step) 
 

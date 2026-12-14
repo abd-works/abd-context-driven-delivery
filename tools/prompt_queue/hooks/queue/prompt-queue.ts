@@ -10,7 +10,7 @@ import { botAcceptReviews, botFlush, botPause, botStart, botLeaveSession, botNew
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
-import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
+import { itemStepBack, itemStepDone, itemStepEdit, itemStepMove, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
@@ -2416,11 +2416,11 @@ export async function moveStepPointerUp($: EngineInterface, prompt: QueuedPrompt
 }
 
 /** ▼ on a card's step pointer: its step is done and the next step is the one worked. On a human step, the cdd server's
- * human_steps say which, it is the person's tick of their review, which the agent's item-step.on is refused. */
+ * human_steps say which, it is the person's tick of their review, which the agent's item-step.done is refused. */
 export async function moveStepPointerDown($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
   const pointed = (prompt.step_pointer ?? 0) + 1
   if (!isHumanStep(prompt, pointed)) {
-    await changeStepsBy($, prompt, () => itemStepOn($, prompt.id))
+    await changeStepsBy($, prompt, () => itemStepDone($, prompt.id))
     return
   }
   await reviewStepDone($, prompt, pointed - 1)

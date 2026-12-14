@@ -396,13 +396,14 @@ function promptQueueTools(prompts: Prompt[]) {
       if (above >= 0) steps.forEach((step, place) => { if (place >= above) step.state = place === above ? 'in_progress' : 'pending' })
       return ok
     },
-    'item-step.on': args => {
+    'item-step.done': args => {
       const steps = stepsOf(args)
-      const pointed = answered(itemOf(args)).step_pointer
+      const pointed = Number(args.step) ? Number(args.step) - 1 : answered(itemOf(args)).step_pointer
       if (steps[pointed]?.text.startsWith('[human review]')) throw new Error(`step ${steps[pointed]!.text} is a human step`)
       if (pointed < steps.length) {
         steps[pointed]!.state = 'done'
-        if (pointed + 1 < steps.length) steps[pointed + 1]!.state = 'in_progress'
+        const next = steps[answered(itemOf(args)).step_pointer]
+        if (next?.state === 'pending') next.state = 'in_progress'
       }
       return ok
     },

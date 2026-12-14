@@ -636,10 +636,17 @@ class ItemSteps:
         """Whether there are steps and every one of them is done."""
         return bool(self._steps) and all(step["state"] == "done" for step in self._steps)
 
-    def done(self, number: int) -> None:
-        """Mark step number done; a human step not done yet is the person's, and is refused."""
-        self._refuse_human_step(number)
-        self._step(number)["state"] = "done"
+    def done(self, number: int = 0) -> None:
+        """Step number is done, and the first step not done, when not started, is the one worked; with no number, the
+        step the pointer stands on, and with every step done, nothing changes. A human step not done yet is the
+        person's, and is refused."""
+        place = number - 1 if number else self.pointer
+        if not number and place == len(self._steps):
+            return
+        self._refuse_human_step(place + 1)
+        self._steps[place]["state"] = "done"
+        if self.pointer < len(self._steps) and self._steps[self.pointer]["state"] == "pending":
+            self._steps[self.pointer]["state"] = "in_progress"
 
     def edit(self, number: int, text: str) -> None:
         """Change the text of step number to the person's words of text; text with no words changes nothing."""
@@ -681,14 +688,6 @@ class ItemSteps:
         for place, step in enumerate(self._steps):
             if place >= above:
                 step["state"] = "in_progress" if place == above else "pending"
-
-    def on(self, number: int = 0) -> None:
-        """Step number is done, and the step after it is the one worked; with no number, the step the pointer stands
-        on. With every step done, nothing changes. A human step not done yet is the person's, and is refused."""
-        pointed = number - 1 if number else self.pointer
-        if pointed < len(self._steps):
-            self._refuse_human_step(pointed + 1)
-        self._go_on(pointed)
 
     def review_done(self, number: int = 0) -> None:
         """The person's tick: step number, a human step they looked at or decided, is done, and the step after it is the
@@ -1362,7 +1361,7 @@ class ItemStep:
     @mcp
     @agent_tool
     def done(self) -> dict:
-        """Mark this step done. Its item stays on the queue until it is marked done with item.done, even once every step is done. Answers only that it worked."""
+        """Mark this step done as you finish it, as the step pointer's ▼ does: the first step not done, when not started, is then the one worked, so one call ticks a step and starts the next; with step 0, the step the pointer stands on. A [human review] or [review summary] step is the person's, and is refused. Its item stays on the queue until it is marked done with item.done, even once every step is done. Answers only that it worked."""
         return self._changing(lambda steps: steps.done(self._number))
 
     @mcp
@@ -1394,12 +1393,6 @@ class ItemStep:
     def back(self) -> dict:
         """Work this step again, as the step pointer's ▲ does, and every step after it is not started; with step 0, the done step above the pointer. Answers only that it worked."""
         return self._changing(lambda steps: steps.back(self._number))
-
-    @mcp
-    @agent_tool
-    def on(self) -> dict:
-        """Mark this step done and work the step after it, as the step pointer's ▼ does; with step 0, the step the pointer stands on. Answers only that it worked."""
-        return self._changing(lambda steps: steps.on(self._number))
 
     @mcp
     @agent_tool
