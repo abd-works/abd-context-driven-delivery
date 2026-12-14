@@ -58,6 +58,14 @@ class NodeAdd:
             raise NodeNotAddable(self._parent, self.kind, self.name, why)
         return self
 
+    def named_apart(self) -> NodeAdd:
+        """This add, refused when it has no name or one parent already holds (*NodeNotAddable*): the one check of an add
+        its kind makes through a tool of its own, such as a screen's interaction, whose other checks are its own."""
+        why = self._refused_for_name()
+        if why:
+            raise NodeNotAddable(self._parent, self.kind, self.name, why)
+        return self
+
     @property
     def _children(self) -> list[Node]:
         return self._parent.persisted_on.edges.direct_children(self.parent)

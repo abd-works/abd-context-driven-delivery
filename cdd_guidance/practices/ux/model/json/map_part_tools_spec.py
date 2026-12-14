@@ -18,7 +18,7 @@ from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
 from harness.graph.node_links import LinkNotWritable
 from harness.graph.node_move import NodeNotMovable
-from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
@@ -201,7 +201,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
     with context("a region moved to another screen"):
         with before.all:
             self.shop = _Shop()
-            _call(self.shop.tool(JsonRegion, "Region", "Books"), "move_under", self.shop.tool(JsonScreen, "Screen", "Book Details"))
+            _call(self.shop.tool(JsonRegion, "Region", "Books"), "move_under", "shop/book-details")
 
         with it("should take it off its screen's record"):
             expect([each["name"] for each in self.shop.record("Book List")["regions"]]).to(equal(["Filters"]))
@@ -236,7 +236,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
             region = self.shop.node("Region", "Books")
             region.source.start_line = region.source.end_line = 0
             try:
-                _call(self.shop.tool(JsonRegion, "Region", "Books"), "move_under", self.shop.tool(JsonScreen, "Screen", "Book Details"))
+                _call(self.shop.tool(JsonRegion, "Region", "Books"), "move_under", "shop/book-details")
                 self.refused = None
             except OwnLinesNotWritten as refused:
                 self.refused = refused
@@ -250,7 +250,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
     with context("a control moved to a region of another screen"):
         with before.all:
             self.shop = _Shop()
-            _call(self.shop.tool(JsonControl, "Control", "Open"), "move_under", self.shop.tool(JsonRegion, "Region", "Details"))
+            _call(self.shop.tool(JsonControl, "Control", "Open"), "move_under", "shop/book-details/details")
 
         with it("should take it off its region's record"):
             expect([each["name"] for each in self.shop.record("Book List", "Books")["controls"]]).to(equal(["Sort"]))
@@ -267,7 +267,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
     with context("a control moved to a region written above it"):
         with before.all:
             self.shop = _Shop()
-            _call(self.shop.tool(JsonControl, "Control", "Back"), "move_under", self.shop.tool(JsonRegion, "Region", "Filters"))
+            _call(self.shop.tool(JsonControl, "Control", "Back"), "move_under", "shop/book-list/filters")
 
         with it("should write it under the region above and take it off its own"):
             expect(([each["name"] for each in self.shop.record("Book List", "Filters")["controls"]], self.shop.record("Book Details", "Details")["controls"])).to(
@@ -283,7 +283,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
     with context("a control moved to another region, before a control there"):
         with before.all:
             self.shop = _Shop()
-            _call(self.shop.tool(JsonControl, "Control", "Open"), "move_under", self.shop.tool(JsonRegion, "Region", "Details"), before="shop/book-details/details/back")
+            _call(self.shop.tool(JsonControl, "Control", "Open"), "move_under", "shop/book-details/details", before="shop/book-details/details/back")
 
         with it("should write it just before that control"):
             expect([each["name"] for each in self.shop.record("Book Details", "Details")["controls"]]).to(equal(["Open", "Back"]))
@@ -296,13 +296,30 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.shop = _Shop()
             self.before = [each["name"] for each in self.shop.record("Book List", "Books")["controls"]]
             first = self.before[0]
-            _call(self.shop.tool(JsonControl, "Control", first), "move_under", self.shop.tool(JsonRegion, "Region", "Books"))
+            _call(self.shop.tool(JsonControl, "Control", first), "move_under", "shop/book-list/books")
 
         with it("should write it after every other control of the region"):
             expect([each["name"] for each in self.shop.record("Book List", "Books")["controls"]]).to(equal([*self.before[1:], self.before[0]]))
 
         with it("should hold on the graph what a read of the map again gives"):
             expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a region added to a screen, before a region there"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonScreen, "Screen", "Book List"), "new_region", "Basket", "side", "shop/book-list/books")
+
+        with it("should write it just before that region"):
+            expect([each["name"] for each in self.shop.record("Book List")["regions"]]).to(equal(["Basket", "Books", "Filters"]))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a region moved to a path no screen is at"):
+        with it("should refuse it, naming the screens it can go to"):
+            shop = _Shop()
+            expect(lambda: _call(shop.tool(JsonRegion, "Region", "Books"), "move_under", "shop/checkout")).to(
+                raise_error(PersistentNodeNotFound, contain("shop/book-details, shop/book-list")))
 
     with context("a region moved to a screen holding a region of its name"):
         with before.all:
@@ -311,7 +328,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.before = self.shop.text
 
         with it("should refuse it, naming the region already there"):
-            expect(lambda: _call(self.shop.tool(JsonRegion, "Region", "Filters"), "move_under", self.shop.tool(JsonScreen, "Screen", "Book Details"))).to(
+            expect(lambda: _call(self.shop.tool(JsonRegion, "Region", "Filters"), "move_under", "shop/book-details")).to(
                 raise_error(NodeNotMovable, contain("shop/book-details/filters")))
 
         with it("should write no line"):

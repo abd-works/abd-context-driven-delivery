@@ -46,6 +46,14 @@ class UxMap(UxNode, FormatAdapter):
     _semantic_type_name = "UxMap"
     graph_facts = ("scope", "position_settings", "theme", "theme_tokens", "prototype_screen", "production_views")
     editable_fields = {"scope": str, "theme": str, "theme_tokens": str, "prototype_screen": dict, "production_views": dict}
+    child_kinds = {"Screen": {"layout": str}}
+    tool_details = {
+        "edit_field": "The scope is the markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; the "
+                      "theme, the one theme of the design system every screen is drawn in; theme_tokens, the path from the map's folder of "
+                      "the stylesheet that holds that theme's design tokens, whose colours a screen draws with (``colours-from-the-theme``); "
+                      "prototype_screen, the component of the story canvas that draws every screen; and production_views, each view's "
+                      "production component by its path (``screen-files-from-production``).",
+    }
 
     screen_type: type[Screen] = Screen
     region_type: type[Region] = Region
@@ -75,28 +83,6 @@ class UxMap(UxNode, FormatAdapter):
     not_a_map_failures: tuple[type[Exception], ...] = ()
     """What reading a file fails with when the file is not this format's map after all, such as text that is not its
     format. The graph reading keeps such a file, with the reason, among the files it could not read."""
-
-    @mcp
-    @agent_tool
-    @persisted
-    def new_screen(self, name: str, layout: str = "") -> UxMap:
-        """Add a screen called name, laid out as layout when one is given, after the map's screens, in its file, and
-        answer the map (``part_put_in``)."""
-        return self.part_put_in("Screen", name, layout=layout)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def edit_field(self, field: str, text: str) -> UxMap:
-        """Write text as the map's field in its file, and answer the map (``PersistentNode.field_edited``): its scope, the
-        markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; its theme, the one
-        theme of the design system every screen is drawn in; its theme_tokens, the path from the map's folder of the
-        stylesheet that holds that theme's design tokens, such as the brand's, whose colours a screen draws with
-        (``colours-from-the-theme``); or one of the story canvas's settings, each a mapping written as a JSON object:
-        prototype_screen, the component that draws every screen, and production_views, each view's production
-        component by its path (``screen-files-from-production``). Text for a mapping that is no JSON object is refused
-        before any line is written (*FieldTextUnreadable*)."""
-        return self.field_edited(field, text)
 
     @mcp
     @agent_tool

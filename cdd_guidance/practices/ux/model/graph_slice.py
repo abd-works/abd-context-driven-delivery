@@ -42,6 +42,8 @@ if TYPE_CHECKING:
 UX = "ux"
 # What tells a UX map's JSON file that it is the graph's slice, not the nested map the json format reads.
 PRACTICES = "practices"
+# The edges that hold a map's parts, whose order is the order a person sees them in.
+_PARTS_IN_ORDER = frozenset({"screens", "regions", "controls", "interactions"})
 # The facts a node keeps of the stories, scenarios and steps it shows by their text, which the slice keeps as edges.
 _NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_pair")
 # The place a saved node keeps, which a slice leaves out: its file is the slice itself.
@@ -82,7 +84,7 @@ class UxGraphSlice:
                 "source_root": "",
                 "root_facts": {},
                 "nodes": [self._record(node) for node in sorted(nodes, key=_written_order)],
-                "edges": sorted(edges, key=lambda edge: (edge["parent"], edge["kind"], edge["child"])),
+                "edges": sorted(edges, key=_edge_order),
             }},
         }
 
@@ -350,6 +352,12 @@ def in_written_order(graph: Graph, steps: list[Node]) -> list[Node]:
 
 def _written_order(node: Node) -> tuple:
     return (node.source.start_line if node.source is not None else 0, node.node_id)
+
+
+def _edge_order(edge: dict) -> tuple:
+    """Where the slice writes edge: by the node it leaves and its kind, then by the node it leads to, but for an edge to a
+    part, which stays in the order the graph holds its siblings, so a read of the slice gives them in that order."""
+    return edge["parent"], edge["kind"], "" if edge["kind"] in _PARTS_IN_ORDER else edge["child"]
 
 
 def _lines_by_id(lines: list[str]) -> dict[str, int]:
