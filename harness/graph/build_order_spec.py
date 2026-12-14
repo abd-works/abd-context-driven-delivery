@@ -13,6 +13,7 @@ from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.load_scope import LoadScope
+from harness.graph.render_stamps import RenderedBy
 from harness.graph.graph_sources import GraphSources
 from harness.graph.saved_graph import SavedGraph, SavedGraphFile
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -65,6 +66,22 @@ with description("a build order"):
             with it("should save the graph with that manifest"):
                 saved = SavedGraphFile(self.folder, report_progress).read()
                 expect(saved.manifest.record).to(equal(self.manifest.record))
+
+        # Card 264a2f807953: a worker's graph stamps no drawing, so its save keeps the render stamps the cdd server saved.
+        with context("carried out by a worker's graph that saves it over a graph saved with the stamps of a drawing"):
+
+            with before.each:
+                server = _graph_on(self.folder)
+                server.manifest = self.manifest
+                (self.folder / "ux").mkdir(exist_ok=True)
+                self.drawing = (self.folder / "ux" / "cart.drawio").resolve()
+                server.render_stamps.write(self.drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+                server.save_json()
+                self.stamps = server.render_stamps.kept()
+                _graph_on(self.folder).build.carry_out(self.order)
+
+            with it("should keep the stamps the file held"):
+                expect(SavedGraphFile(self.folder, report_progress).read().manifest.rendered).to(equal(self.stamps))
 
     with context("made for a graph that keeps no manifest"):
 

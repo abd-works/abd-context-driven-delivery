@@ -2993,15 +2993,18 @@ class Graph(GraphExplorer):
     def save_json(self) -> GraphSaved:
         """Write the serialized graph and answer with the path written. A session's graph is written into the session's own folder (``.sessions/<session>/graph.json``), never the project's ``.context``; a graph no session holds is written into the loaded folder's ``.context``. Name the path it answers when you render from the graph, so the render draws this graph and not an older one saved elsewhere.
 
-        Practices already on disk that are not part of this load stay in the file. The graph is saved with the manifest of the files it was read from when it knows them, so the next session that opens it reads again only the files changed since.
+        Practices already on disk that are not part of this load stay in the file. The graph is saved with the manifest of the files it was read from when it knows them, so the next session that opens it reads again only the files changed since, and with the stamps of the drawings it wrote, so the next session lists each at the fidelity that rendered it and refuses a write over one changed by hand meanwhile.
         """
         if self.scope.folder is None:
             return GraphSaved("")
         position = self.changes.last_position
         revision = self.build.revision
         saved = SavedGraph.from_graph(self).at_log_position(position)
-        # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before.
+        # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before, with
+        # the render stamps when the graph knows them; a kept worker's graph does not, so its save keeps the file's.
         manifest = self.reads.manifest_held
+        if manifest is not None and self.render_stamps.known:
+            manifest = manifest.with_rendered(self.render_stamps.kept())
         path = self.saved_file.save(saved if manifest is None else saved.with_manifest(manifest))
         # The file now holds what the graph held as it was written, so the next build in a worker can name it.
         self.build.saved_as(path, self.saved_file.stamp_held, revision)

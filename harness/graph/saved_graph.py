@@ -20,6 +20,7 @@ from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.render_stamps import RenderStamp
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.location import Location
@@ -418,6 +419,13 @@ class SavedGraph:
         """This saved graph keeping manifest, what it was made from."""
         return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment, self.log_position)
 
+    def keeping_rendered(self, rendered: dict[Path, RenderStamp] | None) -> SavedGraph:
+        """This saved graph, its manifest keeping rendered, the render stamps its file holds, when the manifest says
+        nothing of them, as a kept worker's graph, which stamped no drawing, saves it (card 264a2f807953)."""
+        if self.manifest is None or self.manifest.rendered is not None or rendered is None:
+            return self
+        return self.with_manifest(self.manifest.with_rendered(rendered))
+
     def with_judgment(self, judgment: SavedJudgment, judged: list[SavedNode]) -> SavedGraph:
         """This saved graph keeping judgment, and judged, the nodes its findings are on, in their practices beside the
         nodes it holds already, each once and without its facts: a graph saved beside a report keeps only the nodes its
@@ -810,6 +818,10 @@ class SavedGraphFile:
         self._file = JsonFile(self.path)
         # The file as this object last read or wrote it: its time and size then, its practices and its log position.
         self._held: GraphFileWritten | None = None
+        # The render stamps the file's manifest held then, none when it held none: what a save that says nothing of them
+        # keeps while the file is as this object left it (``save``). A kept worker's save keeps them too, so a note that
+        # another process wrote the file leaves them as they are (``written_elsewhere``).
+        self._rendered: dict[Path, RenderStamp] | None = None
 
     def read(self) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
@@ -826,7 +838,7 @@ class SavedGraphFile:
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
         saved = self._parsed(data)
-        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        self._hold(saved, stamp)
         return saved
 
     def restored_into(self, taker: SavedRecordsTaker, copy: Path | None = None) -> SavedGraph:
@@ -847,7 +859,7 @@ class SavedGraphFile:
         finally:
             if copy is None:
                 reading.unlink(missing_ok=True)
-        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        self._hold(saved, stamp)
         return saved
 
     def _copied_to(self, copy: Path | None) -> tuple[Path, tuple[int, int] | None]:
@@ -913,12 +925,24 @@ class SavedGraphFile:
         all, and reading the whole file to keep none of it held every other call on the graph for seconds. A save waits
         while another holder reads or writes the file, then refuses (*JsonFileBusy*). The document is written a part at
         a time, giving way between parts on a run in the background (*JsonParts*): one ``json.dumps`` of it held every
-        call of the cdd server for seconds as a restart's catch-up saved a 223 MB graph (#217)."""
+        call of the cdd server for seconds as a restart's catch-up saved a 223 MB graph (#217). A save whose manifest says
+        nothing of the render stamps, as a kept worker's, keeps those the file holds, never writing none over them (card
+        264a2f807953)."""
         with self._file.held():
-            merged = saved if self._holds_every_practice_kept(saved) else saved.merged_over(self._older())
+            merged = self._merged(saved)
             JsonParts(merged.document, _RECORDS_DEPTH, SAVE_TURNS.through).swapped_in_at(self.path)
-            self._keep_practices(merged)
+            self._hold(merged, self._stamp())
         return self.path
+
+    def _merged(self, saved: SavedGraph) -> SavedGraph:
+        """saved as the file is to hold it: with the practices the file keeps that saved does not hold, read from the
+        file only when saved may not hold them all, and the render stamps the file holds when saved says nothing of
+        them, as the file was last read or written by this object or as the older file read for its practices holds."""
+        if self._holds_every_practice_kept(saved):
+            return saved.keeping_rendered(self._rendered)
+        older = self._older()
+        rendered = None if older is None or older.manifest is None else older.manifest.rendered
+        return saved.merged_over(older).keeping_rendered(rendered)
 
     def _older(self) -> SavedGraph | None:
         """What the file holds, read while this holder has it; none when it cannot be used."""
@@ -935,10 +959,11 @@ class SavedGraphFile:
             return False
         return self._stamp() == held.stamp and held.practices <= saved.practices.keys()
 
-    def _keep_practices(self, saved: SavedGraph) -> None:
-        """Keep the practices saved holds, and its log position, as the file's, with the file's time and size now."""
-        stamp = self._stamp()
+    def _hold(self, saved: SavedGraph, stamp: tuple[int, int] | None) -> None:
+        """Keep the practices saved holds, its log position and its render stamps, as the file's, with the file's time
+        and size, stamp, as it was read or written."""
         self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        self._rendered = None if saved.manifest is None else saved.manifest.rendered
 
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
@@ -957,7 +982,8 @@ class SavedGraphFile:
     def written_elsewhere(self, written: GraphFileWritten) -> None:
         """Note that another process wrote this file as written says, as a graph's kept worker saving the graph it
         built writes it: the next save here keeps the practices it holds without reading it, while the file is as that
-        save left it (card cfed10d7d049). A note of another file says nothing of this one."""
+        save left it (card cfed10d7d049), with the render stamps it held before, which a kept worker's save keeps (card
+        264a2f807953). A note of another file says nothing of this one."""
         if written.path != self.path:
             return
         self._held = written

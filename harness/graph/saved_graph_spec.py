@@ -21,6 +21,7 @@ from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
+from harness.graph.render_stamps import RenderedBy, RenderStamp
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
@@ -309,6 +310,27 @@ with description("a saved graph"):
             newer = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, ["lern_domain_driven"]), [])
             self.file.save(SavedGraph.from_graph(self.graph).with_manifest(newer))
             expect(self.file.read().manifest.graph_key.overlays).to(equal(["lern_domain_driven"]))
+
+    # Card 264a2f807953: a kept worker's graph has stamped no drawing, so its save says nothing of the stamps and keeps
+    # the record the file holds, never writing an empty one over the cdd server's.
+    with context("saved with the render stamps of a drawing, then saved by a graph that says nothing of them"):
+        with before.all:
+            self.key = GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, [])
+            self.stamps = {(self.root / "ux" / "book-details.drawio").resolve(): RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"))}
+            self.server = SavedGraphFile(self.root / "stamped", lambda message: None)
+            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, []).with_rendered(self.stamps)))
+
+        with it("should keep the stamps the file holds when a worker's file, which never read it, saves"):
+            SavedGraphFile(self.root / "stamped", lambda message: None).save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
+            expect(self.server.read().manifest.rendered).to(equal(self.stamps))
+
+        with it("should keep the stamps the file holds when the file that last wrote it saves again"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
+            expect(self.server.read().manifest.rendered).to(equal(self.stamps))
+
+        with it("should write no stamps once a graph that knows its stamps has none"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, []).with_rendered({})))
+            expect(self.server.read().manifest.rendered).to(equal({}))
 
     with context("saved again by the same file, holding every practice it saved before"):
         with before.all:

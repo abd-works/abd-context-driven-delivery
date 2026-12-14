@@ -3,7 +3,8 @@ beside a model document: the file's size, its modification time, a hash of what 
 whose render wrote it and, for a drawing of a practice that says the parts its drawings show, a hash of the parts of the
 model it draws, never its text or a model of it (CDR 0006). A render reads the file from disk only while it writes it, so a person's layout is kept, then lets the text
 go; a stamp that no longer matches the file says a person changed it since, and the next write is refused rather than
-written over (*FileChangedOutside*)."""
+written over (*FileChangedOutside*). The stamps are saved with the graph's manifest and restored by the next cdd server,
+so a drawing changed while no server ran is still refused (card 264a2f807953)."""
 
 from __future__ import annotations
 
@@ -74,6 +75,37 @@ class RenderStamp:
             return True
         return _hash_of(_read(file)) == self.written_hash
 
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> RenderStamp:
+        """The stamp a saved graph keeps as record (``record``); a *KeyError*, *TypeError* or *ValueError* naming what is
+        wrong when record is not one."""
+        by = record.get("by")
+        tops = record.get("tops")
+        return cls(
+            int(record["size"]),
+            int(record["modified"]),
+            bytes.fromhex(record["written"]),
+            bool(record.get("unsure", False)),
+            None if by is None else RenderedBy(str(by[0]), str(by[1])),
+            None if record.get("parts") is None else bytes.fromhex(record["parts"]),
+            None if tops is None else tuple((str(top), bytes.fromhex(kept)) for top, kept in tops),
+        )
+
+    @property
+    def record(self) -> dict[str, Any]:
+        """The stamp as JSON keeps it with a saved graph's manifest, every field, so the next cdd server restores it as
+        it was (card 264a2f807953)."""
+        record: dict[str, Any] = {"size": self.size, "modified": self.modified, "written": self.written_hash.hex()}
+        if self.unsure:
+            record["unsure"] = True
+        if self.by is not None:
+            record["by"] = [self.by.practice, self.by.fidelity]
+        if self.parts_hash is not None:
+            record["parts"] = self.parts_hash.hex()
+        if self.top_hashes is not None:
+            record["tops"] = [[top, kept.hex()] for top, kept in self.top_hashes]
+        return record
+
 
 class RenderStamps:
     """*RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*. A file with no stamp
@@ -89,6 +121,9 @@ class RenderStamps:
         # Counted up each time a file is stamped by a render that did not write it before, or its stamp is let go:
         # what tells a reader of ``rendered_by`` that its answer changed, without asking it again (*PracticeFiles*).
         self._revision = 0
+        # Whether these stamps say what the graph wrote: once a file is stamped or the stamps a saved graph kept are
+        # restored. A kept worker's graph does neither, so its save keeps the stamps its file holds (``known``).
+        self._known = False
         self._guard = threading.Lock()
 
     @property
@@ -96,6 +131,32 @@ class RenderStamps:
         """How many times whose render wrote a stamped file has changed: the same number answers the same
         ``rendered_by``, the files still being there."""
         return self._revision
+
+    @property
+    def known(self) -> bool:
+        """Whether these stamps say what the graph wrote, as a cdd server's do once it stamped a file or restored the
+        stamps its saved graph kept; a graph whose stamps are not known, as a kept worker's, saves none, so its save keeps
+        those the saved graph holds rather than writing none over them."""
+        return self._known
+
+    def kept(self) -> dict[Path, RenderStamp]:
+        """Each stamp kept, by the file's whole path: what a save of the graph keeps with its manifest."""
+        with self._guard:
+            return dict(self._stamps)
+
+    def restored(self, stamps: dict[Path, RenderStamp]) -> None:
+        """Hold stamps, those a saved graph kept, in place of any held, each as it was: a file changed while no server
+        ran no longer matches its stamp, so its next write is refused (*FileChangedOutside*), and a drawing a render wrote
+        is listed at that render's fidelity again (``rendered_by``). Stamps that already know what the graph wrote are
+        kept as they are, since a stamp taken in this process is at least as new as the one its last save kept, and the
+        older one would refuse the graph's own later write as a hand edit.
+        """
+        with self._guard:
+            if self._known:
+                return
+            self._stamps = {Path(file).resolve(): stamp for file, stamp in stamps.items()}
+            self._known = True
+            self._revision += 1
 
     def read(self, file: Path) -> str:
         """The file's text as it is on disk, empty for a file that is not there, read for one write and kept nowhere;
@@ -136,6 +197,7 @@ class RenderStamps:
                 # The same text draws the same parts.
                 stamp = dataclasses.replace(stamp, parts_hash=held.parts_hash, top_hashes=held.top_hashes)
             self._stamps[resolved] = stamp
+            self._known = True
             if held is None or held.by != stamp.by:
                 self._revision += 1
         return stamp

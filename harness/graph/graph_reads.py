@@ -294,11 +294,20 @@ class GraphReads:
             graph.build.heap_settled_unwalked(held_before)
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
-                graph.manifest = saved.manifest
+                self._take_manifest_of(saved)
                 self._unchecked = set(graph.practices.roots_by_key)
                 self._stand_on_opened(copy)
             elif copy is not None:
                 graph.build.let_go(copy)
+
+    def _take_manifest_of(self, saved: SavedGraph) -> None:
+        """Hold the manifest saved keeps as the graph's, the graph now holding what it says, and the render stamps it
+        keeps, when it keeps them, each as it was saved: a drawing a render wrote is listed at that render's fidelity
+        again, and one changed by hand while no server ran is refused (card 264a2f807953)."""
+        graph = self._graph
+        graph.manifest = saved.manifest
+        if saved.manifest is not None and saved.manifest.rendered is not None:
+            graph.render_stamps.restored(saved.manifest.rendered)
 
     def _stand_on_opened(self, copy: Path | None) -> None:
         """The graph holds what the file it was opened from holds, so the first build in a worker names that file: the
@@ -344,7 +353,7 @@ class GraphReads:
         graph = self._graph
         graph.manifest = None
         graph.build.run(BuildTask(BuildStep.CHECK, apart=apart), state=saved.of_practices(list(graph.practices.roots_by_key)))
-        graph.manifest = saved.manifest
+        self._take_manifest_of(saved)
 
     def _saved_to_load(self) -> SavedGraph:
         """The saved graph a load reads: ``SavedGraphUnusable`` with the reason when the graph is stale, since the files
@@ -726,7 +735,7 @@ class GraphReads:
         report_progress("Loading the saved graph")
         graph.scope = LoadScope(graph.scope.folder)
         graph.practices.hold(saved.of_practices(list(graph.practices.roots_by_key)))
-        graph.manifest = saved.manifest
+        self._take_manifest_of(saved)
         self._unchecked = set(graph.practices.roots_by_key)
         return None
 

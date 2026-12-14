@@ -16,6 +16,7 @@ from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
+from harness.graph.render_stamps import RenderedBy
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
 from harness.graph.spec_support import KeptWorkerSaving, kept_worker_saving
@@ -696,6 +697,34 @@ with description("a graph opened again from the graph saved for its folder") as 
 
         with it("should refuse it as a hand edit, since the graph's story map is drawn there"):
             expect(lambda: self.again.file_texts.of(self.drawing)).to(raise_error(FileChangedOutside))
+
+    # Card 264a2f807953: the render stamps were held only in memory, so after a restart no UX drawing was listed at its
+    # fidelity until a render drew it again, and a drawing changed by hand while no server ran was written over.
+    with context("with a drawing a UX render wrote, then saved"):
+        with before.all:
+            folder = self.folder / "stamped"
+            (folder / ".context").mkdir(parents=True)
+            (folder / ".context" / "story-map.md").write_text("# (E) Sell Books\n\n## (S) Customer --> Add Book\n", encoding="utf-8")
+            self.drawing = (folder / "ux" / "book-details.drawio").resolve()
+            self.drawing.parent.mkdir(parents=True)
+            self.changed = (folder / "ux" / "cart.drawio").resolve()
+            stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            stories.reads.open(folder)
+            stories.reads.current(False)
+            stories.render_stamps.write(self.drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+            stories.render_stamps.write(self.changed, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+            stories.save_json()
+            stamp = os.stat(self.changed).st_mtime_ns + 1_000_000_000
+            self.changed.write_text('<mxfile id="by-hand"/>\n', encoding="utf-8")
+            os.utime(self.changed, ns=(stamp, stamp))
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should list the drawing at the fidelity whose render wrote it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should refuse a write over a drawing changed by hand while no server ran"):
+            expect(lambda: self.again.render_stamps.write(self.changed, "<mxfile/>\n")).to(raise_error(FileChangedOutside))
 
     # Card 84a709f18acd: text written over the drawing that is no drawing at all was refused as a hand edit to keep, so a
     # synch said the drawing was changed by hand rather than that it cannot be read.

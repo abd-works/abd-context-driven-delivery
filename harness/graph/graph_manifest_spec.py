@@ -13,6 +13,7 @@ from expects import be_empty, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_manifest import FileKey, GitKey, GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.render_stamps import RenderedBy, RenderStamp
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _HOUR_NS = 3_600 * 1_000_000_000
@@ -530,3 +531,52 @@ with description("a graph manifest"):
     with context("read back from a record that is not a manifest"):
         with it("should be refused by name"):
             expect(lambda: GraphManifest.from_record({"graph": {"shape": 8}})).to(raise_error(GraphManifestUnreadable))
+
+    # Card 264a2f807953: the render stamps a graph keeps are saved with its manifest, so the next server restores them.
+    with context("kept with the render stamps of the drawings its graph wrote"):
+        with before.all:
+            self.top = _project()
+            self.project = _checkout(self.top)
+            self.drawing = (self.project / "ux" / "book-details.drawio").resolve()
+            self.stamp = RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"), b"\x02" * 16, (("sell-books", b"\x03" * 16),))
+            self.manifest = GraphManifest.made(self.project, _graph_key(), _files(self.project)).with_rendered({self.drawing: self.stamp})
+            self.read = GraphManifest.from_record(self.manifest.record)
+
+        with after.all:
+            shutil.rmtree(self.top, ignore_errors=True)
+
+        with it("should name each drawing in its record from the project"):
+            expect(list(self.manifest.record["rendered"])).to(equal(["ux/book-details.drawio"]))
+
+        with it("should read back each stamp as it was, by the drawing's whole path"):
+            expect(self.read.rendered).to(equal({self.drawing: self.stamp}))
+
+        with it("should keep them when it keeps a file read again"):
+            expect(self.read.read_again([self.project / "src" / "cart.py"]).rendered).to(equal({self.drawing: self.stamp}))
+
+    with context("made with no render stamps"):
+        with before.all:
+            self.top = _project()
+            self.project = _checkout(self.top)
+            self.manifest = GraphManifest.made(self.project, _graph_key(), _files(self.project))
+
+        with after.all:
+            shutil.rmtree(self.top, ignore_errors=True)
+
+        with it("should say nothing of them, so a save keeps those its file holds"):
+            expect(self.manifest.rendered).to(be_none)
+
+        with it("should write no record of them"):
+            expect("rendered" in self.manifest.record).to(be_false)
+
+    with context("read back from a record whose render stamps are not stamps"):
+        with before.all:
+            self.top = _project()
+            self.project = _checkout(self.top)
+            self.record = {**GraphManifest.made(self.project, _graph_key(), _files(self.project)).record, "rendered": {"ux/book-details.drawio": {"size": 3}}}
+
+        with after.all:
+            shutil.rmtree(self.top, ignore_errors=True)
+
+        with it("should be refused by name"):
+            expect(lambda: GraphManifest.from_record(self.record)).to(raise_error(GraphManifestUnreadable))

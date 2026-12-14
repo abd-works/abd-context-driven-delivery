@@ -879,8 +879,13 @@ drawing, board or HTML page in a render format no UX render stamped holds none o
 `{epic}/{screen}.html` lists no page a UX render did not write (card e01cb67f39a6); a page in UX's current format is
 UX's by where it is written, as before. The Render action stamps each drawing, board or page it saves in a render
 format of the fidelity it renders at (`Format.is_drawing_board_or_page`); a node edit's drawing is stamped with the fidelity whose
-declared outputs name it, and an edit that says no fidelity keeps whose its stamp already says. Stamps are kept in
-memory with the graph, so a drawing is no fidelity's after a server restart until a render or an edit draws it again.
+declared outputs name it, and an edit that says no fidelity keeps whose its stamp already says. Stamps are saved with
+the graph's manifest (`rendered`, CDR 0005), every field, each drawing by its path from the project, and the next cdd
+server restores them wherever it takes the saved manifest as its graph's (card 264a2f807953): each drawing is listed at
+the fidelity that rendered it again, and a drawing changed by hand while no server ran no longer matches its stamp's
+size and time, then hash, so its next write is refused. A graph whose stamps were neither restored nor written in its
+process, as a kept worker's, does not know them (`known`), so its save says nothing of them and *SavedGraphFile* keeps
+the record the file holds, never writing none over the server's.
 
 A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
 the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
@@ -905,6 +910,12 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 	// a file with no stamp has not been written by the graph, so it is read over as it is
 + taken_as_they_are(): list[Path]
 	// each file changed by hand restamped as it is now, for graph.synch, so the next write draws over it
++ known: bool
+	// once a file is stamped or the saved stamps restored; a kept worker's graph knows none, so its save keeps the file's
++ kept(): dict[Path, RenderStamp]
+	// each stamp by the file's whole path: what a save keeps with the manifest
++ restored(stamps: dict[Path, RenderStamp])
+	// the stamps a saved manifest kept, each as it was saved; stamps that are known already stay, being as new or newer
 ---<<keeps>>--> RenderStamp
 
 ## RenderStamp
@@ -926,6 +937,10 @@ from a person's, about a hundred bytes for each file.
 	// the file's size and modification time as it stands after the write, and the hash of written
 + matches(file: Path): bool
 	// size and modified compared first; the hash only when either differs or the stamp is unsure
++ {static} from_record(record: dict): RenderStamp
+	// the stamp a saved manifest keeps; KeyError, TypeError or ValueError when record is not one
++ record: dict
+	// every field as JSON keeps it with the manifest's rendered record
 
 ## RenderedBy
 

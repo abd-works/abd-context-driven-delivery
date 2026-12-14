@@ -1,6 +1,7 @@
 """All the graph keeps of a render-format file it wrote: a stamp of each write, never the file's text, so a person's edit
 of the file is still refused rather than written over (CDR 0006)."""
 
+import json
 import os
 import shutil
 import sys
@@ -10,7 +11,7 @@ from expects import be_false, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.render_stamps import RenderedBy, RenderStamps
+from harness.graph.render_stamps import RenderedBy, RenderStamp, RenderStamps
 from harness.guidance.practice_formats import DrawnPart
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -224,3 +225,77 @@ with description("a render-format file the graph never wrote"):
 
     with it("should be no practice's, without being read"):
         expect(self.stamps.rendered_by("ux")).to(equal({}))
+
+
+# Card 264a2f807953: the stamps were held only in memory, so after a cdd server restart no UX drawing was listed at its
+# fidelity until a render drew it again, and a drawing changed by hand while the server was down was written over.
+with description("the stamps of a graph, kept with its saved graph and restored by the next server"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        self.drawing = self.root / "ux" / "book-details.drawio"
+        self.drawing.parent.mkdir(parents=True)
+        self.stamps = RenderStamps(clock=_LATE)
+        self.stamps.write(self.drawing, _DRAWN, RenderedBy("ux", "mockup"))
+        self.parts = (DrawnPart("sell-books", "Sell Books"), DrawnPart("sell-books/fill-cart", "Fill Cart"), DrawnPart("ship", "Ship"))
+        self.stamps.keep_parts(self.drawing, self.parts)
+        self.kept = {path: RenderStamp.from_record(json.loads(json.dumps(stamp.record))) for path, stamp in self.stamps.kept().items()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should keep each stamp as it was, every field included, through its record"):
+        expect(self.kept).to(equal(self.stamps.kept()))
+
+    with it("should say it knows what it wrote once it has stamped a file"):
+        expect(self.stamps.known).to(be_true)
+
+    with it("should say a graph that has stamped nothing and restored nothing knows nothing of its files, as a worker's graph"):
+        expect(RenderStamps(clock=_LATE).known).to(be_false)
+
+    with context("restored by the next server"):
+        with before.each:
+            self.restored = RenderStamps(clock=_LATE)
+            self.revision = self.restored.revision
+            self.restored.restored(self.kept)
+
+        with it("should list the drawing at the fidelity whose render stamped it"):
+            expect(self.restored.rendered_by("ux")).to(equal({self.drawing.resolve(): "mockup"}))
+
+        with it("should count a new revision, so a reader of rendered_by asks again"):
+            expect(self.restored.revision).to(equal(self.revision + 1))
+
+        with it("should say it knows what it wrote"):
+            expect(self.restored.known).to(be_true)
+
+        with it("should say the drawing holds no hand edit"):
+            expect(self.restored.changed_by_hand(self.drawing)).to(be_false)
+
+        with it("should say the drawing still draws the parts it drew"):
+            expect(self.restored.draws(self.drawing, _DRAWN, self.parts)).to(be_true)
+
+        with it("should say which one part at the top differs, as before the restart"):
+            expect(self.restored.top_changed(self.drawing, _DRAWN, (*self.parts[:2], DrawnPart("sell-books/pay", "Pay"), self.parts[2]))).to(equal("sell-books"))
+
+    with context("restored after the drawing was changed by hand while no server ran"):
+        with before.each:
+            _saved_by_hand(self.drawing, _DRAWN.replace('id="0"', 'id="moved"'))
+            self.restored = RenderStamps(clock=_LATE)
+            self.restored.restored(self.kept)
+
+        with it("should say the drawing holds a hand edit"):
+            expect(self.restored.changed_by_hand(self.drawing)).to(be_true)
+
+        with it("should refuse a write over the hand edit"):
+            expect(lambda: self.restored.write(self.drawing, _DRAWN)).to(raise_error(FileChangedOutside))
+
+    with context("restored into stamps that already know what the graph wrote since"):
+        with before.each:
+            self.stamps.write(self.drawing, _DRAWN.replace('id="0"', 'id="1"'))
+            self.stamps.restored(self.kept)
+
+        with it("should keep the newer stamp, so the graph's own write is not refused as a hand edit"):
+            expect(self.stamps.changed_by_hand(self.drawing)).to(be_false)
+
+    with context("whose record is not one of a stamp"):
+        with it("should refuse it, naming what it lacks"):
+            expect(lambda: RenderStamp.from_record({"size": 3})).to(raise_error(KeyError))
