@@ -901,12 +901,16 @@ class GraphReads:
         block inside one that holds the turn already waits holding it, with the reads let go
         (``_rest_waited_for_unless_shown``). A thread that holds the reads already, as an after-edit
         check does, waits for no turn: no edit is being made while it holds them, and an edit waiting for them may have
-        the turn; naming no practice, it goes on as the block that took them decided."""
+        the turn; naming no practice, it goes on as the block that took them decided.
+
+        What the block changes is noted as made by the files of the nodes it touched (``GraphBuild.editing_in_place``), so
+        the kept worker takes only those files' nodes for the next refresh, whichever practice's nodes were edited."""
         held_before = self.changing.is_held_here
         if held_before:
             with self._taken_beside_views():
                 self._rest_waited_for_unless_shown(practices, held_before)
-                yield
+                with self._graph.build.editing_in_place():
+                    yield
             return
         turn_held_before = self._graph.changes.holds_turn
         while True:
@@ -917,7 +921,8 @@ class GraphReads:
                     # A whole read began while this thread waited for the turn: the turn is let go for the wait too.
                     continue
                 self._rest_waited_for_unless_shown(practices, held_before)
-                yield
+                with self._graph.build.editing_in_place():
+                    yield
                 return
 
     def changed_in_place(self, files: list[Path], change: Callable[[], bool], practices: list[str] | None) -> bool:

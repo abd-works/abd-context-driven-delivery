@@ -35,6 +35,7 @@ from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.edited_nodes import EditedNodes, EditedNodesDocument
 from harness.graph.file_lines import BuildReads
+from harness.graph.files_touched import FilesTouched
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
@@ -604,8 +605,9 @@ class HeldAnswer:
     def changed_by(self, files: list[Path], since: int) -> None:
         """Note that the changes counted after since came from an edit that wrote files, as an edit made in place does,
         so the answer stands for the graph again once the worker takes the graph's nodes of them; when an earlier change since the answer was
-        taken came from nothing so noted, it stays stale."""
-        if self._edited_at != since:
+        taken came from nothing so noted, it stays stale. An edit made inside it may have noted its own changes first,
+        which these hold too."""
+        if self._edited_at < since:
             return
         self._edited_at = self._revision
         self._edited.update(files)
@@ -1018,6 +1020,8 @@ class GraphBuild:
         # changed, read again once its answer is taken, since it was made from the graph before (``read_again_after_build``).
         self._watching: list[ChangedMeanwhile] = []
         self._read_again_after_build: list[Path] = []
+        # Whether an edit is being made in place now, whose changes are noted once it ends (``editing_in_place``).
+        self._is_editing_in_place = False
         self._answer = HeldAnswer(self._worker, self._root_facts_now)
         # How many builds a worker carries out for this graph now, or waits to: each while the call that asked for it
         # waits.
@@ -1183,6 +1187,25 @@ class GraphBuild:
         """Note that the changes counted after since came from an edit that wrote files (``HeldAnswer.changed_by``)."""
         self._answer.changed_by(files, since)
         self._noted_meanwhile(files)
+
+    @contextmanager
+    def editing_in_place(self) -> Iterator[None]:
+        """Note every change the block makes to the graph as made by the files of the nodes it touched (*FilesTouched*,
+        ``changed_by``), however many edits it makes, each inside this again: an edit changes the nodes it touches and
+        writes them in their files, so the worker's last answer stands for the graph once the worker takes the nodes of
+        those files. A block that failed changed what it changed all the same, so it is noted too."""
+        if self._is_editing_in_place:
+            yield
+            return
+        self._is_editing_in_place = True
+        since, touched = self.revision, FilesTouched(self.graph)
+        try:
+            yield
+        finally:
+            self._is_editing_in_place = False
+            files = touched.taken()
+            if files is not None and self.revision != since:
+                self.changed_by(files, since)
 
     @contextmanager
     def watched(self, meanwhile: ChangedMeanwhile) -> Iterator[None]:

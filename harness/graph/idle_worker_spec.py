@@ -7,6 +7,7 @@ import os
 import shutil
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,8 +17,8 @@ from mamba import after, before, context, describe, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph import graph_build
 from harness.graph.change_log import ChangeSource, NodeChange
-from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep, BuildTask, GraphBuildFailed, HeldAnswer
+from harness.graph.graph import Graph, Node
+from harness.graph.graph_build import BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkers, IdleWorkerStop
 from harness.graph.saved_graph import file_stamp
@@ -468,6 +469,31 @@ def _edited(graph: Graph) -> None:
     graph.build.changed_by([graph.scope.folder / "cart.py"], since)
 
 
+def _edited_in_place(graph: Graph, edit: Callable[[Node, Node], object]) -> None:
+    """Make edit on the shop's two classes as a node tool makes one, while nothing else changes the graph."""
+    in_graph = graph.practices.held["clean_engineering"].reading.in_graph
+    cart, till = (next(node for node in in_graph.nodes("OoadClass") if node.name == name) for name in ("Cart", "Till"))
+    reads = graph.reads
+    with reads.unchanging(["clean_engineering"]):
+        edit(cart, till)
+
+
+def _batch_of_two(cart: Node, till: Node) -> None:
+    """Two edits of a batch that holds the graph unchanging: one whose format notes the file it wrote, and one inside its
+    own hold, as each edit of a batch takes it again."""
+    _edited(cart.graph)
+    _edited_in_place(cart.graph, lambda cart, till: till.set_fact("description", "Takes the money."))
+
+
+def _noted_meanwhile(graph: Graph, edit: Callable[[Node, Node], object]) -> list[str]:
+    """The files a build whose worker runs meanwhile is told edit changed."""
+    meanwhile = ChangedMeanwhile()
+    build = graph.build
+    with build.watched(meanwhile):
+        _edited_in_place(graph, edit)
+    return [file.name for file in meanwhile.files]
+
+
 with describe("a graph whose kept worker is about to be stopped for having no order") as self:
     with after.each:
         shutil.rmtree(self.graph.scope.folder, ignore_errors=True)
@@ -487,6 +513,32 @@ with describe("a graph whose kept worker is about to be stopped for having no or
 
         with it("stands on its saved file, so the next order names it rather than holding the graph written in"):
             expect(self.graph.build.stands_on_saved_file).to(equal(True))
+
+    # Card 9eb5fa46b8a1: an operation added on a class's card left a change nobody noted as made by the files written, so
+    # every check, refresh and save after it sent the worker the whole graph, 25 to 40 s on this repository.
+    with context("changed by a node edit that names no file for the change"):
+        with before.each:
+            self.graph = _shop_saved()
+            self.worker = kept_worker_saving(self.graph)
+
+        with it("has its worker take the nodes of the file of a node given another fact, and save the graph"):
+            _edited_in_place(self.graph, lambda cart, till: cart.set_fact("description", "Holds the books."))
+            expect((self.graph.build.saved_before_stop(), len(self.worker.tasks))).to(equal((True, 1)))
+
+        with it("has its worker take the nodes of the file of a node dropped, and save the graph"):
+            _edited_in_place(self.graph, lambda cart, till: cart.practice.reading.in_graph.drop([cart]))
+            expect((self.graph.build.saved_before_stop(), len(self.worker.tasks))).to(equal((True, 1)))
+
+        with it("has its worker take the nodes of the file of a node an edge was added from, and save the graph"):
+            _edited_in_place(self.graph, lambda cart, till: cart.graph.edges.relate("dependsOn", cart, till))
+            expect((self.graph.build.saved_before_stop(), len(self.worker.tasks))).to(equal((True, 1)))
+
+        with it("has its worker take the nodes of every file of a batch, one of whose edits notes its own file, and save the graph"):
+            _edited_in_place(self.graph, lambda cart, till: _batch_of_two(cart, till))
+            expect((self.graph.build.saved_before_stop(), len(self.worker.tasks))).to(equal((True, 1)))
+
+        with it("notes the file for a build whose worker runs meanwhile, which reads it again once its answer is taken"):
+            expect(_noted_meanwhile(self.graph, lambda cart, till: cart.set_fact("description", "Holds the books."))).to(equal(["cart.py"]))
 
     with context("whose worker's save wrote nothing, as a full disk leaves the file"):
         with it("keeps its worker, to be saved at the next look"):
