@@ -10,7 +10,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 import harness.hooks  # noqa: F401 - registers the hook installation with the Installer, as the script does
 import harness.mcp.mcp_server  # noqa: F401 - registers the MCP server's installation with the Installer
@@ -150,6 +150,7 @@ with description("an install told where to go by something that is no IDE or no 
 
 with description("an install stopped by a file a person keeps that cannot be read"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         unreadable = JsonFileUnreadable(Path("C:/home/.cdd/runtime.json"), ValueError("Expecting property name"))
 
         def install_in_full(*_args: object) -> int:
@@ -164,6 +165,11 @@ with description("an install stopped by a file a person keeps that cannot be rea
                 self.exit = install._install(install._parser().parse_args(["--ide", "Claude", "--path", folder]))
         finally:
             install._install_in_full = installed_in_full
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should exit with the unreadable exit, not a traceback"):
         expect(self.exit).to(equal(install.UNREADABLE_EXIT))
@@ -185,6 +191,7 @@ class _InstallingInstaller:
 
 with description("an install whose cdd home serves a checkout that no longer exists"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         folder = Path(SPEC_FOLDERS.made(prefix="install-gone-checkout-"))
         self.gone = folder / "gone-checkout"
         (folder / "runtime.json").write_text(
@@ -196,6 +203,11 @@ with description("an install whose cdd home serves a checkout that no longer exi
         self.errors = io.StringIO()
         with redirect_stderr(self.errors):
             self.exit = install._install_in_full(install._parser().parse_args([]), self.installer, self.server)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should refuse with the refused exit, before anything is written"):
         expect(self.exit).to(equal(install.REFUSED_EXIT))

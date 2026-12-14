@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from expects import be_none, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.guidance_actions.patterns_file import PatternsFile
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -9,9 +9,15 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with description("a folder's patterns file") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         self.app = self.root / "space" / "kanban" / "app"
         (self.app / "src").mkdir(parents=True)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that generate records patterns in"):
         with before.each:

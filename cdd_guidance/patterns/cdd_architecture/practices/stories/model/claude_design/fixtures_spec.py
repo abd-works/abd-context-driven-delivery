@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.patterns.cdd_architecture.cdd_architecture import CddArchitecture
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -53,11 +53,17 @@ def bundle_data(text: str) -> dict:
 
 with description("a CDD project's canvas fixtures") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.workspace = Path(SPEC_FOLDERS.made())
         folder = self.workspace / "story_tests" / "arrange-panes" / "choose-panes-to-show"
         folder.mkdir(parents=True)
         (folder / "choose_panes_to_show_story.test.md").write_text(SCENARIOS, encoding="utf-8")
         self.fixtures = CddArchitecture().canvas_fixtures(self.workspace)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("built for a story whose scenario file the project holds"):
         with before.each:

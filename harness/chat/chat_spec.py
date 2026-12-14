@@ -93,6 +93,7 @@ def _prompt_of(link: str) -> str:
 
 with description("a chat") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.chats = Path(SPEC_FOLDERS.made(prefix="chats-"))
         self.claude_config = Path(SPEC_FOLDERS.made(prefix="claude-config-"))
         self.projects = self.claude_config / "projects"
@@ -106,6 +107,9 @@ with description("a chat") as self:
         Chat.kept_messages = KEPT_MESSAGES
         os.environ.pop("CDD_CHATS_FOLDER", None)
         os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     # Defect #113: a call held a cdd server thread for minutes and every chat's calls timed out, with nobody told why.
     with context("whose call held a cdd server thread past its budget"):
@@ -565,8 +569,14 @@ with description("a chat") as self:
 
 with description("a new chat's link") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.link = Chats(Path(SPEC_FOLDERS.made()), RecordedChatOpener(Path(SPEC_FOLDERS.made()) / "opened.txt")).new_chat(WORKTREE, NEW_CHAT_PROMPT).link
         self.prompt = parse_qs(urlsplit(self.link).query)["q"][0]
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep the prompt it was given first"):
         expect(self.prompt).to(start_with(NEW_CHAT_PROMPT))

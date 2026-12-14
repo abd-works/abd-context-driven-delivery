@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_diagnostics import Deployed, InstallDiagnosis
@@ -13,9 +13,15 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with description("an install's diagnostics"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.target = InstallTarget(IdeLayout("Claude"), Path(SPEC_FOLDERS.made(prefix="install-diagnostics-")))
         self.diagnostics = self.target.diagnostics
         self.deployed = Deployed.of_folder(self.target, ["space.repo.repo:Repo"], {"mcp": ["repo.push_commit"], "hook": []})
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should know of no install before the first"):
         expect(self.diagnostics.last_deployed()).to(be_none)

@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from expects import be_false, be_none, be_true, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.process.examples.outside_job_examples import (CHAT_ENVIRONMENT, SERVER_COMMAND, SERVER_ENVIRONMENT, SERVER_FOLDER, SERVER_NAME,
                                                            STARTED_PID, LauncherStub)
@@ -47,9 +47,15 @@ def _secret_names_kept(pid_file: Path) -> list[str]:
 
 with description("a process CDD keeps under a name") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.pid_file = self.folder / "server.pid"
         self.server = LaunchedProcess(SERVER_NAME, self.pid_file, LauncherStub())
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should run as no process before it is started"):
         expect(self.server.running).to(be_none)

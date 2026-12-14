@@ -37,12 +37,16 @@ def _read_beside_build(graph: Graph) -> list[str]:
 
 with description("a read of the graph as it holds the whole working copy") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.graph = _graph(Path(SPEC_FOLDERS.made()))
         # Another call's build, as a validate's while its worker reads: it holds the graph's reads until it answers.
         self.graph.reads.changing.__enter__()
 
     with after.each:
         self.graph.reads.changing.__exit__(None, None, None)
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("made while another call's build is running, on a graph that holds the whole working copy"):
         with before.each:

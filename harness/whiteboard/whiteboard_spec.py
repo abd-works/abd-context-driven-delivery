@@ -382,9 +382,15 @@ with description("a practice's whiteboard format that keeps the document a board
 
 with description("a whiteboard file's board in Claude") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "story-map.whiteboard"
         self.file.write_text(Whiteboard("Story Map").save(), encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that was published"):
         with before.each:

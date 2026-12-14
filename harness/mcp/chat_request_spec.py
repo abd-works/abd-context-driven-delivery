@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.mcp.front_door import CHAT_SESSION_HEADER
 from harness.mcp.mcp_address import PROJECT_HEADER, VIEW_HEADER
@@ -135,11 +135,17 @@ class _FrontDoorHolding:
 # old one held back from the front door, so the chat's project is never guessed again (card 4ab1f362931c).
 with description("a chat's project held with the lane's front door") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.worktree = Path(SPEC_FOLDERS.made(prefix="chat-worktree-"))
         self.front_door = _FrontDoorHolding()
         ChatRequest(_CONNECTION, None, _SETTINGS, ChatProjects(self.front_door)).project_for(
             "chat.check_in", {"chat_folder": str(self.worktree), "conversation_id": _CHAT}
         )
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("read by the server that replaced the one the chat opened its session with"):
         with it("should work on the folder held for the chat"):

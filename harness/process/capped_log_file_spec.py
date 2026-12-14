@@ -7,7 +7,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.log_timestamp import LogTimestamp
@@ -17,8 +17,14 @@ _LIMIT = 100
 
 with description("a log file kept under a size"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.path = Path(SPEC_FOLDERS.made()) / "server.log"
         self.log = CappedLogFile(self.path, _LIMIT)
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that is under its size"):
         with before.each:

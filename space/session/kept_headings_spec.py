@@ -35,6 +35,7 @@ NOW = SETTLED + 10 * RACY_NANOSECONDS
 
 with description("the kept headings of idea files") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made(prefix="kept-headings-"))
         self.kept = KeptHeadings(clock=lambda: NOW)
 
@@ -42,6 +43,9 @@ with description("the kept headings of idea files") as self:
         for file in self.folder.iterdir():
             file.unlink()
         self.folder.rmdir()
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("asked twice for a file settled long before"):
         with before.each:
