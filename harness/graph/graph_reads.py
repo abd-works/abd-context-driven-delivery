@@ -233,6 +233,21 @@ class GraphReads:
                 self._views_first.wait()
         self.refused_once_let_go()
 
+    def _rest_waited_for_holding_nothing(self, practices: list[str] | None) -> None:
+        """Wait until the graph holds the practices an edit names, or the rest for one naming none, before it takes the
+        Change Log's turn or the graph's reads: an edit that waited for the rest holding the turn kept every other edit
+        waiting, those of the practices read first too, two minutes on this repository (card 9eb5fa46b8a1)."""
+        while self._waits_for_rest(practices):
+            self._views_first.wait(practices)
+        self.refused_once_let_go()
+
+    def _waits_for_rest(self, practices: list[str] | None) -> bool:
+        """Whether an edit of the nodes of practices waits for a whole read under way that reads some practices first:
+        until the graph holds them all, read first, or the rest; never on the thread reading the rest."""
+        if not self._views_first.under_way or threading.current_thread() is self._rest_read_on:
+            return False
+        return practices is None or not self._views_first.shows(practices)
+
     def _rest_waited_for_unless_shown(self, practices: list[str] | None, held_before: bool) -> None:
         """Wait for the rest as ``_rest_waited_for`` does, for an edit of the nodes of practices, unless the graph holds
         them all, read first: an edit naming another practice would look its node up on a graph that holds none. An
@@ -883,8 +898,10 @@ class GraphReads:
         changes, is made on the practices read first, whose node it found once the graph held them, and the read of the
         rest reads its file again once its answer is taken (``_changed_since_read_again``), where it waited about 150 s
         for the rest on this repository (card 959d64528f45). A block naming another practice, or none, waits for the
-        rest holding the turn, with the reads let go (``_rest_waited_for_unless_shown``): a batch naming Clean
-        Engineering looked its node up on a graph holding none. A thread that holds the reads already, as an after-edit
+        rest holding neither the turn nor the reads (``_rest_waited_for_holding_nothing``), so the edits that need not
+        wait are made meanwhile: a batch naming Clean Engineering looked its node up on a graph holding none. Only a
+        block inside one that holds the turn already waits holding it, with the reads let go
+        (``_rest_waited_for_unless_shown``). A thread that holds the reads already, as an after-edit
         check does, waits for no turn: no edit is being made while it holds them, and an edit waiting for them may have
         the turn; naming no practice, it goes on as the block that took them decided."""
         held_before = self.changing.is_held_here
@@ -893,9 +910,17 @@ class GraphReads:
                 self._rest_waited_for_unless_shown(practices, held_before)
                 yield
             return
-        with self._graph.changes.taking_turns, self._taken_beside_views():
-            self._rest_waited_for_unless_shown(practices, held_before)
-            yield
+        turn_held_before = self._graph.changes.holds_turn
+        while True:
+            if not turn_held_before:
+                self._rest_waited_for_holding_nothing(practices)
+            with self._graph.changes.taking_turns, self._taken_beside_views():
+                if not turn_held_before and self._waits_for_rest(practices):
+                    # A whole read began while this thread waited for the turn: the turn is let go for the wait too.
+                    continue
+                self._rest_waited_for_unless_shown(practices, held_before)
+                yield
+                return
 
     def changed_in_place(self, files: list[Path], change: Callable[[], bool], practices: list[str] | None) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made
