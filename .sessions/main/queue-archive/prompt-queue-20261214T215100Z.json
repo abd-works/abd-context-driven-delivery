@@ -1,0 +1,324 @@
+{
+  "prompts": [
+    {
+      "id": "9eb5fa46b8a1",
+      "text": "HIGHEST PRIORITY. The person, 2026-12-14: \"from now on if an edit fails (taking more than 5 seconds for a single edit and 10 for a batch is a HARD fasilo, we notify, root cause and FIX higest priority!\" and \"that is per action not per call!\": the time counts from the first call until the edit is finished, a still_running answer called again included. Measured by the lead over this chat and chat 675abeb0: 57 edits on 2026-12-14, 5 over the limit:\n1. story.new_scenario on list_files_in_file_explorer_story.test.md, 20:27:59Z: three still_running answers, no end seen before the chat stopped. That file now holds an uncommitted empty scenario, 'List only the files of the session's areas', probably left by it.\n2. description.new_context on space/session/spec_support/spec_folders_spec.py, 20:25:45Z: three still_running answers, no end seen.\n3. epic.move_story_tests, 19:47:45Z: 681 s over 8 calls, then an error.\n4. epic.move_story_tests, 20:00:17Z: 211 s over 4 calls, then done.\n5. story.rename of 'Choose Ticket Workpath And Areas', 19:27:17Z: 47 s over 4 calls, then an error.\nSince the server restart at 15:20 local, the 9 edits that finished took under 2 s but one batch, 5.7 s, so find what made 1 and 2 wait: the edit itself, another call or a whole graph read holding it (guidance_selection_after and graph builds ran about then), or the server's start. server.log and server.log.1 in ~/.cdd have the times. Group them by cause and fix each cause, not each call; a longer limit or a retry is no fix.",
+      "steps": [
+        {
+          "text": "Causes found from server.log, the calls and the code: (1) one practice's changed folder rereads the whole graph; (2) an edit waiting for the rest of a whole read held the Change Log's turn, fixed in 193931991; (3) a failed background read of one file marks the whole graph stale; (4) first call after a restart sent the worker the whole graph, fixed by d5cf3d47a; (5) graph.synch held the turn for its whole run, fixed in a6a13eb7a (issue 232): on the throwaway copy 81 s in place of 104 s, and no edit waited more than 2.3 s; (5a) a refresh of one story test names 388 files, card 277f7e1f10eb",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "diagnose"
+            ]
+          }
+        },
+        {
+          "text": "STOPPED HERE for the hand-over to a new chat; this robot has no uncommitted files. Case A, an edit makes the worker take the whole graph again (validate 25 and 40 s): reproduced on the throwaway copy. ooad-class.new_member written in the code and then in graph-model.md leaves changes nobody notes as made by the files written: the first is MovedInGraph.added_from > recorded > add_operation, so HeldAnswer.changed_by (harness/graph/graph_build.py) refuses each later edit's note (since 1832, edited at 1825) and HeldAnswer.file_with_edits stays none until the next whole send. Story, scenario and epic edits before it left the answer standing. server.log shows the same for a spec edit (behavior_added) and a removal (drop_touching). NEXT ACTION: find which write after the answer, or which failed or nested edit, makes that change outside GraphReads.changed_in_place (look at since in changed_in_place against the note NodeLines._write makes inside it; a nested note may also move edited_at past since), write the failing example in harness/graph/graph_build_spec.py, fix it, then run the probe again. Case B, the batch of 15 edits that waited 16 s before its first edit: not looked at; it ran on the server without 193931991 and a6a13eb7a, so measure it again first. Also seen: the first edit after a refresh took 38.3 s (story.rename) with changes waiting in the change log, cause not looked at; ooad-class.new_member took 0.66 s plus 3.14 s after its answer. Then measure refresh, batch, render and check of one file, and the ordinary 1-4 s edits. Probe: C:/Users/jeffa/AppData/Local/Temp/claude/s/844255047717/scratchpad/graph-9eb5/code/stale.py, run with rig.py beside it and RIG_CODE set to a checkout; its output is stale.txt and the throwaway clone is repo, in the folder above",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix cause 1, a failing example first: a changed practice folder rereads that practice alone, also when switched back; warming a worker while a whole read begins does not fail (clean_engineering is not open)",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fix what the measurement found and cause 3, a failing example each; find what left .sessions/main/graph.json.34972.1264.tmp (234 MB), leaving the file; write .context/performance/combinations.md",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "bdd-development",
+              "clean-engineering-code"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Touched unit specs, commit --only, push, verify; name the heavy specs for the lead and the edits that can still pass their limit",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "validate"
+            ]
+          }
+        }
+      ],
+      "robot": "Graph",
+      "title": "Every edit that broke the 5 second limit today has its cause found and fixed"
+    },
+    {
+      "id": "9e638dacde0f",
+      "text": "The person, 2026-12-14: \"the oter formats dont matter as much as long as the event log is always read from\". Gap: when a node's own source file refuses an edit (changed by hand at a conflicting place, or behind on an earlier change), the edit waits in the change log and the graph does not hold it (PersistentNode._made_in_own_format, _waiting and _behind_in_own_format in harness/graph/persistent_node.py), so every tool and screen shows the old version until graph.synch. Done: the graph takes every edit the log holds, whatever its files do; a node whose source file is behind says so, and the conflict is still told to the person with its Fix button; a restart gives the same graph from the saved graph and the log; a hand edit is never written over. This changes the order harness/graph/.context/change-log-persistence-model.md gives an edit, so settle the conflict case there first and bring it to the person before the code.",
+      "steps": [
+        {
+          "text": "List each way an edit can be in the log and not in the graph; failing example for each",
+          "state": "pending"
+        },
+        {
+          "text": "Model change in change-log-persistence-model.md: the graph takes the edit, its source file marked behind",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] When a hand edit and a tool edit change the same line, which does the graph show until it is settled?",
+          "state": "pending"
+        },
+        {
+          "text": "Build it; run the touched unit specs; commit --only, push, verify; name the heavy specs",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "The graph always shows every edit the change log holds"
+    },
+    {
+      "id": "f872a04f3ef5",
+      "text": "[decision required] Found on card d1966d5d81a2: refreshing about 50 changed files took 131 s in one process (336 s profiled). Two parts dominate: cdd_guidance/practices/clean_engineering/reading/call_links.py link re-links every call in the repository on any code change (84 s profiled); a change to .context/story-map.md re-reads every story test through project_story_files.story_map_of (67 s profiled). A story-map edit can still wait about a minute. Re-link only the calls of the changed files and the calls into them; re-read only the story tests whose stories the map change touched. Heavy budget spec first, seen failing. Review for the person: the same 50-file refresh timed before and after.",
+      "steps": [
+        {
+          "text": "Timed on a throwaway worktree seeded from its own saved graph, 49 files from e612c71b3~12 plus a story-map line (50 files). Main's saved graph was 664 files behind, so card d1966d5d81a2's '50-file' refresh was really 689 files (card fd5a40a82018). Before: 68.3 s plain, 172.7 s profiled; 41,688 member reaches worked out; Clean Engineering linked 320 files again (185 only for edges lost into them); BDD linked 1,151 of 1,153 specs again; story_map_of 25.5 s. Worktree and scratch removed",
+          "state": "done"
+        },
+        {
+          "text": "Calls: 30338348e and d5327b963 (members read again compared with what they called before; a file linked again only for lost edges links only the members that lost one). Story map with story tests: 5cc694b25 (PracticeReading.reads_apart). After all three: 20.1 s plain, 42.8 s profiled",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "(a) Done, 56143637c. On a slice (story_tests, harness/graph, tools/prompt_queue, story map, thin slice; Stories, Clean Engineering, BDD): map alone 1.2 s, map + a story test 2.1 s (already split by 5cc694b25), map + a code file 15.4 s: Stories' refresh_begins asked reads_map_alone of every named file, so a code file Stories takes nothing from made the map read with all 143 story tests (story_map_of 16 s). Now asked of _taken_from only: 1.6 s. Failing example first in stories_read_again_spec (its counter now counts the files Stories really reads, which the old one missed)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "(c) Done, 400fc4d1a: a read of story tests with the map works out the map's story paths once (StoryTestScenarios._stories_by_path; project_story_files looks a code-only story up by path; same_story removed). stories_spec example: six story tests work out as many paths as one (before: 21, 29, 48, 71 for 1, 2, 4, 6). (b) Measured on the slice: 51 of 304 story files read every story file when changed alone, each because its sub-epic holds a story only a story test holds, not on the map (Choose Ticket Practices, Nest Backlog Items, Write Ticket Handoff, Choose Action And Formats ...): 16.6 s against about 1 s. Several story tests whose stories are on the map already read alone (1.1 s). Reading a code-only story alone needs StoryRecording.write_stories_read_again to record stories and epics a story test alone holds: a design question for the lead, not done",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Heavy budget spec written, 2d6829ab8: harness/graph/few_files_refresh_budgets_heavy_spec.py, not run yet (the lead runs heavy specs). Its slice reads whole in about 15 s. Refreshes timed on that slice with a scratch script, the code before this card against now: story map + code file 7.4 s to 0.9 s (budget 2.0), story map + scenarios file 5.1 s to 1.0 s (2.0), two scenarios files 0.5 s both (1.2), a spec support file 2.3 s to 0.9 s (1.7). So three of the four budgets fail on the old code by those times; the two scenarios files only guard. For the lead: run this spec, harness/graph/graph_incremental_heavy_spec.py and cdd_guidance/practices/clean_engineering/reading/read_again_budgets_heavy_spec.py. Design question (b) is card 277f7e1f10eb",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] Is a refresh of about 50 changed files fast enough now? The same 50 files on a copy of this repository took 68 seconds before and 20 seconds after the first three fixes. Two more fixes followed, and the 50 files were not timed again after them. On a small part of the repository, changing the story map and one code file went from 7.4 seconds to 0.9, and the story map and one scenarios file from 5.1 seconds to 1.0. Choices: accept it (recommended, since everyday changes of a few files now take about a second on that part), or ask for the remaining 20 seconds to be cut further as a new card.",
+          "state": "pending",
+          "title": "Is a refresh of about 50 changed files fast enough now?"
+        },
+        {
+          "text": "Fix the one failing example of graph_incremental_heavy_spec (an operation a story's steps invoke is renamed): caused by this card's d5327b963. An operation the code renames stays in its model document alone, a node the refresh adds without linking it, so it lacked the exemption from calls a fresh build gives it. The refresh now links each node it adds from a file it did not read again. Failing unit example first in call_links_refresh_spec; that heavy example run alone on clean main with the fix finds no difference. For the lead: run the three heavy specs again",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "A refresh of a few changed files no longer re-links the whole repository",
+      "is_open": true
+    },
+    {
+      "id": "fd5a40a82018",
+      "text": "Found today: main's saved graph (.sessions/main/graph.json) was 664 files behind the working copy, so a checkout seeded from it (CDR 0007) read 689 files, minutes holding every chat. Nothing reads committed changes until a call asks. Fix: after each commit lands on main (seen by the server, e.g. the ref moving), the server reads only that commit's changed files in the background and saves the graph, one small catch-up each time. Failing heavy spec first on a small throwaway repository: three commits, then the saved graph's manifest matches HEAD with no whole read. Review for the person: the saved graph's lag behind main after a day of commits.",
+      "steps": [
+        {
+          "text": "Find what reads a commit now: nothing does. A restart's catch-up (GraphReads.catch_up, files one at a time in the worker, then the save) runs only as a session is warmed. Design: LandedCommits (new, space/session/landed_commits.py) looks every 5 s at the HEAD of each main clone SERVED_SESSIONS serves, started by the server (HttpEndpoints.serve) through SESSION_OPENING.follow_commits_in(call), closed and opened again with PROCESS_ENDING as IdleWorkers is (share its thread as one RepeatedLook). A moved HEAD calls the main session's SessionGraph.read_landed, only when a saved graph is there; GraphReads.read_landed takes git diff --name-only --no-renames between the manifest's git_key.commit and HEAD, keeps the graph's candidate files (GraphSources.files) the manifest finds changed, added or gone, puts them off (PutOffReads, saves=True), and keeps HEAD as the manifest's commit only once nothing put off is left, its head and index hashes as before so the next check still hashes every file. A commit git no longer knows falls back to catch_up",
+          "state": "done"
+        },
+        {
+          "text": "PUT ASIDE here for 9eb5fa46b8a1 (the lead's order): the failing heavy spec is written, not committed, kept outside the checkout at C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\844255047717\\scratchpad\\graph-fd5a40a82018\\landed_commits_heavy_spec.py, its place being space/session/. Nothing else is changed. Still to do: make a failed setup end at once instead of waiting 180 s for each commit, and see it fail for the missing follow_commits_in",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Build it as step 1 says, unit specs first for each; members of classes already there through ooad-class.new_member, and a node tool that fails is reported, never worked round by hand",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs and the heavy spec once; module context and model say it; commit --only, push, verify on origin/main",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] After a day of commits, is main's saved graph at most one catch-up behind main? The lead measures it after the server restarts onto this code",
+          "state": "pending",
+          "title": "Does main's saved graph keep up with a day of commits?"
+        }
+      ],
+      "robot": "Graph",
+      "title": "Main's saved graph stays current after every commit"
+    },
+    {
+      "id": "972d1a5df1db",
+      "text": "From the Sweep (card d2c445eabbdd). 1) Once a refresh names more than 200 files, nodes_read_now walks every node of the type on each call, 18 calls a refresh, 2.1-2.9 s (graph.py:1519, _FILES_FOUND_BY_NAME_AT_MOST = 200): resolve the named files once per refresh and answer from NodesByFile. 2) load_working_copy(force=True) reads whole with no manifest (graph_reads.py:400 _read_whole(None, apart, None)), so the next current() reads whole again (103 s profiled on a slice): give the forced read the manifest _rebuild makes. Failing specs first.",
+      "steps": [
+        {
+          "text": "Failing specs: a 250-file refresh resolves its files once; a forced load leaves a manifest",
+          "state": "pending"
+        },
+        {
+          "text": "Resolve named files once per refresh; forced read keeps the manifest",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs; commit --only, push, verify",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "A big refresh looks files up once, and a forced load keeps its manifest"
+    },
+    {
+      "id": "c7d392dcd414",
+      "text": "Found by the lead on 2026-12-14 while checking dd49756a9. Both fail the same way on acededa0b, the commit before it, so dd49756a9 did not cause them; which commit did is not known. Run each with powershell -NoProfile -File scripts/test.ps1 -Path <file>.\n1. harness/graph/graph_replay_heavy_spec.py:123, \"a graph replaying its change log as a chat's call loads it, onto a drawing changed by hand, it should keep the change waiting for the drawing, for graph.synch\": expect(self.project.drawio_behind).to(equal(1)), \"expected: 0 to equal 1\". The hand edit itself is kept (the example beside it passes). Find first whether the change was really written to the drawing, or counted as written without being written, which would lose it.\n2. story_tests/map-work-into-knowledge-graph/record-graph-changes/tell-chat-about-failed-write-or-hand-edit/tell-chat-about-failed-write-or-hand-edit.story.server_heavy_spec.py, 5 of 12 examples, all under 'A hand edit that removed the node is told to the chat and the edit waits': after.each's self.project.leave() raises \"AttributeError: 'ExecutionContext' object has no attribute 'project'\", so the before.each failed first and hides its own error: find that one.\nTouches issue 231's area (Graph._synched, waiting changes), worked by the Story tests robot: read its commit first.",
+      "steps": [
+        {
+          "text": "Find what each failure really is, and the commit that began it",
+          "state": "pending"
+        },
+        {
+          "text": "Failing unit example for each cause",
+          "state": "pending"
+        },
+        {
+          "text": "Fix, or correct a test the code has rightly moved past",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched unit specs; commit --only, push, verify; name the two heavy specs for the lead",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "Two slow tests about hand edits and waiting changes pass again"
+    }
+  ],
+  "themes": {
+    "Graph": "The knowledge graph's reading and freshness: harness/graph and the graph-reading code the practices share, node ids and the links a write keeps"
+  },
+  "kinds": {
+    "Graph": "tactical"
+  },
+  "is_on": true,
+  "handoffs": [
+    "handoff-20261214T214416.md"
+  ],
+  "paused_robots": []
+}
