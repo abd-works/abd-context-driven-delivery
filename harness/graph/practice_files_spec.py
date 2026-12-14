@@ -126,6 +126,14 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should read only the nodes that name the file's lines"):
             expect(self.asked).to(equal(["src/shelf.py"]))
 
+    # Card 0ac705f75cda: the check after an edit asks the fidelity of the file edited, a path in the checkout.
+    with context("asked the fidelity of a file named by its path in the checkout"):
+        with it("should answer the fidelity the file is written at"):
+            expect(self.fixture.practice.reading.fidelity_of(self.fixture.root / "src" / "shelf.py")).to(equal("code"))
+
+        with it("should answer no fidelity for a file outside the folder the practice is read from"):
+            expect(self.fixture.practice.reading.fidelity_of(self.fixture.root.parent / "elsewhere" / "src" / "shelf.py")).to(equal(""))
+
     # A story's recorded fidelity is how far its work has come in other files, so it never moves the story map's own file.
     with context("with a story map whose story has scenarios in a markdown file and a story test with bodies"):
         with before.all:

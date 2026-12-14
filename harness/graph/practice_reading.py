@@ -187,6 +187,19 @@ class PracticeReading:
                 written_at = higher_fidelity(order, written_at, self.fidelities_shown(node).get(file, ""))
         return written_at
 
+    def fidelity_of(self, file: Path) -> str:
+        """The fidelity file, a path in the checkout, is written at, as ``files`` answers it (*PracticeFiles*
+        ``fidelity_of``), worked out from the nodes that name its lines alone (``fidelity_written_at``): the check after
+        an edit asks it of the one file edited, where working out every file of every practice took 0.46 s a check on
+        this repository (card 0ac705f75cda). Empty for a file outside the folder the practice is read from, or one the
+        practice read no node from."""
+        if self.graph is None or self.in_graph is None:
+            return ""
+        folder = Path(self.in_graph.source_root or self.graph.folder)
+        if not file.is_relative_to(folder):
+            return ""
+        return self.fidelity_written_at(file.relative_to(folder).as_posix())
+
     def holds_none_of_its_model(self, file: Path) -> bool:
         """Whether file, one a format of this practice could be written in, holds none of the practice's model, so it is
         none of its fidelities' whatever a declared path calls it, such as another practice's drawing in an epic's

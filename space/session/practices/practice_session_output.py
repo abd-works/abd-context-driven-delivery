@@ -623,9 +623,10 @@ class WrittenFiles:
         """Whether file, in the session's checkout, is this fidelity's to check after an edit: the fidelity the session's
         knowledge graph placed it at, as the graph reads the file now, or, for a file the graph placed at none, a
         fidelity one of whose declared outputs names it. The graph decides a file it placed, so a spec whose examples
-        gained bodies is checked at development alone, though the pattern every BDD fidelity declares names it."""
-        placed = self._graph_files()
-        written_at = placed.fidelity_of(file) if placed is not None else ""
+        gained bodies is checked at development alone, though the pattern every BDD fidelity declares names it. The
+        graph's placing is read from the nodes that name the file's lines alone, never from every file of the practice."""
+        practice = self._held_practice()
+        written_at = practice.reading.fidelity_of(file) if practice is not None else ""
         if written_at:
             return written_at == self._fidelity.name
         return self._fidelity.declared.includes(self._session.repo.path_from_top(file))
@@ -791,10 +792,16 @@ class WrittenFiles:
         """The files the session's knowledge graph placed at each fidelity of this fidelity's practice
         (``practice.files``), the graph made first when no call has made it yet; none for a fidelity of no practice, or
         of one the graph does not hold."""
+        practice = self._held_practice()
+        return practice.files if practice is not None else None
+
+    def _held_practice(self) -> PracticeGuidance | None:
+        """This fidelity's practice, the session's graph made first when no call has made it yet; none for a fidelity of
+        no practice, or of one the graph does not hold."""
         practice = self._fidelity.practice_guidance
         if practice is None or practice.key not in self._session.session_graph.graph.practices.held:
             return None
-        return practice.files
+        return practice
 
     def _exists(self, declared: DeclaredFile) -> bool:
         """Whether the file the declared path names outright is in the repository."""
