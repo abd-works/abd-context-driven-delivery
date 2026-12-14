@@ -1,0 +1,8 @@
+# Performance overlay on clean engineering: an operation whose docstring holds a target. Extend only.
+operation:
+  rules:
+    - target-names-its-dataset
+    - target-has-budget-test
+    - latest-measurement-meets-target
+    - measurement-is-current
+    - budget-raised-only-by-person

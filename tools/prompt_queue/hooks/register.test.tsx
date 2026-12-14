@@ -2315,6 +2315,52 @@ test('/queue given a goal followed by its parts asks the model to place it, goal
   ])
 })
 
+// Seen 2026-12-14 (issue #223): in a side session before its first turn ended, the app had no turn of the conversation
+// to fork, $.model.fork answered nothing-to-fork, and /queue placed nothing.
+const SAID_IN_CHAT = 'Make the performance overlay show each tier'
+
+/** A chat whose conversation the app cannot fork yet: the fork answers nothing-to-fork, the session reads its messages,
+ * and a completion answers with reply; each completion asked, its system and prompt joined, is kept in asked. */
+function nothingToFork(on: TestOn, reply: string) {
+  const asked: string[] = []
+  on('model.fork', () => ({ value: { isAnswered: false, reason: 'nothing-to-fork', usage: NO_USAGE } }) as never)
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.messages', () => ({ value: [{ role: 'user', text: SAID_IN_CHAT, toolUses: [] }, { role: 'assistant', text: 'I will start on it.', toolUses: [] }] }) as never)
+  on('model.complete', (_, e) => {
+    const { system, prompt } = e as { system?: string; prompt: string }
+    asked.push(`${system ?? ''}\n${prompt}`)
+    return { value: { isAnswered: true, text: reply, usage: NO_USAGE } }
+  })
+  return asked
+}
+
+test('/queue given a draft in a chat with nothing to fork yet places it by a completion that reads the conversation', async ($, on) => {
+  const store = seedQueue(on, false, '', [])
+  const asked = nothingToFork(on, JSON.stringify([{ card: 'Run this though' }]))
+
+  const ran = await $.command.run({ command: 'queue', args: 'this though', origin: { kind: 'composer' }, presentation: TERMINAL })
+
+  expect([ran.text, (store.prompts as { text: string }[]).map(prompt => prompt.text), asked[0]?.includes(SAID_IN_CHAT), asked[0]?.includes('this though')]).toEqual([
+    'Placed 1 piece(s) of the draft on the queue.',
+    ['Run this though'],
+    true,
+    true,
+  ])
+})
+
+test('/queue in a chat with nothing to fork yet plans the conversation into prompts by a completion that reads it', async ($, on) => {
+  const store = seedQueue(on, false, '', [])
+  const asked = nothingToFork(on, JSON.stringify(['Show each tier on the overlay']))
+
+  const ran = await $.command.run({ command: 'queue', args: '', origin: { kind: 'composer' }, presentation: TERMINAL })
+
+  expect([ran.text, (store.prompts as { text: string }[]).map(prompt => prompt.text), asked[0]?.includes(SAID_IN_CHAT)]).toEqual([
+    'Queued 1 prompt(s) from this conversation.',
+    ['Show each tier on the overlay'],
+    true,
+  ])
+})
+
 test('/queue whose plan holds no prompt says why', async ($, on) => {
   seedQueue(on, false, '', [])
   on('model.fork', () => ({ value: { isAnswered: true, text: 'Nothing is left to do.', usage: NO_USAGE } }))

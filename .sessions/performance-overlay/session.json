@@ -2,9 +2,20 @@
   "name": "performance-overlay",
   "title": "Performance overlay",
   "scope": "feature",
+  "overlays": [
+    "cdd_architecture"
+  ],
   "practices": {
     "stories": {
-      "enabled": true
+      "enabled": true,
+      "fidelities": {
+        "story_map": {
+          "formats": [
+            "markdown",
+            "drawio"
+          ]
+        }
+      }
     },
     "ddd": {
       "enabled": true
@@ -20,7 +31,7 @@
     }
   },
   "guidance": {
-    "version": 1
+    "version": 6
   },
   "stage": "Hardening",
   "stage_mark": "in-progress"
