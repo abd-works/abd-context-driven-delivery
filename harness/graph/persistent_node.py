@@ -771,18 +771,15 @@ class PersistentNode(ModelNode):
         whether that class could write it there. A node with no place in format has nothing to write there when format
         is on only for fidelities other than the one that writes the node's own file, such as a screen of the
         information architecture no html mockup shows; on for that fidelity, the node should be written in it, and
-        cannot be yet. A node placed at no line of format's file refuses the rename (*OwnLinesNotWritten*, at line 0),
-        which ``write_in`` tells as the format's failure."""
+        cannot be yet. A node placed at no line of format's file, or a kind that cannot write the rename on its lines
+        there, refuses the rename (*OwnLinesNotWritten*), which ``write_in`` tells as the format's failure, so each
+        cause is told by its own refusal."""
         node = self._graph_node
         place = node.places.get(format)
         if place is None:
             return self._nothing_to_write_in(format)
         kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
-        lines = self.plain_lines_edited(node, place, "rename")
-        try:
-            kind.named(change.node_name).standing_on(node).renamed_on_own_lines(lines, self.name)
-        except OwnLinesNotWritten:
-            return False
+        kind.named(change.node_name).standing_on(node).renamed_on_own_lines(self.plain_lines_edited(node, place, "rename"), self.name)
         return True
 
     @classmethod
@@ -1220,8 +1217,9 @@ class PersistentNode(ModelNode):
         (``_written_after_answer``): nothing for a kind that writes its other formats from the graph alone."""
 
     def _written_in_other_formats(self, change: NodeChange, drawings: bool | None = None) -> None:
-        """Write change in each active format but the node's own, then finish it (``written_everywhere``): with
-        drawings, only in the drawings' formats, which finish nothing; with drawings false, only in the others (*WritesAfterAnswer*).
+        """Write change in each active format but the node's own, then finish it once they all wrote it
+        (``_finished_once_written``): with drawings, only in the drawings' formats, which finish nothing; with drawings
+        false, only in the others (*WritesAfterAnswer*).
         Each drawing is drawn from the practice's model of the graph, made once for all of them while the graph counts no
         change between them (*HeldStill*): a story's rename made the story map from the graph again for each of the four
         drawings of the story map and the thin slice (card 2f5349326f11)."""
@@ -1233,7 +1231,26 @@ class PersistentNode(ModelNode):
             for format in self._other_formats(drawings):
                 self.write_in(format, change)
             if not drawings:
-                self.written_everywhere(change)
+                self._finished_once_written(change)
+
+    def written_behind_in(self, format: str, change: NodeChange) -> None:
+        """Write change in format, a format other than the node's own that ``graph.synch`` found behind on it
+        (``write_in``), then finish it once that leaves no format but the drawings behind on it
+        (``_finished_once_written``): the edit whose write failed there left its finish to the synch that writes it."""
+        self.write_in(format, change)
+        if format not in DRAWN_FORMATS:
+            self._finished_once_written(change)
+
+    def _finished_once_written(self, change: NodeChange) -> None:
+        """Finish change (``written_everywhere``) once each active format but the node's own and the drawings has
+        written it. A format whose write failed or was refused, or that waits behind an earlier change, holds the
+        finish back until ``graph.synch`` writes the change there (``written_behind_in``): a finish such as a story's
+        move of its story files, made with one format still behind, left that format to write them where they were. The
+        drawings are drawn apart, after the answer, and write no file a finish moves, so they hold nothing back."""
+        log = self.persisted_on.changes
+        formats = self._other_formats(drawings=False)
+        if not any(log.position_of(each) < change.position for format in formats for each in self.fidelity_formats_on(format)):
+            self.written_everywhere(change)
 
     def _other_formats(self, drawings: bool | None) -> list[str]:
         """Each active format but the node's own: only the drawings' with drawings, only the others with drawings

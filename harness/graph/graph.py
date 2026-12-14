@@ -2636,15 +2636,16 @@ class Graph(GraphExplorer):
         return (moved_on and change.operation in MOVES) or node.holds_addition(change)
 
     def _written_or_told(self, node: PersistentNode, format: str, change: NodeChange) -> bool:
-        """Write change in format on node, replaying it in its own format; whether it went without raising. A write that
-        raises is that format's failed write, told and kept in the log with the change waiting there, so the synch goes
-        on with every other format, rather than the raise ending the synch with nothing written in any (card
+        """Write change in format on node, replaying it in its own format, else as a format behind on it, which finishes
+        the change once no format is behind (``PersistentNode.written_behind_in``); whether it went without raising. A
+        write that raises is that format's failed write, told and kept in the log with the change waiting there, so the
+        synch goes on with every other format, rather than the raise ending the synch with nothing written in any (card
         de297ab137fd)."""
         try:
             if format == node.lines_format:
                 node.replay(change)
             else:
-                node.write_in(format, change)
+                node.written_behind_in(format, change)
         except Exception as raised:  # noqa: BLE001 - told as the format's failed write, never answered as written
             failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
             self.changes.failed(format, failed.said, Path(change.file), change.position)
