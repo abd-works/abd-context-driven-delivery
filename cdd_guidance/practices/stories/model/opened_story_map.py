@@ -13,7 +13,7 @@ from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
 from harness.graph.node_lines import NodeLines
-from harness.graph.opened_model import EditKind, LinesEdit, OpenedModel
+from harness.graph.opened_model import EditKind, LinesEdit
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
@@ -23,8 +23,10 @@ from cdd_guidance.practices.stories.model.node_changes import FilesWritten, Node
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
-from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
+from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads
+from cdd_guidance.practices.stories.model.opened_sections import OpenedSections
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
+from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph, StoryLinksMovedInGraph
 from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, links_to_moved_files, relative_imports_moved
@@ -66,7 +68,7 @@ class StoryMapEditRefused(Exception):
         self.reason = reason
 
 
-class OpenedStoryMap(OpenedModel["StoryMap"]):
+class OpenedStoryMap(OpenedSections):
     """*OpenedStoryMap* is where one story map was opened in a session (*OpenedModel*), whose knowledge graph builds the
     map the Story UI and an agent edit (``shown``). An edit is saved on the own lines of the nodes it changes, as an
     outline story map (*OutlineNodeLines*) or a scenarios document (*ScenarioNodeLines*) writes them, and the graph
@@ -76,7 +78,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     ``lines_written_in``). A story test in code, which is merged onto its story map, is opened to be read. ``refusal``
     says why an edit is refused."""
 
-    moved_in_graph = StoryMovedInGraph
+    moved_in_graph = SectionsInGraph
 
     def __init__(self, path: Path, session: Session) -> None:
         # The story map's module imports this one, so the class whose practice reads the file is imported when opened.
@@ -197,26 +199,6 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             return text.rstrip("\r\n") + "\n" if text is not None else None
 
         return self._slice_written(undelivered)
-
-    def _slice_written(self, change: Callable[[DeliveredLines], str | None]) -> tuple[Path, Callable[[], bool]] | None:
-        """The thin slice beside the file, and the write of the text change makes of it, through the lines the knowledge
-        graph keeps of the file (*NodeLines* ``rewrite_file`` on its File node), so the graph's nodes read from it below
-        the change move with it, answering whether change made one; none when the file keeps no thin slice."""
-        # The thin slice's markdown imports the story map's module, which imports this one.
-        from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
-
-        path, texts = self._slice_path, self._session.graph.file_texts
-        if path is None:
-            return None
-
-        def write() -> bool:
-            text = change(DeliveredLines("".join(texts.of(path))))
-            if text is None:
-                return False
-            self._file_rewritten(path, text)
-            return True
-
-        return path, write
 
     def save_described(self, part: StoryNode) -> StoryMap:
         """Save the description edit of part, made on the map last shown, by rendering it through the markdown adapter
@@ -1041,13 +1023,6 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._refused_off_own_lines()
         return self._save_on_own_lines(LinesEdit(added, nodes, put, change))
 
-    def _scenarios_file_holding(self, story: StoryNode) -> OpenedStoryMap | None:
-        """The scenarios file the knowledge graph read story's scenarios from, such as its sub-epic's, as the map shown
-        from the graph names it (``scenarios_files``), opened in the session; none when the graph read them from none. The story map shows none of the scenarios a
-        scenarios file holds, so a scenario added through it belongs there."""
-        held = [self._session.paths.path_named(file) for file in getattr(story, "scenarios_file_paths", [])]
-        return next((OpenedStoryMap(path, self._session) for path in held if not is_story_map_file(path) and path.resolve() != self._path), None)
-
     def _scenario_added_on(self, holding: OpenedStoryMap, story: StoryNode, added: StoryNode) -> StoryMap:
         """Save added, a scenario added to story through this story map, in holding, the scenarios file that holds
         story's scenarios, as an edit of that file's own story node, then answer this map as the graph then holds
@@ -1206,20 +1181,6 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._refused_off_own_lines()
         texts = self._session.graph.file_texts
         return self._save_on_own_lines(LinesEdit(increment, [], lambda lines, node: True, lambda in_graph: in_graph.increment_described(nodes[0], increment.description_text), (self._slice_path, lambda: IncrementNodeLines(nodes[0], texts).described(increment.description_text))))
-
-    def _increment_nodes(self, increment: StoryNode) -> list[Node]:
-        """The knowledge graph's node of increment read from the thin slice beside the file; none when it keeps none."""
-        path = self._slice_path
-        if path is None or self.refusal:
-            return []
-        file = self._named_in_graph(path)
-        return [node for node in self._practice.reading.in_graph.nodes() if node.source is not None and node.source.file == file and node.type == "Increment" and node.name == increment.name][:1]
-
-    @property
-    def _slice_path(self) -> Path | None:
-        """The thin slice beside the file, when it keeps one."""
-        path = StoryMapFiles(self._path.parent).thin_slicing() if self.keeps_increments else None
-        return path.resolve() if path is not None else None
 
     def _save_delivery(self, story: StoryNode, increment: Increment, edit: Callable[[DeliveredLines], str | None]) -> StoryMap:
         """Write the thin slice as edit writes its lines (``_slice_written``) and have the knowledge graph relate story
@@ -1556,6 +1517,30 @@ class UnopenedStoryMap:
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_section(self, owner: StoryNode, change: Callable) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_notes(self, story: StoryNode, notes: str) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_estimated(self, epic: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_front_matter(self, story: StoryNode, front_matter: str) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_retires(self, increment: Increment, taken_out: StoryNode | None, put_in: StoryNode | None) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_stories_ordered(self, increment: Increment) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def target_of(self, path: str) -> str:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def grounds_of(self, owner: StoryNode) -> list[StoryNode]:
+        return list(owner.backgrounds)
 
 
 class StepMove(NamedTuple):

@@ -112,7 +112,7 @@ class DrawIOStory(LaidOutStory):
         return self.slug if seen == 0 else f"{self.slug}-{seen + 1}"
 
     def cells(self, parent_id: str) -> List["DrawIOStoryMap.Vertex"]:
-        actor = self.actors[0].strip() if self.actors else ""
+        actor = self.actors_said
         cell_id = f"{parent_id}/{self.cell_slug}"
         drawn: List[DrawIOStoryMap.Vertex] = []
         if actor:

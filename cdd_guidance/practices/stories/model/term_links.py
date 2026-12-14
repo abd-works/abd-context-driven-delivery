@@ -152,6 +152,14 @@ class TermLinks:
             if self.relinked.links_terms_of(example, headings, lambda: self._row_links(example)):
                 self._link_row(example)
 
+    def link_again(self, nodes: list["Node"]) -> None:
+        """Link each of nodes, a step or an example whose lines an edit just wrote and whose links were let go."""
+        for node in nodes:
+            if node.type == "Example":
+                self._link_row(node)
+            else:
+                self._link_step(node)
+
     def _row_links(self, example: "Node") -> Iterator[TermLink]:
         """Each link the headings of example's table write."""
         for written in (example.get_fact("heading_links") or {}).values():

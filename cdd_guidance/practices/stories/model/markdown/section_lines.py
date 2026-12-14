@@ -1,0 +1,372 @@
+"""SectionLines. The lines a scenarios file writes one story or one scenario on, edited line by line: its background, its
+note, the columns of its examples table and the links their header and cells write, so every other line of the file stays
+as a person wrote it. EpicLines does the same for the estimate a story map writes under an epic."""
+
+from __future__ import annotations
+
+import re
+from typing import Callable, List, NamedTuple, Optional, Tuple
+
+from cdd_guidance.practices.stories.model.markdown.links import unlink
+from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, TABLE_LINE, strip_markup, table_cells
+from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
+from cdd_guidance.practices.stories.model.story_map import SHARED_BACKGROUND
+
+_LINE_BREAK = "  "
+_NOTE = re.compile(r"^>\s?")
+# A step's line up to the first of its words: ``*Given* `` or ``- Given ``.
+_STEP_OPENED = re.compile(r"^\s*(?:\*(?:Given|When|Then|And|But)\*|[-*]\s+(?:Given|When|Then|And|But)\b)\s*", re.IGNORECASE)
+_FENCE = "```"
+# The line that opens and closes a file's front matter.
+_FRONT_MATTER = "---"
+_EPIC_HEADING = re.compile(r"^#{1,6}\s+\(E\)")
+_OUTLINE_HEADING = re.compile(r"^#{1,6}\s+\((?:E|S(?::\w+)?)\)")
+_ESTIMATE = re.compile(r"^\s*\*\s+\S")
+_EXAMPLES_HEADING = re.compile(r"^#{1,6}\s+Examples\s*$", re.IGNORECASE)
+
+
+class SectionLinesRefused(ValueError):
+    """An edit of a section names something its lines do not write, such as a column no table of it has."""
+
+
+class TablePlace(NamedTuple):
+    """Where one examples table is written: the heading of the group above it, empty for none, and the lines of its
+    header and of its last row."""
+
+    group: str
+    header: int
+    last: int
+
+
+class SectionLines:
+    """*SectionLines* are the lines of a scenarios file, and the section of them one story or scenario is written on: from
+    its heading, the line heading counted from 1, to the next story or scenario, a story's own ending where its
+    Behaviors or its first scenario begins. Each edit changes ``lines`` in place; ``text`` is the file as edited."""
+
+    def __init__(self, text: str, heading: int) -> None:
+        self._ending = "\r\n" if "\r\n" in text else "\n"
+        self.lines = text.splitlines()
+        self.heading = heading - 1
+        self.level = _level(self.lines[self.heading])
+        self.is_scenario = heading_of(self.lines[self.heading])[0] == "scenario"
+
+    @property
+    def text(self) -> str:
+        return self._ending.join(self.lines) + self._ending
+
+    @property
+    def end(self) -> int:
+        """The line just after its last."""
+        for at in range(self.heading + 1, len(self.lines)):
+            kind, level = heading_of(self.lines[at])[0], _level(self.lines[at])
+            if kind in ("story", "scenario") or (self.is_scenario and kind != "background" and 0 < level < self.level):
+                return at
+            if not self.is_scenario and kind == "heading" and ends_story_notes(self.lines[at]):
+                return at
+        return len(self.lines)
+
+    ## its background
+
+    def background_put(self, name: str, givens: List[Tuple[str, str]]) -> None:
+        """Put in a background called name, its givens each a keyword and what it says: a scenario's under its heading and
+        what is said there, before its steps; a story's after its notes and its examples, before its scenarios."""
+        shared = self.is_scenario or name == SHARED_BACKGROUND
+        heading = f"{'#' * min(self.level + 1, 6)} {'Background' if shared else f'Story Background: {name}'}"
+        at = self._first_step if self.is_scenario else self.end
+        self._put(at, [heading, "", *_steps_written(givens)])
+
+    def background_taken(self, heading: int) -> None:
+        """Take out the background headed at line heading, with its givens and the blank lines after them."""
+        first, last = heading - 1, self._steps_of(heading)[-1] if self._steps_of(heading) else heading - 1
+        last = self._fence_after(last)
+        while last + 1 < len(self.lines) and not self.lines[last + 1].strip():
+            last += 1
+        del self.lines[first:last + 1]
+
+    def background_renamed(self, heading: int, name: str) -> None:
+        """Call the story background headed at line heading name."""
+        self.lines[heading - 1] = f"{self.lines[heading - 1].split(':', 1)[0]}: {name}"
+
+    def given_said(self, heading: int, at: int, text: str) -> None:
+        """Write text as what the at-th given of the background headed at line heading says, its keyword kept."""
+        line = self._steps_of(heading)[at]
+        self.lines[line] = _said(self.lines[line], text)
+
+    def _steps_of(self, heading: int) -> List[int]:
+        """The line of each step under the heading at line heading, up to the blank line that closes them, a fence
+        between two of them passed over."""
+        found: List[int] = []
+        fenced = False
+        for at in range(heading, len(self.lines)):
+            line = self.lines[at]
+            if line.strip().startswith(_FENCE):
+                fenced = not fenced
+            elif not fenced and STEP_LINE.match(line):
+                found.append(at)
+            elif not fenced and (heading_of(line)[0] or (found and not line.strip() and not self._fence_follows(at))):
+                break
+        return found
+
+    def _fence_follows(self, at: int) -> bool:
+        return at + 1 < len(self.lines) and self.lines[at + 1].strip().startswith(_FENCE)
+
+    def _fence_after(self, at: int) -> int:
+        """The last line of the fence under the step at line at, else at."""
+        opened = next((each for each in (at + 1, at + 2) if each < len(self.lines) and self.lines[each].strip().startswith(_FENCE)), None)
+        if opened is None or any(self.lines[each].strip() for each in range(at + 1, opened)):
+            return at
+        return next((each for each in range(opened + 1, len(self.lines)) if self.lines[each].strip().startswith(_FENCE)), at)
+
+    ## its note
+
+    def note_written(self, note: str) -> None:
+        """Write note quoted after its steps, in place of the note there; take that note out when note is empty."""
+        steps = self._own_steps
+        if not steps:
+            raise SectionLinesRefused("it has no step for a note to be written after")
+        noted = [at for at in range(steps[-1], self.end) if _NOTE.match(self.lines[at])]
+        if noted:
+            first, last = noted[0], noted[-1]
+            while last + 1 < len(self.lines) and not self.lines[last + 1].strip():
+                last += 1
+            del self.lines[first:last + 1]
+        if note.strip():
+            self._put(self._fence_after(steps[-1]) + 1, [f"> {line}".rstrip() for line in note.strip().splitlines()])
+        else:
+            self._trimmed()
+
+    @property
+    def _own_steps(self) -> List[int]:
+        """The line of each step of the scenario, those of a background of its own among them."""
+        fenced, found = False, []
+        for at in range(self.heading + 1, self.end):
+            if self.lines[at].strip().startswith(_FENCE):
+                fenced = not fenced
+            elif not fenced and STEP_LINE.match(self.lines[at]):
+                found.append(at)
+        return found
+
+    @property
+    def _first_step(self) -> int:
+        steps = self._own_steps
+        return steps[0] if steps else self.end
+
+    ## whether its steps run through examples
+
+    def made_plain(self) -> None:
+        """Head it a scenario, not an outline, and take out the Examples heading and the table's header it keeps once the
+        table holds no row."""
+        marks, _, name = self.lines[self.heading].partition("Scenario Outline")
+        self.lines[self.heading] = f"{marks}Scenario{name}"
+        left = [at for at in range(self.heading + 1, self.end) if _EXAMPLES_HEADING.match(self.lines[at]) or TABLE_LINE.match(self.lines[at])]
+        for at in reversed(left):
+            after = at + 1
+            while after < len(self.lines) and not self.lines[after].strip():
+                after += 1
+            del self.lines[at:after]
+        self._trimmed()
+
+    ## the columns of its examples tables
+
+    def tables(self) -> List[TablePlace]:
+        """Where each examples table of the section is written, in order."""
+        found: List[TablePlace] = []
+        group, opened = "", None
+        for at in range(self.heading + 1, self.end + 1):
+            line = self.lines[at] if at < self.end else ""
+            if TABLE_LINE.match(line):
+                opened = at if opened is None else opened
+                continue
+            if opened is not None:
+                found.append(TablePlace(group, opened, at - 1))
+                opened = None
+            kind, _ = heading_of(line)
+            if kind:
+                group = strip_markup(HEADING_PATTERN.match(line).group(2)) if kind == "heading" else ""
+        return found
+
+    def table(self, group: str) -> TablePlace:
+        """The table under the heading of group, or the only one when group is empty; refused when the section writes
+        several and group names none of them."""
+        held = self.tables()
+        found = [each for each in held if each.group == group] if group else held
+        if len(found) != 1:
+            named = ", ".join(each.group or "one under no group" for each in held) or "none"
+            raise SectionLinesRefused(f"it writes no one examples table {group!r}: its tables are {named}" if group or not held else f"it writes several examples tables: name one of {named}")
+        return found[0]
+
+    def headers(self, table: TablePlace) -> List[str]:
+        return [strip_markup(cell) for cell in table_cells(self.lines[table.header]) or []]
+
+    def column_put(self, group: str, name: str, before: str) -> None:
+        """Put a column called name in the table of group, before the column before, else last, every cell of it empty."""
+        table = self.table(group)
+        headers = self.headers(table)
+        if name in headers:
+            raise SectionLinesRefused(f"its table has a column {name} already")
+        at = self._column(headers, before) if before else len(headers)
+        self._cells_rewritten(table, lambda line, cells: [*cells[:at], name if line == table.header else "---" if line == table.header + 1 else "", *cells[at:]])
+
+    def column_renamed(self, group: str, name: str, new: str) -> None:
+        """Call the column name of the table of group new, the link its header writes kept, and write each ``<name>`` a
+        step of the section says as ``<new>``, since an outline's step takes its value from the column it names."""
+        table = self.table(group)
+        headers = self.headers(table)
+        if new in headers:
+            raise SectionLinesRefused(f"its table has a column {new} already")
+        at = self._column(headers, name)
+        self._cells_rewritten(table, lambda line, cells: [cell.replace(name, new, 1) if line == table.header and place == at else cell for place, cell in enumerate(cells)])
+        for line in self._own_steps if self.is_scenario else []:
+            self.lines[line] = self.lines[line].replace(f"<{name}>", f"<{new}>")
+
+    def column_moved(self, group: str, name: str, before: str) -> None:
+        """Move the column name of the table of group just before the column before, else last."""
+        table = self.table(group)
+        headers = self.headers(table)
+        at = self._column(headers, name)
+        rest = [each for each in range(len(headers)) if each != at]
+        to = rest.index(self._column(headers, before)) if before else len(rest)
+        order = [*rest[:to], at, *rest[to:]]
+        self._cells_rewritten(table, lambda line, cells: [cells[each] for each in order if each < len(cells)])
+
+    def column_taken(self, group: str, name: str) -> None:
+        """Take the column name out of the table of group; refused when a step of the section says ``<name>``, or when it
+        is the only column."""
+        table = self.table(group)
+        headers = self.headers(table)
+        at = self._column(headers, name)
+        if len(headers) == 1:
+            raise SectionLinesRefused(f"{name} is the only column of its table: remove its examples instead")
+        if self.is_scenario and any(f"<{name}>" in self.lines[line] for line in self._own_steps):
+            raise SectionLinesRefused(f"a step takes its value from the column {name}: change what the step says first")
+        self._cells_rewritten(table, lambda line, cells: [cell for place, cell in enumerate(cells) if place != at])
+
+    def first_header_linked(self, line: int, target: str) -> None:
+        """Link the header of the first column of the table whose row is line, counted from 1, to target; take its link
+        out when target is empty."""
+        top = line - 1
+        while top > 0 and TABLE_LINE.match(self.lines[top - 1]):
+            top -= 1
+        cells = table_cells(self.lines[top]) or []
+        self.lines[top] = _row([_linked(unlink(cells[0]), target) if target else unlink(cells[0]), *cells[1:]], self.lines[top])
+
+    def cell_linked(self, line: int, name: str, path: str) -> None:
+        """Link the first cell of the row at line that names the example called name to it, at path; take the link to it
+        out when path is empty."""
+        cells = table_cells(self.lines[line - 1]) or []
+        at = next((place for place, cell in enumerate(cells) if place and name in strip_markup(unlink(cell))), None)
+        if at is None:
+            raise SectionLinesRefused(f"no cell of its row names {name}")
+        words = unlink(cells[at])
+        cells[at] = words.replace(name, f"[{name}](#{path})", 1) if path else words
+        self.lines[line - 1] = _row(cells, self.lines[line - 1])
+
+    def _column(self, headers: List[str], name: str) -> int:
+        if name not in headers:
+            raise SectionLinesRefused(f"its table has no column {name}; its columns are {', '.join(headers)}")
+        return headers.index(name)
+
+    def _cells_rewritten(self, table: TablePlace, written: Callable[[int, List[str]], List[str]]) -> None:
+        for at in range(table.header, table.last + 1):
+            self.lines[at] = _row(written(at, table_cells(self.lines[at]) or []), self.lines[at])
+
+    ## its lines moved into another section
+
+    def block(self, first: int, last: int) -> List[str]:
+        """Take out the lines first to last, counted from 1, with the blank line after them when one parts them from the
+        next, and answer them without it."""
+        held = self.lines[first - 1:last]
+        while held and not held[-1].strip():
+            held.pop()
+        after = last
+        if after < len(self.lines) and not self.lines[after].strip() and first > 1 and not self.lines[first - 2].strip():
+            after += 1
+        del self.lines[first - 1:after]
+        return held
+
+    def _put(self, at: int, block: List[str]) -> None:
+        """Put block in before line at, parted by one blank line from what is above and below it."""
+        while at > 0 and not self.lines[at - 1].strip():
+            at -= 1
+        after = at
+        while after < len(self.lines) and not self.lines[after].strip():
+            after += 1
+        self.lines[at:after] = ["", *block, *([""] if after < len(self.lines) else [])]
+
+    def _trimmed(self) -> None:
+        while self.lines and not self.lines[-1].strip():
+            self.lines.pop()
+
+
+class EpicLines:
+    """*EpicLines* are the lines of a story map, and those an epic's estimate is written on among them: its ``* approx ...``
+    line, wherever it stands from the epic's heading, at line heading counted from 1, to the next epic's."""
+
+    def __init__(self, text: str, heading: int) -> None:
+        self._ending = "\r\n" if "\r\n" in text else "\n"
+        self.lines = text.splitlines()
+        self.heading = heading - 1
+
+    @property
+    def text(self) -> str:
+        return self._ending.join(self.lines) + self._ending
+
+    def estimated(self, estimate: str) -> None:
+        """Write estimate over the epic's estimate line, else on a line of its own after what is said under its heading;
+        take the line out when estimate is empty."""
+        end = next((at for at in range(self.heading + 1, len(self.lines)) if _EPIC_HEADING.match(self.lines[at])), len(self.lines))
+        written = next((at for at in range(self.heading + 1, end) if _ESTIMATE.match(self.lines[at])), None)
+        if written is not None:
+            self.lines[written:written + 1] = [f"* {estimate}"] if estimate else []
+            if not estimate and not self.lines[written - 1].strip() and written < len(self.lines) and not self.lines[written].strip():
+                del self.lines[written]
+            return
+        if not estimate:
+            return
+        at = next((each for each in range(self.heading + 1, end) if _OUTLINE_HEADING.match(self.lines[each])), end)
+        while at > self.heading + 1 and not self.lines[at - 1].strip():
+            at -= 1
+        self.lines[at:at] = ["", f"* {estimate}", *([""] if at < len(self.lines) and self.lines[at].strip() else [])]
+
+
+def with_front_matter(text: str, front_matter: str) -> str:
+    """text, a scenarios file's, opening with front_matter between its ``---`` lines, which are written when it gives
+    none, in place of the front matter there; with none when it is empty."""
+    ending = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines()
+    closing = next((at for at, line in enumerate(lines[1:], start=1) if line.strip() == _FRONT_MATTER), None) if lines and lines[0].strip() == _FRONT_MATTER else None
+    body = lines[closing + 1:] if closing is not None else lines
+    while body and not body[0].strip():
+        body.pop(0)
+    said = [line for line in front_matter.strip().splitlines() if line.strip() != _FRONT_MATTER]
+    opened = [_FRONT_MATTER, *said, _FRONT_MATTER, ""] if said else []
+    return ending.join([*opened, *body]) + ending
+
+
+def _level(line: str) -> int:
+    found = HEADING_PATTERN.match(line)
+    return len(found.group(1)) if found is not None else 0
+
+
+def _said(line: str, text: str) -> str:
+    """line, a step's, saying text after its keyword, its line break kept."""
+    return _STEP_OPENED.match(line).group(0) + text.strip() + (_LINE_BREAK if line.endswith(_LINE_BREAK) else "")
+
+
+def _steps_written(givens: List[Tuple[str, str]]) -> List[str]:
+    """givens as step lines, every one another follows ending in a markdown line break, an And or a But indented under
+    the given it continues."""
+    lines = [f"{'' if keyword == 'Given' else '  '}*{keyword}* {text}" for keyword, text in givens]
+    return [line + _LINE_BREAK if at + 1 < len(lines) else line for at, line in enumerate(lines)]
+
+
+def _linked(words: str, target: str) -> str:
+    """words as a link to target, the marks that underline a term kept around the link."""
+    underlined = words.startswith("++") and words.endswith("++") and len(words) > 4
+    return f"++[{words[2:-2]}]({target})++" if underlined else f"[{words}]({target})"
+
+
+def _row(cells: List[str], read: str) -> str:
+    """cells as a table line, at the indent read was written at."""
+    indent = read[: len(read) - len(read.lstrip())]
+    return f"{indent}| {' | '.join(cells)} |"

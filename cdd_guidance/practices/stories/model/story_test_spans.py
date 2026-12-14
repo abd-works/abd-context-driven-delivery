@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
+from cdd_guidance.practices.stories.model.section_in_code import SectionInCode
+from cdd_guidance.practices.stories.model.story_map import Scenario
 from cdd_guidance.practices.stories.model.story_test_blocks import decorated_through, depth_of
 from cdd_guidance.practices.stories.model.story_writing import OUTLINE_EXAMPLES, SCENARIO_EXAMPLES
 
@@ -41,6 +43,8 @@ class SpanAsRead:
     # The first and last line of a stretch of its parts taken out, with the blank lines that parted them from the rest.
     taken: Optional[Tuple[int, int]] = None
     taken_out: bool = False
+    # Its lines as an edit of its comment lines or its backgrounds leaves them (*SectionInCode*); none for any other edit.
+    rewritten: Optional[List[str]] = None
 
     @classmethod
     def from_lines(cls, lines: List[str], writing: Any, opening: int = 0, said: Optional["re.Pattern"] = None, said_in: Optional[range] = None) -> "SpanAsRead":
@@ -170,6 +174,8 @@ class SpanAsRead:
         taken out."""
         if self.taken_out:
             return []
+        if self.rewritten is not None:
+            return self.rewritten
         if self.moved is not None:
             return self._moved_rendered(lines)
         if self.taken is not None:
@@ -227,6 +233,16 @@ class StoryTestLines:
         each counted from its span's first line; refused when one of them begins no part."""
         if not read.span_as_read.parts_taken(arguments["first"], arguments["last"]):
             raise OwnLinesNotWritten(self, "parts_taken")
+
+    def _section_written(self, read: "StoryTestLines", operation: str, arguments: Dict[str, Any]) -> bool:
+        """Whether operation is an edit of read's comment lines or its backgrounds, its lines written so
+        (*SectionInCode*); refused when its block has no place for what the edit writes."""
+        if operation not in SectionInCode.EDITS:
+            return False
+        read.span_as_read.rewritten = SectionInCode(read.span_as_read, isinstance(read, Scenario)).made(operation, arguments)
+        if read.span_as_read.rewritten is None:
+            raise OwnLinesNotWritten(self, operation)
+        return True
 
     def _taken_out(self, read: "StoryTestLines", operation: str) -> bool:
         """Whether operation takes read's block out, marking it so."""

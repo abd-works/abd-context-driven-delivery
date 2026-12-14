@@ -85,6 +85,7 @@ story:
 scenario:
   fidelity: scenarios
   is_outline: boolean
+  note?: string
   background?: [background]
   steps: [step]
   examples?: [example]

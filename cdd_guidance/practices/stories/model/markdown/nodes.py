@@ -25,7 +25,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
-from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
+from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, actors_in
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
@@ -125,6 +125,9 @@ class MarkdownScenario(Scenario):
         lines = [self.heading(_TEMPLATE_SCENARIO_MARKS), "", *step_block_lines(steps)]
         if self.examples:
             lines.extend(["", *example_table_lines(self.examples, _TEMPLATE_SCENARIO_MARKS)])
+        if self.note:
+            steps_end = 2 + len(step_block_lines(steps))
+            lines[steps_end:steps_end] = ["", *(f"> {line}".rstrip() for line in self.note.splitlines())]
         return lines if lines[-1] == "" else lines + [""]
 
     def document_text(self) -> str:
@@ -323,7 +326,7 @@ class OutlinedNode:
         elif operation == "edit_description":
             read.description_text = arguments["description"].strip()
         elif operation == "change_actor":
-            read.actors = [arguments["actor"].strip()] if arguments["actor"].strip() else []
+            read.actors = actors_in(arguments["actor"])
         elif operation == "change_kind" and isinstance(read, Story):
             read.story_type = StoryType(arguments["kind"])
         else:
@@ -399,7 +402,7 @@ class MarkdownStory(OutlinedNode, Story):
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This story as an outline heading at level, linked to its own file when links name one, with its
         backgrounds and scenarios one heading level below."""
-        actor = f"{strip_backticks(self.actors[0])} " if self.actors else ""
+        actor = f"{strip_backticks(self.actors_said)} " if self.actors else ""
         heading = f"{'#' * min(level, _DEEPEST_HEADING)} {self.story_type.outline_mark} {actor}--> {self.label(links)}"
         lines = _outlined(self, heading)
         if not self.scenarios and not self.backgrounds:

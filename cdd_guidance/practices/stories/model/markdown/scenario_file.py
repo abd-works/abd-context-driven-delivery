@@ -38,6 +38,8 @@ _OUTLINE_HEADING = re.compile(r"^#+\s+Scenario\s+Outline\b", re.IGNORECASE)
 _STORY_HEADING = re.compile(r"^#+\s+Story(?!\s+Background\b)\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE)
 _ITALIC_STEP = re.compile(r"^\s*\*(Given|When|Then|And|But)\*\s+(.+?)\s*$", re.IGNORECASE)
 _BULLET_STEP = re.compile(r"^\s*[-*]\s+(Given|When|Then|And|But)\b\s*(.+?)\s*$", re.IGNORECASE)
+# A line quoted after a scenario's steps: the note a person keeps about the scenario, such as one asked for and not built.
+_NOTE_LINE = re.compile(r"^>\s?(.*)$")
 _H1 = re.compile(r"^#\s+(.+)$")
 _PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN}
 # The line that opens and closes a file's front matter.
@@ -260,6 +262,9 @@ class ScenarioFileReading:
         if match is not None:
             self._step_line(match.group(1), unlink(match.group(2)).strip())
             return
+        note = _NOTE_LINE.match(self.raw) if self.scenario is not None and self.scenario.steps else None
+        if note is not None:
+            self.scenario.note = "\n".join(part for part in (self.scenario.note, note.group(1).rstrip()) if part)
         fields = self.examples.row(self.raw)
         self.container.append(KeptLine(self.kept) if fields is None else ExampleLine(self._record_example(fields)))
 

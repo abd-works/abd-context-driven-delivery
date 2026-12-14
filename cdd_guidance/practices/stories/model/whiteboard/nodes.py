@@ -88,7 +88,7 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
     def card_text(self) -> str:
         """The card's words: its actor in italics on the first line, when it has one, then its name, linked to its own
         file when it has one."""
-        actor = self.actors[0].strip() if self.actors else ""
+        actor = self.actors_said
         name = f"[{self.name}]({self.file_link})" if self.file_link else self.name
         return f"*{actor}*\n{name}" if actor else name
 

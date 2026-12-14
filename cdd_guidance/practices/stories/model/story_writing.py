@@ -76,7 +76,7 @@ def as_read(written: Optional[WrittenBlock], language: Optional[CodeLanguage], k
 
 def actor_lines(story: Story, prefix: str) -> List[str]:
     """The line of the story's comment that names the actor it points from; none when it names no actor."""
-    actor = (story.actors[0] if story.actors else "").strip()
+    actor = story.actors_said
     return [f"{prefix}Actor: {actor}"] if actor else []
 
 

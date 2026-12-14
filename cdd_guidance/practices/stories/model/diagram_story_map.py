@@ -6,7 +6,7 @@ import math
 from functools import cached_property
 from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
-from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType
+from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType, actors_in
 from harness.guidance.practice_formats import Written
 
 def drawn_shape(epic: Epic) -> tuple:
@@ -354,7 +354,7 @@ class DiagramStoryMap(StoryMap):
             story = self.story_class(cell.text, len(owner.node.stories) + 1, cell.story_type)
             actor = actors[id(cell)].text.strip() if id(cell) in actors else cell.actor
             if actor:
-                story.actors = [actor]
+                story.actors = actors_in(actor)
             owner.node.stories.append(story)
 
     def _actors_of(self, stories: List[DiagramStoryCell], actors: List[DiagramStoryCell]) -> Dict[int, DiagramStoryCell]:

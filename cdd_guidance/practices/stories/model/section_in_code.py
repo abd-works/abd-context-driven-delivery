@@ -1,0 +1,133 @@
+"""SectionInCode. What an edit writes on the lines of a story's or a scenario's block in a story test, in any language,
+besides its name and its steps: the comment lines that describe a story, the line that carries the examples its scenarios
+share, and a background, every other line as read."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+
+from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, story_description, story_notes_lines
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.stories.model.story_map import Background, Story
+    from cdd_guidance.practices.stories.model.story_test_spans import SpanAsRead
+
+# The comment line that names a story, and what it opens with, in any language's comment mark.
+_STORY_SAID = re.compile(r"^(?P<lead>\s*(?:#|//|/?\*+)\s*)Story:")
+# What each comment line that describes a story opens with after its comment mark.
+_DESCRIBED = re.compile(rf"^(?:Actor:|Kind:|{re.escape(FRONT_MATTER_MARK)}(?:\s|$)|{re.escape(NOTES_MARK)}(?:\s|$))")
+_SHARED_EXAMPLES = "background-examples:"
+# The line that opens a background's block, in each language, with the scope it names.
+_BACKGROUND_BLOCK = re.compile(r"^\s*(?:with background\.(?P<attribute>\w+)\s*:|background\(\s*(?:['\"](?P<called>\w+)['\"])?)")
+# A background a story test writes as comments, as Python writes a scenario's own.
+_BACKGROUND_COMMENT = re.compile(r"^\s*(?:#|//)\s*background:\s*(?P<name>.*?)\s*$")
+_GIVEN_COMMENT = re.compile(r"^(?P<lead>\s*(?:#|//)\s*background-step:\s*(?:Given|And|But)\s*\|\s*)(?P<text>.*)$")
+# A given of a background's block: its call up to its words, and its words in their quotes.
+_GIVEN_CALL = re.compile(r"^(?P<lead>\s*(?:with\s+)?(?:given|and_|but_|\}?\)?\.(?:and|but))\(\s*)(?P<words>(?P<quote>['\"`])(?:\\.|(?!(?P=quote)).)*(?P=quote))")
+
+
+class SectionInCode:
+    """*SectionInCode* is the block of a story or a scenario in a story test, with the comment lines above it, as the
+    format's adapter read it for one edit (*SpanAsRead*); each edit answers the block's lines as it leaves them, or none
+    when the block writes nothing the edit changes and has no place for it."""
+
+    # The edits a section takes, by the name a span is told them by.
+    EDITS = ("described", "shared_examples_written", "background_put", "background_taken", "given_said")
+
+    def __init__(self, span: "SpanAsRead", is_scenario: bool) -> None:
+        self._span = span
+        self._lines = list(span.lines)
+        self._is_scenario = is_scenario
+
+    def made(self, operation: str, arguments: Dict[str, Any]) -> Optional[List[str]]:
+        """The lines once operation, one of ``EDITS``, is made with arguments."""
+        return getattr(self, f"_{operation}")(**arguments)
+
+    def _described(self, story: "Story") -> Optional[List[str]]:
+        """Its actors, its kind, its front matter and its notes written anew under the comment line that names it."""
+        named = next((at for at in range(self._span.opening) if _STORY_SAID.match(self._lines[at])), None)
+        if named is None:
+            return None
+        lead = _STORY_SAID.match(self._lines[named]).group("lead")
+        mark = lead.strip()
+        said = [at for at in range(named + 1, self._span.opening) if self._lines[at].strip().startswith(mark) and _DESCRIBED.match(self._lines[at].strip()[len(mark):].strip())]
+        kept = [line for at, line in enumerate(self._lines) if at not in said]
+        return [*kept[:named + 1], *story_description(story, lead), *story_notes_lines(story, lead), *kept[named + 1:]]
+
+    def _shared_examples_written(self, rows: Dict[str, Any]) -> List[str]:
+        """The line that carries the examples its scenarios share written anew with rows; a story test that carries none
+        builds them in its own code, so it is left as it is."""
+        at = next((at for at, line in enumerate(self._lines) if _SHARED_EXAMPLES in line), None)
+        if at is not None:
+            self._lines[at] = f"{self._lines[at].split(_SHARED_EXAMPLES, 1)[0]}{_SHARED_EXAMPLES} {json.dumps(rows, ensure_ascii=False)}"
+        return self._lines
+
+    def _background_put(self, background: "Background") -> List[str]:
+        """background put in first in its block."""
+        writing = self._span.writing
+        inner = self._inner
+        written = writing.scenario_background_lines(background, "") if self._is_scenario else _outdented(writing.story_background_lines(background))
+        at = self._first_inside
+        parted = [""] if not self._is_scenario and writing.scenario_gap and at < len(self._lines) and self._lines[at].strip() else []
+        return [*self._lines[:at], *(f"{inner}{line}" if line else line for line in written), *parted, *self._lines[at:]]
+
+    def _background_taken(self, name: str) -> List[str]:
+        """The background called name taken out with the blank lines after it; a block that writes none is left."""
+        found = self._background(name)
+        if found is None:
+            return self._lines
+        first, last = found
+        while last + 1 < len(self._lines) and not self._lines[last + 1].strip():
+            last += 1
+        return [*self._lines[:first], *self._lines[last + 1:]]
+
+    def _given_said(self, name: str, at: int, text: str) -> List[str]:
+        """The words of the at-th given of the background called name written as text; a block that writes no such given
+        is left."""
+        found = self._background(name)
+        givens = [line for line in range(found[0], found[1] + 1) if _GIVEN_CALL.match(self._lines[line]) or _GIVEN_COMMENT.match(self._lines[line])] if found else []
+        if at < len(givens):
+            line = givens[at]
+            said = _GIVEN_COMMENT.match(self._lines[line])
+            if said is not None:
+                self._lines[line] = f"{said.group('lead')}{text}"
+            else:
+                call = _GIVEN_CALL.match(self._lines[line])
+                self._lines[line] = f"{call.group('lead')}{self._span.writing.quoted(text)}{self._lines[line][call.end():]}"
+        return self._lines
+
+    def _background(self, name: str) -> Optional[Tuple[int, int]]:
+        """The first and last line of the background called name: the one whose block or comment names it, else its only
+        one, since a background its scenarios share is written as the scope each language names it by."""
+        blocks = [(start, end, _scope_of(self._lines[start])) for start, end in self._span.parts if _BACKGROUND_BLOCK.match(self._lines[start])]
+        blocks += [(at, self._comment_end(at), _BACKGROUND_COMMENT.match(line).group("name")) for at, line in enumerate(self._lines) if at > self._span.opening and _BACKGROUND_COMMENT.match(line)]
+        called = [each for each in blocks if each[2] == name] or (blocks if len(blocks) == 1 else [])
+        return called[0][:2] if called else None
+
+    def _comment_end(self, at: int) -> int:
+        while at + 1 < len(self._lines) and _GIVEN_COMMENT.match(self._lines[at + 1]):
+            at += 1
+        return at
+
+    @property
+    def _inner(self) -> str:
+        opening = self._lines[self._span.opening]
+        return opening[: len(opening) - len(opening.lstrip())] + self._span.writing.language.indent
+
+    @property
+    def _first_inside(self) -> int:
+        parts = self._span.parts
+        return parts[0][0] if parts else self._span.opening + 1
+
+
+def _scope_of(line: str) -> str:
+    found = _BACKGROUND_BLOCK.match(line)
+    return found.group("attribute") or found.group("called") or ""
+
+
+def _outdented(lines: List[str]) -> List[str]:
+    """lines with the indent of the first taken off each."""
+    indent = len(lines[0]) - len(lines[0].lstrip()) if lines else 0
+    return [line[indent:] for line in lines]

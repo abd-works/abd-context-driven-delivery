@@ -84,7 +84,11 @@ class ExampleReferences:
         """Relate each example to the examples its cells link; a link to itself, or to a path no example is at, relates
         nothing."""
         for example in self.tree.examples():
-            for path in example.get_fact("example_links") or []:
-                for named in self._examples.at_path(path):
-                    if named.node_id != example.node_id:
-                        self._edges.relate("refersTo", example, named)
+            self.link_example(example)
+
+    def link_example(self, example: "Node") -> None:
+        """Relate example alone to the examples its cells link."""
+        for path in example.get_fact("example_links") or []:
+            for named in self._examples.at_path(path):
+                if named.node_id != example.node_id:
+                    self._edges.relate("refersTo", example, named)

@@ -483,6 +483,16 @@ class StoriesReading(PracticeReading):
         self._record_read_fidelities()
         self._warn_of_old_path_folders()
 
+    def linked_again(self, nodes: list[Node]) -> None:
+        """Link each of nodes, steps and examples whose lines an edit just wrote, to the classes and the examples it now
+        links, as a read of its file links it."""
+        for model in (self.domain_model, self.object_model):
+            if model is not None:
+                TermLinks(self.story_tree, model, None).link_again(nodes)
+        references = ExampleReferences(self.story_tree)
+        for example in (node for node in nodes if node.type == EXAMPLE_TYPE):
+            references.link_example(example)
+
     def _examples_placed_apart(self) -> list[Node]:
         """The examples placed apart that the refresh under way kept (``refresh_begins``); none on any other read."""
         held, self._placed_apart = self._placed_apart, None

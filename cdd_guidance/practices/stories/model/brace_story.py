@@ -12,7 +12,7 @@ from cdd_guidance.practices.stories.model.brace_spans import BraceCodeLines, Bra
 from cdd_guidance.practices.stories.model.brace_story_file import BraceStoryFile
 from cdd_guidance.practices.stories.model.code_story_map import CodeScenario, CodeStory, CodeStoryMap, StorySyntax, unescaped
 from cdd_guidance.practices.stories.model.story_file import StoryFile
-from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, Story
+from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, Story, actors_in
 from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlockWithComments
 from cdd_guidance.practices.stories.model.story_test_spans import EXAMPLES_SAID
 from cdd_guidance.practices.stories.model.story_writing import StepClause, StoryFilePlace, StoryWriting, actor_lines, background_examples_line, example_names_of, scenario_examples_lines, story_description, story_notes_lines
@@ -203,7 +203,7 @@ class BraceScenario(BraceCodeLines, CodeScenario):
             self._parts_moved(read, arguments)
         elif operation == "parts_taken":
             self._parts_taken(read, arguments)
-        elif not self._taken_out(read, operation):
+        elif not self._section_written(read, operation, arguments) and not self._taken_out(read, operation):
             raise OwnLinesNotWritten(self, operation)
 
 
@@ -255,14 +255,14 @@ class BraceStory(BraceCodeLines, CodeStory):
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "change_actor":
-            read.actors = [arguments["actor"]] if arguments["actor"] else []
+            read.actors = actors_in(arguments["actor"])
             if not span.marked and read.actors and not any(line.strip().endswith("*/") for line in span.lines[:span.opening]):
                 raise OwnLinesNotWritten(self, operation)
         elif operation == "scenario_put":
             span.part_put(span.writing.scenario_block(arguments["scenario"], ""), None)
         elif operation == "parts_moved":
             self._parts_moved(read, arguments)
-        else:
+        elif not self._section_written(read, operation, arguments):
             raise OwnLinesNotWritten(self, operation)
 
 

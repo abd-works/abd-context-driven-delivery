@@ -6,6 +6,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 from __future__ import annotations
 
 import copy
+import json
 import operator
 from contextlib import nullcontext
 import os
@@ -23,6 +24,8 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.field_text import FieldText
+from harness.graph.node_links import LinkText, WrittenLinks
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
@@ -41,9 +44,11 @@ from .node_links import NodeLinks
 from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
 from .shown_maps import SHOWN_MAPS
 from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
+from .step_terms import StepTerms, TermNotInStep
 from .story_copies import StoryCopies
 from .story_map_files import source_at
 from .story_names_in_code import StoryNamesInCode
+from .story_notes import NotesListing
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
 from harness.guidance.practice_formats import FormatAdapter
@@ -65,8 +70,15 @@ if TYPE_CHECKING:
 DRAWN_GROUP = "diagram"
 # The fact an epic keeps of the estimate a shaping outline gives it, which a drawing of the map lays out.
 ESTIMATE_FACT = "estimate"
+# The fact a scenario keeps of what a person quotes after its steps.
+NOTE_FACT = "note"
+# The name the background the scenarios of a story share, and one a scenario alone starts from, is read under, which its
+# heading does not say.
+SHARED_BACKGROUND = "background"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 _STEP_NAME_LENGTH = 80
+# A line a step is said on: its keyword, in italics or not, and its words.
+_GIVEN_LINE = re.compile(r"^\*?(Given|And|But|When|Then)\*?\s+(.*)$", re.IGNORECASE)
 # A markdown link, `[plan](domain-model.md#plan)`, whose words are its first group; and the marks markdown puts around
 # words (`**Customer**`, `++empty cart++`, `*Add a line.*`, `` `code` ``), which code writes without.
 # The fact a scenario both markdown and code write keeps: the story test its steps' bodies come from, by its path.
@@ -143,6 +155,16 @@ LAYER_BANDS = LayerBands(ChildBand("children", 2, 9), ChildBand("stories", 2, 9)
 # The most code scenarios a story holds before it is too big to be one interaction (`story-scenarios-at-most-seven`).
 MOST_SCENARIOS = 7
 NON_BREAKING_SPACE = "\xa0"
+
+
+def _given_in(line: str, owner: "StoryNode") -> Tuple[str, str]:
+    """The keyword and the words of a given written as line, ``Given an empty Cart``, ``*And* a Customer``, or its words
+    alone, which are a Given's; refused with StoryMapEditRefused when it says nothing or opens with When or Then."""
+    found = _GIVEN_LINE.match(line.strip())
+    keyword, text = (found.group(1).capitalize(), found.group(2).strip()) if found is not None else ("Given", line.strip())
+    if not text or keyword in ("When", "Then"):
+        raise StoryMapEditRefused(owner, "new_background", f"{line!r} is no given: a background says only what is given")
+    return keyword, text
 
 
 def plain_name(name: str) -> str:
@@ -414,6 +436,46 @@ class StoryNode(PersistentNode, ABC):
         """The node at the change's path on the story map in its file, as the session's knowledge graph holds it now."""
         return StoryMap.load(change.file, call=call).part_with(change.node_path)
 
+    # -- the edits its kind declares (*DeclaredTools*), made on the part its story map holds and saved as every other edit
+    # of the map is, so each format writes them the one way it writes the node
+
+    def field_edited(self, field: str, text: str) -> "StoryNode":
+        """Give field, one its kind declares (``editable_fields``), the value text writes, and save it
+        (``_field_saved``); answer this node. Another field, or text that writes no value of its type, is refused
+        (*FieldNotEditable*, *FieldTextUnreadable*)."""
+        written = FieldText(self, field, text)
+        written.checked()
+        self._field_saved(field, written.value)
+        return self.now()
+
+    def _field_saved(self, field: str, value: Any) -> None:
+        """Save field as value on this node's story map; refused for a kind that says not how."""
+        raise StoryMapEditRefused(self, "edit_field", f"a {self.semantic_type()} has no way to save its {field}")
+
+    def linked(self, relation: str, target: str) -> "StoryNode":
+        """Link this node to target by relation, one its kind declares (``editable_links``); answer it."""
+        self._link_saved(relation, "", target)
+        return self.now()
+
+    def unlinked(self, relation: str, target: str) -> "StoryNode":
+        """Take the link of relation to target off this node; answer it."""
+        self._link_saved(relation, target, "")
+        return self.now()
+
+    def relinked(self, relation: str, old: str, new: str) -> "StoryNode":
+        """Link this node by relation to new in the place of old; answer it."""
+        self._link_saved(relation, old, new)
+        return self.now()
+
+    def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
+        """Save the link of relation taken out and the one put in, either of them empty, where the node's line writes it;
+        refused for a kind that says not how."""
+        raise StoryMapEditRefused(self, "link", f"a {self.semantic_type()} writes no {relation} link")
+
+    def now(self) -> "StoryNode":
+        """This node as the knowledge graph holds it once an edit of it was saved, on its story map shown again."""
+        return self.story_map.opened.shown().part_with(self.read_path)
+
     _description_text_data = attribute_data("description_text", str)
 
     @mcp
@@ -476,6 +538,7 @@ class StoryNode(PersistentNode, ABC):
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
+        self._refuse_leaving()
         parent = getattr(self, "parent", None)
         if parent is None:
             raise StoryMapEditRefused(self, "move", "the story map itself sits under nothing")
@@ -484,6 +547,9 @@ class StoryNode(PersistentNode, ABC):
         siblings = parent.holding(self)
         siblings.pop(siblings.index(self))
         _renumber(siblings)
+
+    def _refuse_leaving(self) -> None:
+        """Refuse to take this node off its place, by name, for a kind that stands in a place nothing moves it from."""
 
     def _holds(self, node: "StoryNode") -> bool:
         """Whether node is this node or sits anywhere under it."""
@@ -802,7 +868,11 @@ class Example(StoryNode):
     _semantic_type_name = "Example"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"row": "edit_field"}
-    facts_not_edited = {"decomposedInto": "an example holds no nodes under it"}
+    facts_not_edited = {
+        "decomposedInto": "an example holds no nodes under it",
+        "description_text": "an example is one line of its table, which holds no description",
+        "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
+    }
     on_the_thin_slice = False
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
@@ -1053,6 +1123,7 @@ class Increment(StoryNode):
     _semantic_type_name = "Increment"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"stories": "add_story"}
+    editable_links = {"retires": WrittenLinks("retires", "retires")}
     facts_not_edited = {
         "belongsTo": "an increment sits under its story map, the only one",
         "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
@@ -1128,6 +1199,53 @@ class Increment(StoryNode):
     @mcp
     @agent_tool
     @persisted
+    def change_story(self, story: "Story", other: "Story") -> "StoryMap":
+        """Deliver other in this increment in the place of story, which it delivers, taking other off the increment that
+        delivered it before; save the map and return it. Refused with StoryMapEditRefused when this increment does not
+        deliver story."""
+        found, put = self._delivered(story, "change_story"), self.story_map.part_with(other.read_path)
+        self._deliver_in_order([put if each is found else each for each in self.stories if each is not put])
+        return self.story_map.opened.save_stories_ordered(self)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_story(self, story: "Story", before: str = "") -> "StoryMap":
+        """Move story, one this increment delivers, just before the one it delivers at the path before, or last when
+        before is empty, in the order its stories are built in; save the map and return it. Refused with
+        StoryMapEditRefused for a story it does not deliver."""
+        found = self._delivered(story, "move_story")
+        rest = [each for each in self.stories if each is not found]
+        at = len(rest) if not before else next((place for place, each in enumerate(rest) if each.read_path == before), None)
+        if at is None:
+            raise StoryMapEditRefused(self, "move_story", f"it delivers no other story at {before}")
+        self._deliver_in_order([*rest[:at], found, *rest[at:]])
+        return self.story_map.opened.save_stories_ordered(self)
+
+    def _delivered(self, story: "Story", operation: str) -> "Story":
+        found = next((each for each in self.stories if each.read_path == story.read_path), None)
+        if found is None:
+            raise StoryMapEditRefused(self, operation, f"it does not deliver {story.name}")
+        return found
+
+    def _deliver_in_order(self, stories: List["Story"]) -> None:
+        """Deliver stories, in their order, and have no other increment deliver one of them."""
+        for increment in self.story_map.increments:
+            if increment is not self:
+                increment.stories = [each for each in increment.stories if not any(each is story for story in stories)]
+        self.stories = stories
+
+    def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
+        out, into = (self.story_map.part_with(LinkText(written).path) if written else None for written in (taken_out, put_in))
+        if out is not None and not any(each is out for each in self.retires):
+            raise StoryMapEditRefused(self, "unlink", f"it does not retire {out.name}")
+        kept = [into if each is out else each for each in self.retires if each is not out or into is not None]
+        self.retires = [*kept, *([into] if into is not None and not any(each is into for each in kept) else [])]
+        self.story_map.opened.save_retires(self, out, into)
+
+    @mcp
+    @agent_tool
+    @persisted
     def remove_story(self, story: "Story") -> "StoryMap":
         """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
         found = self.story_map.part_with(story.read_path)
@@ -1152,12 +1270,16 @@ class Step(CodeHeld):
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     schema_types = ("step", "given", "when", "then", "storyNode")
     fact_tools = {
-        "text": "rename", "step_type": "edit_keyword", "ands": "new_continuation", "decomposedInto": "new_continuation",
+        "text": "rename", "step_type": "edit_keyword", "actor": "change_actor", "ands": "new_continuation", "decomposedInto": "new_continuation",
         "pairedOn": "screen.set_interaction_pair",
     }
     facts_not_edited = {
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
         "then.observes": "derived: read from the examples its step test checks",
+    }
+    editable_links = {"names": WrittenLinks("names", "linked_terms")}
+    tool_details = {
+        "link": "Its words must say the class's name, or the words the link gives, [a full cart](#path), outside a link already; they are underlined and linked to the class's heading in its model document.",
     }
     on_the_thin_slice = False
     # A step is at the path its place among its scenario's steps gives it, `step-2`, which a rename leaves as it was.
@@ -1188,6 +1310,8 @@ class Step(CodeHeld):
         # The step a story test writes again, and its file, when markdown writes this step and code gives its body.
         self.code_written: Optional["Step"] = None
         self.code_file = ""
+        # The step as each other story test writes it, such as one in another language, each with its file.
+        self.other_code: List[Tuple["Step", str]] = []
 
     def _copy_fields(self, original: "Step", copy_part: CopyPart) -> None:
         """Take what original says, with the links its words carry, and was read with, its code, and each step chained
@@ -1199,6 +1323,7 @@ class Step(CodeHeld):
         self.actor, self.source = original.actor, original.source
         self.call_graph = CallGraph(getattr(original, "call_graph", None) or [])
         self.code_written, self.code_file = original.code_written, original.code_file
+        self.other_code = list(original.other_code)
         self.take_code_from(original)
         self.ands = [copy_part(extra, type(self)) for extra in original.ands]
 
@@ -1233,7 +1358,45 @@ class Step(CodeHeld):
         followed = self.story_map.opened.links_followed()
         self.text = name
         self.name = name.strip()[:_STEP_NAME_LENGTH] or self.name
+        if isinstance(self._held_in, Background):
+            return self._held_in.save_given_said(self)
         return followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited())
+
+    @mcp
+    @agent_tool
+    @persisted
+    def change_actor(self, actor: str) -> "StoryMap":
+        """Have this step name actor as who acts in it: in place of the bold term it names one by, else with actor in bold
+        where its words say it first; with none in bold when actor is empty. Save its story map and return it. Refused
+        with StoryMapEditRefused when its words name no actor in bold and do not say actor."""
+        return self._words_saved("change_actor", lambda terms: terms.with_actor(actor.strip()))
+
+    def _link_saved(self, relation: str, taken_out: str, put_in: str) -> None:
+        out, into = LinkText(taken_out), LinkText(put_in)
+        target = self.story_map.opened.target_of
+        if not put_in:
+            self._words_saved("unlink", lambda terms: terms.unlinked(target(out.path)))
+        elif not taken_out:
+            named = into.words or into.path.rsplit("/", 1)[-1].replace("-", " ")
+            self._words_saved("link", lambda terms: terms.linked(named, target(into.path)))
+        else:
+            self._words_saved("relink", lambda terms: terms.relinked(target(out.path), target(into.path), into))
+
+    def _words_saved(self, operation: str, said: Callable[[StepTerms], str]) -> "StoryMap":
+        """Save the words said makes of what its line says now as what this step says, as its rename saves them."""
+        try:
+            words = said(StepTerms(self.written_text))
+        except TermNotInStep as missing:
+            raise StoryMapEditRefused(self, operation, str(missing)) from missing
+        return self.rename(words)
+
+    def _refuse_in_a_background(self, operation: str) -> None:
+        """Refuse operation with StoryMapEditRefused on a given of a background, whose words alone an edit changes."""
+        if isinstance(self._held_in, Background):
+            raise StoryMapEditRefused(self, operation, "a given of a background is said anew with step.rename; to add, move or take out one, remove the background and add it again with the givens it should have")
+
+    def _refuse_leaving(self) -> None:
+        self._refuse_in_a_background("move")
 
     @mcp
     @agent_tool
@@ -1244,6 +1407,7 @@ class Step(CodeHeld):
         StoryMapEditRefused, since it would take the step into, or out of, the chain it stands in."""
         word = keyword.strip().capitalize()
         allowed = ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
+        self._refuse_in_a_background("edit_keyword")
         if word not in allowed:
             raise StoryMapEditRefused(self, "edit_keyword", f"{self.name} takes {', '.join(allowed[:-1])} or {allowed[-1]}, not {word}")
         followed = self.story_map.opened.links_followed()
@@ -1313,6 +1477,7 @@ class Step(CodeHeld):
         """Chain an And or But line (keyword) saying text onto this step, after the lines chained onto it already; save
         its story map and return it. Every practice linking its scenario's steps is told (*LinksFollowed*), so a UX
         interaction pairing the When this step answers takes the new line among its Thens."""
+        self._refuse_in_a_background("new_continuation")
         followed = self.story_map.opened.links_followed()
         continued = self.continue_with(keyword, text)
         return followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited())
@@ -1327,7 +1492,11 @@ class Step(CodeHeld):
         those of the steps chained onto it, taken out of its scenario (``_taken_out_of_its_scenario``) or moved before the step it
         moved before, its scenario rendered (``moved_in_code``); a step chained onto it put in after the last one, its scenario rendered (``put_in_code``). A step
         no story test writes has nothing to write there."""
-        if change.operation in ("rename", "edit_keyword"):
+        if change.operation in ("rename", "edit_keyword", "change_actor", "link", "unlink", "relink"):
+            background = self._held_in
+            if isinstance(background, Background):
+                said = {"name": background.recorded_name, "at": _step_lines(background.steps).index(self), "text": self.text}
+                return background.parent.rendered_in_code(background.parent.read_path, format, "given_said", said)
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
         if change.operation == "new_continuation":
             return self._continuation_written_in_code(format)
@@ -1469,6 +1638,8 @@ class Step(CodeHeld):
         node = recording.add(self, self._node_id(lines, owner), lines)
         if self.code_written is not None:
             recording.written_again(node, self.code_written, self.code_file)
+            for code, code_file in self.other_code:
+                recording.written_again(node, code, code_file)
         recording.graph.edges.link(kind, parent, node)
         for continuation in continuations:
             continuation.record(recording, file, node, owner)
@@ -1550,8 +1721,56 @@ def _held_by_all(background: "Background", keys: List[set]) -> bool:
     return bool(background.steps or background.examples) and all(background.code_key in each for each in keys)
 
 
+class Grounded(CodeHeld):
+    """A story or a scenario: what a background is written under, in its section of a scenarios file."""
+
+    def added(self, kind: str, name: str, before: str = "", fields: Optional[Dict[str, Any]] = None) -> "StoryNode":
+        """Add a background called name, its givens each a line such as ``Given an empty Cart`` or ``And a Customer``, to
+        this node, the last one it starts from, in its scenarios file and in each story test that writes it; answer this
+        node. A background its scenarios share, or a scenario's own, is called background and is the only one of that
+        name. Refused with StoryMapEditRefused when it has no given, or the node holds a background of that name."""
+        if before:
+            raise StoryMapEditRefused(self, "new_background", "a background is written after the ones its node holds already")
+        said = [_given_in(line, self) for line in (fields or {}).get("givens", [])]
+        if not said:
+            raise StoryMapEditRefused(self, "new_background", "a background says what is given: name at least one given")
+        called = name.strip().lower() if isinstance(self, Scenario) or name.strip().lower() == SHARED_BACKGROUND else name.strip()
+        if isinstance(self, Scenario) and called != SHARED_BACKGROUND:
+            raise StoryMapEditRefused(self, "new_background", f"a scenario's own background has no name of its own: call it {SHARED_BACKGROUND}")
+        shown = self.story_map.opened.grounds_of(self)
+        if any(background.recorded_name == called for background in shown):
+            raise StoryMapEditRefused(self, "new_background", f"{self.name} already starts from a background called {called}")
+        self.story_map.opened.save_section(self, lambda lines: lines.background_put(called, said))
+        return self.now()
+
+    def background_written_in_code(self, format: str, change: NodeChange) -> bool:
+        """Put the background change added first in this node's block in each story test of format
+        (``rendered_in_code``); whether each took it."""
+        said = [_given_in(line, self) for line in json.loads(change.arguments.get("givens") or "[]")]
+        added = type(self).background_class(change.arguments["name"].strip())
+        for keyword, text in said:
+            if keyword == "Given":
+                added.steps = [*added.steps, type(added).step_class(text, StepType.GIVEN, len(added.steps) + 1)]
+            else:
+                added.steps[-1].continue_with(keyword, text)
+        return self.rendered_in_code(self.read_path, format, "background_put", {"background": added})
+
+
+@agent_toolset
 class Background(CodeHeld):
+    """The state the scenarios of a story share, or one scenario starts from: its givens, each a step ``step.rename``
+    says anew."""
+
     _semantic_type_name = "Background"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"given": "step.rename"}
+    facts_not_edited = {
+        "belongsTo": "a background is written under the story or scenario it was added to; add it there instead",
+        "decomposedInto": "a background holds its givens, which are written with it (new_background)",
+        "sequential_order": "a background stands above the steps or scenarios that start from it",
+        "description_text": "a background says only what is given",
+    }
+    on_the_thin_slice = False
     step_class = Step
     """The step class this format's backgrounds are made of; a background copied into this format makes its steps of
     it."""
@@ -1561,8 +1780,70 @@ class Background(CodeHeld):
         self._steps = ModelChildren(self, "steps")
         self.examples = Examples(self)
 
+    def holding(self, part: "StoryNode") -> List["StoryNode"]:
+        return self._steps
+
+    @property
+    def parts(self) -> List["StoryNode"]:
+        return list(self.steps)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def rename(self, name: str) -> "StoryMap":
+        """Rename this background, one its story heads by a name of its own, ``### Story Background: A full cart``, in its
+        scenarios file and in each story test; return the story map. The background the scenarios of a story share, and
+        one a scenario starts from, have no name to change: refused with StoryMapEditRefused."""
+        if self.recorded_name == SHARED_BACKGROUND:
+            raise StoryMapEditRefused(self, "rename", "only a background its story heads by a name of its own can be renamed")
+        return self._save_in_its_section(lambda lines, heading: lines.background_renamed(heading, plain_name(name)))
+
+    def edit_description(self, description: str) -> "StoryMap":
+        """A background's lines hold only what is given, so no description is kept: refused with StoryMapEditRefused, and
+        no tool offers it."""
+        raise StoryMapEditRefused(self, "edit_description", "a background says only what is given")
+
+    def move_before(self, other: "StoryNode") -> "StoryMap":
+        """A background stands above what starts from it, so nothing moves it: refused with StoryMapEditRefused, and no
+        tool offers it."""
+        raise StoryMapEditRefused(self, "move_before", "a background stands above the steps or scenarios that start from it")
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> "StoryMap":
+        """Take this background, with its givens, off the story or scenario that starts from it, in its scenarios file and
+        in each story test; return the story map."""
+        return self._save_in_its_section(lambda lines, heading: lines.background_taken(heading))
+
+    def save_given_said(self, given: "Step") -> "StoryMap":
+        """Save what given, one of its steps or a line chained onto one, now says."""
+        at = _step_lines(self.steps).index(given)
+        return self._save_in_its_section(lambda lines, heading: lines.given_said(heading, at, given.text))
+
+    def _save_in_its_section(self, change: Callable[[Any, int], None]) -> "StoryMap":
+        """Save change, an edit of the lines under its heading, told that heading's line in its scenarios file."""
+        owner, opened = self.parent, self.story_map.opened
+        return opened.save_section(owner, lambda lines: change(lines, opened.line_of_background(self)))
+
+    def code_edit_written(self, format: str, change: NodeChange) -> bool:
+        """Write the background's edit in the block of its story or scenario in each story test of format: taken out, or
+        called by its new name (``rendered_in_code``)."""
+        owner = change.node_path.rpartition("/")[0]
+        if change.operation == "remove":
+            return self.parent.rendered_in_code(owner, format, "background_taken", {"name": change.node_name})
+        if change.operation == "rename":
+            # A story test names a background by what it starts, not by its heading, so its name is written nowhere there.
+            return True
+        return super().code_edit_written(format, change)
+
+    def drawn_in(self, format: str, change: NodeChange) -> bool:
+        """A drawing of a story map draws no background, so a background's edit has nothing to write there."""
+        return True
+
     def _copy_fields(self, original: "Background", copy_part: CopyPart) -> None:
         self.sequential_order = original.sequential_order
+        self.source = original.source
         self.steps = [copy_part(step, type(self).step_class) for step in original.steps]
         self.examples = original.examples.clone(self)
         self.take_code_from(original)
@@ -1583,13 +1864,14 @@ class Background(CodeHeld):
     def recorded_name(self) -> str:
         return self.name or "background"
 
-    def record(self, recording: StoryRecording, file: str, parent: "Node") -> None:
-        """Add this background under parent, its story's node, then its steps. The examples its table holds are its
+    def record(self, recording: StoryRecording, file: str, parent: "Node", owner: str = "") -> None:
+        """Add this background under parent, its story's node or, for one a scenario alone starts from, that scenario's,
+        owner then naming its story too, then its steps. The examples its table holds are its
         story's, recorded under the story (``Story.record``). Its id, and its steps', name the node it is recorded
         under (``Record Pass/background``), so each story's Background is a node of its own, at ``<story>/background``:
         a story's shared Background is copied to each of its scenarios, so the story it belongs to is the node it is
         recorded under, never a parent of its own."""
-        owned = f"{parent.name}/{self.recorded_name}"
+        owned = f"{owner or parent.name}/{self.recorded_name}"
         lines = recording.background_span(self, file)
         recording.place(self, lines)
         self.load_map_facts()
@@ -1609,7 +1891,7 @@ class StepType(str, Enum):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Scenario(CodeHeld):
+class Scenario(Grounded):
     """Behaviour walk-through under a story.
 
     Tree children: Background, Step, Example.
@@ -1617,8 +1899,17 @@ class Scenario(CodeHeld):
 
     _semantic_type_name = "Scenario"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.link"}
-    facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
+    fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.link", "is_outline": "make_outline"}
+    facts_not_edited = {
+        "invokes": "derived: the union of its steps' invokes",
+        "specifiedBy": "a spec's observation writes the link to the scenario it specifies, in the spec's file: observation.link changes it",
+    }
+    editable_fields = {"note": str}
+    child_kinds = {"Background": {"givens": list}}
+    tool_details = {
+        "edit_field": "The note is what is quoted after the scenario's steps, such as that it was asked for and is not built yet; empty text takes it out.",
+        "new_background": "Each given is the line it is written as, such as Given an empty Cart, or And a Customer for one that continues it. A scenario's own background is called background.",
+    }
     on_the_thin_slice = False
     step_class = Step
     background_class = Background
@@ -1638,18 +1929,21 @@ class Scenario(CodeHeld):
         self._steps = ModelChildren(self, "steps")
         self.examples = Examples(self)
         self.is_outline: bool = False
+        # What a person quotes after its steps about the scenario itself, such as that it is asked for and not built.
+        self.note = ""
         self.evidence: List[str] = []
         self.source: Optional["Source"] = None
         # The scenario a story test writes again, and its file, when markdown writes this one and code gives its bodies.
         self.code_written: Optional["Scenario"] = None
         self.code_file = ""
-        self.other_code_files: List[str] = []
+        # The scenario as each other story test writes it, such as one in another language, each with its file.
+        self.other_code: List[Tuple["Scenario", str]] = []
 
     def _copy_fields(self, original: "Scenario", copy_part: CopyPart) -> None:
-        self.sequential_order, self.is_outline = original.sequential_order, original.is_outline
+        self.sequential_order, self.is_outline, self.note = original.sequential_order, original.is_outline, original.note
         self.evidence, self.source = list(original.evidence), original.source
         self.code_written, self.code_file = original.code_written, original.code_file
-        self.other_code_files = list(original.other_code_files)
+        self.other_code = list(original.other_code)
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
         self.steps = [copy_part(step, type(self).step_class) for step in original.steps]
         self.examples = original.examples.clone(self)
@@ -1733,6 +2027,29 @@ class Scenario(CodeHeld):
         self.examples[named] = added
         return self.story_map.opened.save_example_added(self, added)
 
+    @mcp
+    @agent_tool
+    @persisted
+    def make_plain(self) -> "StoryMap":
+        """Make this Scenario Outline a plain scenario again, whose steps run once; save its story map and return it.
+        Only its heading is written. Refused with StoryMapEditRefused for a scenario that is no outline, and for one
+        whose Examples table holds a row: the steps would no longer run through it, so remove each example first."""
+        if not self.is_outline:
+            raise StoryMapEditRefused(self, "make_plain", f"{self.name} is no Scenario Outline")
+        if self._own_rows():
+            raise StoryMapEditRefused(self, "make_plain", f"{self.name} runs through {len(self._own_rows())} examples: remove them first (example.remove)")
+        return self.story_map.opened.save_section(self, lambda lines: lines.made_plain())
+
+    def _field_saved(self, field: str, value: Any) -> None:
+        self.story_map.opened.save_section(self, lambda lines: lines.note_written(value))
+
+    def own_backgrounds(self) -> List[Background]:
+        """The backgrounds it alone starts from: those written under its own heading, where the one its story's scenarios
+        share, which the reader gives each of them, is written above it."""
+        if self.source is None:
+            return []
+        return [each for each in self.backgrounds if each.steps and each.source is not None and each.source.file == self.source.file and each.source.start_line > self.source.start_line]
+
     def _example_row(self, cells: Dict[str, str], name: str) -> Tuple[Dict[str, str], str]:
         """The row a new example of cells writes under this outline's Examples table, and the name it is kept under:
         under the table's columns once it has rows, its name in the column that names each row, else by its place."""
@@ -1790,8 +2107,13 @@ class Scenario(CodeHeld):
             return self.moved_in_code(format)
         if change.operation == "make_outline":
             return not self._own_rows() or self.examples_written_in_code(format)
-        if change.operation == "new_example":
+        if change.operation in ("new_example", "make_plain"):
             return self.examples_written_in_code(format)
+        if change.operation == "new_background":
+            return self.background_written_in_code(format, change)
+        if change.operation == "edit_field":
+            # A story test writes no note about its scenario.
+            return True
         return super().code_edit_written(format, change)
 
     def without_steps(self) -> "Scenario":
@@ -1856,10 +2178,12 @@ class Scenario(CodeHeld):
         outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
         so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
         if self.code_file and self.code_file != file:
-            self.other_code_files.append(self.code_file)
+            self.other_code.append((self.code_written, self.code_file))
         self.code_written, self.code_file = written_again, file
         own, again = _step_lines(self.steps), _step_lines(written_again.steps)
         for step, code in _paired_steps(own, again):
+            if step.code_written is not None and step.code_file != file:
+                step.other_code.append((step.code_written, step.code_file))
             step.code_written, step.code_file = code, file
             step.body = code.body
             if not step.call_graph:
@@ -1893,8 +2217,12 @@ class Scenario(CodeHeld):
         self.load_map_facts()
         node = recording.add(self, f"stories:Scenario:{file}:{self.name}", lines)
         node.set_fact("is_outline", bool(self.is_outline))
+        if self.note:
+            node.set_fact(NOTE_FACT, self.note)
         self._take_facts_of_files(recording, node, story)
         recording.graph.edges.link("scenarios", parent, node)
+        for background in self.own_backgrounds():
+            background.record(recording, file, node, f"{story.name}/{self.name}")
         for step in self.steps:
             step.record(recording, file, node)
         for example in self.examples.values():
@@ -1913,9 +2241,11 @@ class Scenario(CodeHeld):
             # Its steps' bodies are the story test's code, which calls what that file imports.
             node.set_facts(recording.source_of(self.code_file).facts)
             node.set_fact(CODE_FILE_FACT, self.code_file)
-            if self.other_code_files:
-                node.set_fact(OTHER_CODE_FILES_FACT, list(self.other_code_files))
+            if self.other_code:
+                node.set_fact(OTHER_CODE_FILES_FACT, [file for _, file in self.other_code])
             recording.written_again(node, self.code_written, self.code_file)
+            for code, code_file in self.other_code:
+                recording.written_again(node, code, code_file)
 
     def _examples_used(self, story: "Story") -> List["Example"]:
         """The examples this scenario uses and does not hold: those its own Background holds, then those story's
@@ -1958,11 +2288,23 @@ NOT_ON_STORY_MAP = "not_on_story_map"
 # The facts a story's node keeps of the actors it serves and of its kind: user, system or technical.
 ACTORS_FACT = "actors"
 STORY_KIND_FACT = "story_type"
+# The heading a story's notes hold each list of theirs under, by the field that edits it.
+_NOTES_HEADINGS = {"domain_terms": "Domain terms", "evidence": "Evidence"}
 # The fact a story's or epic's node keeps of each heading it is written under in a scenarios file other than the place
 # it was read from: a story's ``Story:`` heading in markdown or its story call in a story test in code, the
 # ``Sub-epic:`` heading a sub-epic's scenarios file opens with. A view opens that file at the heading from the fact,
 # without reading the file again to look for the name.
 HEADED_IN_FACT = "headed_in"
+
+
+# What parts the actors a heading, a card or a story test's comment names, one after another.
+_ACTORS_PARTED = ", "
+
+
+def actors_in(words: str) -> List[str]:
+    """The actors words names, as each format writes them on one line: ``Customer, Clerk`` names two; none for no
+    words."""
+    return [actor.strip() for actor in words.split(_ACTORS_PARTED.strip()) if actor.strip()]
 
 
 class Headings(list):
@@ -1982,11 +2324,20 @@ class Headings(list):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Story(CodeHeld):
+class Story(Grounded):
     _semantic_type_name = "Story"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"story_type": "change_kind", "decomposedInto": "new_scenario", "shownOn": "screen.link"}
     facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
+    editable_fields = {"notes": str, "front_matter": str, "domain_terms": list, "evidence": list}
+    child_kinds = {"Background": {"givens": list}}
+    tool_details = {
+        "edit_field": "Each is written in the scenarios file that holds the story: notes are what it says under the story's heading, "
+                      "domain_terms and evidence the lists the notes hold under headings of those names, a term the list holds already "
+                      "keeping its line, and front_matter what the file opens with.",
+        "new_background": "Each given is the line it is written as, such as Given an empty Cart, or And a Customer for one that continues it. "
+                          "The one its scenarios share is called background; any other name heads a Story Background of that name.",
+    }
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
     scenario_class = Scenario
@@ -2068,6 +2419,11 @@ class Story(CodeHeld):
         return self.actors[0] if self.actors else ""
 
     @property
+    def actors_said(self) -> str:
+        """Every actor it points from, as each format names them on one line, ``Customer, Clerk``."""
+        return _ACTORS_PARTED.join(self.actors)
+
+    @property
     @data_field
     def acceptance_tests(self) -> List[str]:
         """The story tests in code that write its scenarios, as paths from the project, which the knowledge graph places
@@ -2088,7 +2444,14 @@ class Story(CodeHeld):
         return list(self.scenarios)
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
-        return self._scenarios
+        return self._backgrounds if isinstance(part, Background) else self._scenarios
+
+    def _field_saved(self, field: str, value: Any) -> None:
+        opened = self.story_map.opened
+        if field == "front_matter":
+            opened.save_front_matter(self, value)
+            return
+        opened.save_notes(self, value if field == "notes" else NotesListing(self.notes, _NOTES_HEADINGS[field]).written([str(item) for item in value]))
 
     @mcp
     @agent_tool
@@ -2178,7 +2541,7 @@ class Story(CodeHeld):
     def record_backgrounds(self, recording: StoryRecording, node: "Node") -> None:
         """Record under node, this story's, each Background it holds that has steps, and the examples of each
         Background's own Examples table."""
-        held, held_in = self._backgrounds_recorded()
+        held, held_in = self.backgrounds_recorded()
         for background in held:
             if background.steps:
                 background.record(recording, held_in, node)
@@ -2187,7 +2550,7 @@ class Story(CodeHeld):
             for example in background.examples.values():
                 example.record(recording, node, lines)
 
-    def _backgrounds_recorded(self) -> tuple[List["Background"], str]:
+    def backgrounds_recorded(self) -> tuple[List["Background"], str]:
         """The Backgrounds recorded under this story, and the file they are read from: its own that have steps, else
         the Background its scenarios share, read from the scenarios file."""
         file = file_of(self)
@@ -2207,7 +2570,8 @@ class Story(CodeHeld):
         if not held or not all(held):
             return []
         keys = [{background.code_key for background in backgrounds} for backgrounds in held]
-        return [background for background in held[0] if _held_by_all(background, keys)]
+        own = self.scenarios[0].own_backgrounds()
+        return [background for background in held[0] if _held_by_all(background, keys) and not any(background is each for each in own)]
 
     @mcp
     @agent_tool
@@ -2222,11 +2586,11 @@ class Story(CodeHeld):
     @agent_tool
     @persisted
     def change_actor(self, actor: str) -> "StoryMap":
-        """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``;
-        none when actor is empty. Save its story map and return it: only the story's heading on the map is written
+        """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``,
+        or each of several, ``Customer, Clerk``; none when actor is empty. Save its story map and return it: only the story's heading on the map is written
         (``OpenedStoryMap.save_heading_changed``)."""
-        self.actors = [actor.strip()] if actor.strip() else []
-        return self.story_map.opened.save_heading_changed(self, "change_actor", {"actor": " ".join(self.actors[:1])})
+        self.actors = actors_in(actor)
+        return self.story_map.opened.save_heading_changed(self, "change_actor", {"actor": self.actors_said})
 
     @mcp
     @agent_tool
@@ -2262,11 +2626,11 @@ class Story(CodeHeld):
             named = opened.story_names_in(format).named(now, self.name)
             return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
         if change.operation == "change_actor":
-            return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": " ".join(self.actors[:1])})
-        if change.operation == "change_kind":
-            # A story test names a kind on its story's comment, which no story test's own lines write yet: a story one
-            # writes fails loudly, rather than keep the old kind there unseen.
-            return not self.story_map.opened.code_places_of(self.read_path, format)
+            return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actors_said})
+        if change.operation in ("change_kind", "edit_field"):
+            return self.rendered_in_code(self.read_path, format, "described", {"story": self.now()})
+        if change.operation == "new_background":
+            return self.background_written_in_code(format, change)
         if change.operation == "new_scenario":
             return self._scenario_written_in_code(format, change)
         return super().code_edit_written(format, change)
@@ -2330,6 +2694,7 @@ class Epic(CodeHeld):
     schema_types = ("epic", "subEpic", "storyNode")
     fact_tools = {"decomposedInto": "new_story"}
     facts_not_edited = {"uses": "derived: the home modules of what its stories demonstrate and invoke"}
+    editable_fields = {"estimate": str}
     story_class = Story
     """The story class this format's epics hold; an epic copied into this format makes its stories of it, and its
     story map makes a new story of it."""
@@ -2410,7 +2775,7 @@ class Epic(CodeHeld):
         story_type = _story_kind(kind, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
         added.story_type = story_type
-        added.actors = [actor.strip()] if actor.strip() else []
+        added.actors = actors_in(actor)
         self.stories.append(added)
         return self.story_map.opened.save_added(added, self)
 
@@ -2444,14 +2809,18 @@ class Epic(CodeHeld):
         they moved, changes nothing."""
         return self.story_map.opened.save_story_tests_moved(self, old_path)
 
+    def _field_saved(self, field: str, value: Any) -> None:
+        self.estimate = value.strip()
+        self.story_map.opened.save_estimated(self)
+
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
-        """Write the epic's edit in the story tests of format: a new sub-epic or story has no story test yet, and a
+        """Write the epic's edit in the story tests of format, which write no estimate: a new sub-epic or story has no story test yet, and a
         removal leaves the story tests under it for the person to keep or delete, so neither writes anything; a move
         under another epic or before an epic of another parent moves the story tests of format from the folder its path
         named under story_tests to the folder its path names now, and so does a move of story files a move left behind
         (``OpenedStoryMap.story_folder_moved``), so the folder still gives each its path; a move among its siblings
         changes no path and moves nothing."""
-        if change.operation in ("new_epic", "new_story", "remove"):
+        if change.operation in ("new_epic", "new_story", "remove", "edit_field"):
             return True
         if change.operation in ("move_under", "move_before"):
             self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
@@ -2843,6 +3212,8 @@ class StoryMap(StoryNode, FormatAdapter):
             found.append(part)
             held = [*part.parts, *part.examples.values()] if isinstance(part, Epic) else list(part.parts)
             if isinstance(part, Story):
+                held = [*part.backgrounds, *held]
+            if isinstance(part, Scenario):
                 held = [*part.backgrounds, *held]
             if isinstance(part, Background):
                 held = [*part.steps, *part.examples.values()]

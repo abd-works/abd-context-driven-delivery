@@ -20,7 +20,7 @@ from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
 from cdd_guidance.practices.stories.model.markdown.markup import strip_backticks
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN
 from cdd_guidance.practices.stories.model.story_map_files import source_at
-from cdd_guidance.practices.stories.model.story_map import Story, StoryType
+from cdd_guidance.practices.stories.model.story_map import Story, StoryType, actors_in
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
@@ -470,7 +470,7 @@ class OutlineMapReading(MapReading):
         actor, name = self._actor_and_name(match.group("name"))
         self.story = self._story(name, self.sub_epics[-1] if self.sub_epics else self.epic, StoryType.from_mark(match.group("kind")))
         if actor:
-            self.story.actors = [actor]
+            self.story.actors = actors_in(actor)
         return True
 
     def _outline_depth(self, match: "re.Match") -> int:

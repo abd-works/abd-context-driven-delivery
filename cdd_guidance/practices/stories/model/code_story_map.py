@@ -41,6 +41,7 @@ from cdd_guidance.practices.stories.model.story_map import (
     Story,
     StoryMap,
     StoryType,
+    actors_in,
 )
 from cdd_guidance.practices.stories.model.story_map_files import source_at
 from cdd_guidance.practices.stories.model.reshaped_story_file import ReshapedStoryFile
@@ -277,7 +278,7 @@ class CodeStory(Story, CodeStoryNode):
         mark = self.syntax.description_mark
         actor = re.search(rf"{mark}Actor:\s*(.+)", content, re.MULTILINE)
         if actor:
-            self.actors = [actor.group(1).strip()]
+            self.actors = actors_in(actor.group(1))
         kind = re.search(rf"{mark}Kind:\s*(user|system|technical)\b", content, re.MULTILINE)
         if kind:
             self.story_type = StoryType.from_mark(kind.group(1))

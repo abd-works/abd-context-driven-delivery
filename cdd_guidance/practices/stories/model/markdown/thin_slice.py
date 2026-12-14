@@ -33,6 +33,7 @@ _BULLET = re.compile(r"^\s*[-*]\s+(.+)$")
 # A bullet that names its story in emphasis and says more after it: `*Submit Order* (partly built: ...)`.
 _NAMED_WITH_NOTE = re.compile(r"^(\*{1,2}|_)(?P<name>.+?)\1(?=\s|$)")
 _STORIES_LABEL = "**Stories in this increment:**"
+_RETIRES_LABEL = "**Stories this increment retires:**"
 _NEW_THIN_SLICE = ["# Thin slicing", "", "## Increments", ""]
 
 
@@ -162,6 +163,9 @@ class _IncrementPlace:
         self.name = name
         self.label: Optional[int] = None
         self.bullets: List[tuple] = []
+        # The line of the label above the stories it retires, none when it has none, and each of their bullets.
+        self.retires: Optional[int] = None
+        self.retired: List[tuple] = []
 
     def is_written_for(self, increment: Increment) -> bool:
         """Whether the heading is increment's: it says increment's name, which is unique among the increments, as
@@ -234,6 +238,51 @@ class DeliveredLines:
             lines[at] = lines[at][:cut] + name + lines[at][cut + len(story):]
         return "".join(lines)
 
+    def retired(self, increment: Increment, taken: str, put: str) -> Optional[str]:
+        """The text with increment retiring the story called put, and no longer the one called taken, either of them
+        empty: its bullet under the label above the stories it retires, which is written below the stories it delivers
+        for its first and taken out with its last; none when the thin slice does not write increment once."""
+        place = self._place_of(increment)
+        if place is None or place.label is None:
+            return None
+        lines = [line if line.endswith("\n") else line + "\n" for line in self._lines]
+        names = [name for _, name in place.retired]
+        wanted = [put if name == taken and put else name for name in names if name != taken or put]
+        wanted = [*wanted, *([put] if put and put not in wanted else [])]
+        written = [f"- *{name}*\n" for name in dict.fromkeys(wanted)]
+        if place.retires is not None:
+            first = place.retired[0][0] if place.retired else place.retires + 1
+            last = place.retired[-1][0] + 1 if place.retired else first
+            if written:
+                return "".join([*lines[:first], *written, *lines[last:]])
+            start = place.retires
+            while start > 0 and not lines[start - 1].strip():
+                start -= 1
+            return "".join([*lines[:start], *lines[last:]])
+        if not written:
+            return "".join(lines)
+        at = place.bullets[-1][0] + 1 if place.bullets else place.label + 1
+        return "".join([*lines[:at], "\n", f"{_RETIRES_LABEL}\n", "\n", *written, *lines[at:]])
+
+    def ordered(self, increment: Increment, stories: List[str]) -> Optional[str]:
+        """The text with increment delivering stories, in that order, and no other increment delivering one of them: each
+        bullet it has kept as it is written, in its new place; none when the thin slice does not write increment once
+        with a label above its stories."""
+        place = self._place_of(increment)
+        if place is None or place.label is None:
+            return None
+        lines = [line if line.endswith("\n") else line + "\n" for line in self._lines]
+        held = {name: lines[at] for at, name in place.bullets}
+        written = [held.get(name, f"- *{name}*\n") for name in stories]
+        gone = {at for other in self._places if other is not place for at, name in other.bullets if name in stories}
+        gone |= {at for at, _ in place.bullets}
+        first = place.bullets[0][0] if place.bullets else self._added_at(place, "")[0]
+        kept: List[str] = []
+        for at, line in enumerate([*lines, ""]):
+            kept.extend(written if at == first else [])
+            kept.extend([] if at in gone else [line])
+        return "".join(kept)
+
     def _place_of(self, increment: Increment) -> Optional[_IncrementPlace]:
         found = [place for place in self._places if place.is_written_for(increment)]
         return found[0] if len(found) == 1 else None
@@ -282,7 +331,15 @@ class DeliveredLines:
         if place.label is None and _KV_STORIES.match(raw.strip()):
             place.label = at
             return True
+        self._read_retired(raw, at, place)
         return False
+
+    def _read_retired(self, raw: str, at: int, place: _IncrementPlace) -> None:
+        """Note the label above the stories place retires, or one of their bullets, on line at."""
+        if _KV_RETIRES.match(raw.strip()):
+            place.retires = at
+        elif place.retires is not None and _BULLET.match(raw):
+            place.retired.append((at, _story_name(_BULLET.match(raw).group(1))))
 
 
 def _story_name(named: str) -> str:
