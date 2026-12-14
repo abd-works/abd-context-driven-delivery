@@ -148,8 +148,8 @@ with description("A Stories render called through a cdd server") as self:
             held = self.after.splitlines()
             expect([line for line in self.before.splitlines() if line.strip() and not any(line.strip() in kept for kept in held)]).to(equal([]))
 
-        with it("should write the step the scenarios gained into the story test, with no code yet"):
-            expect(self.after).to(contain('with and_("the Shop Clerk sees the Order in the packed list"):\n            pass'))
+        with it("should write the step the scenarios gained into the story test, failing until its code is written"):
+            expect(self.after).to(contain('with and_("the Shop Clerk sees the Order in the packed list"):\n            raise NotImplementedError'))
 
         with it("should keep the step the scenarios renamed, with its code, marked as no longer in the model"):
             expect(self.after).to(contain('no longer in the model: step the Shop Clerk packs the Order of scenario Refuse to pack an unpaid order'))
