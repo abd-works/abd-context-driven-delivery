@@ -812,10 +812,25 @@ class _InteractionPairLinks(_ServedStoryLinks):
     def link(self) -> None:
         if self._story_tree is None:
             return
+        root = Path(self._story_tree.stories.in_graph.source_root).resolve()
+        read_again = {file.relative_to(root).as_posix() for file in self._graph.scope.named or [] if file.is_relative_to(root)}
         for interaction in self._reading.in_graph.nodes("Interaction"):
             written = interaction.get_fact("step_pair") or {}
-            if written:
+            if written and not self._is_linked(interaction, written, read_again):
                 self._link_pair(interaction, StepPair.from_record(written))
+
+    def _is_linked(self, interaction: Node, written: dict, read_again: set[str]) -> bool:
+        """Whether interaction, kept from an earlier read, still leads to each step the pair it writes names, each at
+        the path its link names, in a story file that is none of read_again, the story files this refresh reads: its pair is
+        then as whole as that read found it. A read that drops a step drops the edges to it, a story moved gives its
+        steps other paths, and a step added to a pair is written in its When's own file."""
+        edges = self._reading.in_graph.edge_index
+        steps = [edge.child for kind in (WHEN_STEP, THEN_STEPS) for edge in edges.from_parent(kind, interaction)]
+        if not steps or steps[0].source is None:
+            return False
+        links = (written.get("when", ""), *written.get("thens", []))
+        named = {id(self._story_tree.linked_at("Step", LinkText(link).path)) for link in links}
+        return named == {id(step) for step in steps} and steps[0].source.file not in read_again
 
     def relinked(self, interaction: Node) -> None:
         """interaction's step edges, and each step's ``pairedOn`` it, dropped, then linked again to the pair it writes."""
