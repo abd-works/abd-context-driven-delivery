@@ -36,17 +36,17 @@ with story("Record Measured Fact For Commit"):
         with given("the measured fact log holds no fact"):
             self.project = _project()
             self.measurements, self.history = seed_measurements(self.project)
-        with when("a budget test records 0.17 s of speed for the rename step on commit c2, on machine jeff-laptop and dataset cdd-story-map"):
+        with when("a budget test records 0.17 s of speed for the rename step on commit c2, of the product cdd-knowledge-graph and dataset cdd-story-map"):
             self.measurements.record(RENAME_TARGET, 0.17)
-        with then("the log holds one fact naming the rename step's path identity, speed, 0.17 s, commit c2, machine jeff-laptop and dataset cdd-story-map"):
+        with then("the log holds one fact, the ++[fast rename fact](#map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit/fast-rename-fact)++, naming the rename step's path identity, speed, 0.17 s, commit c2, the product cdd-knowledge-graph and dataset cdd-story-map"):
             expect(self.measurements.facts_of(RENAME_STEP, SPEED)).to(equal([rename_speed(0.17, "c2")]))
             shutil.rmtree(self.project, ignore_errors=True)
 
     with scenario("Refuse a second figure for the same node on one commit"):
-        with given("the log holds the 0.17 s speed fact of the rename step on commit c2, machine jeff-laptop, dataset cdd-story-map"):
+        with given("the log holds the ++[fast rename fact](#map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit/fast-rename-fact)++, 0.17 s of speed for the rename step on commit c2, product cdd-knowledge-graph, dataset cdd-story-map"):
             self.project = _project()
             self.measurements, _ = seed_measurements(self.project, rename_speed(0.17, "c2"))
-        with when("a budget test records 0.19 s for the same step, type, machine and dataset on commit c2"):
+        with when("a budget test records 0.19 s for the same step, type, product and dataset on commit c2"):
             self.record = lambda: self.measurements.record(RENAME_TARGET, 0.19)
         with then("the record is refused with FactAlreadyRecorded naming the step's path identity and commit c2, and the log still holds 0.17 s"):
             expect(self.record).to(raise_error(FactAlreadyRecorded, f"{RENAME_STEP} already has a speed figure on commit c2"))

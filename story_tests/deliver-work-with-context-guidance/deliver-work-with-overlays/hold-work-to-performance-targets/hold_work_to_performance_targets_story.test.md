@@ -74,9 +74,9 @@ Story map: [Hold Work To Performance Targets](../../../../.context/story-map.md#
 #### Scenario: Record the timed figure as a fact on the current commit
 
 *Given* the rename step holds the ++[rename target](#deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/put-target-figure-in-scenario-then-step/rename-target)++
-  *And* the checkout is at commit c2 on machine jeff-laptop
+  *And* the checkout is at commit c2
 *When* the budget test times a rename at 0.17 s
-*Then* the measured fact log holds 0.17 s of speed for the rename step on c2, machine jeff-laptop, dataset cdd-story-map
+*Then* the measured fact log holds 0.17 s of speed for the rename step on c2, of the product cdd-knowledge-graph, dataset cdd-story-map
   *And* the budget test answers that the target is met
 
 #### Scenario: Fail the budget test when the figure misses the target

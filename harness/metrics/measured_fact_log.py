@@ -13,7 +13,7 @@ FACTS_FOLDER = Path(".context") / "measured-facts"
 
 
 class FactAlreadyRecorded(Exception):
-    """A second figure for one node, type, machine and dataset on one commit."""
+    """A second figure for one node, type, product and dataset on one commit."""
 
     def __init__(self, fact: MeasuredFact) -> None:
         super().__init__(f"{fact.node_path} already has a {fact.type.name} figure on commit {fact.commit}")
@@ -53,14 +53,23 @@ class MeasuredFactLog:
 
     def facts_of(self, node_path: str, type: MeasureType) -> list[MeasuredFact]:
         """The facts of type for the node, oldest commit first; MeasuredFactLogUnreadable for a line it cannot read."""
-        if self._held is None:
-            self._held = self._read_all()
-        return list(self._held.get((node_path, type.name), []))
+        return list(self._facts.get((node_path, type.name), []))
 
     def latest(self, node_path: str, type: MeasureType) -> MeasuredFact | None:
         """The fact of type for the node on the newest commit measured; none when none was recorded."""
         facts = self.facts_of(node_path, type)
         return facts[-1] if facts else None
+
+    def latest_of_every_node(self) -> list[MeasuredFact]:
+        """The fact on the newest commit measured of each node, type, product and dataset."""
+        return list({self._key(fact): fact for facts in self._facts.values() for fact in facts}.values())
+
+    @property
+    def _facts(self) -> dict[tuple[str, str], list[MeasuredFact]]:
+        """What ``_read_all`` read, kept until a fact is recorded."""
+        if self._held is None:
+            self._held = self._read_all()
+        return self._held
 
     def _read_all(self) -> dict[tuple[str, str], list[MeasuredFact]]:
         """Every fact of the history's commits, by its node and type, oldest commit first. The history is asked for its
@@ -99,12 +108,12 @@ class MeasuredFactLog:
         fields = dict(node_path=str(record["node"]), type=type, figure=float(record["figure"]), commit=str(record["commit"]),
                       target_limit=None if limit is None else float(limit), raised_by=str(record.get("raised_by") or ""))
         if type.needs_dataset:
-            return PerformanceMeasurement(**fields, machine=str(record.get("machine") or ""), dataset=str(record.get("dataset") or ""))
+            return PerformanceMeasurement(**fields, product=str(record.get("product") or ""), dataset=str(record.get("dataset") or ""))
         return CleanCodeMeasurement(**fields)
 
     def _key(self, fact: MeasuredFact) -> tuple[str, ...]:
         """What makes a fact one of a kind on its commit: one figure per node and type, and for speed and memory per
-        machine and dataset too."""
+        product and dataset too."""
         if isinstance(fact, PerformanceMeasurement):
-            return (fact.node_path, fact.type.name, fact.machine, fact.dataset)
+            return (fact.node_path, fact.type.name, fact.product, fact.dataset)
         return (fact.node_path, fact.type.name)

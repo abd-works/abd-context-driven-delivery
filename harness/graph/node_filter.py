@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator, TypedDict
 
 from harness.graph.explorer import FilteredNode, answered_rules
-from harness.graph.node_metric import METRICS_GROUP
+from harness.graph.node_metric import MEASURED_FACTS, METRICS_GROUP
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.installation.data_class import data_field
 from harness.markdown.format import Format
@@ -17,12 +17,13 @@ from harness.markdown.format import Format
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, Source
     from harness.graph.graph_rules_collection import GraphRule
+    from harness.graph.practice_reading import PracticeReading
 
 
 class FilterRequest(TypedDict, total=False):
     """What a call to ``graph.return_nodes``, ``graph.explorer_trees``, or ``graph.explorer_branch`` asks the filter
     for: practice(s), type(s), a name, the identities a view names (``identities``, as every format writes a node's),
-    rules, relationships, whether only violations, path(s), the format groups a view chose (``formats``, such as
+    rules, relationships (``metrics`` among them, for the nodes that have a metric, such as a measured figure), whether only violations, path(s), the format groups a view chose (``formats``, such as
     ``markdown``, ``code`` or ``diagram``), and the areas a session narrows its views to (``areas``: node paths by
     practice key, as a session's three areas hold them). A key that takes a list also takes one value under its singular
     name."""
@@ -98,17 +99,20 @@ class FilterChoices:
         return [*found, METRICS_GROUP] if self._holds_a_metric(types) else found
 
     def _holds_a_metric(self, types: set[str]) -> bool:
-        """Whether a node of types, in a chosen practice, holds a metric: only the node types a practice says can hold
-        one are looked at, so a practice with no limit rule costs nothing."""
+        """Whether a node of types, in a chosen practice, holds a metric: a fact a limit rule reads, looked for only on
+        the node types a practice says can hold one, or a figure measured of it, which a node of any type can hold."""
         opened = self._graph.practices.opened
         readings = [opened[key].reading for key in self._scope() if key in opened]
-        return any(
-            reading.metrics_of(node)
+        return self._holds_a_measured_figure(types, readings) or any(
+            reading.rule_metrics_of(node)
             for reading in readings
             for node_type in reading.metric_node_types
             if node_type in types
             for node in reading.in_graph.nodes(node_type)
         )
+
+    def _holds_a_measured_figure(self, types: set[str], readings: list[PracticeReading]) -> bool:
+        return any(node.has_fact(MEASURED_FACTS) for reading in readings for node_type in types for node in reading.in_graph.nodes(node_type))
 
     @property
     @data_field
@@ -418,4 +422,4 @@ class _FilterWalk:
         """Keep node, with the nodes above it, when the filter matches it."""
         wanted = self._wanted
         if wanted.matches(node):
-            self.found.append(FilteredNode(node, ancestors, answered_rules(node).chosen(wanted.violations, list(wanted.rules))))
+            self.found.append(FilteredNode(node, ancestors, answered_rules(node).chosen(wanted.violations, list(wanted.rules)), node.practice.reading.metrics_of(node)))

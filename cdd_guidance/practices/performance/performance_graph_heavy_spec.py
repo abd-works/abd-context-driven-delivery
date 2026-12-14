@@ -13,6 +13,7 @@ from cdd_guidance.practices.performance.rules import BY_SLUG
 from cdd_guidance.practices.stories.stories import Stories
 from harness.git.git import Git
 from harness.graph.rule_fixture import RuleFixture
+from harness.installation.data_class import data_of
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MAP = """---
@@ -68,7 +69,13 @@ def _graph(folder: Path, target: str, facts: list[dict] | None = None, commit: s
 
 def _fact(path: str, commit: str, figure: float, limit: float, raised_by: str | None = None) -> dict:
     return {"node": path, "type": "speed", "figure": figure, "unit": "s", "commit": commit, "target_limit": limit,
-            "raised_by": raised_by, "machine": "jeff-laptop", "dataset": "cdd-story-map"}
+            "raised_by": raised_by, "product": "cdd-knowledge-graph", "dataset": "cdd-story-map"}
+
+
+def _said(fixture: RuleFixture, node_type: str) -> list[str]:
+    """What graph.return_nodes answers for each metric of the nodes of node_type that have any."""
+    found = fixture.practice.reading.graph.return_nodes({"practices": ["stories"], "types": [node_type], "relationships": ["metrics"]})
+    return [metric["said"] for node in found for metric in data_of(node)["metrics"]]
 
 
 def _then(fixture: RuleFixture):
@@ -108,6 +115,22 @@ with description("a Then step holding a speed target") as self:
             path = _then(_graph(self.folder, TARGET)).path
             fixture = _graph(self.folder, TARGET, [_fact(path, self.commit, 0.17, 0.3)], self.commit)
             expect(fixture.hits(BY_SLUG["latest-measurement-meets-target"]) + fixture.hits(BY_SLUG["target-has-budget-test"])).to(equal([]))
+
+    with context("with a fact recorded for it, and one for its scenario, which holds no target"):
+        with before.each:
+            path = _then(_graph(self.folder, TARGET)).path
+            self.scenario = path.rpartition("/")[0]
+            self.fixture = _graph(self.folder, TARGET, [_fact(path, self.commit, 0.17, 0.5), _fact(self.scenario, self.commit, 1.2, 2.0)], self.commit)
+
+        with it("should show the figure against the limit the step writes now"):
+            expect(_said(self.fixture, "Then")).to(equal([f"speed in s of cdd-knowledge-graph on dataset cdd-story-map, measured on commit {self.commit[:9]}: 0.17, limit 0.3"]))
+
+        with it("should show the scenario's own figure, though it holds no target"):
+            expect(_said(self.fixture, "Scenario")).to(equal([f"speed in s of cdd-knowledge-graph on dataset cdd-story-map, measured on commit {self.commit[:9]}: 1.2, limit 2"]))
+
+        with it("should be found by a filter that asks for the nodes with metrics"):
+            found = self.fixture.practice.reading.graph.return_nodes({"practices": ["stories"], "relationships": ["metrics"]})
+            expect(sorted({data_of(node)["node"]["type"] for node in found})).to(equal(["Scenario", "Then"]))
 
     with context("whose facts git cannot place, its commits unreadable"):
         with before.each:

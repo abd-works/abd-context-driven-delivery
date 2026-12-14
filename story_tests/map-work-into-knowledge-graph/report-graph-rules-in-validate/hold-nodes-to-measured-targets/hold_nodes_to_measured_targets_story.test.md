@@ -61,13 +61,13 @@ Story map: [Hold Nodes To Measured Targets](../../../../.context/story-map.md#e-
 #### Scenario: Record a speed fact for the commit it measured
 
 *Given* the measured fact log holds no fact
-*When* a budget test records 0.17 s of speed for the rename step on commit c2, on machine jeff-laptop and dataset cdd-story-map
-*Then* the log holds one fact, the ++[fast rename fact](#map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit/fast-rename-fact)++, naming the rename step's path identity, speed, 0.17 s, commit c2, machine jeff-laptop and dataset cdd-story-map
+*When* a budget test records 0.17 s of speed for the rename step on commit c2, of the product cdd-knowledge-graph and dataset cdd-story-map
+*Then* the log holds one fact, the ++[fast rename fact](#map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit/fast-rename-fact)++, naming the rename step's path identity, speed, 0.17 s, commit c2, the product cdd-knowledge-graph and dataset cdd-story-map
 
 #### Scenario: Refuse a second figure for the same node on one commit
 
-*Given* the log holds the ++[fast rename fact](#map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit/fast-rename-fact)++, 0.17 s of speed for the rename step on commit c2, machine jeff-laptop, dataset cdd-story-map
-*When* a budget test records 0.19 s for the same step, type, machine and dataset on commit c2
+*Given* the log holds the ++[fast rename fact](#map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit/fast-rename-fact)++, 0.17 s of speed for the rename step on commit c2, product cdd-knowledge-graph, dataset cdd-story-map
+*When* a budget test records 0.19 s for the same step, type, product and dataset on commit c2
 *Then* the ++[second rename figure](#map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/record-measured-fact-for-commit/second-rename-figure)++ is refused with FactAlreadyRecorded naming the step's path identity and commit c2, and the log still holds 0.17 s
 
 #### Scenario: Keep a figure of another dataset on the same commit

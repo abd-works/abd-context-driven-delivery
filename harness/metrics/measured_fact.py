@@ -10,7 +10,7 @@ from harness.metrics.measure_types import MeasureType
 @dataclass(frozen=True)
 class MeasuredFact:
     """The figure of type measured for the node of node_path on commit. target_limit is the limit of the target it was
-    measured against, if any, and raised_by the person's word when that limit was loosened. machine and dataset are kept
+    measured against, if any, and raised_by the person's word when that limit was loosened. product and dataset are kept
     by speed and memory facts alone."""
 
     node_path: str
@@ -28,15 +28,16 @@ class MeasuredFact:
 
 @dataclass(frozen=True)
 class PerformanceMeasurement(MeasuredFact):
-    """A speed or memory fact, which also names the machine and the dataset it was taken on."""
+    """A speed or memory fact, which also names what was measured, by its product's generic name and never a computer's,
+    and the dataset it was measured on."""
 
-    machine: str = ""
+    product: str = ""
     dataset: str = ""
 
     def record(self) -> dict[str, str | float | None]:
-        return {**super().record(), "machine": self.machine, "dataset": self.dataset}
+        return {**super().record(), "product": self.product, "dataset": self.dataset}
 
 
 class CleanCodeMeasurement(MeasuredFact):
     """A figure of the code's own shape: complexity, size, coupling, cohesion, duplication, maintainability or reuse,
-    which is the same on every machine and every dataset."""
+    which is the same wherever it is taken and on every dataset."""

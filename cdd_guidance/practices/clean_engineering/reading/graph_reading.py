@@ -176,7 +176,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     metric_node_types = tuple(node_type for node_types in NODE_TYPES.values() for node_type in node_types)
 
-    def metrics_of(self, node: Node) -> list[NodeMetric]:
+    def rule_metrics_of(self, node: Node) -> list[NodeMetric]:
         """The measures of production code a limit rule reads on node, each with its value and the project's limit:
         the one list the limit rules and the explorer tree's metrics group both read. After them come the measures
         shown for information (``SHOWN_WITHOUT_LIMIT``), each with its value and no limit. A project that holds its
