@@ -60,7 +60,7 @@ Give every speed and memory target the dataset it is measured on, named so a bud
 
 At Implementation, give each target a budget test in the slow tier of the TDD supplement, the tier that runs real resources. The test:
 - builds the dataset;
-- times or sizes what the target names, through `harness/metrics`' `BudgetTest`;
+- times or sizes what the target names, through `harness/metrics`' `Measurements`;
 - records one measured fact on the current commit, so the figure is compared across commits rather than run again on one.
 
 Run it on each commit that changes the node's code, so `measurement-is-current` holds.
@@ -123,7 +123,7 @@ Give each target a heavy budget test that records a measured fact on every commi
 
 ### Rules
 
-- **`target-has-budget-test`** — Give every target a heavy budget test that records a measured fact for its node through `BudgetTest`. The graph reports a target the measured fact log holds no fact for. A target nothing measures is a wish, and it is found missed only when a person waits again. Checked: the graph decides this rule, and what it finds is a violation.
+- **`target-has-budget-test`** — Give every target a heavy budget test that records a measured fact for its node through `Measurements`. The graph reports a target the measured fact log holds no fact for. A target nothing measures is a wish, and it is found missed only when a person waits again. Checked: the graph decides this rule, and what it finds is a violation.
 - **`latest-measurement-meets-target`** — Keep the latest measured fact of each target within its limit. The graph reports a target whose latest fact is past it, naming the figure, the limit and the commit, and lists the operations behind it to profile. A missed target left standing is a slowdown everyone now lives with. Checked: the graph decides this rule, and what it finds is a violation.
 - **`measurement-is-current`** — Run a target's budget test again on each commit that changes the node's files. The graph reports a target whose latest fact was taken before a later commit changed them, naming that commit. A figure older than the code says nothing about how the code runs now. Checked: the graph decides this rule, and what it finds is a violation.
 - **`measure-says-what-it-times`** — Make each budget test and profile say exactly what it times or sizes, from where to where, and on which dataset and machine, in its name or its fact. A figure whose start and end nobody knows cannot be compared with the next one. Judged: a judge or a person reads each to decide.

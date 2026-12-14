@@ -6,7 +6,7 @@ from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.metrics.measure_types import MAINTAINABILITY, SPEED
-from harness.metrics.measured_fact import MaintainabilityMeasurement, PerformanceMeasurement
+from harness.metrics.measured_fact import CleanCodeMeasurement, PerformanceMeasurement
 from harness.metrics.measured_fact_log import FactAlreadyRecorded, MeasuredFactLog, MeasuredFactLogUnreadable
 from harness.metrics.spec_support.fake_commit_history import FakeCommitHistory
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -58,8 +58,8 @@ with description("the measured fact log") as self:
         expect(self.log.latest(RENAME, SPEED)).to(be_none)
 
     with it("should keep a maintainability fact of its own pair"):
-        self.log.record(MaintainabilityMeasurement("harness/metrics/target.py", MAINTAINABILITY, 35, "c2", 20))
-        expect(self.log.latest("harness/metrics/target.py", MAINTAINABILITY)).to(equal(MaintainabilityMeasurement("harness/metrics/target.py", MAINTAINABILITY, 35, "c2", 20)))
+        self.log.record(CleanCodeMeasurement("harness/metrics/target.py", MAINTAINABILITY, 35, "c2", 20))
+        expect(self.log.latest("harness/metrics/target.py", MAINTAINABILITY)).to(equal(CleanCodeMeasurement("harness/metrics/target.py", MAINTAINABILITY, 35, "c2", 20)))
 
     with context("with a line cut off part way"):
         with before.each:

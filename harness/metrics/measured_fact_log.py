@@ -6,7 +6,7 @@ from pathlib import Path
 
 from harness.metrics.commit_history import CommitHistory
 from harness.metrics.measure_types import MeasureType, UnknownMeasureType
-from harness.metrics.measured_fact import MeasuredFact
+from harness.metrics.measured_fact import CleanCodeMeasurement, MeasuredFact, PerformanceMeasurement
 
 # Where a project keeps its measured facts, from its root.
 FACTS_FOLDER = Path(".context") / "measured-facts"
@@ -40,7 +40,7 @@ class MeasuredFactLog:
 
     def record(self, fact: MeasuredFact) -> MeasuredFact:
         """Add fact to its commit's file and answer it; FactAlreadyRecorded when the commit holds one of its key."""
-        if any(held.key == fact.key for held in self._read(self._file_of(fact.commit))):
+        if any(self._key(held) == self._key(fact) for held in self._read(self._file_of(fact.commit))):
             raise FactAlreadyRecorded(fact)
         self._folder.mkdir(parents=True, exist_ok=True)
         with self._file_of(fact.commit).open("a", encoding="utf-8", newline="\n") as file:
@@ -71,6 +71,24 @@ class MeasuredFactLog:
 
     def _fact_of(self, file: Path, number: int, line: str) -> MeasuredFact:
         try:
-            return MeasuredFact.from_record(json.loads(line))
+            return self._fact_from(json.loads(line))
         except (ValueError, KeyError, TypeError, UnknownMeasureType) as error:
             raise MeasuredFactLogUnreadable(file, number, str(error)) from error
+
+    def _fact_from(self, record: dict[str, str | float | None]) -> MeasuredFact:
+        """The fact a line holds, a PerformanceMeasurement when its type needs a dataset; KeyError for a field it
+        lacks."""
+        type = MeasureType.from_name(str(record["type"]))
+        limit = record.get("target_limit")
+        fields = dict(node_path=str(record["node"]), type=type, figure=float(record["figure"]), commit=str(record["commit"]),
+                      target_limit=None if limit is None else float(limit), raised_by=str(record.get("raised_by") or ""))
+        if type.needs_dataset:
+            return PerformanceMeasurement(**fields, machine=str(record.get("machine") or ""), dataset=str(record.get("dataset") or ""))
+        return CleanCodeMeasurement(**fields)
+
+    def _key(self, fact: MeasuredFact) -> tuple[str, ...]:
+        """What makes a fact one of a kind on its commit: one figure per node and type, and for speed and memory per
+        machine and dataset too."""
+        if isinstance(fact, PerformanceMeasurement):
+            return (fact.node_path, fact.type.name, fact.machine, fact.dataset)
+        return (fact.node_path, fact.type.name)

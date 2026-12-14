@@ -1,11 +1,10 @@
-"""TargetCheck: whether the latest measured fact of a target's type meets it, and whether that fact is current."""
+"""TargetResult: what the measured facts say of one target: its latest fact, whether that fact meets the target, and
+whether a later commit changed the node since it was measured."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from harness.metrics.commit_history import CommitHistory
 from harness.metrics.measured_fact import MeasuredFact
-from harness.metrics.measured_fact_log import MeasuredFactLog
 from harness.metrics.target import Target
 
 
@@ -39,18 +38,3 @@ class TargetResult:
         verdict = "meets" if self.is_met else f"misses by {target.missed_by(self.fact.figure):g} {target.type.unit}"
         stale = f"; commit {self.stale_after} changed it since" if self.stale_after else ""
         return f"{target.node_path}: {figure} {verdict} {target.wording()}{stale}"
-
-
-class TargetCheck:
-    """Checks targets against the facts log keeps, with history to tell a stale fact."""
-
-    def __init__(self, log: MeasuredFactLog, history: CommitHistory) -> None:
-        self._log = log
-        self._history = history
-
-    def checked(self, target: Target, files: list[str] | None = None) -> TargetResult:
-        """The result for target: its latest fact and, when files are given, the first commit after it that changed
-        them."""
-        fact = self._log.latest(target.node_path, target.type)
-        stale_after = self._history.changed_after(fact.commit, files) if fact is not None and files else None
-        return TargetResult(target, fact, stale_after)

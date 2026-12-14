@@ -9,9 +9,8 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices and the Pe
 from cdd_guidance.practices.performance.graph_overlay import LATEST_FACT, PROFILE_FACT, TARGET_FACT
 from cdd_guidance.practices.performance.rules import BY_SLUG
 from cdd_guidance.practices.performance.spec_support import NodeWithFacts, latest_facts, target_facts
-from harness.metrics.budget_test import BudgetTest
 from harness.metrics.measure_types import MEMORY
-from harness.metrics.spec_support.metrics_examples import RENAME_STEP, RENAME_TARGET, rename_speed, seed_fact_log
+from harness.metrics.spec_support.metrics_examples import RENAME_STEP, RENAME_TARGET, rename_speed, seed_measurements
 from harness.metrics.target import Target
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from story_test import and_, given, scenario, story, then, when
@@ -63,12 +62,12 @@ with story("Measure Memory Growth Over Many Edits"):
     with scenario("Record the memory a throwaway server grew over twenty edits"):
         with given("the graph worker's target is memory at most 10 MB on dataset twenty-story-edits"):
             self.project = Path(SPEC_FOLDERS.made(prefix="memory-growth-"))
-            self.target = Target.from_type(GRAPH_WORKER, MEMORY, 10, "twenty-story-edits")
-            self.log, self.history = seed_fact_log(self.project)
+            self.target = Target(GRAPH_WORKER, MEMORY, 10, "twenty-story-edits")
+            self.measurements, self.history = seed_measurements(self.project)
         with when("the agent runs the budget test that makes twenty story edits on a throwaway copy and measures the worker grown by 6 MB"):
-            self.result = BudgetTest(self.log, self.history, machine="jeff-laptop").recorded(self.target, 6)
+            self.result = self.measurements.record(self.target, 6)
         with then("the log holds 6 MB of memory for the graph worker on the current commit, dataset twenty-story-edits"):
-            fact = self.log.latest(GRAPH_WORKER, MEMORY)
+            fact = self.measurements.latest(GRAPH_WORKER, MEMORY)
             expect([fact.figure, fact.commit, fact.dataset]).to(equal([6, "c2", "twenty-story-edits"]))
         with and_("the target is met"):
             expect(self.result.is_met).to(equal(True))

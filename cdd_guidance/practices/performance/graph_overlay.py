@@ -13,12 +13,12 @@ from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph, Node
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.guidance.guidance import PracticeGuidance
-from harness.metrics.commit_history import CommitHistory, GitCommitHistory
+from harness.metrics.commit_history import CommitHistory
 from harness.metrics.measure_types import MeasureType, UnknownMeasureType
 from harness.metrics.measured_fact import MeasuredFact
-from harness.metrics.measured_fact_log import FACTS_FOLDER, MeasuredFactLog, MeasuredFactLogUnreadable
+from harness.metrics.measured_fact_log import MeasuredFactLogUnreadable
+from harness.metrics.measurements import Measurements
 from harness.metrics.target import Target
-from harness.metrics.target_check import TargetCheck
 
 # The notation, in a Then step `(target: speed at most 0.3 s on dataset cdd-story-map)` and on a docstring line of its
 # own `Target: memory at most 6 MB on dataset twenty-story-edits`.
@@ -65,7 +65,7 @@ class WrittenTarget:
             type = MeasureType.from_name(self.type_name)
         except UnknownMeasureType:
             return None
-        return Target.from_type(node_path, type, self.limit, self.dataset, source)
+        return Target(node_path, type, self.limit, self.dataset, source)
 
 
 class PerformanceOverlay(GraphOverlay):
@@ -82,11 +82,9 @@ class PerformanceOverlay(GraphOverlay):
         """Put each written target on its node, then what the repository's measured facts say of it."""
         if not graph.folder:
             return
-        root = Path(graph.folder)
-        history = self._history or GitCommitHistory(root)
-        check = TargetCheck(MeasuredFactLog(root / FACTS_FOLDER, history), history)
+        measurements = Measurements(graph.folder, self._history)
         for node, target in self._targets(graph):
-            missed = self._record(node, target, check)
+            missed = self._record(node, target, measurements)
             node.set_fact(PROFILE_FACT, self._operations_behind(node, graph) if missed else [])
 
     def _targets(self, graph: Graph) -> list[tuple[Node, Target]]:
@@ -112,7 +110,7 @@ class PerformanceOverlay(GraphOverlay):
         description = str(operation.get_fact("description") or "")
         return "\n".join(line.strip() for line in description.splitlines() if line.strip().lower().startswith("target:"))
 
-    def _record(self, node: Node, target: Target, check: TargetCheck) -> bool:
+    def _record(self, node: Node, target: Target, measurements: Measurements) -> bool:
         """The target, its latest fact and whether that fact is current and raised without the person, as facts on
         node; answers whether the latest fact misses the target."""
         node.set_fact(TARGET_FACT, {"type": target.type.name, "limit": target.limit, "unit": target.type.unit,
@@ -120,7 +118,7 @@ class PerformanceOverlay(GraphOverlay):
                                     "names_its_dataset": target.names_its_dataset})
         try:
             file = _file_of(node)
-            result = check.checked(target, [file] if file else None)
+            result = measurements.checked(target, [file] if file else None)
         except MeasuredFactLogUnreadable as error:
             node.set_fact(UNREADABLE_FACT, str(error))
             return False

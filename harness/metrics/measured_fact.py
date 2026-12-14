@@ -1,25 +1,10 @@
-"""MeasuredFact and its pairs: one figure of one measure type for one node on one commit."""
+"""MeasuredFact: one figure of one measure type for one node on one commit, a PerformanceMeasurement for speed and
+memory, a CleanCodeMeasurement for the code's own shape."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import ClassVar
 
-from harness.metrics.measure_types import (
-    COHESION,
-    COMPLEXITY,
-    COUPLING,
-    DUPLICATION,
-    MAINTAINABILITY,
-    MEMORY,
-    REUSE,
-    SIZE,
-    SPEED,
-    MeasureType,
-)
-
-# What one line of the log holds: each field by its name.
-FactRecord = Mapping[str, "str | float | None"]
+from harness.metrics.measure_types import MeasureType
 
 
 @dataclass(frozen=True)
@@ -35,26 +20,6 @@ class MeasuredFact:
     target_limit: float | None = None
     raised_by: str = ""
 
-    measure_types: ClassVar[tuple[MeasureType, ...]] = ()
-    """The measure types a fact of this class records."""
-
-    @classmethod
-    def from_record(cls, record: FactRecord) -> MeasuredFact:
-        """The fact a line of the log holds, of the pair class its type belongs to; KeyError for a field it lacks."""
-        type = MeasureType.from_name(str(record["type"]))
-        pair = next(fact_class for fact_class in MeasuredFact.__subclasses__() if type in fact_class.measure_types)
-        limit = record.get("target_limit")
-        fields = dict(node_path=str(record["node"]), type=type, figure=float(record["figure"]), commit=str(record["commit"]),
-                      target_limit=None if limit is None else float(limit), raised_by=str(record.get("raised_by") or ""))
-        if issubclass(pair, PerformanceMeasurement):
-            fields.update(machine=str(record.get("machine") or ""), dataset=str(record.get("dataset") or ""))
-        return pair(**fields)
-
-    @property
-    def key(self) -> tuple[str, ...]:
-        """What makes the fact one of a kind on its commit: one figure per node and type."""
-        return (self.node_path, self.type.name)
-
     def record(self) -> dict[str, str | float | None]:
         """The fact as one line of the log writes it."""
         return {"node": self.node_path, "type": self.type.name, "figure": self.figure, "unit": self.type.unit,
@@ -68,54 +33,10 @@ class PerformanceMeasurement(MeasuredFact):
     machine: str = ""
     dataset: str = ""
 
-    measure_types = (SPEED, MEMORY)
-
-    @property
-    def key(self) -> tuple[str, ...]:
-        """One figure per node, type, machine and dataset on a commit."""
-        return (self.node_path, self.type.name, self.machine, self.dataset)
-
     def record(self) -> dict[str, str | float | None]:
         return {**super().record(), "machine": self.machine, "dataset": self.dataset}
 
 
-class ComplexityMeasurement(MeasuredFact):
-    """A measured complexity figure."""
-
-    measure_types = (COMPLEXITY,)
-
-
-class SizeMeasurement(MeasuredFact):
-    """A measured size figure."""
-
-    measure_types = (SIZE,)
-
-
-class CouplingMeasurement(MeasuredFact):
-    """A measured coupling figure."""
-
-    measure_types = (COUPLING,)
-
-
-class CohesionMeasurement(MeasuredFact):
-    """A measured cohesion figure."""
-
-    measure_types = (COHESION,)
-
-
-class DuplicationMeasurement(MeasuredFact):
-    """A measured duplication figure."""
-
-    measure_types = (DUPLICATION,)
-
-
-class MaintainabilityMeasurement(MeasuredFact):
-    """A measured maintainability figure."""
-
-    measure_types = (MAINTAINABILITY,)
-
-
-class ReuseMeasurement(MeasuredFact):
-    """A measured reuse figure."""
-
-    measure_types = (REUSE,)
+class CleanCodeMeasurement(MeasuredFact):
+    """A figure of the code's own shape: complexity, size, coupling, cohesion, duplication, maintainability or reuse,
+    which is the same on every machine and every dataset."""

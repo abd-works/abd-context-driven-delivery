@@ -1229,7 +1229,7 @@ Requested (2026-12-14, the design agreed with the person for measuring nodes, se
 
 #### (S:system) Heavy Budget Test --> [Record Speed Fact On Each Commit](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-record-speed-fact-on-each-commit)
 
-Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Implementation each target has a heavy budget test that times what the target names and records one measured fact for the node on the current commit, naming the machine and the dataset (`harness/metrics` `BudgetTest`), so the figure is compared across commits.
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Implementation each target has a heavy budget test that times what the target names and records one measured fact for the node on the current commit, naming the machine and the dataset (`harness/metrics` `Measurements`), so the figure is compared across commits.
 
 #### (S:system) Validate --> [Report Target Without Budget Test](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-report-target-without-budget-test)
 
@@ -2242,7 +2242,7 @@ Observed: the session board reads the graph saved beside a validation report and
 
 ### (E) Hold Nodes To Measured Targets
 
-`harness/metrics` keeps targets and measured facts for any node of the graph: a *Target* and a *MeasuredFact* of one type (speed, memory, complexity, size, coupling, cohesion, duplication, maintainability, reuse), in pairs such as *PerformanceTarget* and *PerformanceMeasurement*. The rule is the same for every type: the latest measured fact of a type meets its node's target.
+`harness/metrics` keeps targets and measured facts for any node of the graph: a *Target* and a *MeasuredFact* of one type (speed, memory, complexity, size, coupling, cohesion, duplication, maintainability, reuse), each fact a *PerformanceMeasurement* (speed and memory, naming its machine and dataset) or a *CleanCodeMeasurement*, recorded and read through *Measurements*. The rule is the same for every type: the latest measured fact of a type meets its node's target.
 
 #### (S:system) Knowledge Graph --> [Record Measured Fact For Commit](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-record-measured-fact-for-commit)
 

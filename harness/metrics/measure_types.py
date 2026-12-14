@@ -8,7 +8,7 @@ class UnknownMeasureType(Exception):
     """A measure type no target or fact can have, such as one misspelt in a target's notation."""
 
     def __init__(self, name: str) -> None:
-        super().__init__(f"no measure type is called {name!r}: choose one of {', '.join(each.name for each in MeasureType.every())}")
+        super().__init__(f"no measure type is called {name!r}: choose one of {', '.join(each.name for each in _EVERY)}")
         self.name = name
 
 
@@ -21,11 +21,7 @@ class MeasureType:
     name: str
     unit: str
     is_lower_better: bool = True
-
-    @classmethod
-    def every(cls) -> tuple[MeasureType, ...]:
-        """Each measure type there is."""
-        return _EVERY
+    needs_dataset: bool = False
 
     @classmethod
     def from_name(cls, name: str) -> MeasureType:
@@ -35,13 +31,9 @@ class MeasureType:
             raise UnknownMeasureType(name)
         return found
 
-    def is_within(self, figure: float, limit: float) -> bool:
-        """Whether figure keeps to limit, by which way this type is better."""
-        return figure <= limit if self.is_lower_better else figure >= limit
 
-
-SPEED = MeasureType("speed", "s")
-MEMORY = MeasureType("memory", "MB")
+SPEED = MeasureType("speed", "s", needs_dataset=True)
+MEMORY = MeasureType("memory", "MB", needs_dataset=True)
 COMPLEXITY = MeasureType("complexity", "paths")
 SIZE = MeasureType("size", "lines")
 COUPLING = MeasureType("coupling", "classes")

@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from harness.metrics.measure_types import MAINTAINABILITY, SPEED
-from harness.metrics.measured_fact import MaintainabilityMeasurement, PerformanceMeasurement
+from harness.metrics.measured_fact import CleanCodeMeasurement, MeasuredFact, PerformanceMeasurement
 from harness.metrics.measured_fact_log import FACTS_FOLDER, MeasuredFactLog
+from harness.metrics.measurements import Measurements
 from harness.metrics.spec_support.fake_commit_history import FakeCommitHistory
 from harness.metrics.target import Target
 
@@ -15,8 +16,8 @@ RENAME_STEP = "edit-story-map/change-stories/rename-story/rename-a-story/then-th
 RENAME_STEP_FILES = ["harness/graph/story_node.py"]
 MODULE = "harness/metrics"
 
-RENAME_TARGET = Target.from_type(RENAME_STEP, SPEED, 0.3, "cdd-story-map")
-MAINTAINABILITY_TARGET = Target.from_type(MODULE, MAINTAINABILITY, 20)
+RENAME_TARGET = Target(RENAME_STEP, SPEED, 0.3, "cdd-story-map")
+MAINTAINABILITY_TARGET = Target(MODULE, MAINTAINABILITY, 20)
 
 
 def rename_speed(figure: float, commit: str, dataset: str = "cdd-story-map") -> PerformanceMeasurement:
@@ -24,15 +25,16 @@ def rename_speed(figure: float, commit: str, dataset: str = "cdd-story-map") -> 
     return PerformanceMeasurement(RENAME_STEP, SPEED, figure, commit, 0.3, machine="jeff-laptop", dataset=dataset)
 
 
-def module_maintainability(figure: float, commit: str) -> MaintainabilityMeasurement:
-    return MaintainabilityMeasurement(MODULE, MAINTAINABILITY, figure, commit, 20)
+def module_maintainability(figure: float, commit: str) -> CleanCodeMeasurement:
+    return CleanCodeMeasurement(MODULE, MAINTAINABILITY, figure, commit, 20)
 
 
-def seed_fact_log(project: Path, *facts: PerformanceMeasurement | MaintainabilityMeasurement,
-                  commits: tuple[str, ...] = ("c1", "c2")) -> tuple[MeasuredFactLog, FakeCommitHistory]:
-    """The project's measured fact log over the commits given, holding facts."""
+def seed_measurements(project: Path, *facts: MeasuredFact,
+                      commits: tuple[str, ...] = ("c1", "c2")) -> tuple[Measurements, FakeCommitHistory]:
+    """The project's measurements over the commits given, on jeff-laptop, holding each fact already in its log, as the
+    budget tests of earlier commits left them."""
     history = FakeCommitHistory(*commits)
     log = MeasuredFactLog(project / FACTS_FOLDER, history)
     for fact in facts:
         log.record(fact)
-    return log, history
+    return Measurements(project, history, machine="jeff-laptop"), history

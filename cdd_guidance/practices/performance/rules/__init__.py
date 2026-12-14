@@ -47,7 +47,7 @@ class TargetHasBudgetTest(SharedPracticeGraphRule):
         if not node.get_fact(TARGET_FACT) or node.get_fact(UNREADABLE_FACT) or node.get_fact(LATEST_FACT):
             return []
         return [Finding(node, f"No budget test has recorded its target ({_wording(node)}): add a heavy budget test that "
-                              "records a measured fact through BudgetTest.")]
+                              "records a measured fact through Measurements.")]
 
 
 class LatestMeasurementMeetsTarget(SharedPracticeGraphRule):

@@ -10,10 +10,9 @@ from cdd_guidance.practices.performance.graph_overlay import LATEST_FACT, RAISED
 from cdd_guidance.practices.performance.performance import Performance
 from cdd_guidance.practices.performance.rules import BY_SLUG
 from cdd_guidance.practices.performance.spec_support import NodeWithFacts, latest_facts, target_facts
-from harness.metrics.budget_test import BudgetTest
 from harness.metrics.measure_types import SPEED
 from harness.metrics.measured_fact import PerformanceMeasurement
-from harness.metrics.spec_support.metrics_examples import RENAME_STEP, RENAME_TARGET, rename_speed, seed_fact_log
+from harness.metrics.spec_support.metrics_examples import RENAME_STEP, RENAME_TARGET, rename_speed, seed_measurements
 from harness.metrics.target import Target
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from story_test import and_, but_, given, scenario, story, then, when
@@ -81,7 +80,7 @@ with story("Put Target Figure In Scenario Then Step"):
 with story("Refuse Target Without Dataset"):
     with scenario("Report a speed target that names no dataset"):
         with given("the rename step holds the target with no dataset"):
-            self.step = _step({TARGET_FACT: target_facts(Target.from_type(RENAME_STEP, SPEED, 0.3))})
+            self.step = _step({TARGET_FACT: target_facts(Target(RENAME_STEP, SPEED, 0.3))})
         with when("Claude Code validates stories-scenarios with the Performance overlay on"):
             self.reports = [finding.message for finding in BY_SLUG["target-names-its-dataset"].check(self.step, None)]
         with then("`target-names-its-dataset` reports the rename step: its speed target names no dataset to measure on"):
@@ -96,12 +95,11 @@ with story("Record Speed Fact On Each Commit"):
             self.project = Path(SPEC_FOLDERS.made(prefix="speed-fact-"))
             self.target = RENAME_TARGET
         with and_("the checkout is at commit c2 on machine jeff-laptop"):
-            self.log, self.history = seed_fact_log(self.project)
-            self.budget = BudgetTest(self.log, self.history, machine="jeff-laptop")
+            self.measurements, self.history = seed_measurements(self.project)
         with when("the budget test times a rename at 0.17 s"):
-            self.result = self.budget.recorded(self.target, 0.17)
+            self.result = self.measurements.record(self.target, 0.17)
         with then("the measured fact log holds 0.17 s of speed for the rename step on c2, machine jeff-laptop, dataset cdd-story-map"):
-            expect(self.log.latest(RENAME_STEP, SPEED)).to(equal(rename_speed(0.17, "c2")))
+            expect(self.measurements.latest(RENAME_STEP, SPEED)).to(equal(rename_speed(0.17, "c2")))
         with and_("the budget test answers that the target is met"):
             expect(self.result.is_met).to(equal(True))
             shutil.rmtree(self.project, ignore_errors=True)
@@ -109,11 +107,11 @@ with story("Record Speed Fact On Each Commit"):
     with scenario("Fail the budget test when the figure misses the target"):
         with given("the rename step holds the rename target"):
             self.project = Path(SPEC_FOLDERS.made(prefix="speed-fact-"))
-            self.log, self.history = seed_fact_log(self.project)
+            self.measurements, self.history = seed_measurements(self.project)
         with when("the budget test times a rename at 2.8 s"):
-            self.result = BudgetTest(self.log, self.history, machine="jeff-laptop").recorded(RENAME_TARGET, 2.8)
+            self.result = self.measurements.record(RENAME_TARGET, 2.8)
         with then("the fact of 2.8 s is still recorded"):
-            expect(self.log.latest(RENAME_STEP, SPEED).figure).to(equal(2.8))
+            expect(self.measurements.latest(RENAME_STEP, SPEED).figure).to(equal(2.8))
         with and_("the budget test answers that the target is missed by 2.5 s"):
             expect([self.result.is_met, RENAME_TARGET.missed_by(self.result.fact.figure)]).to(equal([False, 2.5]))
             shutil.rmtree(self.project, ignore_errors=True)
@@ -145,7 +143,7 @@ with story("Report Target Without Budget Test"):
 
 # Story: Refuse Target Raised Without Person
 # Actor: Validate
-RAISED_TARGET = Target.from_type(RENAME_STEP, SPEED, 0.5, "cdd-story-map")
+RAISED_TARGET = Target(RENAME_STEP, SPEED, 0.5, "cdd-story-map")
 with story("Refuse Target Raised Without Person"):
     with scenario("Report a target looser than the last one measured against"):
         with given("the log holds 0.17 s for the rename step on c2, measured against a limit of 0.3 s"):
