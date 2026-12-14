@@ -21,6 +21,7 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 
 + Graph(practices: Iterable[PracticeGuidance] | None = None)
 ------
++ synch_turn(): Iterator
 
 // Keeping Changes
 + << composition >> changes: ChangeLog

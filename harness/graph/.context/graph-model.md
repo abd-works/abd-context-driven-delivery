@@ -123,6 +123,10 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
 
+## GraphSynch
+
+One `graph.synch`: it writes every change the change log keeps that an active format has not written, in turns of half a second. Before each turn it has the graph's reads make current, in one read of each practice, the files the waiting changes were made in, and it holds the turn edits take only while it writes, so an edit that waits is made between two of its turns. It keeps what it has written and the formats whose write failed, and answers what still waits.
+
 ## PracticeNodes
 
 One practice's part of the graph that holds it: the root node its explorer tree starts from, the folder its source is read from, and its nodes, which it holds itself by type and by id. The graph makes one for each practice it holds and gives it to the practice, which reads it as `practice.reading.in_graph`.
