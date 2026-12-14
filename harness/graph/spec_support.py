@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import threading
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -137,7 +138,10 @@ class EditedGraphOfModel(GraphOfModel):
 
 class DrawingFormats:
     """A practice's formats that draw a *DrawnModel* in draw.io: each node a cell whose id is its path's last part,
-    said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes."""
+    said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes. A drawing of it
+    is drawn again over the drawing as it is, as a class diagram's is (``draws_over_drawing``)."""
+
+    draws_over_drawing = True
 
     def __init__(self, misreads: bool = False) -> None:
         self.renders = 0
@@ -172,6 +176,24 @@ class DrawingFormats:
             DrawnPaths.drawn(cell, path)
             page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
         return Rendered(request.format, drawing.save())
+
+
+class KeepingFormats(DrawingFormats):
+    """*DrawingFormats* of a practice whose render onto a drawing keeps each cell the drawing holds that the model does
+    not draw, read by its words as something a person drew, as the UX map's does (``UxMap.keep_what_only``): a cell
+    drawn under its old name is drawn again beside the cell of the new one, so its drawings are drawn again onto no
+    drawing (``draws_over_drawing``)."""
+
+    draws_over_drawing = False
+
+    def render(self, request: Any) -> Rendered:
+        drawn = request.drawn
+        if not str(request.previous).strip():
+            return super().render(request)
+        labels = {label for _path, label in drawn.nodes}
+        kept = [(f"kept/{cell.label.lower()}", cell.label) for cell in DrawioFile.from_text(request.previous).whole.cells
+                if cell.is_vertex and cell.id.startswith("n--") and cell.label not in labels]
+        return super().render(replace(request, drawn=DrawnModel(*drawn.nodes, *kept)))
 
 
 class HeldApartFormats(DrawingFormats):

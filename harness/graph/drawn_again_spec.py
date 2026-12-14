@@ -13,7 +13,7 @@ from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore, renders_kept
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys
 from harness.graph.file_texts import FileTexts
-from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, PartDrawingFormats
+from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, KeepingFormats, PartDrawingFormats
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -252,6 +252,50 @@ with description("a drawing drawn again from the model the graph holds") as self
     with context("with no model of the file on the graph"):
         with it("should draw nothing, and say so"):
             expect(DrawnAgain(self.texts, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(None), [self.file])).to(equal(False))
+
+
+# Card 7d05ab79fe6c: the UX map's render onto a drawing keeps each region, control and transition only the drawing
+# holds, so a rename or a removal drawn onto the drawing as it is kept the old one beside the new.
+with description("a drawing of a practice whose render onto a drawing keeps each cell only the drawing holds") as self:
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        self.file = self.root / "model.md"
+        self.file.write_text("# Model\n", encoding="utf-8")
+        self.drawing = self.root / "model.drawio"
+        self.formats = KeepingFormats()
+        self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
+        self.again = DrawnAgain(FileTexts(), self.drawing, _DRAWIO)
+        self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+
+    with context("that renames the node at m/order to m/purchase"):
+        with before.each:
+            kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
+            renders = len(self.formats.drawn_onto)
+            self.again.renamed(self.formats, self.graph, [self.file], kept, "m/purchase")
+            self.drawn_onto = self.formats.drawn_onto[renders:]
+            self.text = self.drawing.read_text(encoding="utf-8")
+
+        with it("should draw the renamed node under its new name"):
+            expect(self.text).to(contain('value="Purchase"'))
+
+        with it("should leave no cell under its old name"):
+            expect('value="Order"' in self.text).to(equal(False))
+
+        with it("should draw the model onto no drawing"):
+            expect([onto for onto in self.drawn_onto if onto.strip()]).to(equal([]))
+
+    with context("that removes the node at m/order/total, which the drawing draws inside Order's cell, with no cell of its own"):
+        with before.each:
+            self.graph.model = DrawnModel(("m/order", "Order · total"), ("m/line", "Line"))
+            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+            kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order/total")
+            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"))
+            self.again.removed(self.formats, self.graph, [self.file], kept)
+            self.text = self.drawing.read_text(encoding="utf-8")
+
+        with it("should leave no cell that still draws the removed node"):
+            expect('value="Order · total"' in self.text).to(equal(False))
 
 
 # A rename draws only the part of the model that holds the renamed node when nothing else the drawing shows changed

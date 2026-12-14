@@ -62,6 +62,7 @@ class CleanEngineeringFormats(PracticeFormats):
 
     graph_holds_code = True
     graph_reads_drawings = True
+    draws_over_drawing = True
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one model document, whose whole model the reading keeps as it read it

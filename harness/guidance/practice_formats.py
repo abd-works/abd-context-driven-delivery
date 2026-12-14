@@ -536,6 +536,12 @@ class PracticeFormats:
     # Whether the graph's reading of this practice keeps the whole model code files write, their classes, members,
     # signatures and relationships, so a render of code takes that model and never reads the code itself.
     graph_holds_code = False
+    # Whether a drawing of this practice, drawn again after a rename or a removal, is rendered onto the drawing as it is,
+    # its adapter finding each cell a person placed by the id the drawing gives it (*DrawnPaths* ``held_id``), as Clean
+    # Engineering's class diagrams keep each card's place and each arrow's route; else onto no drawing, as for UX, whose
+    # render onto a drawing keeps each screen, region and control only the drawing holds, so the old name would stay
+    # drawn beside the new (card 7d05ab79fe6c).
+    draws_over_drawing = False
 
     def graph_drawn(self, paths: NamedPaths, request: RenderRequest) -> RenderRequest:
         """request, drawing the model the session's knowledge graph holds of the files at paths, each part carrying the

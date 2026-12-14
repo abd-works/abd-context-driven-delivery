@@ -74,6 +74,10 @@ class _WholeMaps:
     def render(self, request):
         return self._formats.render(request)
 
+    @property
+    def draws_over_drawing(self):
+        return self._formats.draws_over_drawing
+
     def drawn_parts(self, drawn):
         return None
 

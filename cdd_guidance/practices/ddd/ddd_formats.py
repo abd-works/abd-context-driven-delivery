@@ -43,6 +43,8 @@ class DddFormats(PracticeFormats):
 
     graph_holds_code = True
     graph_reads_drawings = True
+    # Its drawings are Clean Engineering class diagrams, drawn again over the drawing as it is.
+    draws_over_drawing = True
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one domain model document, whose whole map the reading keeps as it read it

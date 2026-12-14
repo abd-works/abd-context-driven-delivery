@@ -388,8 +388,9 @@ class DrawnAgain:
         """The ids the practice's adapter gives the cells of the model graph holds of files, the file the drawing is
         beside, in the order it writes them, each keyed by the paths of the nodes it draws; none when graph holds no
         model of them. The last render's, when graph has changed in nothing since (*RendersKept*). A practice that says
-        the parts its drawings show renders the model alone, onto no drawing; one that says none, as Clean Engineering's
-        class diagrams, renders it onto the drawing as it is (``_held_as_it_is``), which keeps each card where it is and
+        the parts its drawings show, or whose render onto a drawing keeps what only the drawing holds, as UX's
+        (``_over_drawing``), renders the model alone, onto no drawing; one that says none and draws over the drawing, as
+        Clean Engineering's class diagrams, renders it onto the drawing as it is (``_held_as_it_is``), which keeps each card where it is and
         each arrow's route: drawn onto no drawing, a class diagram laid out every card and routed every arrow again, 35 to
         44 s before a class was taken off tools-model.md, where onto the drawing it took 0.05 s (card 6c328cb97f39).
         For a practice that says no parts, the cells the last render wrote over the drawing, while the drawing is as it
@@ -408,7 +409,7 @@ class DrawnAgain:
             return DrawnKeys()
         parts = formats.drawn_parts(drawn)
         with DrawnPaths.saying_ids_only():
-            keys, rendered = self._rendered_alone(formats, drawn, onto=self._held_as_it_is if parts is None else "")
+            keys, rendered = self._rendered_alone(formats, drawn, onto=self._held_as_it_is if _over_drawing(formats, parts) else "")
         self._keep(graph, files, RenderKept(keys, parts, rendered=rendered))
         return keys
 
@@ -420,8 +421,9 @@ class DrawnAgain:
         ``unpaired``), then the render written onto the drawing, each cell where the person placed it and what only the
         drawing held kept (*KeptDocument*); whether the graph held a model of files to draw.
 
-        The ids are found by a render that only says them: a practice that says the parts its drawings show renders the
-        model alone, onto no drawing; one that says none, as Clean Engineering's class diagrams, renders it onto the
+        The ids are found by a render that only says them: a practice that says the parts its drawings show, or whose
+        render onto a drawing keeps what only the drawing holds, as UX's (``_over_drawing``), renders the model alone,
+        onto no drawing; one that says none and draws over the drawing, as Clean Engineering's class diagrams, renders it onto the
         drawing as it is, told the id the drawing gives each cell before the rename (*DrawnPaths* ``held``), so an adapter
         that asks keeps the renamed node's cells, and the arrows that join them, where they are too. The drawing written
         is then rendered onto the drawing with its cells given their new ids, never onto the drawing as it was, where
@@ -438,11 +440,12 @@ class DrawnAgain:
         # Counted before the renders, the last of which may let go of the graph while the next edit is made.
         drawn_at = _changes_of(graph)
         ids, drawn_before = DrawnIds(self._format), before.drawn_now(graph.changes, now)
-        with DrawnPaths.held(drawn_before), _saying_ids_only(parts is None):
-            after, rendered = self._rendered_alone(formats, drawn, onto=self._held if parts is None else "")
+        over = _over_drawing(formats, parts)
+        with DrawnPaths.held(drawn_before), _saying_ids_only(over):
+            after, rendered = self._rendered_alone(formats, drawn, onto=self._held if over else "")
         held = ids.taken_out(self._held, [*ids.unpaired(drawn_before, after), *before.gone_now(graph.changes)])
         held = ids.rekeyed(held, ids.paired(drawn_before, after))
-        if parts is None:
+        if over:
             after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
         written = self._kept_onto(held, rendered)
         self._keep(graph, files, RenderKept(after, parts, written, cells=CellsDrawn(self._format, keys=after)), drawn_at)
@@ -555,6 +558,14 @@ class DrawnAgain:
         """Write text as the drawing, through the text the graph keeps of it, when it differs."""
         if text != self._held:
             self._texts.write(self._drawing, text.splitlines(keepends=True))
+
+
+def _over_drawing(formats: Any, parts: tuple[DrawnPart, ...] | None) -> bool:
+    """Whether a drawing of formats, a practice's, whose model shows parts, is drawn again after an edit onto the drawing
+    as it is: when the practice says no parts its drawings show and its adapter finds each cell a person placed by the id
+    the drawing gives it (``PracticeFormats.draws_over_drawing``). A UX map drawn onto the drawing kept each region,
+    control and transition under its old name beside the new (card 7d05ab79fe6c)."""
+    return parts is None and formats.draws_over_drawing
 
 
 @contextmanager
