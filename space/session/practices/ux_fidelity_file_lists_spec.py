@@ -2,8 +2,9 @@
 screens, regions and transitions is information architecture, and one whose screens hold controls is a mockup, whatever
 the file is called, once the session's knowledge graph has read it. A drawing or board that draws no UX screen, such as
 another practice's drawing in an epic's .context, is no UX fidelity's, though UX's patterns name it. The graph reads a map
-only from UX's current format (CDR 0006), so the first project makes the diagram group, drawn in draw.io and as a board,
-UX's current format, and the mockup's HTML page mockup's. In the second, UX is read from its UX map, ux.json, so a
+only from UX's current format (CDR 0006), so the first project makes the diagram group, drawn in draw.io, UX's current
+format, and the mockup's HTML page mockup's; a fidelity's current group names one format, only code naming several, so
+a board there is only rendered. In the second, UX is read from its UX map, ux.json, so a
 drawing, a board and a page are only rendered: a fidelity lists one only when the graph's render stamps say that
 fidelity's render drew it, never by reading it, so an HTML page no UX render wrote is no UX fidelity's, though mockup's
 {epic}/{screen}.html names every page in an epic's folder."""
@@ -20,16 +21,15 @@ from cdd_guidance.practices.ux.model.drawio.nodes import DrawioUxMap
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
 from harness.graph.render_stamps import RenderedBy
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FIDELITIES = ("ia", "mockup")
-# The project's format settings: UX's maps are read from its drawings and boards, and the mockup's from its HTML pages
-# too, not from ux.json.
-_CONFIG = '{"formats": {"ux": {"current": "diagram", "diagram": ["drawio", "claude_artifact"]}, "ux.mockup": {"current": "html"}}}\n'
+# The project's format settings: UX's maps are read from its draw.io drawings, and the mockup's from its HTML pages too,
+# not from ux.json. A current diagram group names one tool (CDR 0006, decision 1: only code names several formats).
+_CONFIG = '{"formats": {"ux": {"current": "diagram", "diagram": ["drawio"]}, "ux.mockup": {"current": "html"}}}\n'
 
 
 def _bookshop(with_controls: bool) -> UxMap:
@@ -51,10 +51,10 @@ def _files() -> dict[str, str]:
         # The information architecture saved under a mockup's name, and a mockup saved under the information
         # architecture's: each belongs where its map says, not where its name says.
         "shop/.context/browse-books.drawio": DrawioUxMap.create().render(ia),
-        "shop/.context/browse-books.whiteboard": WhiteboardUxMap.create().render(ia),
         "shop/.context/information-architecture.drawio": DrawioUxMap.create().render(mockup),
         "shop/buy-a-book.html": HtmlUxMap.create().render(mockup),
         # A drawing and a board that draw no UX screen: another practice's, as every practice draws in these formats.
+        # The board is in a render format here, which the graph never reads.
         "shop/.context/story-map.drawio": '<mxfile><diagram name="Story Map"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>\n',
         "shop/.context/story-map.whiteboard": '{"elements": []}\n',
     }
@@ -93,8 +93,8 @@ with description("the files UX's fidelities list in a session working in a folde
         self.home.close()
 
     with context("that its graph has read"):
-        with it("should list the drawing and board whose map holds no control at ia"):
-            expect(self.after_read["ia"]).to(equal(["work/shop/.context/browse-books.drawio", "work/shop/.context/browse-books.whiteboard"]))
+        with it("should list the drawing whose map holds no control at ia"):
+            expect(self.after_read["ia"]).to(equal(["work/shop/.context/browse-books.drawio"]))
 
         with it("should list the drawing and page whose map holds a control at mockup, and no drawing or board that draws no UX screen"):
             expect(self.after_read["mockup"]).to(equal(["work/shop/.context/information-architecture.drawio", "work/shop/buy-a-book.html"]))
@@ -175,7 +175,6 @@ with description("the files UX's fidelities list in a session whose UX is read f
 
 _HELD = {
     "shop/.context/browse-books.drawio": ["ia"],
-    "shop/.context/browse-books.whiteboard": ["ia"],
     "shop/.context/information-architecture.drawio": ["mockup"],
     "shop/buy-a-book.html": ["mockup"],
     "shop/.context/story-map.drawio": [],
