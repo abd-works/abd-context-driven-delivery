@@ -43,6 +43,8 @@ const isExpanded = atom({ plugin: 'prompt-queue', key: 'isExpanded' } as const, 
 // On by default: a queue hands its cards to robots, so every message's note carries the robot rules.
 const tasks = atom({ plugin: 'prompt-queue', key: 'tasks' } as const, [] as SubAgentTask[])
 const notice = atom({ plugin: 'prompt-queue', key: 'notice' } as const, '')
+/** Why the last read of the queue failed, until a read succeeds: the band then says the queue it draws may be old. */
+const unreadReason = atom({ plugin: 'prompt-queue', key: 'unreadReason' } as const, '')
 /** The queue's latest failure, which CDD's shared failure line above the chat bar shows with its Fix and ✕. */
 const failure = atom({ plugin: 'prompt-queue', key: 'failure' } as const, null as QueueFailure | null)
 /** The band's ask of the chat bar for a robot's session, which the chat bar (cdd-board) reads and answers with its own
@@ -224,6 +226,8 @@ export type QueueState = {
    * way and no sub-agent running is idle, since nothing moves its cards. */
   workingRobots: string[]
   notice: string
+  /** Why the last read of the queue failed, so the queue drawn is an earlier one, or none; empty once a read succeeds. */
+  unreadReason: string
   /** The cards selected to send to another chat. */
   selected: string[]
   /** Every decision waiting on the person, as the cdd server answers them, which the band lists in one place. */
@@ -367,11 +371,11 @@ export type ChatChoice = { id: string; name: string }
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   // Every value is read at once, and the queue only once: each read is a call to the engine that copies what it holds,
   // and the queue is the size of every card's text, so reading it again for each field it gives made a draw slow.
-  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, inTurn, atWork] = await Promise.all([
+  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, inTurn, atWork, readFailed] = await Promise.all([
     heldQueue($), read($, isExpanded), read($, isPlaying), read($, editing), read($, openSteps), read($, shownDoneSteps),
     read($, expandedAgents), read($, tasks), read($, robotAgents), read($, notice), read($, selected), read($, answeredDecisions),
     read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions), read($, outstandingOpen),
-    read($, workingAgents), read($, agentsAtWork),
+    read($, workingAgents), read($, agentsAtWork), read($, unreadReason),
   ])
   const prompts = withCardsOpened(held.prompts, cardsOpened)
   const robotTasks = robotsOf(prompts, described)
@@ -395,6 +399,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     pausedRobots: held.paused_robots ?? [],
     workingRobots: runningRobotsOf([...robotTasks.map(agentNameOf), ...Object.keys(robots)], robots, inTurn, atWork),
     notice: shownNotice,
+    unreadReason: readFailed,
     selected: selectedOn(prompts, chosen),
     waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),
     isDecisionsShown: decisionsShown,
@@ -464,19 +469,35 @@ async function changeQueue<T extends Answered>($: EngineInterface, change: () =>
   }
 }
 
-/** Store the whole queue queue.show_segment answers, for the band to draw; an answer that is not a queue is a QueueCallFailed. */
+/** Store the whole queue queue.show_segment answers, for the band to draw. A read that fails keeps its reason, which the
+ * band shows beside the queue it last read, and throws. */
 async function drawQueue($: EngineInterface): Promise<void> {
+  const shown = await wholeQueueRead($).catch(async thrown => {
+    await keepUnreadReason($, reasonOf(thrown))
+    throw thrown
+  })
+  await keepQueue($, shown)
+  if ((await read($, notice)) !== '') await update($, notice, () => '')
+}
+
+/** The whole queue as the cdd server answers it now; an answer that is not a queue is a QueueCallFailed. */
+async function wholeQueueRead($: EngineInterface): Promise<QueueJson> {
   const shown = await queueShowWhole($)
   if (!isQueue(shown)) {
     throw new QueueCallFailed('queue.show_segment', `queue.show_segment answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
   }
-  await keepQueue($, shown)
-  if ((await read($, notice)) !== '') await update($, notice, () => '')
+  return shown
+}
+
+/** Keep why the queue could not be read, or nothing once it was; stored only when it changed, as a store draws the band. */
+async function keepUnreadReason($: EngineInterface, reason: string): Promise<void> {
+  if ((await read($, unreadReason)) !== reason) await update($, unreadReason, () => reason)
 }
 
 /** Store a queue the cdd server answered, for the band to draw, only when it differs from the queue held: every store
  * draws the band again, and the server answers the same queue after most calls the agent and the robots make. */
 async function keepQueue($: EngineInterface, shown: QueueJson): Promise<void> {
+  await keepUnreadReason($, '')
   if (JSON.stringify(await heldQueue($)) === JSON.stringify(shown)) return
   await update($, queue, () => shown)
   void closeDoneRobotSessions($, shown.closing_sessions ?? [])

@@ -673,6 +673,36 @@ test('a short queue is read with one call', async ($, on) => {
   expect(seeded.calls.filter(call => call.tool.startsWith('queue.show')).map(call => [call.tool, call.args.number])).toEqual([['queue.show_segment', 1]])
 })
 
+// Reported 2026-12-14: the band could not read a queue of 55 cards and went on drawing the 25 it had read before, saying
+// nothing, so the person saw an old queue as the queue.
+async function drawnAfterReadFailed($: TestEngine, on: TestOn, readBefore: boolean, answersAgain = false): Promise<string> {
+  const seeded = seedQueue(on, true)
+  if (!readBefore) seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  heldClock(on)
+  chatStartAnswers(on)
+  on('agent.list', () => ({ value: [] }) as never)
+  if (answersAgain) seeded.stored.unreadReason = { value: 'the answer was cut off', version: 1 }
+  else seeded.refuse('queue.show_segment')
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = JSON.stringify((await ui.find({ type: 'Box', key: 'prompt-queue' }))?.children ?? null)
+  await ui.unmount()
+  return drawn
+}
+
+test('a band that cannot read its queue again says the cards it draws are as last read', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, true)).toContain('This is the queue as last read, which may be out of date. Reading it again failed: ')
+})
+
+test('a band that has never read its queue says it cannot read it, beside Start', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, false)).toContain('The queue could not be read: ')
+})
+
+test('a band whose queue is read again says no more that it could not be', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, true, true)).not.toContain('the answer was cut off')
+})
+
 // A reload that drew the band with its queue never read in this chat, and raised no session.start, left it drawing Start.
 test('a band drawn with its queue never read in this chat reads it, and draws it on', async ($, on) => {
   const seeded = seedQueue(on, false)
