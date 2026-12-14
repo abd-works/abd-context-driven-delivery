@@ -578,3 +578,57 @@ third refresh.
 |---|---|---|
 | The 3,549 nodes alive that no practice holds, the same after every refresh | 3,549 objects | Parts of the models the reads parse that the graph never holds as nodes (stories, properties, parameters, invariants and operations of the parsed models), held by the model objects that read them; they do not grow from one refresh to the next |
 | Nodes a part keeps as touched that the practice still holds | 4,370 for the copies and shapes, 13,177 for the values handed down | Only their entries: the nodes are the graph's own. The next record reads them again |
+
+# A graph let go of, or replaced whole, freed with no whole walk of the heap — 2026-12-14
+
+Card 31d5f328a751, robot Graph. Code changed: commit 2f170995a.
+
+**Short answer.** A graph is frozen out of the collector's reach (*SettledHeap*), and since card 594188cee54d a whole
+walk of the heap waits for a quiet stretch three times as long as the last walk, so a session graph let go of, or a graph
+replaced whole by a worker's answer, stayed in the cdd server until that stretch came: with the collector off, every one
+of main's 106,307 nodes stayed alive after its graph was let go of. Each node was held in cycles, a node and its place in
+the explorer tree (*NodeTree*), a parent and its children, the relationship groups the tree makes, and a rule and the
+violations it found. Now a graph let go of, or holding a saved graph's nodes in place of its own, cuts each node's ties
+to the others as it forgets them (`Node.cut_ties`, `PracticeLoading.let_go`), so reference counting frees every node at
+once: 255 MB less in use after a let-go with no walk, 256 MB less after a whole replacement. A tree placed whole again
+also lets go of the groups it made before (`NodeTree.leave`), which it orphaned, about 72,800 on main's graph, as garbage
+for the collector: 20 MB less in use while a graph is held. A load from nothing still only closes its practices, since a
+practice may hold again the very objects it parsed before.
+
+## How it was measured
+
+- A copy of main's saved graph (`.sessions/main/graph.json`, 249 MB, 106,307 nodes) in the chat's scratchpad, opened
+  in a Python process of its own, with a CDD home and a temp folder of its own, as the cdd server opens a session's
+  graph (`GraphReads.open_saved`), its explorer trees placed as the warm read places them (`place_each_tree`), and what
+  was new settled as the server settles it (`SettledHeap.settle_new`).
+- Then let go of as the idle sweep lets it go (`GraphReads.let_go`, the graph dropped), with no collection and no walk;
+  or, in a second set of runs, the same saved file held in its place as the server holds a worker's whole answer
+  (`GraphPractices.hold_file`). Last, for reference, the heap unfrozen and walked whole.
+- Private bytes from Windows, the memory in use inside Python's allocator (`sys._debugmallocstats`), and the nodes
+  alive, counted through a weak reference to each.
+- Before is 291ed18ed in a scratch worktree, after is 2f170995a; two runs each, on the same copy. The runs agreed within
+  3 MB.
+
+## Before and after
+
+| Step | Before | After | Change |
+|---|---|---|---|
+| Graph held, trees placed: in use | 416 MB | 396 MB | <span style="color:green">better</span>, 20 MB less: the groups a placing orphaned are freed |
+| Graph held, trees placed: private bytes | 500-502 MB | 483-484 MB | <span style="color:green">better</span> |
+| Let go of, no walk: nodes alive | 106,307 | 0 | <span style="color:green">better</span> |
+| Let go of, no walk: in use | 295 MB | 40 MB | <span style="color:green">better</span>, 255 MB less; 37 MB is the process with no graph |
+| Let go of, no walk: private bytes | 434-435 MB | 216-219 MB | <span style="color:green">better</span>, 216 MB less; Python's allocator keeps arenas it still uses a part of |
+| Time to let go of the graph | 0.06-0.08 s | 0.41 s | <span style="color:red">worse</span>, 0.35 s more: each node's ties are cut on the idle sweep's thread |
+| The whole walk after it | 0.7 s | 0.0 s | <span style="color:green">better</span>: nothing of the graph is left for it |
+| Replaced whole by the saved graph, no walk: nodes of the old graph alive | 106,307 | 0 | <span style="color:green">better</span> |
+| Replaced whole, no walk: in use | 592 MB | 336 MB | <span style="color:green">better</span>, 256 MB less |
+| Replaced whole, no walk: private bytes | 718-720 MB | 431-432 MB | <span style="color:green">better</span>, 288 MB less |
+| Time to hold the saved graph in place | 3.8-4.0 s | 4.2 s | <span style="color:gray">about the same</span>, about 0.3 s more for cutting the old nodes' ties |
+
+## What is left
+
+| What stays | Why |
+|---|---|
+| The let-go graph's own objects (*Graph*, each practice's part, readings) | They hold each other, so the collector frees them, but they hold no node any more: a few MB at most |
+| The whole settle a session asks for once it lets go of a graph (`SessionGraph._settled_once_let_go`) | It now finds next to nothing to free, yet still leaves a whole walk to do; whether to drop it is for the session's code (`space/session`), not this card |
+| The 3,549 parsed-model parts of card 8ec20655334b | A refresh's partial drop keeps its plain close, untouched here; they did not fall out of this change |
