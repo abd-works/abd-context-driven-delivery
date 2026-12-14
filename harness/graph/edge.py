@@ -73,27 +73,35 @@ class EdgeType:
     @classmethod
     def from_kind(cls, kind: str, display: Display = "direct") -> EdgeType:
         """The edge type of kind, at the place the practice or pattern that names it gives it (``NODE_TYPE_TABLES``),
-        or after its display's other kinds. ``graph.json`` saves the place on each edge, so every loader and model reads
+        or after its display's other kinds, the one every edge of that kind, place and display shares, as a saved
+        record's (``from_record``): a refresh of 360 files made one for each edge its readers recorded, 260,000 of a
+        few dozen types (card d8e1a081e014). ``graph.json`` saves the place on each edge, so every loader and model reads
         it through here."""
         order = NODE_TYPE_TABLES.order_of(kind)
         if order is None:
             order = _DIRECT_KIND_ORDER if display == "direct" else _RELATIONSHIP_KIND_ORDER
-        return cls(kind, order, display)
+        return _shared_type(kind, order, display)
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> EdgeType:
         """The type of the kind, place and display a saved edge record names, the one every record naming them shares:
         a restore of this repository's graph reads 400,000 edges of a few dozen types, and made a type for each (card
         2f5349326f11)."""
-        written = (record["kind"], record.get("order") or 0, record.get("display") or "direct")
-        edge_type = _TYPES_RECORDED.get(written)
-        if edge_type is None:
-            edge_type = _TYPES_RECORDED[written] = cls(str(written[0]), int(written[1]), str(written[2]))
-        return edge_type
+        return _shared_type(str(record["kind"]), int(record.get("order") or 0), str(record.get("display") or "direct"))
 
 
-# The type of each kind, place and display a saved edge record names, made once: no edge changes the type it holds.
-_TYPES_RECORDED: dict[tuple, EdgeType] = {}
+# The type of each kind, place and display an edge is recorded with, or a saved edge record names, made once: no edge
+# changes the type it holds.
+_TYPES_RECORDED: dict[tuple[str, int, str], EdgeType] = {}
+
+
+def _shared_type(kind: str, order: int, display: str) -> EdgeType:
+    """The one type of kind, order and display every edge holding them shares, made the first time it is asked."""
+    written = (kind, order, display)
+    edge_type = _TYPES_RECORDED.get(written)
+    if edge_type is None:
+        edge_type = _TYPES_RECORDED[written] = EdgeType(kind, order, display)
+    return edge_type
 
 
 class Edge(Generic[End]):

@@ -239,3 +239,14 @@ with description("an edge index dropping many edges at once"):
 
         with it("should still hang the kept parts under the parent"):
             expect([self.index.direct_parent(part) for part in (self.parts[0], self.parts[2], self.parts[4])]).to(equal([self.parent] * 3))
+
+
+# Card d8e1a081e014: a refresh of 360 files made a type for each edge its readers recorded, 260,000 of a few dozen kinds,
+# about 40 MB, each kept by its edge.
+with description("the type of an edge's kind, worked out for each edge a reader records"):
+    with it("should be the one type every edge of that kind and display shares"):
+        expect(EdgeType.from_kind("owns", "direct") is EdgeType.from_kind("owns", "direct")).to(equal(True))
+
+    with it("should be the type a saved edge record of that kind, place and display names"):
+        made = EdgeType.from_kind("calls", "relationship")
+        expect(EdgeType.from_record({"kind": "calls", "order": made.order, "display": "relationship"}) is made).to(equal(True))
