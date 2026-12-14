@@ -12,8 +12,6 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph, Node
 from harness.graph.pattern_overlays import GraphOverlay
-from harness.guidance.guidance import PracticeGuidance
-from harness.metrics.commit_history import CommitHistory
 from harness.metrics.measure_types import MeasureType, UnknownMeasureType
 from harness.metrics.measured_fact import MeasuredFact
 from harness.metrics.measured_fact_log import MeasuredFactLogUnreadable
@@ -74,15 +72,11 @@ class PerformanceOverlay(GraphOverlay):
 
     writes_facts = frozenset({TARGET_FACT, LATEST_FACT, STALE_FACT, RAISED_FACT, PROFILE_FACT, UNREADABLE_FACT})
 
-    def __init__(self, pattern: PracticeGuidance, history: CommitHistory | None = None) -> None:
-        super().__init__(pattern)
-        self._history = history
-
     def read(self, graph: Graph) -> None:
         """Put each written target on its node, then what the repository's measured facts say of it."""
         if not graph.folder:
             return
-        measurements = Measurements(graph.folder, self._history)
+        measurements = Measurements(graph.folder)
         for node, target in self._targets(graph):
             missed = self._record(node, target, measurements)
             node.set_fact(PROFILE_FACT, self._operations_behind(node, graph) if missed else [])

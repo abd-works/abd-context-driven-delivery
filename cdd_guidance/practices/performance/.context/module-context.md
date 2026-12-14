@@ -9,7 +9,7 @@ Which profiler, memory tool and benchmark a language uses is the project's choic
 
 - **Purpose:** Hold scenarios, stories and operations to the speed and memory targets the person sets, proven by a heavy budget test on every commit.
 - **Seam (terms):** Performance, PerformanceOverlay, WrittenTarget (`found_in`), the target notation in a step or docstring
-- **Dependencies (one-way):** `harness/metrics` (*Measurements*, *Target*, *MeasuredFact*, *CommitHistory*), `harness/guidance` (*PracticeSupplement*), `harness/graph` (*Graph*, *Node*, *GraphOverlay*, *SharedPracticeGraphRule*), `cdd_guidance/practices/stories` and `cdd_guidance/practices/clean_engineering` (the practices whose nodes it records facts on)
+- **Dependencies (one-way):** `harness/metrics` (*Measurements*, *Target*, *MeasuredFact*), `harness/guidance` (*PracticeSupplement*), `harness/graph` (*Graph*, *Node*, *GraphOverlay*, *SharedPracticeGraphRule*), `cdd_guidance/practices/stories` and `cdd_guidance/practices/clean_engineering` (the practices whose nodes it records facts on)
 
 ## Constraint
 
