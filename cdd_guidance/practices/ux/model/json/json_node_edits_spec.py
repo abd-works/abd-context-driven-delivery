@@ -12,7 +12,7 @@ from mamba import before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap, RecordSpan
 from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Control, Screen
-from cdd_guidance.practices.ux.model.ux_node import FieldNotAMapping, FieldNotEditable
+from harness.graph.field_text import FieldNotEditable, FieldTextUnreadable
 from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.change_log import NodeChange
 from harness.graph.edge import NAMED_ON_FACT
@@ -169,7 +169,7 @@ with description("a node of a UX map edited in its JSON document"):
             self.map = _EditedMap()
 
         with it("should be refused before any line is written"):
-            expect(lambda: self.map.ux_map().edit_field("production_views", "CartView")).to(raise_error(FieldNotAMapping))
+            expect(lambda: self.map.ux_map().edit_field("production_views", "CartView")).to(raise_error(FieldTextUnreadable))
 
         with it("should leave the file as it was"):
             expect(self.map.lines).to(equal(_LINES))

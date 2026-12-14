@@ -12,7 +12,9 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import _BOOKSHOP, PRACTICES, BookshopWorkingCopy
-from harness.graph.graph import Graph
+from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
+from harness.graph.edge import EdgeIndex
+from harness.graph.graph import Graph, PracticeNodes
 from harness.graph.spec_support import graph_state, state_differences
 
 _PLACE_ORDER = "story_tests/check-out/place-order"
@@ -62,6 +64,31 @@ def _edited(project: BookshopWorkingCopy, file: str, old: str, new: str) -> list
     return sorted(Path(found).resolve().relative_to(project.root).as_posix() for found in read)
 
 
+class _WalksCounted:
+    """How many times every node or every edge of a practice is asked for while it counts."""
+
+    def __init__(self) -> None:
+        self.walks = 0
+        self._nodes, self._of = PracticeNodes.nodes, EdgeIndex.of
+
+    def __enter__(self) -> "_WalksCounted":
+        counted, nodes, of = self, self._nodes, self._of
+
+        def every_node(part, type=None):
+            counted.walks += type is None
+            return nodes(part, type)
+
+        def every_edge(index, kind=None):
+            counted.walks += kind is None
+            return of(index, kind)
+
+        PracticeNodes.nodes, EdgeIndex.of = every_node, every_edge
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        PracticeNodes.nodes, EdgeIndex.of = self._nodes, self._of
+
+
 def _whole_read(project: BookshopWorkingCopy) -> dict:
     """The state a whole read of project's files as they are now leaves, from nothing."""
     graph = Graph()
@@ -80,6 +107,16 @@ with description("a Bookshop working copy whose place-order story tests take the
     with it("should read an example's members from the module its story test imports it from"):
         small = [node.get_fact("source_reads") for node in self.project.stories.nodes("Example") if node.name == "SMALL_ORDER" and node.source.file == _EXAMPLES]
         expect(small).to(equal([[]]))
+
+    # Card 6a49c46a2354: every Stories node and edge was walked to find the files of the stories one story test writes,
+    # 0.16 s of a scenarios step reworded by hand on this repository.
+    with it("should find the files read with one story test by walking neither every node nor every edge"):
+        again, files = StoriesReadAgain(self.project.graph.practices.named("stories").reading), [(self.project.root / _AUTHORIZE).resolve()]
+        # The first ask gathers the nodes by file and the edges by child, which the graph then keeps.
+        again.files_with(files)
+        with _WalksCounted() as counted:
+            again.files_with(files)
+        expect(counted.walks).to(equal(0))
 
     with context("that rewords a Then of one of those story tests"):
         with before.all:

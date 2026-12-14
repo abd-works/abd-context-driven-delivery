@@ -387,15 +387,15 @@ with description("the files a refresh of a scenarios file reads Stories with, a 
     # written on this repository's story map by hand.
     with context("with a description written on the story map by hand, refreshed alone"):
         with before.all:
-            from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
+            from cdd_guidance.practices.stories.model.story_part_files import StoryPartFiles
 
             worked_out = []
-            kept = StoriesReadAgain._parts_by_story
-            StoriesReadAgain._parts_by_story = lambda reading_again: (worked_out.append(True), kept(reading_again))[1]
+            kept = StoryPartFiles.files_of
+            StoryPartFiles.files_of = lambda parts, story: (worked_out.append(story), kept(parts, story))[1]
             try:
                 self.read, self.map_story_test, _code_files = _map_refreshed_alone(MAP_TEXT + "\nKept for the shop, by hand.\n")
             finally:
-                StoriesReadAgain._parts_by_story = kept
+                StoryPartFiles.files_of = kept
             self.parts_worked_out = len(worked_out)
 
         with it("should read no story test again"):

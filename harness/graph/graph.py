@@ -1929,15 +1929,18 @@ class PracticeLoading:
     def forget_files(self, files: Iterable[Path]) -> set[int]:
         """Drop every node read from one of files, and every node read from a file under one of them that is no longer
         on disk, so a refresh reads those files again from nothing and holds exactly what is under a refreshed folder
-        now: a file deleted or moved out of it leaves no node behind. Answer the ``id`` of each node dropped, whose
+        now: a file deleted or moved out of it leaves no node behind. A node the practice's reading keeps as it is
+        stays, with its edges (``PracticeReading.nodes_kept``). Answer the ``id`` of each node dropped, whose
         edges every practice then drops."""
+        files = list(files)
         read_from = self.from_root(files)
         root = self._root
 
         def is_forgotten(file: str | None) -> bool:
             return file in read_from or (root is not None and self._under_any(file or "", read_from) and not (root / (file or "")).is_file())
 
-        forgotten = [node for node in self._part.naming_lines_where(is_forgotten) if is_forgotten(node.source.file)]
+        kept = {id(node) for node in self._part.practice.reading.nodes_kept(files)}
+        forgotten = [node for node in self._part.naming_lines_where(is_forgotten) if is_forgotten(node.source.file) and id(node) not in kept]
         # What the refresh dropped, by type and name: a call elsewhere that named one of them may join another node now,
         # as one of two members of a name joins the other once its file is deleted.
         self.forgotten_names = Counter((node.type, node.name) for node in forgotten)
