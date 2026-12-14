@@ -36793,3 +36793,43 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
     raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
 tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code and bdd-development; clean-engineering-code and bdd-development has: python, typescript, javascript.
+2026-12-14T03:24:22Z backlog-item.create TitleTooLongError: the title "A node edit made while another build's worker runs is not read again from its files" makes a name of 83 characters; shorten it to 64 or fewer
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\backlog_item.py", line 82, in create
+    file = board.sessions.backlog_folder / f"{CardName(title).for_new_card()}.md"
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\card_name.py", line 65, in for_new_card
+    raise TitleTooLongError(self._title, name, NAME_LENGTH_LIMIT)
+space.kanban.card_name.TitleTooLongError: the title "A node edit made while another build's worker runs is not read again from its files" makes a name of 83 characters; shorten it to 64 or fewer
+2026-12-14T03:24:22Z backlog-item.create TitleTooLongError: the title 'Every old project memory is moved to where it belongs and taken out of memory' makes a name of 77 characters; shorten it to 64 or fewer
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\backlog_item.py", line 82, in create
+    file = board.sessions.backlog_folder / f"{CardName(title).for_new_card()}.md"
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\card_name.py", line 65, in for_new_card
+    raise TitleTooLongError(self._title, name, NAME_LENGTH_LIMIT)
+space.kanban.card_name.TitleTooLongError: the title 'Every old project memory is moved to where it belongs and taken out of memory' makes a name of 77 characters; shorten it to 64 or fewer
