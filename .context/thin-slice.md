@@ -907,3 +907,26 @@ section: body
 - *Accept Review In Right Panel*
 - *Answer Decision In Right Panel*
 - *Keep Right Panel Up To Date*
+
+### Increment 16: Hold Work To Measured Targets
+
+**Outcome:** any node of the graph can carry a target and measured facts tied to the commit they measured, checked in for good and compared across commits; the Performance overlay puts speed and memory targets on scenarios, stories and operations and proves each with a heavy budget test.
+
+**Slicing notes:** requested on 2026-12-14 (session performance-overlay). `harness/metrics` first, then the overlay on it. Clean Engineering's own measures becoming targets and measured facts is a later slice of the same stories, so it changes no limit today.
+
+**Stories in this increment:**
+
+- *Record Measured Fact For Commit*
+- *Keep Measured Facts In Repository*
+- *Check Latest Fact Against Node Target*
+- *Report Stale Measurement*
+- *Name Performance Target Where Risk Is Real*
+- *Put Target Figure In Scenario Then Step*
+- *Refuse Target Without Dataset*
+- *Record Speed Fact On Each Commit*
+- *Report Target Without Budget Test*
+- *Refuse Target Raised Without Person*
+- *Trace Missed Scenario Target To Operations*
+- *Set Operation Target From Fixed Figure*
+- *Profile Release On Throwaway Copy*
+- *Measure Memory Growth Over Many Edits*

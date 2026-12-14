@@ -1211,6 +1211,52 @@ Observed: Generate adds each chosen overlay's shared rules on top of the practic
 
 Observed: Validate judges the work against the overlaid patterns' shared rules too, for content paths name the patterns the work was generated with, and the graph adds each overlay's rules to the node types it names (`cdd_guidance/actions/validate/validate.py`, `practice_rules_registry.py` `pattern_rules_for_practice`). Requested (2026-11-14, "validate with overlay rules"): only the overlays that decorate the fidelity being validated are judged.
 
+### (E) Hold Work To Performance Targets
+
+The Performance overlay (`cdd_guidance/practices/performance/`) is a practice supplement that puts speed and memory targets and measured facts on nodes other practices own: epics, stories and scenarios (most targets in a scenario's Then step), modules, classes and operations. It uses `harness/metrics`; no pattern holds performance knowledge, and Stories itself does not use metrics.
+
+#### (S) Agent --> [Name Performance Target Where Risk Is Real](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-name-performance-target-where-risk-is-real)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Discovery the agent names a speed or memory target on an epic or story only where the source shows a real risk, such as a story rename that took 2.8 s, never a blanket target on every node.
+
+#### (S) Agent --> [Put Target Figure In Scenario Then Step](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-put-target-figure-in-scenario-then-step)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Specification a target is a figure in the scenario's Then step, written `(target: speed at most 0.3 s on dataset cdd-story-map)`, and the Performance overlay reads it onto the step's node with its type, limit, unit and dataset.
+
+#### (S:system) Validate --> [Refuse Target Without Dataset](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-refuse-target-without-dataset)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a speed or memory target that names no dataset is reported by `target-names-its-dataset`, because a figure means nothing without the data it was taken on.
+
+#### (S:system) Heavy Budget Test --> [Record Speed Fact On Each Commit](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-record-speed-fact-on-each-commit)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Implementation each target has a heavy budget test that times what the target names and records one measured fact for the node on the current commit, naming the machine and the dataset (`harness/metrics` `BudgetTest`), so the figure is compared across commits.
+
+#### (S:system) Validate --> [Report Target Without Budget Test](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-report-target-without-budget-test)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a target with no measured fact recorded for its node and type is reported by `target-has-budget-test`.
+
+#### (S:system) Validate --> [Refuse Target Raised Without Person](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-refuse-target-raised-without-person)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a target looser than the one the last fact was measured against, with no person's word recorded for raising it, is reported by `budget-raised-only-by-person`, because a budget raised to make a test pass hides the slowdown it was set to catch.
+
+### (E) Find And Fix Performance Misses
+
+#### (S) Agent --> [Trace Missed Scenario Target To Operations](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-trace-missed-scenario-target-to-operations)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): when a scenario misses its target the overlay lists the operations its steps call, followed through the graph's links from step to operation, so a profile is taken of those and nothing else.
+
+#### (S) Agent --> [Set Operation Target From Fixed Figure](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-set-operation-target-from-fixed-figure)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a profile names the bottleneck operation, a measured fact is recorded on it, and once it is fixed a target is set on it from the fixed figure, with a heavy budget test; an optimisation names the profile it acted on (`optimisation-cites-profile`). No operation gets a default target.
+
+#### (S) Agent --> [Profile Release On Throwaway Copy](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-profile-release-on-throwaway-copy)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Hardening the agent profiles the release in full by sampling a throwaway copy of the server, never a live one, and records what each measure times (`measure-says-what-it-times`).
+
+#### (S) Agent --> [Measure Memory Growth Over Many Edits](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/find_and_fix_performance_misses_story.test.md#story-measure-memory-growth-over-many-edits)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Hardening the agent runs many edits against a throwaway copy and records the memory grown as a measured fact, as the graph worker grew 84 MB over 20 edits before its fix and 6 MB after.
+
 ## (E) Inject Guidance Into Chat Lifecycle
 
 Hooks run Python at named Cursor events, so CDD can act at key moments of a chat without anyone calling a tool. Cursor starts `harness/hooks/hook_daemon.py` for each event, which runs every enabled hook for that event and returns one merged answer. The Claude install registers no hooks; in Claude Code, the cdd-board mod does this work (Move Work Forward From Chat Bar).
@@ -2110,9 +2156,13 @@ Validate at Clean Engineering's modules, model and code fidelities checks what o
 
 Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md)): the Clean Engineering reader takes the measures of the files a validate is given and keeps each as a fact on its function or class node: the paths through a function (cyclomatic complexity), its readability score (cognitive complexity), and a class's total complexity, classes depended on, and groups of methods sharing no data. A measure a fact on the node already gives is read from that fact with no tool: a function's lines and parameters, a class's methods. Each other measure is supplied by the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`: lizard or the practice's own reader, for Python, TypeScript and JavaScript); code in a language with no tool chosen, or a chosen tool that is not installed, is reported by name by the measure's rule (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`).
 
+Intended (2026-12-14, session performance-overlay): each measure kept on a node is also a measured fact of `harness/metrics` (complexity, size, coupling, cohesion, duplication, maintainability), recorded for the commit it was taken on, so a node's figures are compared across commits. Clean Engineering keeps these as its own core measures; performance is not one of them and comes through the Performance overlay.
+
 #### (S:system) Knowledge Graph --> [Measure Code With The Project's Chosen Tools](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md#story-measure-code-with-the-projects-chosen-tools)
 
 Built (2026-11-22, `.sessions/_backlog/measure-code-on-the-model.md`): each measure is taken with the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`); code in a language with no tool chosen and a chosen tool that is not installed are reported by name, a measure the project says is not measured is left out, and a project that chose no tools takes no measure (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`). Split from Record Code Metrics As Node Facts on 2026-11-24.
+
+Intended (2026-12-14, session performance-overlay): the same `code_measures` section names, for each language, the profiler, the memory tool and the benchmark the Performance overlay uses (`performance_tools`: Python cProfile or pyinstrument, tracemalloc or memray, pytest-benchmark, py-spy; TypeScript node --cpu-prof, heap snapshots, tinybench), so no pattern holds tool choices.
 
 #### (S:system) Knowledge Graph --> [Record Module Measures As Node Facts](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_module_measures_as_node_facts_story.test.md#story-record-module-measures-as-node-facts)
 
@@ -2121,6 +2171,8 @@ Requested (2026-11-22, "the item names functions, classes and modules, and liste
 #### (S:system) Validate --> [Check Code Metrics Against Clean Engineering Limits](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md#story-check-code-metrics-against-clean-engineering-limits)
 
 Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md)): seven named graph rules read the measures off the nodes and report a node past its limit in the same validation report as the other rules, each naming its measure in plain English: a function over 10 paths, a readability score over 15, over 50 lines of code or over 5 parameters, a class over 100 total complexity or 30 methods, and a class whose methods fall into more than one group sharing no data. The limits are kept beside the chosen tools in the project's config. An import loop is already reported by `one-way-deps`, and a class that depends on more classes than before is kept as a fact with no rule, since it needs a base commit to compare with (`rules/code_measure_limits.py`).
+
+Intended (2026-12-14, session performance-overlay): each limit is a target of `harness/metrics` set by the person in the project's config, checked by the same rule as every target: the latest measured fact of its type meets it.
 
 #### (S:system) Validate --> [Judge Clean Engineering Rules Across Files](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md#story-judge-clean-engineering-rules-across-files)
 
@@ -2187,6 +2239,26 @@ Observed: the graph a validation checked is saved beside its report under the sa
 ### (S) Session Board --> Count Graph Hits From Report
 
 Observed: the session board reads the graph saved beside a validation report and counts its rule hits, so a fidelity with graph-rule violations still needs Validate (`space/kanban/report.py` `ReportFile.report`, `validate_fidelity_story.test.py` "Count Validate done only with no graph-rule violations").
+
+### (E) Hold Nodes To Measured Targets
+
+`harness/metrics` keeps targets and measured facts for any node of the graph: a *Target* and a *MeasuredFact* of one type (speed, memory, complexity, size, coupling, cohesion, duplication, maintainability, reuse), in pairs such as *PerformanceTarget* and *PerformanceMeasurement*. The rule is the same for every type: the latest measured fact of a type meets its node's target.
+
+#### (S:system) Knowledge Graph --> [Record Measured Fact For Commit](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-record-measured-fact-for-commit)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a measured fact names the node by its path identity, never its name, the commit it measured, its type, figure and unit, and for speed and memory the machine and the dataset; one figure per node, type, machine and dataset on a commit, so a second is refused.
+
+#### (S:system) Knowledge Graph --> [Keep Measured Facts In Repository](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-keep-measured-facts-in-repository)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): measured facts are kept in the repository, one file for each commit measured under `.context/measured-facts/`, only ever added to, so two branches never change the same file; everything else in the graph stays local because it can be rebuilt from the files.
+
+#### (S:system) Validate --> [Check Latest Fact Against Node Target](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-check-latest-fact-against-node-target)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): the latest measured fact of a node's target type, by commit order, is checked against the target; a fact past its limit is a violation naming the figure, the limit and the commit.
+
+#### (S:system) Validate --> [Report Stale Measurement](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-report-stale-measurement)
+
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a target whose latest fact was taken before a later commit changed the node's files is reported by `measurement-is-current`, since the figure no longer says how the code runs.
 
 ## (E) Write Edits To Active Formats 
 
