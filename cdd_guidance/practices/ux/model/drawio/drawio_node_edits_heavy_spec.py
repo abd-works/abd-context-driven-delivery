@@ -49,12 +49,19 @@ def _change(node, operation: str, arguments: dict, name_before: str = "") -> Nod
     return NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=name_before or node.name)
 
 
+def _kept(node, change: NodeChange) -> NodeChange:
+    """change, kept with what the drawing draws before it and appended to the graph's change log, as ``persist`` keeps
+    it: a rename drawn onto no drawing pairs the drawing's cells with the render's by the paths the log brings them to
+    (*DrawnBefore* ``drawn_now``), so a change the log never took leaves the old cell beside the new."""
+    return node.persisted_on.changes.append(node._with_places_kept(change))
+
+
 with description("a node of a UX map edited in its JSON document, drawn in the drawing beside it"):
     with context("a region renamed"):
         with before.all:
             self.map = _DrawnMap()
             region = self.map.node("Region", "product list")
-            change = region._with_places_kept(_change(region, "rename", {"name": "Products Shown"}))
+            change = _kept(region, _change(region, "rename", {"name": "Products Shown"}))
             inspect.unwrap(Screen.rename)(region, "Products Shown")
             self.written = self.map.drawn(region, change)
 
@@ -69,7 +76,7 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with before.all:
             self.map = _DrawnMap()
             control = self.map.node("Control", "Browse")
-            change = control._with_places_kept(_change(control, "edit_field", {"field": "control_type", "text": "link"}))
+            change = _kept(control, _change(control, "edit_field", {"field": "control_type", "text": "link"}))
             control.field_edited("control_type", "link")
             self.written = self.map.drawn(control, change)
 
@@ -83,7 +90,7 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with before.all:
             self.map = _DrawnMap()
             control = self.map.node("Control", "Browse")
-            change = control._with_places_kept(_change(control, "remove", {}))
+            change = _kept(control, _change(control, "remove", {}))
             control.removed()
             self.written = self.map.drawn(control, change)
 
@@ -124,7 +131,7 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with before.all:
             self.map = _DrawnMap()
             screen = self.map.node("Screen", "Cart")
-            change = screen._with_places_kept(_change(screen, "rename", {"name": "Basket"}))
+            change = _kept(screen, _change(screen, "rename", {"name": "Basket"}))
             inspect.unwrap(Screen.rename)(screen, "Basket")
             self.written = self.map.drawn(screen, change)
 

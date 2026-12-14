@@ -33,9 +33,11 @@ class _DrawnMap:
         return next(node for node in self.nodes.nodes() if node.type == node_type and node.name == name and node.source.file == _MAP_FILE)
 
     def kept(self, node, operation: str, arguments: dict) -> NodeChange:
-        """The change an edit of node about to be made makes, kept with what the board draws before it, as the change
-        log keeps it."""
-        return node._with_places_kept(NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=node.name))
+        """The change an edit of node about to be made makes, kept with what the board draws before it and appended to
+        the graph's change log, as ``persist`` keeps it: a rename drawn onto no drawing pairs the board's elements with
+        the render's by the paths the log brings them to (*DrawnBefore* ``drawn_now``), so a change the log never took
+        leaves the old element beside the new."""
+        return node.persisted_on.changes.append(node._with_places_kept(NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=node.name)))
 
     def drawn(self, node, change: NodeChange) -> bool:
         """Whether change, already made in the JSON document, was drawn on the board."""
