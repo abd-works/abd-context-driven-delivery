@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from functools import cached_property
@@ -25,6 +26,7 @@ from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundErr
 from space.session.session_record import SESSION_FILE, SessionFields
 from space.session.branch_owners import BranchOwners, SessionClaims, WithheldBranches
 from space.session.checkout_worktrees import CheckoutWorktrees
+from space.session.resolved_folders import RESOLVED_FOLDERS
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER, WorkState
 
 BACKLOG_FOLDER = "_backlog"
@@ -314,47 +316,18 @@ class SessionListing:
         return list(self._open_folders.get(self._sessions.answers.current, self._listed_open))
 
     def _closed(self) -> list[Path]:
-        """The closed sessions' folders, in name order."""
-        closed = self._sessions.closed_folder
-        return sorted(folder for folder in closed.iterdir() if folder.is_dir()) if closed.is_dir() else []
+        """The closed sessions' folders, in name order: listed in one pass, which tells each folder from a file with no
+        further question to the disk for each (#222)."""
+        try:
+            with os.scandir(self._sessions.closed_folder) as entries:
+                return sorted(Path(entry.path) for entry in entries if entry.is_dir())
+        except (FileNotFoundError, NotADirectoryError):
+            return []
 
     def _listed_open(self) -> list[Path]:
         if not self._sessions.folder.is_dir():
             return []
         return [folder for folder in sorted(self._sessions.folder.iterdir()) if self.is_open(folder)]
-
-
-class ResolvedFolders:
-    """Each folder as it was named, resolved, as the sessions are held: a board read asks for every session's record
-    folder, and resolving a path asks the disk for each of its parts, where telling whether the folder named is still
-    the one resolved asks it once. A folder not there yet, removed, or reached through a link turned elsewhere since is
-    resolved again, so a name never keeps the folder it led to before."""
-
-    # How many names are kept before all are let go of: a server asked for folders by many names keeps no more.
-    _KEPT_NAMES = 4096
-
-    def __init__(self) -> None:
-        # Each folder as named: which folder on disk it led to (its device and file number), and that folder resolved.
-        self._resolved: dict[Path, tuple[tuple[int, int], Path]] = {}
-        self._lock = threading.Lock()
-
-    def of(self, folder: Path) -> Path:
-        """folder resolved, the folder it leads to now."""
-        try:
-            status = folder.stat()
-        except OSError:  # not there yet, or gone: resolved as it is named now, and kept for no later ask
-            return folder.resolve()
-        reached = (status.st_dev, status.st_ino)
-        with self._lock:
-            kept = self._resolved.get(folder)
-        if kept is not None and kept[0] == reached:
-            return kept[1]
-        resolved = folder.resolve()
-        with self._lock:
-            if len(self._resolved) >= self._KEPT_NAMES:
-                self._resolved = {}
-            self._resolved[folder] = (reached, resolved)
-        return resolved
 
 
 class HeldSessions:
@@ -366,7 +339,6 @@ class HeldSessions:
         self._held: dict[Path, Session] = {}
         self._held_lock = threading.Lock()
         # Each record folder as asked for, resolved.
-        self._resolved_folders = ResolvedFolders()
         # When the held sessions' idle graphs were last let go of.
         self._swept_at = time.monotonic()
 
@@ -378,7 +350,7 @@ class HeldSessions:
     def at(self, folder: Path) -> Session:
         """The one Session held for the record folder folder, made the first time it is asked for, its work kept beside
         its record until it is placed."""
-        key = self._resolved_folders.of(folder)
+        key = RESOLVED_FOLDERS.of(folder)
         with self._held_lock:
             held = self._held.get(key)
             if held is None:

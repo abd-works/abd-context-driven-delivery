@@ -7,6 +7,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from space.session.resolved_folders import RESOLVED_FOLDERS
+
 if TYPE_CHECKING:
     from space.session.sessions import Sessions
 
@@ -57,12 +59,12 @@ class CheckoutWorktrees:
     def has(self, folder: Path) -> bool:
         """Whether folder is a linked worktree of this repository, as git lists them now: a folder a session's record
         names can be another repository's checkout, such as the one a clone's committed session.json names."""
-        return Path(folder).resolve() in self._read().out
+        return RESOLVED_FOLDERS.of(Path(folder)) in self._read().out
 
     def branch_at(self, folder: Path) -> str | None:
         """The branch the linked worktree at folder has out, as git lists them now; empty while it is on no branch, as
         while a rebase runs, and none when folder is no linked worktree of this repository."""
-        return self._read().out.get(Path(folder).resolve())
+        return self._read().out.get(RESOLVED_FOLDERS.of(Path(folder)))
 
     def branch_names(self) -> list[str]:
         """Every local branch of the repository, by name, listed once for each answer: a branch the desktop app made
@@ -88,15 +90,15 @@ class CheckoutWorktrees:
         """path, resolved, moved into checkout when it lies in another checkout of this repository, its main clone or
         another worktree, at the same place from that checkout's top: ``<main>/harness/.context`` becomes
         ``<checkout>/harness/.context``. A path outside every checkout is kept as it is."""
-        resolved = Path(path).resolve()
+        resolved = RESOLVED_FOLDERS.of(Path(path))
         if resolved.is_relative_to(checkout):
             return resolved
-        others = [self._sessions.repo.main_clone.root.resolve(), self._sessions.root.resolve(), *self._read().worktrees.values()]
+        others = [RESOLVED_FOLDERS.of(self._sessions.repo.main_clone.root), RESOLVED_FOLDERS.of(self._sessions.root), *self._read().worktrees.values()]
         holding = [other for other in others if other != checkout and resolved.is_relative_to(other)]
         if not holding:
             return resolved
         top = max(holding, key=lambda other: len(other.parts))
-        return (checkout / resolved.relative_to(top)).resolve()
+        return RESOLVED_FOLDERS.of(checkout / resolved.relative_to(top))
 
     def _read(self) -> _Listing:
         """The worktrees as git lists them now: each linked worktree on a branch by that branch, and the branch each

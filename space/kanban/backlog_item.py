@@ -121,7 +121,7 @@ class BacklogItem(BacklogOrderTools, Card):
         file = self._place.file
         if self._heading is not None and self._heading[0] == file:
             return self._heading[1]
-        heading = self._idea.heading if self._path.exists() else ""
+        heading = self._idea.heading
         if heading:
             self._heading = (file, heading)
         return heading
