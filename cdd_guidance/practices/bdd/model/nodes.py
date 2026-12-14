@@ -336,7 +336,7 @@ class HoldsBlocks:
         if at is None:
             return None
         adapter = node.practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
-        read = self.span_read(self.span_lines(self.persisted_on.file_texts, at).text, adapter, at.line)
+        read = self.span_read(self.own_span_lines(self.persisted_on.file_texts, at, "read_again").text, adapter, at.line)
         if read is not None:
             _placed(node, file, read.line, read.end_line)
             _lines_given(node.practice.reading.in_graph.edge_index, node, read, file)

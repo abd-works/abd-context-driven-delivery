@@ -411,7 +411,7 @@ class JsonRecordNode:
     def _own_record(self, operation: str) -> Any:
         """Its record as its format's adapter reads it from its own lines, with every record it holds."""
         written = self._written_by(self.lines_format)
-        lines = written.span_lines(self.persisted_on.file_texts, self._own_place)
+        lines = written.own_span_lines(self.persisted_on.file_texts, self._own_place, operation)
         read = written.span_read(lines.text, self._graph_node.practice.formats.adapter_class(self.lines_format)) if lines is not None else None
         if read is None:
             raise OwnLinesNotWritten(self, operation)

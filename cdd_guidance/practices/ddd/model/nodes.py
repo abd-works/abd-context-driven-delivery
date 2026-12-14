@@ -258,7 +258,7 @@ class SectionNode(DomainNode):
     def span_taken(self, moved: Any, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take what the edit wrote as a read of the section gives it, read back through the
         document's adapter; as any node takes it when its section is not in the file its tools named it by."""
-        lines = self.span_lines(self.persisted_on.file_texts, self._own_place)
+        lines = self.own_span_lines(self.persisted_on.file_texts, self._own_place, operation)
         read = self.span_read(lines.text, type(self._document_adapter()))
         if read is None:
             super().span_taken(moved, operation, arguments)

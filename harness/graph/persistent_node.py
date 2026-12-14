@@ -147,12 +147,17 @@ _IS_A = "isA"
 
 class OwnLinesNotWritten(Exception):
     """A node was edited whose format cannot yet write the edit on its own lines, such as a class read from code, or
-    whose own lines do not write what the edit changes; the edit is refused, and nothing is written."""
+    whose own lines do not write what the edit changes; the edit is refused, and nothing is written. It names the node,
+    the edit, the file its tools named it by, and, when the refusal is for the line the node is held at, that line, such
+    as 0 for a node held at no line of the file (card 5ae2dc4aa73f)."""
 
-    def __init__(self, node: "PersistentNode", edit: str) -> None:
-        super().__init__(f"{node.lines_format} cannot write the {edit} of {type(node).__name__} {node.name} on its own lines in {node.change_file}")
+    def __init__(self, node: "PersistentNode", edit: str, line: int | None = None) -> None:
+        held_at = "" if line is None else f": it is held at line {line}, no line of the file"
+        super().__init__(f"{node.lines_format} cannot write the {edit} of {type(node).__name__} {node.name} on its own lines in {node.change_file}{held_at}")
         self.node = node
         self.edit = edit
+        self.file = node.change_file
+        self.line = line
 
 
 def _read_off_graph_node(field: property) -> property:
@@ -570,17 +575,23 @@ class PersistentNode(ModelNode):
         by the adapter (``span_render``) before and after the edit is made on that node (``span_edited``), and only the
         lines the edit changed written over the span (*NodeLines* ``rendered_over``), every other line of the file as it
         was; whether format's kind of node has a span there that writes each line the edit changed. A node at no line
-        has no span (``_has_lines``)."""
-        if not self._has_lines(place):
-            return False
+        has no span, and refuses the edit (``own_span_lines``)."""
         written = self._written_by(format)
-        lines = written.span_lines(self.persisted_on.file_texts, place)
+        lines = written.own_span_lines(self.persisted_on.file_texts, place, operation)
         read = written.span_read(lines.text, self._graph_node.practice.formats.adapter_class(format)) if lines is not None else None
         if read is None:
             return False
         before = written.span_render(read)
         self.span_edited(read, operation, arguments)
         return lines.rendered_over(before, written.span_render(read))
+
+    def own_span_lines(self, texts: FileTexts, place: Location | None, edit: str) -> NodeLines | None:
+        """Its own span, as its kind spans it (``span_lines``), at place, else at the lines it is read from: the one way
+        every edit and every read of a node's own span takes it. A node at no line has no span, and refuses edit
+        (*OwnLinesNotWritten*, at line 0) before any line is read or written (``_has_lines``)."""
+        if not self._has_lines(place):
+            raise OwnLinesNotWritten(self, edit, 0)
+        return self.span_lines(texts, place)
 
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
         """This node's own span in its format's file, at place, else the lines it is read from, as this format's kind
@@ -677,7 +688,7 @@ class PersistentNode(ModelNode):
         if self.lines_format != "markdown" or (place is None and self.change_file != node.source.file):
             raise OwnLinesNotWritten(self, edit)
         if not self._has_lines(place):
-            raise OwnLinesNotWritten(self, edit)
+            raise OwnLinesNotWritten(self, edit, 0)
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
         if lines.level > MARKED_LEVELS:
             raise OwnLinesNotWritten(self, edit)
@@ -792,7 +803,7 @@ class PersistentNode(ModelNode):
         practice = graph.practices.named(change.practice)
         in_graph = practice.reading.in_graph
         found = next((node for node in in_graph.nodes_at_path(change.node_path) if cls.loads_type(node.type) and node.source_file == file), None)
-        lines = cls.from_graph_node(found, practice, file).span_lines(graph.file_texts, None) if found is not None else None
+        lines = cls.from_graph_node(found, practice, file).own_span_lines(graph.file_texts, None, "remove") if found is not None else None
         if lines is None:
             return False
         # Off the graph first, while the lines of its parts still lie within its own, which places the parts no direct
@@ -1010,7 +1021,7 @@ class PersistentNode(ModelNode):
         node = self._graph_node
         place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
         if not self._has_lines(place):
-            raise OwnLinesNotWritten(self, edit)
+            raise OwnLinesNotWritten(self, edit, 0)
         return NodeLines(node, self.persisted_on.file_texts, place)
 
     def _has_lines(self, place: Location | None) -> bool:

@@ -200,7 +200,7 @@ class CodeClass(OoadClass):
         node = self._graph_node
         at = place or Location(node.source.file, node.source.start_line, node.source.end_line)
         held = texts.of(Path(node.practice.reading.in_graph.source_root) / at.file)
-        start = at.line or 1
+        start = at.line
         while start > 1 and held[start - 2].strip().startswith("@"):
             start -= 1
         return NodeLines(node, texts, Location(at.file, self._doc_comment_start(held, start), at.end_line))

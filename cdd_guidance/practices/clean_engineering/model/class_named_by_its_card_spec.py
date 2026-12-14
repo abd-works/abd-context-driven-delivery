@@ -74,8 +74,9 @@ class _ToolsProject:
         return json.loads(json.dumps(host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=host)), None), default=data_of))
 
     def held_at_first_line(self, path: str) -> None:
-        """Have the graph hold the class at path at the document's first line, as a graph read back from its saved file
-        held a card its read never placed (*SavedNode* reads a line of 0 as 1)."""
+        """Have the graph hold the class at path at the document's first line, the line of another card, the title, as
+        a graph read back from its saved file held a card its read never placed before a saved line of 0 was kept as no
+        line (card e48b9d7f40ab)."""
         session = ToolCall({}, self.root).session
         session.session_graph.current_of("clean_engineering", [self.root / _MODEL])
         graph = session.session_graph.graph

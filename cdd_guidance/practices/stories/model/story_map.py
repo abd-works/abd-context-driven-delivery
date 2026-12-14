@@ -490,7 +490,7 @@ class StoryNode(PersistentNode, ABC):
         format = Format.from_extension(Path(at.file).suffix).name
         adapter = holder.practice.formats.adapter_class(format)
         written = type(self).kind_written_by(adapter).named(self.name).standing_on(holder)
-        lines = written.span_lines(self.persisted_on.file_texts, at)
+        lines = written.own_span_lines(self.persisted_on.file_texts, at, operation)
         parts = written.parts_placed(lines, adapter)
         if not parts:
             return False
@@ -563,7 +563,7 @@ class StoryNode(PersistentNode, ABC):
         node, place = held[0]
         adapter = node.practice.formats.adapter_class(format)
         written = type(self).kind_written_by(adapter).named(self.name).standing_on(node)
-        lines = written.span_lines(self.persisted_on.file_texts, place)
+        lines = written.own_span_lines(self.persisted_on.file_texts, place, "step_chains")
         read = written.span_read(lines.text, adapter) if lines is not None else None
         if read is None:
             return []
@@ -589,7 +589,7 @@ class StoryNode(PersistentNode, ABC):
             return False
         holder, place = max(held, key=lambda each: each[1].line)
         adapter = holder.practice.formats.adapter_class(format)
-        top = type(self).kind_written_by(adapter).named(self.name).standing_on(holder).span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line
+        top = type(self).kind_written_by(adapter).named(self.name).standing_on(holder).own_span_lines(self.persisted_on.file_texts, place, operation).location_of(0, 0).line
         try:
             return self.rendered_on(holder, place, operation, {name: at - top for name, at in lines.items()})
         except OwnLinesNotWritten:

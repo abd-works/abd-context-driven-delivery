@@ -19,6 +19,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject
 _MODEL = "tools/.context/tools-model.md"
 _MODEL_TEXT = "# tools\n\n## Queue\n\nThe work a chat has queued.\n\n## GivenAnswer\n\nAn answer waiting to be sent.\n"
 _GIVEN_ANSWER = "tools/given-answer"
+_QUEUE = "tools/queue"
 _TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
 
 
@@ -72,16 +73,50 @@ with description("a class of a model markdown the graph holds at no line of its 
     with after.all:
         self.project.removed()
 
-    with description("that is renamed"):
+    with description("that is renamed, its card rendered again"):
         with before.all:
             self.refused = self.project.refusal_of("ooad-class.rename", file=_MODEL, read_path=_GIVEN_ANSWER, name="Answer")
 
         with it("should refuse the rename, naming the class"):
             expect(str(self.refused)).to(contain("the rename of", "GivenAnswer"))
 
+        with it("should name the line it is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
         with it("should leave the file as it was"):
             expect(self.project.text()).to(equal(_MODEL_TEXT))
 
+    with description("that a class is added after"):
+        with before.all:
+            self.refused = self.project.refusal_of("ooad-class.new_class_after", file=_MODEL, read_path=_GIVEN_ANSWER, name="Reply", description="A reply.")
+
+        with it("should refuse the add, naming the line it is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text()).to(equal(_MODEL_TEXT))
+
+    with description("that is moved before another class"):
+        with before.all:
+            self.refused = self.project.refusal_of("ooad-class.move_before", file=_MODEL, read_path=_GIVEN_ANSWER, other={"file": _MODEL, "read_path": _QUEUE})
+
+        with it("should refuse the move, naming the line it is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text()).to(equal(_MODEL_TEXT))
+
+    with description("that is removed"):
+        with before.all:
+            self.refused = self.project.refusal_of("ooad-class.remove", file=_MODEL, read_path=_GIVEN_ANSWER)
+
+        with it("should refuse the removal, naming the line it is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text()).to(equal(_MODEL_TEXT))
+
+    # The description was refused before card e48b9d7f40ab too; these examples keep it so.
     with description("that is described"):
         with before.all:
             self.refused = self.project.refusal_of("ooad-class.edit_description", file=_MODEL, read_path=_GIVEN_ANSWER, description="A reply kept for the chat.")

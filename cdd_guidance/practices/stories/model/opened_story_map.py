@@ -568,7 +568,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         a story of kind."""
         format = Format.from_extension(Path(place.file).suffix).name
         adapter = node.practice.formats.adapter_class(format)
-        block = kind.kind_written_by(adapter).named(name).standing_on(node).span_lines(self._session.graph.file_texts, place)
+        block = kind.kind_written_by(adapter).named(name).standing_on(node).own_span_lines(self._session.graph.file_texts, place, "block")
         at = block.location_of(0, len(block.text) - 1)
         return at.line, at.end_line
 
