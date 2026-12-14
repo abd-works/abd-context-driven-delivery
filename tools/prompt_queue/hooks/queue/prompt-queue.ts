@@ -1318,7 +1318,7 @@ async function checkOnRobot($: EngineInterface, agentId: string, check: number):
     return
   }
   await scheduleRobotCheck($, agentId, ROBOT_CHECK_MS)
-  const card = stopped.cards.find(prompt => prompt.is_waiting)
+  const card = stopped.cards.find(prompt => prompt.is_to_do)
   if (!card || (await read($, isTurnRunning))) {
     return
   }
@@ -1498,7 +1498,7 @@ export async function sendNextPrompt($: EngineInterface): Promise<void> {
  * its place. */
 async function promptsToDo($: EngineInterface): Promise<QueuedPrompt[]> {
   const edited = await editedCardOf($)
-  return (await heldQueue($)).prompts.filter(prompt => prompt.id !== edited && prompt.is_waiting)
+  return (await heldQueue($)).prompts.filter(prompt => prompt.id !== edited && prompt.is_to_do)
 }
 
 /** The id of the card whose text box is open, which waits in its place until it is saved; empty while none is. */
@@ -2381,7 +2381,7 @@ function reasonOf(thrown: unknown): string {
 /** The queue's pointer in a stack of cards: the place of the first card that waits, as the cdd server says each card
  * does (neither done nor asking a decision), past the last card when none waits. Play takes the card it points at. */
 export function pointerOf(prompts: QueuedPrompt[]): number {
-  const next = prompts.findIndex(prompt => prompt.is_waiting)
+  const next = prompts.findIndex(prompt => prompt.is_to_do)
   return next === -1 ? prompts.length : next
 }
 

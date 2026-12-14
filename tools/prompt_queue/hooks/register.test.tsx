@@ -72,8 +72,8 @@ function answered(prompt: Prompt) {
   const human_steps = steps.flatMap((step, place) => step.text.startsWith('[human review]') ? [place + 1] : [])
   const isAtHumanStep = pointer !== -1 && /^\[(human review|review summary)\]/.test(steps[pointer]!.text)
   const awaitsReviewTick = steps.some(step => step.text.startsWith('[review summary]') && step.state !== 'done')
-  const is_waiting = !prompt.is_done && !prompt.text.startsWith('[decision required]') && !isAtHumanStep && !awaitsReviewTick && !prompt.waits_on_chat
-  return { ...prompt, is_waiting, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
+  const is_to_do = !prompt.is_done && !prompt.text.startsWith('[decision required]') && !isAtHumanStep && !awaitsReviewTick && !prompt.waits_on_chat
+  return { ...prompt, is_to_do, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
 }
 
 /** The decisions a card waits on the person for, as Queue.waiting_decisions answers them: each human step not ticked on
@@ -179,7 +179,7 @@ function promptQueueTools(prompts: Prompt[]) {
       const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
       const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
       const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot && prompt.robot !== 'lead' && !paused.includes(prompt.robot) ? [prompt.robot] : [])))]
-      const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_waiting)
+      const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_to_do)
       const lead = next('lead')
       const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
@@ -403,7 +403,7 @@ function promptQueueTools(prompts: Prompt[]) {
       if (pointed < steps.length) {
         steps[pointed]!.state = 'done'
         const next = steps[answered(itemOf(args)).step_pointer]
-        if (next?.state === 'pending') next.state = 'in_progress'
+        if (next?.state === 'pending' && !/^\[(human review|review summary)\]/.test(next.text)) next.state = 'in_progress'
       }
       return ok
     },

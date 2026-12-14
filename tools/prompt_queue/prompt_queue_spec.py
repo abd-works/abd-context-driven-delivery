@@ -846,7 +846,7 @@ with describe(Queue):
                 expect(self.queue.prompts[0].listed_steps[2]["state"]).to(equal("in_progress"))
 
             with it("takes the decision off the decisions waiting and the card off waiting on the person"):
-                expect([self.queue.waiting_decisions, self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal([[], "Write the scenarios", True]))
+                expect([self.queue.waiting_decisions, self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal([[], "Write the scenarios", True]))
 
         with context("with any other answer"):
             with before.each:
@@ -957,7 +957,7 @@ with describe(Queue):
                 expect(self.answered).to(equal({"ok": True, "outcome": "answered"}))
 
             with it("clears the card's wait, so it is work to do again"):
-                expect([self.queue.prompts[1].text, self.queue.prompts[1].is_waiting]).to(equal(["Merge to main now?", True]))
+                expect([self.queue.prompts[1].text, self.queue.prompts[1].is_to_do]).to(equal(["Merge to main now?", True]))
 
             with it("records the question, the date and the person's words as a done step"):
                 expect(self.queue.prompts[1].listed_steps).to(equal([{"text": f'[answered] Merge to main now? — answered {self.today}: "Merge it after the e2e run"', "state": "done"}]))
@@ -977,7 +977,7 @@ with describe(Queue):
             expect(lambda: self.queue.item(self.goal).step(2).done()).to(raise_error(HumanStepIsThePersons))
 
         with it("leaves the card waiting on the person at its summary"):
-            expect(self.queue.prompts[0].is_waiting).to(equal(False))
+            expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
         with it("puts no decision mark on the card, since a summary asks nothing"):
             expect(self.queue.prompts[0].text).to(equal("Write the scenarios"))
@@ -994,16 +994,16 @@ with describe(Queue):
 
         with it("puts no mark when the lead marks the card waiting on the person, since it waits already"):
             self.queue.item(self.goal).wait_on_person()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", False]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", False]))
 
         with it("still passes over the card when the lead clears its wait, until the person ticks the summary"):
             self.queue.item(self.goal).stop_waiting()
-            expect(self.queue.prompts[0].is_waiting).to(equal(False))
+            expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
         with it("waits to be done again once the person ticks the summary and work follows it"):
             self.queue.item(self.goal).add_step("Render the map")
             self.queue.item(self.goal).step(2).review_done()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", True]))
 
         with it("lists the summary among the decisions waiting, the person's to tick or answer like any other"):
             expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "No problems found", "title": "", "is_open": False, "context": {"card": "Write the scenarios", "follows": None, "done": ["Write the stories"]}}]))
@@ -1084,7 +1084,7 @@ with describe(Queue):
                 self.queue.item(self.goal).edit("Not now: robot worktrees")
 
             with it("leaves the card waiting on the person, read from the step its pointer stands on"):
-                expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Not now: robot worktrees", False]))
+                expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Not now: robot worktrees", False]))
 
             with it("hands the lead nothing"):
                 expect(self.queue.hand_out({})["lead"]).to(equal(None))
@@ -1101,7 +1101,7 @@ with describe(Queue):
                 self.queue.item(self.goal).add_step("[review summary] No problems found")
 
             with it("leaves the card waiting on the person's tick of the summary"):
-                expect(self.queue.prompts[0].is_waiting).to(equal(False))
+                expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
             with it("never hands the card to its bot, so its stopped robot is not checked on"):
                 expect(self.queue.hand_out({})["cards"]).to(equal([]))
@@ -1134,7 +1134,7 @@ with describe(Queue):
 
             with it("stays done once the person ticks the summary"):
                 self.queue.item(self.goal).step(3).review_done()
-                expect([self.queue.prompts[0].is_done, self.queue.prompts[0].is_waiting]).to(equal([True, False]))
+                expect([self.queue.prompts[0].is_done, self.queue.prompts[0].is_to_do]).to(equal([True, False]))
 
             with it("comes off on a flush once the person ticked the summary"):
                 self.queue.item(self.goal).step(3).review_done()
@@ -1187,7 +1187,7 @@ with describe(Queue):
             expect(self.queue.prompts[0].human_steps).to(equal([2]))
 
         with it("waits to be done while the pointer stands before the human step"):
-            expect(self.queue.prompts[0].is_waiting).to(equal(True))
+            expect(self.queue.prompts[0].is_to_do).to(equal(True))
 
         with context("that the agent reaches the human step"):
             with before.each:
@@ -1197,10 +1197,13 @@ with describe(Queue):
                 expect(self.queue.prompts[0].text).to(equal("[decision required] Write the scenarios"))
 
             with it("no longer waits to be done, so the queue's pointer passes over it"):
-                expect(self.queue.prompts[0].is_waiting).to(equal(False))
+                expect(self.queue.prompts[0].is_to_do).to(equal(False))
 
             with it("refuses the agent's item-step.done on the human step, naming it"):
                 expect(lambda: self.queue.item(self.goal).step(2).done()).to(raise_error(HumanStepIsThePersons, contain("[human review] Look at the story map")))
+
+            with it("leaves the human step it reached not started, as it is the person's"):
+                expect(self.queue.item(self.goal).listed_steps[1]["state"]).to(equal("pending"))
 
             with it("refuses the agent's item-step.done with no number, on the human step the pointer stands on"):
                 expect(lambda: self.queue.item(self.goal).step().done()).to(raise_error(HumanStepIsThePersons))
@@ -1216,7 +1219,7 @@ with describe(Queue):
                     expect([step["state"] for step in self.queue.prompts[0].listed_steps]).to(equal(["done", "done", "in_progress"]))
 
                 with it("stops the card waiting on the person"):
-                    expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+                    expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", True]))
 
     with context("that the person ticks a card's last step, a human step"):
         with before.each:
@@ -1620,7 +1623,7 @@ with describe(Queue):
 
         with it("marks a card waiting on the person as asking a decision, so the pointer passes over it"):
             self.queue.item(self.first).wait_on_person()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["[decision required] Write the scenarios", False]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["[decision required] Write the scenarios", False]))
 
         with it("marks a card waiting on the person only once"):
             self.queue.item(self.first).wait_on_person()
@@ -1629,7 +1632,7 @@ with describe(Queue):
 
         with it("keeps the chat a card waits on, so the pointer passes over it"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
-            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_waiting, self.queue.next.text]).to(equal(["chat-2", False, "Run the unit tier"]))
+            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_to_do, self.queue.next.text]).to(equal(["chat-2", False, "Run the unit tier"]))
 
         with it("refuses to wait on a chat no chat folder is kept for, naming it"):
             expect(lambda: self.queue.item(self.first).wait_on_chat(on_chat="chat-9")).to(raise_error(ChatNotKnown, contain("no chat 'chat-9' is known")))
@@ -1650,12 +1653,12 @@ with describe(Queue):
         with it("waits to be done again once its wait on the person is cleared"):
             self.queue.item(self.first).wait_on_person()
             self.queue.item(self.first).stop_waiting()
-            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_to_do]).to(equal(["Write the scenarios", True]))
 
         with it("waits to be done again once its wait on a chat is cleared"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
             self.queue.item(self.first).stop_waiting()
-            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_waiting]).to(equal(["", True]))
+            expect([self.queue.prompts[0].waits_on_chat, self.queue.prompts[0].is_to_do]).to(equal(["", True]))
 
         with it("writes the chat it waits on in the queue's file only while it waits"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")

@@ -1,7 +1,7 @@
 /** One prompt waiting in the queue, for the agent to do as if the person typed it, as prompt-queue's tools answer it. */
 /** is_done: its work is done; it stays in its place, drawn dim, until the queue is cleared. robot: the sub-agent it is given to.
  * waits_on_chat: the id of another chat whose work it waits on; a card waiting on the person asks a decision instead.
- * is_waiting: it waits to be done, neither done, asking a decision, waiting on the person by its steps (its pointer on a
+ * is_to_do: it is still to be done, work an agent can take now: neither done, asking a decision, waiting on the person by its steps (its pointer on a
  * human step, or a [review summary] not ticked, whatever its text says), nor waiting on another chat, so the queue's pointer
  * may stand on it and a robot stopped with it not done is checked on.
  * step_pointer: the place, from 0, of its first step not done, where its steps' pointer stands.
@@ -9,7 +9,7 @@
 /** title: one short sentence the band shows for the card, its text folded under it; is_open: whether the person opened it
  * to read the rest; refers_to: the decision whose further work it is, for a card the person's answer opened. */
 export type DecisionReference = { item: string; step: number; question?: string; answer?: string }
-export type QueuedPrompt = { id: string; text: string; title?: string; is_open?: boolean; refers_to?: DecisionReference | null; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_waiting?: boolean; step_pointer?: number; human_steps?: number[] }
+export type QueuedPrompt = { id: string; text: string; title?: string; is_open?: boolean; refers_to?: DecisionReference | null; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_to_do?: boolean; step_pointer?: number; human_steps?: number[] }
 
 /** Where a step of a queued prompt stands, as prompt-queue's tools answer it. */
 export type StepState = 'pending' | 'in_progress' | 'done'

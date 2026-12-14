@@ -637,15 +637,15 @@ class ItemSteps:
         return bool(self._steps) and all(step["state"] == "done" for step in self._steps)
 
     def done(self, number: int = 0) -> None:
-        """Step number is done, and the first step not done, when not started, is the one worked; with no number, the
-        step the pointer stands on, and with every step done, nothing changes. A human step not done yet is the
-        person's, and is refused."""
+        """Step number is done, and the first step not done, when not started and not a human step, is the one worked;
+        with no number, the step the pointer stands on, and with every step done, nothing changes. A human step not
+        done yet is the person's, and is refused, and is never started for them."""
         place = number - 1 if number else self.pointer
         if not number and place == len(self._steps):
             return
         self._refuse_human_step(place + 1)
         self._steps[place]["state"] = "done"
-        if self.pointer < len(self._steps) and self._steps[self.pointer]["state"] == "pending":
+        if self.pointer < len(self._steps) and self._steps[self.pointer]["state"] == "pending" and not self.is_at_human_step:
             self._steps[self.pointer]["state"] = "in_progress"
 
     def edit(self, number: int, text: str) -> None:
@@ -993,11 +993,12 @@ class Item:
 
     @property
     @data_field
-    def is_waiting(self) -> bool:
-        """Whether it waits to be done: not done, asking no decision of the person, which an item whose text starts
-        with [decision required] does, waiting on the person by its steps (its pointer on a human step, or a [review
-        summary] not ticked), whatever its text now says, and waiting on no other chat. The queue's pointer stands on
-        the first item that waits, and a bot's stopped sub-agent is checked on only for an item that waits to be done."""
+    def is_to_do(self) -> bool:
+        """Whether it is still to be done, work an agent can take now: not done, asking no decision of the person,
+        which an item whose text starts with [decision required] does, not waiting on the person by its steps (its
+        pointer on a human step, or a [review summary] not ticked), whatever its text now says, and waiting on no other
+        chat. The queue's pointer stands on the first item to do, and a bot's stopped sub-agent is checked on only for an
+        item still to do."""
         return (not self.is_done and not self._text.startswith(DECISION_MARK) and not self.steps.waits_on_person
                 and not self._waits_on_chat)
 
@@ -1451,7 +1452,7 @@ class Bot:
     def next_item(self) -> Item | None:
         """Its card to work: its first item that waits to be done, never a done item, one asking the person a decision
         or one waiting on another chat; none when no item of it waits, and then its robot is not started."""
-        return next((item for item in self.items if item.is_waiting), None)
+        return next((item for item in self.items if item.is_to_do), None)
 
     @property
     def asks_person(self) -> str:
@@ -1934,7 +1935,7 @@ class Queue:
     def next(self) -> Item | None:
         """The item to do next, where the queue's pointer stands: the first that waits, neither done nor asking a
         decision of the person; none when no item waits."""
-        return next((prompt for prompt in self.prompts if prompt.is_waiting), None)
+        return next((prompt for prompt in self.prompts if prompt.is_to_do), None)
 
     @property
     @data_field
