@@ -56,6 +56,11 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         on its lines as it is made; any other format as every node's."""
         return EditWrite.OWN_LINES if format == self.lines_format else super().writes_edit_in(format, edit)
 
+    def _nothing_to_write_in(self, format: str) -> bool:
+        """Whether a spec with no place in format has nothing to write there: as every node, and when format writes
+        none of its blocks (``spec_written_in``)."""
+        return super()._nothing_to_write_in(format) or not spec_written_in(format, self._graph_node)
+
     def __init__(self, graph: Graph | None = None) -> None:
         super().__init__("spec", 0, graph)
         self.preamble = CodeBody()

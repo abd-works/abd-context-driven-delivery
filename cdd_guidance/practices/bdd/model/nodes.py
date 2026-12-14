@@ -49,6 +49,26 @@ def private_probe_in_text(text: str, start_line: int) -> dict:
     return {}
 
 
+# The types of node that hold blocks: a spec, a describe and a context.
+_SPEC_KINDS = ("Spec", "Description", "Context")
+
+
+def spec_written_in(format: str, block: Node) -> bool:
+    """Whether a file of format writes the spec block is in, or any block of that spec, as the graph places them: then
+    format should write every block of it, such as the markdown of a spec a realization draws; a spec none draws has
+    nothing there (issue #233)."""
+    edges = block.practice.reading.in_graph.edge_index
+    while (parent := edges.direct_parent(block)) is not None and parent.type in _SPEC_KINDS:
+        block = parent
+    under = [block]
+    while under:
+        each = under.pop()
+        if format in each.places:
+            return True
+        under.extend(edges.direct_children(each))
+    return False
+
+
 class BehaviorNode(CodeReadWith):
     """A describe-tree node read from spec code (*CodeReadWith*). Knows its own source lines and loads the facts BDD
     rules read. Its code holds its own lines, as a markdown file holds its headings, so each edit is written there as
@@ -75,6 +95,11 @@ class BehaviorNode(CodeReadWith):
         self.read_in: Any = None
         # The edit the block holding it made for this block's last move, removal or addition, by the tool's operation and
         # the block's path, which each other format writes as the block's own format wrote it (``lines_written_in``).
+
+    def _nothing_to_write_in(self, format: str) -> bool:
+        """Whether a block with no place in format has nothing to write there: as every node, and when format writes
+        no block of its spec (``spec_written_in``)."""
+        return super()._nothing_to_write_in(format) or not spec_written_in(format, self._graph_node)
 
     def load_span_facts(self, span: str) -> None:
         """Fill the facts this node's own lines carry, and what its setup reaches: its lines after its own opening
@@ -309,7 +334,8 @@ class HoldsBlocks:
         rendered through format's adapter over its place there (``PersistentNode._span_rendered``), and it and every
         block under it given the lines the adapter now reads them at there (``lines_read_again``); whether it was
         written. A holder with no place in format has nothing to write there when format is code, which writes a
-        realization's spec only once development writes it."""
+        realization's spec only once development writes it, nor when format writes no block of its spec, such as the
+        markdown of a spec no realization draws (``_nothing_to_write_in``)."""
         own = format == self.lines_format
         place = self._own_place if own else self._other_place_in(format)
         if place is None and not own:
