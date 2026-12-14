@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
 # An example's name written as a link to its path on the knowledge graph, `[Grand Atlas](#shop/browse/list-books/grand-atlas)`:
 # the path of the scenario whose Examples table holds its row, then its own name.
-EXAMPLE_LINK = re.compile(r"\[[^\]\n]+\]\(#(?P<path>[^)\s#]+)\)")
+EXAMPLE_LINK = re.compile(r"\[(?P<name>[^\]\n]+)\]\(#(?P<path>[^)\s#]+)\)")
 
 
 def written_by(step: "Node") -> str:
