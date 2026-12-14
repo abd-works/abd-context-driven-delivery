@@ -304,14 +304,15 @@ class OoadClass(OoadNode):
         """Whether read, this class as a format read it, is already as a member edit leaves it: it writes the member
         taken off no longer, or the member renamed by its new name alone (``_names_written``). A member is found by the
         local name the graph gives it, so one its format spells otherwise, `lastEntry` for `last_entry`, is still
-        written; a rename whose old and new names read both lacks is not held."""
+        written. A rename whose old and new names read both lacks is held by a card, which lists no private member and so
+        has nothing of it to write (``span_is_card``), and by no code, which should declare the member."""
         if operation not in ("remove_member", "rename_member"):
             return super().span_holds_edit(read, operation, arguments)
         named, renamed = arguments["named_before"]["member"], arguments.get("name")
         written = self._names_written(read)
         if Name(named).kebab in {Name(name).kebab for name in written if name != renamed}:
             return False
-        return renamed is None or renamed in written
+        return renamed is None or renamed in written or read.span_is_card
 
     def _names_written(self, read: PersistentNode) -> set[str]:
         """Each name read, this class as a format read it, writes a member by: its operations, the fields it declares or

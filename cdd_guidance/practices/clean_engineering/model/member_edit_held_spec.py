@@ -78,9 +78,10 @@ class _Shop:
     def graph(self):
         return ToolCall({}, self.root).session.graph
 
-    def edited(self, operation: str, member: str, **arguments: str) -> None:
-        """Make operation's edit of member through the class's tool, as a chat calls it, and its writes after its answer."""
-        call = ToolCall({"file": _MODEL, "read_path": _LEDGER, "member": f"{_LEDGER}/{member}", **arguments}, self.root, ToolRequest(tool=f"ooad-class.{operation}", answers_a_chat=True))
+    def edited(self, operation: str, member: str, file: str = _MODEL, **arguments: str) -> None:
+        """Make operation's edit of member through the class's tool, named by file, its card or its code, as a chat
+        calls it, and its writes after its answer."""
+        call = ToolCall({"file": file, "read_path": _LEDGER, "member": f"{_LEDGER}/{member}", **arguments}, self.root, ToolRequest(tool=f"ooad-class.{operation}", answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
             self.server.answer(f"ooad-class.{operation}", call)
         WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
@@ -168,6 +169,24 @@ with description("a member edit on a class's card, its code already as the edit 
 
         with it("should tell the failed write"):
             expect(self.shop.failures.told).to(have_len(1))
+
+    with context("that renames, through the code, a private member the card never wrote"):
+        # Change 2101: Graph._synched_all renamed to synched_in_turn in the code, a member no card of Graph lists.
+        with before.all:
+            self.shop = _Shop(code=_CODE_TEXT + "\n    def _tally(self) -> None:\n        pass\n")
+            self.refusal = _refusal(lambda: self.shop.edited("rename_member", "tally", file=_CODE, name="count"))
+
+        with it("should rename it in the code"):
+            expect((self.refusal, "def count" in self.shop.text(_CODE))).to(equal((None, True)))
+
+        with it("should leave the card as it was"):
+            expect(self.shop.text(_MODEL)).to(equal(_CARD))
+
+        with it("should leave no change waiting for a format"):
+            expect(self.shop.waiting()).to(be_empty)
+
+        with it("should tell no failed write"):
+            expect(self.shop.failures.told).to(be_empty)
 
     with context("that names a member the class never held"):
         with before.all:
