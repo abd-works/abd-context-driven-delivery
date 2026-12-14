@@ -61,6 +61,10 @@ class DocumentLinks:
         self._graph = graph
         self._practices = practices
         self._documents: dict[int, MarkdownText] = {}
+        # The whole path of each file a link or a File node names, by its root and its path from there, resolved once a
+        # link pass: every story file links to the story map, 1,125 resolves of a story map edited by hand on this
+        # repository (card a9d45fb6a011).
+        self._whole_paths: dict[tuple[str, str], Path] = {}
 
     def link(self) -> None:
         """Keep the heading sections of each File node this read links, and of each the practice holds with none kept,
@@ -121,7 +125,7 @@ class DocumentLinks:
         named = posixpath.normpath(posixpath.join(posixpath.dirname(node.source.file), link.file))
         if named.startswith(".."):
             return None
-        path = Path(node.source.root, named).resolve()
+        path = self._whole_path(node.source.root, named)
         holders = self._held_by_path.get(path, [])
         if holders:
             target = ([holder for holder in holders if holder.practice is node.practice] or holders)[0]
@@ -155,8 +159,15 @@ class DocumentLinks:
         held: dict[Path, list[Node]] = {}
         for practice in self._practices:
             for node in practice.reading.in_graph.nodes(FILE_NODE_TYPE):
-                held.setdefault(_path_of(node), []).append(node)
+                held.setdefault(self._whole_path(node.source.root, node.source.file), []).append(node)
         return held
+
+    def _whole_path(self, root: str, file: str) -> Path:
+        """The whole path of file, named from root, resolved once a link pass."""
+        key = (root, file)
+        if key not in self._whole_paths:
+            self._whole_paths[key] = Path(root, file).resolve()
+        return self._whole_paths[key]
 
     def _changed_names(self) -> set[str]:
         """The names of the files the read read again or dropped, across every practice."""

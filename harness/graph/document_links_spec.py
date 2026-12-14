@@ -5,6 +5,7 @@ kept whose target was read again links to the target's new File node, and a file
 links to it."""
 
 import shutil
+import sys
 from pathlib import Path
 
 from expects import equal, expect
@@ -54,6 +55,30 @@ def _read(root: Path) -> Graph:
     return graph
 
 
+class _ResolvesOf:
+    """How many times the links of a refresh (*DocumentLinks*) resolve the path of one file, while they are counted."""
+
+    def __init__(self, path: Path) -> None:
+        self.resolved = 0
+        self._path = path.resolve()
+        self._kept = Path.resolve
+
+    def __enter__(self) -> "_ResolvesOf":
+        counted, kept = self, self._kept
+
+        def counting(path, *arguments, **named):
+            found = kept(path, *arguments, **named)
+            if found == counted._path and sys._getframe(1).f_code.co_filename.endswith("document_links.py"):
+                counted.resolved += 1
+            return found
+
+        Path.resolve = counting
+        return self
+
+    def __exit__(self, *_failure) -> None:
+        Path.resolve = self._kept
+
+
 def _write(root: Path, name: str, text: str) -> None:
     (root / name).parent.mkdir(parents=True, exist_ok=True)
     (root / name).write_text(text, encoding="utf-8")
@@ -84,11 +109,17 @@ with description("a markdown link between two files the graph reads"):
     with context("whose target, read by another practice, was written again and refreshed"):
         with before.all:
             _write(self.root, _BOARD, _BOARD_MAP.replace("Open Board", "Show Board"))
-            self.graph.refresh([str(self.root / _BOARD)])
+            with _ResolvesOf(self.root / _BOARD) as self.board:
+                self.graph.refresh([str(self.root / _BOARD)])
             self.fresh = _read(self.root)
 
         with it("should hold the links a fresh read holds"):
             expect(_links(self.graph)).to(equal(_links(self.fresh)))
+
+        # Card a9d45fb6a011: every link resolved the path of the file it names, 1,125 resolves and about 0.08 s of the
+        # story map edited by hand on this repository, where 124 story files each link to the map.
+        with it("should resolve the path of the file both the shelf's map and the model link to once"):
+            expect(self.board.resolved).to(equal(1))
 
     with context("whose target was added and refreshed"):
         with before.all:
