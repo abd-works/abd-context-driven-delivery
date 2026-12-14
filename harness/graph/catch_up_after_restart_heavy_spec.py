@@ -63,6 +63,20 @@ def _saved_bookshop() -> Path:
     return folder
 
 
+def _saves_counted(graph: Graph) -> list[str]:
+    """Each save graph writes in this process (``Graph.save_json``), noted as it starts: a restart's catch-up has the
+    graph's kept worker write it instead, which took the server's interpreter 7 s on this repository (card a173d234a52f)."""
+    saves: list[str] = []
+    save_json = graph.save_json
+
+    def counted(*arguments, **keywords):
+        saves.append("save_json")
+        return save_json(*arguments, **keywords)
+
+    graph.save_json = counted
+    return saves
+
+
 def _saved_file(folder: Path) -> Path:
     return folder / ".context" / "graph.json"
 
@@ -92,6 +106,7 @@ with description("a session's graph held as saved by a restarted server, with mo
         self.restarted_at = time.time()
         time.sleep(0.05)
         self.graph = _graph()
+        self.saved_in_process = _saves_counted(self.graph)
         self.graph.reads.open_saved(self.folder)
         with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
             self.graph.reads.catch_up()
@@ -124,6 +139,9 @@ with description("a session's graph held as saved by a restarted server, with mo
 
             with it("should have saved the graph after the restart"):
                 expect(_saved_file(self.folder).stat().st_mtime).to(be_above(self.restarted_at))
+
+            with it("should have had its kept worker save it, writing no graph in the server's interpreter"):
+                expect(self.saved_in_process).to(equal([]))
 
             with it("should have saved each changed file as it is now, so the next restart reads none of them again"):
                 key = self.reopened.manifest.file_key
