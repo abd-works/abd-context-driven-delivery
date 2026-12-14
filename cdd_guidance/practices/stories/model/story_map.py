@@ -701,14 +701,15 @@ class StoryNode(PersistentNode, ABC):
         """Warn, once every format wrote the rename of an epic, sub-epic or story, of the scenarios and story tests still
         kept in the folder its old path names (``OpenedStoryMap.folders_disagree``): a rename changes the node at its
         own fidelity only, so those folders keep the old name until the next fidelity is generated. Once every format
-        moved its own story files for a move of the node's folder (``_story_folder_moved_from``), move the story tests
-        written in a language no active format writes, such as the board's story test in TypeScript, so the folder
-        still gives each its path (card b96239eac850)."""
+        moved its own story files for a move of the node's folder (``_story_folder_moved_from``), move every other file
+        left in the old folder, the story tests written in a language no active format writes, such as the board's
+        story test in TypeScript, and the screenshots a walk keeps beside them, so the folder still gives each its path
+        (``OpenedStoryMap.story_folder_moved_whole``, cards b96239eac850 and 9dd645c9121d)."""
         if change.operation == "rename":
             self.story_map.opened.folders_disagree(self, change.node_path)
         moved_from = self._story_folder_moved_from(change)
         if moved_from is not None:
-            self.story_map.opened.story_tests_moved_in_other_languages(moved_from, self.read_path, self.formats_active)
+            self.story_map.opened.story_folder_moved_whole(moved_from, self.read_path, self.formats_active)
 
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
         """The path whose folder under story_tests change moved this node's story files from; none for a change that

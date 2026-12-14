@@ -449,6 +449,27 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         graph holds it where its folder places it when the call answers (card d61f64bfe8b3). A path the move did not
         change, or a folder holding no such file, as once the move was made, moves nothing. Refused (*StoryMapEditRefused*) when a file is already at its
         new place with other text."""
+        return self._folder_moved(old_path, new_path, suffix, read_unheld_again=True)
+
+    def story_folder_moved_whole(self, old_path: str, new_path: str, written: list[str]) -> None:
+        """Move what the formats written, those a move was written in, left in the folder old_path names under
+        story_tests to the one new_path names, once each moved its own story files: the story tests in each language
+        Stories reads story tests in that none of written writes (``story_folder_moved``), each by its extension, such
+        as the board's story test in TypeScript beside story tests in Python (card b96239eac850), then every other file
+        left there, such as the screenshots a walk of a story keeps beside its story tests (card 9dd645c9121d). Left
+        behind, its folder no longer gives a file its path. A file no story file reader reads is taken into the graph
+        only where the graph holds a node read from it, and never read again."""
+        taken = {Format(format).extension for format in written}
+        languages = {Path(ending).suffix for reader in self._story_files.code_readers for ending in reader.story_file_suffixes}
+        for suffix in sorted(languages - taken):
+            self.story_folder_moved(old_path, new_path, suffix)
+        self._folder_moved(old_path, new_path, "", read_unheld_again=False)
+
+    def _folder_moved(self, old_path: str, new_path: str, suffix: str, read_unheld_again: bool) -> bool:
+        """Move each file ending with suffix, every file for none, from the folder old_path names under story_tests to
+        the same place under the one new_path names (*StoryFolderMoved*), and have the graph take the move in place
+        (*StoryFilesMovedInGraph*); with read_unheld_again, a moved file the graph holds no node of in place is read
+        again at its new place. Whether any file moved."""
         story_tests = self._story_tests_folder
         if story_tests is None:
             return False
@@ -460,22 +481,14 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The map's links first, so a read of the moved files again finds each link of the map leading to a file there.
         self._links_to_moved_files(story_tests / old_path, story_tests / new_path)
         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
-        held, read_again = in_graph.held, in_graph.read_again
-        if held:
+        held = in_graph.held
+        # The last files to leave take the old folder away, so a node read from a folder under it, such as a package
+        # of story tests, is read from the new folder now, though the graph read none of the files themselves.
+        if held or (moved and not read_unheld_again and in_graph.practices):
             self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made, in_graph.practices)
-        if read_again:
-            self._session.session_graph.read_again([place for pair in read_again for place in pair])
+        if read_unheld_again and in_graph.read_again:
+            self._session.session_graph.read_again([place for pair in in_graph.read_again for place in pair])
         return bool(moved)
-
-    def story_tests_moved_in_other_languages(self, old_path: str, new_path: str, written: list[str]) -> None:
-        """Move the story tests in each language Stories reads story tests in that none of written, the formats a move
-        was written in, writes, from the folder old_path names under story_tests to the one new_path names
-        (``story_folder_moved``), each by its extension, such as the board's story test in TypeScript beside story tests
-        in Python: left behind, its folder no longer gives it its path (card b96239eac850)."""
-        taken = {Format(format).extension for format in written}
-        languages = {Path(ending).suffix for reader in self._story_files.code_readers for ending in reader.story_file_suffixes}
-        for suffix in sorted(languages - taken):
-            self.story_folder_moved(old_path, new_path, suffix)
 
     def _links_to_moved_files(self, old_folder: Path, new_folder: Path) -> None:
         """Have each link this story map writes to a story file under old_folder that is now at the same place under

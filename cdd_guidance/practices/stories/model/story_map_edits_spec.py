@@ -123,6 +123,9 @@ with story("Open Story UI Side Panel From Chat Bar"):
 # The board's story test in TypeScript, a Playwright spec of the sub-epic's story, importing the shared story test steps.
 BOARD_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open-story-ui-side-panel-from-chat-bar.story.ui.spec.ts"
 BOARD_STORY_TEST = 'import { story } from "../../../story-test";\n\nstory("Open Story UI Side Panel From Chat Bar", () => {});\n'
+# A screenshot a walk of the story keeps beside its story tests, a file no format or language of Stories reads.
+WALK_SCREENSHOT_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/walks/press/1-given-chat-bar.png"
+WALK_SCREENSHOT = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR walk screenshot"
 HEADED_STORY_TEST = 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n'
 # Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
 FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
@@ -2854,6 +2857,31 @@ with description("a story map edited through its tools") as self:
 
             with it("should leave nothing in the folder its old path names"):
                 expect((self.project.root / "story_tests" / "left-behind").exists()).to(be_false)
+
+        # Card 9dd645c9121d: the move took each story file of every language Stories reads, so the screenshots a walk of
+        # the story keeps beside them stayed in the folder its old path names.
+        with context("with a sub-epic whose story files a move left in the folder its old path names, a walk's screenshot among them, brought to its path"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.left = lambda file: file.replace("move-work-forward-from-chat-bar/", "left-behind/")
+                self.project.write(self.left(SCENARIO_FILE), "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(self.left(STORY_TEST_FILE), HEADED_STORY_TEST)
+                (self.project.root / self.left(WALK_SCREENSHOT_FILE)).parent.mkdir(parents=True, exist_ok=True)
+                (self.project.root / self.left(WALK_SCREENSHOT_FILE)).write_bytes(WALK_SCREENSHOT)
+                with _files_read_again() as self.read_again:
+                    self.answer = self.project.call_from_chat("epic.move_story_tests", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), old_path="left-behind/integrate-practice-content-editor-apps-in-chat-bar")
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should move the walk's screenshot to the folder its path names, byte for byte"):
+                expect((self.project.root / WALK_SCREENSHOT_FILE).read_bytes()).to(equal(WALK_SCREENSHOT))
+
+            with it("should leave nothing in the folder its old path names"):
+                expect((self.project.root / "story_tests" / "left-behind").exists()).to(be_false)
+
+            with it("should read the screenshot again at neither place"):
+                expect([place for pair in self.read_again for place in pair if place.endswith(".png")]).to(equal([]))
 
         # Card eadf8b9128b7: a story map links each story to the file that writes its scenarios, so a move of that file
         # leaves the link on the old folder unless the move rewrites it.
