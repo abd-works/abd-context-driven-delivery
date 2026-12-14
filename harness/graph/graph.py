@@ -8,6 +8,7 @@ from bisect import insort_right
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterable, Iterator, Optional
 
@@ -33,10 +34,11 @@ from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
 from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
-from harness.graph.graph_reads import GraphReads
+from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.graph_synch import SYNCH_TURN_SECONDS, GraphSynch
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
 from harness.graph.violation_correction import ViolationCorrections
@@ -2624,7 +2626,7 @@ class Graph(GraphExplorer):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:
-                caught_up = sum(self._synched(each, synch) for each in self.active_fidelity_formats if each.key not in synch.failed)
+                caught_up = sum(self._synched(each, synch) for each in synch.formats)
                 synch.written += caught_up
                 if synch.is_turn_over:
                     return False
@@ -2669,9 +2671,12 @@ class Graph(GraphExplorer):
         synch is writing already, as graph.synch or a replay on another thread is, the replay writes nothing: that synch
         writes every change waiting, and two writing at once each wrote the same change (card beee8389496c). Nor while
         an edit holds the Change Log's turn: the replay would write into the writes the edit holds, and graph.synch
-        writes what waits after it (card b9cd2b3b9702)."""
+        writes what waits after it (card b9cd2b3b9702). In a call being answered the drawings are left for after its
+        answer (``_drawings_left_after_answer``), as an edit leaves its own: the first edit after a restart drew every
+        class diagram behind before it answered, over 20 s, each arrow's path found while every other call waited for
+        the interpreter (GitHub #235)."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
-        from harness.agent_tools.tool_call import ToolCall
+        from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
         log = self.changes
         if not any(log.waiting_for(each) for each in self.active_fidelity_formats):
@@ -2685,14 +2690,31 @@ class Graph(GraphExplorer):
             self.replaying_log = True
             try:
                 # Each change is replayed in the project the graph was read from, whose open session keeps it.
-                synch = GraphSynch(self, ToolCall({}, self.scope.folder), None)
+                synch = GraphSynch(self, ToolCall({}, self.scope.folder), None, leaves_drawings=CALLS_BEING_ANSWERED.current is not None)
                 self.synched_in_turn(synch)
+                self._drawings_left_after_answer(synch)
                 return synch.formats_synched
             finally:
                 self.replaying_log = False
                 self._synching.release()
         finally:
             turns.release()
+
+    def _drawings_left_after_answer(self, synch: GraphSynch) -> None:
+        """Have each change synch, the replay as the graph loads, left a drawing behind on drawn once the call it runs in
+        is answered (*WritesAfterAnswer*), in the order the changes were made, each in a turn of its own, so an edit is
+        made between two of them, and beside one while it renders. Nothing for a replay that left none."""
+        if synch.leaves_drawings:
+            drawing = GraphSynch(self, synch.call, None)
+            behind = [(change, each) for each in self.active_fidelity_formats if each not in synch.formats and each.key not in synch.failed for change in self.changes.waiting_for(each)]
+            WRITES_AFTER_ANSWER.of(self.changes).add_drawings([partial(self._drawing_synched, each, change, drawing) for change, each in sorted(behind, key=lambda one: one[0].position)])
+
+    def _drawing_synched(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> None:
+        """Write change in a fidelity's drawings (written) as synch writes one (``_synched_change``), while no read of files
+        changes the graph; nothing once an earlier change failed there, which the change waits behind."""
+        if written.key not in synch.failed:
+            with self.reads.unchanging([change.practice or written.practice]):
+                self._synched_change(written, change, synch)
 
     def _synched(self, written: FidelityFormat, synch: GraphSynch) -> int:
         """Write in a fidelity's format (written) each change it has not written, in the order made, until one stops it or
@@ -2720,7 +2742,7 @@ class Graph(GraphExplorer):
             if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._removed_later(change):
                 log.passed(written, change.position)
                 return True
-            failed = self._not_found(change, format, gone)
+            failed = self._not_found(change, format, gone, synch)
             log.failed(format, failed.said, self.file_on_disk(replace(change, file=failed.file)), change.position)
             self.failures_told.failed(failed)
             synch.failed.add(written.key)
@@ -2734,13 +2756,13 @@ class Graph(GraphExplorer):
             return False
         return log.position_of(written) >= change.position
 
-    def _not_found(self, change: NodeChange, format: str, gone: LookupError) -> FailedWrite:
+    def _not_found(self, change: NodeChange, format: str, gone: LookupError, synch: GraphSynch) -> FailedWrite:
         """The failed write of change in format, whose node the graph no longer holds where the change and the changes
         after it put it: for a kind of node found again, its file, changed by hand, no longer holds it, as when the person
         renamed it there while the change waited, which the format says with how to clear it (*HandEditConflict*). A
         removal no format can write once its node is gone is no such conflict: nothing put back would write it; one a
         code format cannot write says which code files it looked in and the path it looked for (issue #231). Nor is a
-        node the replay as the graph loads did not find (``replaying_log``): the replay reads no file again, so it cannot
+        node the replay as the graph loads did not find (``GraphSynch.is_replay_at_load``): the replay reads no file again, so it cannot
         know the file was changed by hand, and the change waits for graph.synch, which reads it again (issue #218)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import NodeNotReplayable
@@ -2751,7 +2773,7 @@ class Graph(GraphExplorer):
             return FailedWrite(change, format, declared_in[0], f"{looked_in} declares no {change.node_type.rpartition('.')[2]} at {change.node_path}, so there is no declaration there to take out")
         if isinstance(gone, NodeNotReplayable) or change.operation == "remove":
             return FailedWrite(change, format, change.file, str(gone))
-        if self.replaying_log:
+        if synch.is_replay_at_load:
             named = change.node_name or change.node_path
             return FailedWrite(change, format, change.file, f"the graph loaded without {named} where the change puts it, and a load reads no file again, so the change waits for graph.synch, which reads {change.file} again and writes it")
         return HandEditConflict(change, format, change.file, str(gone))
@@ -2783,6 +2805,9 @@ class Graph(GraphExplorer):
                 node.replay(change)
             else:
                 node.written_behind_in(format, change)
+        except GraphLetGo:
+            # The graph's holder let go of it while a drawing rendered: the change waits for the graph it makes next.
+            raise
         except Exception as raised:  # noqa: BLE001 - told as the format's failed write, never answered as written
             failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
             self.changes.failed(format, failed.said, Path(change.file), change.position)

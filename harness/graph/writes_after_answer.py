@@ -76,6 +76,14 @@ class WritesAfterAnswer:
             self._drawings.append(drawn)
         threading.Thread(target=self._written_then_drawn, name="formats written after an edit's answer", daemon=True).start()
 
+    def add_drawings(self, drawn: list[Callable[[], None]]) -> None:
+        """Make each of drawn, a drawing's write, after the call being answered, in order, behind the drawings waiting:
+        what the replay as a graph loads leaves the drawings behind on (``Graph.replayed_from_log``)."""
+        if not drawn:
+            return
+        self._drawings.extend(drawn)
+        threading.Thread(target=self._written_then_drawn, name="drawings written after a graph's load", daemon=True).start()
+
     def write_waiting_before_an_edit(self) -> None:
         """Make every write still waiting but the drawings', in the order they were added, while holding the change
         log's turn: what an edit makes before it is made. One that fails is not raised here, where it would refuse the

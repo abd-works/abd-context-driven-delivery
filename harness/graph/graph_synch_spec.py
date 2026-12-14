@@ -7,13 +7,14 @@ synch over hundreds of changes held a server thread for over a minute, appending
 import shutil
 import threading
 import time
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.drawio.drawio import UnreadableDrawio
 from harness.graph import change_log
 from harness.agent_tools.thread_waits import THREAD_WAITS
@@ -22,6 +23,7 @@ from harness.graph.graph import Graph
 from harness.graph.load_scope import LoadScope
 from harness.graph.persistent_node import PersistentNode, PersistentNodeNotFound
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
@@ -410,3 +412,47 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should leave the turn edits take free while it reads those files again"):
             expect((self.reads.read_again, self.reads.free_while_read)).to(equal(([["shop/cart_test.py"], ["shop/basket_test.py"]], [True, True])))
+
+
+class _LoadedInACall:
+    """The shop map's graph, its drawing behind on three changes its markdown wrote, replayed as it loads while answering
+    answers a call: what its replay wrote in the drawing before the call was answered, then once every drawing left was
+    drawn. The turn edits take is held from the replay to the look, as the call's own edit holds it, so nothing left
+    for after the answer is drawn before it."""
+
+    def __init__(self, folder: Path, answering: AbstractContextManager) -> None:
+        self.graph = _HeldGraph(folder)
+        for at in range(1, 4):
+            self.graph.changes.append(_removal(_GoneNode, at))
+        self.graph.changes.passed(_MARKDOWN, 3)
+        turns = self.graph.changes.taking_turns
+        with turns, answering:
+            self.graph.replayed_from_log()
+            self.behind_at_answer = self.graph.changes.behind(_DRAWING)
+        WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+        self.behind_once_drawn = self.graph.changes.behind(_DRAWING)
+        self.drawn = list(self.graph.node.written_behind)
+
+
+# GitHub #235: the first edit after a cdd server restart loads the graph, and the replay drew every class diagram behind
+# inside that call: over 20 s, with every other chat's call waiting for the interpreter.
+with description("the replay of the change log as a graph loads, a drawing behind on three changes"):
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made())
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("while a call is being answered"):
+        with before.all:
+            self.loaded = _LoadedInACall(self.folder / "call", CALLS_BEING_ANSWERED.answering(ToolCall({}, None)))
+
+        with it("should leave the drawing behind when the call is answered"):
+            expect(self.loaded.behind_at_answer).to(equal(3))
+
+        with it("should draw each change once the call is answered"):
+            expect((self.loaded.drawn, self.loaded.behind_once_drawn)).to(equal((["drawio"] * 3, 0)))
+
+    with context("while no call is being answered"):
+        with it("should draw each change before it ends, since nothing may run after it"):
+            expect(_LoadedInACall(self.folder / "alone", nullcontext()).behind_at_answer).to(equal(0))

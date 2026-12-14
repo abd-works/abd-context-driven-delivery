@@ -16,6 +16,7 @@ from harness.whiteboard.whiteboard import UnreadableBoard
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.change_log import FidelityFormat
     from harness.graph.graph import Graph
 
 # How long graph.synch writes in one turn before an edit waiting for the turn is made: half the second a single edit has,
@@ -25,14 +26,15 @@ SYNCH_TURN_SECONDS = 0.5
 
 class GraphSynch:
     """One ``graph.synch``: what it has written so far, the formats whose write failed in it, and how long it writes
-    before it lets the edits waiting be made (turn_seconds; none for a synch made in one turn, as the replay when a
-    graph loads is). Each file it needs is read again before it takes the turn edits take (``ChangeLog.taking_turns``),
+    before it lets the edits waiting be made (turn_seconds; none for the replay as a graph loads, made in one turn and
+    reading no file again, which leaves the drawings for after the call's answer with leaves_drawings). Each file it needs is read again before it takes the turn edits take (``ChangeLog.taking_turns``),
     and never while it has it: a synch that read while it held the turn kept every edit of every practice waiting for
     over four minutes after a restart (issue #232). Between its turns each edit waiting for the turn is made, and each
     format still writes the changes in the order made, since a turn begins with the changes then waiting."""
 
-    def __init__(self, graph: Graph, call: ToolCall, turn_seconds: float | None) -> None:
+    def __init__(self, graph: Graph, call: ToolCall, turn_seconds: float | None, leaves_drawings: bool = False) -> None:
         self.call = call
+        self.leaves_drawings = leaves_drawings
         # The key of each fidelity's format whose write failed in this synch, which it does not try again, so each
         # failure is told once.
         self.failed: set[str] = set()
@@ -56,6 +58,20 @@ class GraphSynch:
             if is_done:
                 return self.formats_synched
             self._graph.changes.taking_turns.give_way()
+
+    @property
+    def is_replay_at_load(self) -> bool:
+        """Whether this is the replay as the graph loads, which reads no file again."""
+        return self._turn_seconds is None
+
+    @property
+    def formats(self) -> list[FidelityFormat]:
+        """Each fidelity's format this synch writes: every active one whose write has not failed in it, but the drawings'
+        when it leaves them."""
+        # The persistent node is a model node, whose module imports the graph's.
+        from harness.graph.persistent_node import DRAWN_FORMATS
+
+        return [each for each in self._graph.active_fidelity_formats if each.key not in self.failed and not (self.leaves_drawings and each.format in DRAWN_FORMATS)]
 
     def turn_begun(self) -> None:
         self._turn_began = time.perf_counter()
