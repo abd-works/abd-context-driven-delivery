@@ -79,10 +79,15 @@ def member_declared(declaration: str) -> "Property | Operation":
     """The member declaration writes as a member line of a class card, such as `position: int` or `- _write(change:
     NodeChange): None`, `+ ` before it unless it marks its access: an operation when its name is followed by its
     parameters, else a property. A declaration that writes no member is refused (*NoMemberWritten*)."""
-    line = declaration.strip() if declaration.strip()[:1] in ("+", "-", "#", "~") else f"+ {declaration.strip()}"
+    written = declaration.strip()
+    private = written.startswith("private ")
+    if private:
+        written = written[len("private "):].strip()
+    line = written if written[:1] in ("+", "-", "#", "~") else f"{'-' if private else '+'} {written}"
     member = _operation_in(line) if _OPERATION_LINE.match(line) else _property_in(line)
     if member is None:
         raise NoMemberWritten(declaration)
+    member.is_private = private or line.startswith("- ")
     return member
 
 

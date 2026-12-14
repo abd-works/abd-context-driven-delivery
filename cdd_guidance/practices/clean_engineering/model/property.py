@@ -101,6 +101,9 @@ class Property(InvariantHolder, OoadNode):
         # The line its parser read it from, and whether it is a static field, which the class's instances do not hold.
         self.line: int | None = None
         self.is_static = False
+        # Declared private with the language's own keyword, such as TypeScript's `private`; a name starting with `_` says the
+        # same in every language.
+        self.is_private = False
         # The relationship arrow it stands for when its type names a domain class, a part it makes once.
         self.arrow = FieldArrow(self)
 

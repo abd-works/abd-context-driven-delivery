@@ -64,8 +64,8 @@ class MemberNotOnClass(LookupError):
 
 
 def _is_private(member: "Property | Operation") -> bool:
-    """Whether member is private: named with a leading `_`, or, for an operation, declared private by its language."""
-    return member.name.startswith("_") or (isinstance(member, Operation) and member.is_private)
+    """Whether member is private: named with a leading `_`, or declared private by its language."""
+    return member.name.startswith("_") or member.is_private
 
 
 def _after_its_kind(members: list, member: "Property | Operation") -> list:

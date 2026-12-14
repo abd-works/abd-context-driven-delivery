@@ -45,6 +45,18 @@ NODE_LINES_CARD = [
     "---<<writes the file through>>--> FileTexts",
 ]
 
+# A card whose members are all private: its properties are written under ``------`` and its operations under ``----``.
+PRIVATE_ONLY_CARD = [
+    "## Ledger",
+    "",
+    "Keeps the entries.",
+    "",
+    "------",
+    "+ _entries: list[str]",
+    "----",
+    "- _sort(): None",
+]
+
 # A card that holds only its description, as a class not yet given a member.
 BARE_CARD = ["## NodeChange <<Value Object>>", "", "One edit to the model."]
 
@@ -100,6 +112,27 @@ with description("a class card rendered again for one edit of its class"):
                 "\t// every node the graph read from this file: its source and each place it is written in moved past the change",
                 "\t-> texts.write(file, text)",
             ]))
+
+    # Card c7f0fcf76deb: the places a new member takes by its kind.
+    with description("that adds a public operation to a card whose members are all private"):
+        with it("should write the operation before the first private operation"):
+            _before, after = _edited("new_member", PRIVATE_ONLY_CARD, declaration="total(): int")
+            expect([line for line in after[after.index("----") + 1:] if line]).to(equal(["+ total(): int", "- _sort(): None"]))
+
+    with description("that adds a property to a card that holds properties and operations"):
+        with it("should write the property after the last property, before the operations' rule"):
+            _before, after = _edited("new_member", NODE_LINES_CARD, declaration="kept: bool")
+            expect(after[after.index("\t// its lines as the file now holds them") + 1]).to(equal("+ kept: bool"))
+
+    with description("that adds a private operation to a card whose operations are all public"):
+        with it("should write the operation after the last public operation"):
+            _before, after = _edited("new_member", declaration="private helper(): None")
+            expect([line for line in after if line][-1]).to(equal("- _helper(): None"))
+
+    with description("that adds a private operation to a card whose members are all private"):
+        with it("should write the operation after the last private operation"):
+            _before, after = _edited("new_member", PRIVATE_ONLY_CARD, declaration="private shuffle(): None")
+            expect([line for line in after if line][-1]).to(equal("- _shuffle(): None"))
 
     with description("that adds the first property to a card that writes no member"):
         with it("should write the properties' rule and the property, and no rule for operations the card has none of"):
