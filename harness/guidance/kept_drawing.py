@@ -1,9 +1,10 @@
 """A draw.io drawing rendered onto one that is already there, page by page: what only the file held stays in it.
 
-Each page of the file is matched with the page of the render that draws it: the page with the same id, else the page
-that draws more than half of its cards (its vertices, not its arrows) under the names the file
-gives them. Any other page is a page of a person's own, such as a "System Wide" overview drawn by hand: it stays its
-own page, after the render's, with every cell on it.
+Each page of the file is matched with the page of the render that draws it, each render page with one page of the file
+at most: the page with the same id, else the page that draws more than half of its cards (its vertices, not its
+arrows) under the names the file gives them. Any other page is a page of a person's own, such as a "System Wide"
+overview drawn by hand, or one an earlier render left beside the page it draws now: it stays its own page, as it was,
+where the file had it among the pages the render draws, with every cell on it.
 
 On a matched page, each cell both draw keeps the place the file gave it on the page, since people lay a drawing out by
 hand, and the size the person gave it when that is larger than the render's. The place is kept on the page, not as the
@@ -195,13 +196,13 @@ class KeptDrawing:
     def reshaped(self) -> Reshaped:
         drawn = [_Page(diagram) for diagram in self._after.iter("diagram")]
         held = [_Page(diagram) for diagram in self._held_pages()]
+        onto_of = self._drawings_of(held, drawn)
         kept: List[str] = []
         dropped: List[str] = []
         moved = False
-        for page in held:
-            onto = self._drawing_of(page, drawn)
+        for index, page in enumerate(held):
+            onto = onto_of.get(index)
             if onto is None:
-                self._after.append(copy.deepcopy(page.diagram))
                 kept += [f"{name} '{_words_of(cell)}'" for name, cell in page.cells.items()]
                 continue
             keeping = _PageKept(page, onto, self._layout_kept)
@@ -209,10 +210,46 @@ class KeptDrawing:
             kept += keeping.kept
             dropped += keeping.dropped
             moved |= keeping.moved
-        if not kept and not dropped and not moved:
+        own = len(onto_of) < len(held)
+        if not kept and not dropped and not moved and not own:
             return Reshaped(self._rendered, [], [])
+        self._put_back_own_pages(held, onto_of)
         added = self._drawn_new(held, drawn) if kept else []
         return Reshaped(ET.tostring(self._after, encoding="unicode"), kept, added, dropped=dropped)
+
+    def _drawings_of(self, held: List[_Page], drawn: List[_Page]) -> Dict[int, _Page]:
+        """The page of the render that draws each page of the file, by the page's place in the file: each render page
+        draws one page of the file at most, the page with its id first, then a page it draws more than half the cards
+        of. A page the render draws none of is a page of a person's own, or one an earlier render left beside it, as
+        tools-model.drawio kept a "CleanEngineering Model" page in front of its "tools" page: matched to the render's page
+        too, it was folded into it, its places winning over the module page's (card 738d3fbb5159)."""
+        onto_of: Dict[int, _Page] = {}
+        for index, page in enumerate(held):
+            same = next((each for each in drawn if page.id and each.id == page.id), None)
+            if same is not None:
+                onto_of[index] = same
+        for index, page in enumerate(held):
+            if index in onto_of:
+                continue
+            taken = [id(each) for each in onto_of.values()]
+            mostly = next((each for each in drawn if id(each) not in taken and page.mostly_drawn_by(each)), None)
+            if mostly is not None:
+                onto_of[index] = mostly
+        return onto_of
+
+    def _put_back_own_pages(self, held: List[_Page], onto_of: Dict[int, _Page]) -> None:
+        """Put each page of the file the render draws none of back as it was, where the file had it: before the render's
+        page of the next page of the file the render draws, or after every page of the render when none comes after it."""
+        pages = list(self._after)
+        for index, page in enumerate(held):
+            if index in onto_of:
+                continue
+            after = next((onto_of[later].diagram for later in range(index + 1, len(held)) if later in onto_of), None)
+            own = copy.deepcopy(page.diagram)
+            if after is not None and after in pages:
+                self._after.insert(list(self._after).index(after), own)
+            else:
+                self._after.append(own)
 
     def _held_pages(self) -> List[ET.Element]:
         """The file's pages; a bare graph model read as one page."""
@@ -221,12 +258,6 @@ class KeptDrawing:
         page = ET.Element("diagram", attrib={"name": "Page-1", "id": "page-1"})
         page.append(self._before)
         return [page]
-
-    def _drawing_of(self, page: _Page, drawn: List[_Page]) -> Optional[_Page]:
-        """The page of the render that draws page: the one with its id, else the one that draws more than half of its
-        cards under the names the file gives them; none for a page of a person's own."""
-        same = next((each for each in drawn if page.id and each.id == page.id), None)
-        return same or next((each for each in drawn if page.mostly_drawn_by(each)), None)
 
     def _drawn_new(self, held: List[_Page], drawn: List[_Page]) -> List[str]:
         """Each cell the render drew whose words no cell of the file says, by its id and words: what may have replaced

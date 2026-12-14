@@ -16,7 +16,7 @@ from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, 
 from cdd_guidance.practices.ux.model.nodes import InteractionNotFound, LinkReachesNothing, PartNameTaken
 from cdd_guidance.practices.ux.model.ux_node import FieldNotAMapping
 from harness.graph.graph import Graph
-from harness.graph.persistent_node import PersistentNode
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
@@ -215,6 +215,26 @@ with description("a UX map kept in its JSON document, edited through the tools o
             shop = self.shop.read_again()
             expect((shop.node("Region", "Books").path, shop.shown_on(_PICK), shop.paired("pick Dune"))).to(
                 equal(("shop/book-details/books", ["Book List", "Open"], ["step-4", "step-5"])))
+
+    # Card 5ae2dc4aa73f: a node the graph holds at no line, as a saved graph keeps one its read placed at none, has no
+    # record of its own in the file, and its move is refused through the check every node's own span goes through.
+    with context("a region the graph holds at no line, moved to another screen"):
+        with before.all:
+            self.shop = _Shop()
+            self.before = self.shop.text
+            region = self.shop.node("Region", "Books")
+            region.source.start_line = region.source.end_line = 0
+            try:
+                _call(self.shop.tool(JsonRegion, "Region", "Books"), "move_under", self.shop.tool(JsonScreen, "Screen", "Book Details"))
+                self.refused = None
+            except OwnLinesNotWritten as refused:
+                self.refused = refused
+
+        with it("should refuse the move, naming the line it is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should write no line"):
+            expect(self.shop.text).to(equal(self.before))
 
     with context("a control moved to a region of another screen"):
         with before.all:

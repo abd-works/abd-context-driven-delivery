@@ -1,8 +1,9 @@
 """How Stories reads a story map and its scenarios files into its graph."""
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
+from harness.graph.graph import NodeTree
 from harness.graph.rule_fixture import RuleFixture
 
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopProject
@@ -307,10 +308,14 @@ with description("the files a refresh of one file reads Stories with, the explor
         graph = self.fixture.practice.reading.graph
         tree = self.read.root.tree
         self.placed = []
-        rebuilt = tree.rebuild
-        tree.rebuild = lambda *arguments, **named: (self.placed.append(True), rebuilt(*arguments, **named))[1]
+        self.rebuilt = NodeTree.rebuild
+        rebuilt = self.rebuilt
+        NodeTree.rebuild = lambda placing, *arguments, **named: (self.placed.append(True) if placing is tree else None, rebuilt(placing, *arguments, **named))[1]
         graph.practices.rebuild_trees()
         self.files = self.fixture.practice.reading.read_with([self.fixture.root / _SCENARIOS_FILE])
+
+    with after.all:
+        NodeTree.rebuild = self.rebuilt
 
     with it("should name the scenarios file among the files read"):
         expect((self.fixture.root / _SCENARIOS_FILE).resolve() in self.files).to(equal(True))

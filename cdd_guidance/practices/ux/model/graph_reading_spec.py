@@ -236,20 +236,27 @@ class Bookshop:
         ]
 
 
+_CONFIG_FILE = ".context/config.json"
+# A project that reads the information architecture from its Claude artifact: a format each UX fidelity draws with an
+# adapter of its own, the whiteboard at ia (CDR 0006).
+_IA_IN_CLAUDE_ARTIFACT = json.dumps({"formats": {"ux.ia": {"current": "diagram", "diagram": ["claude_artifact"]}}})
+
 with description("a UX map read into the graph") as self:
+    with context("from a project whose information architecture is read from its Claude artifact"):
+        with it("should read the project without refusing the format its fidelities draw with adapters of their own"):
+            shop = Bookshop(("ux",), {_CONFIG_FILE: _IA_IN_CLAUDE_ARTIFACT})
+            expect([node.source.file for node in shop.ux.nodes("UxMap")]).to(contain(_MAP_FILE))
+
     with context("from a project that holds the map as JSON, its drawing, and its UX context"):
         with before.all:
             self.shop = Bookshop(("ux",))
 
-        with it("should hold a map for each file a UX map is written in"):
-            expect(sorted(node.source.file for node in self.shop.ux.nodes("UxMap"))).to(equal([
-                _SAVED_BOARD_FILE, "bookshop/.context/information-architecture.drawio", "bookshop/.context/ux-context.md", _BOARD_FILE, _MAP_FILE,
-            ]))
+        with it("should hold a map from the UX map alone, the current format of UX's map fidelities"):
+            expect(sorted(node.source.file for node in self.shop.ux.nodes("UxMap"))).to(equal([_MAP_FILE]))
 
-        with it("should hold the screen, region and control a mockup's board draws"):
-            expect((self.shop.names("Screen", _BOARD_FILE), self.shop.names("Region", _BOARD_FILE), self.shop.names("Control", _BOARD_FILE))).to(
-                equal((["Book List"], ["Books"], ["Search"]))
-            )
+        with it("should read no node from a board, a drawing or the UX context, each a render format"):
+            files = {node.source.file for node in self.shop.ux.nodes()}
+            expect(files & {_BOARD_FILE, _SAVED_BOARD_FILE, "bookshop/.context/information-architecture.drawio", "bookshop/.context/ux-context.md"}).to(equal(set()))
 
         with it("should keep what a control serves as the file writes it"):
             expect(self.shop.node("Control", "Open book").get_fact("scenario_keys")).to(equal([_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING]))
@@ -264,9 +271,6 @@ with description("a UX map read into the graph") as self:
         with it("should hold each screen of the map"):
             expect(self.shop.names("Screen")).to(equal(["Book List", "Home", "Book Details"]))
 
-        with it("should hold the screen a drawing draws"):
-            expect(self.shop.names("Screen", "bookshop/.context/information-architecture.drawio")).to(equal(["Cart"]))
-
         with it("should hold each region, control, and interaction under its screen"):
             expect((self.shop.names("Region"), self.shop.names("Control"), self.shop.names("StoryDemoControl"), self.shop.names("Interaction"))).to(
                 equal((["Books"], ["Open book"], ["Titles"], ["open", "list titles"]))
@@ -276,10 +280,6 @@ with description("a UX map read into the graph") as self:
             expect((self.shop.names("Transition"), self.shop.names("ContentType"), self.shop.names("NavComponent"))).to(
                 equal((["Open book"], ["Book Card"], ["Main Nav"]))
             )
-
-        with it("should hold the notes of the UX context file"):
-            notes = self.shop.node("UxContext", "context", "bookshop/.context/ux-context.md")
-            expect(notes.get_fact("notes")).to(equal(["Deferred epic: Review Books."]))
 
         with it("should hang each map under the practice"):
             expect(self.shop.linked("owns", self.shop.ux.root)).to(contain(("UxMap", "Bookshop")))
@@ -336,7 +336,7 @@ with description("a UX map read into the graph") as self:
 
         with it("should join each scenario to the controls and screens it is shown on"):
             scenario = next(node for node in self.shop.graph.practices.named("stories").reading.in_graph.nodes("Scenario") if node.name == "List every book")
-            expect(sorted(self.shop.linked("shownOn", scenario))).to(equal([("Control", "Open book"), ("Control", "Search"), ("Control", "Search"), ("Screen", "Book Details")]))
+            expect(sorted(self.shop.linked("shownOn", scenario))).to(equal([("Control", "Open book"), ("Screen", "Book Details")]))
 
         with it("should name each link whose path no node is at, with the file and line of the screen or control that writes it"):
             control = self.shop.node("Control", "Open book")
@@ -347,12 +347,6 @@ with description("a UX map read into the graph") as self:
                 {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_FILE},
                 {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_HEADING},
             ]))
-
-        with it("should join a control drawn on a mockup's board to the scenario it serves"):
-            expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Search", _BOARD_FILE))).to(equal([("Scenario", "List every book")]))
-
-        with it("should join a control drawn on a board saved in the epic's .context to the scenario its link's path names"):
-            expect(self.shop.linked("showsScenarios", self.shop.node("Control", "Search", _SAVED_BOARD_FILE))).to(equal([("Scenario", "List every book")]))
 
         with it("should join a screen to the domain class each of its domain terms links to by its heading"):
             expect([name for _kind, name in self.shop.linked("domainTerms", self.shop.node("Screen", "Book List"))]).to(equal(["Book"]))
@@ -597,9 +591,9 @@ with description("a UX map read into the graph") as self:
         with before.all:
             self.shop = Bookshop(("ux",), _NOT_MAPS)
 
-        with it("should keep each such file among the files it could not read"):
+        with it("should keep each such UX map file among the files it could not read, and read no drawing or page, each a render format"):
             unread = self.shop.ux.root.get_fact("unread_files") or []
-            expect(sorted(entry["file"] for entry in unread)).to(equal(sorted(_NOT_MAPS)))
+            expect(sorted(entry["file"] for entry in unread)).to(equal(sorted(file for file in _NOT_MAPS if file.endswith(".json"))))
 
         with it("should still hold the map of each file that is one"):
             expect(self.shop.names("Screen")).to(equal(["Book List", "Home", "Book Details"]))

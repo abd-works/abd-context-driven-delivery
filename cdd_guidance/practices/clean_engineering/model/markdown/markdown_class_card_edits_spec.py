@@ -21,6 +21,42 @@ CARD = [
 ]
 
 
+# NodeLines's card in harness/graph/.context/graph-populate-model.md before 91acb581f: its public operations, a note
+# under some, then a private operation with its interaction and the dependency the card ends with.
+NODE_LINES_CARD = [
+    "## NodeLines",
+    "",
+    "The lines one node is written on in its file.",
+    "",
+    "+ NodeLines(node: Node, texts: FileTexts)",
+    "------",
+    "+ text: list[str]",
+    "\t// its lines as the file now holds them",
+    "----",
+    "+ write_over(lines: list[str]): None",
+    "+ take_out(): None",
+    "+ put_after(above: NodeLines | None, lines: list[str]): None",
+    "\t// just after above's lines, or at the top of the file when none",
+    "+ move_before(other: NodeLines): None",
+    "\t// its block of lines put just before other's",
+    "- _moved(start: int, removed: int, added: int): None",
+    "\t// every node the graph read from this file: its source and each place it is written in moved past the change",
+    "\t-> texts.write(file, text)",
+    "---<<writes the file through>>--> FileTexts",
+]
+
+# A card whose members are all private: its properties are written under ``------`` and its operations under ``----``.
+PRIVATE_ONLY_CARD = [
+    "## Ledger",
+    "",
+    "Keeps the entries.",
+    "",
+    "------",
+    "+ _entries: list[str]",
+    "----",
+    "- _sort(): None",
+]
+
 # A card that holds only its description, as a class not yet given a member.
 BARE_CARD = ["## NodeChange <<Value Object>>", "", "One edit to the model."]
 
@@ -52,6 +88,51 @@ with description("a class card rendered again for one edit of its class"):
         with it("should write the operation among the card's operations"):
             _before, after = _edited("new_member", declaration="undo(): None")
             expect(after[after.index("----"):]).to(contain("+ undo(): None"))
+
+    # Card 38c6fe1265d7: ooad-class.new_member put taken_back() on NodeLines's card after the private _moved and its
+    # interaction line, under another operation's interaction.
+    with description("that adds a public operation to a card whose last operation is private, with an interaction under it"):
+        with it("should write the operation after the last public operation and the notes under it"):
+            _before, after = _edited("new_member", NODE_LINES_CARD, declaration="taken_back(): None")
+            expect(after[after.index("+ move_before(other: NodeLines): None"):after.index("- _moved(start: int, removed: int, added: int): None")]).to(
+                equal(["+ move_before(other: NodeLines): None", "\t// its block of lines put just before other's", "+ taken_back(): None"])
+            )
+
+    with description("that adds a private operation to a card whose last operation is private, with an interaction under it"):
+        with it("should write the operation after the last private operation and the lines under it, before the card's dependencies"):
+            _before, after = _edited("new_member", NODE_LINES_CARD, declaration="- _put(start: int): None")
+            expect(after[after.index("---<<writes the file through>>--> FileTexts") - 1]).to(equal("- _put(start: int): None"))
+
+    # Card 3f4e06a70434: a full render wrote an operation's interaction line before its note; the model files hold the note first.
+    with description("that renders a card whose operation has a note and an interaction line"):
+        with it("should write the note before the interaction line, as the model files hold them"):
+            before, _after = _edited("new_member", NODE_LINES_CARD, declaration="taken_back(): None")
+            moved = before.index("- _moved(start: int, removed: int, added: int): None")
+            expect(before[moved + 1:moved + 3]).to(equal([
+                "\t// every node the graph read from this file: its source and each place it is written in moved past the change",
+                "\t-> texts.write(file, text)",
+            ]))
+
+    # Card c7f0fcf76deb: the places a new member takes by its kind.
+    with description("that adds a public operation to a card whose members are all private"):
+        with it("should write the operation before the first private operation"):
+            _before, after = _edited("new_member", PRIVATE_ONLY_CARD, declaration="total(): int")
+            expect([line for line in after[after.index("----") + 1:] if line]).to(equal(["+ total(): int", "- _sort(): None"]))
+
+    with description("that adds a property to a card that holds properties and operations"):
+        with it("should write the property after the last property, before the operations' rule"):
+            _before, after = _edited("new_member", NODE_LINES_CARD, declaration="kept: bool")
+            expect(after[after.index("\t// its lines as the file now holds them") + 1]).to(equal("+ kept: bool"))
+
+    with description("that adds a private operation to a card whose operations are all public"):
+        with it("should write the operation after the last public operation"):
+            _before, after = _edited("new_member", declaration="private helper(): None")
+            expect([line for line in after if line][-1]).to(equal("- _helper(): None"))
+
+    with description("that adds a private operation to a card whose members are all private"):
+        with it("should write the operation after the last private operation"):
+            _before, after = _edited("new_member", PRIVATE_ONLY_CARD, declaration="private shuffle(): None")
+            expect([line for line in after if line][-1]).to(equal("- _shuffle(): None"))
 
     with description("that adds the first property to a card that writes no member"):
         with it("should write the properties' rule and the property, and no rule for operations the card has none of"):

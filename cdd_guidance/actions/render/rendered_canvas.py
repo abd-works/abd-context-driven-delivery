@@ -41,7 +41,7 @@ class RenderedCanvas:
     @classmethod
     def of(cls, fidelity: FidelityGuidance, format: str) -> RenderedCanvas:
         """The canvas of the fidelity's root, written in format."""
-        return cls(CanvasVersions.in_practice_root(fidelity.session_output.root), fidelity.practice_guidance.formats.adapter(format))
+        return cls(CanvasVersions.in_practice_root(fidelity.session_output.root), fidelity.formats.adapter(format))
 
     def save(self, rendered: Rendered) -> SavedFiles:
         """Write each of rendered's files, by its path in the version's folder, into the version being prepared, and

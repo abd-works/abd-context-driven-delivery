@@ -14,7 +14,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CODE_LANGUAGES = ["javascript", "python", "typescript"]
 # The formats a fidelity writes that are no programming language.
-_OTHER_FORMATS = {"markdown", "drawio", "whiteboard", "thin_slice", "realization", "json", "miro", "sketch", "desktop"}
+_OTHER_FORMATS = {"markdown", "drawio", "claude_artifact", "thin_slice", "realization", "json", "miro", "sketch", "desktop"}
 
 _STORY_MAP = """\
 # Story Map — Shop

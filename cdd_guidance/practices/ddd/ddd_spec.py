@@ -166,7 +166,7 @@ with description("a Ddd practice made in a set with the Clean Engineering practi
 
         practices = {type(item).__name__: item for item in PRACTICE_CATALOGUE.create_all(fidelity=None)}
         practices["Ddd"].render("markdown", "## Cart\n\n------\n+ total: int\n----\n", source="markdown")
-        expect(practices["Ddd"].working_set.extended.formats._made).to(have_key("markdown"))
+        expect([format for format, _fidelity in practices["Ddd"].working_set.extended.formats._made]).to(contain("markdown"))
 
 
 # (E) Review Generated Work In File Viewer
@@ -312,7 +312,7 @@ with description("the DDD bounded_context fidelity's formats"):
         expect(self.outputs).to(equal({
             "markdown": [".context/bounded-context-map.md", "{bounded_context}/.context/bounded-context.md"],
             "drawio": ".context/bounded-context-map.drawio",
-            "whiteboard": ".context/bounded-context-map.whiteboard",
+            "claude_artifact": ".context/bounded-context-map.whiteboard",
         }))
 
     # A file list and the graph tree show the files a fidelity declares, and a context's mappings are read from the

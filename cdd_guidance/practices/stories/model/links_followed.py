@@ -3,15 +3,19 @@ step moved or removed changes the place, and so the path, of the steps after it.
 such as a UX map's ``[Pay For Cart › Pay by card](#shop/pay-for-cart/pay-by-card)``, and a step's link to the example
 it observes, ``[paid order](#shop/pay-for-cart/pay-by-card/paid-order)``, in the Stories file that writes the step, name a
 node by its path alone, so the edit rewrites each link to a path it changed in the same change, never leaving it to be
-mended by hand."""
+mended by hand. A link's label names the node and those above it, ``Story › Scenario``, one name for each of the last
+levels of its path, so a rename gives the label the node's new name at the renamed node's level, where the label names it
+by its old one."""
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Sequence
+from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from harness.graph.node_names import NodeNames
+from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -19,8 +23,11 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
 
-# A link's target, as every format writes a link to a node: ``](#`` and the node's path, then ``)``.
-_LINK_TARGET = re.compile(r"\]\(#(?P<path>[^)\s#]+)\)")
+# A link's target, as every format writes a link to a node: ``](#`` and the node's path, then ``)``, after its label
+# when the label holds no bracket.
+_LINK_TARGET = re.compile(r"(?:\[(?P<label>[^\[\]\n]*))?\]\(#(?P<path>[^)\s#]+)\)")
+# The separator between the names of a label, as written and as a JSON file escapes it.
+_LABEL_SEPARATOR = re.compile("( (?:{}|{}) )".format(re.escape(KEY_SEPARATOR.strip()), re.escape(json.dumps(KEY_SEPARATOR.strip())[1:-1])))
 # The edge from a step to the example it observes, which the step's file writes as a link to the example's path.
 _OBSERVES = "observes"
 
@@ -32,6 +39,7 @@ class _HeldPath(NamedTuple):
     part: "StoryNode"
     old: str
     above: int
+    name: str
 
 
 class LinksFollowed:
@@ -64,7 +72,7 @@ class LinksFollowed:
         shared = 0
         while shared < min(len(on_graph), len(on_map)) and on_graph[-1 - shared] == on_map[-1 - shared]:
             shared += 1
-        return _HeldPath(part, part.read_path, len(on_map) - shared)
+        return _HeldPath(part, part.read_path, len(on_map) - shared, part.name)
 
     def moves(self) -> Dict[str, str]:
         """The new path of each part whose path the edit changed, by its old path; a part the edit removed has none."""
@@ -80,6 +88,12 @@ class LinksFollowed:
                 moved[before.old] = new
         return moved
 
+    def renames(self, moved: Dict[str, str]) -> Dict[str, Tuple[str, str]]:
+        """The name each part had before the edit and its name now, by its old path, for each part of moved the edit
+        renamed."""
+        return {before.old: (before.name, before.part.name) for before in self._before
+                if before.old in moved and before.part.name != before.name}
+
     def _now_at(self, before: _HeldPath, known: Dict[int, str]) -> str:
         """The path the part held before is at on the edited map, under the levels above the map its old path started
         with; known holds the paths of the parts worked out before it in this pass."""
@@ -92,31 +106,32 @@ class LinksFollowed:
     def saved_with(self, save: Callable[[], "StoryMap"], edited: Sequence["StoryNode"] = ()) -> "StoryMap":
         """Save the edit (save), then rewrite each link, in each file of another practice whose nodes the graph linked
         to a node the edit moved, and in each Stories file writing a step that observes an example the edit moved, to
-        name the node's new path, and each `Story:` link of the session's idea file, which names the stories its
+        name the node's new path, its label giving each node the edit renamed its new name, and each `Story:` link of the session's idea file, which names the stories its
         ticket covers; then tell every practice the graph holds that the steps of each scenario of edited changed
         (``PracticeReading.linked_edited``), as a Then added under a When changes the pair a UX interaction carries
         out; answer what save answered. A map opened from no file has no graph, and is saved, or refused, as save says.
 
-        The graph takes the rewritten links in place (``_links_followed_in``): each linking node's facts and name name
-        the new paths, as a read of its file would give them, and its edges already join the nodes the edit moved, so
-        no file is read again. Reading them again read every file linked with them in a worker, minutes on a real
+        The graph takes the rewritten links in place (``_LinksRewritten.followed_in``): each linking node's facts and
+        name name the new paths, as a read of its file would give them, and its edges already join the nodes the edit
+        moved, so no file is read again. Reading them again read every file linked with them in a worker, minutes on a real
         project, for each replayed move (card beee8389496c). Only a file holding a node parsed in this process that
         works a link out from what it read, such as a UX screen read here, is read again, since nothing but a read
         changes what it read (``_worked_out``)."""
         if self._session is None:
             return save()
         moved = self.moves()
+        links = _LinksRewritten(moved, self.renames(moved))
         linking = self._nodes_linking(moved)
         saved = save()
-        rewritten = [path for path in linking if self._rewritten(path, moved)]
+        rewritten = [path for path in linking if self._rewritten(path, links)]
         if moved:
             self._session.idea_file.follow_story_links(lambda path: _followed(path, moved))
-        read_again = [path for path in rewritten if any(_link_worked_out(node, moved) for node in linking[path])]
+        read_again = [path for path in rewritten if any(links.worked_out_by(node) for node in linking[path])]
         in_place = [path for path in rewritten if path not in read_again]
         if in_place:
             nodes = list({id(node): node for path in in_place for node in linking[path]}.values())
             practices = list(dict.fromkeys(node.practice.key for node in nodes))
-            self._session.session_graph.changed_in_place(in_place, lambda: _links_followed_in(nodes, moved), practices)
+            self._session.session_graph.changed_in_place(in_place, lambda: links.followed_in(nodes), practices)
         if read_again:
             self._session.session_graph.read_again(read_again)
         self._told_edited(edited, moved)
@@ -165,55 +180,93 @@ class LinksFollowed:
             pending.extend(child for child in stories.edge_index.direct_children(node) if child.practice is node.practice)
         return list(found.values())
 
-    def _rewritten(self, path: Path, moved: Dict[str, str]) -> bool:
-        """Write path again with each link to a path in moved naming its new path, through the text the graph keeps of
-        the file; whether it held such a link."""
+    def _rewritten(self, path: Path, links: "_LinksRewritten") -> bool:
+        """Write path again with each link to a path the edit moved naming its new path, and its label the new name of
+        each node it renamed, through the text the graph keeps of the file; whether it held such a link."""
         texts = self._session.graph.file_texts
         text = "".join(texts.of(path))
-        changed = _value_followed(text, moved)
+        changed = links.of(text)
         if changed == text:
             return False
         texts.write(path, changed.splitlines(keepends=True))
         return True
 
 
-def _links_followed_in(nodes: List["Node"], moved: Dict[str, str]) -> bool:
-    """Have each of nodes name, in its facts and its name, the new path of each node in moved its links name, as its
-    file now writes them: a link is kept in a fact as the text the file writes, alone, in a list, or in a record such as
-    an interaction's When→Then pair. A fact a parsed node works out from the graph each time it is read, such as a UX
-    screen's story keys from the stories it serves, is left to a read of its file (``_link_worked_out``). Always taken."""
-    for node in nodes:
-        for fact, value in node.facts.items():
-            followed = _value_followed(value, moved)
-            if followed != value and not _worked_out(node, fact):
-                node.keep_fact(fact, followed)
-                node.forget_rules()
-        name = _value_followed(node.name, moved)
-        if name != node.name:
-            NodeNames(node.practice.reading.in_graph).call(node, name)
-    return True
+class _LinksRewritten:
+    """The links an edit changes: each to a path it moved names the new path (``_followed``), and its label gives each
+    node it renamed its new name, at the level of the label that names that node."""
+
+    def __init__(self, moved: Dict[str, str], renamed: Dict[str, Tuple[str, str]]) -> None:
+        self._moved = moved
+        self._renamed = renamed
+
+    def followed_in(self, nodes: List["Node"]) -> bool:
+        """Have each of nodes name, in its facts and its name, the new path and name of each node its links name, as
+        its file now writes them: a link is kept in a fact as the text the file writes, alone, in a list, or in a record
+        such as an interaction's When→Then pair. A fact a parsed node works out from the graph each time it is read,
+        such as a UX screen's story keys from the stories it serves, is left to a read of its file (``worked_out_by``).
+        Always taken."""
+        for node in nodes:
+            for fact, value in node.facts.items():
+                followed = self.of(value)
+                if followed != value and not _worked_out(node, fact):
+                    node.keep_fact(fact, followed)
+                    node.forget_rules()
+            name = self.of(node.name)
+            if name != node.name:
+                NodeNames(node.practice.reading.in_graph).call(node, name)
+        return True
+
+    def worked_out_by(self, node: "Node") -> bool:
+        """Whether node works out a fact naming a link the edit changes each time it is read, which only a read of its
+        file changes."""
+        return any(_worked_out(node, fact) and self.of(value) != value for fact, value in node.facts.items())
+
+    def of(self, value):
+        """value, a fact, a name or a file's text, with each link it writes rewritten."""
+        if isinstance(value, str):
+            return _LINK_TARGET.sub(self._link, value) if "](#" in value else value
+        if isinstance(value, list):
+            return [self.of(each) for each in value]
+        if isinstance(value, dict):
+            return {key: self.of(each) for key, each in value.items()}
+        return value
+
+    def _link(self, link: re.Match) -> str:
+        """The link matched, naming its new path, its label renamed."""
+        path, label = link.group("path"), link.group("label")
+        target = f"](#{_followed(path, self._moved)})"
+        return target if label is None else f"[{self._label(label, path)}{target}"
+
+    def _label(self, label: str, path: str) -> str:
+        """label, of a link to path, with the name at each renamed node's level given its new name, where it is the old
+        one: a label names the last levels of its path, its last name the node at path, so the renamed node's name is
+        as many names from the end as path lies below it."""
+        parts = _LABEL_SEPARATOR.split(label)
+        names = parts[::2]
+        depth = len(path.split("/"))
+        for old_path, (old, new) in self._renamed.items():
+            if path != old_path and not path.startswith(f"{old_path}/"):
+                continue
+            at = len(names) - 1 - (depth - len(old_path.split("/")))
+            if at >= 0:
+                names[at] = _renamed_name(names[at], old, new)
+        parts[::2] = names
+        return "".join(parts)
 
 
-def _link_worked_out(node: "Node", moved: Dict[str, str]) -> bool:
-    """Whether node works out a fact naming a path in moved each time it is read, which only a read of its file changes."""
-    return any(_worked_out(node, fact) and _value_followed(value, moved) != value for fact, value in node.facts.items())
+def _renamed_name(written: str, old: str, new: str) -> str:
+    """new, written as written is, when written is old, as plain text or as a JSON file escapes it; written otherwise."""
+    if written == old:
+        return new
+    escaped = lambda name: json.dumps(name)[1:-1]
+    return escaped(new) if written == escaped(old) else written
 
 
 def _worked_out(node: "Node", fact: str) -> bool:
     """Whether node works fact out each time it is read, a property with no setter, rather than keeping it."""
     held = getattr(type(node), fact, None)
     return isinstance(held, property) and held.fset is None
-
-
-def _value_followed(value, moved: Dict[str, str]):
-    """value, a fact or a name, with each link it writes naming the path _followed gives it."""
-    if isinstance(value, str):
-        return _LINK_TARGET.sub(lambda link: f"](#{_followed(link.group('path'), moved)})", value) if "](#" in value else value
-    if isinstance(value, list):
-        return [_value_followed(each, moved) for each in value]
-    if isinstance(value, dict):
-        return {key: _value_followed(each, moved) for key, each in value.items()}
-    return value
 
 
 def _followed(path: str, moved: Dict[str, str]) -> str:

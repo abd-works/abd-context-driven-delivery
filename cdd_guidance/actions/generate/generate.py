@@ -12,9 +12,9 @@ from harness.guidance.action_catalogue import STEP, TAKES_FORMATS, on_stage
 from harness.agent_tools import agent_instructions, agent_toolset, instructions, tools
 from harness.installation.files import skill
 from harness.markdown.format import Format
+from harness.whiteboard import Whiteboard
 from harness.mcp.mcp_annotations import mcp
 from cdd_guidance.actions.render.render import Render
-from cdd_guidance.actions.render.rendered_file import WHITEBOARD
 from cdd_guidance.actions.validate.validate import Validate
 
 # A path that names no one folder: a template to fill, or a wildcard.
@@ -145,8 +145,9 @@ class Generate(GuidanceAction):
         return list(dict.fromkeys(self.session.paths.path_named(path).parent for path in paths if not _NOT_ONE_FOLDER.search(path)))
 
     def _writes_whiteboard(self) -> bool:
-        """Whether a listed fidelity writes a whiteboard, which goes on its board in Claude once written."""
-        return any(Format(label).name == WHITEBOARD for fidelity in self._listed_fidelities for label in fidelity.session_output.written.output_paths())
+        """Whether a listed fidelity writes a whiteboard, a Claude artifact kept as a .whiteboard file, which goes on its
+        board in Claude once written."""
+        return any(path.endswith(Whiteboard.SUFFIX) for fidelity in self._listed_fidelities for paths in fidelity.session_output.written.output_paths().values() for path in paths)
 
     @agent_instructions
     def generate_fixes_from_validate(self) -> str:

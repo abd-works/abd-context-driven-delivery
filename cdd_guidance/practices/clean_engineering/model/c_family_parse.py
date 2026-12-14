@@ -522,6 +522,7 @@ class CFamilyParse:
         """The field one parameter property declares, on the line of the constructor's parameter list."""
         field = self.property_type(name=match.group("name"), sequential_order=order, type_hint=(match.group("type") or "").strip())
         field.line = self._line_at(self._body_start + list_start)
+        field.is_private = "private" in match.group("modifiers").split()
         return field
 
     def _declared_fields(self, outside: str) -> list[Property]:
@@ -548,6 +549,7 @@ class CFamilyParse:
         field = self.property_type(name=match.group("name"), sequential_order=order, type_hint=type_hint)
         field.line = self._line_at(self._body_start + match.start("name"))
         field.is_static = "static" in match.group("modifiers").split()
+        field.is_private = "private" in match.group("modifiers").split()
         return field
 
     def _comments_above(self, prefix: str) -> list[str]:

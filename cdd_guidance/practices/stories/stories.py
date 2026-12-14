@@ -25,7 +25,7 @@ _FORMAT_ADAPTERS = {
     "json": ("cdd_guidance.practices.stories.model.json.nodes", "JsonStoryMap"),
     "drawio": ("cdd_guidance.practices.stories.model.drawio.nodes", "DrawIOStoryMap"),
     "miro": ("cdd_guidance.practices.stories.model.miro.nodes", "MiroStoryMap"),
-    "whiteboard": ("cdd_guidance.practices.stories.model.whiteboard.nodes", "WhiteboardStoryMap"),
+    "claude_artifact": ("cdd_guidance.practices.stories.model.whiteboard.nodes", "WhiteboardStoryMap"),
     "python": ("cdd_guidance.practices.stories.model.python.python_story_map", "PythonStoryMap"),
     "typescript": ("cdd_guidance.practices.stories.model.typescript.typescript_story_map", "TypeScriptStoryMap"),
     "javascript": ("cdd_guidance.practices.stories.model.javascript.javascript_story_map", "JavaScriptStoryMap"),

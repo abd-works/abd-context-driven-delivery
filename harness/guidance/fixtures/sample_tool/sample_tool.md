@@ -20,7 +20,7 @@ globs: "**/*sample*"
 ### sketch
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 ```
 
@@ -35,7 +35,7 @@ sketch guidance body only
 ### spec
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: specification
 ```
 

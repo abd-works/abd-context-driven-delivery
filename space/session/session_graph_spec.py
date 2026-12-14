@@ -889,18 +889,11 @@ with description("a session's graph"):
         with it("should make the graph again when next asked for"):
             expect(self.session.session_graph.graph).not_to(be(self.held))
 
-        # Card e7b35642083b: a graph is frozen out of the collector's reach (*SettledHeap*), so a session's graph the idle
-        # sweep let go of stayed in the cdd server whole, about 750 MB of this repository's, until the next whole read.
+        # Card f1085a819f66: a graph let go of cuts each node's ties, so counting frees it at once and a whole walk of the
+        # settled heap finds next to nothing; asking for one left a walk waiting to run on a busy server.
         with context("holding as many nodes as are worth settling the heap for"):
-            with it("should settle the whole heap once it has let go of the graph, so the graph is freed"):
+            with it("should ask no whole walk of the settled heap once it has let go of the graph"):
                 with _Settles() as settles, patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0):
-                    self.session.session_graph.graph
-                    self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
-                expect(settles).to(equal(["whole"]))
-
-        with context("holding fewer nodes than are worth settling the heap for"):
-            with it("should leave the heap as it is"):
-                with _Settles() as settles:
                     self.session.session_graph.graph
                     self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
                 expect(settles).to(equal([]))

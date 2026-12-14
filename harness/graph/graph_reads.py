@@ -287,16 +287,34 @@ class GraphReads:
             try:
                 saved = graph.practices.reopen_from(graph.saved_file, copy)
             except SavedGraphUnusable:
+                if copy is not None:
+                    graph.build.let_go(copy)
                 return
             graph.overlays = list(saved.overlays)
             graph.build.heap_settled_unwalked(held_before)
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
-                graph.manifest = saved.manifest
+                self._take_manifest_of(saved)
                 self._unchecked = set(graph.practices.roots_by_key)
                 self._stand_on_opened(copy)
             elif copy is not None:
-                copy.unlink(missing_ok=True)
+                graph.build.let_go(copy)
+
+    def _take_manifest_of(self, saved: SavedGraph) -> None:
+        """Hold the manifest saved keeps as the graph's, the graph now holding what it says, and the render stamps it
+        keeps, when it keeps them, each as it was saved: a drawing a render wrote is listed at that render's fidelity
+        again, and one changed by hand while no server ran is refused (card 264a2f807953)."""
+        graph = self._graph
+        graph.manifest = saved.manifest
+        if saved.rendered is not None:
+            graph.render_stamps.restored(saved.rendered.stamps)
+
+    def _keep_stamps_of(self, unusable: SavedGraphUnusable) -> None:
+        """Hold the render stamps the saved graph unusable refused keeps, those whose drawing still matches, as a graph
+        read whole again keeps them: they say what is on disk, not what the graph was made under, so a UX drawing is
+        still listed at its fidelity after an upgrade, and the next save keeps them (card 9fc3aeeed014)."""
+        if unusable.rendered is not None:
+            self._graph.render_stamps.restored_still_matching(unusable.rendered.stamps)
 
     def _stand_on_opened(self, copy: Path | None) -> None:
         """The graph holds what the file it was opened from holds, so the first build in a worker names that file: the
@@ -322,7 +340,6 @@ class GraphReads:
         """Read each chosen practice from its root, with the graph's overlays: from the saved graph when it holds every
         one of them on the same root with the same overlays and the load is not forced, else from the working copy,
         which is then saved; in a worker process when apart."""
-        graph = self._graph
         with self.taken():
             report_progress("Checking the saved graph")
             if force:
@@ -332,6 +349,7 @@ class GraphReads:
                 saved = self._saved_to_load()
             except SavedGraphUnusable as unusable:
                 report_progress(unusable.rebuilt.progress)
+                self._keep_stamps_of(unusable)
                 return self._read_whole(unusable.rebuilt, apart, None)
             report_progress("Loading the saved graph")
             self._hold_saved(saved, apart)
@@ -343,7 +361,7 @@ class GraphReads:
         graph = self._graph
         graph.manifest = None
         graph.build.run(BuildTask(BuildStep.CHECK, apart=apart), state=saved.of_practices(list(graph.practices.roots_by_key)))
-        graph.manifest = saved.manifest
+        self._take_manifest_of(saved)
 
     def _saved_to_load(self) -> SavedGraph:
         """The saved graph a load reads: ``SavedGraphUnusable`` with the reason when the graph is stale, since the files
@@ -721,11 +739,12 @@ class GraphReads:
         try:
             saved = graph.saved_file.kept_for(key)
         except SavedGraphUnusable as unusable:
+            self._keep_stamps_of(unusable)
             return unusable.rebuilt
         report_progress("Loading the saved graph")
         graph.scope = LoadScope(graph.scope.folder)
         graph.practices.hold(saved.of_practices(list(graph.practices.roots_by_key)))
-        graph.manifest = saved.manifest
+        self._take_manifest_of(saved)
         self._unchecked = set(graph.practices.roots_by_key)
         return None
 
@@ -966,15 +985,29 @@ class GraphReads:
         (``manifest_held``). It is a run in the background (``BACKGROUND_RUNS``), since writing a whole graph takes a
         few seconds of Python, and it gives way to calls: a call that waits for the graph meanwhile stops the save, which
         writes nothing and starts again once no call waits (*SaveTurns*), since the 3 to 7 s it holds the graph's reads
-        kept a check arriving meanwhile waiting 17 s (card c62eddea46ce)."""
+        kept a check arriving meanwhile waiting 17 s (card c62eddea46ce). The graph's kept worker writes it instead
+        when it can hold what the graph holds (``_saved_by_worker``): written here, this repository's 245 MB graph took
+        the interpreter 7 s, twice in each catch-up, while every call beside it, board.overview and a ping among them,
+        waited for the interpreter (card a173d234a52f)."""
         with BACKGROUND_RUNS.running("saving the graph caught up after a restart"), SAVE_TURNS.giving_way_while(lambda: self.must_give_way):
             while True:
                 self.give_way()
                 try:
-                    self.saving.wait_until_saved()
+                    if not self._saved_by_worker():
+                        self.saving.wait_until_saved()
                     return
                 except SaveGaveWay:
                     continue
+
+    def _saved_by_worker(self) -> bool:
+        """Whether the graph's file holds every change once its kept worker has saved it (``GraphBuild.saved_by_worker``):
+        at once when nothing waits to be saved; never for a graph that does not hold the whole working copy as read,
+        whose file a restarted server would trust, nor for one changed by something no file read again accounts for,
+        which this process then writes."""
+        if not self.saving.is_waiting:
+            return True
+        with self.taken():
+            return self.holds_whole_read and self._graph.build.saved_by_worker()
 
     @contextmanager
     def in_background(self) -> Iterator[None]:

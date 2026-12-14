@@ -220,7 +220,7 @@ with description("a board that draws no UX screen"):
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
     file = Path(SPEC_FOLDERS.made(prefix="board-title-")) / name
-    RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
+    RenderedFile(file, Format("claude_artifact")).save(Rendered(Format("claude_artifact"), text))
     return Whiteboard.from_text(file.read_text(encoding="utf-8"))
 
 

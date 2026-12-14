@@ -123,7 +123,7 @@ Whenever you write or reshape describe / that / with / it-should specs, or code 
 ### behavior
 
 ```yaml
-default_format: python
+current: code
 stage: discovery
 clean_engineering: model
 outputs:
@@ -191,7 +191,7 @@ it('should apply a percentage discount to eligible items', () => {
 ### realization
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: specification
 clean_engineering: model
 outputs:
@@ -274,7 +274,7 @@ If this change will not stay here, follow `practices/bdd/bdd-behavior.mdc`.
 ### development
 
 ```yaml
-default_format: python
+current: code
 stage: implementation
 clean_engineering: code
 outputs:

@@ -188,13 +188,14 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         return self._drawn_from(canonical, written, path)
 
     def _drawn_from(self, canonical: StoryMap, written: Written, alone: str) -> str:
-        """canonical drawn as a board over the board written holds, only its epic at alone when alone names one."""
+        """canonical drawn as a board over the board written holds, only its epic at alone when alone names one, whose
+        stories alone are linked."""
         drawn = self.copy_of(canonical)
         drawn.alone = alone
         citation = GitCitation.from_branch(written.folder) if written.folder is not None else None
         if citation is not None:
             links = StoryMapLinks(written.folder)
-            for story in drawn.descendants.stories():
+            for story in (story for epic in drawn.drawn_epics for story in epic.descendants.stories()):
                 story.take_links(links, citation)
         previous = str(written.previous)
         board = drawn.board().drawn_over(previous)

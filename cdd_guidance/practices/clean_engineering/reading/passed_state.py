@@ -61,8 +61,7 @@ class HandedDownParameters:
         self._whole = whole
 
     def record(self) -> None:
-        calling = self._in_graph.edge_index.parents_touched.take(HANDS_DOWN)
-        taken = self._kept.taken(self._in_graph, self._whole or calling is None, calling)
+        taken = self._kept.taken(self._in_graph, self._whole)
         hands_on = self._kept.of_each
         before = sorted(hands_on.pop(id(node)) for node in taken.gone)
         reader = HandOnReader(self._kept.held)

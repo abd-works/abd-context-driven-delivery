@@ -315,7 +315,7 @@ with description("a step added to a screen of a map kept as the graph's slice, i
 
     with it("should be left out by the drawing, the board and the mockup's page, which hold no step on its own"):
         added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "add_shown", {"shown": json.dumps([_REJECTED])}, node_name=_SCREEN)
-        expect([self.screen.edit_left_out_by(format, added) for format in ("drawio", "whiteboard", "html")]).to(equal([True, True, True]))
+        expect([self.screen.edit_left_out_by(format, added) for format in ("drawio", "claude_artifact", "html")]).to(equal([True, True, True]))
 
     with it("should not be left out when the same call adds a scenario, which they draw"):
         added = NodeChange("ux", self.screen._graph_node.path, "ux.json", "add_shown", {"shown": json.dumps([f"[{_KEY}](#{_DONE})", _REJECTED])}, node_name=_SCREEN)

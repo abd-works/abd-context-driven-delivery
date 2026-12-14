@@ -24,6 +24,7 @@ from harness.graph import graph_worker
 from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, FROZEN_GROWTH_BEFORE_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.load_scope import LoadScope
+from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.saved_graph import GRAPH_FILE_NAME, GraphChanges, SavedGraph, SavedNode, SavedPractice, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -475,35 +476,82 @@ with description("a kept graph worker's order that saves the graph"):
             expect(_kept_worker_note_of_its_order(saves=False)[0]).to(equal(None))
 
 
-def _kept_worker_restored_from_the_saved_file() -> list[bool]:
-    """Have a kept worker carry out a refresh whose order names a graph's saved file, holding a class that owns two
-    operations, that reads no file again; whether each edge of the answer it keeps names its ends by the very id objects its nodes are named by."""
-    folder = Path(SPEC_FOLDERS.made())
-    saved = folder / GRAPH_FILE_NAME
-    cart, total, count = "clean_engineering:OoadClass:src/shop.py:Cart", "clean_engineering:Operation:src/shop.py:total:Cart", "clean_engineering:Operation:src/shop.py:count:Cart"
-    nodes = [SavedNode({"node_id": node_id, "name": node_id.rpartition(":")[2], "type": kind, "practice": "clean_engineering", "file": "src/shop.py", "line": 1, "end_line": 1, "stage": "", "facts": {}}) for node_id, kind in [(cart, "OoadClass"), (total, "Operation"), (count, "Operation")]]
-    owns = EdgeType("owns", 2, "direct")
-    SavedGraph([], {"clean_engineering": SavedPractice.from_fields("clean_engineering", str(folder), {}, nodes, [Edge(owns, cart, total), Edge(owns, cart, count)], [])}).written_at(saved)
-    try:
-        graph = Graph()
-        graph.scope = LoadScope(folder).refreshing([])
-        graph.practices.choose({graph.practices.held["clean_engineering"]: folder})
-        order = BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), saved, file_stamp(saved))
-        (folder / "order.json").write_text(order.text, encoding="utf-8")
-        kept = KeptGraph()
-        kept.carry_out(str(folder / "order.json"), str(folder / "answer.json"), str(folder / "changes.json"))
-        answered = kept.last_answer.practices["clean_engineering"]
-        ids = {node.node_id: node.node_id for node in answered.nodes}
-        return [edge.parent is ids[edge.parent] and edge.child is ids[edge.child] for edge in answered.edges]
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
+_SHOP = "src/answered_shop.py"
+_CART, _TOTAL, _COUNT = (f"clean_engineering:{kind}:{_SHOP}:{name}" for kind, name in [("OoadClass", "Cart"), ("Operation", "total:Cart"), ("Operation", "count:Cart")])
 
 
-# Card b9425cd866d9: a worker restored from the saved file kept its last answer's edges with the ids of their ends as
-# decoded from the file, about 620,000 copies of 106,000 ids, 48 MB, until its first whole answer made them again.
-with description("a kept graph worker that restored the graph its order names from the saved file"):
-    with it("should keep each edge of its answer by the ids its nodes hold, never a copy of them"):
-        expect(_kept_worker_restored_from_the_saved_file()).to(equal([True, True]))
+class _RestoredThenRefreshed:
+    """A kept worker that restored a graph's saved file holding a class that owns two operations, as its first order,
+    then refreshed the class's file twice, the file unchanged the second time; what it holds and answered."""
+
+    def __init__(self) -> None:
+        self.folder = Path(SPEC_FOLDERS.made())
+        shop = self.folder / _SHOP
+        shop.parent.mkdir(parents=True)
+        shop.write_text("class Cart:\n    def total(self) -> int:\n        return 0\n\n    def count(self) -> int:\n        return 1\n", encoding="utf-8")
+        self.kept = KeptGraph()
+        self._graph = Graph()
+        self._graph.practices.choose({self._graph.practices.held["clean_engineering"]: self.folder})
+        restored = self._restored()
+        self.refreshed(shop, "restored.json", "refreshed")
+        gc.collect()
+        self.restored_alive = sorted(node.name for node in (ref() for ref in restored) if node is not None)
+        self.answer_copies = self._answer_copies()
+        self.second = self.refreshed(shop, "refreshed.json", "refreshed-again")
+
+    def _restored(self) -> list[weakref.ref]:
+        """Write the saved file, have the worker restore it, and answer a weak reference to each node it restored."""
+        saved = self.folder / GRAPH_FILE_NAME
+        nodes = [SavedNode({"node_id": node_id, "name": node_id.split(":")[3], "type": kind, "practice": "clean_engineering", "file": _SHOP, "line": 1, "end_line": 6, "stage": "", "facts": {}}) for node_id, kind in [(_CART, "OoadClass"), (_TOTAL, "Operation"), (_COUNT, "Operation")]]
+        owns = EdgeType("owns", 2, "direct")
+        SavedGraph([], {"clean_engineering": SavedPractice.from_fields("clean_engineering", str(self.folder), {}, nodes, [Edge(owns, _CART, _TOTAL), Edge(owns, _CART, _COUNT)], [])}).written_at(saved)
+        self._graph.scope = LoadScope(self.folder).refreshing([])
+        (self.folder / "restore.json").write_text(BuildOrder.from_graph(self._graph, BuildTask(BuildStep.REFRESH, checks=False), saved, file_stamp(saved)).text, encoding="utf-8")
+        self.kept.carry_out(str(self.folder / "restore.json"), str(self.folder / "restored.json"), str(self.folder / "restored-changes.json"))
+        return [weakref.ref(node) for node in self.kept._graph.practices.opened["clean_engineering"].reading.in_graph.nodes()]
+
+    def refreshed(self, shop: Path, answer: str, name: str) -> GraphChanges:
+        """Have the worker refresh shop from its last answer, at answer; what it answered changed."""
+        self._graph.scope = LoadScope(self.folder).refreshing([str(shop)])
+        (self.folder / f"{name}-order.json").write_text(BuildOrder.from_graph(self._graph, BuildTask(BuildStep.REFRESH, checks=False), self.folder / answer).text, encoding="utf-8")
+        self.kept.carry_out(str(self.folder / f"{name}-order.json"), str(self.folder / f"{name}.json"), str(self.folder / f"{name}-changes.json"))
+        return GraphChanges.from_text((self.folder / f"{name}-changes.json").read_text(encoding="utf-8"))
+
+    def _answer_copies(self) -> list[str]:
+        """Each node record and each edge by its ends' ids alive for the class's file: a second copy of what the graph
+        holds, which no save or answer is being written from now."""
+        alive = gc.get_objects()
+        records = [f"node {held.node_id}" for held in alive if type(held) is SavedNode and held.file == _SHOP]
+        edges = [f"edge {held.parent} -> {held.child}" for held in alive if type(held) is Edge and held.parent == _CART]
+        return records + edges
+
+    def removed(self) -> None:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+# Card d8e1a081e014: the refresh's reach kept every node held before it, and the places of the nodes it let go of were kept
+# by them, until the next refresh; a refresh of 360 files kept 26,000 nodes and 380,000 edges, about 270 MB, alive.
+# Card bf5aab794c17: the worker's last answer (*AnsweredGraph*) kept a second copy of every node's record and every edge,
+# about 186 MB of main's graph, so a refresh answered only what changed.
+with description("a kept graph worker that refreshed a file of the graph it restored from the saved file"):
+    with before.all:
+        self.worker = _RestoredThenRefreshed()
+
+    with after.all:
+        self.worker.removed()
+
+    with it("should let go of the nodes it restored from that file once the refresh answered"):
+        expect(self.worker.restored_alive).to(equal([]))
+
+    with it("should hold no second copy of the file's nodes or edges as its last answer"):
+        expect(self.worker.answer_copies).to(equal([]))
+
+    with context("that refreshed the file again, unchanged"):
+        with it("should answer no node of it changed"):
+            expect([node.name for node in self.worker.second.practices["clean_engineering"].nodes]).to(equal([]))
+
+        with it("should answer no edge of it changed"):
+            expect([edge.child for edge in self.worker.second.practices["clean_engineering"].edges]).to(equal([]))
 
 
 _STORY_MAP_FILE = ".context/story-map.md"
@@ -526,11 +574,16 @@ class _StoryRenamedSinceTheAnswer:
         call = ToolCall({}, root)
         story_map = StoryMap.load(_STORY_MAP_FILE, call=call)
         self.graph = call.session.session_graph.graph
+        stories = self.graph.practices.named("stories").reading.in_graph
+        # Every node's rules not yet run, as after a restart, and one node's run after the answer (card e4ac104994da).
+        self.not_run = sorted(node.node_id for node in stories.nodes())
+        RulesNotRun(stories.root).add(set(), set(self.not_run))
         self.graph.save_json()
         self.answered = SavedGraph.from_graph(self.graph)
         self.graph.scope = self.graph.scope.refreshing([])
         self.first = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.REFRESH, checks=False), Path("answer-0.json"))
         story_map.epics[0].epics[0].stories[1].rename("Settle Order")
+        RulesNotRun(stories.root).run_for({self.not_run[0]})
         self.graph.scope = self.graph.scope.refreshing([])
         self.order = self.graph.build._order(BuildTask(BuildStep.REFRESH, checks=False), None)
 
@@ -585,3 +638,17 @@ with description("a refresh in a kept worker after a story's rename wrote the st
 
     with it("should answer the server no story it sent the worker"):
         expect([node.name for node in self.answer.practices["stories"].nodes if node.type == "Story"]).to(equal([]))
+
+    # Card e4ac104994da: after a restart the rules not yet run name every node, and each edit's order carried the facts on
+    # the practices' roots whole, 15 MB of its 24 MB on this repository.
+    with it("should send the worker none of the facts on the practices' roots whole"):
+        expect([practice.root_facts for practice in self.renamed.order.edited_nodes.state.practices.values()]).to(equal([{} for _ in self.renamed.order.edited_nodes.state.practices]))
+
+    with it("should send the worker of the rules not yet run the node whose rules ran since its answer"):
+        expect(sorted(self.renamed.order.edited_nodes.root_facts["stories"].rules_not_run.ran_nodes)).to(equal([self.renamed.not_run[0]]))
+
+    with it("should leave the worker holding that node's rules run"):
+        expect(self.renamed.not_run[0] in RulesNotRun(self.kept._graph.practices.named("stories").reading.in_graph.root).nodes).to(equal(False))
+
+    with it("should leave the worker holding the rules of the other nodes not yet run"):
+        expect(set(self.renamed.not_run[1:]) - RulesNotRun(self.kept._graph.practices.named("stories").reading.in_graph.root).nodes).to(equal(set()))

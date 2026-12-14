@@ -1,6 +1,8 @@
-"""A mockup rendered to its diagram by a chat through a real cdd server: the drawing and the whiteboard, saved beside
-each other in the epic's ``.context``. Heavy: the spec starts a cdd server of its own, on its own port, from a
-throwaway ``~/.cdd``, and works on a throwaway project, so it never reaches the person's server."""
+"""UX rendered to its diagrams by a chat through a real cdd server, each at the paths its fidelity declares (CDR 0006):
+the mockup's drawing in the epic's ``.context``, the mockup's Claude artifact, which is the design canvas, into the
+canvas version being prepared, and the information architecture's whiteboard, rendered from its own UX map, in the
+epic's ``.context``. Heavy: the spec starts a cdd server of its own, on its own port, from a throwaway ``~/.cdd``, and
+works on a throwaway project, so it never reaches the person's server."""
 import asyncio
 import json
 import sys
@@ -19,6 +21,7 @@ from space.session.spec_support.throwaway_project import OPEN_PROJECTS, Throwawa
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.model.drawio.nodes import DrawioUxMap  # noqa: E402
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap  # noqa: E402
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap  # noqa: E402
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_map import UxMap  # noqa: E402
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap  # noqa: E402
@@ -27,6 +30,9 @@ _RENDER = "cdd_guidance.actions.render.render:Render"
 _SESSIONS = "space.session.sessions:Sessions"
 _CALL_SECONDS = 120
 _MOCKUP = "bookshop/buy-a-book.html"
+# The information architecture's own UX map, at the path ia declares for json ({epic}/ux-map.json).
+_IA_MAP = "bookshop/ux-map.json"
+_CANVAS = "design-canvas/version-1/project"
 _STORY_LINK = "[Add Book To Cart](#shop/add-book-to-cart)"
 _SCENARIO_LINK = "[Add Book To Cart › Add one book](#shop/add-book-to-cart/add-one-book)"
 
@@ -45,6 +51,16 @@ def mockup_page() -> str:
     screen.append_region(region)
     ux_map.append_screen(screen)
     return HtmlUxMap.create().render(ux_map)
+
+
+def ia_map() -> str:
+    """The information architecture of the bookshop: the screen Book Details, which serves the story Add Book To Cart,
+    with no controls, which come at the mockup."""
+    ux_map = UxMap.create("Bookshop")
+    screen = Screen("Book Details", 0)
+    screen.show_story(_STORY_LINK)
+    ux_map.append_screen(screen)
+    return JsonUxMap.create().render(ux_map)
 
 
 _VIEW = "bookshop/src/CheckoutView.tsx"
@@ -74,9 +90,9 @@ async def _render_view(server: SpecServer, project: Path) -> tuple[bool, str]:
         return bool(result.isError), result.content[0].text
 
 
-async def _render(server: SpecServer, project: Path, format: str) -> tuple[bool, str]:
+async def _render(server: SpecServer, project: Path, guidance: str, format: str, path: str, source: str) -> tuple[bool, str]:
     async with server.chat(project, _CALL_SECONDS) as chat:
-        arguments = {"guidance": "ux-mockup", "format": format, "paths": [_MOCKUP], "source": "html"}
+        arguments = {"guidance": guidance, "format": format, "paths": [path], "source": source}
         result = await chat.call_tool("render.render", arguments=arguments)
         return bool(result.isError), result.content[0].text
 
@@ -85,22 +101,25 @@ def served_by_quantity(ux_map: UxMap) -> list[str]:
     return ux_map.find_screen("Book Details").regions[0].controls[0].scenario_keys
 
 
-with description("a mockup rendered to its diagram through a cdd server") as self:
+with description("UX rendered to its diagrams through a cdd server") as self:
     with before.all:
         self.server = SpecServer((_RENDER, _SESSIONS))
         self.server.start()
         self.project = ThrowawayProject()
         (self.project.root / "bookshop").mkdir()
         (self.project.root / _MOCKUP).write_text(mockup_page(), encoding="utf-8")
+        (self.project.root / _IA_MAP).write_text(ia_map(), encoding="utf-8")
         self.saved = self.project.root / "bookshop" / ".context"
-        self.drawn = asyncio.run(_render(self.server, self.project.root, "drawio"))
-        self.boarded = asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+        self.canvas = self.project.root / _CANVAS
+        self.drawn = asyncio.run(_render(self.server, self.project.root, "ux-mockup", "drawio", _MOCKUP, "html"))
+        self.designed = asyncio.run(_render(self.server, self.project.root, "ux-mockup", "claude_artifact", _MOCKUP, "html"))
+        self.boarded = asyncio.run(_render(self.server, self.project.root, "ux-ia", "claude_artifact", _IA_MAP, "json"))
 
     with after.all:
         OPEN_PROJECTS.close_all()
         self.server.stop()
 
-    with context("to drawio"):
+    with context("the mockup, to drawio"):
         with it("should answer the chat with the drawing saved in the epic's .context"):
             failed, answer = self.drawn
             expect((failed, json.loads(answer)[0]["path"].replace("\\", "/"))).to(equal((False, (self.saved / "buy-a-book.drawio").as_posix())))
@@ -109,23 +128,32 @@ with description("a mockup rendered to its diagram through a cdd server") as sel
             drawing = (self.saved / "buy-a-book.drawio").read_text(encoding="utf-8")
             expect(served_by_quantity(DrawioUxMap.create().parse(drawing))).to(equal([_SCENARIO_LINK]))
 
-    with context("to whiteboard"):
-        with it("should answer the chat with the board saved beside the drawing"):
-            failed, answer = self.boarded
-            expect((failed, json.loads(answer)[0]["path"].replace("\\", "/"))).to(equal((False, (self.saved / "buy-a-book.whiteboard").as_posix())))
+    # The mockup's Claude artifact is the design canvas: canvas.json and a prototype page for each screen, in the version
+    # of the canvas being prepared in the fidelity's root, never a whiteboard file.
+    with context("the mockup, to claude_artifact"):
+        with it("should answer the chat with canvas.json and the screen's prototype page, saved in the canvas's first version"):
+            failed, answer = self.designed
+            saved = sorted(path.replace("\\", "/") for path in json.loads(answer)[0]["paths"])
+            expect((failed, saved)).to(equal((False, [(self.canvas / "canvas.json").as_posix(), (self.canvas / "screens" / "book-details.dc.html").as_posix()])))
 
-        with it("should answer the writes that put the board in Claude, the control's card among them"):
-            writes = [write for batch in json.loads(self.boarded[1])[0]["batches"] for write in batch]
-            expect([write["data"]["text"] for write in writes if write["path"].startswith("elements/control.")]).to(
-                equal([f"**Quantity**\n*number*\nScenarios: {_SCENARIO_LINK}"])
-            )
-
-        with it("should save a board that reads back the scenario a control serves, with its link"):
-            board = (self.saved / "buy-a-book.whiteboard").read_text(encoding="utf-8")
-            expect(served_by_quantity(WhiteboardUxMap.create().parse(board))).to(equal([_SCENARIO_LINK]))
+        with it("should save no whiteboard file of the mockup"):
+            expect(sorted(path.name for path in self.project.root.rglob("buy-a-book.whiteboard"))).to(equal([]))
 
         with it("should leave the mockup page as it was"):
             expect((self.project.root / _MOCKUP).read_text(encoding="utf-8")).to(contain("Book Details"))
+
+    with context("the information architecture's UX map, to claude_artifact"):
+        with it("should answer the chat with the whiteboard saved at the path ia declares, in the epic's .context"):
+            failed, answer = self.boarded
+            expect((failed, json.loads(answer)[0]["path"].replace("\\", "/"))).to(equal((False, (self.saved / "information-architecture.whiteboard").as_posix())))
+
+        with it("should answer the writes that put the board in Claude, the screen's story link among them"):
+            writes = [write for batch in json.loads(self.boarded[1])[0]["batches"] for write in batch]
+            expect([write["data"]["text"] for write in writes if f"Stories: {_STORY_LINK}" in str(write.get("data", {}).get("text", ""))]).not_to(equal([]))
+
+        with it("should save a board that reads back the story the screen serves, with its link"):
+            board = (self.saved / "information-architecture.whiteboard").read_text(encoding="utf-8")
+            expect(WhiteboardUxMap.create().parse(board).find_screen("Book Details").story_keys).to(equal([_STORY_LINK]))
 
 
 with description("a view rendered to JavaScript through a cdd server, onto the JavaScript file a person wrote into") as self:

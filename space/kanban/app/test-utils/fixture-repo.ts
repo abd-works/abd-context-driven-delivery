@@ -180,7 +180,7 @@ export const CDD_REPOSITORY_IGNORES = [
   '.sessions/**/change-log.jsonl', '.sessions/**/progress-cache.json', '.sessions/**/session.err',
   '.sessions/**/last-chat-injected-rules.md', '.sessions/**/injected-rules.txt', '.sessions/**/checked-graphs/',
   '.sessions/**/chat-injections/', '.sessions/**/logs/', '.sessions/**/e2e-test-results/', '.sessions/**/_removing-*/',
-  '.sessions/**/validation-reports/*.json',
+  '.sessions/**/validation-reports/*.json', '.sessions/**/violation-history.jsonl',
 ]
 
 export function createFixtureRepo(root: string): void {

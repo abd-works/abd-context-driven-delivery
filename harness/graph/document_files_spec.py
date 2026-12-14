@@ -19,8 +19,12 @@ _READING = "notes/reading.md"
 _PLAIN = "notes/plain.md"
 _TEST = "board/remove_story.test.py"
 _TICKET = "board/ticket.py"
-# Seed: the board's map, which Stories reads, links to the ticket's code, which no practice holds a File node for.
-_MAP_TEXT = "# Story Map — Board\n\nTickets live in [the ticket](../ticket.py).\n\n# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n"
+# Seed: the board's map, which Stories reads, links to the ticket's code, which no practice holds a File node for, and
+# to a heading a note no practice reads does not have.
+_MAP_TEXT = (
+    "# Story Map — Board\n\nTickets live in [the ticket](../ticket.py).\n\n# (E) Move Work On Board\n\n## (E) Display Board\n\n"
+    "### (S) Person --> Open Board\n\nIts notes are under [a heading](../../notes/plain.md#no-such-heading).\n"
+)
 # Seed: a note no practice reads, linking to another note, to the map's epic, to a heading the map lacks and to a file not there.
 _READING_TEXT = (
     "# Reading\n\n"
@@ -96,6 +100,11 @@ with description("the File node the graph holds for a file a view opens"):
 
         with it("should link to a file no practice holds a File node for, as a whole"):
             expect(_links(self.graph, self.root, _MAP)).to(equal([(_TICKET, 1, [3], ["3 ../ticket.py"])]))
+
+        # Card 4c5738cf56a8: the build reaches no file no practice holds, and the link beyond it kept no missing link.
+        with it("should keep a link to a heading a file no practice holds does not have, saying what is missing"):
+            node = self.graph.documents.file_node(self.root / _MAP)
+            expect([(missing["line"], missing["missing"]) for missing in node.get_fact("missing_links")]).to(equal([(11, f"{_PLAIN} has no heading #no-such-heading")]))
 
     with context("that was written since the graph read it"):
         with it("should read it again"):

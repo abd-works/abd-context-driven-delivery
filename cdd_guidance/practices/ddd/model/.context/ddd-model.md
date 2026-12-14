@@ -533,7 +533,7 @@ measure it where it stands, and the reader reads each card by the module its sty
 
 ## WhiteboardBoundedContextMap : DrawnBoundedContextMap, WhiteboardCleanEngineeringModel
 
-The `whiteboard` format, the same map as a Clean Engineering board: *WhiteboardContextCell* a section (`context.`),
+The `claude_artifact` format, a whiteboard of the same map as a Clean Engineering board: *WhiteboardContextCell* a section (`context.`),
 *WhiteboardAggregateCell* a module nested in it (`aggregate.`).
 
 ## Clean Engineering conversion

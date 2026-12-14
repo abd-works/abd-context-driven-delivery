@@ -204,7 +204,7 @@ def _saved_as(name: str, text: str) -> Whiteboard:
     from harness.markdown.format import Format
 
     file = Path(SPEC_FOLDERS.made(prefix="board-title-")) / name
-    RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
+    RenderedFile(file, Format("claude_artifact")).save(Rendered(Format("claude_artifact"), text))
     return Whiteboard.from_text(file.read_text(encoding="utf-8"))
 
 

@@ -17,7 +17,7 @@ from cdd_guidance.practices.ddd.model.sketch.sketch_ddd_model import SketchDddMo
 _FORMATS = {
     "sketch": ("cdd_guidance.practices.ddd.model.sketch.sketch_ddd_model", "SketchDddModel"),
     "drawio": ("cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map", "DrawIOBoundedContextMap"),
-    "whiteboard": ("cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map", "WhiteboardBoundedContextMap"),
+    "claude_artifact": ("cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map", "WhiteboardBoundedContextMap"),
     "markdown": ("cdd_guidance.practices.ddd.model.markdown.nodes", "MarkdownBoundedContextMap"),
     "python": ("cdd_guidance.practices.clean_engineering.model.python.python_class_model", "PythonCleanEngineeringModel"),
     "typescript": (

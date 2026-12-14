@@ -3,6 +3,9 @@ bodies copied exactly, nearly, or with their names changed, and the values hande
 of several changes to the code the kept answers are what a fresh read of the same files finds, and only the operations
 the change reaches are read."""
 
+import gc
+import weakref
+
 from expects import be_true, contain, equal, expect
 from mamba import before, context, description, it
 
@@ -30,8 +33,13 @@ _FILES = {
     "shop/b_second.py": _hands("Second", "go_on", "Third().finish(rate)"),
     "shop/c_third.py": _hands("Third", "finish", "rate"),
 }
+# A line written above the classes of till.py: its operations are read again with the bodies they had, so the parts that
+# read only the bodies are carried, not run (card 8ec20655334b).
+_TILL_MOVED_DOWN = "# The till.\n" + _FILES["shop/till.py"]
+_READ_AGAIN_AS_THEY_WERE = "a copy and a near copy read again with the bodies they had"
 # Each change in turn: what it does, and the files it writes.
 _CHANGES = [
+    (_READ_AGAIN_AS_THEY_WERE, {"shop/till.py": _TILL_MOVED_DOWN}),
     ("an operation added before every copy of its body", {"shop/aisle.py": f"class Aisle:\n{_run()}"}),
     ("the operation copied changed, so its copies copy the next", {"shop/aisle.py": f"class Aisle:\n{_run(steps=3)}"}),
     ("a near copy made an exact one", {"shop/till.py": f"class Till:\n{_run()}\n{_run('walk')}"}),
@@ -69,9 +77,28 @@ with description("the operations compared with each other, kept from one refresh
     with it("should be as a fresh read of the same files finds them after each change"):
         expect([change for change in self.fresh if self.kept[change] != self.fresh[change]]).to(equal([]))
 
-    with it("should find something else after each change but the first files again"):
+    with it("should find something else after each change but the bodies read again as they were"):
         found = [self.first, *self.fresh.values()]
-        expect([now == held for held, now in zip(found, found[1:])]).to(equal([False] * len(_CHANGES)))
+        expect([now == held for held, now in zip(found, found[1:])]).to(equal([change == _READ_AGAIN_AS_THEY_WERE for change in self.fresh]))
+
+
+def _operations_of_till_alive_after_moving_them_down() -> list[str]:
+    """Read the shop's files, refresh till.py with a line above its classes, and answer the names of till.py's
+    operations as first read that are still alive once the refresh is done and the garbage collected."""
+    fixture = practice_from_files(_FILES)
+    in_graph = fixture.practice.reading.in_graph
+    first = [weakref.ref(node) for node in in_graph.nodes("Operation") if node.source.file == "shop/till.py"]
+    (fixture.root / "shop/till.py").write_text(_TILL_MOVED_DOWN, encoding="utf-8")
+    fixture.practice.reading.graph.refresh([str(fixture.root / "shop/till.py")])
+    gc.collect()
+    return sorted(node.name for node in (ref() for ref in first) if node is not None)
+
+
+# Card 8ec20655334b: a part carried, not run, kept the operations a refresh replaced, and its touched nodes, until it next
+# ran; a refresh of 360 files kept 11,000 to 13,000 nodes alive in a kept worker.
+with description("the operations a refresh read again with the bodies they had"):
+    with it("should be let go of by the parts that compare them once the refresh is done"):
+        expect(_operations_of_till_alive_after_moving_them_down()).to(equal([]))
 
 
 class _Operation:

@@ -62,9 +62,12 @@ class CardLines:
         oclass.source_facts.take_lines(self._lines)
 
     def card_of(self, name: str) -> tuple[int, int] | None:
-        """The first and last line of the class card called name: the deepest heading whose first word is name, as a
-        card sits under the module or aggregate that may share its name; none when no heading names it."""
-        named = [(number, level) for number, level, text in self._headings if self._first_word(text) == name]
+        """The first and last line of the class card called name: the deepest heading whose first word is name, or that
+        reads name whole, as a section read as a class is named by its words (`What a practice declares on its
+        PracticeGuidance`, `GraphReads (graph_reads.py)`), as a card sits under the module or aggregate that may share
+        its name; none when no heading names it. A class no heading places keeps no line, which a graph read back from
+        its saved file holds as the document's first, so an edit of it would write on another card (card b79f8c85c203)."""
+        named = [(number, level) for number, level, text in self._headings if name in (self._first_word(text), text)]
         return self._lines_under(max(named, key=lambda found: (found[1], -found[0]))) if named else None
 
     def member_line(self, class_name: str, name: str) -> int | None:
@@ -138,31 +141,3 @@ class CardPlaces:
         for oclass in classes:
             lines.place(oclass)
             oclass.node_place = self._places.get(oclass.line or 0)
-
-
-class PathPlaces:
-    """The place each class card of one drawing was given by its node in the knowledge graph, by the card's path: what
-    a render's worker process is handed with the drawing, which it reads in the drawing's format, so each class it reads
-    takes the place held for its path, never for its name alone or where it is drawn."""
-
-    def __init__(self, places: dict[str, LinkTarget]) -> None:
-        self._places = dict(places)
-
-    @classmethod
-    def of(cls, cards: Iterable[tuple[OoadClass, str]]) -> "PathPlaces":
-        """The places cards carry, each class by its path."""
-        return cls({path: oclass.node_place for oclass, path in cards if path and oclass.node_place is not None})
-
-    @classmethod
-    def from_text(cls, text: str) -> "PathPlaces":
-        return cls({path: LinkTarget.from_record(place) for path, place in json.loads(text).items()})
-
-    @property
-    def text(self) -> str:
-        return json.dumps({path: place.record() for path, place in self._places.items()})
-
-    def give(self, cards: Iterable[tuple[OoadClass, str]]) -> None:
-        """Give each class of cards, read from the drawing, the place held for its path; a class at a path that holds
-        none carries no place."""
-        for oclass, path in cards:
-            oclass.node_place = self._places.get(path) if path else None

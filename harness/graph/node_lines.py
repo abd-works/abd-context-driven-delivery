@@ -32,6 +32,9 @@ class NodeLines:
         self._texts = texts
         # Where node is written in another format than its own file's (``node.places``), when these are those lines.
         self._place = place
+        # The first line and the count of the lines its last write put in between two lines of the file, which an add
+        # the graph refuses takes out again (``taken_back``); none when its last write put none in.
+        self._put: tuple[int, int] | None = None
 
     @property
     def text(self) -> list[str]:
@@ -128,6 +131,15 @@ class NodeLines:
         line = self._place.line if self._place is not None else None
         return next((place for place in (self._node.data.get(WRITTEN_IN_FACT) or {}).values() if place and place[0] == self._file and place[1] == line), None)
 
+    def taken_back(self) -> None:
+        """Take out the lines its last write put in, such as a new node's card the graph's read of the file refused,
+        every line after them moved up again, so the file and the places of the nodes read from it are as they were
+        before; nothing when its last write put no line in."""
+        if self._put is None:
+            return
+        start, count = self._put
+        self._replace(start, start + count - 1, [])
+
     def take_out(self) -> None:
         """Take its lines out of the file, every line after them moved up."""
         start, end = self._span
@@ -216,6 +228,7 @@ class NodeLines:
         ending = self._texts.new_line(self._path)
         held = self._file_lines
         self._write(held[:start - 1] + [f"{line}{ending}" for line in lines] + held[end:], _replaced(start, end, len(lines)))
+        self._put = (start, len(lines)) if end == start - 1 and lines else None
 
     def _write(self, lines: list[str], line_after: Callable[[int], int]) -> None:
         """Write lines as the file, then move the graph's nodes read from it as line_after moves a line. The moves are

@@ -131,6 +131,11 @@ class PracticeReading:
         such as whether it ``carries_edges`` this time, which the refresh asks as it drops them. Most practices need
         nothing."""
 
+    def refresh_ends(self) -> None:
+        """The refresh just built is done: let go of what the practice kept of the nodes it replaced for its next read,
+        such as the nodes touched since a reading last read them, so they are freed now, not at the next refresh. Most
+        practices keep nothing."""
+
     def changes_kept(self, changes: list[NodeChange]) -> list[int]:
         """The position of each of changes, the change log's, that the practice still shows something from on a read of
         the files, such as a rename whose node warns of its old folder while that folder holds its files, which a trim

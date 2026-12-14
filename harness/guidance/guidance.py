@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from functools import cached_property
 from dataclasses import replace
+import inspect
 from pathlib import Path, PurePosixPath
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -407,11 +408,11 @@ class PracticeGuidance(Guidance):
 
     def _check_format(self) -> None:
         """Raise ValueError for a format the practice works in but does not write: one its formats' adapters do not
-        read, or, for a practice with no adapters, one no fidelity names as its default."""
+        read, or, for a practice with no adapters, one no fidelity works in of its own."""
         format = self.format
         supported = self.formats.supported
         if not supported and format:
-            supported = frozenset(child.default_format for child in self.fidelities if child.default_format)
+            supported = frozenset(child.own_format for child in self.fidelities if child.own_format)
         if supported and format and format not in supported:
             raise ValueError(f"Unsupported format {format!r}. Choose from: {sorted(supported)}")
 
@@ -706,15 +707,17 @@ class PracticeGuidance(Guidance):
     def examples(self) -> str:
         """Examples folder content — not part of instructions."""
 
-    def format_guidance(self, format: Format) -> str:
-        """The documents the practice keeps beside format's adapter, ``model/{format}/*.md``, such as UX's
-        ``claude_design.md`` and ``story_canvas.md``: the rules and steps for writing in that format, which a fidelity
-        working in it gives the agent in full, because an agent handed only a document's path misses every rule in it.
-        The document named for the format comes first, then the rest by name; empty when the format keeps none."""
-        folder = self.module_dir / "model" / format.name
-        if not format.name or not folder.is_dir():
+    def format_guidance(self, format: Format, adapter: Any) -> str:
+        """The documents the practice keeps beside adapter, the adapter a fidelity draws format with, in its folder of
+        ``model/``, such as UX's ``claude_design.md`` and ``story_canvas.md`` beside the design canvas the mockup draws
+        its Claude artifact as: the rules and steps for writing in that format, which a fidelity working in it gives the
+        agent in full, because an agent handed only a document's path misses every rule in it. The document named for
+        the folder comes first, then the rest by name; empty when the adapter keeps none there."""
+        made_as = adapter if inspect.isclass(adapter) else type(adapter)
+        folder = Path(inspect.getfile(made_as)).parent
+        if not format.name or folder.parent != self.module_dir / "model":
             return ""
-        documents = sorted(folder.glob("*.md"), key=lambda path: (path.stem != format.name, path.name))
+        documents = sorted(folder.glob("*.md"), key=lambda path: (path.stem != folder.name, path.name))
         filled = self.markdown_scope.filled
         return "\n\n".join(f"### {format.name} guidance: {path.name}\n\n{filled(path.read_text(encoding='utf-8')).strip()}" for path in documents)
 
@@ -724,7 +727,9 @@ class PracticeGuidance(Guidance):
         format this practice works in when none is named; with no content, the practice renders its own model.
         previous is the target file as it is now. It renders through its formats at the fidelity the practice was made
         at, whose Clean Engineering companion writes its code; a practice with no fidelity renders at none."""
-        return self.formats.render(RenderRequest(Format(format), content, Format(source), previous, fidelity=self.fidelities.current))
+        fidelity = self.fidelities.current
+        formats = fidelity.formats if fidelity is not None else self.formats
+        return formats.render(RenderRequest(Format(format), content, Format(source), previous, fidelity=fidelity))
 
     @property
     def scoped_markdown(self) -> str:
@@ -783,16 +788,19 @@ class FidelityGuidance(Guidance):
         return fidelity
 
     def _apply_settings(self, block_fields: dict[str, Any]) -> None:
-        """Take the settings its block's ```yaml gives it: the stage it is in, its default format, the files it writes
+        """Take the settings its block's ```yaml gives it: the stage it is in, its current format group, the files it writes
         in each format, its worked example and what each format leaves out of it, its Clean Engineering companion, and
         what a validate judges it on. A setting it does not know
         is the reader's, such as a rules block's ``globs``, and stays unread here."""
         if "stage" in block_fields:
             self.stage = str(block_fields["stage"] or "")
-        if "default_format" in block_fields:
-            self.default_format = str(block_fields["default_format"] or "")
+        if "current" in block_fields:
+            self.current = self._first_word(str(block_fields["current"] or ""))
         if "outputs" in block_fields:
             self.outputs = block_fields["outputs"] if isinstance(block_fields["outputs"], dict) else {}
+        # Each read of the fidelity's document names its current group again; a format already chosen stays.
+        if self.current and not self._format:
+            self._format = self.own_format
         if COMPANION_PRACTICE in block_fields:
             self.clean_engineering = str(block_fields[COMPANION_PRACTICE] or "")
         if "judged_on" in block_fields:
@@ -914,9 +922,20 @@ class FidelityGuidance(Guidance):
             parent = getattr(parent, "parent", None)
         return parent
 
+    @property
+    def formats(self) -> PracticeFormats:
+        """Its practice's formats as this fidelity draws them (``PracticeFormats.at``), so a format each fidelity draws
+        with an adapter of its own, such as UX's ``claude_artifact``, is drawn by this fidelity's. Raises ValueError for
+        a fidelity of no practice, which has no formats."""
+        practice = self.practice_guidance
+        if practice is None:
+            raise ValueError(f"the fidelity {self.name} belongs to no practice, so it has no formats")
+        return practice.formats.at(self.name)
+
     _format: Format = Format()
-    _default_format: Format = Format()
-    # Whether the format was given, by a person or an action, rather than taken from the fidelity's default.
+    # The format group its nodes are read from and written to, as its practice markdown names it (CDR 0006).
+    current: str = ""
+    # Whether the format was given, by a person or an action, rather than taken from the fidelity's current group.
     _is_format_given: bool = False
 
     @property
@@ -944,16 +963,15 @@ class FidelityGuidance(Guidance):
 
     @property
     @data_field
-    def default_format(self) -> Format:
-        return self._default_format
-
-    @default_format.setter
-    def default_format(self, value: str) -> None:
-        """value as a practice document writes it, such as ``markdown (md)``: its first word, as the format's name."""
-        self._default_format = Format(self._first_word(value)) if value else Format()
-        # Each read of the fidelity's document names its default again; a format already chosen stays.
-        if self._default_format and not self._format:
-            self._format = self._default_format
+    def own_format(self) -> Format:
+        """The format it works in until a session or an action chooses one: the first format of its current group its
+        outputs name, such as ``python`` of code; else the first format it writes, as UX mockup, read from the UX map,
+        writes its HTML pages; else the group's own first format. None when its document names no current group."""
+        if not self.current:
+            return Format()
+        members = Format.GROUPS.get(self.current, (self.current,))
+        written = [Format(str(name)) for name in self.outputs if Format(str(name)).is_offered or str(name) in members]
+        return next((format for format in written if format.name in members), written[0] if written else Format(members[0]))
 
     def _first_word(self, written: str) -> str:
         """The first word of a setting as a practice document writes it, such as ``code`` of ``code (Clean
@@ -965,10 +983,9 @@ class FidelityGuidance(Guidance):
         """Each format it declares in its outputs that nothing reads and writes, named (``PracticeFormats.lacking``):
         asked of its practice's formats, or, for a practice with no adapters of its own, of the formats of its Clean
         Engineering companion, which renders for it. None for a fidelity whose practice has neither."""
-        practice = self.practice_guidance
-        formats = practice.formats if practice is not None else None
+        formats = self.formats if self.practice_guidance is not None else None
         if formats is not None and not len(formats) and self.clean_engineering is not None:
-            formats = self.clean_engineering.practice_guidance.formats
+            formats = self.clean_engineering.formats
         return formats.lacking(self.declared) if formats is not None else []
 
     @property
@@ -1122,24 +1139,24 @@ class FidelityGuidance(Guidance):
 
     @property
     def templates(self) -> str:
-        """Its template in the format it works in, else in its default format."""
+        """Its template in the format it works in, else in its own format."""
         return self._templates_in(self.format)
 
     def _templates_in(self, format: Format) -> str:
-        """Its template in format, else in its default format: a companion writing a language it keeps no template for
+        """Its template in format, else in its own format: a companion writing a language it keeps no template for
         still shows its reference template in its default language."""
         located = self._template_markdown(format)
         return located.extract().strip() if located is not None else ""
 
     @property
     def template_file(self) -> Path | None:
-        """The file its template is read from, in the format it works in, else its default format; none when it has
+        """The file its template is read from, in the format it works in, else its own format; none when it has
         no template."""
         located = self._template_markdown(self.format)
         return located.location.path if located is not None else None
 
     def _template_markdown(self, wanted: Format) -> Markdown | None:
-        for format in [spelling for spelling in dict.fromkeys((wanted, self.default_format)) if spelling] or [""]:
+        for format in [spelling for spelling in dict.fromkeys((wanted, self.own_format)) if spelling] or [""]:
             located = Markdown.from_label(self, "templates", MarkdownScope.of(self).at(format=format))
             path = located.location.path
             if path is not None and path.is_file():
@@ -1223,7 +1240,9 @@ class FidelityGuidance(Guidance):
         """Its practice's documents for format (``PracticeGuidance.format_guidance``); none when it belongs to no
         practice."""
         practice = self.practice_guidance
-        return practice.format_guidance(format) if practice is not None else ""
+        if practice is None or format not in self.formats:
+            return ""
+        return practice.format_guidance(format, self.formats.adapter_class(format))
 
     def _practice_parts(self) -> tuple[str, ...]:
         """What its practice says before its own words: the practice's overview, guidance, and shared rules; none when

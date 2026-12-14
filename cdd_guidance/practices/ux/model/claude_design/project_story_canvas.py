@@ -189,6 +189,12 @@ class RenderedStoryCanvas:
     """Whether the graph held the classes the canvas's steps name when it was drawn (``ProjectStoryCanvas.classes_read``)."""
 
     @property
+    def pages(self) -> List[Path]:
+        """Each HTML page of the version's project folder, the screens, the context pages and the main page this render
+        wrote, which the UX practice stamps as its mockup's render drew them."""
+        return sorted((self.version.folder / PROJECT_FOLDER).rglob("*.html"))
+
+    @property
     def unshot(self) -> List[Screen]:
         """The screens of the UX map whose screenshot the version does not carry, so their thumbnails read *No
         screenshot* (``thumbnails-need-screenshots``): one the map names no image for, or names one kept nowhere."""
@@ -584,7 +590,7 @@ class ProjectStoryCanvas:
             return "it holds no screen. Generate the UX map's screens, each linked to the stories it shows."
         if not ux_map.prototype_screen and not any(screen.view for screen in ux_map.screens):
             return ("it names no prototype_screen to draw a story's screen with, and no screen names a view of its "
-                    "production_views to mount. Name them on the map as templates/claude_design/mockup.json does.")
+                    "production_views to mount. Name them on the map as templates/claude_artifact/mockup.json does.")
         return "no screen keeps a state its stories' steps place it at. Give each screen its state, or an interaction's pair its state."
 
     def _check_on_ux_map(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:

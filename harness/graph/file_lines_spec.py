@@ -103,6 +103,51 @@ with description("a path short enough for Windows to open plainly") as self:
         expect(plain_form("C:\\work\\story_test.md")).to(equal("C:\\work\\story_test.md"))
 
 
+# The longest path Windows opens plainly while its long paths are switched off, its terminating null included (MAX_PATH).
+MAX_PATH = 260
+
+
+# Card b32499681082: a story's scenarios file at 262 characters, on a machine with Windows' long paths switched off, was
+# written by the node tools yet read as gone by validate, a refresh and the graph, each of which looked at it by its
+# plain path. Every read in a process that reads the working copy reaches it by that plain path, whoever makes the read.
+with description("a file whose whole path is longer than Windows opens plainly, named by its plain path") as self:
+    with before.each:
+        import shutil
+
+        self.shutil = shutil
+        self.top = Path(SPEC_FOLDERS.made(prefix="long-"))
+        self.folder = Path(os.path.join(self.top, *["a-folder-deep-in-the-story-tests"] * 8))
+        self.file = self.folder / "show_only_chosen_stages_story.test.md"
+        os.makedirs(extended_length_form(str(self.folder), limit=0))
+        with open(extended_length_form(str(self.file), limit=0), "w", encoding="utf-8") as written:
+            written.write("# Show only chosen stages\n")
+
+    with after.each:
+        self.shutil.rmtree(extended_length_form(str(self.top), limit=0), ignore_errors=True)
+
+    with it("should be longer than Windows opens plainly"):
+        expect(len(str(self.file))).to(be_above_or_equal(MAX_PATH))
+
+    with it("should be there"):
+        expect(os.path.exists(self.file)).to(equal(True))
+
+    with it("should be a file"):
+        expect(self.file.is_file()).to(equal(True))
+
+    with it("should be read"):
+        expect(self.file.read_text(encoding="utf-8")).to(equal("# Show only chosen stages\n"))
+
+    with it("should be listed in its folder"):
+        expect(os.listdir(self.folder)).to(equal([self.file.name]))
+
+    with it("should be found by a walk of the folders above it"):
+        expect([name for _found, _folders, names in os.walk(self.top) for name in names]).to(equal([self.file.name]))
+
+    with it("should be written again"):
+        self.file.write_text("# Show only chosen stages and fidelities\n", encoding="utf-8")
+        expect(self.file.read_text(encoding="utf-8")).to(equal("# Show only chosen stages and fidelities\n"))
+
+
 # Card 2f5349326f11: a refresh of one file walks the working copy several times, once for each practice and overlay that
 # lists its files, and listing every folder of this repository again took a few tenths of a second each time.
 with description("a folder the working copy's walk lists") as self:

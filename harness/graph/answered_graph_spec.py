@@ -10,6 +10,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.graph import Graph
+from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -37,7 +38,7 @@ class _Shop:
         self.graph.kept_in = self.root / "kept"
         self.graph.load_files(str(self.root), ["clean_engineering", "ddd"], ["src"])
         self.whole = SavedGraph.from_graph(self.graph)
-        self.answered = AnsweredGraph(self.graph, SavedGraph.from_graph(self.graph))
+        self.answered = AnsweredGraph(self.graph)
 
     def refreshed(self, file: str, text: str | None) -> tuple[GraphChanges, GraphChanges]:
         """What changed once file holds text, or is gone, as answered, and as the two whole graphs tell it."""
@@ -133,6 +134,19 @@ with description("what changed in a graph since it was answered last"):
         answered, _whole = self.shop.refreshed("src/cart.ts", _GROWN)
         expect([node.name for node in answered.practices["clean_engineering"].nodes]).not_to(contain("stock"))
 
-    with it("should keep, as it is answered, the graph as one written whole holds it"):
-        self.shop.refreshed("src/cart.ts", _GROWN)
-        expect({key: practice.record for key, practice in self.shop.answered.saved.practices.items()}).to(equal({key: practice.record for key, practice in self.shop.whole.practices.items()}))
+    # Card e4ac104994da: after a restart the rules not yet run name every node, and each answer of a check after an edit
+    # carried the whole list back to the server, about 9 MB, though the check ran the rules of a few dozen nodes.
+    with context("with the rules of every node not yet run"):
+        with before.each:
+            root = self.shop.graph.practices.opened["clean_engineering"].reading.in_graph.root
+            self.not_run = sorted(node.node_id for node in self.shop.graph.practices.opened["clean_engineering"].reading.in_graph.nodes())
+            RulesNotRun(root).add(set(), set(self.not_run))
+            self.shop.answered = AnsweredGraph(self.shop.graph)
+            RulesNotRun(root).run_for({self.not_run[0]})
+            self.answer = self.shop.answered.changes().practices["clean_engineering"]
+
+        with it("should answer of the rules not yet run only the node whose rules ran"):
+            expect(sorted(self.answer.root_facts.rules_not_run.ran_nodes)).to(equal([self.not_run[0]]))
+
+        with it("should answer none of the root's facts whole"):
+            expect(self.answer.root_facts.changed).to(equal({}))

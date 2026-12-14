@@ -355,3 +355,49 @@ with description("a class diagram drawn from the knowledge graph over a drawing 
 
     with it("should draw that arrow unrouted, its ends anchored at no side of either card"):
         expect(("exitX" in self.arrow.get("style", ""), list(self.arrow.iter("mxPoint")))).to(equal((False, [])))
+
+
+def _module_page_after_another(first: str, module: str) -> str:
+    """first, a one-page drawing, with its page named for module, as a module's drawing names it, and a copy of the page
+    in front of it under the name and id a render gives a page it names for no module, every card on the copy moved, as
+    an earlier render left a "CleanEngineering Model" page in front of tools-model.drawio's "tools" page."""
+    document = ET.fromstring(first)
+    page = document.find("diagram")
+    other = ET.fromstring(ET.tostring(page, encoding="unicode"))
+    page.set("name", module)
+    page.set("id", f"page-{module}")
+    for geometry in other.iter("mxGeometry"):
+        if geometry.get("x") is not None and geometry.get("relative") != "1":
+            geometry.set("x", str(int(float(geometry.get("x"))) + 2000))
+    document.insert(0, other)
+    return ET.tostring(document, encoding="unicode")
+
+
+# Card 738d3fbb5159: tools-model.drawio held a page an earlier render left, "CleanEngineering Model", in front of its
+# module's page, "tools": a drawing of more than one page was drawn on a page of the render's own name, which the earlier
+# page's id matched, with the places of every page's cards read as one, so each render was drawn onto the first page.
+with description("a class diagram of one module drawn over a drawing whose page for the module comes after another page") as self:
+    with before.all:
+        from harness.guidance.kept_document import KeptDocument
+        from harness.markdown.format import Format
+
+        channel = DrawIOCleanEngineeringModel()
+        channel.keep_positioning = True
+        self.previous = _module_page_after_another(channel.render(_shop()), "sales")
+        self.again = DrawIOCleanEngineeringModel().render(_shop(), Written(previous=self.previous))
+        self.written = ET.fromstring(KeptDocument(Format("drawio")).onto(self.previous, self.again).text)
+
+    with it("should draw the module on the page named for it"):
+        expect([(page.get("name"), page.get("id")) for page in ET.fromstring(self.again).iter("diagram")]).to(equal([("sales", "page-sales")]))
+
+    with it("should keep each card where the module's page placed it"):
+        module_page = ET.tostring(ET.fromstring(self.previous).findall("diagram")[1], encoding="unicode")
+        expect(_card_place(self.again, "Order")).to(equal(_card_place(f"<mxfile>{module_page}</mxfile>", "Order")))
+
+    with it("should leave the other page as it was, in front of the module's page"):
+        other, written = ET.fromstring(self.previous).find("diagram"), self.written.find("diagram")
+        other.tail = written.tail = None
+        expect(ET.tostring(written, encoding="unicode")).to(equal(ET.tostring(other, encoding="unicode")))
+
+    with it("should write the drawing with its two pages in their order"):
+        expect([page.get("name") for page in self.written.findall("diagram")]).to(equal(["CleanEngineering Model", "sales"]))

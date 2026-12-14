@@ -40,6 +40,20 @@ _DECLARED_ONLY = (
 )
 # The same class once one operation has a body.
 _WRITTEN = _DECLARED_ONLY.replace("    def step_0(self) -> None:\n        ...\n", "    def step_0(self) -> None:\n        self.started = True\n")
+# A class a render of the model writes: a constructor that only hands the base class its parameter and stores the rest
+# on the properties of their names, and operations not yet written.
+_RENDERED_FROM_MODEL = (
+    "class Shelf(Fixture):\n"
+    "    def __init__(self, sku: str, quantity: int) -> None:\n        super().__init__(sku)\n        self.quantity = quantity\n\n"
+    "    def restock(self) -> None:\n        raise NotImplementedError\n"
+)
+# The same class once its constructor works something out.
+_CONSTRUCTOR_WRITTEN = _RENDERED_FROM_MODEL.replace("self.quantity = quantity", "self.quantity = max(quantity, 0)")
+
+
+def _read_at(files: dict[str, str]) -> list[str]:
+    """The fidelity each class the files hold is read at."""
+    return [node.fidelity_read_at for node in practice_from_files(files).practice.reading.in_graph.nodes("OoadClass")]
 
 
 def _stated_at(fidelity: str) -> set[str]:
@@ -73,6 +87,15 @@ with description("a rule Clean Engineering states only at the code fidelity") as
 
         with it("should report its classmethod named current"):
             expect(len(self.written.hits(BY_SLUG["prefer-instance-operations"]))).to(equal(1))
+
+    # Card 4c5738cf56a8: a domain model rendered to Python was read at the code fidelity for its constructors alone.
+    with context("on a class whose constructor only says what its signature says, as a render of the model writes it"):
+        with it("should read the class at the model fidelity"):
+            expect(_read_at({"shelf/shelf.py": _RENDERED_FROM_MODEL})).to(equal(["model"]))
+
+    with context("on the same class once its constructor works something out"):
+        with it("should read the class at the code fidelity"):
+            expect(_read_at({"shelf/shelf.py": _CONSTRUCTOR_WRITTEN})).to(equal(["code"]))
 
 
 with description("a rule Clean Engineering states at the model fidelity") as self:

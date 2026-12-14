@@ -25,6 +25,7 @@ from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.render_stamps import RenderedBy
 from harness.graph.removal_places import RemovalPlaces
 from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
@@ -101,7 +102,7 @@ def _written_in(node: Node, file: str) -> bool:
     return node.source is not None and (node.source.file == file or any(place.file == file for place in node.places.values()))
 
 # The formats that draw a node: a draw.io file's cells, a board's elements, each drawn again from the graph's model.
-DRAWN_FORMATS = ("drawio", "whiteboard")
+DRAWN_FORMATS = ("drawio", "claude_artifact")
 # The edits neither a drawing nor code writes anything of: neither keeps an order of a model's nodes, each where a
 # person or a render put it, nor a description.
 _NEITHER_DRAWN_NOR_CODED = ("move_before", "edit_description")
@@ -147,12 +148,17 @@ _IS_A = "isA"
 
 class OwnLinesNotWritten(Exception):
     """A node was edited whose format cannot yet write the edit on its own lines, such as a class read from code, or
-    whose own lines do not write what the edit changes; the edit is refused, and nothing is written."""
+    whose own lines do not write what the edit changes; the edit is refused, and nothing is written. It names the node,
+    the edit, the file its tools named it by, and, when the refusal is for the line the node is held at, that line, such
+    as 0 for a node held at no line of the file (card 5ae2dc4aa73f)."""
 
-    def __init__(self, node: "PersistentNode", edit: str) -> None:
-        super().__init__(f"{node.lines_format} cannot write the {edit} of {type(node).__name__} {node.name} on its own lines in {node.change_file}")
+    def __init__(self, node: "PersistentNode", edit: str, line: int | None = None) -> None:
+        held_at = "" if line is None else f": it is held at line {line}, no line of the file"
+        super().__init__(f"{node.lines_format} cannot write the {edit} of {type(node).__name__} {node.name} on its own lines in {node.change_file}{held_at}")
         self.node = node
         self.edit = edit
+        self.file = node.change_file
+        self.line = line
 
 
 def _read_off_graph_node(field: property) -> property:
@@ -287,13 +293,18 @@ class PersistentNode(ModelNode):
         the node in, in format, such as the development fidelity for a block of a spec with bodies; every fidelity of
         the node when the graph places it in no file of format, or in a file the practice places at no fidelity, as a
         drawing beside its file is. A fidelity with format switched on that writes other files, such as the behavior
-        fidelity of a spec the development fidelity writes, does not write the node there."""
+        fidelity of a spec the development fidelity writes, does not write the node there. The fidelity a file is at
+        goes by what it holds, so a code file whose classes have no bodies yet is at the model fidelity: when the session
+        has format switched off for that fidelity, every fidelity of the node is answered, so one with format switched on,
+        such as DDD's tactics for its python, writes the node's code, which the file's fidelity alone would leave
+        unwritten (card 10757da7e607)."""
         node = self._graph_node
         place = node.places.get(format)
         if place is None:
             return self.fidelities_writing
         at = node.practice.reading.fidelity_written_at(place.file)
-        return [fidelity for fidelity in self.fidelities_writing if fidelity.name == at] or self.fidelities_writing
+        placed = [fidelity for fidelity in self.fidelities_writing if fidelity.name == at and format in fidelity.session_output.chosen_formats]
+        return placed or self.fidelities_writing
 
     @property
     def written_file(self) -> Path:
@@ -372,7 +383,7 @@ class PersistentNode(ModelNode):
         knowledge graph written in file, by default the file it was read from; its edits are made on node, and its own
         lines are its lines in file."""
         named = file or node.source.file
-        adapter = practice.formats.adapter_class(Format.from_extension(Path(named).suffix).name)
+        adapter = practice.formats.writing(named).adapter_class(Format.from_extension(Path(named).suffix).name)
         loaded = cls.kind_written_by(adapter).named(node.name).standing_on(node)
         loaded._loaded_from = named
         return loaded
@@ -407,7 +418,7 @@ class PersistentNode(ModelNode):
         on in its file's format (``references_renamed``), every other line as it was, and the knowledge graph calls it
         name; answer the node."""
         node = self._graph_node
-        self.renamed_on_own_lines(self._lines_in_change_file, name)
+        self.renamed_on_own_lines(self._lines_in_change_file("rename"), name)
         self.references_renamed(self.lines_format, self.name, name)
         NodeNames(node.practice.reading.in_graph).call(node, name)
         if node is not self:
@@ -569,15 +580,42 @@ class PersistentNode(ModelNode):
         read from (``span_lines``), read by format's adapter into the one node it writes there (``span_read``), rendered
         by the adapter (``span_render``) before and after the edit is made on that node (``span_edited``), and only the
         lines the edit changed written over the span (*NodeLines* ``rendered_over``), every other line of the file as it
-        was; whether format's kind of node has a span there that writes each line the edit changed."""
+        was; whether format's kind of node has a span there that writes each line the edit changed. A node at no line
+        has no span, and refuses the edit (``span_lines_edited``)."""
         written = self._written_by(format)
-        lines = written.span_lines(self.persisted_on.file_texts, place)
-        read = written.span_read(lines.text, self._graph_node.practice.formats.adapter_class(format)) if lines is not None else None
+        lines = written.span_lines_edited(self.persisted_on.file_texts, place, operation)
+        read = written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
         if read is None:
             return False
         before = written.span_render(read)
         self.span_edited(read, operation, arguments)
         return lines.rendered_over(before, written.span_render(read))
+
+    def span_lines_edited(self, texts: FileTexts, place: Location | None, edit: str) -> NodeLines | None:
+        """Its own span, as its kind spans it (``span_lines``), at place, else at the lines it is read from: the one way
+        every edit of a node's own span takes it. A node at no line has no span, and refuses edit
+        (*OwnLinesNotWritten*, at line 0) before any line is read or written (``_has_lines``)."""
+        if not self._has_lines(place):
+            raise OwnLinesNotWritten(self, edit, 0)
+        return self.span_lines(texts, place)
+
+    def plain_lines_edited(self, node: Node, place: Location | None, edit: str) -> NodeLines:
+        """node's lines in its file, at place, else the lines it is read from, taken whole for edit, an edit of this node
+        that writes them itself rather than through its kind's span, such as a step moved with the steps chained onto
+        it or a name written on a card's place: the one way such an edit takes them. A node at no line has no lines of
+        its own, and refuses edit (*OwnLinesNotWritten*, at line 0) before any line is read or written, as
+        ``span_lines_edited`` refuses (``_has_lines``)."""
+        if not self._has_lines(place):
+            raise OwnLinesNotWritten(self, edit, 0)
+        return NodeLines(node, self.persisted_on.file_texts, place)
+
+    def span_lines_read(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
+        """Its own span, as ``span_lines_edited`` takes it, for a read that changes no line, such as a graph refresh, a
+        validation or an explorer view: none for a node at no line, since no line of the file is its own, and a read
+        of one node held at no line must not fail the read of every other."""
+        if not self._has_lines(place):
+            return None
+        return self.span_lines(texts, place)
 
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
         """This node's own span in its format's file, at place, else the lines it is read from, as this format's kind
@@ -631,7 +669,7 @@ class PersistentNode(ModelNode):
         practice's node class declares the tool, such as a bounded context's new aggregate, and renders its lines."""
         node = self._graph_node
         heading = self._own_heading_lines("add")
-        return self._taken_in(lambda: heading.put_after_with_under(lines), node)
+        return self._taken_in(heading, lambda: heading.put_after_with_under(lines), node)
 
     def put_after(self, lines: list[str]) -> Node:
         """Put lines, the own lines of a new node as its format renders them, after this node's lines and every node
@@ -645,15 +683,19 @@ class PersistentNode(ModelNode):
         parent = in_graph.edge_index.direct_parent(node)
         if parent is not in_graph.root and (parent is None or parent.source is None or parent.source.file != self.change_file):
             raise OwnLinesNotWritten(self, "add")
-        return self._taken_in(lambda: heading.put_after(lines), parent)
+        return self._taken_in(heading, lambda: heading.put_after(lines), parent)
 
-    def _taken_in(self, put: Callable[[], int], parent: Node) -> Node:
-        """Put the new node's lines in (put, which answers the line the node begins on), and have the knowledge graph
-        take the part the file now begins there under parent (*MovedInGraph* ``added_at``); the graph's new node. A file
-        whose read begins no part there refuses it (*OwnLinesNotWritten*)."""
+    def _taken_in(self, lines: NodeLines, put: Callable[[], int], parent: Node) -> Node:
+        """Put the new node's lines in beside lines (put, which answers the line the node begins on), and have the
+        knowledge graph take the part the file now begins there under parent (*MovedInGraph* ``added_at``); the graph's
+        new node. A file whose read begins no part there refuses it (*OwnLinesNotWritten*), the lines put in taken out
+        again (``NodeLines.taken_back``), so the file is as it was: a refused add left a card in the file that no node
+        of the graph held (card b79f8c85c203)."""
         taken = MovedInGraph(self._graph_node.practice.reading.in_graph, self.change_file).added_at(put(), parent)
         if taken is None:
+            lines.taken_back()
             raise OwnLinesNotWritten(self, "add")
+        self._added = taken
         return taken
 
     # The fact a read of its file keeps the paragraphs under its heading in; none when the read keeps none.
@@ -663,11 +705,14 @@ class PersistentNode(ModelNode):
         """Its heading and the lines under it in the markdown file its tools named it by: the file it was read from, or
         its place in that file when it is read from another, such as the card of a class code declares, since a node is
         one node by its path whichever formats write it. A node its tools named by a file of another format, or written
-        otherwise, such as a class written in a block inside its root's card, refuses edit (*OwnLinesNotWritten*)."""
+        otherwise, such as a class written in a block inside its root's card, or at no line of the file, refuses edit
+        (*OwnLinesNotWritten*): a node at no line would edit the file's last line."""
         node = self._graph_node
         place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
         if self.lines_format != "markdown" or (place is None and self.change_file != node.source.file):
             raise OwnLinesNotWritten(self, edit)
+        if not self._has_lines(place):
+            raise OwnLinesNotWritten(self, edit, 0)
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
         if lines.level > MARKED_LEVELS:
             raise OwnLinesNotWritten(self, edit)
@@ -732,16 +777,15 @@ class PersistentNode(ModelNode):
         whether that class could write it there. A node with no place in format has nothing to write there when format
         is on only for fidelities other than the one that writes the node's own file, such as a screen of the
         information architecture no html mockup shows; on for that fidelity, the node should be written in it, and
-        cannot be yet."""
+        cannot be yet. A node placed at no line of format's file, or a kind that cannot write the rename on its lines
+        there, refuses the rename (*OwnLinesNotWritten*), which ``write_in`` tells as the format's failure, so each
+        cause is told by its own refusal."""
         node = self._graph_node
         place = node.places.get(format)
         if place is None:
             return self._nothing_to_write_in(format)
-        kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
-        try:
-            kind.named(change.node_name).standing_on(node).renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts, place), self.name)
-        except OwnLinesNotWritten:
-            return False
+        kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
+        kind.named(change.node_name).standing_on(node).renamed_on_own_lines(self.plain_lines_edited(node, place, "rename"), self.name)
         return True
 
     @classmethod
@@ -762,7 +806,7 @@ class PersistentNode(ModelNode):
         if format not in DRAWN_FORMATS:
             return True
         practice = graph.practices.named(change.practice)
-        return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change, graph).written_in(format)
+        return RemovalWritten(graph.render_stamps, Path(practice.reading.in_graph.source_root), change).written_in(format)
 
     @classmethod
     def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
@@ -782,7 +826,7 @@ class PersistentNode(ModelNode):
         practice = graph.practices.named(change.practice)
         in_graph = practice.reading.in_graph
         found = next((node for node in in_graph.nodes_at_path(change.node_path) if cls.loads_type(node.type) and node.source_file == file), None)
-        lines = cls.from_graph_node(found, practice, file).span_lines(graph.file_texts, None) if found is not None else None
+        lines = cls.from_graph_node(found, practice, file).span_lines_edited(graph.file_texts, None, "remove") if found is not None else None
         if lines is None:
             return False
         # Off the graph first, while the lines of its parts still lie within its own, which places the parts no direct
@@ -837,7 +881,7 @@ class PersistentNode(ModelNode):
         kept = change.written_at.drawings.get(format)
         if kept is not None and not DrawnBefore.from_said(kept).draws_its_node:
             return self._removal_drawn_again(format, DrawnBefore.from_said(kept))
-        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change, self.persisted_on).written_in(format)
+        return RemovalWritten(self.persisted_on.render_stamps, self._source_root, change).written_in(format)
 
     def _removal_drawn_again(self, format: str, before: DrawnBefore) -> bool:
         """Draw a removal of this node, which the drawing in format drew only inside another node's cell (before), by
@@ -846,7 +890,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).removed(self._practice.formats, self.persisted_on, [file], before)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing)).removed(self._formats_drawing(drawing), self.persisted_on, [file], before)
 
     def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
         """What the drawing in format beside a file this node is written in draws before operation, an edit the graph has
@@ -855,9 +899,9 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return None
         drawing, file = drawn
-        again = DrawnAgain(self.persisted_on.file_texts, drawing, Format(format))
+        again = DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing))
         kept = again.before_removal if operation == "remove" else again.before
-        return kept(self._practice.formats, self.persisted_on, file, root, self.graph_path)
+        return kept(self._formats_drawing(drawing), self.persisted_on, file, root, self.graph_path)
 
     def _drawn_renamed(self, format: str, change: NodeChange) -> bool:
         """Draw change, a rename, in the drawing in format beside a file this node is written in, from the model the
@@ -873,7 +917,7 @@ class PersistentNode(ModelNode):
         if kept is None:
             return False
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).renamed(self._practice.formats, self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing)).renamed(self._formats_drawing(drawing), self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of
@@ -884,7 +928,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).drawn_from_graph(self._practice.formats, self.persisted_on, [file])
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing)).drawn_from_graph(self._formats_drawing(drawing), self.persisted_on, [file])
 
     def _rendered_in(self, format: str, change: NodeChange) -> bool:
         """Write change, an edit this kind renders, in format, a format the node is written in besides its own file's,
@@ -994,12 +1038,19 @@ class PersistentNode(ModelNode):
                     found.setdefault(self._source_root / parent.source.file, set()).update(edge.named_on)
         return found
 
-    @property
-    def _lines_in_change_file(self) -> NodeLines:
-        """Its lines in the file its tools named it by: its place there, when that is not the file it was read from."""
+    def _lines_in_change_file(self, edit: str) -> NodeLines:
+        """Its lines in the file its tools named it by: its place there, when that is not the file it was read from. A
+        node at no line there refuses edit (*OwnLinesNotWritten*), since no line of the file is its own."""
         node = self._graph_node
         place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
-        return NodeLines(node, self.persisted_on.file_texts, place)
+        return self.plain_lines_edited(node, place, edit)
+
+    def _has_lines(self, place: Location | None) -> bool:
+        """Whether it is written at a line of its file: of place, its place in a file other than the one it was read
+        from, else of the lines it was read from. A node at no line, such as one a saved graph keeps at line 0 because
+        its read placed it at none, has no lines of its own, and an edit of it would write over the file's first or last
+        lines."""
+        return bool(place.line if place is not None else self._graph_node.source.start_line)
 
     @property
     def _source_root(self) -> Path:
@@ -1047,19 +1098,63 @@ class PersistentNode(ModelNode):
         documents = [other for other in beside if (kind := Format.from_extension(other.suffix)).is_offered and not kind.is_code and kind.group != drawn]
         return documents[0] if documents and file not in documents else file
 
+    def _formats_writing(self, format: str) -> Any:
+        """The practice's formats as the fidelity writing this node in format draws them (``fidelities_writing_in``),
+        so a format each fidelity draws with an adapter of its own, such as UX's Claude artifact, is drawn by that
+        fidelity's: the first such fidelity that writes format, else the practice's own formats."""
+        formats = (self._practice or self._graph_node.practice).formats
+        if not formats.chosen_by_fidelity(format):
+            return formats
+        return next((fidelity.formats for fidelity in self.fidelities_writing_in(format) if format in fidelity.formats), formats)
+
+    def _formats_drawing(self, drawing: Path) -> Any:
+        """The practice's formats as the fidelity whose file drawing is draws them (``PracticeFormats.writing``), so a
+        format each fidelity draws with an adapter of its own, such as UX's Claude artifact, is drawn by that
+        fidelity's."""
+        return self._practice.formats.writing(self._from_source_root(drawing))
+
+    def _rendered_by(self, drawing: Path) -> RenderedBy | None:
+        """The practice and fidelity whose render drawing is, kept on its stamp as it is drawn again (*RenderedBy*): the
+        fidelity whose declared outputs name the drawing, as it is chosen to draw it (``_formats_drawing``); none when no
+        fidelity names it, which keeps whose its stamp already says."""
+        practice = self._practice
+        relative = self._from_source_root(drawing)
+        fidelity = next((fidelity for fidelity in practice.fidelities if fidelity.declared.includes(relative)), None) if practice is not None else None
+        return RenderedBy(practice.key, fidelity.name) if fidelity is not None else None
+
+    def _from_source_root(self, drawing: Path) -> str:
+        """drawing as a path from the folder the practice is read from, or as it is when it is outside that folder."""
+        root = self._source_root.resolve()
+        return drawing.resolve().relative_to(root).as_posix() if drawing.resolve().is_relative_to(root) else str(drawing)
+
     def _drawing_beside(self, file: Path, format: str) -> Path | None:
         """The drawing in format beside file, where a render of it saves it: the file a fidelity format is chosen for
         places for it (``saved_beside``), else, for a file no fidelity declares, beside it under its own name in format;
-        none when no such drawing is there."""
-        chosen = (fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
-        placed = [output.written.saved_beside(file, format) for output in chosen]
+        none when no such drawing is there, or when every fidelity format is chosen for renders it whole rather than
+        drawing it again after an edit (``_draws_again_at``), as UX's mockup renders its Claude artifact, the design
+        canvas, while the information architecture draws its whiteboard again (card 0aa0e956f4df)."""
+        chosen = [fidelity for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats]
+        drawing = [fidelity for fidelity in chosen if self._draws_again_at(fidelity, format)]
+        if chosen and not drawing:
+            return None
+        placed = [fidelity.session_output.written.saved_beside(file, format) for fidelity in drawing]
         return next((drawing for drawing in [*placed, file.with_suffix(Format(format).extension)] if drawing is not None and drawing.is_file()), None)
+
+    def _draws_again_at(self, fidelity: FidelityGuidance, format: str) -> bool:
+        """Whether fidelity draws format again after an edit: every drawing does but one its adapter of format renders
+        whole, as the design canvas (``draws_design_canvas``); a format no fidelity names an adapter of its own for is
+        drawn alike at every fidelity."""
+        formats = self._practice.formats
+        if not formats.chosen_by_fidelity(format):
+            return True
+        drawn = formats.at(fidelity.name)
+        return format in drawn and not getattr(drawn.adapter_class(format), "draws_design_canvas", False)
 
     def _written_by(self, format: str) -> PersistentNode:
         """This node, called as it is now, as format's own node class writes it, standing on the same graph node: itself
         when its own class writes format."""
         node = self._graph_node
-        kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
+        kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
         return self if isinstance(self, kind) else kind.named(self.name).standing_on(node)
 
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
@@ -1092,11 +1187,21 @@ class PersistentNode(ModelNode):
                 return answer
             call = CALLS_BEING_ANSWERED.current
             if call is not None and not replaying:
-                call.edited = self
+                call.edited = self._edited
                 writes.add(lambda: self._written_unchanging(logged, call, drawings=False), lambda: self._written_unchanging(logged, call, drawings=True))
             else:
                 self._written_in_other_formats(logged)
             return answer
+
+    # The node of the graph its add took in (``_taken_in``); none until it adds one.
+    _added: Node | None = None
+
+    @property
+    def _edited(self) -> object:
+        """The node its edit changed, which a chat is sent (``for_chat``): the node an add took in, such as the class
+        ``new_class_after`` put beside this one, else this node. An add that answered the node it was called on told the
+        chat nothing of the node it made (card b79f8c85c203)."""
+        return self._added if self._added is not None else self
 
     def for_chat(self, call: ToolCall) -> object:
         """What a chat's call that answered this node is sent in its place (``McpHost.answer_for_chat``): the node the
@@ -1162,8 +1267,9 @@ class PersistentNode(ModelNode):
         (``_written_after_answer``): nothing for a kind that writes its other formats from the graph alone."""
 
     def _written_in_other_formats(self, change: NodeChange, drawings: bool | None = None) -> None:
-        """Write change in each active format but the node's own, then finish it (``written_everywhere``): with
-        drawings, only in the drawings' formats, which finish nothing; with drawings false, only in the others (*WritesAfterAnswer*).
+        """Write change in each active format but the node's own, then finish it once they all wrote it
+        (``_finished_once_written``): with drawings, only in the drawings' formats, which finish nothing; with drawings
+        false, only in the others (*WritesAfterAnswer*).
         Each drawing is drawn from the practice's model of the graph, made once for all of them while the graph counts no
         change between them (*HeldStill*): a story's rename made the story map from the graph again for each of the four
         drawings of the story map and the thin slice (card 2f5349326f11)."""
@@ -1175,7 +1281,26 @@ class PersistentNode(ModelNode):
             for format in self._other_formats(drawings):
                 self.write_in(format, change)
             if not drawings:
-                self.written_everywhere(change)
+                self._finished_once_written(change)
+
+    def written_behind_in(self, format: str, change: NodeChange) -> None:
+        """Write change in format, a format other than the node's own that ``graph.synch`` found behind on it
+        (``write_in``), then finish it once that leaves no format but the drawings behind on it
+        (``_finished_once_written``): the edit whose write failed there left its finish to the synch that writes it."""
+        self.write_in(format, change)
+        if format not in DRAWN_FORMATS:
+            self._finished_once_written(change)
+
+    def _finished_once_written(self, change: NodeChange) -> None:
+        """Finish change (``written_everywhere``) once each active format but the node's own and the drawings has
+        written it. A format whose write failed or was refused, or that waits behind an earlier change, holds the
+        finish back until ``graph.synch`` writes the change there (``written_behind_in``): a finish such as a story's
+        move of its story files, made with one format still behind, left that format to write them where they were. The
+        drawings are drawn apart, after the answer, and write no file a finish moves, so they hold nothing back."""
+        log = self.persisted_on.changes
+        formats = self._other_formats(drawings=False)
+        if not any(log.position_of(each) < change.position for format in formats for each in self.fidelity_formats_on(format)):
+            self.written_everywhere(change)
 
     def _other_formats(self, drawings: bool | None) -> list[str]:
         """Each active format but the node's own: only the drawings' with drawings, only the others with drawings
@@ -1213,6 +1338,9 @@ class PersistentNode(ModelNode):
         except OSError as error:
             self._told_failed(FailedWrite(change, format, getattr(error, "filename", "") or self.file_in(format), str(error)), log)
             return
+        except OwnLinesNotWritten as refused:
+            self._told_failed(FailedWrite(change, format, self.file_in(format), str(refused)), log)
+            return
         if not written:
             self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
             return
@@ -1223,8 +1351,7 @@ class PersistentNode(ModelNode):
         names the facts it leaves out (``facts_left_out``), such as the interactions a drawing never draws: format holds
         nothing the edit changes, so it passes it, every format deciding so alike."""
         fact = self.fact_edited(change)
-        practice = self._practice
-        return bool(fact) and practice is not None and fact in getattr(practice.formats.adapter_class(format), "facts_left_out", ())
+        return bool(fact) and self._practice is not None and fact in getattr(self._formats_writing(format).adapter_class(format), "facts_left_out", ())
 
     def fact_edited(self, change: NodeChange) -> str:
         """The one fact of this node change edits, named as format adapters name the facts they leave out: the field an

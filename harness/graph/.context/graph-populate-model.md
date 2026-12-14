@@ -28,6 +28,10 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 	// the loaded folder; graph.json lives in its .context
 + << composition >> file_texts: FileTexts
 	// the text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines)
++ << composition >> format_settings: FormatSettings
+	// (proposed, CDR 0006) the current format each fidelity is read from, and the formats each group is written in
++ << composition >> render_stamps: RenderStamps
+	// (CDR 0006) all it keeps of each drawing its nodes' edits drew; synch takes each one changed by hand as it is first
 ----
 + Graph(practices=None)
 	// holds practices, each of which then holds this graph and its PracticeNodes; with none, a set of its own from PRACTICE_CATALOGUE.create_all(fidelity=None)
@@ -347,6 +351,8 @@ node of the file by as many lines as it added or took out, so the graph names th
 ----
 + write_over(lines: list[str]): None
 + take_out(): None
++ taken_back(): None
+	// the lines its last write put in taken out, every line after them moved up again, as a refused new card leaves it
 + put_after(above: NodeLines | None, lines: list[str]): None
 	// just after above's lines, or at the top of the file when none
 + move_before(other: NodeLines): None
@@ -359,8 +365,12 @@ node of the file by as many lines as it added or took out, so the graph names th
 ## FileTexts
 
 The text of each file the graph's nodes are written in, kept once (`file_texts.py`), so a node edits its lines without
-reading or rendering its whole file. Before a write it compares the file's modification time and size with what it
-kept, and reads that one file again when another hand changed it; it never reads the files related to it.
+reading or rendering its whole file. Those are current-format files only: a drawing is a render format, read and written
+through *RenderStamps*, which keep no text of it (CDR 0006). Before a write it compares the file's modification time and size with what it
+kept, and reads that one file again when another hand changed it; it never reads the files related to it. A stamp
+taken within a clock tick of the file's modification time is unsure, since a save of the same size in that tick leaves
+the time and size as they were: such a file is compared by its text until a stamp is taken once the tick is past, as
+git checks a racily clean entry (card 2dcfb41d162f).
 
 + FileTexts()
 ------
@@ -570,12 +580,15 @@ it fires.
 
 ## GraphRulesCollection
 
-A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child.
+A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child. It keeps only the rules made by slug (`of_slug`, `entries`) and those that found something: every rule is given to a rules run or a view made now, and a rules run lets go of those that found nothing (card b60121333034).
 ------
 + node: Node
 + slugs: list[str]
+	// the slug of every rule, making none
++ made: list[GraphRule]
+	// the rules kept: those that found something, and those asked for by slug since
 + shown: list[GraphRule]
-	// every rule, or only the failing chosen ones when the graph's filter asks for violations
+	// every rule, those not made yet made now and not kept, or only the failing chosen ones when the graph's filter asks for violations
 + violations: list[Violation]
 + failed_slugs: list[str]
 + passing_slugs: list[str]
@@ -583,6 +596,10 @@ A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that ap
 + chosen(violations_only, selected): list[GraphRule]
 + record(check: PracticeGraphRule, finding: Finding): None
 	// the rule check's slug names on this node keeps the finding; a check the node has no rule for records nothing
++ found(rule: GraphRule, finding: Finding): None
+	// keeps the finding on rule, one of these rules, and keeps the rule
++ keep_only_failing(): None
+	// lets go of each rule made that found nothing, as Node.let_rules_go_unless_found does on a node they found something on
 + restore(violation): None
 
 ## GraphRule
@@ -679,6 +696,303 @@ The graph names no practice, so each practice's `PracticeGuidance` class says wh
 A pattern's `GraphOverlay` declares `direct_kinds`, the relationship kinds of its schema the explorer shows as children.
 
 ---
+
+# Formats: one current format read, every other format rendered
+
+**Status: accepted on 2026-12-14 (card fc90b51a4923). FormatSettings and CurrentFormat are built
+(`format_settings.py`), and the readings read only the current format (UX's `_UxMapFiles` reads ux.json alone, Stories
+reads its story map from markdown alone, Clean Engineering and DDD keep no model of a drawing, and
+`PracticeFormats.graph_reads_drawings` is gone). RenderStamps are built (`render_stamps.py`, card e0901c7829f5): every
+drawing a node edit draws again (*DrawnAgain*) is read from disk only while it is drawn, written, stamped and let go,
+and *RendersKept* is gone. RenderFormat, as a class of its own that the Render action writes through, is still to
+come: the Render action still writes its files itself.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
+
+Every fidelity of every practice has one **current format**: the one format group the knowledge graph reads that
+fidelity's nodes from and writes their edits to. A **format group** is the kind of format a person picks, as
+`Format.GROUPS` names it: markdown, diagram, code (and a group of its own for a format in none, such as `json`). The
+group is the format; which language or tool it is written in is a setting of the project, not a format of its own:
+
+- **Code** is written in any code language: the languages the project's CDD config names, or, when it names none, the
+  languages the repository's files are already written in. A language is one CDD reads code in, such as python,
+  typescript or javascript; a language the config names that CDD has no code adapter for is refused by name.
+- **Diagram** is drawn in one or more of three tools: `drawio`, `miro`, and `claude_artifact`, a board in Claude. The
+  Claude Whiteboard board and the Claude Design canvas are both Claude artifacts: the fidelity's own adapter for
+  `claude_artifact` says which one it draws, a whiteboard for the story map and the models, the design canvas for UX
+  mockup. The project's CDD config names which diagram tools it renders, as it names the languages of its code.
+
+Every other format a session switches on for the fidelity is a **render format**: written from the graph by the Render
+action, or by the Generate action when the content has to be moved with judgement, opened only while that write runs
+and let go of at once. The graph never reads a render format into nodes and keeps nothing of one after it is written
+but its *RenderStamp*.
+
+Code is the one current group that names several formats at once: a fidelity whose current group is code reads every
+language the project writes it in (python, typescript and javascript files in this repository), because each language
+is its own files and gives its own nodes, never a second form of a node another file gave. Every other current group
+names one format.
+
+Each format keeps its own editable file and its paths from the fidelity's `outputs`; nodes in every format are joined by
+their identity (`graph-identity.md`). This section changes only which file the graph reads and what it keeps.
+
+The settings come in layers, each later one overriding the one before for what it names:
+
+1. CDD's own, for every practice: a diagram is drawn in `drawio`; code is written in the languages the repository's
+   files are already written in, of those CDD reads code in.
+2. The fidelity's guidance: its `current` group in its practice markdown's YAML block, and the groups its `outputs` offer.
+3. The project's `.context/config.json` `formats` section: under `"*"` for every practice, `"<practice>"` for one
+   practice, `"<practice>.<fidelity>"` for one practice at one stage (a practice has one fidelity at each stage).
+4. The session's switched-on formats (`ticket.choose_formats`), which say which render formats are written at all.
+
+This project's `formats` section, as the person set it:
+
+```json
+"formats": {
+  "*":         { "switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"] },
+  "ux":        { "switched_on": ["current"] },
+  "ux.mockup": { "switched_on": ["current", "diagram"], "diagram": ["claude_artifact"] }
+}
+```
+
+It replaces `default_formats`, whose `default` entry stood for the current format without naming it. The `diagram`
+entry names the diagram tools a fidelity renders, `drawio`, `miro` or `claude_artifact`, as the `code` entry names the
+languages; a project that names no `code` languages reads the ones its files are written in.
+
+The current group of each fidelity, as the graph reads it today and as each fidelity's YAML will name it:
+
+| Practice | Discovery | Specification | Implementation |
+|---|---|---|---|
+| Stories | story map: markdown | scenarios: markdown | acceptance tests: code |
+| Clean Engineering | modules: markdown | model: markdown | code: code |
+| DDD | bounded context: markdown | model: markdown | tactics: code |
+| BDD | behavior: code | realization: markdown | development: code |
+| UX | ia: json (the UX map) | mockup: json (the UX map) | front-end code: code |
+
+What goes, since each kept or read a second form:
+
+- (gone) `PracticeFormats.graph_reads_drawings` and the readings of drawings it allowed: Clean Engineering's and DDD's
+  *DrawingsRead*, which kept a parsed model of every drawing beside a model document; the Stories reading of a story map
+  drawn in draw.io; UX's reading of its map from `.drawio`, `.whiteboard`, `.md` and `.html` files beside `ux.json`.
+- (gone) *RendersKept*, the last render of each drawing, with the shortcuts it allowed (a render skipped when the
+  drawing stood as drawn, one part of a story map or one renamed node drawn alone, the ids before an edit taken from
+  the last render): a draw reads the drawing from disk and renders the model each time.
+- (done) *DrawnBefore* outlives no edit: it is made before the graph takes an edit, kept on the change, and let go once
+  the drawings are drawn again.
+- (done) *FileTexts* keeps the text of current-format files only: drawings are read and written through *RenderStamps*.
+- Each fidelity's `default_format`, replaced by `current`; `ContextConfig.default_formats` and
+  `FidelityFormats.default_formats`, replaced by *FormatSettings*.
+- The `whiteboard` and `claude_design` formats and the `canvas` group, replaced by the one diagram format
+  `claude_artifact`: `Format.GROUPS` names the diagram group `drawio`, `miro`, `claude_artifact`, and each fidelity's
+  `outputs` name `claude_artifact` where they named `whiteboard` or `claude_design`, at the same paths.
+
+## FormatSettings
+
+The *FormatSettings* say, for each fidelity of each practice, which format group is its current one and which
+formats each group is written in. The graph makes them once from the project's configuration and keeps them
+(`graph.format_settings`); the practice readings ask them which files to read, and the Render action and the session's
+format choices ask them which formats a group writes.
+
+The FormatSettings read the layers in order, CDD's own first and the project's most specific last, so a project changes
+one practice at one stage without restating the rest.
+
+- **Current Format.** The FormatSettings give each fidelity its *CurrentFormat*: the group the nearest layer names, with
+  the formats the nearest layer names for that group.
+- **Formats of a Group.** The FormatSettings say which formats a group is written in for a fidelity: this project's
+  diagrams are drawio, its code python, typescript and javascript, and UX mockup's diagram the Claude artifact its
+  adapter draws, the design canvas. Code a project's config names no languages for is written in the languages the
+  repository's files are in.
+- **Render Formats.** The FormatSettings make a *RenderFormat* for each format the session switched on for a fidelity
+  outside its current group.
+
+**Invariants**
+- A fidelity's current format is one group, and only the code group names more than one format in it.
+- A fidelity none of the layers gives a current group is refused (*CurrentFormatNotSet*), naming the practice and the
+  fidelity, never read in every format it declares.
+- A code language or a diagram tool the config names that CDD has no adapter for is refused (*FormatNotRead*), naming
+  it and the layer that named it, never skipped.
+
++ FormatSettings(config: ContextConfig, root: Path)
+------
+
+// Current Format
++ current_of(fidelity: FidelityGuidance): CurrentFormat
+	// -> ContextConfig.formats_of(practice, fidelity)
+
+// Formats of a Group
++ formats_of(fidelity: FidelityGuidance, group: str): list[Format]
+- _languages_held(): tuple[Format, ...]
+	// the code languages of the files under root, by extension, among those CDD reads code in; asked once
+	-> LoadScope.source_files(root, suffixes)
+
+// Render Formats
++ render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
+	// every switched-on format outside the fidelity's current group, each once
+---<<reads>>--> ContextConfig
+---<<asks>>--> LoadScope
+---<<creates>>--> CurrentFormat
+---<<creates>>--> RenderFormat
+
+## CurrentFormat
+
+The *CurrentFormat* is the one format group a fidelity's nodes are read from and written to, with the formats of that
+group the project writes. A practice's reading reads a file into nodes only when one of its fidelities' CurrentFormats
+reads it, and a node tool writes a node's own lines into its current-format file, every render format after.
+
++ CurrentFormat(fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...])
+------
++ group: str
++ formats: tuple[Format, ...]
++ suffixes: frozenset[str]
+	// the extensions of formats; a drawing's extension is never among them unless the diagram group is current
+----
++ reads(file: Path): bool
+	// whether file is one of the fidelity's outputs in one of formats; a drawing beside a model document is not
+	// -> FidelityGuidance.outputs
+
+## RenderFormat
+
+A *RenderFormat* is a format a session switched on for a fidelity outside its current group. The RenderFormat writes
+its file from the model the graph holds, opening the file only while the write runs, so a person's layout and the cells
+only the drawing holds are kept, and then lets the file and its model go. A change a person made in a render format is
+brought into the current format by the Render action when every change joins a node by its identity, else by the
+Generate action, and only then does the graph read it.
+
++ RenderFormat(fidelity: FidelityGuidance, format: Format, stamps: RenderStamps)
+------
++ format: Format
+----
++ write(drawn: ObjectModel): RenderStamp
+	// the file is read from disk, written over, stamped, and let go; nothing of its text or model stays in memory
+	// refused (FileChangedOutside) when stamps.changed_by_hand(file), so a person's edit is never written over
+	// -> PracticeFormats.render
+	// -> RenderStamps.stamp
+---<<asks>>--> RenderStamps
+
+## RenderStamps
+
+The *RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*: its size, its
+modification time, a hash of what was written and whose render wrote it (*RenderedBy*), never its text or a model of
+it. A stamp that no longer matches the file says a person changed it since the last write. Whose render wrote a file
+is how a fidelity tells its own drawing from another practice's drawing that its declared paths name too, such as a
+story map's drawing in an epic's `.context` under UX mockup's `{epic}/.context/{screen}.drawio`, without reading it
+(card e7b9a3baf139): *PracticeFiles* places each file a render of a practice that places its files by what they hold
+(UX) wrote at the fidelity whose render it was (`rendered_by`), and `UxReading.holds_none_of_its_model` answers that a
+drawing, board or HTML page in a render format no UX render stamped holds none of UX's model, so mockup's
+`{epic}/{screen}.html` lists no page a UX render did not write (card e01cb67f39a6); a page in UX's current format is
+UX's by where it is written, as before. The Render action stamps each drawing, board or page it saves in a render
+format of the fidelity it renders at (`Format.is_drawing_board_or_page`); a node edit's drawing is stamped with the fidelity whose
+declared outputs name it, and an edit that says no fidelity keeps whose its stamp already says. Stamps are saved with
+the graph, beside its manifest and not in it (`rendered`, *SavedStamps*), every field, each drawing by its path from the
+project, so a save with no manifest, as after the graph's overlays changed, keeps them too; the next cdd server restores
+them wherever it takes the saved graph as its graph's (cards 264a2f807953, 24d58cf0409a): each drawing is listed at the
+fidelity that rendered it again, and a drawing changed by hand while no server ran no longer matches its stamp's size
+and time, then hash, so its next write is refused. What a save keeps of them is `RenderStamps.saved`: nothing from a
+graph whose stamps were neither restored nor written in its process, as a kept worker's, so *SavedGraphFile* keeps the
+record the file holds, never writing none over the server's; every stamp, whole, once the saved stamps are restored;
+and before that only those stamped in this process, which the save puts over the file's stamp of each other drawing
+(`SavedStamps.over`), from the file as *SavedGraphFile* last read or wrote it, or as it reads it for its practices, so
+graph.json is read no extra time. Restoring merges by drawing too: a drawing this process stamped keeps its own stamp,
+every other takes its saved one (card 24d58cf0409a). A graph read whole again because the
+saved graph cannot be used, its graph key differing or its shape older, as after an upgrade, still keeps the stamps the
+file holds whose drawing still matches (`restored_still_matching`, card 9fc3aeeed014), since stamps say what is on disk,
+not what the graph was made under: *SavedGraphUnusable* carries them (`rendered`) from the read that refused the file,
+so graph.json is read no extra time, and a drawing changed since keeps no stamp. *SavedGraphFile* reads the stamps
+under its own folder (`SavedStamps.rooted_at`), whatever project the record names, so a graph.json copied to another
+checkout, which its graph key already refuses, carries no stamp of the old checkout's drawings into the new one (card
+8ccf373dd0e5). Every save drops the stamp of a drawing gone from disk (`SavedStamps.standing`), so the record does not
+grow with each drawing ever deleted; and a drawing whose stamp `taken_as_they_are` let go, deleted from disk, is
+remembered until it is stamped again (`let_go`), so neither a save that is not whole nor a restore takes the file's older
+stamp of it back, which would refuse the drawing made again as a hand edit. A graph.json whose stamps record is not one
+is refused, as one whose manifest is not (*SavedGraphUnusable*); a save that reads such a file for its practices writes
+over it, since what it kept is read again from the working copy, but logs a warning naming the file and why first (card
+3eef3c04272b).
+
+A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
+the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
+tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
+
++ RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])
+------
+----
++ read(file: Path): str
+	// the file's text from disk for one write, kept nowhere; refused (FileChangedOutside) when changed by hand
++ as_it_is(file: Path): str
+	// the file's text, a hand edit included: what the cells before an edit are found on, which writes nothing
++ revision: int
+	// counted up when whose render wrote a stamped file changes, or a stamp is let go: when rendered_by is worth asking again
++ write(file: Path, written: str, by: RenderedBy | None): RenderStamp
+	// staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when changed by hand
++ stamp(file: Path, written: str, by: RenderedBy | None): RenderStamp
+	// by none keeps whose render the file's stamp already says
++ rendered_by(practice: str): dict[Path, str]
+	// each file still there a render of practice wrote, with the fidelity whose render it was
++ changed_by_hand(file: Path): bool
+	// a file with no stamp has not been written by the graph, so it is read over as it is
++ taken_as_they_are(): list[Path]
+	// each file changed by hand restamped as it is now, for graph.synch, so the next write draws over it
++ saved(project: Path): SavedStamps | None
+	// none when nothing is stamped or restored, as a kept worker's graph, so its save keeps the file's; whole once restored
++ kept(): dict[Path, RenderStamp]
+	// each stamp by the file's whole path
++ restored(stamps: dict[Path, RenderStamp])
+	// the stamps a saved graph kept, each as it was saved, for each drawing this process has not stamped
++ restored_still_matching(stamps: dict[Path, RenderStamp])
+	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
+---<<keeps>>--> RenderStamp
+
+## SavedStamps
+
+The render stamps a save of the graph keeps, beside its manifest (card 24d58cf0409a): whole when they are every stamp
+the graph keeps, so a save writes them as they are; not whole when the graph stamped drawings before it restored any.
+
+------
++ project: Path
++ stamps: dict[Path, RenderStamp]
++ whole: bool
++ let_go: frozenset[Path]
+	// the drawings the graph let go of, deleted from disk, before it restored any
+----
++ {static} from_record(record: dict): SavedStamps
+	// RenderStampsUnreadable naming what is wrong when record is not one, and the drawing by its whole path
++ record: dict
+	// the project, and each stamp by its drawing's path from it
++ rooted_at(project: Path): SavedStamps
+	// each drawing at the same name under project, the folder whose saved graph file read them; one outside the project whole
++ over(kept: SavedStamps | None): SavedStamps
+	// as they are when whole or the file keeps none; else the file's stamp of each drawing these do not stamp nor let go, and these
++ standing(): SavedStamps
+	// without the stamp of a drawing gone from disk: what every save writes
+---<<keeps>>--> RenderStamp
+
+## RenderStamp
+
+A *RenderStamp* is what is left in memory of one write of a render-format file: enough to tell the graph's own write
+from a person's, about a hundred bytes for each file.
+
+------
++ size: int
++ modified: int
++ written_hash: bytes
+	// 16 bytes of blake2b over what was written
++ unsure: bool
+	// taken within a clock tick of the file's time, so compared by its hash, as FileTexts judges a racily clean file
++ by: RenderedBy | None
+	// whose render wrote the file; none when the writer did not say
+----
++ {static} from_written(file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int]): RenderStamp
+	// the file's size and modification time as it stands after the write, and the hash of written
++ matches(file: Path): bool
+	// size and modified compared first; the hash only when either differs or the stamp is unsure
++ {static} from_record(record: dict): RenderStamp
+	// the stamp a saved graph keeps; RenderStampsUnreadable naming the field missing or of the wrong type, never cast
++ record: dict
+	// every field as JSON keeps it in the saved graph's rendered record
+
+## RenderedBy
+
+The practice, by its key, and the fidelity whose render wrote a render-format file, kept on its *RenderStamp*.
+
+------
++ practice: str
++ fidelity: str
 
 # Clean Engineering
 

@@ -969,7 +969,7 @@ with description("a story map edited through its tools") as self:
             expect(self.shown["file"]).to(equal(MAP_FILE))
 
         with it("should show the formats its fidelity offers and the ones chosen"):
-            expect((self.shown["formats"]["offered_formats"], self.shown["formats"]["chosen_formats"])).to(equal((["markdown", "drawio", "whiteboard"], ["markdown"])))
+            expect((self.shown["formats"]["offered_formats"], self.shown["formats"]["chosen_formats"])).to(equal((["markdown", "drawio", "claude_artifact"], ["markdown"])))
 
         with it("should take edits"):
             expect(self.shown["refusal"]).to(equal(""))
@@ -1033,13 +1033,16 @@ with description("a story map edited through its tools") as self:
     with context("whose story in an increment is renamed, with the whiteboard chosen and the thin slice drawn"):
         with before.all:
             self.project = _sliced_project()
-            self.project.choose("whiteboard", True)
+            self.project.choose("claude_artifact", True)
             for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
                 self.project.write(drawing, '{"elements": {}}')
             # The shared project's log holds the edits of the contexts before, which the whiteboard, chosen just now,
             # never had to write: it starts in step with the log.
             graph = ToolCall({}, self.project.root).session.graph
-            for chosen in (each for each in graph.active_fidelity_formats if each.format == "whiteboard"):
+            # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
+            # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
+            graph.render_stamps.taken_as_they_are()
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
             self.drawn = json.loads(self.project.text(".context/thin-slice.whiteboard"))
@@ -1061,11 +1064,14 @@ with description("a story map edited through its tools") as self:
     with context("whose story in an increment is removed, with the whiteboard chosen and the thin slice drawn"):
         with before.all:
             self.project = _sliced_project()
-            self.project.choose("whiteboard", True)
+            self.project.choose("claude_artifact", True)
             for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
                 self.project.write(drawing, '{"elements": {}}')
             graph = ToolCall({}, self.project.root).session.graph
-            for chosen in (each for each in graph.active_fidelity_formats if each.format == "whiteboard"):
+            # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
+            # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
+            graph.render_stamps.taken_as_they_are()
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
             self.drawn = json.loads(self.project.text(".context/thin-slice.whiteboard"))
@@ -2611,6 +2617,27 @@ with description("a story map edited through its tools") as self:
             with it("should hold the other story's scenario at its line in the shared file"):
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
                 expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
+
+        # A read of a node at no line reads nothing; only an edit of it is refused.
+        with context("with a story moved out of the story test in Python it shares with a story the graph also holds at no line of it"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(SHARED_STORY_TEST_FILE, SHARED_STORY_TEST)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
+                stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                kanban = next(node for node in stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar") if node.type == "Story")
+                kanban.set_fact("headed_in", [*(kanban.get_fact("headed_in") or []), (SHARED_STORY_TEST_FILE, 0)])
+                self.project.call_from_chat("story.move_before", **self.project.named("Open Story UI Side Panel From Chat Bar"), other=self.project.named("Host The App"))
+                self.own_test = "story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should write its block in its own story test, below what the shared story test writes above its stories"):
+                expect(self.project.text(self.own_test)).to(equal(_SHARED_STORY_TEST_HEAD + _STORY_UI_BLOCK))
 
         with context("with a story moved one level deeper, under a sub-epic of another epic, out of the story test in TypeScript it shares with its sub-epic's other stories (card c13e024f9ee0)"):
             with before.all:

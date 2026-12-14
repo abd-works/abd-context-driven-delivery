@@ -58,16 +58,6 @@ def is_story_map_file(path: Path | str) -> bool:
     return path.suffix.lower() in STORY_MAP_SUFFIXES and (stem == "story-map" or stem.endswith("-story-map"))
 
 
-def preferred_maps(paths: List[Path]) -> List[Path]:
-    """One file for each story map among paths: its markdown before its drawio, in the order STORY_MAP_SUFFIXES lists
-    them, since each holds the whole map and reading both would put every Epic and Story in twice."""
-    ranked = sorted(paths, key=lambda path: STORY_MAP_SUFFIXES.index(path.suffix.lower()))
-    chosen: dict[Path, Path] = {}
-    for path in ranked:
-        chosen.setdefault(path.with_suffix(""), path)
-    return [path for path in paths if path in chosen.values()]
-
-
 # What marks a folder as a project's own: its git checkout. A folder holding `.sessions` need not be one: a home folder can.
 _PROJECT_MARKS = (".git",)
 # The folders and file names scenarios are written in, in the order a folder's scenario files are read.
@@ -110,13 +100,13 @@ class StoryMapFiles:
 
     def nearest(self) -> Optional[Path]:
         """The story map in this folder or the nearest folder above it, up to the top folder, or in that folder's
-        ``.context``: its markdown when it has one, since a drawio of the same map would add every Story twice. A map
-        outside the project is another project's, and the folders above a project can hold far more files than it."""
+        ``.context``, in markdown, the story map's current format: a drawing of a map is a render format the graph reads
+        no story from (CDR 0006). A map outside the project is another project's, and the folders above a project can
+        hold far more files than it."""
         for candidate in self._this_and_above():
-            maps = self._maps_in(candidate)
-            if maps:
-                markdown = [path for path in maps if path.suffix.lower() == _MARKDOWN]
-                return (markdown or maps)[0]
+            markdown = [path for path in self._maps_in(candidate) if path.suffix.lower() == _MARKDOWN]
+            if markdown:
+                return markdown[0]
         return None
 
     def holds_story_tests_of_a_map(self) -> bool:

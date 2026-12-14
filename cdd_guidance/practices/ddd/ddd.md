@@ -68,13 +68,13 @@ Use these rules when defining domain logic in code, a model, or language.
 ### bounded_context
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 clean_engineering: modules
 outputs:
   markdown: [".context/bounded-context-map.md", "{bounded_context}/.context/bounded-context.md"]
   drawio: ".context/bounded-context-map.drawio"
-  whiteboard: ".context/bounded-context-map.whiteboard"
+  claude_artifact: ".context/bounded-context-map.whiteboard"
 example: "model/_examples/trip/bounded-context-map.md"
 ```
 
@@ -82,7 +82,7 @@ example: "model/_examples/trip/bounded-context-map.md"
 
 Draw where language changes — at the level of **business areas, organizational departments, and systems** (or collections of systems that share one model) — then the aggregates that protect invariants inside each context, and the dependency arcs between contexts. A bounded context sits **above** aggregates; it is not one box per aggregate. Names and boundaries are cheap to change here; they are expensive once the model, stories, and code hang off them.
 
-**Produce:** `bounded-context-map.md` from `templates/bounded-context.md`; render it to `drawio` or `whiteboard` for the drawn map. Call clean_engineering at **modules**.
+**Produce:** `bounded-context-map.md` from `templates/bounded-context.md`; render it to `drawio` or `claude_artifact` (a whiteboard) for the drawn map. Call clean_engineering at **modules**.
 
 #### Scope
 
@@ -175,7 +175,7 @@ Whenever you create, alter, or delete bounded contexts, aggregates, or the langu
 ### model
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: specification
 judged_on: graph
 clean_engineering: model
@@ -185,7 +185,7 @@ outputs:
   javascript: "{bounded_context}/{aggregate}/{aggregate}.js"
   markdown: ".context/domain-model.md"
   drawio: ".context/domain-model.drawio"
-  whiteboard: ".context/domain-model.whiteboard"
+  claude_artifact: ".context/domain-model.whiteboard"
 example: "model/_examples/trip/domain-model.md"
 leaves_out:
   python: "the document's front matter, title and Sources line, each class's description and invariants, and the model's spelling of a type Python spells its own way. They stay in domain-model.md"
@@ -283,7 +283,7 @@ If this change will not stay here, follow `practices/ddd/ddd-bounded-context.mdc
 ### tactics
 
 ```yaml
-default_format: python
+current: code
 stage: implementation
 clean_engineering: code
 outputs:

@@ -60,7 +60,8 @@ class CleanEngineering(PracticeGuidance):
     def is_production_code(self, file: str) -> bool:
         """Code its fidelities write, not a spec, a test, or test support (its reading's ``test_code``, the project's one answer)."""
         return not self.reading.test_code.is_test_code(file)
-    # The class model each format reads and writes; the whiteboard model is imported only when a whiteboard is drawn.
+    # The class model each format reads and writes; a Claude artifact is drawn as a Claude Whiteboard board, whose model
+    # is imported only when a board is drawn.
     format_adapters = {
         "markdown": model_document_format,
         "json": JsonCleanEngineeringModel,
@@ -68,7 +69,7 @@ class CleanEngineering(PracticeGuidance):
         "typescript": TypeScriptCleanEngineeringModel,
         "javascript": JavaScriptCleanEngineeringModel,
         "drawio": DrawIOCleanEngineeringModel,
-        "whiteboard": (
+        "claude_artifact": (
             "cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_model",
             "WhiteboardCleanEngineeringModel",
         ),

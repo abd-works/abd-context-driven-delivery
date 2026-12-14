@@ -57,6 +57,38 @@ _BOARD = _board(
     ("note", {"type": "text", "text": "ask Pat", "x": 0, "y": 400}),
 )
 
+# Seed: a story map with three epics at its top, Plan, Ship and Learn, each drawn from its own cell, and a legend a
+# person drew; and Ship drawn alone with a story added.
+_MAP = (
+    '<mxfile>\n'
+    '  <mxCell id="0" />\n'
+    '  <mxCell id="1" parent="0" />\n'
+    '  <mxCell id="plan" value="Plan" vertex="1" parent="1"><mxGeometry x="0" width="100" as="geometry" /></mxCell>\n'
+    '  <mxCell id="plan/draft" value="Draft" vertex="1" parent="1"><mxGeometry x="0" width="50" as="geometry" /></mxCell>\n'
+    '  <mxCell id="ship" value="Ship" vertex="1" parent="1"><mxGeometry x="200" width="100" as="geometry" /></mxCell>\n'
+    '  <mxCell id="ship/pack" value="Pack" vertex="1" parent="1"><mxGeometry x="200" width="50" as="geometry" /></mxCell>\n'
+    '  <mxCell id="learn" value="Learn" vertex="1" parent="1"><mxGeometry x="400" width="100" as="geometry" /></mxCell>\n'
+    '  <mxCell id="legend" value="Key" vertex="1" parent="1"><mxGeometry x="210" width="50" as="geometry" /></mxCell>\n'
+    '</mxfile>\n'
+)
+_SHIP_ALONE = (
+    '<mxfile>\n'
+    '  <mxCell id="0" />\n'
+    '  <mxCell id="1" parent="0" />\n'
+    '  <mxCell id="ship" value="Ship" vertex="1" parent="1"><mxGeometry x="200" width="150" as="geometry" /></mxCell>\n'
+    '  <mxCell id="ship/pack" value="Pack" vertex="1" parent="1"><mxGeometry x="200" width="50" as="geometry" /></mxCell>\n'
+    '  <mxCell id="ship/label" value="Label" vertex="1" parent="1"><mxGeometry x="260" width="50" as="geometry" /></mxCell>\n'
+    '</mxfile>\n'
+)
+_TOPS = ["plan", "ship", "learn"]
+_MAP_BOARD = _board(
+    ("epic.plan", {"type": "shape", "text": "Plan", "x": 0, "y": 0, "w": 100}),
+    ("story.user.draft", {"type": "shape", "text": "Draft", "x": 0, "y": 200, "w": 50}),
+    ("epic.ship", {"type": "shape", "text": "Ship", "x": 200, "y": 0, "w": 100}),
+    ("subepic.0.pack", {"type": "shape", "text": "Pack", "x": 200, "y": 100, "w": 100}),
+    ("epic.learn", {"type": "shape", "text": "Learn", "x": 400, "y": 0, "w": 100}),
+)
+
 
 with description("the ids a render gives a drawing's cells"):
     with context("of a draw.io drawing"):
@@ -133,16 +165,50 @@ with description("the ids a render gives a drawing's cells"):
             with it("should leave a drawing that draws none of them as it was"):
                 expect(DrawnIds(Format("drawio")).taken_out(_DRAWING, {"m--gone"})).to(equal(_DRAWING))
 
+        with context("of a story map, each part at its top drawn from its own cell"):
+            with it("should find the cells drawn for one part at the top, and those of the parts before and after it"):
+                found = DrawnIds(Format("drawio")).of_top_part(_MAP, "ship", _TOPS)
+                expect((found.own, found.left, found.right)).to(equal((("ship", "ship/pack"), ("plan", "plan/draft"), ("learn",))))
+
+            with it("should find none for a part whose first cell is not the cell of a part at the top"):
+                expect(DrawnIds(Format("drawio")).of_top_part(_MAP, "legend", _TOPS)).to(equal(None))
+
+            with it("should put the part drawn alone in where its cells were, every other line as it was"):
+                written = DrawnIds(Format("drawio")).replaced(_MAP, ("ship", "ship/pack"), _SHIP_ALONE)
+                expect(DrawnIds(Format("drawio")).of(written)).to(equal(["0", "1", "plan", "plan/draft", "ship", "ship/pack", "ship/label", "learn", "legend"]))
+
+            with it("should hold the part drawn alone, standing clear of the parts beside it, to stand clear"):
+                beside = DrawnIds(Format("drawio")).of_top_part(_MAP, "ship", _TOPS)
+                expect(DrawnIds(Format("drawio")).stands_clear(_MAP, _SHIP_ALONE, beside)).to(equal(True))
+
+            with it("should hold the part drawn alone, crowding the cells of the part after it, not to stand clear"):
+                beside = DrawnIds(Format("drawio")).of_top_part(_MAP, "ship", _TOPS)
+                crowding = _SHIP_ALONE.replace('x="260" width="50"', 'x="380" width="50"')
+                expect(DrawnIds(Format("drawio")).stands_clear(_MAP, crowding, beside)).to(equal(False))
+
     with context("of a whiteboard"):
         with it("should read each element's key in the board's order"):
-            expect(DrawnIds(Format("whiteboard")).of(_BOARD)).to(equal(["card.order", "card.line", "arrow.order-line", "note"]))
+            expect(DrawnIds(Format("claude_artifact")).of(_BOARD)).to(equal(["card.order", "card.line", "arrow.order-line", "note"]))
 
         with it("should give the board's elements their new keys, with each arrow's ends, its order and its versions"):
-            rekeyed = json.loads(DrawnIds(Format("whiteboard")).rekeyed(_BOARD, {"card.order": "card.purchase"}))
+            rekeyed = json.loads(DrawnIds(Format("claude_artifact")).rekeyed(_BOARD, {"card.order": "card.purchase"}))
             expect((rekeyed["order"], rekeyed["elements"]["arrow.order-line"]["from"], sorted(rekeyed["versions"]), rekeyed["elements"]["card.purchase"]["x"])).to(equal((
                 ["card.purchase", "card.line", "arrow.order-line", "note"], "card.purchase", ["arrow.order-line", "card.line", "card.purchase", "note"], 40,
             )))
 
         with it("should take off a node's elements and each arrow that joins one, every other element as it was"):
-            left = json.loads(DrawnIds(Format("whiteboard")).taken_out(_BOARD, {"card.order"}))
+            left = json.loads(DrawnIds(Format("claude_artifact")).taken_out(_BOARD, {"card.order"}))
             expect((list(left["elements"]), left["order"])).to(equal((["card.line", "note"], ["card.line", "note"])))
+
+    with context("of a story map's board, each part at its top drawn from its own element"):
+        with it("should find the elements drawn for one part at the top, from its own to the next of its role"):
+            found = DrawnIds(Format("claude_artifact")).of_top_part(_MAP_BOARD, "epic.ship", _TOPS)
+            expect((found.own, found.left, found.right)).to(equal((("epic.ship", "subepic.0.pack"), ("epic.plan", "story.user.draft"), ("epic.learn",))))
+
+        with it("should find none for a part whose first element the board does not hold"):
+            expect(DrawnIds(Format("claude_artifact")).of_top_part(_MAP_BOARD, "epic.gone", _TOPS)).to(equal(None))
+
+        with it("should put the part drawn alone in where its elements were, in the board's order"):
+            alone = _board(("epic.ship", {"type": "shape", "text": "Ship", "x": 200, "y": 0, "w": 150}), ("story.user.label", {"type": "shape", "text": "Label", "x": 260, "y": 200, "w": 50}))
+            written = json.loads(DrawnIds(Format("claude_artifact")).replaced(_MAP_BOARD, ("epic.ship", "subepic.0.pack"), alone))
+            expect(written["order"]).to(equal(["epic.plan", "story.user.draft", "epic.ship", "story.user.label", "epic.learn"]))

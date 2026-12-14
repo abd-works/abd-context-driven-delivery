@@ -3,7 +3,7 @@
 A *Graph* holds the practices it is given and, for each, a *PracticeNodes*: that practice's part of the graph, a tree of *Node* objects read from source, with its edges and the run of its graph rules; *PracticeGraphRule* checks report *Violation* records, and *SavedGraph* is the graph as `.context/graph.json` keeps it. What a practice gives the graph is its *PracticeReading* (harness/guidance), not a class of this module, and the graph's own jobs sit in parts of their own files: `graph_practices.py` (*GraphPractices*), `load_scope.py` (*LoadScope*), `graph_build.py` (*GraphBuild*, the worker build), `explorer.py` (the explorer's answers), `saved_graph.py`, `model_node.py`, `pattern_overlays.py`. The whole model of this module, internals included, is `harness/graph/.context/graph-populate-model.md`; that document is canonical, and this section shows only the classes other modules use.
 
 - **Purpose:** Turn a working copy into a graph of its practices that rules can check and a person can explore.
-- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)` and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
+- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, FormatSettings, CurrentFormat (CDR 0006, `format_settings.py`), Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)` and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/mcp, harness/guidance
 
 ## Graph
@@ -22,6 +22,8 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + folder: str
 + overlays: list[str]
 + saved_file: SavedGraphFile
++ << composition >> format_settings: FormatSettings
+	// proposed, CDR 0006
 ----
 + for_call(call: ToolCall): Graph
 + node(node_id: str): Node | None
@@ -146,6 +148,8 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 + hold(node: Node): None
 + release(node: Node): None
 + drop(dropped: set[int]): set[int]
++ let_go_of_group(group: Node): None
++ cut_ties(): None
 + put_in_source_order(): None
 + unused_node_id(type: str, name: str): str
 ---<<keeps>>--> Node
@@ -157,7 +161,7 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 
 ## PracticeLoading
 
-What a load, a refresh, or a restore does to the nodes one practice holds (`practice.reading.in_graph.loading`): open the practice on a root with its root node alone, close it, and drop the nodes read from files read again.
+What a load, a refresh, or a restore does to the nodes one practice holds (`practice.reading.in_graph.loading`): open the practice on a root with its root node alone, close it, let go of its nodes for good with each node's ties to the others cut, as the graph is let go of or holds a saved graph's nodes in their place, so reference counting frees them though the graph is frozen out of the collector's reach (card 31d5f328a751), and drop the nodes read from files read again.
 
 + PracticeLoading(part: PracticeNodes)
 ------
@@ -165,6 +169,7 @@ What a load, a refresh, or a restore does to the nodes one practice holds (`prac
 ----
 + open(root: Path | None): None
 + close(): None
++ let_go(): None
 + forget_files(files: Iterable[Path]): set[int]
 + from_root(files: Iterable[Path]): set[str]
 
@@ -217,6 +222,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + merge_fact(key: str, values: list): None
 + has_fact(key: str): bool
 + forget_rules(): None
++ cut_ties(): None
 + place(file: str, start_line: int, end_line: int): None
 + written_at(location: Location): None
 ---<<creates>>--> NodeTree
@@ -228,7 +234,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 
 ## NodeTree
 
-One node's place in its practice's explorer tree (`node.tree`): it puts the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes the node's entry with the entries below it.
+One node's place in its practice's explorer tree (`node.tree`): it puts the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, letting go of the groups it made under the node, which the next placing makes again, takes it out for good as the graph lets go of the node (`cut_ties`), and writes the node's entry with the entries below it.
 
 + NodeTree(node: Node)
 ------
@@ -236,6 +242,7 @@ One node's place in its practice's explorer tree (`node.tree`): it puts the node
 ----
 + populate(parent: Node | None = None): None
 + leave(): None
++ cut_ties(): None
 + rebuild(): None
 + serialize(seen: set[str] | None = None, via: Node | None = None, stack: set[str] | None = None, label: str = ""): ExplorerEntry
 ---<<calls from_parent on>>--> GraphEdges
@@ -362,6 +369,32 @@ Source text Monaco displays: file, start and end line, and text with each call m
 + widen_to_call_close(): None
 + align_to_example_export(root: str, name: str, files: Iterable[Path]): None
 ---<<keeps>>--> Call
+
+## FormatSettings
+
+**Proposed (card b9bffb4035aa, CDR 0006).** For each fidelity of each practice, the one current format group the graph reads its nodes from and writes their edits to, and the formats each group is written in, settled from CDD's own defaults, the fidelity's guidance and the project's `.context/config.json` `formats` section (every practice, one practice, one practice at one fidelity). Code is written in the languages the config names, or the ones the repository's files are in when it names none; a diagram in the tools the config names, `drawio`, `miro` or `claude_artifact` (a Claude Whiteboard board or the Claude Design canvas). The session's format choices and the Render action ask it which formats a group writes; every format outside the current group is rendered from the graph and never read into it. The whole design is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*.
+
++ FormatSettings(config: ContextConfig, root: Path)
+------
+----
++ current_of(fidelity: FidelityGuidance): CurrentFormat
++ formats_of(fidelity: FidelityGuidance, group: str): list[Format]
++ render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
+---<<reads>>--> ContextConfig
+---<<asks>>--> LoadScope
+---<<creates>>--> CurrentFormat
+---<<creates>>--> RenderFormat
+
+## CurrentFormat
+
+**Proposed (CDR 0006).** The one format group a fidelity's nodes are read from and written to, with the formats of it the project writes; only the code group names several, one for each language, since each is its own files.
+
++ CurrentFormat(fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...])
+------
++ group: str
++ formats: tuple[Format, ...]
+----
++ reads(file: Path): bool
 
 ## GraphOverlay
 

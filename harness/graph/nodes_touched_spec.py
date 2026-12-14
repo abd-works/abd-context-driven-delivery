@@ -1,8 +1,10 @@
 """The nodes a change touched, kept for each reader since it last took them (card 2f5349326f11)."""
 
+import gc
+import weakref
 from types import SimpleNamespace
 
-from expects import be_empty, be_false, be_none, be_true, equal, expect
+from expects import be, be_empty, be_false, be_none, be_true, equal, expect
 from mamba import before, context, description, it
 
 from harness.graph import nodes_touched
@@ -13,6 +15,14 @@ _TREE, _ORDER = "tree", "order"
 
 def _names(touched: dict) -> list[str]:
     return [node.name for node in touched.values()]
+
+
+class _Node:
+    """A node a practice holds or let go of: one a weak reference can be taken to, as the graph's nodes."""
+
+    def __init__(self, node_id: str, type: str) -> None:
+        self.node_id = node_id
+        self.type = type
 
 
 with description("the nodes a change touched"):
@@ -67,3 +77,37 @@ with description("the nodes a change touched"):
 
         with it("should have that reader read every node"):
             expect(self.touched.take(_TREE)).to(be_none)
+
+    with context("of a practice that tells which nodes it holds, since a reader took them"):
+        with before.each:
+            self.held = set()
+            self.touched = NodesTouched(lambda node: id(node) in self.held)
+            self.touched.take(_TREE)
+            self.story = _Node("stories:Story:Pick a map", "Story")
+            self.touched.note(self.story)
+
+        with context("that let go of a node nothing else holds"):
+            with before.each:
+                self.key = id(self.story)
+                self.freed = weakref.ref(self.story)
+                del self.story
+                gc.collect()
+
+            with it("should keep the node no longer"):
+                expect(self.freed()).to(be_none)
+
+            with it("should give the reader the node's id in its place, under the id the node had"):
+                expect(self.touched.take(_TREE)[self.key].node_id).to(equal("stories:Story:Pick a map"))
+
+            with it("should give the reader the node's type in its place"):
+                expect(self.touched.take(_TREE)[self.key].type).to(equal("Story"))
+
+        with context("that let go of a node something else still holds"):
+            with it("should give the reader the node itself"):
+                expect(self.touched.take(_TREE)[id(self.story)]).to(be(self.story))
+
+        with context("that holds the node again"):
+            with it("should give the reader the node itself"):
+                self.held.add(id(self.story))
+                self.touched.note(self.story)
+                expect(self.touched.take(_TREE)[id(self.story)]).to(be(self.story))

@@ -32,12 +32,12 @@ Whenever you define or change user interactions and resulting system behavior, a
 ### story_map
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 outputs:
   markdown: ".context/story-map.md"
   drawio: ".context/story-map.drawio"
-  whiteboard: ".context/story-map.whiteboard"
+  claude_artifact: ".context/story-map.whiteboard"
   thin_slice: [".context/thin-slice.md", ".context/thin-slice.drawio", ".context/thin-slice.whiteboard"]
 example: "_examples/manage-customer-orders/md/story-map.md"
 ```
@@ -109,7 +109,7 @@ If this change will not stay here, follow `practices/stories.mdc`.
 ### scenarios
 
 ```yaml
-default_format: python
+current: markdown
 stage: specification
 outputs:
   python:
@@ -277,7 +277,7 @@ A scenario realization is not the BDD realization. The scenario realization foll
 ### acceptance_tests
 
 ```yaml
-default_format: python
+current: code
 stage: implementation
 clean_engineering: code
 outputs:

@@ -74,13 +74,14 @@ class _Fidelity:
 
     def __init__(self, name: str, formats: list[str]) -> None:
         self.name = name
-        self.practice_guidance = type("Practice", (), {"key": "cart"})()
+        # Its practice's formats name no adapter of a format for each fidelity, so every fidelity draws a drawing alike.
+        self.practice_guidance = type("Practice", (), {"key": "cart", "formats": SimpleNamespace(chosen_by_fidelity=lambda format: False)})()
         self.session_output = _Chosen(formats)
 
 
 MARKDOWN = FidelityFormat("cart", "model", "markdown")
 DRAWIO = FidelityFormat("cart", "model", "drawio")
-WHITEBOARD = FidelityFormat("cart", "model", "whiteboard")
+WHITEBOARD = FidelityFormat("cart", "model", "claude_artifact")
 
 
 class _Reads:
@@ -196,7 +197,13 @@ def _edited_node(base: type, made) -> object:
             raise FileChangedOutside(Path("cart.drawio"), ["<mxfile/>\n"], ["<mxfile>by hand</mxfile>\n"])
         if draws is GraphLetGo:
             raise GraphLetGo("the session let go of the graph")
+        if draws is OwnLinesNotWritten:
+            raise OwnLinesNotWritten(self, "rename", 0)
         return draws
+
+    def written_everywhere(self, change: NodeChange) -> None:
+        # Each change finished, as a kind of node finishes one, such as a story's move moving its story files.
+        outcome.setdefault("finished", []).append(change.operation)
 
     kind = type(f"Edited{base.__name__}", (base,), {
         "persisted_on": property(lambda self: graph),
@@ -204,6 +211,7 @@ def _edited_node(base: type, made) -> object:
         "change_path": property(lambda self: "cart"),
         "fidelities_writing": property(lambda self: self.__dict__.setdefault("_fidelities", [_Fidelity("model", ["markdown"])])),
         "lines_written_in": lines_written_in,
+        "written_everywhere": written_everywhere,
         "written_file": property(lambda self: Path(tempfile.gettempdir()) / "no-drawing-beside" / "cart.md"),
         "rename": persisted(rename),
     })
@@ -425,42 +433,42 @@ with shared_context("a persistent node of a practice"):
     # write names, was told twice, its own failure replaced by the other's.
     with context("that is renamed from a view, into two drawings"):
         with before.each:
-            self.node.fidelities_writing[0].session_output.chosen_formats.extend(["drawio", "whiteboard"])
-            self.graph.active_formats.append("whiteboard")
+            self.node.fidelities_writing[0].session_output.chosen_formats.extend(["drawio", "claude_artifact"])
+            self.graph.active_formats.append("claude_artifact")
 
         with context("the first of which cannot be opened and the second raises an error no write names"):
             with before.each:
-                self.outcome["draws"] = {"drawio": OSError, "whiteboard": KeyError}
+                self.outcome["draws"] = {"drawio": OSError, "claude_artifact": KeyError}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
             with it("should tell the chat each drawing's failure once"):
-                expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "the drawing is open in another program"), ("whiteboard", "KeyError: 'cell cart-1 is drawn twice'")]))
+                expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "the drawing is open in another program"), ("claude_artifact", "KeyError: 'cell cart-1 is drawn twice'")]))
 
             with it("should keep the change waiting for the first drawing, saying its own failure"):
                 expect((self.graph.changes.behind(DRAWIO), self.graph.changes.failure_of("drawio"))).to(equal((1, "drawio could not write change 1 (rename on cart) to cart.md: the drawing is open in another program")))
 
         with context("the first of which draws it and the second raises an error no write names"):
             with before.each:
-                self.outcome["draws"] = {"drawio": True, "whiteboard": KeyError}
+                self.outcome["draws"] = {"drawio": True, "claude_artifact": KeyError}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
             with it("should tell the chat only the second drawing failed"):
-                expect([each.format for each in self.graph.failures_told.told]).to(equal(["whiteboard"]))
+                expect([each.format for each in self.graph.failures_told.told]).to(equal(["claude_artifact"]))
 
         with context("the first of which was changed by hand and the second raises an error no write names"):
             with before.each:
-                self.outcome["draws"] = {"drawio": FileChangedOutside, "whiteboard": KeyError}
+                self.outcome["draws"] = {"drawio": FileChangedOutside, "claude_artifact": KeyError}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
             with it("should tell the first drawing as a hand edit only, and the second as a failed write"):
-                expect([(type(each).__name__, each.format) for each in self.graph.failures_told.told]).to(equal([("HandEdit", "drawio"), ("FailedWrite", "whiteboard")]))
+                expect([(type(each).__name__, each.format) for each in self.graph.failures_told.told]).to(equal([("HandEdit", "drawio"), ("FailedWrite", "claude_artifact")]))
 
         with context("the first of which cannot be opened and the second finds the graph let go of"):
             with before.each:
-                self.outcome["draws"] = {"drawio": OSError, "whiteboard": GraphLetGo}
+                self.outcome["draws"] = {"drawio": OSError, "claude_artifact": GraphLetGo}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
@@ -589,6 +597,57 @@ with shared_context("a persistent node of a practice"):
 
         with it("should keep the change waiting for that format"):
             expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+
+    with context("whose format active for it refuses the rename, the node held at no line of that format's file"):
+        with before.each:
+            self.outcome["draws"] = OwnLinesNotWritten
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            self.node.rename("Basket")
+
+        with it("should tell the chat the format's refusal, naming the line the node is held at"):
+            expect([(each.format, "held at line 0" in each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", True)]))
+
+        with it("should keep the change waiting for that format, for graph.synch to write"):
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+
+    # A format that refused or failed an edit was left behind while the edit was finished, so a story's move moved its
+    # story files with a format still to write them where they were.
+    with context("that is renamed with a format besides the drawings active for it"):
+        with before.each:
+            self.graph.active_formats.append("python")
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("python")
+
+        with context("that writes it"):
+            with before.each:
+                self.outcome["draws"] = {"python": True}
+                self.node.rename("Basket")
+
+            with it("should finish the change once"):
+                expect(self.outcome.get("finished")).to(equal(["rename"]))
+
+        with context("that refuses it, the node held at no line there"):
+            with before.each:
+                self.outcome["draws"] = {"python": OwnLinesNotWritten}
+                self.node.rename("Basket")
+
+            with it("should not finish the change while that format is behind on it"):
+                expect(self.outcome.get("finished")).to(equal(None))
+
+            with context("that graph.synch writes once the format can"):
+                with before.each:
+                    self.outcome["draws"] = {"python": True}
+                    self.node.written_behind_in("python", self.graph.changes.after(0)[0])
+
+                with it("should finish the change once"):
+                    expect(self.outcome.get("finished")).to(equal(["rename"]))
+
+        with context("whose file cannot be opened"):
+            with before.each:
+                self.outcome["draws"] = {"python": OSError}
+                self.node.rename("Basket")
+
+            with it("should not finish the change while that format is behind on it"):
+                expect(self.outcome.get("finished")).to(equal(None))
 
     # Card 65dea786592b: a format's failed write named the file the node's tools named it by, a file that format never
     # writes, as markdown's named a class's code file for a repository its model document writes (issue #218).
@@ -772,3 +831,62 @@ with description("a node a tool loads from a file") as self:
 
         with it("should be refused, naming the file, the session's project and that a chat in the file's project calls it"):
             expect(str(self.failure)).to(contain(str(self.outside.resolve()), str(self.project.resolve()), "repos.open"))
+
+
+def _card_renamed_at(line: int, refused: bool = False) -> object:
+    """A node of a kind its code declares, renamed Basket from Cart, whose card in markdown the graph places at line of
+    the model document, each rename its card's kind writes there kept to be read; refused, a kind that cannot write a
+    rename on its card's lines."""
+    renamed: list[str] = []
+
+    def renamed_on_own_lines(self, lines, name: str) -> None:
+        if refused:
+            raise OwnLinesNotWritten(self, "rename")
+        renamed.append(name)
+
+    kind = type("CardedClass", (OoadNode,), {
+        "persisted_on": property(lambda self: SimpleNamespace(file_texts=None)),
+        "renamed_on_own_lines": renamed_on_own_lines,
+    })
+    node = kind("Basket", 1)
+    node.practice = SimpleNamespace(formats=SimpleNamespace(adapter_class=lambda format: object, chosen_by_fidelity=lambda format: False))
+    node.data[WRITTEN_IN_FACT] = {"markdown": ["model.md", line, line]}
+    node.renamed = renamed
+    return node
+
+
+# A rename in a format besides the node's own file's built the lines of its place there by hand, so a card the graph
+# places at no line of its document was renamed at the file's first or last line.
+with description("a persistent node renamed in a format it is written in besides its own file's"):
+    with context("whose place there is at no line of the file"):
+        with before.each:
+            self.node = _card_renamed_at(0)
+            self.refused = None
+            try:
+                self.node._place_renamed("markdown", NodeChange("CardedClass", "cart", "cart.py", "rename", {"name": "Basket"}, node_name="Cart"))
+            except OwnLinesNotWritten as refused:
+                self.refused = refused
+
+        with it("should refuse the rename, naming the line the card is held at, so the format's failure says why"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should write no rename there"):
+            expect(self.node.renamed).to(be_empty)
+
+    # A refusal of the card's kind was answered as a write it could not make yet, while a refusal for its line was told
+    # as the refusal: one cause told two ways.
+    with context("whose card's kind cannot write the rename on its lines"):
+        with before.each:
+            self.node = _card_renamed_at(3, refused=True)
+            self.refusing = _failure(lambda: self.node._place_renamed("markdown", NodeChange("CardedClass", "cart", "cart.py", "rename", {"name": "Basket"}, node_name="Cart")))
+
+        with it("should refuse the rename, so the format's failure says why"):
+            expect(lambda: _again(self.refusing)).to(raise_error(OwnLinesNotWritten, contain("cannot write the rename")))
+
+    with context("whose place there is at a line of the file"):
+        with before.each:
+            self.node = _card_renamed_at(3)
+            self.written = self.node._place_renamed("markdown", NodeChange("CardedClass", "cart", "cart.py", "rename", {"name": "Basket"}, node_name="Cart"))
+
+        with it("should write the rename there"):
+            expect(self.node.renamed).to(equal(["Basket"]))

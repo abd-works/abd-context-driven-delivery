@@ -191,7 +191,7 @@ class _EndedWorker:
 with describe("the file of the last answer a worker gave a graph"):
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made())
-        self.answer = HeldAnswer(_EndedWorker())
+        self.answer = HeldAnswer(_EndedWorker(), lambda: {})
         self.file = self.folder / "answer-1.json"
         self.file.write_text("{}", encoding="utf-8")
         self.answer.keep(self.file)
@@ -285,7 +285,7 @@ class _ReplacedUntilCleared(list):
 # the worker was reading.
 with describe("an answer on disk that the graph replaces with a newer one"):
     with before.each:
-        self.answer = HeldAnswer(_LiveWorker())
+        self.answer = HeldAnswer(_LiveWorker(), lambda: {})
         self.folder = Path(SPEC_FOLDERS.made())
         self.replaced = _answer_on_disk(self.folder, "answer-1.json")
         self.answer.keep(self.replaced)
@@ -330,7 +330,7 @@ with describe("a worker's answer the graph has taken"):
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made())
         self.answer = self.folder / "answer-1.json"
-        self.held = HeldAnswer(_LiveWorker())
+        self.held = HeldAnswer(_LiveWorker(), lambda: {})
         graph = Graph()
         build = WorkerBuild(graph, _WritingWorker(), threading.Lock(), None, self.held)
         build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(graph)), self.answer)
@@ -344,6 +344,70 @@ with describe("a worker's answer the graph has taken"):
 
     with it("still stands for the graph while the kept worker holds it in memory"):
         expect(self.held.file).to(equal(self.answer))
+
+
+def _answered(held: HeldAnswer, answer: Path) -> None:
+    """Have a build carry out an order with answer as its worker's answer, let it go and the graph keep it, as a build
+    run apart from the server does (``GraphBuild._run_apart``)."""
+    graph = Graph()
+    build = WorkerBuild(graph, _WritingWorker(), threading.Lock(), None, held)
+    try:
+        build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(graph)), answer)
+    finally:
+        held.let_go(answer)
+    held.keep(answer)
+
+
+# Card 788945c3c553: every run of ux_render_heavy_spec left a cdd-graph-answers folder in its temporary folder. The
+# folder was kept for the graph's life and removed only as the graph went, which a cdd server stopped from outside never
+# runs.
+with describe("the answers folder of a graph"):
+    with before.each:
+        self.held = HeldAnswer(_LiveWorker(), lambda: {})
+        self.answer = self.held.next_file()
+
+    with after.each:
+        shutil.rmtree(self.answer.parent, ignore_errors=True)
+
+    with context("once the graph has taken a worker's answer, with no other build waiting on a file of it"):
+        with before.each:
+            _answered(self.held, self.answer)
+
+        with it("is removed"):
+            expect(self.answer.parent.exists()).to(be_false)
+
+        with it("is made again for the next build's answer"):
+            following = self.held.next_file()
+            following.write_text("{}", encoding="utf-8")
+            expect(following.read_text(encoding="utf-8")).to(equal("{}"))
+
+    with context("while another build waits on a file of it for its worker's answer"):
+        with it("stays, so that build's worker can write its answer there"):
+            waiting = self.held.next_file()
+            _answered(self.held, self.answer)
+            expect(waiting.parent.is_dir()).to(be_true)
+
+    with context("holding the copy a start opened the graph from, which the answer replaced"):
+        with before.each:
+            self.copy = self.held.copy_for_open()
+            self.copy.write_text("{}", encoding="utf-8")
+            self.held.opened_from(self.copy, self.held.revision)
+            _answered(self.held, self.answer)
+
+        with it("stays while the copy may still be read by a worker"):
+            expect(self.copy.is_file()).to(be_true)
+
+        with it("is removed once the next build has removed the copy"):
+            _answered(self.held, self.held.next_file())
+            expect(self.answer.parent.exists()).to(be_false)
+
+    with context("whose copy a start let go of, the graph not being opened from it"):
+        with it("is removed"):
+            copy = self.held.copy_for_open()
+            copy.write_text("{}", encoding="utf-8")
+            self.held.let_go(self.answer)
+            self.held.let_go(copy)
+            expect(copy.parent.exists()).to(be_false)
 
 
 class _OrderRefused:
@@ -371,7 +435,7 @@ with describe("a worker's order the disk refuses to write for lack of space"):
         self.worker = _CountedWorker()
         self.turn = threading.Lock()
         self.folder = Path(SPEC_FOLDERS.made())
-        build = WorkerBuild(Graph(), self.worker, self.turn, None, HeldAnswer(self.worker))
+        build = WorkerBuild(Graph(), self.worker, self.turn, None, HeldAnswer(self.worker, lambda: {}))
         try:
             build.carry_out(_OrderRefused, self.folder / "answer-1.json")
             self.failure = None
@@ -406,7 +470,7 @@ with describe("a worker that could not write its answer for lack of space"):
         self.answer = self.folder / "answer-1.json"
         self.answer.write_text("half an answer", encoding="utf-8")
         graph = Graph()
-        build = WorkerBuild(graph, _AnsweringWorker(NO_SPACE_EXIT), self.turn, None, HeldAnswer(_LiveWorker()))
+        build = WorkerBuild(graph, _AnsweringWorker(NO_SPACE_EXIT), self.turn, None, HeldAnswer(_LiveWorker(), lambda: {}))
         try:
             build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), self.answer)
             self.failure = None
@@ -435,7 +499,7 @@ with describe("a worker that could not write its answer for lack of space"):
 
         with it("fails as the worker's build failed, as before"):
             graph = Graph()
-            build = WorkerBuild(graph, _AnsweringWorker(1), threading.Lock(), None, HeldAnswer(_LiveWorker()))
+            build = WorkerBuild(graph, _AnsweringWorker(1), threading.Lock(), None, HeldAnswer(_LiveWorker(), lambda: {}))
             failure = None
             try:
                 build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), self.answer)
@@ -475,7 +539,7 @@ def _saved_file_in(folder: Path, text: str = "{}") -> Path:
 with describe("the graph's saved file, holding what the graph holds"):
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made())
-        self.answer = HeldAnswer(_LiveWorker())
+        self.answer = HeldAnswer(_LiveWorker(), lambda: {})
         self.saved = _saved_file_in(self.folder)
         self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
 
@@ -529,7 +593,7 @@ with describe("the graph's saved file, holding what the graph holds"):
 # file left to name, and its first build wrote the whole graph into the worker's order in the server's interpreter.
 with describe("a copy of the saved file's bytes a restarted server opened the graph from"):
     with before.each:
-        self.answer = HeldAnswer(_LiveWorker())
+        self.answer = HeldAnswer(_LiveWorker(), lambda: {})
         self.copy = self.answer.copy_for_open()
         self.copy.write_text("{}", encoding="utf-8")
         self.answer.opened_from(self.copy, self.answer.revision)
@@ -553,7 +617,7 @@ with describe("a copy of the saved file's bytes a restarted server opened the gr
 with describe("the graph's saved file, saved while a worker's answer stands for the graph"):
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made())
-        self.answer = HeldAnswer(_LiveWorker())
+        self.answer = HeldAnswer(_LiveWorker(), lambda: {})
         self.answered = self.folder / "answer-1.json"
         self.answer.worker_gave(self.answered)
         self.answer.keep(self.answered)
@@ -587,7 +651,7 @@ with describe("the graph's saved file, saved at a count of changes the graph has
     with it("does not stand for the graph"):
         folder = Path(SPEC_FOLDERS.made())
         try:
-            answer = HeldAnswer(_LiveWorker())
+            answer = HeldAnswer(_LiveWorker(), lambda: {})
             saved = _saved_file_in(folder)
             before_change = answer.revision
             answer.changed()
@@ -634,7 +698,7 @@ with describe("a worker's order that starts from the graph's saved file"):
 # worker its own order naming answer-2.json, a refresh's answer the worker held alone and no longer held.
 with describe("the answer a kept worker holds alone, as it holds a refresh's, with no file on disk"):
     with before.each:
-        self.answer = HeldAnswer(_LiveWorker())
+        self.answer = HeldAnswer(_LiveWorker(), lambda: {})
         self.folder = Path(SPEC_FOLDERS.made())
         self.file = self.folder / "answer-1.json"
         self.answer.worker_gave(self.file)
@@ -1013,7 +1077,7 @@ with describe("a worker's build whose order starts from an answer removed before
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made())
         graph = Graph()
-        held = HeldAnswer(_LiveWorker())
+        held = HeldAnswer(_LiveWorker(), lambda: {})
         removed = self.folder / "answers" / "answer-11.json"
         held.worker_gave(removed)
         held.keep(removed)

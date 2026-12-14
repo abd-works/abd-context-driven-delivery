@@ -95,7 +95,7 @@ with story("Switch Format On And Synch It"):
             self.project.call("story.rename", file=STORY_MAP, read_path=REMOVE_BOOK, name="Remove One Book")
         with when("the Person switches the drawio format on in the Story UI"):
             # Person -> story-map.activate_format("drawio") -> FidelitySessionOutput.choose_format -> Graph.synch
-            #   -> Graph._synched(FidelityFormat stories/story_map/drawio) -> PersistentNode.write_in("drawio", change)
+            #   -> Graph._synched(FidelityFormat stories/story_map/drawio) -> PersistentNode.written_behind_in("drawio", change)
             #   -> ChangeLog.passed(stories/story_map/drawio, position)
             self.project.call("story-map.activate_format", file=STORY_MAP, format="drawio")
         with then(".context/story-map.drawio holds both changes"):
@@ -110,7 +110,7 @@ with story("Switch Format On And Synch It"):
                 self.project.call("story.rename", file=STORY_MAP, read_path=path, name=name)
         with when("the Person opens the story map in the Story UI"):
             # Person -> story-map.show -> StoryMap.format_states -> ChangeLog.state_of(stories/story_map/whiteboard, active)
-            self.badge = self.project.badge("whiteboard")
+            self.badge = self.project.badge("claude_artifact")
         with then("the whiteboard badge is grey and shows 3"):
             expect((self.badge["active"], self.badge["behind"])).to(equal((False, 3)))
 

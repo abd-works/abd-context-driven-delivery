@@ -7,16 +7,20 @@ from __future__ import annotations
 
 import json
 import threading
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 from harness.drawio import DrawioFile
-from harness.graph.change_log import ChangeLog
+from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
+from harness.graph.graph_build import BuildOrder, BuildTask
+from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_reads import GraphReads
-from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, Rendered
+from harness.graph.saved_graph import SavedGraph, file_stamp
+from harness.guidance.practice_formats import DrawnPart, Rendered
 from harness.markdown.format import Format
 from harness.whiteboard import Box
 
@@ -134,25 +138,33 @@ class EditedGraphOfModel(GraphOfModel):
 
 class DrawingFormats:
     """A practice's formats that draw a *DrawnModel* in draw.io: each node a cell whose id is its path's last part,
-    said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes."""
+    said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes. A drawing of it
+    is drawn again over the drawing as it is, as a class diagram's is (``draws_over_drawing``)."""
 
-    def __init__(self, misreads: bool = False) -> None:
+    draws_over_drawing = True
+
+    def __init__(self) -> None:
         self.renders = 0
         # How many nodes its renders drew, one for each cell.
         self.nodes_drawn = 0
-        # Whether a part drawn alone reads back as another part, so it is drawn whole; and how many nodes the whole has.
-        self.misreads = misreads
-        self.whole = 0
         # The drawing each render was drawn onto, empty for one drawn onto no drawing.
         self.drawn_onto: list[str] = []
         # Whether each render was made only to say the ids it gives its cells (*DrawnPaths* ``saying_ids_only``).
         self.ids_only: list[bool] = []
+
+    def writing(self, file: str) -> DrawingFormats:
+        """These formats, which draw every file the same way: no format of them is chosen by fidelity."""
+        return self
 
     def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
         return graph.model
 
     def drawn_parts(self, drawn: DrawnModel) -> tuple[DrawnPart, ...] | None:
         """None: a rename is drawn by rendering the whole model."""
+        return None
+
+    def part_drawn_alone(self, drawn: DrawnModel, path: str) -> None:
+        """None: an edit inside one part is drawn by rendering the whole model."""
         return None
 
     def render(self, request: Any) -> Rendered:
@@ -162,13 +174,29 @@ class DrawingFormats:
         self.ids_only.append(DrawnPaths.is_saying_ids_only())
         drawing = DrawioFile()
         page = drawing.add_page("Model", "model")
-        if self.misreads and len(request.drawn.nodes) < self.whole:
-            raise PartDrawnWhole("the part reads back as another")
         for turn, (path, label) in zip(request.drawn.turns, request.drawn.nodes):
             cell = f"n--{path.rsplit('/', 1)[-1]}"
             DrawnPaths.drawn(cell, path)
             page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
         return Rendered(request.format, drawing.save())
+
+
+class KeepingFormats(DrawingFormats):
+    """*DrawingFormats* of a practice whose render onto a drawing keeps each cell the drawing holds that the model does
+    not draw, read by its words as something a person drew, as the UX map's does (``UxMap.keep_what_only``): a cell
+    drawn under its old name is drawn again beside the cell of the new one, so its drawings are drawn again onto no
+    drawing (``draws_over_drawing``)."""
+
+    draws_over_drawing = False
+
+    def render(self, request: Any) -> Rendered:
+        drawn = request.drawn
+        if not str(request.previous).strip():
+            return super().render(request)
+        labels = {label for _path, label in drawn.nodes}
+        kept = [(f"kept/{cell.label.lower()}", cell.label) for cell in DrawioFile.from_text(request.previous).whole.cells
+                if cell.is_vertex and cell.id.startswith("n--") and cell.label not in labels]
+        return super().render(replace(request, drawn=DrawnModel(*drawn.nodes, *kept)))
 
 
 class HeldApartFormats(DrawingFormats):
@@ -208,8 +236,8 @@ class _RenderedApart:
 
 
 class PartDrawingFormats(DrawingFormats):
-    """*DrawingFormats* that say the parts a drawing shows, each a node by its path and its label, and draw the node
-    renamed alone."""
+    """*DrawingFormats* that say the parts a drawing shows, each a node by its path and its label, and the part of the
+    model at a path, which a removal's cells are found by rendering alone."""
 
     def drawn_parts(self, drawn: DrawnModel) -> tuple[DrawnPart, ...]:
         return tuple(DrawnPart(path, label) for path, label in drawn.nodes)
@@ -217,9 +245,38 @@ class PartDrawingFormats(DrawingFormats):
     def part_drawn(self, drawn: DrawnModel, path: str) -> DrawnModel:
         return DrawnModel(*[node for node in drawn.nodes if node[0] == path or node[0].startswith(path + "/")])
 
-    def part_drawn_alone(self, drawn: DrawnModel, path: str) -> DrawnModel | None:
-        """The node at path, a node at the top of the model, with every node under it, each at its turn in the whole
-        model, so its cell is placed as a render of the whole places it."""
-        self.whole = len(drawn.nodes)
-        held = [(turn, node) for turn, node in zip(drawn.turns, drawn.nodes) if node[0] == path or node[0].startswith(path + "/")]
-        return DrawnModel(*[node for _turn, node in held], turns=tuple(turn for turn, _node in held))
+
+class KeptWorkerSaving:
+    """The graph's kept worker carrying out each order at once: it answers the graph as the server holds it and, when
+    the order saves, writes that graph to the graph's saved file and notes the save beside its answer, as the worker's
+    save does, at the change log's last position; or writes nothing, as a save the disk refuses leaves the file (writes).
+    A change made after its save (logged_after) is appended to the graph's change log once it has saved."""
+    is_alive = True
+    generation = 0
+
+    def __init__(self, graph: Graph, writes: bool = True, logged_after: NodeChange | None = None) -> None:
+        self._graph = graph
+        self._writes = writes
+        self._logged_after = logged_after
+        self.tasks: list[BuildTask] = []
+
+    def run(self, files: list[str]) -> int:
+        task = BuildOrder.from_text(Path(files[0]).read_text(encoding="utf-8")).task
+        self.tasks.append(task)
+        position = self._graph.changes.last_position
+        built = SavedGraph.from_graph(self._graph).at_log_position(position)
+        Path(files[1]).write_text(built.text, encoding="utf-8")
+        if task.saves and self._writes:
+            path = self._graph.saved_file.path
+            path.write_text(built.text, encoding="utf-8")
+            GraphFileWritten(path, file_stamp(path), frozenset(built.practices), position).written_at(files[4])
+        if self._logged_after is not None:
+            self._graph.changes.append(self._logged_after)
+        return 0
+
+
+def kept_worker_saving(graph: Graph, writes: bool = True, logged_after: NodeChange | None = None) -> KeptWorkerSaving:
+    """Give graph a kept worker that saves it as its orders say (*KeptWorkerSaving*)."""
+    worker = KeptWorkerSaving(graph, writes, logged_after)
+    graph.build._worker = worker
+    return worker

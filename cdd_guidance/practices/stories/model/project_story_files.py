@@ -19,7 +19,6 @@ from cdd_guidance.practices.stories.model.story_map_files import (
     StoryMapFiles,
     is_story_map_file,
     path_from,
-    preferred_maps,
 )
 from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode, same_story
 from cdd_guidance.practices.stories.model.story_recording import StorySource, StorySources
@@ -173,11 +172,11 @@ class ProjectStoryFiles:
 
     def _maps_to_read(self, paths: list[Path], tests: list[Path]) -> list[Path]:
         """The story maps among paths, and the map beside each story test and scenarios markdown file among them, which
-        reads that file's scenarios as they are now: one file per map, its markdown before its drawio
-        (``preferred_maps``)."""
-        maps = [path for path in paths if is_story_map_file(path)]
+        reads that file's scenarios as they are now: each map in markdown, its current format, since a drawing of a map is
+        a render format the graph reads no story from (CDR 0006)."""
+        maps = [path for path in paths if is_story_map_file(path) and path.suffix.lower() == ".md"]
         scenario_files = [path for path in paths if path.suffix.lower() == ".md" and path.name.endswith(STORY_FILE_SUFFIXES)]
-        return preferred_maps(maps + [found for found in self._maps_beside(tests + scenario_files) if found not in maps])
+        return maps + [found for found in self._maps_beside(tests + scenario_files) if found not in maps]
 
     def _take_map(self, merged: StoryMap, read: StoryMap) -> None:
         """The epics of read onto merged, with the increments of the thin slice beside it and the stories its scenarios

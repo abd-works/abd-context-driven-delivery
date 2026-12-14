@@ -116,11 +116,6 @@ class KeptGraph:
             self._built_anew(order, result, changes_file)
         self._answer = result
 
-    @property
-    def last_answer(self) -> SavedGraph | None:
-        """The graph as this worker answered it last, written whole; none before its first order."""
-        return None if self._answered is None else self._answered.saved
-
     def save_noted_at(self, note: str) -> None:
         """Write at note what the last order's save of the graph wrote, when it saved it, so the cdd server counts the
         save as its own rather than writing the whole graph again in its interpreter (card cfed10d7d049)."""
@@ -136,9 +131,8 @@ class KeptGraph:
         if changes is not None:
             changes.written_at(changes_file)
             return
-        built = SavedGraph.from_graph(self._graph)
-        built.written_at(result)
-        self._answered = AnsweredGraph(self._graph, built)
+        SavedGraph.from_graph(self._graph).written_at(result)
+        self._answered = AnsweredGraph(self._graph)
 
     def _built_anew(self, order: BuildOrder, result: str, changes_file: str) -> None:
         """Carry the order out on a graph of its own made from the order's state, writing the graph it built at result,
@@ -147,19 +141,17 @@ class KeptGraph:
             raise AnswerGone(order.state_file)
         self._graph = Graph(order.held_practices())
         if not order.answers_changes:
-            built = self._graph.build.carry_out(order)
-            built.written_at(result)
-            self._answered = AnsweredGraph(self._graph, built)
+            self._graph.build.carry_out(order).written_at(result)
+            self._answered = AnsweredGraph(self._graph)
             return
-        # A refresh is answered from the graph as the order sent it, kept apart from the one the graph holds, whose
-        # facts the refresh changes: written from the graph as held, so its edges name their ends by the nodes' own ids,
-        # not by a second copy of each decoded from the order's file (card b9425cd866d9).
+        # A refresh is answered from the graph as the order sent it: the answer keeps a fingerprint of each node and
+        # edge as held then, never a second copy of the graph (card bf5aab794c17).
         self._graph.build.hold_sent(order)
-        self._answered = AnsweredGraph(self._graph, SavedGraph.from_graph(self._graph))
+        self._answered = AnsweredGraph(self._graph)
         self._edits_taken(order)
         self._carried_out_held(order, result, changes_file)
         if Path(changes_file).is_file():
-            self._answered.saved.written_at(result)
+            SavedGraph.from_graph(self._graph).written_at(result)
 
     def _edits_taken(self, order: BuildOrder) -> None:
         """Take the nodes the server's graph holds of the files its edits wrote since this worker's last answer, which
@@ -190,7 +182,7 @@ class KeptGraph:
             return None
         if order.held_keys != sorted(self._graph.practices.held):
             return None
-        return GraphChanges.between(self._answered.saved, order.state)
+        return GraphChanges.between(SavedGraph.from_graph(self._graph), order.state)
 
 
 def _failure_written_at(errors: str, failure: str) -> None:

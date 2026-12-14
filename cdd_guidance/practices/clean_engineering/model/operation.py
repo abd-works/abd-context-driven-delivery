@@ -25,6 +25,9 @@ _SIGNATURE = re.compile(r"^(_?\w+)\s*\((.*)\)\s*(?::\s*(.+))?$")
 # A doc comment that opens a body, and a line that stands for a body nobody has written yet.
 _DOC_COMMENT = re.compile(r"""^\s*(?:\"{3}[\s\S]*?\"{3}|'{3}[\s\S]*?'{3}|/\*[\s\S]*?\*/)""")
 _NOT_WRITTEN_YET = re.compile(r"""^(?:pass|\.\.\.|raise NotImplementedError(?:\(.*\))?|throw new Error\(['"]not implemented['"]\);?)$""")
+# A constructor's statement that stores a value on the property it names, and one that calls the base class's constructor.
+_STORES_A_PARAMETER = re.compile(r"^(?:self|this)\.(\w+)(?:\s*:\s*[^=]+)?\s*=\s*(\w+);?$")
+_BASE_CONSTRUCTED = re.compile(r"^(?:super\(\)\.__init__|super)\((.*)\);?$")
 
 
 class Parameter(OoadNode):
@@ -96,10 +99,27 @@ class Operation(InvariantHolder, OoadNode):
     def has_body(self) -> bool:
         """Whether its body holds a statement that does something. A body that is empty, only ``pass`` or an
         ellipsis, only a doc comment, or only the line that fails until it is written (``raise NotImplementedError``,
-        ``throw new Error('not implemented')``) is no body: an operation declared so far and not yet written."""
+        ``throw new Error('not implemented')``) is no body: an operation declared so far and not yet written. Nor is a
+        constructor's that only stores each of its parameters on the property of its name and hands its parameters to
+        the base class's constructor (``_declared_by_signature``), which a render of the model writes from the signature
+        alone: a domain model rendered to Python was read at the tactics fidelity for its constructors, so the model
+        fidelity found none of the files it had just written (card 4c5738cf56a8)."""
         written = _DOC_COMMENT.sub("", self.body.text)
         statements = [line.strip() for line in written.splitlines() if line.strip() and not line.strip().startswith(("#", "//"))]
-        return any(not _NOT_WRITTEN_YET.match(statement) for statement in statements)
+        return any(not _NOT_WRITTEN_YET.match(statement) and not self._declared_by_signature(statement) for statement in statements)
+
+    def _declared_by_signature(self, statement: str) -> bool:
+        """Whether statement, one of a constructor's, says only what its signature says: ``self.total = total`` for one of
+        its parameters, or the base class's constructor called with its parameters alone."""
+        if not self.is_constructor:
+            return False
+        given = {parameter.name for parameter in self.parameters}
+        stored = _STORES_A_PARAMETER.match(statement)
+        if stored:
+            return stored.group(1) == stored.group(2) and stored.group(2) in given
+        handed = _BASE_CONSTRUCTED.match(statement)
+        arguments = [argument.strip() for argument in handed.group(1).split(",") if argument.strip()] if handed else None
+        return arguments is not None and all(argument in given for argument in arguments)
 
     @property
     def body_text(self) -> str:

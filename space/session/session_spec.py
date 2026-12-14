@@ -23,6 +23,7 @@ from expects import be, be_a, contain, end_with, equal, expect, have_len, raise_
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_reads import GraphReads
+from harness.graph.render_stamps import RenderedBy
 from harness.guidance.guidance import PracticeGuidance
 from harness.installation.data_class import data_of
 from harness.guidance_actions import GuidanceAction
@@ -1256,6 +1257,66 @@ with description("a practice"):
     with after.each:
         self.home.close()
 
+    # One project for every example here, made once: each reads what the session and the calls after it answered and
+    # changes nothing, and making a project on disk and switching to its session for each example took one of them past
+    # the unit budget on a loaded machine (162 ms, card 301b0a3138e6).
+    with context("that a practice has been invoked, then asked for by the calls after it"):
+        with before.all:
+            self.asked_home = ExampleHome()
+            self.asked_repo = Path(SPEC_FOLDERS.made())
+            # Marked as a project's root, so finding the checkout that holds it stops here instead of climbing the temp folder.
+            (self.asked_repo / ".git").mkdir()
+            self.asked_work = self.asked_repo / "work"
+            self.asked_work.mkdir()
+            Sessions.of_project(self.asked_repo).switch("alpha", self.asked_work, create=True)
+            self.asked = Sessions.of_project(self.asked_repo).current()
+            self.asked_practice = self.asked.practice("bdd")
+            self.asked_graph = self.asked.graph
+            self.next_call = Sessions.of_project(self.asked_repo).current()
+            self.next_practice = self.next_call.practice("bdd")
+            self.extending = self.asked.practice("ddd").guidance.working_set.extended
+            self.extended = self.asked.practice("clean_engineering").guidance
+
+        # The process lets go of the project's sessions, and with them its graph and practices, so a run of many
+        # examples does not keep them to its end.
+        with after.all:
+            SERVED_SESSIONS.forget_under(self.asked_repo)
+            shutil.rmtree(self.asked_repo, ignore_errors=True)
+            self.asked_home.close()
+
+        with it("should hold that practice's guidance in memory"):
+            expect(isinstance(self.asked_practice.guidance, PracticeGuidance)).to(equal(True))
+
+        with it("should be the one practice the session's graph holds"):
+            expect(self.asked_graph.practices.held["bdd"]).to(be(self.asked_practice.guidance))
+
+        with it("should know the session's graph"):
+            expect(self.asked_practice.guidance.reading.graph).to(be(self.asked_graph))
+
+        with it("should be the same practice the next call in the session works with"):
+            expect(self.next_practice.guidance).to(be(self.asked_practice.guidance))
+
+        with it("should hold the practice it extends from the same session"):
+            expect(self.extending).to(be(self.extended))
+
+        with it("should open its graph on its workpath"):
+            expect(self.asked_practice.guidance.reading.in_graph.source_root).to(equal(str(self.asked_work.resolve())))
+
+        with it("should be the same graph on the next call in the session"):
+            expect(self.next_call.graph).to(be(self.asked_graph))
+
+        with it("should have one output for that practice, whichever call asks"):
+            expect(self.next_call.practices["bdd"]).to(be(self.asked_practice))
+
+        with it("should return that same practice on the next ask"):
+            expect(self.asked.practice("bdd") is self.asked_practice).to(equal(True))
+
+        with it("should list every practice CDD has, opened or not"):
+            expect(sorted(self.asked.practices)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+
+        with it("should start with the practice enabled"):
+            expect(self.asked_practice.enabled).to(equal(True))
+
     with context("that a practice has been invoked"):
         with before.each:
             self.repo = Path(SPEC_FOLDERS.made())
@@ -1274,30 +1335,6 @@ with description("a practice"):
             SERVED_SESSIONS.forget_under(self.repo)
             shutil.rmtree(self.repo, ignore_errors=True)
 
-        with it("should hold that practice's guidance in memory"):
-            expect(isinstance(self.opened.guidance, PracticeGuidance)).to(equal(True))
-
-        with it("should be the one practice the session's graph holds"):
-            expect(self.session.graph.practices.held["bdd"]).to(be(self.opened.guidance))
-
-        with it("should know the session's graph"):
-            expect(self.opened.guidance.reading.graph).to(be(self.session.graph))
-
-        with it("should be the same practice the next call in the session works with"):
-            expect(Sessions.of_project(self.called).current().practice("bdd").guidance).to(be(self.opened.guidance))
-
-        with it("should hold the practice it extends from the same session"):
-            expect(self.session.practice("ddd").guidance.working_set.extended).to(be(self.session.practice("clean_engineering").guidance))
-
-        with it("should open its graph on its workpath"):
-            expect(self.opened.guidance.reading.in_graph.source_root).to(equal(str(self.work.resolve())))
-
-        with it("should be the same graph on the next call in the session"):
-            expect(Sessions.of_project(self.called).current().graph).to(be(self.session.graph))
-
-        with it("should have one output for that practice, whichever call asks"):
-            expect(Sessions.of_project(self.called).current().practices["bdd"]).to(be(self.opened))
-
         # (S) Session --> Read Saved Graph When First Opened
         with context("with a graph loaded and saved in its workpath"):
             with before.each:
@@ -1308,15 +1345,6 @@ with description("a practice"):
                 reopened = Sessions(self.repo).current().graph
                 practice = reopened.practices.held["clean_engineering"]
                 expect([node.name for node in practice.reading.in_graph.nodes()]).to(contain("Order"))
-
-        with it("should return that same practice on the next ask"):
-            expect(self.session.practice("bdd") is self.opened).to(equal(True))
-
-        with it("should list every practice CDD has, opened or not"):
-            expect(sorted(self.session.practices)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
-
-        with it("should start with the practice enabled"):
-            expect(self.opened.enabled).to(equal(True))
 
         with context("with the practice default folders"):
             with it("should point that practice's folder at its default workspace folder under workpath"):
@@ -1534,22 +1562,22 @@ with description("a practice"):
             with it("should point that practice's folder at the workpath"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.work.resolve()))
 
-        with context("with config.json default_formats naming diagram formats for every fidelity"):
+        with context("with config.json formats switching on the diagram formats for every fidelity"):
             with before.each:
                 from harness.installation.context_config import ContextConfig
 
-                ContextConfig(self.repo).update(default_formats={"*": ["default", "drawio", "whiteboard"], "stories.scenarios": ["python"]})
+                ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "claude_artifact"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.stories = self.home.sessions(self.called).current().practice("stories")
 
-            with it("should choose a fidelity's own default and the diagram formats it writes until the session chooses"):
-                expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "whiteboard"]))
+            with it("should choose a fidelity's current group and the diagram formats it writes until the session chooses"):
+                expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "claude_artifact"]))
 
-            with it("should choose what the project names for that one fidelity over its defaults for every fidelity"):
+            with it("should choose what the project switches on for that one fidelity over what it switches on for every fidelity"):
                 expect(self.stories.fidelities["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
-            with it("should keep what the session chooses over the project's defaults"):
-                chosen = self.stories.fidelities["story_map"].session_output.choose_format("whiteboard", False)
+            with it("should keep what the session chooses over what the project switches on"):
+                chosen = self.stories.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
                 expect(chosen.chosen_formats).to(equal(["markdown", "drawio"]))
 
         with context("with a root a person chose for the practice"):
@@ -1805,7 +1833,8 @@ with description("a session whose branch changed code in the folder it works in"
 
 # UX's front-end code is reviewed against the screens it was built from: its view code is Clean Engineering's code to
 # review, so the files a person reviews for it are the IA's and the mockup's, the design canvas opening at its link.
-# The information architecture's drawing draws a UX screen: a drawing that draws none is another practice's.
+# UX is read from its UX map, ux.json, so the information architecture's drawing is only rendered: it is the IA's because
+# ia's render stamped it, as the graph's render stamps say, and a drawing no UX render stamped is no UX fidelity's.
 _CHECKOUT_SITE_MAP = '<mxfile host="drawio-ux"><diagram name="Site Map"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>'
 
 
@@ -1827,7 +1856,10 @@ with description("a session whose UX work has an information architecture, a pub
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text, encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        ux = self.home.sessions(self.repo).current().practice("ux")
+        session = self.home.sessions(self.repo).current()
+        site_map = self.work / "checkout" / ".context" / "information-architecture.drawio"
+        session.graph.render_stamps.stamp(site_map, _CHECKOUT_SITE_MAP, RenderedBy("ux", "ia"))
+        ux = session.practice("ux")
         self.reviewed = ux.fidelities["front_end_code"].session_output.written.files_to_review()
         self.design_view = ux.design_view
 
@@ -1840,7 +1872,7 @@ with description("a session whose UX work has an information architecture, a pub
 
     # The canvas is kept in the UX practice's root (``ux`` under the workpath by default), as story_canvas.md says.
     with it("should review the design canvas at the link it is published at"):
-        expect([(entry.path, entry.link) for entry in self.reviewed["claude_design"]]).to(
+        expect([(entry.path, entry.link) for entry in self.reviewed["claude_artifact"]]).to(
             equal([("work/ux/design-canvas/version-1/project/canvas.json", "https://claude.ai/artifact/checkout-canvas")])
         )
 
@@ -1879,13 +1911,13 @@ with description("a session whose story map is drawn on a whiteboard") as self:
             _publish(self.work / ".context" / "story-map.whiteboard", "https://claude.ai/artifact/story-board")
 
         with it("should list the whiteboard file at its board's address"):
-            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["whiteboard"]]).to(
+            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["claude_artifact"]]).to(
                 equal([("work/.context/story-map.whiteboard", "https://claude.ai/artifact/story-board")])
             )
 
     with context("that was never published"):
         with it("should list the whiteboard file at no address"):
-            expect([entry.link for entry in self.story_map.session_output.written.files()["whiteboard"]]).to(equal([""]))
+            expect([entry.link for entry in self.story_map.session_output.written.files()["claude_artifact"]]).to(equal([""]))
 
     # A board regenerated after people edited the first one is published as a new version beside it
     # (story-map.version-2.whiteboard), so their edits survive; requested 2026-11-18: "no whiteboard link there for
@@ -1898,7 +1930,7 @@ with description("a session whose story map is drawn on a whiteboard") as self:
             _publish(second, "https://claude.ai/artifact/story-board-2")
 
         with it("should list the latest version at its board's address"):
-            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["whiteboard"]]).to(
+            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["claude_artifact"]]).to(
                 equal([("work/.context/story-map.version-2.whiteboard", "https://claude.ai/artifact/story-board-2")])
             )
 
@@ -1955,18 +1987,22 @@ with description("a session's guidance selection") as self:
         with it("should have every practice selected, as the session works on each until one is turned off"):
             expect(all(practice.is_selected for practice in self.session.guidance_selection().practices)).to(equal(True))
 
-    # Requested 2026-11-16: "make sure design canvas is a filter option for UX".
+    # Requested 2026-11-16: "make sure design canvas is a filter option for UX". Since CDR 0006 the design canvas is the
+    # Claude artifact the UX mockup draws, filtered as a diagram.
     with context("that has Specification and UX selected"):
-        with it("should offer the canvas format, the design canvas the UX mockup writes"):
+        with it("should offer the design canvas the UX mockup writes under the diagram filter"):
             self.session.guidance.select(["specification"], ["ux"], None)
             selected = self.session.guidance
-            expect([(format.label, format.formats) for format in selected.formats if format.label == "canvas"]).to(equal([("canvas", ["claude_design"])]))
+            expect(next(format.formats for format in selected.formats if format.label == "diagram")).to(contain("claude_artifact"))
 
     # Reported 2026-12-06 (issue #144): pressing code on the chat bar was refused as a whole because scenarios held python
     # as its only format. The chip is a filter, so the press flips it whatever that check finds.
     with context("that has Specification and Stories selected, with scenarios holding python alone"):
         with before.each:
             self.session.guidance.select(["specification"], ["stories"], None)
+            scenarios = self.session.practice("stories").guidance.fidelities.entries["scenarios"].session_output
+            scenarios.choose_formats(["python"], True)
+            scenarios.choose_formats(["markdown"], False)
 
         with context("that has the code chip pressed off"):
             with it("should raise nothing"):
@@ -3019,8 +3055,10 @@ with description("the owners of a checkout's branches, while answers are served"
 
 
 with description("a session read for a board") as self:
+    # Each example makes its own project, so each removes it, after the sessions that hold it are let go.
     with after.each:
         self.home.close()
+        shutil.rmtree(self.repo, ignore_errors=True)
 
     with before.each:
         self.home = ExampleHome()

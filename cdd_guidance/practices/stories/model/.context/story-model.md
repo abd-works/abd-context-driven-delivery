@@ -651,11 +651,11 @@ The model TypeScript and JavaScript share; they write with a *BraceStoryWriting*
 
 ## ReshapedStoryFile
 
-The scenarios a render brings, written onto the story file already there (`CodeStoryMap.reshape(rendered, existing)`, which the Render action asks of a format's adapter). The file is edited where it stands, matched story to story, scenario to scenario and step to step by their words: a member both hold stays as the file has it; one only the render holds is written in empty; one only the file holds stays with its code under a line saying it is no longer in the model. Only lines are added, so the same scenarios written onto the result change nothing. A file the language finds no story block in, such as a step library, is left as it is.
+The scenarios a render brings, written onto the story file already there (`CodeStoryMap.reshape(rendered, existing)`, which the Render action asks of a format's adapter). The file is edited where it stands, matched by path: story to story and scenario to scenario by the names that are their paths, and step to step by its place in its scenario (the Stories schema's `named_by: place`), the steps chained onto each counted after it, never by a step's words. A member both hold stays as the file has it; a step at the same place whose words the scenarios write otherwise stays with its line and code and is named with the line the scenarios now write (`changed`, which the Render action answers as `signature_differs`), an example the scenarios link by path and the story test names in words counting as the same words; one only the render holds is written in empty; one only the file holds stays with its code under a line saying it is no longer in the model. Only lines are added, so the same scenarios written onto the result change nothing. A file the language finds no story block in, such as a step library, is left as it is.
 
 ------
 + reshaped(): Reshaped
-	// the text to save, the members kept and the members added, each named story.scenario.step
+	// the text to save, the members kept, added and changed, each named story.scenario.step
 
 ## ScriptStoryMap : BraceStoryMap
 

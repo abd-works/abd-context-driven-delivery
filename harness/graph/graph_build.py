@@ -45,7 +45,7 @@ from harness.graph.overlays_read import OverlaysRead
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
 from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN, RulesBatchNotYetRun, RulesBatchNotYetRunDocument
-from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph, SavedGraphFile, file_stamp
+from harness.graph.saved_graph import GraphChanges, GraphDocument, NodeFacts, SavedGraph, SavedGraphFile, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -521,7 +521,8 @@ class HeldAnswer:
     opened from or saved to its file, names the graph as it was then, and any change since makes the file stale. A
     change an edit made in place by writing files leaves the file standing for the graph once the worker takes the nodes
     the graph holds of those files (``file_with_edits``, *EditedNodes*), so the next refresh starts from it rather than from the whole graph. A worker writes its
-    answers in a folder of the graph's own, removed with it, and each answer's file is removed once the graph has taken
+    answers in a folder of the graph's own, removed once it holds nothing and no build waits on a file of it (``let_go``),
+    and with the graph, and each answer's file is removed once the graph has taken
     it (*WorkerBuild*), so an answer stands only while the kept worker that gave it holds it in memory; once that worker
     is stopped, the graph's saved file stands when it holds what the graph holds, else the next order holds the graph
     written in (card e16432afb63d). The saved file is never removed, and stands only while it holds what it
@@ -529,10 +530,18 @@ class HeldAnswer:
     graph a cdd server opened from its saved file stands on a copy of the bytes it read, in its answers folder
     (``copy_for_open``), which no other server saves again, and which is removed once an answer replaces it (#217)."""
 
-    def __init__(self, worker: KeptWorkerProcess) -> None:
+    def __init__(self, worker: KeptWorkerProcess, root_facts_now: Callable[[], dict[str, NodeFacts]]) -> None:
+        """worker, the graph's kept worker; root_facts_now, the facts each practice of the graph keeps on its root as it
+        holds them now, by practice."""
         # Every read and change of the state below is made under it, one thread at a time (``_one_at_a_time``).
         self._lock = threading.RLock()
+        self._root_facts_now = root_facts_now
+        # The root facts of each practice as the file standing for the graph holds them, by practice.
+        self._root_facts_held: dict[str, NodeFacts] = {}
         self._folder: Path | None = None
+        # The files of the folder handed out (``next_file``) that their build or start has not let go of yet: the
+        # folder is removed only while none is out, since a worker may yet write one there.
+        self._handed: set[Path] = set()
         self._file: Path | None = None
         # The saved file's time and size when it stood for the graph, while _file is the graph's own saved file or the
         # copy it was opened from; none while _file is a worker's answer.
@@ -608,7 +617,27 @@ class HeldAnswer:
         # A temp folder clean-up can remove the folder while the server runs; make it again so the worker can write.
         self._folder.mkdir(parents=True, exist_ok=True)
         self._count += 1
-        return self._folder / f"answer-{self._count}.json"
+        file = self._folder / f"answer-{self._count}.json"
+        self._handed.add(file)
+        return file
+
+    @_one_at_a_time
+    def let_go(self, file: Path) -> None:
+        """Note that the build or start handed file (``next_file``) needs it no more: remove it unless it stands for the
+        graph, and remove the graph's answers folder once it holds nothing and no build waits on a file of it, so the
+        next file makes it again. Kept for the graph's life, the folder was removed only as the graph went, which a cdd
+        server stopped from outside never runs, so every stop left one behind (card 788945c3c553)."""
+        self._handed.discard(file)
+        if file != self._file:
+            file.unlink(missing_ok=True)
+        self._remove_folder_when_unused()
+
+    def _remove_folder_when_unused(self) -> None:
+        folder = self._folder
+        if folder is None or self._handed or not folder.is_dir() or any(folder.iterdir()):
+            return
+        # Removed as the graph's going removes it: a folder another program holds a moment longer stays until next time.
+        shutil.rmtree(folder, ignore_errors=True)
 
     @_one_at_a_time
     def keep(self, file: Path) -> None:
@@ -630,8 +659,9 @@ class HeldAnswer:
         opened it. Standing on the shared file, that save left the graph no file to name, and the restart's first build
         sent the worker the whole graph, written in the server's interpreter, which held calls for seconds (#217)."""
         if revision != self._revision:
-            copy.unlink(missing_ok=True)
+            self.let_go(copy)
             return
+        self._handed.discard(copy)
         self._stand_on(copy, file_stamp(copy), revision, owned=True)
 
     @_one_at_a_time
@@ -686,6 +716,7 @@ class HeldAnswer:
         self._taken_at = revision
         self._edited_at = revision
         self._edited = set()
+        self._root_facts_held = self._root_facts_now()
 
     @property
     @_one_at_a_time
@@ -715,6 +746,14 @@ class HeldAnswer:
         if self._edited_at != self._revision or self._kept_file is None:
             return None
         return self._kept_file, sorted(self._edited)
+
+    @property
+    @_one_at_a_time
+    def root_facts_held(self) -> dict[str, NodeFacts]:
+        """The facts each practice keeps on its root as the file standing for the graph holds them, by practice: what the
+        graph held when the file came to stand for it, so the nodes edits wrote since carry only how those facts changed
+        (*EditedNodes*), not the facts whole, about 15 MB on this repository after a restart (card e4ac104994da)."""
+        return self._root_facts_held
 
     @_one_at_a_time
     def answer_gone(self) -> None:
@@ -926,7 +965,7 @@ class GraphBuild:
         # changed, read again once its answer is taken, since it was made from the graph before (``read_again_after_build``).
         self._watching: list[ChangedMeanwhile] = []
         self._read_again_after_build: list[Path] = []
-        self._answer = HeldAnswer(self._worker)
+        self._answer = HeldAnswer(self._worker, self._root_facts_now)
         # How many builds a worker carries out for this graph now, or waits to: each while the call that asked for it
         # waits.
         self._builds_apart = 0
@@ -998,15 +1037,19 @@ class GraphBuild:
         try:
             if not reads.holds_whole_read:
                 return True
-            return self._saved_by_worker()
+            return self.saved_by_worker()
         finally:
             reads.changing.release()
 
-    def _saved_by_worker(self) -> bool:
+    def saved_by_worker(self) -> bool:
         """Have the kept worker take the nodes of the files the edits since its last answer wrote (*EditedNodes*), which
         holds the graph then, and save it to the graph's saved file, without running the rules; whether the file now
         holds what the graph holds: written by that save, with nothing changed meanwhile, which the worker's order could
-        not have held."""
+        not have held. Called holding the graph's reads, as the idle stop (``saved_before_stop``) and a restart's
+        catch-up (``GraphReads.save_caught_up``) do: the worker writes the whole graph in its own process, where the
+        server's interpreter took 7 s for this repository's 245 MB graph (card a173d234a52f). Nothing for a graph
+        changed by something no file read again accounts for, which only the whole graph written into an order could
+        save."""
         if self._answer.file_with_edits is None or self._read_again_after_build:
             return False
         self.graph.scope = self.graph.scope.refreshing([])
@@ -1035,8 +1078,8 @@ class GraphBuild:
 
     @property
     def refreshing(self) -> bool:
-        """Whether the build under way in this process, or the last one when none is, is a refresh, whose reach notes
-        what it changes (*RuleReach*) until the next build starts."""
+        """Whether the build under way in this process is a refresh, whose reach notes what it changes (*RuleReach*)
+        until the build is done."""
         return self._reach is not None
 
     def facts_may_be_set_on(self, node: Node) -> bool:
@@ -1072,6 +1115,10 @@ class GraphBuild:
     def opened_from(self, copy: Path, revision: int) -> None:
         """Note that copy holds the saved bytes the graph was opened from, what it held at revision (``HeldAnswer.opened_from``)."""
         self._answer.opened_from(copy, revision)
+
+    def let_go(self, file: Path) -> None:
+        """Note that the start handed file (``copy_for_open``) needs it no more (``HeldAnswer.let_go``)."""
+        self._answer.let_go(file)
 
     @property
     def stands_on_saved_file(self) -> bool:
@@ -1201,6 +1248,7 @@ class GraphBuild:
             build = WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile, self._answer)
             build.carry_out(lambda: self._order(task, state), answer)
         finally:
+            self._answer.let_go(answer)
             with self._builds_apart_guard:
                 self._builds_apart -= 1
             self._idle.order_ended(time.monotonic())
@@ -1310,9 +1358,25 @@ class GraphBuild:
         self._warming = task.warms
         try:
             self._carry_out(task.step, task.checks, task.rules_batch)
+            self._warming = False
+            self._finish(task)
         finally:
             self._warming = False
-        self._finish(task)
+            self._reach_let_go()
+
+    def _reach_let_go(self) -> None:
+        """Let go of the reach of the refresh just built, and have each open practice settle the places it keeps
+        (``PlacesHeld.settle``) and what its reading keeps for its next read (``PracticeReading.refresh_ends``), so none
+        keeps the nodes the refresh let go of once it is done: kept until the next build, the reach's nodes from before
+        and the places' nodes let go of kept the 26,000 nodes a refresh of 360 files replaced, and the 380,000 edges they
+        reach, about 270 MB, alive in a kept worker (card d8e1a081e014), and Clean Engineering's kept operations 11,000
+        to 13,000 more (card 8ec20655334b)."""
+        if self._reach is None:
+            return
+        self._reach = None
+        for practice in self.graph.practices.opened.values():
+            practice.reading.in_graph.places.settle()
+            practice.reading.refresh_ends()
 
     def _hold(self, saved: SavedGraph) -> None:
         self.graph.practices.hold(saved)
@@ -1348,6 +1412,10 @@ class GraphBuild:
         saving.written()
         return self.graph.saved_file.held
 
+    def _root_facts_now(self) -> dict[str, NodeFacts]:
+        """The facts each open practice keeps on its root, as the graph holds them now, by practice."""
+        return {key: practice.reading.in_graph.root.facts for key, practice in self.graph.practices.opened.items()}
+
     def _order(self, task: BuildTask, state: SavedGraph | None) -> BuildOrder:
         """task as a worker carries it out: from state when one is given, else from what the graph holds now, which
         is the file of the worker's last answer while the graph has not changed since it took it, so the server writes
@@ -1370,7 +1438,7 @@ class GraphBuild:
         # graph into the order held the server's turn for a minute, and reading a story map again after a story's
         # rename took the worker 16 s (card 0ac705f75cda).
         answer, files = edited
-        return BuildOrder.from_graph(graph, task, answer, self._answer.saved_stamp, EditedNodes.of_paths(graph, files))
+        return BuildOrder.from_graph(graph, task, answer, self._answer.saved_stamp, EditedNodes.of_paths(graph, files, self._answer.root_facts_held))
 
     def _carry_out(self, step: BuildStep, checks: bool = True, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;

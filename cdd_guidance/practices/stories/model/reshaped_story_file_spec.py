@@ -2,8 +2,12 @@
 
 Each language's part is only the setup: the format that reads and writes its story tests, and the Pack Order story
 test as a person wrote it in that language, with a comment and a helper between its scenarios. Every example after
-that is shared: the scenarios change (a step added, removed or renamed, a scenario added), the format renders them,
-and the render is written onto the file. No example names a language."""
+that is shared: the scenarios change (a step added, removed or renamed, a scenario added, the examples its steps name
+linked), the format renders them, and the render is written onto the file. No example names a language.
+
+A step is the step at its place in its scenario, as the Stories schema names it (``named_by: place``), never the step
+of the same words: a step whose words the scenarios change, or whose example they link where the story test reads it
+in the step's body, is still the step at that place, so it keeps its line and its code."""
 
 from expects import be_empty, contain, equal, expect
 from mamba import before, context, description, included_context, it, shared_context
@@ -20,6 +24,8 @@ _PACKS_RENAMED = "the Shop Clerk packs the paid Order"
 _KEEPS = f"the {ORDER_LINK} unpaid order keeps status submitted"
 _LISTED = "the Shop Clerk sees the Order in the packed list"
 _NO_LONGER = "no longer in the model"
+_PAID = "[paid order](#fulfil-order/pack-orders/pack-order/paid-order)"
+_UNPAID = "[unpaid order](#fulfil-order/pack-orders/pack-order/unpaid-order)"
 
 
 def _scenario(name: str, order: int, steps: list[tuple[StepType, str, list[str]]]) -> Scenario:
@@ -36,19 +42,22 @@ def _scenario(name: str, order: int, steps: list[tuple[StepType, str, list[str]]
     return scenario
 
 
-def _pack_order(*, packs: str = _PACKS, listed: bool = False, keeps: bool = True, twice: bool = False) -> StoryMap:
-    """The Pack Order story as its scenarios say it: as the story test has it, or with one change."""
+def _pack_order(*, packs: str = _PACKS, listed: bool = False, keeps: bool = True, twice: bool = False, linked: bool = False) -> StoryMap:
+    """The Pack Order story as its scenarios say it: as the story test has it, or with one change. Linked, each step
+    links the example it names by the example's path, as markdown scenarios write it, where the story test writes its
+    name in words and reads it in the step's body."""
+    paid, unpaid = (_PAID, _UNPAID) if linked else ("paid order", "unpaid order")
     story = Story("Pack Order", 1)
     story.actors = ["Shop Clerk"]
     story.scenarios.append(_scenario(_PACK, 1, [
-        (StepType.GIVEN, f"the Shop keeps {ORDER_LINK} paid order", []),
+        (StepType.GIVEN, f"the Shop keeps {ORDER_LINK} {paid}", []),
         (StepType.WHEN, packs, []),
-        (StepType.THEN, f"the {ORDER_LINK} paid order has status packed", [_LISTED] if listed else []),
+        (StepType.THEN, f"the {ORDER_LINK} {paid} has status packed", [_LISTED] if listed else []),
     ]))
     story.scenarios.append(_scenario(_REFUSE, 2, [
-        (StepType.GIVEN, f"the Shop keeps {ORDER_LINK} unpaid order", []),
+        (StepType.GIVEN, f"the Shop keeps {ORDER_LINK} {unpaid}", []),
         (StepType.WHEN, _PACKS, []),
-        (StepType.THEN, 'the Shop refuses with "order 1002 is not paid"', [_KEEPS] if keeps else []),
+        (StepType.THEN, 'the Shop refuses with "order 1002 is not paid"', [_KEEPS.replace("unpaid order", unpaid)] if keeps else []),
     ]))
     if twice:
         story.scenarios.append(_scenario(_TWICE, 3, [(StepType.GIVEN, f"the Shop keeps {ORDER_LINK} paid order", []), (StepType.WHEN, _PACKS, [])]))
@@ -151,6 +160,11 @@ with shared_context("a render written onto the story test already there"):
             marked = [line for line in self.reshaped.text.splitlines() if _NO_LONGER in line]
             expect([_KEEPS in line for line in marked]).to(equal([True]))
 
+        with it("should write the mark on the dropped step itself, never in the body of the step before it"):
+            lines = self.reshaped.text.splitlines()
+            at = next(index for index, line in enumerate(lines) if _NO_LONGER in line)
+            expect(lines[at + 1].lstrip().startswith(("}).and(", ".and("))).to(equal(False))
+
         with it("should keep the step in its scenario, with its code"):
             expect(self.story_test.steps_read_from(self.reshaped.text, _REFUSE)).to(contain(_KEEPS))
 
@@ -162,23 +176,31 @@ with shared_context("a render written onto the story test already there"):
         with before.all:
             self.reshaped = self.story_test.reshaped_by(_pack_order(packs=_PACKS_RENAMED))
 
-        with it("should lose no line the file holds"):
-            expect(self.story_test.lines_lost_in(self.reshaped.text)).to(be_empty)
+        with it("should leave the file as it is"):
+            expect(self.reshaped.text).to(equal(self.story_test.existing))
 
-        with it("should keep the step under its old words, for its code to be moved"):
-            expect(self.reshaped.kept).to(equal([f"Pack Order.{_PACK}.{_PACKS}"]))
+        with it("should keep nothing apart and add nothing, since the step at that place is the same step"):
+            expect((self.reshaped.kept, self.reshaped.added)).to(equal(([], [])))
 
-        with it("should add the step under its new words, empty"):
-            expect(self.reshaped.added).to(equal([f"Pack Order.{_PACK}.{_PACKS_RENAMED}"]))
+        with it("should name the step as written otherwise, with the line the scenarios now write for it"):
+            expect([(member, _PACKS_RENAMED in line) for member, line in self.reshaped.changed.items()]).to(equal([(f"Pack Order.{_PACK}.{_PACKS}", True)]))
 
-        with it("should write the marking line directly above the step it keeps, not above the step it adds"):
-            lines = self.reshaped.text.splitlines()
-            below = lines[next(index for index, line in enumerate(lines) if _NO_LONGER in line) + 1]
-            expect((_PACKS in below, _PACKS_RENAMED in below)).to(equal((True, False)))
+        with it("should change nothing when the same scenarios are rendered onto it again"):
+            once, twice = self.story_test.reshaped_twice_by(_pack_order(packs=_PACKS_RENAMED))
+            expect(twice).to(equal(once))
 
-        with it("should hold both steps in the scenario"):
-            steps = self.story_test.steps_read_from(self.reshaped.text, _PACK)
-            expect([_PACKS in steps, _PACKS_RENAMED in steps]).to(equal([True, True]))
+    with context("with scenarios that link the examples the story test names in words"):
+        with before.all:
+            self.reshaped = self.story_test.reshaped_by(_pack_order(linked=True))
+
+        with it("should leave the file as it is"):
+            expect(self.reshaped.text).to(equal(self.story_test.existing))
+
+        with it("should keep nothing apart and add nothing"):
+            expect((self.reshaped.kept, self.reshaped.added)).to(equal(([], [])))
+
+        with it("should name no step as written otherwise, since the story test reads the example in the step's body"):
+            expect(self.reshaped.changed).to(equal({}))
 
     with context("with a scenario the scenarios gained"):
         with before.all:

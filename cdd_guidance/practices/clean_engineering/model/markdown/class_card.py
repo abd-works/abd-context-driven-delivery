@@ -7,8 +7,8 @@ members under its heading, read onto a class and written from one.
     	// a note on the property
     ----                                operations below
     + addLine(book: Book): Line
-    	-> Line.create                  a call the operation makes
     	// an invariant the operation keeps
+    	-> Line.create                  a call the operation makes
     - recalculate()                     a private operation, read as `_recalculate`
     ---<<runs>>--> Git                  a dependency on another class
 
@@ -79,10 +79,15 @@ def member_declared(declaration: str) -> "Property | Operation":
     """The member declaration writes as a member line of a class card, such as `position: int` or `- _write(change:
     NodeChange): None`, `+ ` before it unless it marks its access: an operation when its name is followed by its
     parameters, else a property. A declaration that writes no member is refused (*NoMemberWritten*)."""
-    line = declaration.strip() if declaration.strip()[:1] in ("+", "-", "#", "~") else f"+ {declaration.strip()}"
+    written = declaration.strip()
+    private = written.startswith("private ")
+    if private:
+        written = written[len("private "):].strip()
+    line = written if written[:1] in ("+", "-", "#", "~") else f"{'-' if private else '+'} {written}"
     member = _operation_in(line) if _OPERATION_LINE.match(line) else _property_in(line)
     if member is None:
         raise NoMemberWritten(declaration)
+    member.is_private = private or line.startswith("- ")
     return member
 
 
@@ -335,8 +340,8 @@ def _constructor_line(oclass: OoadClass, constructors: List[Operation]) -> str:
 
 
 def lines_under(callees: List[str], notes: List[str]) -> List[str]:
-    """The calls and notes written under a member, indented."""
-    return [f"\t{CALL} {callee}" for callee in callees] + [f"\t{NOTE} {note}" for note in notes]
+    """The notes and calls written under a member, indented, notes first as the model files hold them."""
+    return [f"\t{NOTE} {note}" for note in notes] + [f"\t{CALL} {callee}" for callee in callees]
 
 
 def public_line(body: str) -> str:

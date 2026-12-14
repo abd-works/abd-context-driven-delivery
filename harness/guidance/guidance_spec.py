@@ -371,10 +371,10 @@ with description("practice guidance with fidelities examples and templates besid
             expect(str(rendered)).to(contain("<p>"))
 
     with context("with fidelity set at invoke on practice guidance"):
-        with it("should resolve active format from the named fidelity default format"):
+        with it("should resolve active format from the named fidelity's own format"):
             first = self.guidance.fidelities
             first.current = first["sketch"]
-            self.guidance.format = first["sketch"].default_format or self.guidance.format
+            self.guidance.format = first["sketch"].own_format or self.guidance.format
             expect(self.guidance.fidelities is first).to(equal(True))
             expect(self.guidance.toolset_collections).to(equal([first]))
             expect(self.guidance.fidelities.current.name).to(equal("sketch"))

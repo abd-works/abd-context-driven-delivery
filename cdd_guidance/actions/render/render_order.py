@@ -65,7 +65,7 @@ class RenderOrder:
         """request, whose content is the text read from its files, as a worker draws it at the fidelity request works
         at."""
         fidelity = request.fidelity
-        formats = fidelity.practice_guidance.formats
+        formats = fidelity.formats
         return cls({
             "fidelity": fidelity.slug,
             "module": type(fidelity.practice_guidance).__module__,
@@ -96,7 +96,7 @@ class RenderOrder:
         """The render the order asks for, at fidelity, the fidelity the worker made from the order's slug, drawing the
         model the order hands over when it hands one, and keeping the target by the model it hands of the target."""
         document = self._document
-        formats = fidelity.practice_guidance.formats
+        formats = fidelity.formats
         request = RenderRequest(Format(document["format"]), document["content"], Format(document["source"]), document["previous"], document["folder"], fidelity)
         if document["held"]:
             request = replace(request, held=formats.drawn_from_order(document["held"], request))

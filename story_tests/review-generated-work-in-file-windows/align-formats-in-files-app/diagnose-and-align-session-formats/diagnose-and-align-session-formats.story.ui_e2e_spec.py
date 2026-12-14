@@ -35,7 +35,7 @@ def _seed_fill_cart(root: Path) -> None:
     (root / STORY_MAP).parent.mkdir(parents=True, exist_ok=True)
     (root / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
     practices = {key: {"enabled": False} for key in ("ux", "ddd", "bdd", "clean_engineering")}
-    practices["stories"] = {"enabled": True, "formats": {"story_map": ["markdown", "drawio", "whiteboard"]}}
+    practices["stories"] = {"enabled": True, "formats": {"story_map": ["markdown", "drawio", "claude_artifact"]}}
     session = {"name": FILL_CART, "title": "Fill cart", "guidance": {"stages": ["discovery"]}, "practices": practices, "outputs": {"stories": {"root": ".context"}}}
     (root / f".sessions/{FILL_CART}").mkdir(parents=True)
     (root / f".sessions/{FILL_CART}/session.json").write_text(json.dumps(session), encoding="utf-8")

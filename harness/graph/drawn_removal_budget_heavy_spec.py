@@ -22,7 +22,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 _EPICS, _SUB_EPICS, _STORIES = 20, 8, 5
 _BUDGET_SECONDS = 1.0
 _STORY_MAP = ".context/story-map.md"
-_FORMATS = ("drawio", "whiteboard")
+_FORMATS = ("drawio", "claude_artifact")
 _SESSION = ".sessions/budget/session.json"
 _TOOLSETS = (
     "space.session.sessions:Sessions",

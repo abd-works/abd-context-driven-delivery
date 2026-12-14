@@ -58,9 +58,10 @@ class _FixturesThatBuild:
 class _CanvasDrawn:
     """A story canvas that records, in drawn, whether the classes its steps name were read when it rendered."""
 
-    def __init__(self, drawn: list, made: dict) -> None:
+    def __init__(self, drawn: list, made: dict, pages: list | None = None) -> None:
         self._drawn = drawn
         self._classes_read = made["classes_read"]
+        self.pages = pages or []
 
     def render(self) -> "_CanvasDrawn":
         self._drawn.append(self._classes_read)
@@ -75,8 +76,8 @@ with description("Ux fidelity and format defaults"):
         with before.each:
             self.ux = Ux(fidelity="ia")
 
-        with it("should default format to drawio"):
-            expect(self.ux.format).to(equal("drawio"))
+        with it("should work in the UX map, its current group"):
+            expect(self.ux.format).to(equal("json"))
 
         with it("should retain fidelity ia"):
             expect(self.ux.fidelities.current.name).to(equal("ia"))
@@ -100,7 +101,7 @@ with description("Ux fidelity and format defaults"):
 
     with context("at each of its fidelities"):
         with it("should default to a format that fidelity writes"):
-            strays = [fidelity.name for fidelity in Ux().fidelities if fidelity.default_format.name not in fidelity.outputs]
+            strays = [fidelity.name for fidelity in Ux().fidelities if fidelity.own_format.name not in fidelity.outputs]
             expect(strays).to(equal([]))
 
     # A file list and the graph tree show the files a fidelity declares, so a file no fidelity declares is shown nowhere.
@@ -108,11 +109,11 @@ with description("Ux fidelity and format defaults"):
         with it("should hold the mockup's drawing in the epic's .context as the mockup's file"):
             expect(Ux().fidelities["mockup"].declared.includes("bookshop/.context/buy-a-book.drawio", "drawio")).to(equal(True))
 
-        with it("should hold the mockup's board beside its drawing as the mockup's file"):
-            expect(Ux().fidelities["mockup"].declared.includes("bookshop/.context/buy-a-book.whiteboard", "whiteboard")).to(equal(True))
+        with it("should hold the mockup's design canvas as the mockup's Claude artifact"):
+            expect(Ux().fidelities["mockup"].declared.includes("design-canvas/version-1/project/canvas.json", "claude_artifact")).to(equal(True))
 
         with it("should hold the information architecture's board beside its drawing"):
-            expect(Ux().fidelities["ia"].outputs["whiteboard"]).to(equal("{epic}/.context/information-architecture.whiteboard"))
+            expect(Ux().fidelities["ia"].outputs["claude_artifact"]).to(equal("{epic}/.context/information-architecture.whiteboard"))
 
         with it("should hold the UX map's ux-map.json in an epic's folder as the information architecture's file"):
             expect(Ux().fidelities["ia"].declared.includes("bookshop/ux-map.json", "json")).to(equal(True))
@@ -120,9 +121,9 @@ with description("Ux fidelity and format defaults"):
         with it("should hold the UX map's ux/ux.json as the information architecture's file"):
             expect(Ux().fidelities["ia"].declared.includes("ux/ux.json", "json")).to(equal(True))
 
-        with it("should offer the drawing and the board as formats a person picks for the mockup"):
+        with it("should offer the drawing and the design canvas as formats a person picks for the mockup"):
             outputs = Ux().fidelities["mockup"].outputs
-            expect(("drawio" in outputs, "whiteboard" in outputs)).to(equal((True, True)))
+            expect(("drawio" in outputs, "claude_artifact" in outputs)).to(equal((True, True)))
 
         with it("should hold a view written in TypeScript as the front end code's file"):
             expect(Ux().fidelities["front_end_code"].declared.includes("bookshop/src/CartView.tsx", "typescript")).to(equal(True))
@@ -177,8 +178,8 @@ with description("a mockup rendered to its board and back"):
         screen.append_region(region)
         ux_map.append_screen(screen)
         self.ux = Ux(fidelity="mockup")
-        board = self.ux.render("whiteboard", JsonUxMap.create().render(ux_map), source="json").content
-        self.back = JsonUxMap.create().parse(self.ux.render("json", board, source="whiteboard").content)
+        board = self.ux.render("claude_artifact", JsonUxMap.create().render(ux_map), source="json").content
+        self.back = JsonUxMap.create().parse(self.ux.render("json", board, source="claude_artifact").content)
 
     with it("should keep the scenario a control serves, with the place it is written at"):
         expect(self.back.screens[0].regions[0].controls[0].scenario_keys).to(equal([self.link]))
@@ -310,7 +311,10 @@ with description("Ux ensure_javascript tool"):
                     graph.current_drawing = lambda practices, call=None: self.rest_held
                     graph.after_rest = self.after_rest.append
                     self.kept_canvas = project_story_canvas.ProjectStoryCanvas
-                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, made)
+                    self.page = self.session.practices["ux"].folder / "design-canvas" / "version-1" / "project" / "screens" / "cart.dc.html"
+                    self.page.parent.mkdir(parents=True, exist_ok=True)
+                    self.page.write_text("<html><body>Cart</body></html>\n", encoding="utf-8")
+                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, made, [self.page])
                     self.ux.render_story_canvas()
 
                 with after.each:
@@ -318,6 +322,11 @@ with description("Ux ensure_javascript tool"):
 
                 with it("should render the canvas from Stories and UX, its classes left out"):
                     expect(self.drawn).to(equal([False]))
+
+                # Card 3ea25f483991: a fidelity lists a page in a render format only when a UX render stamped it.
+                with it("should list the screen page it wrote at mockup, stamped as mockup's render drew it"):
+                    written = self.session.practice("ux").fidelities["mockup"].session_output.written
+                    expect(written.holds(self.page)).to(be_true)
 
                 with context("that the rest of the graph is read"):
                     with before.each:

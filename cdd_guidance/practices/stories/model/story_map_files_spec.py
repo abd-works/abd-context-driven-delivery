@@ -101,6 +101,23 @@ with description("the nearest story map of a folder"):
             files = StoryMapFiles(self.root / "project" / "tests" / "place-order", top=self.root / "project")
             expect(_named(self.root, [files.nearest()])).to(equal(["project/.context/story-map.md"]))
 
+    with context("with a story map drawn in draw.io alone in the project"):
+        with before.each:
+            _write(self.root, "project/.context/story-map.drawio", "<mxfile></mxfile>")
+
+        with it("should find none, since a drawing is a render format the graph reads no story map from"):
+            files = StoryMapFiles(self.root / "project" / "tests" / "place-order", top=self.root / "project")
+            expect(files.nearest()).to(equal(None))
+
+    with context("with a story map in markdown and its drawing in the project"):
+        with before.each:
+            _write(self.root, "project/.context/story-map.drawio", "<mxfile></mxfile>")
+            _write(self.root, "project/.context/story-map.md", _MAP)
+
+        with it("should find the markdown"):
+            files = StoryMapFiles(self.root / "project" / "tests" / "place-order", top=self.root / "project")
+            expect(_named(self.root, [files.nearest()])).to(equal(["project/.context/story-map.md"]))
+
     with context("with no top named and a story map above a folder that sits in no git checkout"):
         with before.each:
             _write(self.root, ".context/story-map.md", _MAP)
@@ -140,11 +157,3 @@ with description("the story files of a project's .context"):
         with it("should not reach the story_tests beside it"):
             _write(self.root, "shop/notes.md", _MAP)
             expect(StoryMapFiles(self.root / "shop").scenario_files_below()).to(equal([]))
-
-
-with description("the story maps read from files listed in several formats"):
-    with it("should read a map's markdown and leave out its drawio"):
-        from cdd_guidance.practices.stories.model.story_map_files import preferred_maps
-
-        listed = [Path("shop/.context/story-map.drawio"), Path("shop/.context/story-map.md"), Path("other/story-map.drawio")]
-        expect(preferred_maps(listed)).to(equal([Path("shop/.context/story-map.md"), Path("other/story-map.drawio")]))

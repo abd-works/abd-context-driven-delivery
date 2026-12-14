@@ -74,6 +74,67 @@ class RulesNotRun:
         return self._root.data.get(RULES_NOT_RUN_FACT) or {}
 
 
+class RulesNotRunChangeRecord(TypedDict):
+    """A change of what a practice's rules have not yet run, as a worker's answer and an edit's order write it."""
+
+    ran_checks: list[str]
+    ran_nodes: list[str]
+    added_checks: list[str]
+    added_nodes: list[str]
+
+
+class RulesNotRunChange:
+    """What changed of what one practice's rules have not yet run (*RulesNotRun*) between two times: the checks and the
+    nodes whose rules ran, and those added. A worker's answer and an edit's order carry this, never the whole list:
+    after a restart the list names every node of the repository, about 15 MB, and each check after an edit sent it
+    whole both ways though a check runs the rules of a few dozen nodes (card e4ac104994da). Taken on a root whose list
+    differs from the one it was found against, it runs what ran and adds what was added there, and keeps the rest."""
+
+    def __init__(self, ran_checks: frozenset[str], ran_nodes: frozenset[str], added_checks: frozenset[str], added_nodes: frozenset[str]) -> None:
+        self.ran_checks = frozenset(ran_checks)
+        self.ran_nodes = frozenset(ran_nodes)
+        self.added_checks = frozenset(added_checks)
+        self.added_nodes = frozenset(added_nodes)
+
+    @classmethod
+    def between(cls, before: dict | None, after: dict | None) -> RulesNotRunChange | None:
+        """What changed from before to after, each the fact *RulesNotRun* keeps on a root, or none; none when nothing did."""
+        if before is after:
+            return None
+        checks_before, checks_after = set((before or {}).get("checks", ())), set((after or {}).get("checks", ()))
+        nodes_before, nodes_after = set((before or {}).get("nodes", ())), set((after or {}).get("nodes", ()))
+        change = cls(frozenset(checks_before - checks_after), frozenset(nodes_before - nodes_after), frozenset(checks_after - checks_before), frozenset(nodes_after - nodes_before))
+        return None if change.is_empty else change
+
+    @property
+    def is_empty(self) -> bool:
+        return not (self.ran_checks or self.ran_nodes or self.added_checks or self.added_nodes)
+
+    def applied_to(self, kept: dict | None) -> dict | None:
+        """The fact *RulesNotRun* keeps once this change is taken on kept, in the sorted order it keeps; none when no rule
+        is left not yet run."""
+        checks = [check for check in (kept or {}).get("checks", ()) if check not in self.ran_checks]
+        nodes = [node for node in (kept or {}).get("nodes", ()) if node not in self.ran_nodes]
+        if self.added_checks:
+            checks = sorted(set(checks) | self.added_checks)
+        if self.added_nodes:
+            nodes = sorted(set(nodes) | self.added_nodes)
+        return {"checks": checks, "nodes": nodes} if checks or nodes else None
+
+    @property
+    def record(self) -> RulesNotRunChangeRecord:
+        return {
+            "ran_checks": sorted(self.ran_checks),
+            "ran_nodes": sorted(self.ran_nodes),
+            "added_checks": sorted(self.added_checks),
+            "added_nodes": sorted(self.added_nodes),
+        }
+
+    @classmethod
+    def from_record(cls, record: RulesNotRunChangeRecord) -> RulesNotRunChange:
+        return cls(*(frozenset(record.get(name) or ()) for name in ("ran_checks", "ran_nodes", "added_checks", "added_nodes")))
+
+
 class RulesBatchNotYetRunDocument(TypedDict):
     """What a run of the rules runs of the rules not yet run, as a build's order writes it for the worker."""
 

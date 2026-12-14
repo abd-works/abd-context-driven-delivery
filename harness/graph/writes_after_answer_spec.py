@@ -9,10 +9,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import be_false, contain, equal, expect, have_len, raise_error
+from expects import be_false, be_true, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.thread_waits import WaitedLock
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, WaitedLock
 from harness.graph.change_log import ChangeLog
 from harness.graph.graph_reads import GraphReads
 from harness.graph.writes_after_answer import DrawingsAwaitedInsideATurn, WritesAfterAnswer
@@ -59,6 +59,8 @@ class _EditsOfAGraph:
         self.done: list[str] = []
         self.rendering = threading.Event()
         self.rendered = threading.Event()
+        # Whether the thread rendering slowly was a run in the background that gives way to calls alone, as it rendered.
+        self.gave_way_to_calls_alone: bool | None = None
 
     def answered(self, edit: str, drawn_slowly: bool = False) -> None:
         """Answer edit, leaving its writes in its other formats, and in its drawing, to be made after its answer."""
@@ -72,6 +74,7 @@ class _EditsOfAGraph:
         """Draw edit's drawing, rendering it with the graph let go, until told it rendered when drawn slowly."""
         with _holding(self.graph), WritesAfterAnswer.graph_let_go(self.graph):
             if slowly:
+                self.gave_way_to_calls_alone = any(run.thread == threading.get_ident() and run.gives_way_to_calls_alone for run in BACKGROUND_RUNS.now)
                 self.rendering.set()
                 self.rendered.wait(_WAIT_SECONDS)
         self.done.append(f"{edit} drawn")
@@ -101,6 +104,11 @@ with description("the writes of node edits made after each edit's answer") as se
 
         with it("should make the next edit before the drawing is written"):
             expect(self.before_drawn).to(equal(["first written", "second made"]))
+
+        # Card 64dc09dd646f: a class diagram's render held the interpreter, and an edit answered beside it waited for it
+        # after each system call: 1.9 s rather than 0.07 s.
+        with it("should render as a run in the background that gives way to the calls answered beside it"):
+            expect(self.edits.gave_way_to_calls_alone).to(be_true)
 
         with it("should write the drawing once it rendered"):
             self.edits.rendered.set()

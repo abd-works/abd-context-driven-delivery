@@ -16,12 +16,13 @@ from expects import contain, equal, expect
 from mamba import before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
-from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.drawn_again import DrawnAgain
+from harness.graph.render_stamps import RenderStamps
 from harness.markdown.format import Format
-from harness.graph.persistent_node import PersistentNodeNotFound
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNodeNotFound
 from harness.installation.data_class import data_of
-from harness.mcp.mcp_server import ProjectToolsets
+from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 _MODEL = "tools/.context/tools-model.md"
@@ -39,18 +40,27 @@ _GIVEN_ANSWER = "tools/given-answer"
 _TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
 
 
+# A section of the model markdown that is read as a class named by its whole heading, words, spaces and all, as
+# graph-populate-model.md writes "What a practice declares on its PracticeGuidance".
+_SECTION = "What a practice declares on its PracticeGuidance"
+_SECTION_PATH = "tools/what-a-practice-declares-on-its-practice-guidance"
+_SECTION_TEXT = f"## {_SECTION}\n\nThe graph names no practice.\n\n- `types` — its node types.\n"
+_FORMAT_SETTINGS = "The formats each fidelity of each practice is read and written in."
+
+
 class _ToolsProject:
     """A throwaway project holding the tools module, its model markdown and the code of its Queue, its session's
-    Clean Engineering model written in markdown, whose class tools run on a ProjectToolsets."""
+    Clean Engineering model written in markdown, whose class tools run on a ProjectToolsets; the model markdown ends
+    with more, such as a section, when given."""
 
-    def __init__(self, formats: tuple[str, ...] = ("markdown",)) -> None:
+    def __init__(self, formats: tuple[str, ...] = ("markdown",), more: str = "") -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
         session = self.root / ".sessions" / "main"
         session.mkdir(parents=True)
         practices = {"clean_engineering": {"enabled": True, "fidelities": {"model": {"formats": list(formats)}}}}
         (session / "session.json").write_text(json.dumps({"name": "main", "workpath": str(self.root), "practices": practices}), encoding="utf-8")
-        for relative, text in _FILES.items():
+        for relative, text in {**_FILES, _MODEL: _FILES[_MODEL] + (f"\n{more}" if more else "")}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         self.server = ProjectToolsets(project=self.root)
@@ -58,6 +68,22 @@ class _ToolsProject:
 
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self.server.invoke(tool, arguments), default=data_of))
+
+    def chat_call(self, tool: str, **arguments):
+        """What a chat's agent is sent for a call of tool, as the cdd server answers a chat (``McpHost.answer_for_chat``)."""
+        host = McpHost(self.server)
+        return json.loads(json.dumps(host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=host)), None), default=data_of))
+
+    def held_at_first_line(self, path: str) -> None:
+        """Have the graph hold the class at path at the document's first line, the line of another card, the title, as
+        a graph read back from its saved file held a card its read never placed before a saved line of 0 was kept as no
+        line (card e48b9d7f40ab)."""
+        session = ToolCall({}, self.root).session
+        session.session_graph.current_of("clean_engineering", [self.root / _MODEL])
+        graph = session.session_graph.graph
+        practice = next(each for each in graph.practices.opened.values() if each.key == "clean_engineering")
+        node = next(each for each in practice.reading.in_graph.nodes("OoadClass") if each.path == path)
+        node.source.start_line, node.source.end_line = 1, 1
 
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
@@ -71,7 +97,8 @@ class _ToolsProject:
         drawing = self.root / _DRAWING
         drawing.write_text("", encoding="utf-8")
         practice = next(each for each in graph.practices.opened.values() if each.key == "clean_engineering")
-        DrawnAgain(graph.file_texts, drawing, Format("drawio")).drawn_from_graph(practice.formats, graph, [self.root / _MODEL])
+        # Drawn as the project's own drawing was, before this graph wrote it, so it keeps no stamp of it.
+        DrawnAgain(RenderStamps(), drawing, Format("drawio")).drawn_from_graph(practice.formats, graph, [self.root / _MODEL])
         text = drawing.read_text(encoding="utf-8")
         drawing.write_text(re.sub(r'<diagram name="[^"]*" id="[^"]*"', '<diagram name="tools" id="page-tools"', text), encoding="utf-8")
         session.session_graph.read_again([drawing])
@@ -166,3 +193,40 @@ with description("a class added just after a class card of a module's model mark
         with it("should hold the new class in the module the markdown describes, not the code's package"):
             self.project.call("ooad-class.edit_description", file=_MODEL, read_path="tools/bot", description="A robot.")
             expect(self.project.text(_MODEL)).to(contain("## Bot\n\nA robot.\n"))
+
+    # Card b79f8c85c203: ooad-class.new_class_after on harness/graph/.context/graph-populate-model.md after FileTexts
+    # answered FileTexts, the class it was called on, rather than the class it added.
+    with description("by a chat's agent"):
+        with before.all:
+            self.project = _ToolsProject()
+            self.answered = self.project.chat_call("ooad-class.new_class_after", file=_MODEL, read_path=_QUEUE, name="Bot", description="A robot the chat hands cards to.")
+
+        with it("should answer the class it added"):
+            expect(self.answered["name"]).to(equal("Bot"))
+
+    # Card b79f8c85c203: ooad-class.new_class_after after "What a practice declares on its PracticeGuidance" was refused,
+    # the graph holding that section at no line of its own, and wrote a level-1 card at the end of the document's title.
+    with description("that is a section named by its whole heading"):
+        with before.all:
+            self.project = _ToolsProject(more=_SECTION_TEXT)
+            self.project.call("ooad-class.new_class_after", file=_MODEL, read_path=_SECTION_PATH, name="FormatSettings", description=_FORMAT_SETTINGS)
+
+        with it("should write the new class's card after the section, at the section's level"):
+            expect(self.project.text(_MODEL)).to(contain(f"- `types` — its node types.\n\n## FormatSettings\n\n{_FORMAT_SETTINGS}\n"))
+
+    with description("held by the graph at a line that heads another card"):
+        with before.all:
+            self.project = _ToolsProject(more=_SECTION_TEXT)
+            self.before = self.project.text(_MODEL)
+            self.project.held_at_first_line(_SECTION_PATH)
+            try:
+                self.project.call("ooad-class.new_class_after", file=_MODEL, read_path=_SECTION_PATH, name="FormatSettings", description=_FORMAT_SETTINGS)
+                self.refused = None
+            except OwnLinesNotWritten as refused:
+                self.refused = refused
+
+        with it("should refuse the add"):
+            expect(self.refused).not_to(equal(None))
+
+        with it("should leave the markdown as it was"):
+            expect(self.project.text(_MODEL)).to(equal(self.before))

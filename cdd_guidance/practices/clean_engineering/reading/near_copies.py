@@ -54,7 +54,7 @@ class NearCopies:
     def __init__(self, kept: "KeptOperations") -> None:
         self._runs = kept.of_each
         self._buckets = kept.groups("buckets")
-        self._copies = kept.groups("near copies")
+        self._copies = kept.groups("near copies", keyed_by_operation=True)
         # Where each operation sits, and its runs as a set, worked out once for this record.
         self._places: dict[int, tuple] = {}
         self._as_sets: dict[int, frozenset[int]] = {}

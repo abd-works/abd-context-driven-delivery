@@ -33,6 +33,7 @@ from space.kanban.board import (
 )
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
+from space.kanban.folder_stamps import FOLDER_STAMPS
 from space.kanban.report import Report, ReportFile
 from space.kanban.ticket_choices import TicketChoices
 from space.kanban.ticket_checkout import LeaveChoices, Leaving, TicketCheckout
@@ -1492,10 +1493,10 @@ class FidelityProgress(Work):
 
     def _gone_named_files(self, answers: FidelityAnswers, latest: ReportFile) -> str:
         """The files latest's violations name that are no longer there, joined: the names are kept with the report's
-        version, since reading them opens the saved graph, and only whether each is still there is asked on each read."""
+        version, since reading them opens the saved graph, and whether each is still there is asked of its folder on
+        each read, looking for the file only once the folder changed (*FolderStamps*)."""
         named = answers.answer(NAMED_FILES, latest.version, latest.named_files)
-        root = self._ticket.session.repo.root
-        return "|".join(path for path in named if not (root / path).exists())
+        return "|".join(FOLDER_STAMPS.gone(self._ticket.session.repo.root, named))
 
     @cached_property
     def _latest_read(self) -> Report:

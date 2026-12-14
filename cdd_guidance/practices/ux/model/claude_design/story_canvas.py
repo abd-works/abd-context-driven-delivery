@@ -43,7 +43,7 @@ _EXPLORER_TEMPLATE = Path(__file__).with_name("explorer.dc.html")
 # What the explorer says under its buttons while the graph holds only Stories and UX, so a reader knows why no step opens
 # a class: the canvas is rendered again with them once the rest of the graph is read.
 EXPLORER_CLASSES_STILL_READ = "Classes are still being read: this canvas is rendered again with them shortly."
-_CLASSES_NOTICE = ('<div class="sm-reading" style="padding: 6px 12px; border-bottom: 1px solid #2A2A2A; color: #9B9BA8; '
+_CLASSES_NOTICE = (f'<div class="sm-reading" style="padding: 6px 12px; border-bottom: 1px solid {BORDER}; color: {MUTED}; '
                    f'font-size: 12px">{EXPLORER_CLASSES_STILL_READ}</div>')
 _FNV_OFFSET = 0xCBF29CE484222325
 _FNV_PRIME = 0x100000001B3

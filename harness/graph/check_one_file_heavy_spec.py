@@ -167,8 +167,12 @@ class _CheckOfOneFile:
         return sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
 
     def _checked(self, paths: list[str], name: str) -> Path:
+        """Check paths as the check after an edit names them, each from the root (``ChangedArtifact._read_as_edited``):
+        the checked file keeps the nodes read from the files it names as their nodes name them, so a whole path names
+        none of them. The checked file still named the file while it kept the facts on the practices' roots, which name
+        it, until 8205d7d20 kept them out of a check's file, so the spec went red then (card b60121333034)."""
         checked = self.kept / name
-        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in paths], checked, apart=True, joins=True)
+        self.graph.reads.refreshed(paths, checked, apart=True, joins=True)
         return checked
 
     def leave(self) -> None:

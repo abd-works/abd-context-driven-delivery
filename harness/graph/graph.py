@@ -32,6 +32,7 @@ from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
+from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
@@ -55,6 +56,8 @@ from harness.graph.places_held import PlacesHeld
 from harness.graph.nodes_by_path import NodesByPath
 from harness.graph.nodes_touched import NodesTouched
 from harness.graph.violated_over_all import ViolatedOverAll
+from harness.graph.format_settings import FormatSettings
+from harness.installation.context_config import ContextConfig
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -143,6 +146,9 @@ class Source:
     _file_data = attribute_data("file", Annotated[str, SourceFile])
     _start_line_data = attribute_data("start_line", int)
     _end_line_data = attribute_data("end_line", int)
+
+    # Fixed fields, with no dictionary of its own: every node read from a file has one (card aef258b862b9).
+    __slots__ = ("file", "start_line", "end_line", "root", "_text")
 
     def __init__(self, path: str, line_start: int, line_end: int) -> None:
         self.file = path
@@ -701,8 +707,12 @@ class Node:
     def let_rules_go_unless_found(self) -> None:
         """Let this node's rules go when they found nothing here, as a check that ran them all leaves them: the next ask
         makes them again, and a node holding no violation reads as one whose rules were never made. Running the rules a
-        catch-up had not yet run on 26 000 nodes kept about 95 MB of rule objects for good (card b0242b16771f)."""
-        if self._rules is None or self._rules.violations:
+        catch-up had not yet run on 26 000 nodes kept about 95 MB of rule objects for good (card b0242b16771f). On a node
+        they found something on, only the rules that found it stay (card b60121333034)."""
+        if self._rules is None:
+            return
+        if self._rules.violations:
+            self._rules.keep_only_failing()
             return
         self._rules = None
         if self.practice is not None and self.practice.reading.in_graph is not None:
@@ -740,6 +750,19 @@ class Node:
         self.violations_changed()
         for violation in kept:
             self.rules.restore(violation)
+
+    def cut_ties(self) -> None:
+        """Cut the node's ties to the other nodes of its graph, as the graph lets go of it for good: its place in the
+        explorer tree with the groups the tree made under it (``NodeTree.cut_ties``), and its rules with the violations
+        they found. Each tie is a cycle, a node and its place, a parent and its children, a rule and its violations, and
+        a graph is frozen out of the collector's reach (*SettledHeap*), so a graph let go of stayed in the cdd server
+        whole, about 750 MB of this repository's, until a whole walk of the heap; with its ties cut, reference counting
+        frees the node as soon as nothing else holds it (card 31d5f328a751). A caller still holding the node reads its
+        name, facts and source as before, and finds it under no node, over none, and holding no violation."""
+        self.tree.cut_ties()
+        if self._rules is not None:
+            self._rules.cut_ties()
+            self._rules = None
 
     def violations_changed(self) -> None:
         """Note that the violations on this node came or went, for a reader that keeps them from one refresh to the next
@@ -901,7 +924,13 @@ class NodeTree:
     """One node's place in its practice's explorer tree, which the node makes once and keeps (``node.tree``): it puts
     the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes
     the node's entry with the entries below it. The node keeps its ``parent`` and ``children``; this part keeps whether
-    the node's own children are placed yet."""
+    the node's own children are placed yet.
+
+    Its fields are fixed (``__slots__``), and it holds no mapping of groups until its node has one: every node of a
+    graph has its place, 106,000 for main's graph, and a dictionary of fields and an empty mapping each held about
+    20 MB (card aef258b862b9)."""
+
+    __slots__ = ("_node", "_populated", "_in_tree", "_placed_whole", "_holders")
 
     def __init__(self, node: Node) -> None:
         self._node = node
@@ -914,7 +943,12 @@ class NodeTree:
         self._placed_whole = False
         # The group each kind of the node's relationship edges sits under, by kind, as placed since the node last left
         # the tree: a class related to thousands of others finds it at once, not along its children each time.
-        self._holders: dict[str, Node] = {}
+        self._holders: dict[str, Node] | None = None
+
+    def holder_of(self, kind: str) -> Node | None:
+        """The child named for kind that the node's grouped and relationship edges of that kind sit under, as placed
+        since the node last left the tree; none when it has none."""
+        return self._holders.get(kind) if self._holders is not None else None
 
     def populate(self, parent: Node | None = None) -> None:
         """Put the node under parent in the explorer tree, then each node its edges lead to under it, depth first, in
@@ -942,12 +976,14 @@ class NodeTree:
             yield node
 
     def leave(self) -> None:
-        """Take the node out of the explorer tree, so the next populate places it again from its practice's edges."""
+        """Take the node out of the explorer tree, so the next populate places it again from its practice's edges, and let
+        go of the groups the tree made under it, which that populate makes again (``_groups_let_go``)."""
+        self._groups_let_go()
         self._node._children = []
         self._node._parent = None
         self._populated = False
         self._in_tree = False
-        self._holders = {}
+        self._holders = None
 
     def rebuild(self) -> None:
         """Rebuild the explorer tree under the node, its practice's root, from its practice's edges after late-bound
@@ -1001,10 +1037,49 @@ class NodeTree:
             elif child._parent is node:
                 child._parent = None
                 freed.append(child)
+        self._groups_let_go()
         node._children = []
         self._populated = False
-        self._holders = {}
+        self._holders = None
         return freed
+
+    def cut_ties(self) -> None:
+        """Take the node out of the explorer tree for good, with the groups the tree made under it, as its graph lets go
+        of it (``Node.cut_ties``): the node and its place hold each other, as a parent and its children do, so none of
+        them was freed but by the collector. The place then belongs to no node."""
+        node = self._node
+        if node is None:
+            return
+        for group in self._groups_made():
+            group.tree.cut_ties()
+        node._children = []
+        node._parent = None
+        self._populated = False
+        self._in_tree = False
+        self._holders = None
+        self._node = None
+
+    def _groups_let_go(self) -> None:
+        """Let go of the groups the tree made under the node, as the node leaves the tree, whose next placing makes new
+        ones in their place: each group still held the nodes once placed under it, and it and its place hold each other,
+        so a tree placed whole again left every group it made before, 72,800 of this repository's graph, to the collector
+        (card 31d5f328a751). The practice no longer opens a group let go of by its id."""
+        groups = self._groups_made()
+        if not groups:
+            return
+        in_graph = self._node.practice.reading.in_graph
+        for group in groups:
+            in_graph.let_go_of_group(group)
+            group.tree.cut_ties()
+
+    def _groups_made(self) -> list[Node]:
+        """The groups the tree made under the node, each once: those among its children it is the place of, and those its
+        relationship edges' kinds sit under."""
+        node = self._node
+        found = {id(child): child for child in node._children if child.is_group and child._parent is node}
+        for holder in (self._holders or {}).values():
+            found.setdefault(id(holder), holder)
+        return list(found.values())
 
     def _is_direct_home(self, parent: Node) -> bool:
         """Whether parent, a node placing the node beside another node that already places it, is the node its first
@@ -1027,7 +1102,7 @@ class NodeTree:
             parent = edge.parent
             if any(child is node for child in parent._children):
                 return parent
-            holder = parent.tree._holders.get(edge.kind)
+            holder = parent.tree.holder_of(edge.kind)
             if holder is not None and (found is None or _home_rank(holder) > _home_rank(found)) and any(child is node for child in holder._children):
                 found = holder
         return found
@@ -1110,7 +1185,7 @@ class NodeTree:
     def _holder_for(self, kind: str) -> Node:
         """The child named for kind that grouped and relationship edges of that kind sit under, made the first time."""
         node = self._node
-        holder = self._holders.get(kind)
+        holder = self.holder_of(kind)
         if holder is not None and holder._parent is node:
             return holder
         holder = self._holder_named(kind)
@@ -1121,6 +1196,8 @@ class NodeTree:
             holder._parent = node
             node._children.append(holder)
             node.practice.reading.in_graph.hold_group(holder)
+        if self._holders is None:
+            self._holders = {}
         self._holders[kind] = holder
         return holder
 
@@ -1271,7 +1348,7 @@ class GraphExplorer:
     def correction_prompt(self, node_id: str, rule: str) -> str:
         """Return what Correct on the Graph app's banner sends the chat about rule broken on the node node_id: how to fix it test first, the node, its file and lines, the rule, the code, and what is wrong. Empty when the node does not break rule, or the graph holds no such node."""
         node = self.node(node_id)
-        broken = node.rules.entries.get(rule) if node is not None else None
+        broken = node.rules.of_slug(rule) if node is not None else None
         return broken.correction.prompt if broken is not None and broken.is_failing else ""
 
     def fix_prompt(self, filter: FilterRequest | None = None, node_id: str = "") -> str:
@@ -1369,8 +1446,9 @@ class PracticeNodes:
         # whether it came or went; none while no log is kept, or once the log could no longer say, as when every node is
         # forgotten.
         self._node_log: list[tuple[str, Node]] | None = None
-        # The nodes whose violations came or went (``Node.violations_changed``), for each reader that follows them.
-        self.judged = NodesTouched()
+        # The nodes whose violations came or went (``Node.violations_changed``), for each reader that follows them, each
+        # one let go of kept as what a reader needs of it (*NodeLetGo*).
+        self.judged = NodesTouched(self.holds_this)
         # Those of its nodes a rule over the whole working copy found a violation on.
         self.violated_over_all = ViolatedOverAll(self)
         self._by_path = NodesByPath(self)
@@ -1378,8 +1456,9 @@ class PracticeNodes:
         # Each node whose rules were made, by its id: the only ones a violation can be on (``ruled_nodes``).
         self._ruled: dict[int, Node] = {}
         # Each node held, let go of, placed, renamed, or whose own fact changed, for each reader that keeps what it
-        # worked out of the nodes: putting them in source order, and the parts that compare every operation.
-        self.touched = NodesTouched()
+        # worked out of the nodes: putting them in source order, and the parts that compare every operation; each one let
+        # go of kept as what a reader needs of it (*NodeLetGo*).
+        self.touched = NodesTouched(self.holds_this)
         # The place of each node as it was when a refresh began, kept to the next one (*PlacesHeld*).
         self.places = PlacesHeld(self)
         self.rule_run = PracticeRuleRun(self)
@@ -1467,6 +1546,12 @@ class PracticeNodes:
     def hold_group(self, group: Node) -> None:
         """Hold group, a relationship group one of the practice's nodes made, so an explorer opens it by its id."""
         self._groups[group.node_id] = group
+
+    def let_go_of_group(self, group: Node) -> None:
+        """Hold group no longer, once the node that made it has left the explorer tree; a group of the same id made since
+        in its place stays held."""
+        if self._groups.get(group.node_id) is group:
+            del self._groups[group.node_id]
 
     def holds(self, node_id: str) -> bool:
         """Whether the practice already holds a node called node_id."""
@@ -1630,9 +1715,14 @@ class PracticeNodes:
 
     def node_changed(self, node: Node, path: str | None) -> None:
         """Note that node was held, let go of, renamed or moved, and was at path until then, so the nodes by path look at
-        it again (*NodesByPath* ``changed``)."""
+        it again (*NodesByPath* ``changed``). A node let go of took its violations with it, so the readers of those are
+        told too, and keep what they need of it in its place, not the node they were told of while it was held: a
+        reader of violations asked only by a check kept every node the hand edits after it let go of (card
+        b60121333034)."""
         self._by_path.changed(node, path)
         self.touched.note(node)
+        if id(node) not in self._held:
+            self.judged.note(node)
 
     def holds_this(self, node: Node) -> bool:
         """Whether node itself, not another of its id, is among the practice's nodes."""
@@ -1696,6 +1786,15 @@ class PracticeNodes:
             self.files_changed(node)
             self._logged_node(WENT, node)
         return set(dropped)
+
+    def cut_ties(self) -> None:
+        """Cut the ties of the root, every node and every relationship group to the others (``Node.cut_ties``), as the
+        graph lets go of them for good, so reference counting frees each as soon as nothing else holds it."""
+        held = [*self.nodes(), *self._groups.values()]
+        if self._root is not None:
+            held.append(self._root)
+        for node in held:
+            node.cut_ties()
 
     def forget_all(self) -> None:
         """Forget the root, every node, and every relationship group."""
@@ -1816,6 +1915,14 @@ class PracticeLoading:
         """Forget every node and edge, so a load reads them again from nothing."""
         self._part.forget_all()
         self._part.edge_index.clear()
+
+    def let_go(self) -> None:
+        """Forget every node and edge as ``close`` does, first cutting each node's ties to the others (``cut_ties``), as
+        the graph lets go of them for good: as it is let go of itself, or holds a saved graph's nodes in their place,
+        each made anew from its record. A load reads the practice again with ``close``, since a practice may hold again
+        the very objects it parsed before."""
+        self._part.cut_ties()
+        self.close()
 
     def forget_files(self, files: Iterable[Path]) -> set[int]:
         """Drop every node read from one of files, and every node read from a file under one of them that is no longer
@@ -2112,11 +2219,12 @@ class PracticeRuleRun:
         """Run on node each rule that runs there, or only the rules of only when given, and record what each finds; the
         node keeps its rules only when one found something (``Node.let_rules_go_unless_found``)."""
         skipped = {slug for slugs, spans in covering for slug in slugs if self._inside(node, spans)}
-        for rule in node.rules:
+        rules = node.rules
+        for rule in rules:
             if not rule.runs or rule.slug in skipped or (only is not None and rule.slug not in only):
                 continue
             for finding in rule.check(context):
-                rule.record(finding)
+                rules.found(rule, finding)
         node.let_rules_go_unless_found()
 
     def _inside(self, node: Node, spans: dict[str, list[tuple[int, int]]]) -> bool:
@@ -2182,7 +2290,7 @@ class PracticeRestore:
         for kept in BACKGROUND_RUNS.through(changes.nodes):
             self._take(kept)
         if changes.root_facts is not None:
-            part.root.data = dict(changes.root_facts)
+            part.root.data = changes.root_facts.applied_to(part.root.data)
 
     def _ends_of(self, edges: set[tuple[str, str, str]]) -> set[int]:
         """The ``id`` of each node the graph holds at either end of edges, each named by its kind and its ends' ids, so
@@ -2404,11 +2512,16 @@ class Graph(GraphExplorer):
         # chosen among; none for a graph no project holds, which chooses among the patterns CDD ships.
         self.applied_patterns = PatternOverlays()
         self.patterns_project: Path | None = None
+        # The format settings of the project last asked for, with its folder (``format_settings``).
+        self._format_settings: tuple[Path, FormatSettings] | None = None
         self.schema_edges = SchemaEdges(self)
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
         self.file_texts = FileTexts(self._read_as_is, self._written_as_is)
+        # A stamp of each render-format file its nodes' edits drew, such as a drawing beside a model document, never its
+        # text (CDR 0006), so a drawing changed by hand since is refused rather than drawn over.
+        self.render_stamps = RenderStamps(self._written_as_is)
         # Held while a synch writes the changes the formats are behind on (``synch``), so two never write one change.
         self._synching = threading.Lock()
         # The key of each fidelity's format whose write failed in the synch running now, which its later passes skip.
@@ -2490,6 +2603,8 @@ class Graph(GraphExplorer):
         # The edit's turn first, then the synch's: a synch writes the log's changes as an edit does, into the writes and
         # passes an edit or a batch holds, and one written beside a batch broke the batch's writes (card b9cd2b3b9702).
         with self.changes.taking_turns, self._synching:
+            # A drawing changed by hand is taken as it is, as its refusal told the chat, so each change is drawn on it.
+            self.render_stamps.taken_as_they_are()
             return self._synched_all(call or ToolCall())
 
     def _synched_all(self, call: ToolCall) -> FormatsSynched:
@@ -2637,15 +2752,16 @@ class Graph(GraphExplorer):
         return (moved_on and change.operation in MOVES) or node.holds_addition(change)
 
     def _written_or_told(self, node: PersistentNode, format: str, change: NodeChange) -> bool:
-        """Write change in format on node, replaying it in its own format; whether it went without raising. A write that
-        raises is that format's failed write, told and kept in the log with the change waiting there, so the synch goes
-        on with every other format, rather than the raise ending the synch with nothing written in any (card
+        """Write change in format on node, replaying it in its own format, else as a format behind on it, which finishes
+        the change once no format is behind (``PersistentNode.written_behind_in``); whether it went without raising. A
+        write that raises is that format's failed write, told and kept in the log with the change waiting there, so the
+        synch goes on with every other format, rather than the raise ending the synch with nothing written in any (card
         de297ab137fd)."""
         try:
             if format == node.lines_format:
                 node.replay(change)
             else:
-                node.write_in(format, change)
+                node.written_behind_in(format, change)
         except Exception as raised:  # noqa: BLE001 - told as the format's failed write, never answered as written
             failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
             self.changes.failed(format, failed.said, Path(change.file), change.position)
@@ -2878,13 +2994,14 @@ class Graph(GraphExplorer):
     def save_json(self) -> GraphSaved:
         """Write the serialized graph and answer with the path written. A session's graph is written into the session's own folder (``.sessions/<session>/graph.json``), never the project's ``.context``; a graph no session holds is written into the loaded folder's ``.context``. Name the path it answers when you render from the graph, so the render draws this graph and not an older one saved elsewhere.
 
-        Practices already on disk that are not part of this load stay in the file. The graph is saved with the manifest of the files it was read from when it knows them, so the next session that opens it reads again only the files changed since.
+        Practices already on disk that are not part of this load stay in the file. The graph is saved with the manifest of the files it was read from when it knows them, so the next session that opens it reads again only the files changed since, and with the stamps of the drawings it wrote, so the next session lists each at the fidelity that rendered it and refuses a write over one changed by hand meanwhile.
         """
         if self.scope.folder is None:
             return GraphSaved("")
         position = self.changes.last_position
         revision = self.build.revision
-        saved = SavedGraph.from_graph(self).at_log_position(position)
+        # With the render stamps, which a kept worker's graph, having stamped nothing, leaves as the file holds them.
+        saved = SavedGraph.from_graph(self).at_log_position(position).with_rendered(self.render_stamps.saved(self.scope.folder))
         # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before.
         manifest = self.reads.manifest_held
         path = self.saved_file.save(saved if manifest is None else saved.with_manifest(manifest))
@@ -2907,6 +3024,17 @@ class Graph(GraphExplorer):
         ``changes_kept``), which a trim keeps."""
         changes = log.after(0)
         return [kept - 1 for practice in self.practices.held.values() for kept in practice.reading.changes_kept(changes)]
+
+    @property
+    def format_settings(self) -> FormatSettings:
+        """Which format group each fidelity's nodes are read from and which formats each group is written in, from the
+        project's ``.context/config.json`` (CDR 0006): the project whose patterns the graph chooses among, else the
+        folder it loaded; made once for each such folder."""
+        folder = self.patterns_project or self.scope.folder or Path()
+        held = self._format_settings
+        if held is None or held[0] != folder:
+            held = self._format_settings = (folder, FormatSettings(ContextConfig(folder), folder))
+        return held[1]
 
     @property
     def saved_file(self) -> SavedGraphFile:

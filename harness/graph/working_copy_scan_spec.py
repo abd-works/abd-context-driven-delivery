@@ -213,18 +213,15 @@ with description("a working copy scan") as self:
         with it("should read only that story map"):
             expect(_story_nodes(self.story_map, "Pack Parcel")).to(equal([]))
 
+    # The story map's current format is markdown; its diagram is a render format, written from the graph and never read
+    # into it (CDR 0006), so a load limited to the diagram reads no story.
     with context("limited to an edited story map diagram"):
         with before.all:
             self.diagram = Graph()
             data_of(self.diagram.load_files(str(self.root), ["stories"], ["board/.context/story-map.drawio"]))
 
-        with it("should keep the diagram's path from the folder on each story"):
-            expect([node.source.file for node in _story_nodes(self.diagram, "Open Board")]).to(
-                equal(["board/.context/story-map.drawio"])
-            )
-
-        with it("should keep the line the story's cell sits on"):
-            expect([node.source.start_line for node in _story_nodes(self.diagram, "Open Board")]).to(equal([6]))
+        with it("should read no story from the diagram"):
+            expect(_story_nodes(self.diagram, "Open Board")).to(equal([]))
 
     # A sub-epic's story test holds its Stories' scenarios; the story map above it says which epic each Story sits under.
     with context("limited to an edited Python story test"):
@@ -248,7 +245,7 @@ with description("a working copy scan") as self:
         with it("should count the scenario on its story"):
             expect([node.get_fact("scenario_count") for node in _story_nodes(self.story_test, "Open Board")]).to(equal([1]))
 
-    # The markdown and the diagram are two formats of one story map, so a story test's scenarios belong to both.
+    # The markdown and the diagram are two formats of one story map; the graph reads the story from the markdown alone.
     with context("limited to a story map in both formats and its story test"):
         with before.all:
             self.both_formats = Graph()

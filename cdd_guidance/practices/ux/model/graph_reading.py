@@ -139,18 +139,25 @@ class UxReading(PracticeReading):
         return files_read_under(root, _UxMapFiles(self).suffixes)
 
     def holds_none_of_its_model(self, file: Path) -> bool:
-        """Whether file, a drawing or a board under the root, holds no UX map, as the map the reading keeps of it says
-        (``maps``), read again once it was written since: every practice draws its model in those formats, so a drawing
-        or board that draws no UX screen is another practice's, such as a story map in an epic's ``.context``. A page,
-        a canvas or a document is UX's by where it is written, since a story canvas or a hand-written mockup page holds
-        no map. A drawing that holds a map the format cannot read is not answered so, since it is kept among the files
-        that could not be read."""
+        """Whether file, a drawing, a board or an HTML page under the root, holds no UX map: every practice draws its
+        model in those formats, so a drawing or board that draws no UX screen is another practice's, such as a story map
+        in an epic's ``.context``, and mockup's ``{epic}/{screen}.html`` names every page in an epic's folder. In a
+        render format, which the graph never reads (CDR 0006), it holds none unless a render of UX's wrote it, as the
+        graph's render stamps say (*RenderStamps* ``rendered_by``), so it is told without reading it. In a format UX's
+        current group is written in, a drawing or board holds none when the map the reading keeps of it says so
+        (``maps``), read again once it was written since; a drawing that holds a map the format cannot read is not
+        answered so, since it is kept among the files that could not be read. A page in UX's current format, a canvas
+        or a document is UX's by where it is written, since a story canvas or a hand-written mockup page holds no map."""
         map_files = _UxMapFiles(self)
-        drawn = Format.from_extension(file.suffix).group in Format.WRITTEN_TOGETHER
-        if self.in_graph is None or not drawn or file.suffix.lower() not in map_files.suffixes:
+        format = Format.from_extension(file.suffix)
+        if self.in_graph is None or not format.is_drawing_board_or_page:
             return False
         root, resolved = self.root.resolve(), file.resolve()
         if root not in resolved.parents:
+            return False
+        if file.suffix.lower() not in map_files.suffixes:
+            return resolved not in self.graph.render_stamps.rendered_by(self.practice.key)
+        if not format.is_written_with_its_group:
             return False
         try:
             return self.maps.of(resolved.relative_to(root).as_posix()) is None
@@ -359,16 +366,28 @@ class _UxMapFile:
 
 class _UxMapFiles:
     """The files under a UX reading's root that hold a UX map: on a load of the whole folder, every file one of the
-    practice's formats says is its own, in the folders a scan enters and in each folder's `.context`; on a load of
-    edited files or a refresh, those among the files named."""
+    practice's current formats says is its own, in the folders a scan enters and in each folder's `.context`; on a load
+    of edited files or a refresh, those among the files named. Only a format some UX fidelity's current group is written
+    in reads a map (CDR 0006): the UX map, ux.json, at ia and mockup; a board, a drawing, a mockup page and the UX context
+    are render formats, written from the graph and never read into it, so no screen is read from two files."""
 
     def __init__(self, reading: UxReading) -> None:
         self._reading = reading
+        formats = reading.practice.formats
+        current = self._current_formats()
         self._formats = [
             adapter
-            for adapter in (reading.practice.formats.adapter(name) for name in reading.practice.formats)
+            for adapter in (adapter for name in formats if name in current for adapter in formats.adapters_of(name))
             if isinstance(adapter, UxMap) and adapter.document_suffixes
         ]
+
+    def _current_formats(self) -> set[Format]:
+        """Every format the current group of one of the practice's fidelities is written in, as the graph's format
+        settings give it; none for a reading in no graph, which holds no map to read into."""
+        if self._reading.graph is None:
+            return set()
+        settings = self._reading.graph.format_settings
+        return {format for fidelity in self._reading.practice.fidelities.entries.values() for format in settings.current_of(fidelity).formats}
 
     @property
     def suffixes(self) -> set[str]:

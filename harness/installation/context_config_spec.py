@@ -51,22 +51,26 @@ with description("a project's context configuration"):
             self.config.save({"guidelines": "lern_domain_driven"})
             expect(lambda: self.config.guidelines()).to(raise_error(GuidelinesNotAList, contain(str(self.config.path))))
 
-    with context("that names default formats"):
+    with context("that names its formats in layers"):
         with before.each:
-            self.config.save({"default_formats": {"*": ["default", "drawio"], "ux": ["default"], "ux.mockup": ["claude_design"]}})
+            self.config.save({"formats": {
+                "*": {"switched_on": ["current", "diagram"], "diagram": ["drawio"]},
+                "ux": {"switched_on": ["current"]},
+                "ux.mockup": {"diagram": ["claude_artifact"]},
+            }})
 
-        with it("should answer a fidelity's own defaults first"):
-            expect(self.config.default_formats("ux", "mockup")).to(equal(["claude_design"]))
+        with it("should take a fidelity's own setting over its practice's and every practice's"):
+            expect(self.config.formats_of("ux", "mockup")["diagram"]).to(equal(["claude_artifact"]))
 
-        with it("should answer its practice's defaults when the fidelity names none"):
-            expect(self.config.default_formats("ux", "ia")).to(equal(["default"]))
+        with it("should take its practice's setting where the fidelity names none"):
+            expect(self.config.formats_of("ux", "mockup")["switched_on"]).to(equal(["current"]))
 
-        with it("should answer the defaults for every fidelity when its practice names none"):
-            expect(self.config.default_formats("clean-engineering", "model")).to(equal(["default", "drawio"]))
+        with it("should take every practice's setting where its practice names none"):
+            expect(self.config.formats_of("clean-engineering", "model")["switched_on"]).to(equal(["current", "diagram"]))
 
-    with context("that names no default formats"):
-        with it("should answer none"):
-            expect(self.config.default_formats("stories", "story_map")).to(equal(None))
+    with context("that names no formats"):
+        with it("should answer no settings"):
+            expect(self.config.formats_of("stories", "story_map")).to(equal({}))
 
     with context("whose config.json is not valid JSON"):
         with before.each:

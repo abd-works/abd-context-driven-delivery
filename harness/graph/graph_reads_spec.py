@@ -2,6 +2,7 @@
 arrives while another refresh of the graph runs joins the next one, so a burst of edits costs one more build, not one
 for each edit, and each check is still answered with the nodes of its own files."""
 
+import json
 import os
 import shutil
 import threading
@@ -16,8 +17,11 @@ from harness.graph.file_texts import FileChangedOutside
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
-from harness.graph.saved_graph import SavedGraph
+from harness.graph.render_stamps import RenderedBy
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph
 from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
+from harness.graph.spec_support import KeptWorkerSaving, kept_worker_saving
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -266,6 +270,53 @@ def burst_holding_reads(graph: Graph, checked: Path) -> list[threading.Thread]:
     return waiting
 
 
+class SlowTurn:
+    """A graph's worker turn that takes a moment before each taking, as a busy machine does: a call that lets the graph
+    go while it takes the turn gives a call waiting for the graph that moment to take it."""
+
+    def __init__(self, turn) -> None:
+        self._turn = turn
+
+    def acquire(self, blocking: bool = True) -> bool:
+        time.sleep(0.2)
+        return self._turn.acquire(blocking)
+
+    def release(self) -> None:
+        self._turn.release()
+
+    def locked(self) -> bool:
+        return self._turn.locked()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *_failure) -> None:
+        self.release()
+
+
+def held_through_refresh(graph: Graph, checked: Path) -> list[str]:
+    """Hold the graph's reads as an after-edit check does for the whole check, with another call waiting for them on a
+    thread of its own, and refresh FIRST as the check's joined refresh, no build having the worker; what happened, in
+    order: the other call taking the graph, and the check ending its refresh and letting the graph go."""
+    happened: list[str] = []
+    lock = graph.reads.changing = CountedLock(graph.reads.changing)
+    graph.build._worker_turn = SlowTurn(graph.build._worker_turn)
+
+    def other_call() -> None:
+        with lock:
+            happened.append("another call took the graph")
+
+    with lock:
+        other = threading.Thread(target=other_call)
+        other.start()
+        lock.asked(2)
+        graph.reads.refreshed([FIRST], checked, joins=True)
+        happened.append("the check refreshed and let the graph go")
+    other.join(30)
+    return happened
+
+
 # Defect #129: each after-edit check refreshed its file in a build of its own, and a burst of edits queued one build for
 # each behind the graph's lock; with the graph held over a whole checkout each build took minutes.
 with description("a graph's after-edit refreshes") as self:
@@ -345,53 +396,6 @@ with description("a graph's after-edit refreshes") as self:
 
         with it("should let no other call take the graph until the check lets it go"):
             expect(self.happened).to(equal(["the check refreshed and let the graph go", "another call took the graph"]))
-
-
-class SlowTurn:
-    """A graph's worker turn that takes a moment before each taking, as a busy machine does: a call that lets the graph
-    go while it takes the turn gives a call waiting for the graph that moment to take it."""
-
-    def __init__(self, turn) -> None:
-        self._turn = turn
-
-    def acquire(self, blocking: bool = True) -> bool:
-        time.sleep(0.2)
-        return self._turn.acquire(blocking)
-
-    def release(self) -> None:
-        self._turn.release()
-
-    def locked(self) -> bool:
-        return self._turn.locked()
-
-    def __enter__(self):
-        self.acquire()
-        return self
-
-    def __exit__(self, *_failure) -> None:
-        self.release()
-
-
-def held_through_refresh(graph: Graph, checked: Path) -> list[str]:
-    """Hold the graph's reads as an after-edit check does for the whole check, with another call waiting for them on a
-    thread of its own, and refresh FIRST as the check's joined refresh, no build having the worker; what happened, in
-    order: the other call taking the graph, and the check ending its refresh and letting the graph go."""
-    happened: list[str] = []
-    lock = graph.reads.changing = CountedLock(graph.reads.changing)
-    graph.build._worker_turn = SlowTurn(graph.build._worker_turn)
-
-    def other_call() -> None:
-        with lock:
-            happened.append("another call took the graph")
-
-    with lock:
-        other = threading.Thread(target=other_call)
-        other.start()
-        lock.asked(2)
-        graph.reads.refreshed([FIRST], checked, joins=True)
-        happened.append("the check refreshed and let the graph go")
-    other.join(30)
-    return happened
 
 
 def counted(graph: Graph) -> HeldBuild:
@@ -696,6 +700,100 @@ with description("a graph opened again from the graph saved for its folder") as 
         with it("should refuse it as a hand edit, since the graph's story map is drawn there"):
             expect(lambda: self.again.file_texts.of(self.drawing)).to(raise_error(FileChangedOutside))
 
+    # Card 264a2f807953: the render stamps were held only in memory, so after a restart no UX drawing was listed at its
+    # fidelity until a render drew it again, and a drawing changed by hand while no server ran was written over.
+    with context("with a drawing a UX render wrote, then saved"):
+        with before.all:
+            folder = self.folder / "stamped"
+            self.drawing, self.changed = stamped_and_saved(folder)
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should list the drawing at the fidelity whose render wrote it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should refuse a write over a drawing changed by hand while no server ran"):
+            expect(lambda: self.again.render_stamps.write(self.changed, "<mxfile/>\n")).to(raise_error(FileChangedOutside))
+
+    # Card 24d58cf0409a: the stamps were saved inside the manifest, so a save with none, as after the graph's overlays
+    # changed or calls changed files while it was read whole, wrote no stamps and dropped the file's.
+    with context("with a drawing a UX render wrote, then saved, then opened and saved again by a graph that keeps no manifest"):
+        with before.all:
+            folder = self.folder / "stamped-no-manifest"
+            self.drawing, _ = stamped_and_saved(folder)
+            opened = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            opened.reads.open_saved(folder)
+            opened.manifest = None
+            opened.save_json()
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should list the drawing at the fidelity whose render wrote it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+    # Card 24d58cf0409a: a graph that rendered a drawing before it read the saved graph saved only its own stamp,
+    # dropping every other drawing's.
+    with context("with a drawing a UX render wrote, then saved, and another a new graph rendered and saved before it read the saved graph"):
+        with before.all:
+            folder = self.folder / "stamped-before-read"
+            self.drawing, _ = stamped_and_saved(folder)
+            self.other = (folder / "ux" / "checkout.drawio").resolve()
+            early = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            early.reads.open(folder)
+            early.render_stamps.write(self.other, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+            early.save_json()
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should list the drawing the saved graph's stamp says a render wrote"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should list the drawing the new graph rendered"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.other)).to(equal("mockup"))
+
+    # Card 9fc3aeeed014: a graph read whole again because its key differs, as after an upgrade that saves graphs in a new
+    # shape, never took the saved manifest, so no stamp was restored and its first stamp's save dropped the others. The
+    # stamps say what is on disk, not what the graph was made under, so those whose drawing still matches are kept.
+    with context("with a drawing a UX render wrote, then saved in an older shape, as before an upgrade"):
+        with before.all:
+            folder = self.folder / "stamped-outdated"
+            self.drawing, self.changed = stamped_and_saved(folder)
+            saved = folder / ".context" / "graph.json"
+            # The server that saved it is gone before the upgrade, so it writes no change of its own over the file.
+            UNSAVED_GRAPHS.save_before_reading(saved)
+            document = json.loads(saved.read_text(encoding="utf-8"))
+            document["version"] = SAVED_SHAPE_VERSION - 1
+            saved.write_text(json.dumps(document), encoding="utf-8")
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+            self.rebuilt = self.again.reads.current(False)
+
+        with it("should read the whole graph again, since the saved graph is in another shape"):
+            expect(self.rebuilt).not_to(equal(None))
+
+        with it("should list the drawing at the fidelity a saved stamp says rendered it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should keep no stamp of a drawing changed by hand while no server ran"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.changed)).to(equal(None))
+
+    with context("with a drawing a UX render wrote, then saved, and loaded by a graph that reads another practice too"):
+        with before.all:
+            folder = self.folder / "stamped-loaded"
+            self.drawing, self.changed = stamped_and_saved(folder)
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in ("stories", "clean_engineering")])
+            self.again.reads.open(folder)
+            self.loaded = self.again.reads.load(False, False)
+
+        with it("should read the whole graph again, since the saved graph holds other practices"):
+            expect(self.loaded.rebuilt_because).not_to(equal(""))
+
+        with it("should list the drawing at the fidelity a saved stamp says rendered it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should keep no stamp of a drawing changed by hand while no server ran"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.changed)).to(equal(None))
+
     # Card 84a709f18acd: text written over the drawing that is no drawing at all was refused as a hand edit to keep, so a
     # synch said the drawing was changed by hand rather than that it cannot be read.
     with context("with the drawing of its story map written over by hand with text that is not a drawing"):
@@ -721,6 +819,28 @@ with description("a graph opened again from the graph saved for its folder") as 
 
 SELL_BOOKS_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
 SELL_BOOKS_THIN_SLICE = "# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Stories in this increment:**\n\n- *Place Order*\n"
+
+
+def stamped_and_saved(folder: Path) -> tuple[Path, Path]:
+    """A story map's graph saved in folder after a UX mockup render wrote two drawings, the second then changed by hand
+    while no server ran: the two drawings, each by its whole path."""
+    (folder / ".context").mkdir(parents=True)
+    (folder / ".context" / "story-map.md").write_text("# (E) Sell Books\n\n## (S) Customer --> Add Book\n", encoding="utf-8")
+    drawing = (folder / "ux" / "book-details.drawio").resolve()
+    drawing.parent.mkdir(parents=True)
+    changed = (folder / "ux" / "cart.drawio").resolve()
+    stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+    stories.reads.open(folder)
+    stories.reads.current(False)
+    stories.render_stamps.write(drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+    stories.render_stamps.write(changed, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+    stories.save_json()
+    # The server that saved it is gone, so it writes no change it still holds over what a later graph saves there.
+    UNSAVED_GRAPHS.save_before_reading(folder / ".context" / "graph.json")
+    stamp = os.stat(changed).st_mtime_ns + 1_000_000_000
+    changed.write_text('<mxfile id="by-hand"/>\n', encoding="utf-8")
+    os.utime(changed, ns=(stamp, stamp))
+    return drawing, changed
 
 
 def stories_read(folder: Path) -> Graph:
@@ -1172,11 +1292,12 @@ with description("a graph's save once a restart's catch-up has read every file")
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("with a call coming to wait for the graph's reads part way through the save"):
+    with context("changed by something no file read again accounts for, which only this process can save, with a call coming to wait for the graph's reads part way through the save"):
         with before.all:
             saved_shop(self.folder)
             graph = opened_again(self.folder)
             graph.reads.current(False, ["clean_engineering"])
+            graph.build.changed()
             graph.reads.changed_unsaved()
             self.waiting = CallComingToWait(graph)
             reads = graph.reads
@@ -1193,6 +1314,73 @@ with description("a graph's save once a restart's catch-up has read every file")
 
         with it("should hold the graph saved, with nothing left to save"):
             expect(self.graph.reads.saving.is_waiting).to(equal(False))
+
+
+class SavesInProcess:
+    """The saves a graph writes in this process (``Graph.save_json``), counted."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.count = 0
+        saves = graph.save_json
+
+        def save_json(*args, **kwargs):
+            self.count += 1
+            return saves(*args, **kwargs)
+
+        graph.save_json = save_json
+
+
+def caught_up_and_saved(folder: Path, edited: bool) -> tuple[Graph, KeptWorkerSaving, SavesInProcess]:
+    """A restarted server's graph of the shop saved in folder, changed since it was saved, with a kept worker that saves
+    as its orders say, saved once its catch-up has read every file: changed by an edit that wrote FIRST when edited,
+    else by something no file read again accounts for."""
+    saved_shop(folder)
+    graph = opened_again(folder)
+    graph.reads.current(False, ["clean_engineering"])
+    since = graph.build.revision
+    graph.build.changed()
+    if edited:
+        graph.build.changed_by([folder / FIRST], since)
+    graph.reads.changed_unsaved()
+    worker = kept_worker_saving(graph)
+    saves = SavesInProcess(graph)
+    reads = graph.reads
+    with reads.in_background():
+        reads.save_caught_up()
+    return graph, worker, saves
+
+
+# Card a173d234a52f: writing a 245 MB graph took the cdd server's interpreter 7 s, twice in each restart's catch-up,
+# while board.overview and every ping beside it waited for the interpreter.
+with description("a graph's save once a restart's catch-up has read every file, with a kept worker") as self:
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="saved-by-worker-"))
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that holds the graph once it takes the nodes of the files the edits since its answer wrote"):
+        with before.each:
+            self.graph, self.worker, self.saves = caught_up_and_saved(self.folder, edited=True)
+
+        with it("should have the worker save the graph, running no rules"):
+            expect([(task.step, task.saves, task.checks) for task in self.worker.tasks]).to(equal([(BuildStep.REFRESH, True, False)]))
+
+        with it("should write no graph in the server's interpreter"):
+            expect(self.saves.count).to(equal(0))
+
+        with it("should hold the graph saved, with nothing left to save"):
+            expect(self.graph.reads.saving.is_waiting).to(equal(False))
+
+    with context("changed by something no file read again accounts for"):
+        with before.each:
+            self.graph, self.worker, self.saves = caught_up_and_saved(self.folder, edited=False)
+
+        with it("should write the graph in the server, since only the whole graph sent in an order could save it"):
+            expect(self.saves.count).to(equal(1))
+
+        with it("should give the worker no order"):
+            expect(self.worker.tasks).to(equal([]))
 
 
 class HeapCollector:

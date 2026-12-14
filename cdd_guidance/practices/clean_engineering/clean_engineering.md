@@ -40,12 +40,12 @@ If the user asks for language while generating **modules** or **model**, use thi
 ### modules
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 outputs:
   markdown: "{module}/.context/module-context.md"
   drawio: ".context/modules.drawio"
-  whiteboard: ".context/modules.whiteboard"
+  claude_artifact: ".context/modules.whiteboard"
 example: "model/fixtures/bookshop/ordering-module-context.md"
 ```
 
@@ -167,7 +167,7 @@ Whenever you create, alter, or delete object-oriented boundaries and public seam
 ### model
 
 ```yaml
-default_format: python
+current: markdown
 stage: specification
 judged_on: graph
 outputs:
@@ -176,7 +176,7 @@ outputs:
   javascript: ["{module}/", "{module}/{module}.js"]
   markdown: "{module}/.context/{module}-model.md"
   drawio: "{module}/.context/{module}-model.drawio"
-  whiteboard: "{module}/.context/{module}-model.whiteboard"
+  claude_artifact: "{module}/.context/{module}-model.whiteboard"
 example: "model/fixtures/bookshop/ordering-model.md"
 leaves_out:
   python: "the document's front matter, title and Module line, the module's description, and the groups its classes are filed under with their descriptions. They stay in the model's markdown file"
@@ -227,7 +227,7 @@ Analyze the source context to identify the concepts and operations the domain al
 - *Voice.* Tell every sentence from the class: "The Cart calculates the first bill by…". A sentence that cannot start with this class describes behaviour that belongs to another. Where classes work together, say who does what to whom: "The Cart asks the AppliedVoucher to redeem itself against the plans of its lines." Write plain English, not compressed jargon.
 - *Scope.* Only this class's own, significant behaviour, not mechanics such as renumbering, and not where something came from. Name the other class and the request, then stop: the Cart tells the Line it has left the order, and the Line does its own releasing. Say where a value the class calculates goes once it is done with it: the first bill becomes the ProductOrder's up-front payment.
 - *Structure.* A group of related members is another class: name it as something this class has and say what it is calculated from ("The Cart has a FamilyDiscount, calculated from how many of its Lines pay"), and tell its details in that class's own story. Reuse a class the model already has rather than inventing one. Be exact about lifecycles: what an object is created from, its starting status, and each way it ends.
-- *Invariants.* An invariant is a `//` line under the member it governs, and one no single member governs goes in the card's **Invariants** list. The language carries none as bold **Invariant:** bullets; `write-interactions` reports them.
+- *Invariants.* An invariant is a `//` line under the member it governs, and one no single member governs goes in the card's **Invariants** list. Under an operation its `//` notes come first and its `->` interaction lines after them, the order every format writes them in, so a model read and written again returns its lines as they were. The language carries none as bold **Invariant:** bullets; `write-interactions` reports them.
 
 **Write each class card under its heading.** In markdown a card's heading names the class in bold with its stereotypes (`### **Cart** <<Aggregate Root>>`), under the heading of the group it belongs to, under the module's. A domain model written after the DDD model template, which extends this one, names the class plainly one level deeper (`## context`, `### aggregate`, `#### Cart <<Aggregate Root>>`), and is read the same. A repository a root's card holds is a `**CartRepository** «Repository»` block below the card's **Invariants**, with its own properties and operations: it is a class of its own, drawn as its own card and written as its own class in code. A card that writes no constructor line is written back without one.
 
@@ -320,7 +320,7 @@ Each of these asks how the classes of the model and the files of the code use on
 ### code
 
 ```yaml
-default_format: python
+current: code
 stage: implementation
 judged_on: graph
 outputs:
@@ -384,7 +384,7 @@ globs: "**/*.py,**/*.ts,**/*.tsx,**/*.js,**/*-sketch.md"
 
 Whenever you create, alter, or delete production behavior — bodies, constructors, call sites — including code supported by a model or module map. Follow these rules.
 
-A rule stated here and at no other fidelity judges bodies, so the graph runs it only on a class read at the code fidelity: a class one of whose operations has a body. A body that is only `pass`, `...`, a doc comment, or the line that fails until it is written (`raise NotImplementedError`, `throw new Error('not implemented')`) is no body. A class with no bodies is at the model fidelity, whether it is written in code, in a model document or in a drawing, and the rules stated at the model fidelity judge it, because a rule about bodies has nothing to read there and would report a design for code nobody has written.
+A rule stated here and at no other fidelity judges bodies, so the graph runs it only on a class read at the code fidelity: a class one of whose operations has a body. A body that is only `pass`, `...`, a doc comment, or the line that fails until it is written (`raise NotImplementedError`, `throw new Error('not implemented')`) is no body, and neither is a constructor's that only stores each parameter on the property of its name and hands its parameters to the base class's constructor, since a render of the model writes that from the signature alone. A class with no bodies is at the model fidelity, whether it is written in code, in a model document or in a drawing, and the rules stated at the model fidelity judge it, because a rule about bodies has nothing to read there and would report a design for code nobody has written.
 
 If this change will not stay here, follow `practices/clean-engineering/clean-engineering-model.mdc`.
 

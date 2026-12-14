@@ -1,15 +1,21 @@
 """ReshapedStoryFile. The scenarios a render brings, written onto the story file that is already there, losing nothing.
 
 A story file holds what its scenarios do not: the body of each step, imports, helpers, comments, and whatever a
-person wrote between scenarios. So a render never replaces it. The file is edited where it stands, matching story to
-story, scenario to scenario, and step to step by their words:
+person wrote between scenarios. So a render never replaces it. The file is edited where it stands, matching each part
+by its path on the knowledge graph: story to story and scenario to scenario by the name that is their path, and step to
+step by its place in its scenario, as the Stories schema names a step (``named_by: place``), never by its words. A
+step's place counts the steps chained onto each step after it, as a scenario reads each step's code from its file, so
+a step one language chains (``.and(...)``) and another writes as a statement of its own stands at one place:
 
-- A step, scenario or story both hold stays exactly as the file has it.
-- A step the scenarios gained is written into its scenario, empty, after the step it follows in the scenarios; a
-  scenario they gained after the scenarios its story had; a story they gained at the end of the file.
+- A step, scenario or story both hold stays exactly as the file has it. A step whose words the scenarios write
+  otherwise, reworded, is still the step at that place: the file keeps its line and its code, and the render names it
+  with the line the scenarios now write (``changed``), for a person or an agent to bring the two in line. An example a
+  step links by its path in the scenarios, and the story test names in words and reads in the step's body, is the same
+  words (``then-observes-an-example``).
+- A step the scenarios gained is written into its scenario, empty, after the step at the place before it; a scenario
+  they gained after the scenarios its story had; a story they gained at the end of the file.
 - A step, scenario or story the scenarios lost stays where it is, with its code, under a line that says it is no
-  longer in the model. A renamed step is one kept and one added: a person or an agent moves the kept body into the
-  added step and then deletes the kept one.
+  longer in the model, for a person or an agent to move its code and then delete it.
 
 Every line of the file stays where it was, and only lines are added, so the same scenarios written onto the result
 change nothing. A file whose stories this language does not find as blocks, such as a step library, an examples
@@ -18,11 +24,11 @@ module, a Python shared story file or a screen spec, is left as it is.
 
 from __future__ import annotations
 
-from collections import Counter
-from typing import TYPE_CHECKING, List, Optional, Sequence
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence
 
 from harness.guidance.practice_formats import KEPT_MARK, Reshaped
 
+from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK
 from cdd_guidance.practices.stories.model.story_file import StoryBlock, flat_steps
 from cdd_guidance.practices.stories.model.story_writing import StepClause
 
@@ -33,8 +39,9 @@ if TYPE_CHECKING:
 
 class ReshapedStoryFile:
     """One story file's text edited into the shape a render brings: the lines to add, each before the line of the
-    file it is written above, and the members kept and added, named as story, scenario and step
-    (``Pack Order.Pack a paid order.the Shop Clerk packs the Order``)."""
+    file it is written above, the members kept and added, named as story, scenario and step
+    (``Pack Order.Pack a paid order.the Shop Clerk packs the Order``), and the steps whose words the scenarios write
+    otherwise, each with the line they now write for it."""
 
     def __init__(self, model: "CodeStoryMap", rendered: str, existing: str) -> None:
         self._model = model
@@ -49,6 +56,7 @@ class ReshapedStoryFile:
         self._markings: dict[int, List[str]] = {}
         self._kept: List[str] = []
         self._added: List[str] = []
+        self._changed: Dict[str, str] = {}
 
     def reshaped(self) -> Reshaped:
         """The file's text with the render's new members written in and its lost members marked."""
@@ -66,7 +74,7 @@ class ReshapedStoryFile:
             if story.name not in by_name:
                 self._added.append(story.name)
                 self._write_above(len(self._lines), ["", *self._writing.story_lines(story)])
-        return Reshaped(self._text(), self._kept, self._added)
+        return Reshaped(self._text(), self._kept, self._added, self._changed)
 
     def _story_blocks(self) -> List[StoryBlock]:
         """The story blocks the language finds in the file; none for a file it reads no block of."""
@@ -89,29 +97,30 @@ class ReshapedStoryFile:
                 self._write_above(self._end_of(block), [*self._writing.scenario_gap, *self._writing._scenario_lines(scenario, indent)])
 
     def _reshape_scenario(self, block: StoryBlock, scenario: "Scenario", name: str) -> None:
-        steps = sorted(block.steps(block.backgrounds([])), key=lambda step: step.line_span)
-        rendered = flat_steps(scenario.steps)
-        wanted = Counter(step.text for step in rendered)
-        held = Counter(step.name for step in steps)
-        for step in steps:
-            if wanted[step.name] > 0:
-                wanted[step.name] -= 1
-            else:
+        """Write scenario's steps onto the scenario's block, each step joined to the step block at its place: its place
+        in the scenario's steps, the steps chained onto each counted after it, as a scenario reads each step's code
+        from the file (``read_step_code``), so a step one language chains and another writes alone is at one place."""
+        steps = block.steps(block.backgrounds([]))
+        held = dict(enumerate(steps))
+        rendered = dict(enumerate(flat_steps(scenario.steps)))
+        for place, step in held.items():
+            if place not in rendered:
                 self._mark(step, f"step {step.name} of scenario {scenario.name}", f"{name}.{step.name}")
         indent = next((self._indent_of(step) for step in steps if not step.is_chained), self._indent_of(block) + self._language.indent)
-        for place, step in enumerate(rendered):
-            if held[step.text] > 0:
-                held[step.text] -= 1
-                continue
-            self._added.append(f"{name}.{step.text}")
-            self._write_above(self._line_after(steps, rendered[:place], block), self._empty_step(step, indent))
+        for place, step in rendered.items():
+            found = held.get(place)
+            if found is None:
+                self._added.append(f"{name}.{step.text}")
+                self._write_above(self._line_after(steps, place, block), self._empty_step(step, indent))
+            elif _as_code_reads(found.name) != _as_code_reads(step.text):
+                self._changed[f"{name}.{found.name}"] = self._empty_step(step, "")[0]
 
-    def _line_after(self, steps: Sequence[StoryBlock], before: Sequence["Step"], scenario: StoryBlock) -> int:
-        """The line a new step is written above: the one after the statement of the nearest step before it that the
-        file holds, else the end of the scenario. A step chained onto another ends with the last step of its chain."""
-        texts = {step.text for step in before}
-        last = max((index for index, step in enumerate(steps) if step.name in texts), default=None)
-        if last is None:
+    def _line_after(self, steps: Sequence[StoryBlock], place: int, scenario: StoryBlock) -> int:
+        """The line a new step at place is written above: the one after the statement of the step the file holds at
+        the nearest place before it, else the end of the scenario. A step chained onto another ends with the last step
+        of its chain."""
+        last = min(place, len(steps)) - 1
+        if last < 0:
             return self._end_of(scenario)
         while last + 1 < len(steps) and steps[last + 1].is_chained:
             last += 1
@@ -129,9 +138,16 @@ class ReshapedStoryFile:
         its line."""
         self._kept.append(name)
         line = block.opening_line
-        if line > 0 and KEPT_MARK.marks(self._lines[line - 1]):
-            return
         indent = self._indent_of(block)
+        if block.is_chained:
+            # The line above a chained step's call closes the step before it, so the mark goes first in the dropped
+            # step's own body, on the line after its call.
+            line += 1
+            indent += self._language.indent
+            if KEPT_MARK.marks(self._lines[line]):
+                return
+        elif line > 0 and KEPT_MARK.marks(self._lines[line - 1]):
+            return
         marking = KEPT_MARK.line_for(member, "Move its code into the member that replaced it, then delete it.")
         self._markings.setdefault(line, []).append(f"{indent}{self._language.comment(marking)}")
 
@@ -161,3 +177,9 @@ class ReshapedStoryFile:
             lines.extend(above.get(index, []))
             lines.extend(self._lines[index : index + 1])
         return "\n".join(lines)
+
+
+def _as_code_reads(words: str) -> str:
+    """A step's words with each example it links by path written as its name: a story test names the example in words
+    and reads it in the step's body, so the link and the name are the same words."""
+    return EXAMPLE_LINK.sub(lambda link: link.group("name"), words)

@@ -27,8 +27,8 @@ from expects import be_above, be_below, be_true, equal, expect
 from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.rules_not_run import RulesNotRun
-from harness.graph.saved_graph import GRAPH_FILE_NAME
+from harness.graph.rules_not_run import RULES_NOT_RUN_FACT, RulesNotRun
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraphRecords
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -75,6 +75,36 @@ def _not_run_nodes(graph: Graph) -> int:
 def _not_run_checks(graph: Graph) -> int:
     """How many checks over a whole practice every practice of graph has not yet run."""
     return sum(len(RulesNotRun(practice.reading.in_graph.root).checks) for practice in graph.practices.opened.values())
+
+
+class _RootFactsSaved:
+    """The facts each practice of a saved graph keeps on its root, read past its records: whether any practice owes rules
+    not yet run is a fact on its root, never the words "rules_not_run" anywhere in the file, which the repository's own
+    code read into the graph holds too (card e4ac104994da)."""
+
+    def __init__(self, file: Path) -> None:
+        self.root_facts: dict[str, dict] = {}
+        SavedGraphRecords(file).restored_into(self)
+
+    @property
+    def owes(self) -> bool:
+        return any(RULES_NOT_RUN_FACT in facts for facts in self.root_facts.values())
+
+    def overlays(self, overlays: list[str]) -> None:
+        pass
+
+    def practice(self, key: str, source_root: str, root_facts: dict) -> bool:
+        self.root_facts[key] = root_facts
+        return False
+
+    def node(self, record: dict) -> None:
+        pass
+
+    def edge(self, record: dict) -> None:
+        pass
+
+    def violation(self, record: dict) -> None:
+        pass
 
 
 class _CheckBehindCatchUp:
@@ -124,7 +154,7 @@ class _CheckBehindCatchUp:
         self.rules_run_seconds = time.monotonic() - started
         self.not_run_nodes_run = _not_run_nodes(self.graph)
         self.not_run_checks_run = _not_run_checks(self.graph)
-        self.saved_owing = '"rules_not_run"' in (self.kept / GRAPH_FILE_NAME).read_text(encoding="utf-8")
+        self.saved_owing = _RootFactsSaved(self.kept / GRAPH_FILE_NAME).owes
 
     def _first_batch_run(self) -> None:
         """Wait until the running run its first batch, then a moment for the next to be under way in the worker."""
@@ -153,8 +183,11 @@ class _CheckBehindCatchUp:
         self.graph.reads.open_saved(_REPOSITORY)
 
     def _checked(self, paths: list[str], name: str) -> Path:
+        """Check paths as the check after an edit names them, each from the root (``ChangedArtifact._read_as_edited``):
+        the checked file keeps the nodes read from the files it names as their nodes name them, so a whole path names
+        none of them (card 7c0f6f8571de)."""
         checked = self.kept / name
-        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in paths], checked, apart=True, joins=True)
+        self.graph.reads.refreshed(paths, checked, apart=True, joins=True)
         return checked
 
     def leave(self) -> None:

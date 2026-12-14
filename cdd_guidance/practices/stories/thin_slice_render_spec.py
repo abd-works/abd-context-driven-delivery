@@ -162,7 +162,7 @@ with description("a thin slice written in thin-slice.md beside its story map") a
         with before.all:
             _written(self)
             named = [str(self.context / "thin-slice.md"), str(self.context / "story-map.md")]
-            self.drawn = self.fidelity.render_files("whiteboard", named, "markdown").content
+            self.drawn = self.fidelity.render_files("claude_artifact", named, "markdown").content
 
         with it("should draw each increment as a lane of the stories it delivers"):
             read = WhiteboardStoryMap().copy_of(self.story_map).load_thin_slice(self.drawn)
@@ -171,7 +171,7 @@ with description("a thin slice written in thin-slice.md beside its story map") a
     with context("that is rendered to whiteboard"):
         with before.all:
             _written(self)
-            self.board = self.fidelity.render_files("whiteboard", [str(self.context / "thin-slice.md")], "markdown").content
+            self.board = self.fidelity.render_files("claude_artifact", [str(self.context / "thin-slice.md")], "markdown").content
 
         with it("should draw each increment as a lane of the stories it delivers"):
             read = WhiteboardStoryMap().copy_of(self.story_map).load_thin_slice(self.board)

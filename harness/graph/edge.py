@@ -73,45 +73,91 @@ class EdgeType:
     @classmethod
     def from_kind(cls, kind: str, display: Display = "direct") -> EdgeType:
         """The edge type of kind, at the place the practice or pattern that names it gives it (``NODE_TYPE_TABLES``),
-        or after its display's other kinds. ``graph.json`` saves the place on each edge, so every loader and model reads
+        or after its display's other kinds, the one every edge of that kind, place and display shares, as a saved
+        record's (``from_record``): a refresh of 360 files made one for each edge its readers recorded, 260,000 of a
+        few dozen types (card d8e1a081e014). ``graph.json`` saves the place on each edge, so every loader and model reads
         it through here."""
         order = NODE_TYPE_TABLES.order_of(kind)
         if order is None:
             order = _DIRECT_KIND_ORDER if display == "direct" else _RELATIONSHIP_KIND_ORDER
-        return cls(kind, order, display)
+        return _shared_type(kind, order, display)
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> EdgeType:
         """The type of the kind, place and display a saved edge record names, the one every record naming them shares:
         a restore of this repository's graph reads 400,000 edges of a few dozen types, and made a type for each (card
         2f5349326f11)."""
-        written = (record["kind"], record.get("order") or 0, record.get("display") or "direct")
-        edge_type = _TYPES_RECORDED.get(written)
-        if edge_type is None:
-            edge_type = _TYPES_RECORDED[written] = cls(str(written[0]), int(written[1]), str(written[2]))
-        return edge_type
+        return _shared_type(str(record["kind"]), int(record.get("order") or 0), str(record.get("display") or "direct"))
 
 
-# The type of each kind, place and display a saved edge record names, made once: no edge changes the type it holds.
-_TYPES_RECORDED: dict[tuple, EdgeType] = {}
+# The type of each kind, place and display an edge is recorded with, or a saved edge record names, made once: no edge
+# changes the type it holds.
+_TYPES_RECORDED: dict[tuple[str, int, str], EdgeType] = {}
+
+
+def _shared_type(kind: str, order: int, display: str) -> EdgeType:
+    """The one type of kind, order and display every edge holding them shares, made the first time it is asked."""
+    written = (kind, order, display)
+    edge_type = _TYPES_RECORDED.get(written)
+    if edge_type is None:
+        edge_type = _TYPES_RECORDED[written] = EdgeType(kind, order, display)
+    return edge_type
+
+
+class FactsKeptThroughEdge(TypeError):
+    """A fact was put straight on the facts of an edge that keeps none, which every such edge shares
+    (``Edge.facts``): an edge takes its first facts through ``keep_facts``."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"An edge that keeps no facts takes {name!r} through keep_facts, not on the facts it shares.")
+        self.name = name
+
+
+class _NoFacts(dict):
+    """The facts of an edge that keeps none, one empty mapping every such edge shares: nearly all of a graph's 450,000
+    edges keep no fact, and an empty dictionary of each one's own held 29 MB (card aef258b862b9). Read as any edge's
+    facts; taking a fact off it takes nothing; putting one on refuses, since it would land on every such edge."""
+
+    def __setitem__(self, name: str, values: list[str]) -> None:
+        raise FactsKeptThroughEdge(name)
+
+    def setdefault(self, name: str, values: list[str] | None = None) -> list[str]:
+        raise FactsKeptThroughEdge(name)
+
+    def update(self, *facts: object, **named: object) -> None:
+        if any(facts) or named:
+            raise FactsKeptThroughEdge(", ".join(named) or "facts")
+
+
+_NO_FACTS = _NoFacts()
 
 
 class Edge(Generic[End]):
     """One edge: the EdgeType of its kind, which says where its group sits and how its nodes show, the two ends it
     joins, and the facts it keeps about the relationship, which a rule reads as it reads a node's. On a graph the ends
     are nodes; a saved graph keeps the same edge with the ids of its nodes (``saved``), which a restore turns back into
-    nodes."""
+    nodes.
 
-    # Its place among its kind's edges in the index that holds it (*EdgesOfKind*); no edge is held anywhere else.
-    place: int = 0
+    Its fields are fixed (``__slots__``), with no dictionary of its own: a graph holds 450,000 edges, and a dictionary
+    of fields for each held about 35 MB beside the edges themselves (card aef258b862b9). ``place`` is its place among
+    its kind's edges in the index that holds it (*EdgesOfKind*); no edge is held anywhere else."""
+
+    __slots__ = ("type", "parent", "child", "_facts", "place")
 
     def __init__(self, type: EdgeType, parent: End, child: End, facts: EdgeFacts | None = None) -> None:
         self.type = type
         self.parent = parent
         self.child = child
-        self.facts: EdgeFacts = {}
+        self._facts: EdgeFacts | None = None
+        self.place = 0
         if facts:
             self.keep_facts(facts)
+
+    @property
+    def facts(self) -> EdgeFacts:
+        """What the edge keeps about the relationship, by name; the one empty mapping every edge keeping none shares."""
+        facts = self._facts
+        return _NO_FACTS if facts is None else facts
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> Edge[str]:
@@ -125,16 +171,25 @@ class Edge(Generic[End]):
         (card 2f5349326f11). The facts are a tuple of each name with its values, since nearly every edge holds none and
         writing each edge's facts as text took seconds on a large graph (card 60058fc5eccd); a fact holding a value no
         tuple can hold is compared as its text."""
-        return (self.parent.node_id, self.type.kind, self.child.node_id, _facts_key(self.facts) if self.facts else ())
+        return (self.parent.node_id, self.type.kind, self.child.node_id, self.facts_compared)
+
+    @property
+    def facts_compared(self) -> tuple:
+        """What tells the edge's facts apart from another's: each name, in order, with its values; empty for none."""
+        return _facts_key(self.facts) if self.facts else ()
 
     def keep_facts(self, facts: EdgeFacts) -> None:
         """Add each value of facts to the fact of its name, once and in the order they come: one class reaching another
         in two ways keeps both. A value is looked for among those kept by a set, not along the list, since a fact can
         hold thousands of values, such as every line one class names another on (card 60058fc5eccd)."""
+        if not facts:
+            return
+        if self._facts is None:
+            self._facts = {}
         for name, values in facts.items():
-            kept = self.facts.get(name)
+            kept = self._facts.get(name)
             if kept is None:
-                self.facts[name] = list(dict.fromkeys(values))
+                self._facts[name] = list(dict.fromkeys(values))
                 continue
             held = set(kept)
             for value in dict.fromkeys(values):
@@ -209,8 +264,8 @@ def _facts_key(facts: dict) -> tuple:
 
 class EdgeIndex:
     """The edges one practice holds, by kind, with the EdgeType of each kind, and the indexes a build reads them by:
-    the pairs of nodes each kind joins, which keep an edge from being recorded twice, the edges of each kind leaving each
-    parent, and the parent a direct edge hangs each child under. Every change to the edges goes through here, so the
+    the edges of each kind leaving each parent, and those reaching each child, which together keep an edge from being
+    recorded twice, and the parent a direct edge hangs each child under. Every change to the edges goes through here, so the
     indexes change with them, and each change is counted through changed, the count of changes to what the graph
     holds. A change to a direct edge also calls placed, since a direct edge places a node in its tree and so gives it
     its path: with the child a new edge places, or with none when an edge dropped or moved may have changed any node's
@@ -221,7 +276,6 @@ class EdgeIndex:
         self._placed = placed
         self._edges: dict[str, EdgesOfKind] = {}
         self.types: dict[str, EdgeType] = {}
-        self._pairs: dict[str, set[tuple[int, int]]] = {}
         self._from_parent: dict[str, dict[int, list[Edge]]] = {}
         # The edges of every kind reaching each child, so an edit finds a node's edges without reading every edge.
         self._to_child: dict[int, list[Edge]] = {}
@@ -287,14 +341,11 @@ class EdgeIndex:
         """Hold an edge of edge_type from parent to child in every index, or keep facts on the one held: true for a new
         edge, false for facts kept on one held, none when nothing changed."""
         kind = edge_type.kind
-        pairs = self._pairs.get(kind)
-        if pairs is None:
-            pairs = self._pairs[kind] = set()
         parent_id, child_id = id(parent), id(child)
-        if (parent_id, child_id) in pairs:
+        held = self._held_between(kind, parent, child)
+        if held is not None:
             if not facts:
                 return None
-            held = next(edge for edge in self._from_parent[kind][parent_id] if edge.child is child)
             self._logged(WENT, held)
             held.keep_facts(facts)
             self._logged(CAME, held)
@@ -308,7 +359,6 @@ class EdgeIndex:
         if of_kind is None:
             of_kind = self._edges[kind] = EdgesOfKind()
         of_kind.append(edge)
-        pairs.add((parent_id, child_id))
         leaving = self._from_parent.get(kind)
         if leaving is None:
             leaving = self._from_parent[kind] = {}
@@ -329,6 +379,18 @@ class EdgeIndex:
         if edge_type.display == "direct" and self._direct_edges is not None and child_id not in self._direct_edges:
             self._direct_edges[child_id] = edge
         return True
+
+    def _held_between(self, kind: str, parent: Node, child: Node) -> Edge | None:
+        """The edge of kind this index holds from parent to child; none when it holds none. Looked for along the shorter
+        of parent's edges of kind and the edges reaching child, which the index keeps anyway: a set of every edge's two
+        ends beside them held 75 MB of main's graph, more than the edges themselves (card aef258b862b9)."""
+        leaving = self._from_parent.get(kind, {}).get(id(parent))
+        reaching = self._to_child.get(id(child)) if leaving else None
+        if not reaching:
+            return None
+        if len(leaving) <= len(reaching):
+            return next((edge for edge in leaving if edge.child is child), None)
+        return next((edge for edge in reaching if edge.parent is parent and edge.type.kind == kind), None)
 
     def keep_log(self) -> None:
         """Start a log of each edge that comes or goes, or whose facts change, which a refresh's rule reach takes once
@@ -424,7 +486,7 @@ class EdgeIndex:
             self._placed(node)
 
     def _unindexed(self, removed: list[Edge]) -> dict[int, Node]:
-        """Take removed out of their kinds' lists, the pairs, the parents' and the children's edges; the nodes whose
+        """Take removed out of their kinds' lists, the parents' and the children's edges; the nodes whose
         place that changed, by ``id``, in order: for a direct edge its child and the siblings of its kind after it. Each
         parent's edges of a kind, and each child's edges, are looked through once for all of removed: taking them out
         one at a time looked through them once for each, and a worker's answer dropping the 10,000 parts of one node
@@ -435,7 +497,6 @@ class EdgeIndex:
             self._edges[edge.kind].take_out(edge)
             self._touch(edge)
             self._logged(WENT, edge)
-            self._pairs[edge.kind].discard((id(edge.parent), id(edge.child)))
             leaving.setdefault((edge.kind, id(edge.parent)), set()).add(id(edge))
             reaching.setdefault(id(edge.child), set()).add(id(edge))
         for child_key, gone in reaching.items():
@@ -487,10 +548,10 @@ class EdgeIndex:
         led_all: list[Edge] = []
         for edge, child in leads:
             kind, parent = edge.kind, edge.parent
-            if (id(parent), id(child)) in self._pairs.get(kind, set()):
+            if self._held_between(kind, parent, child) is not None:
                 self.drop_edges([edge])
                 self.record(edge.type, parent, child, edge.facts or None)
-                led_all.append(next(held for held in self._from_parent[kind][id(parent)] if held.child is child))
+                led_all.append(self._held_between(kind, parent, child))
                 continue
             led_all.append(self._led(edge, child))
         if leads:
@@ -506,9 +567,6 @@ class EdgeIndex:
         self._edges[kind].put_in_place_of(edge, led)
         siblings = self._from_parent[kind][id(parent)]
         siblings[next(index for index, held in enumerate(siblings) if held is edge)] = led
-        pairs = self._pairs[kind]
-        pairs.discard((id(parent), id(edge.child)))
-        pairs.add((id(parent), id(child)))
         reaching = [held for held in self._to_child.get(id(edge.child), []) if held is not edge]
         if reaching:
             self._to_child[id(edge.child)] = reaching
@@ -554,7 +612,6 @@ class EdgeIndex:
         put_in_kind(self._edges[kind], edge)
         siblings = self._from_parent[kind].setdefault(id(parent), [])
         siblings.insert(at_under_parent(siblings), edge)
-        self._pairs[kind].add((id(parent), id(child)))
         self._to_child.setdefault(id(child), []).append(edge)
         self._touch(edge)
         self._logged(CAME, edge)
@@ -630,7 +687,6 @@ class EdgeIndex:
         """Forget every edge and every kind offered."""
         self.types = {}
         self._edges = {}
-        self._pairs = {}
         self._from_parent = {}
         self._to_child = {}
         self._direct_edges = None

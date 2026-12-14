@@ -75,7 +75,7 @@ class BoardProject:
         self.server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
         self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
         own = Format.from_extension(Path(file).suffix)
-        for chosen in ((own.name, "whiteboard") if own.is_offered else ("whiteboard",)):
+        for chosen in ((own.name, "claude_artifact") if own.is_offered else ("claude_artifact",)):
             self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
 
     def with_code(self, files: dict[str, str], practice: str, fidelity: str) -> BoardProject:
@@ -100,7 +100,7 @@ class BoardProject:
         return (self.root / path).read_text(encoding="utf-8")
 
     def passed(self) -> int:
-        return ToolCall({}, self.root).session.graph.changes.lowest_position_of("whiteboard")
+        return ToolCall({}, self.root).session.graph.changes.lowest_position_of("claude_artifact")
 
     @property
     def last_change(self) -> int:
@@ -121,8 +121,9 @@ class FailuresTold(logging.Handler):
 
 
 def board_of(practice: type, model: object) -> dict:
-    """model as the practice's whiteboard format renders it, read as the board file's JSON."""
-    return json.loads(practice().formats.adapter_class("whiteboard")().render(model))
+    """model as the practice's Claude artifact renders it at its first fidelity, a Claude Whiteboard board, read as the
+    board file's JSON."""
+    return json.loads(practice().formats.at(practice.first_fidelity).adapter_class("claude_artifact")().render(model))
 
 
 def class_model_read(text: str) -> object:
@@ -155,14 +156,14 @@ def ux_map_read(text: str) -> object:
 with story("Write Node Edit To Whiteboard"):
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | Stories | story Add Book | .context/story-map.whiteboard"):
         with given("the whiteboard format is active for the Stories practice"):
-            drawn = Stories().formats.adapter_class("whiteboard")().render(story_map_read(STORY_MAP_TEXT))
+            drawn = Stories().formats.adapter_class("claude_artifact")().render(story_map_read(STORY_MAP_TEXT))
             self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
         with and_(".context/story-map.whiteboard holds the story Add Book on its own lines"):
             pass
         with when("the Agent renames the story Add Book through its node tool"):
-            # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
             #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
-            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("claude_artifact")
             #   -> OpenedStoryMap.slice_renamed (its lane cards on the thin slice's board, the same way)
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
         with then(".context/story-map.whiteboard holds the new name on the story's own lines"):
@@ -177,14 +178,14 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("A story removed is taken off the board"):
         with given("the whiteboard format is active for the Stories practice"):
-            drawn = Stories().formats.adapter_class("whiteboard")().render(story_map_read(STORY_MAP_TEXT))
+            drawn = Stories().formats.adapter_class("claude_artifact")().render(story_map_read(STORY_MAP_TEXT))
             self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
         with and_(".context/story-map.whiteboard holds the story Remove Book on its own lines"):
             expect(any(element.get("text", "").endswith("Remove Book") for element in self.project.written["elements"].values())).to(equal(True))
         with when("the Agent removes the story Remove Book through its node tool"):
             # Agent -> story.remove (DrawnBefore of the board and the thin slice's board, before it leaves the map)
             #   -> PersistentNode.write_in -> StoryNode.drawn_in -> RemovalWritten.written_in -> DrawnAgain.taken_out
-            #   -> OpenedStoryMap.slice_taken_out -> ChangeLog.passed("whiteboard")
+            #   -> OpenedStoryMap.slice_taken_out -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("story.remove", file=STORY_MAP, read_path="sell-books/fill-cart/remove-book")
         with then(".context/story-map.whiteboard draws what the map now holds, without the story Remove Book"):
             removed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
@@ -196,7 +197,7 @@ with story("Write Node Edit To Whiteboard"):
         with given("the whiteboard format is active for the Stories practice"):
             # A map whose last story ends with a blank line, which a move puts before another story.
             listed = STORY_MAP_TEXT + "\n"
-            drawn = Stories().formats.adapter_class("whiteboard")().render(story_map_read(listed))
+            drawn = Stories().formats.adapter_class("claude_artifact")().render(story_map_read(listed))
             self.project = BoardProject(STORY_MAP, listed, STORY_MAP_BOARD, drawn, "stories", "story_map")
         with when("the Agent moves the story Remove Book before the story Add Book through its node tool"):
             # Agent -> story.move_before -> PersistentNode.write_in -> StoryNode.drawn_in -> OpenedStoryMap.drawn_again
@@ -204,20 +205,20 @@ with story("Write Node Edit To Whiteboard"):
             self.project.call_from_chat("story.move_before", file=STORY_MAP, read_path="sell-books/fill-cart/remove-book",
                                         other={"file": STORY_MAP, "read_path": "sell-books/fill-cart/add-book"})
         with then(".context/story-map.whiteboard reads back with Remove Book before Add Book"):
-            read = Stories().formats.adapter_class("whiteboard")().parse(json.dumps(self.project.written))
+            read = Stories().formats.adapter_class("claude_artifact")().parse(json.dumps(self.project.written))
             expect([story.name for story in read.descendants.stories()]).to(equal(["Remove Book", "Add Book"]))
         with and_("the whiteboard format has passed the move in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | DDD | bounded context Ordering | .context/bounded-context-map.whiteboard"):
         with given("the whiteboard format is active for the DDD practice"):
-            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(BOUNDED_CONTEXT_MAP_TEXT))
+            drawn = Ddd().formats.adapter_class("claude_artifact")().render(domain_model_read(BOUNDED_CONTEXT_MAP_TEXT))
             self.project = BoardProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, BOUNDED_CONTEXT_MAP_BOARD, drawn, "ddd", "bounded_context")
         with and_(".context/bounded-context-map.whiteboard holds the bounded context Ordering on its own lines"):
             pass
         with when("the Agent renames the bounded context Ordering through its node tool"):
-            # Agent -> bounded-context.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
-            #   -> the whiteboard adapter's render of the renamed node over its elements -> ChangeLog.passed("whiteboard")
+            # Agent -> bounded-context.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
+            #   -> the whiteboard adapter's render of the renamed node over its elements -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("bounded-context.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering", name="Sales")
         with then(".context/bounded-context-map.whiteboard holds the new name on the bounded context Ordering's own lines"):
             expect(any(element.get("text", "").startswith("Sales") for element in self.project.written["elements"].values())).to(equal(True))
@@ -230,13 +231,13 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | DDD | aggregate Order | .context/bounded-context-map.whiteboard"):
         with given("the whiteboard format is active for the DDD practice"):
-            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(BOUNDED_CONTEXT_MAP_TEXT))
+            drawn = Ddd().formats.adapter_class("claude_artifact")().render(domain_model_read(BOUNDED_CONTEXT_MAP_TEXT))
             self.project = BoardProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, BOUNDED_CONTEXT_MAP_BOARD, drawn, "ddd", "bounded_context")
         with and_(".context/bounded-context-map.whiteboard holds the aggregate Order on its own lines"):
             pass
         with when("the Agent renames the aggregate Order through its node tool"):
-            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
-            #   -> the whiteboard adapter's render of the renamed node over its elements -> ChangeLog.passed("whiteboard")
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
+            #   -> the whiteboard adapter's render of the renamed node over its elements -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("aggregate.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering/order", name="Purchase")
         with then(".context/bounded-context-map.whiteboard holds the new name on the aggregate Order's own lines"):
             # The aggregate's element, nested in its context's and labelled by its whole path, names it by its new name.
@@ -250,14 +251,14 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | UX | screen Story Map | .context/information-architecture.whiteboard"):
         with given("the whiteboard format is active for the UX practice"):
-            drawn = Ux().formats.adapter_class("whiteboard")().render(ux_map_read(UX_MAP_TEXT))
+            drawn = Ux().formats.at("ia").adapter_class("claude_artifact")().render(ux_map_read(UX_MAP_TEXT))
             self.project = BoardProject(UX_MAP, UX_MAP_TEXT, UX_MAP_BOARD, drawn, "ux", "ia")
         with and_("ux/ux.whiteboard holds the screen Catalog on its own lines"):
             pass
         with when("the Agent renames the screen Catalog through its node tool"):
-            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
             #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
-            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
         with then("ux/ux.whiteboard holds the new name on the screen's own lines"):
             renamed = board_of(Ux, ux_map_read(self.project.file_text(UX_MAP)))
@@ -274,14 +275,14 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | Clean Engineering | class ChangeLog | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with and_("harness/graph/.context/change-log-persistence-model.whiteboard holds the class ChangeLog on its own lines"):
             pass
         with when("the Agent renames the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
             #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
-            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
         with then("harness/graph/.context/change-log-persistence-model.whiteboard holds the new name on the class's own lines"):
             renamed = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
@@ -295,14 +296,14 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | DDD | aggregate Order | .context/domain-model.whiteboard"):
         with given("the whiteboard format is active for the DDD practice"):
-            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(DOMAIN_MODEL_TEXT))
+            drawn = Ddd().formats.adapter_class("claude_artifact")().render(domain_model_read(DOMAIN_MODEL_TEXT))
             self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
         with and_(".context/domain-model.whiteboard holds the aggregate Order on its own lines"):
             pass
         with when("the Agent renames the aggregate Order through its node tool"):
-            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
             #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
-            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
         with then(".context/domain-model.whiteboard holds the new name on the aggregate's own lines"):
             renamed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
@@ -319,11 +320,11 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice draws its added node on its whiteboard file | Clean Engineering | class ChangeEntry after class ChangeLog | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with when("the Agent adds the class ChangeEntry after the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.new_class_after -> PersistentNode.put_after -> PersistentNode.write_in("whiteboard", change)
-            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            # Agent -> ooad-class.new_class_after -> PersistentNode.put_after -> PersistentNode.write_in("claude_artifact", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.new_class_after", file=CLASS_MODEL, read_path="change-log", name="ChangeEntry")
         with then("harness/graph/.context/change-log-persistence-model.whiteboard draws the class ChangeEntry on a card of its own"):
             expect(any("**ChangeEntry**" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(True))
@@ -335,11 +336,11 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice writes a fact of its node on its node's card on its whiteboard file | Clean Engineering | stereotype Value Object | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with when("the Agent marks the class NodeChange a Value Object through its node tool"):
-            # Agent -> ooad-class.set_stereotypes -> PersistentNode.rendered -> PersistentNode.write_in("whiteboard", change)
-            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            # Agent -> ooad-class.set_stereotypes -> PersistentNode.rendered -> PersistentNode.write_in("claude_artifact", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.set_stereotypes", file=CLASS_MODEL, read_path="node-change", stereotypes=["Value Object"])
         with then("harness/graph/.context/change-log-persistence-model.whiteboard shows the stereotype Value Object on the card of the class NodeChange"):
             expect(any("Value Object" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(True))
@@ -351,13 +352,13 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("A class's member edit is drawn again on its whiteboard file from the class the graph holds | takes off | operation | append(change: NodeChange): NodeChange | without append | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice's model"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MEMBERS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MEMBERS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.whiteboard draws"):
             pass
         with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.remove_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("whiteboard", change)
-            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            # Agent -> ooad-class.remove_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("claude_artifact", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append")
         with then("the card of the class ChangeLog in harness/graph/.context/change-log-persistence-model.whiteboard lists its members without append"):
             expect(any("append(" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(False))
@@ -369,13 +370,13 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("A class's member edit is drawn again on its whiteboard file from the class the graph holds | renames to add | operation | append(change: NodeChange): NodeChange | holding add(change: NodeChange): NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice's model"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MEMBERS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MEMBERS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.whiteboard draws"):
             pass
         with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.rename_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("whiteboard", change)
-            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            # Agent -> ooad-class.rename_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("claude_artifact", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append", name="add")
         with then("the card of the class ChangeLog in harness/graph/.context/change-log-persistence-model.whiteboard lists its members holding add(change: NodeChange): NodeChange"):
             expect(any("add(change: NodeChange): NodeChange" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(True))
@@ -387,12 +388,12 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice takes its removed node off its whiteboard file | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with when("the Agent removes the class NodeChange through its node tool"):
             # Agent -> ooad-class.remove -> PersistentNode.removed (DrawnBefore of the board's ids, before it leaves the
-            #   graph) -> PersistentNode.write_in("whiteboard") -> RemovalWritten.written_in -> DrawnAgain.taken_out
-            #   -> ChangeLog.passed("whiteboard")
+            #   graph) -> PersistentNode.write_in("claude_artifact") -> RemovalWritten.written_in -> DrawnAgain.taken_out
+            #   -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
         with then("harness/graph/.context/change-log-persistence-model.whiteboard draws what the class model now holds, without the class NodeChange"):
             removed = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
@@ -402,11 +403,11 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("Each practice takes its removed node off its whiteboard file | DDD | aggregate Order | .context/domain-model.whiteboard"):
         with given("the whiteboard format is active for the DDD practice"):
-            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(DOMAIN_MODEL_TWO_AGGREGATES_TEXT))
+            drawn = Ddd().formats.adapter_class("claude_artifact")().render(domain_model_read(DOMAIN_MODEL_TWO_AGGREGATES_TEXT))
             self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
         with when("the Agent removes the aggregate Order through its node tool"):
             # Agent -> aggregate.remove -> PersistentNode.removed (DrawnBefore of the board's ids, before it leaves the
-            #   graph) -> PersistentNode.write_in("whiteboard") -> RemovalWritten.written_in -> DrawnAgain.taken_out
+            #   graph) -> PersistentNode.write_in("claude_artifact") -> RemovalWritten.written_in -> DrawnAgain.taken_out
             self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
         with then(".context/domain-model.whiteboard draws what the domain model now holds, without the aggregate Order"):
             removed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
@@ -416,11 +417,11 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("A board that does not draw what an edit changes is left as it was | Clean Engineering | moves before | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with when("the Agent moves the class NodeChange before the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.move_before -> PersistentNode.write_in("whiteboard") -> a board keeps each card where
-            #   it is, no order of the classes -> ChangeLog.passed("whiteboard")
+            # Agent -> ooad-class.move_before -> PersistentNode.write_in("claude_artifact") -> a board keeps each card where
+            #   it is, no order of the classes -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.move_before", file=CLASS_MODEL, read_path="node-change", other={"file": CLASS_MODEL, "read_path": "change-log"})
         with then("harness/graph/.context/change-log-persistence-model.whiteboard is as it was"):
             expect(self.project.file_text(CLASS_MODEL_BOARD)).to(equal(self.project.drawn))
@@ -429,11 +430,11 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("A board that does not draw what an edit changes is left as it was | DDD | edits the description of | aggregate Order | .context/domain-model.whiteboard"):
         with given("the whiteboard format is active for the DDD practice"):
-            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(DOMAIN_MODEL_TEXT))
+            drawn = Ddd().formats.adapter_class("claude_artifact")().render(domain_model_read(DOMAIN_MODEL_TEXT))
             self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
         with when("the Agent edits the description of the aggregate Order through its node tool"):
-            # Agent -> aggregate.edit_description -> PersistentNode.write_in("whiteboard") -> a domain model's board
-            #   writes no description -> ChangeLog.passed("whiteboard")
+            # Agent -> aggregate.edit_description -> PersistentNode.write_in("claude_artifact") -> a domain model's board
+            #   writes no description -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("aggregate.edit_description", file=DOMAIN_MODEL, read_path="ordering/order", description="Every order a shopper places.")
         with then(".context/domain-model.whiteboard is as it was"):
             expect(self.project.file_text(DOMAIN_MODEL_BOARD)).to(equal(self.project.drawn))
@@ -442,15 +443,15 @@ with story("Write Node Edit To Whiteboard"):
 
     with scenario("A node read from its code is drawn on the board of the model that holds it | Clean Engineering | class ChangeLog | code | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice's model, and its code format for its code"):
-            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            drawn = CleanEngineering().formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
             self.project.with_code({CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT}, "clean_engineering", "code")
         with and_("harness/graph/.context/change-log-persistence-model.whiteboard holds the class ChangeLog its code declares"):
             pass
         with when("the Agent renames the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
             #   -> PersistentNode._drawn_in (the board beside the class model, which writes the class's card)
-            #   -> DrawnAgain.renamed (DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
+            #   -> DrawnAgain.renamed (DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.rename", file=CLASS_CODE, read_path="graph/change-log", name="ChangeJournal")
         with then("harness/graph/.context/change-log-persistence-model.whiteboard holds the new name on the class's own lines"):
             expect([key for key, element in self.project.written["elements"].items() if key.startswith("class.") and "**ChangeJournal**" in element.get("text", "")]).not_to(be_empty)
@@ -462,12 +463,12 @@ with story("Write Node Edit To Whiteboard"):
             # Clean Engineering, with a board drawn before the class ChangeLog was written in the class model: no
             # element is keyed by the class's path, so the board is drawn again from the graph and draws it anew.
             formats = CleanEngineering().formats
-            drawn = formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT[CLASS_MODEL_TEXT.index("## NodeChange"):]))
+            drawn = formats.adapter_class("claude_artifact")().render(class_model_read(CLASS_MODEL_TEXT[CLASS_MODEL_TEXT.index("## NodeChange"):]))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with when("the Agent renames one of its nodes"):
-            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("claude_artifact", change)
             #   -> DrawnAgain.renamed (no element to give a new key) -> the board drawn again from the graph
-            #   -> ChangeLog.passed("whiteboard")
+            #   -> ChangeLog.passed("claude_artifact")
             self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
         with then("the class model's board draws the class under its new name"):
             expect([key for key, element in self.project.written["elements"].items() if key.startswith("class.") and "**ChangeJournal**" in element.get("text", "")]).not_to(be_empty)

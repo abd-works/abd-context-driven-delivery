@@ -13,6 +13,7 @@ On tools-model.md, 44 arrows behind its drawing, the next node edit routed every
 import json
 import re
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -70,6 +71,7 @@ class _BehindProject:
                 copy_tree(long_path(source), long_path(target), ignore=left_out)
             else:
                 shutil.copyfile(long_path(source), long_path(target))
+        self._committed(_MODEL, _DRAWING)
         self.arrows_before = self._arrows_taken_off()
         (self.root / ".git").mkdir()
         (self.root / _SESSION_FILE).parent.mkdir(parents=True)
@@ -79,6 +81,14 @@ class _BehindProject:
         self._host = McpHost(self._server)
         self._server.invoke("sessions.switch", {"name": _SESSION, "create": True})
         ToolCall({}, self.root).session.session_graph.current()
+
+    def _committed(self, *paths: str) -> None:
+        """Write each of paths in the copy as the repository's last commit holds it: a model document or drawing left
+        changed in the checkout by another chat's work is not the slice this spec times. A tools-model.drawio left with a
+        second page since 2026-12-11 drew its catch-up on that page and read as 7 arrows short (card 7d05ab79fe6c)."""
+        for path in paths:
+            committed = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=_REPOSITORY, capture_output=True, check=True).stdout
+            (self.root / path).write_bytes(committed)
 
     def _arrows_taken_off(self) -> int:
         """Take the drawing's last arrows off it, as a drawing is left when its document gained related classes by
@@ -93,9 +103,12 @@ class _BehindProject:
 
     def answered_in(self, tool: str, **arguments: object) -> float:
         """The seconds tool took to answer, called with arguments as a chat calls it; the writes after its answer are
-        not waited for."""
+        not waited for. It is answered through the host, as a chat's call is (``McpHost.answer_for_chat``), so the call
+        is the one being answered and the edit's other formats are written after its answer: answered by the toolsets
+        alone, no call was, and the first rename routed every arrow the drawing lacked before it answered, 34 to 64 s
+        (card 7d05ab79fe6c)."""
         started = time.perf_counter()
-        self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))
+        self._host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)), None)
         return time.perf_counter() - started
 
     def written_everywhere(self) -> None:

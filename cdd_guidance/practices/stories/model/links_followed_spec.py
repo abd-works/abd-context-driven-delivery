@@ -1,6 +1,6 @@
 """A link from another practice's file to a story map's node, kept naming the node when a Stories tool renames or moves
 it: a UX map's ux.json links a story, its scenario and the When→Then pair of two of its steps by path, and each edit rewrites the links to
-the paths it changed in the same change."""
+the paths it changed in the same change, and a link's label where it names a renamed node by its old name."""
 
 import json
 import re
@@ -72,9 +72,12 @@ class LinkedProject:
             "story_keys": [f"[Browse Book List](#{STORY})", f"[Find Book](#{OTHER_STORY})"],
             "scenario_keys": [f"[Browse Book List › List every book](#{SCENARIO})"],
             "interactions": [{"type": "Interaction", "name": "open the list", "pair": {
-                "when": f"[Browse Book List › List every book › step 2](#{SCENARIO}/step-2)",
-                "thens": [f"[Browse Book List › List every book › step 3](#{SCENARIO}/step-3)"]}}],
-        }]}, indent=2, ensure_ascii=False))
+                "when": f"[Browse Book List › List every book › the **Customer** opens the book list](#{SCENARIO}/step-2)",
+                "thens": [f"[Browse Book List › List every book › the list shows two books](#{SCENARIO}/step-3)"]}}],
+        }, {
+            "type": "Screen", "name": "Shelf", "slug": "shelf", "regions": [],
+            "scenario_keys": [f"[Shelf › Every book listed](#{SCENARIO})"],
+        }]}, indent=2))
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         self.server.invoke("sessions.switch", {"name": "shop", "create": True})
@@ -91,6 +94,11 @@ class LinkedProject:
     def links(self) -> list[str]:
         """The path each link of the UX map names, in the order it writes them."""
         return re.findall(r"\]\(#([^)]*)\)", (self.root / UX_FILE).read_text(encoding="utf-8"))
+
+    @property
+    def labels(self) -> list[str]:
+        """The label each link of the UX map gives the node it names, in the order it writes them, as the file reads."""
+        return re.findall(r"\[([^\[\]]*)\]\(#", json.dumps(json.loads((self.root / UX_FILE).read_text(encoding="utf-8")), ensure_ascii=False))
 
     @property
     def session_graph(self):
@@ -135,10 +143,18 @@ with description("a link from a UX map to a story map's node") as self:
             expect(self.project.links[2]).to(equal(f"{self.renamed}/list-every-book"))
 
         with it("should name each step under it at its new path"):
-            expect(self.project.links[3:]).to(equal([f"{self.renamed}/list-every-book/step-2", f"{self.renamed}/list-every-book/step-3"]))
+            expect(self.project.links[3:5]).to(equal([f"{self.renamed}/list-every-book/step-2", f"{self.renamed}/list-every-book/step-3"]))
 
         with it("should leave a link to a story the rename did not move as it was"):
             expect(self.project.links[1]).to(equal(OTHER_STORY))
+
+        # Card f335ce15e077: a rename rewrote each link's path and left its label on the old name.
+        with it("should give each link that labels the story by its old name the story's new name"):
+            expect(self.project.labels[:3]).to(equal(["List Books", "Find Book", "List Books › List every book"]))
+
+        with it("should give each step's link the story's new name in its label"):
+            expect(self.project.labels[3:5]).to(equal(["List Books › List every book › the **Customer** opens the book list",
+                                                       "List Books › List every book › the list shows two books"]))
 
     # Card eaf2eba72906: about 60 scenario links of the canvas's ux.json named old paths; a scenario renamed through its
     # tool carries them.
@@ -152,7 +168,29 @@ with description("a link from a UX map to a story map's node") as self:
             expect(self.project.links[2]).to(equal(f"{STORY}/list-all-books"))
 
         with it("should name each step under it at its new path"):
-            expect(self.project.links[3:]).to(equal([f"{STORY}/list-all-books/step-2", f"{STORY}/list-all-books/step-3"]))
+            expect(self.project.links[3:5]).to(equal([f"{STORY}/list-all-books/step-2", f"{STORY}/list-all-books/step-3"]))
+
+        with it("should give the link that labels the scenario by its old name the scenario's new name"):
+            expect(self.project.labels[2]).to(equal("Browse Book List › List all books"))
+
+        with it("should give each step's link the scenario's new name in its label"):
+            expect(self.project.labels[3:5]).to(equal(["Browse Book List › List all books › the **Customer** opens the book list",
+                                                       "Browse Book List › List all books › the list shows two books"]))
+
+        with it("should leave a label that does not name the scenario by its old name as it was"):
+            expect(self.project.labels[5]).to(equal("Shelf › Every book listed"))
+
+    with description("that a Stories tool rewords the step it names"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=SCENARIOS_FILE)
+            self.project.call("step.rename", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-2", name="the **Customer** opens the shelf")
+
+        with it("should give the link that labels the step by its old words the step's new words"):
+            expect(self.project.labels[3]).to(equal("Browse Book List › List every book › the **Customer** opens the shelf"))
+
+        with it("should leave the label of a step it did not reword as it was"):
+            expect(self.project.labels[4]).to(equal("Browse Book List › List every book › the list shows two books"))
 
     with description("that a Stories tool moves a step before the step it names"):
         with before.all:
@@ -163,7 +201,7 @@ with description("a link from a UX map to a story map's node") as self:
             self.shown = self.project.call("story-map.show", file=SCENARIOS_FILE)
 
         with it("should name each step at the place it moved to"):
-            expect(self.project.links[3:]).to(equal([f"{SCENARIO}/step-1", f"{SCENARIO}/step-3"]))
+            expect(self.project.links[3:5]).to(equal([f"{SCENARIO}/step-1", f"{SCENARIO}/step-3"]))
 
         with it("should name the step it named before the move, at its new place"):
             expect(self.project.step_text(self.project.links[3], self.shown)).to(equal("the **Customer** opens the book list"))
@@ -187,10 +225,10 @@ with description("a link from a UX map to a story map's node") as self:
             expect(self.refreshed).to(equal([]))
 
         with it("should have the graph's screen name the story's new path"):
-            expect(self.project.ux_facts("Screen")[0]["story_keys"][0]).to(equal(f"[Browse Book List](#{self.renamed})"))
+            expect(self.project.ux_facts("Screen")[0]["story_keys"][0]).to(equal(f"[List Books](#{self.renamed})"))
 
         with it("should have the graph's interaction name its steps at their new paths"):
-            expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[Browse Book List › List every book › step 2](#{self.renamed}/list-every-book/step-2)"))
+            expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[List Books › List every book › the **Customer** opens the book list](#{self.renamed}/list-every-book/step-2)"))
 
     # Theme 5: a Then added under a When, or taken off it, changed which Thens the When has, and no Stories tool paired
     # the interaction again, so every later pair set and render met a pair that left out a Then.

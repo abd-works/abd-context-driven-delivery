@@ -63,6 +63,24 @@ class MemberNotOnClass(LookupError):
         self.member = member
 
 
+def _is_private(member: "Property | Operation") -> bool:
+    """Whether member is private: named with a leading `_`, or declared private by its language."""
+    return member.name.startswith("_") or member.is_private
+
+
+def _after_its_kind(members: list, member: "Property | Operation") -> list:
+    """members with member put just after the last of them of its own kind, public or private; a public member with no
+    public one before it goes before the first private one, and a private one with none goes last, so the public
+    members stay before the private ones."""
+    private = _is_private(member)
+    kind = [at for at, each in enumerate(members) if _is_private(each) == private]
+    if kind:
+        at = kind[-1] + 1
+    else:
+        at = len(members) if private else next((at for at, each in enumerate(members) if _is_private(each)), len(members))
+    return [*members[:at], member, *members[at:]]
+
+
 def path_parent(name: str) -> Optional[str]:
     """The path that holds a nested module path: `powers` for `powers/attack`; None at the top."""
     if "/" not in name:
@@ -167,7 +185,7 @@ class OoadClass(OoadNode):
         heading = self._own_heading_lines("add")
         lines = markdown(name, 1, intent=description.strip()).card_beside(heading.text[0])
         holder = self._graph_node.practice.reading.model_documents.holder_of(self.change_file)
-        return self._taken_in(lambda: heading.put_after(lines), holder)
+        return self._taken_in(heading, lambda: heading.put_after(lines), holder)
 
     @mcp
     @agent_tool
@@ -285,13 +303,15 @@ class OoadClass(OoadNode):
     def _member_put_on(self, read: PersistentNode, member: "Property | Operation") -> None:
         """Add member to read, this class as a format read it, unless read already declares a member at member's path
         under the class, as the code of a class declares an operation its card is only now given: then read is left as
-        it was, so its format writes no line of it a second time."""
+        it was, so its format writes no line of it a second time. The member goes after the last member of its own kind,
+        public before private (``_after_its_kind``), so a public operation is never written among the private ones, nor
+        under a private operation's interaction lines (card 38c6fe1265d7)."""
         if any(each.local_name == member.local_name for each in [*read.properties, *read.operations]):
             return
         if isinstance(member, Property):
-            read.properties = [*read.properties, member]
+            read.properties = _after_its_kind(read.properties, member)
         else:
-            read.operations = [*read.operations, member]
+            read.operations = _after_its_kind(read.operations, member)
 
     def _member_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Take off read, this class as a format read it, or rename the member the edit named by its path: the one read

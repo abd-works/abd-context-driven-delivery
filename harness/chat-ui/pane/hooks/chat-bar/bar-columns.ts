@@ -4,9 +4,9 @@ import type { ChatBarClient } from './chat-bar-client'
 // puts it. The buttons at the right end of the line leave a list little room, so a list wider than the room from its
 // button to the line's end is moved left by the difference, counted in cells, rather than cut off at the edge.
 
-// The canvas's glyph for each format group a person can choose. A group with no glyph here shows its first and last
+// The glyph for each format group a person can choose. A group with no glyph here shows its first and last
 // letter, as an overlay does, so a long name never widens the chat bar.
-const FORMAT_GLYPHS: Record<string, string> = { markdown: 'M↓', diagram: '◇', code: '</>', canvas: '▦' }
+const FORMAT_GLYPHS: Record<string, string> = { markdown: 'M↓', diagram: '◇', code: '</>' }
 export const formatGlyphOf = (label: string): string => FORMAT_GLYPHS[label] ?? `${label.charAt(0).toUpperCase()}${label.slice(-1)}`
 
 const GAP = 1

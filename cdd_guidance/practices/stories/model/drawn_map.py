@@ -1,5 +1,5 @@
-"""DrawnMap. A story map as its drawings show it, part by part, and the part of it that holds one node drawn alone, so a
-rename on a drawing renders that part rather than the whole map (*RenamedAlone*, card 2f5349326f11)."""
+"""DrawnMap. A story map as its drawings show it, part by part, and the part of it that holds one node drawn alone, so
+the cells a removal takes off a drawing are found by rendering that part rather than the whole map (card 2f5349326f11)."""
 
 from __future__ import annotations
 
@@ -45,27 +45,6 @@ class DrawnMap:
             parts.append(DrawnPart(story.read_path, story.name, (str(depth), story.story_type.value, *story.actors)))
         for child in epic.epics:
             self._epic_parts(child, depth + 1, parts)
-
-    def shown(self) -> StoryMap:
-        """A copy of the map holding only what its drawings show: every epic and story with its name, place, kind,
-        actors, estimate and links, without their scenarios or prose. A drawing of an epic alone copies it into its
-        format's nodes, and copying this repository's map with every scenario took 50 to 90 ms of each such drawing (card
-        2f5349326f11)."""
-        shown = StoryMap()
-        shown.epics.refill([self._shown_epic(epic) for epic in self._map.epics])
-        return shown
-
-    def _shown_epic(self, epic: Epic) -> Epic:
-        copy = Epic(epic.name, epic.sequential_order)
-        copy.read_path, copy.estimate, copy.node_links = epic.read_path, epic.estimate or "", epic.node_links
-        copy.epics = [self._shown_epic(child) for child in epic.epics]
-        copy.stories = [self._shown_story(story) for story in epic.stories]
-        return copy
-
-    def _shown_story(self, story: Story) -> Story:
-        copy = Story(story.name, story.sequential_order, story.story_type)
-        copy.read_path, copy.actors, copy.node_links = story.read_path, list(story.actors), story.node_links
-        return copy
 
     def part_at(self, path: str) -> StoryMap:
         """A story map of only the node at path, every node under it and the epics above it, without their scenarios or

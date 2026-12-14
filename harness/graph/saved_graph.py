@@ -8,6 +8,7 @@ saved violation is the same Violation data a returned node's rule lists, so a re
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import threading
@@ -20,9 +21,11 @@ from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
+from harness.graph.render_stamps import RenderStampsUnreadable, SavedStamps
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.location import Location
+from harness.graph.root_facts_change import RootFactsChange, RootFactsChangeRecord
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
@@ -33,6 +36,8 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.guidance.declared_outputs import RenderPlacement
     from harness.guidance.guidance import PracticeGuidance
+
+_LOG = logging.getLogger(__name__)
 
 GRAPH_FILE_NAME = "graph.json"
 # The fact a node keeps of where it is written in each format besides its own file's (``Node.written_at``): by the
@@ -121,13 +126,18 @@ class PracticeChangesRecord(TypedDict):
     dropped_edges: list[list[str]]
     edges: list[EdgeRecord]
     violations: dict[str, list[ViolationData]]
-    root_facts: NodeFacts | None
+    root_facts: RootFactsChangeRecord | None
 
 
 class SavedRecordsTaker(Protocol):
     """What a graph file's records are handed to as each is read (*SavedGraphRecords*), such as the graph that holds
     them: each practice as the file names it, then that practice's nodes, edges and violations, one record at a time,
     so no record outlives its own taking."""
+
+    def overlays(self, overlays: list[str]) -> None:
+        """The pattern overlays the file was saved with, before its first practice is begun, so each node taken
+        carries the rules those overlays add and keeps its violations of them."""
+        ...
 
     def practice(self, key: str, source_root: str, root_facts: NodeFacts) -> bool:
         """Begin taking the practice called key, read from source_root, with the facts about it as a whole; whether its
@@ -154,12 +164,15 @@ class SavedGraphUnusable(Exception):
     """A saved graph a load cannot use, with the reason (``rebuilt``) the whole graph is read from the working copy
     instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is
     missing, or it was made from other practices, roots or overlays. The reason goes into the progress, the answer
-    and the session's log, so a rebuild is never silent."""
+    and the session's log, so a rebuild is never silent. With the render stamps the file keeps (``rendered``), when it
+    was read far enough to say them, so the graph read whole again still knows the drawings it wrote, since the stamps
+    say what is on disk, not what the graph was made under (card 9fc3aeeed014); none when it was not, or keeps none."""
 
-    def __init__(self, path: Path, rebuilt: GraphRebuilt) -> None:
+    def __init__(self, path: Path, rebuilt: GraphRebuilt, rendered: SavedStamps | None = None) -> None:
         super().__init__(f"The saved graph at {path} cannot be used: {rebuilt.reason}.")
         self.path = path
         self.rebuilt = rebuilt
+        self.rendered = rendered
 
 
 class SavedJudgment:
@@ -186,7 +199,9 @@ NO_JUDGMENT = SavedJudgment()
 
 class SavedNode:
     """One node as the saved graph keeps it, read from its record: what it is, where it sits in its file, its stage,
-    and its facts. A record that leaves out its place sits on the first line of no file."""
+    and its facts. A record that leaves out its place, or saves its line as 0, sits at no line: a node its read placed
+    at none is kept at none, never at the first line of its file, where an edit of it would write over another node's
+    lines (card e48b9d7f40ab)."""
 
     def __init__(self, record: NodeRecord) -> None:
         self.node_id = str(record["node_id"])
@@ -194,8 +209,8 @@ class SavedNode:
         self.type = str(record["type"])
         self.practice = str(record["practice"])
         self.file = str(record.get("file") or "")
-        self.line = int(record.get("line") or 1)
-        self.end_line = int(record.get("end_line") or 1)
+        self.line = int(record.get("line") or 0)
+        self.end_line = int(record.get("end_line") or 0)
         self.stage = str(record.get("stage") or "")
         self.facts = dict(record.get("facts") or {})
 
@@ -281,7 +296,7 @@ class SavedPractice:
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
-            practice.reading.in_graph.root.facts,
+            files.kept_root_facts(practice.reading.in_graph),
             [SavedNode.from_node(node) for node in SAVE_TURNS.through(nodes)],
             [edge.saved for edge in SAVE_TURNS.through(edges)],
             [violation for node in nodes for violation in node.violations],
@@ -383,7 +398,9 @@ class SavedGraph:
     """Every practice a folder's saved graph keeps, with the pattern overlays it was loaded with. A graph kept for the
     files a validate checks also names the folders of the other files the graph held (``held_beside``): a rule over a
     whole practice compared the checked files with those too, so its hits depend on them. A graph saved with its
-    manifest keeps it beside the practices, so the two are written and read together and can never disagree."""
+    manifest keeps it beside the practices, so the two are written and read together and can never disagree. A graph
+    saved with the render stamps of the drawings it wrote (``rendered``) keeps them beside its manifest, not in it, since
+    they say what is on disk, not what one build read, so a save with no manifest keeps them too (card 24d58cf0409a)."""
 
     def __init__(
         self,
@@ -393,6 +410,7 @@ class SavedGraph:
         manifest: GraphManifest | None = None,
         judgment: SavedJudgment = NO_JUDGMENT,
         log_position: int = 0,
+        rendered: SavedStamps | None = None,
     ) -> None:
         self.overlays = list(overlays)
         self.practices = dict(practices)
@@ -401,14 +419,29 @@ class SavedGraph:
         self.judgment = judgment
         # The last change of the graph's change log this save holds.
         self.log_position = log_position
+        # The render stamps this save keeps; none says nothing of them, so a save keeps those its file holds.
+        self.rendered = rendered
 
     def at_log_position(self, position: int) -> SavedGraph:
         """This saved graph holding every change of the graph's change log up to position."""
-        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, position)
+        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, position, self.rendered)
 
     def with_manifest(self, manifest: GraphManifest) -> SavedGraph:
         """This saved graph keeping manifest, what it was made from."""
-        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment, self.log_position)
+        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment, self.log_position, self.rendered)
+
+    def with_rendered(self, rendered: SavedStamps | None) -> SavedGraph:
+        """This saved graph keeping rendered, the render stamps of the drawings its graph wrote; none says nothing of them."""
+        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, self.log_position, rendered)
+
+    def keeping_rendered(self, kept: SavedStamps | None) -> SavedGraph:
+        """This saved graph as written over a file holding kept, its render stamps: kept as they are when this graph says
+        nothing of them, as a kept worker's graph, which stamped no drawing, saves it (card 264a2f807953); else its own
+        put over them (``SavedStamps.over``), so a graph that stamped a drawing before it restored the saved stamps
+        keeps every other drawing's (card 24d58cf0409a); either way without the stamp of a drawing gone from disk
+        (``SavedStamps.standing``, card 8ccf373dd0e5)."""
+        written = kept if self.rendered is None else self.rendered.over(kept)
+        return self.with_rendered(None if written is None else written.standing())
 
     def with_judgment(self, judgment: SavedJudgment, judged: list[SavedNode]) -> SavedGraph:
         """This saved graph keeping judgment, and judged, the nodes its findings are on, in their practices beside the
@@ -421,7 +454,7 @@ class SavedGraph:
                 bare = SavedNode({**node.record, "facts": {}})
                 saved = SavedPractice.from_fields(saved.name, saved.source_root, saved.root_facts, [*saved.nodes, bare], saved.edges, saved.violations)
             practices[node.practice] = saved
-        return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment, self.log_position)
+        return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment, self.log_position, self.rendered)
 
     @classmethod
     def from_graph(cls, graph: Graph, files: list[str] | None = None, practices: list[str] | None = None) -> SavedGraph:
@@ -436,7 +469,8 @@ class SavedGraph:
     @classmethod
     def from_document(cls, document: GraphDocument, source: str = "") -> SavedGraph:
         """The saved graph a JSON document holds; ``SavedGraphOutdated`` when it is in another shape, and
-        ``GraphManifestUnreadable`` when the manifest it keeps is not one."""
+        ``GraphManifestUnreadable`` when the manifest it keeps is not one, and ``RenderStampsUnreadable`` when its render
+        stamps are not."""
         version = document.get("version")
         if version != SAVED_SHAPE_VERSION:
             raise SavedGraphOutdated(source, version)
@@ -444,7 +478,8 @@ class SavedGraph:
         kept = {name: SavedPractice.from_record(name, record) for name, record in practices.items()}
         manifest = GraphManifest.from_record(document["manifest"]) if "manifest" in document else None
         judgment = SavedJudgment.from_record(document["judgment"]) if "judgment" in document else NO_JUDGMENT
-        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest, judgment, int(document.get("log_position") or 0))
+        rendered = SavedStamps.from_record(document["rendered"]) if "rendered" in document else None
+        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest, judgment, int(document.get("log_position") or 0), rendered)
 
     @classmethod
     def from_text(cls, text: str, source: str = "") -> SavedGraph:
@@ -504,6 +539,8 @@ class SavedGraph:
             document["held_beside"] = list(self.held_beside)
         if self.manifest is not None:
             document["manifest"] = self.manifest.record
+        if self.rendered is not None:
+            document["rendered"] = self.rendered.record
         if self.judgment.made_from:
             document["judgment"] = self.judgment.record
         if self.log_position:
@@ -532,10 +569,11 @@ class SavedGraph:
     def merged_over(self, older: SavedGraph | None) -> SavedGraph:
         """This graph, keeping the practices an older saved graph holds that this one did not load, and this graph's
         manifest, never the older one's: a manifest says what one build read, and the older practices were not read by
-        it, so a graph saved with no manifest keeps none, and the next check of it makes the graph again."""
+        it, so a graph saved with no manifest keeps none, and the next check of it makes the graph again. Its render stamps
+        are this graph's too; a save puts them over the older one's (``keeping_rendered``)."""
         kept = dict(older.practices) if older is not None else {}
         kept.update(self.practices)
-        return SavedGraph(self.overlays, kept, manifest=self.manifest)
+        return SavedGraph(self.overlays, kept, manifest=self.manifest, rendered=self.rendered)
 
     def holds(self, practice_roots: dict[str, Path], overlays: list[str]) -> bool:
         """True when this saved graph holds every practice asked for, each read from the same folder, with the same
@@ -662,6 +700,14 @@ class SavedFiles:
         """Whether file is one of the named files or sits under a named folder."""
         return any(file == item or file.startswith(f"{item}/") for item in self._named or [])
 
+    def kept_root_facts(self, in_graph: PracticeNodes) -> NodeFacts:
+        """The facts about one practice as a whole, kept on its root, that a save keeps: every one in a save of the whole
+        graph, which a graph is opened from again (``PracticeRestore.nodes``); none in a save of named files, such as a
+        validate's checked files, whose readers read only nodes, edges, violations and the folders held beside. After a
+        restart a root's facts name every node whose rules are not yet run (*RulesNotRun*), 15 MB of this repository's
+        graph, which each check after an edit wrote and read back for nothing (card 04578801d0f3)."""
+        return in_graph.root.facts if self._named is None else {}
+
     def kept_nodes(self, in_graph: PracticeNodes) -> list[Node]:
         """The nodes of one practice a save keeps, in the order it holds them: each read from the files, or holding a
         violation of a rule that runs over the whole working copy, which a validate reports wherever it is, unless the save
@@ -744,6 +790,8 @@ class SavedGraphRecords:
             if within[0].get("version") != SAVED_SHAPE_VERSION:
                 raise SavedGraphOutdated(str(self.path), within[0].get("version"))
             key, holder = path[1], within[-1]
+            if not begun:
+                taker.overlays(list(within[0].get("overlays") or []))
             if key not in begun:
                 begun[key] = taker.practice(key, str(holder.get("source_root") or ""), dict(holder.get("root_facts") or {}))
             return getattr(taker, self._TAKEN_BY[path[2]]) if begun[key] else _read_past
@@ -787,11 +835,17 @@ class SavedGraphFile:
 
     def __init__(self, folder: Path, report_progress: Callable[[str], None], path: Path | None = None) -> None:
         self.path = path if path is not None else folder / ".context" / GRAPH_FILE_NAME
+        # The folder whose graph the file keeps, which the render stamps it holds are read under (``_rooted``).
+        self._folder = folder
         self._report_progress = report_progress
         # Held by one holder at a time, in any process, while it is read or written (``save``).
         self._file = JsonFile(self.path)
         # The file as this object last read or wrote it: its time and size then, its practices and its log position.
         self._held: GraphFileWritten | None = None
+        # The render stamps the file held then, none when it held none: what a save puts its own stamps over while the
+        # file is as this object left it (``save``). A kept worker's save keeps them too, so a note that another process
+        # wrote the file leaves them as they are (``written_elsewhere``).
+        self._rendered: SavedStamps | None = None
 
     def read(self) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
@@ -808,7 +862,7 @@ class SavedGraphFile:
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
         saved = self._parsed(data)
-        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        self._hold(saved, stamp)
         return saved
 
     def restored_into(self, taker: SavedRecordsTaker, copy: Path | None = None) -> SavedGraph:
@@ -829,7 +883,7 @@ class SavedGraphFile:
         finally:
             if copy is None:
                 reading.unlink(missing_ok=True)
-        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        self._hold(saved, stamp)
         return saved
 
     def _copied_to(self, copy: Path | None) -> tuple[Path, tuple[int, int] | None]:
@@ -849,9 +903,11 @@ class SavedGraphFile:
         """The saved graph the copy at reading holds, its records handed to taker; ``SavedGraphUnusable`` naming why
         when it cannot be used."""
         try:
-            return SavedGraphRecords(reading).restored_into(taker)
+            return self._rooted(SavedGraphRecords(reading).restored_into(taker))
         except GraphManifestUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
+        except RenderStampsUnreadable as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's render stamps cannot be read: {unreadable}")) from unreadable
         except SavedGraphOutdated as outdated:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
         except ValueError as unreadable:
@@ -882,11 +938,31 @@ class SavedGraphFile:
         try:
             saved = SavedGraph.from_document(document, str(self.path))
         except SavedGraphOutdated as outdated:
-            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}"), self._rendered_of_outdated(document)) from outdated
         except GraphManifestUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
+        except RenderStampsUnreadable as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's render stamps cannot be read: {unreadable}")) from unreadable
         _let_go(document)
-        return saved
+        return self._rooted(saved)
+
+    def _rooted(self, saved: SavedGraph) -> SavedGraph:
+        """saved with the render stamps it keeps under this file's folder (``SavedStamps.rooted_at``): a graph.json
+        copied from another checkout names that checkout's drawings, none of them a file here (card 8ccf373dd0e5)."""
+        return saved if saved.rendered is None else saved.with_rendered(saved.rendered.rooted_at(self._folder))
+
+    def _rendered_of_outdated(self, document: GraphDocument) -> SavedStamps | None:
+        """The render stamps document, a saved graph of another shape, keeps, as this shape writes them, such as a graph
+        saved before an upgrade keeps them; none when it keeps none, or keeps them in another form, which is logged, since
+        the graph is read whole again either way and only loses which drawings it wrote."""
+        rendered = document.get("rendered")
+        if not isinstance(rendered, dict):
+            return None
+        try:
+            return SavedStamps.from_record(rendered).rooted_at(self._folder)
+        except RenderStampsUnreadable as unreadable:
+            _LOG.warning("the render stamps the saved graph %s keeps in another shape cannot be read, so none are kept: %s", self.path, unreadable)
+            return None
 
     def save(self, saved: SavedGraph) -> Path:
         """Write saved over what the file holds: the practices it keeps that saved does not hold stay in the file. A file
@@ -895,18 +971,36 @@ class SavedGraphFile:
         all, and reading the whole file to keep none of it held every other call on the graph for seconds. A save waits
         while another holder reads or writes the file, then refuses (*JsonFileBusy*). The document is written a part at
         a time, giving way between parts on a run in the background (*JsonParts*): one ``json.dumps`` of it held every
-        call of the cdd server for seconds as a restart's catch-up saved a 223 MB graph (#217)."""
+        call of the cdd server for seconds as a restart's catch-up saved a 223 MB graph (#217). A save that says nothing of
+        the render stamps, as a kept worker's, keeps those the file holds, never writing none over them (card
+        264a2f807953); one whose stamps are not every stamp its graph keeps puts them over the file's (card 24d58cf0409a)."""
         with self._file.held():
-            merged = saved if self._holds_every_practice_kept(saved) else saved.merged_over(self._older())
+            merged = self._merged(saved)
             JsonParts(merged.document, _RECORDS_DEPTH, SAVE_TURNS.through).swapped_in_at(self.path)
-            self._keep_practices(merged)
+            self._hold(merged, self._stamp())
         return self.path
 
+    def _merged(self, saved: SavedGraph) -> SavedGraph:
+        """saved as the file is to hold it: with the practices the file keeps that saved does not hold, read from the
+        file only when saved may not hold them all, and its render stamps put over those the file holds
+        (``keeping_rendered``), as the file was last read or written by this object or as the older file read for its
+        practices holds, so the file is never read only for its stamps."""
+        if self._holds_every_practice_kept(saved):
+            return saved.keeping_rendered(self._rendered)
+        older = self._older()
+        rendered = None if older is None else older.rendered
+        return saved.merged_over(older).keeping_rendered(rendered)
+
     def _older(self) -> SavedGraph | None:
-        """What the file holds, read while this holder has it; none when it cannot be used."""
+        """What the file holds, read while this holder has it; none when it is not there or cannot be used. A file that is
+        there and cannot be used is logged, naming it and why, before the save writes over it: what it kept is read again
+        from the working copy, its render stamps from the drawings on disk, but never lost without a word (card
+        3eef3c04272b)."""
         try:
             return self._parsed(self._copied()[0])
-        except SavedGraphUnusable:
+        except SavedGraphUnusable as unusable:
+            if self._file.exists():
+                _LOG.warning("the saved graph %s cannot be read, so this save writes over it: %s", self.path, unusable)
             return None
 
     def _holds_every_practice_kept(self, saved: SavedGraph) -> bool:
@@ -917,10 +1011,11 @@ class SavedGraphFile:
             return False
         return self._stamp() == held.stamp and held.practices <= saved.practices.keys()
 
-    def _keep_practices(self, saved: SavedGraph) -> None:
-        """Keep the practices saved holds, and its log position, as the file's, with the file's time and size now."""
-        stamp = self._stamp()
+    def _hold(self, saved: SavedGraph, stamp: tuple[int, int] | None) -> None:
+        """Keep the practices saved holds, its log position and its render stamps, as the file's, with the file's time
+        and size, stamp, as it was read or written."""
         self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        self._rendered = saved.rendered
 
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
@@ -939,7 +1034,8 @@ class SavedGraphFile:
     def written_elsewhere(self, written: GraphFileWritten) -> None:
         """Note that another process wrote this file as written says, as a graph's kept worker saving the graph it
         built writes it: the next save here keeps the practices it holds without reading it, while the file is as that
-        save left it (card cfed10d7d049). A note of another file says nothing of this one."""
+        save left it (card cfed10d7d049), with the render stamps it held before, which a kept worker's save keeps (card
+        264a2f807953). A note of another file says nothing of this one."""
         if written.path != self.path:
             return
         self._held = written
@@ -974,7 +1070,7 @@ class SavedGraphFile:
         saved = self.read()
         reasons = saved.differences_from(practice_roots, overlays)
         if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons))
+            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
         return saved
 
     def kept_for(self, graph_key: GraphKey) -> SavedGraph:
@@ -982,17 +1078,18 @@ class SavedGraphFile:
         and overlays. ``SavedGraphUnusable`` when it keeps no manifest, or names each difference when the keys differ."""
         saved = self.read()
         if saved.manifest is None:
-            raise SavedGraphUnusable(self.path, GraphRebuilt("the saved graph keeps no manifest of the files it was made from"))
+            raise SavedGraphUnusable(self.path, GraphRebuilt("the saved graph keeps no manifest of the files it was made from"), saved.rendered)
         reasons = graph_key.differences_from(saved.manifest.graph_key)
         if reasons:
-            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons))
+            raise SavedGraphUnusable(self.path, GraphRebuilt.from_reasons(reasons), saved.rendered)
         return saved
 
 
 class PracticeChanges:
     """How one practice of a graph changed in a build, by saved records: the nodes it no longer holds, the nodes it
     holds new or changed, the edges kept on it that went or changed, the edges new or changed, each node whose
-    violations changed with the violations it has now, and the facts about the practice as a whole when they changed."""
+    violations changed with the violations it has now, and how the facts about the practice as a whole changed
+    (*RootFactsChange*), never those facts whole."""
 
     def __init__(self) -> None:
         self.dropped_nodes: list[str] = []
@@ -1000,7 +1097,7 @@ class PracticeChanges:
         self.dropped_edges: list[tuple[str, str, str]] = []
         self.edges: list[Edge[str]] = []
         self.violations_by_node: dict[str, list[Violation]] = {}
-        self.root_facts: NodeFacts | None = None
+        self.root_facts: RootFactsChange | None = None
 
     @classmethod
     def from_fields(
@@ -1010,10 +1107,10 @@ class PracticeChanges:
         dropped_edges: list[tuple[str, str, str]],
         edges: list[Edge[str]],
         violations: dict[str, list[Violation]],
-        root_facts: NodeFacts | None,
+        root_facts: RootFactsChange | None,
     ) -> PracticeChanges:
         """The changes that drop dropped_nodes and dropped_edges, hold nodes and edges new or changed, give each node
-        violations names the violations it has now, and, unless root_facts is none, the practice's root those facts."""
+        violations names the violations it has now, and, unless root_facts is none, change the practice's root facts as it says."""
         changes = cls()
         changes.dropped_nodes = list(dropped_nodes)
         changes.nodes = list(nodes)
@@ -1043,7 +1140,7 @@ class PracticeChanges:
             [*edges.gone, *edges.replaced, *[key for key, _ in keyed_after if key in reordered]],
             [edge for key, edge in keyed_after if key in reordered or key in changed],
             after.violations_changed_since(before, nodes),
-            after.root_facts if after.root_facts != before.root_facts else None,
+            RootFactsChange.between(before.root_facts, after.root_facts),
         )
 
     @classmethod
@@ -1057,7 +1154,7 @@ class PracticeChanges:
             [(str(kind), str(parent), str(child)) for kind, parent, child in record.get("dropped_edges") or []],
             [Edge.from_record(item) for item in BACKGROUND_RUNS.through(record.get("edges") or [])],
             {node_id: [Violation.from_data(item) for item in hits] for node_id, hits in BACKGROUND_RUNS.through((record.get("violations") or {}).items())},
-            record.get("root_facts"),
+            None if record.get("root_facts") is None else RootFactsChange.from_record(record["root_facts"]),
         )
 
     @property
@@ -1068,7 +1165,7 @@ class PracticeChanges:
             "dropped_edges": [list(key) for key in self.dropped_edges],
             "edges": [edge.record for edge in self.edges],
             "violations": {node_id: [data_of(hit) for hit in hits] for node_id, hits in self.violations_by_node.items()},
-            "root_facts": self.root_facts,
+            "root_facts": None if self.root_facts is None else self.root_facts.record,
         }
 
     @property

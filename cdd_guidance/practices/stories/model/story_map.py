@@ -490,7 +490,7 @@ class StoryNode(PersistentNode, ABC):
         format = Format.from_extension(Path(at.file).suffix).name
         adapter = holder.practice.formats.adapter_class(format)
         written = type(self).kind_written_by(adapter).named(self.name).standing_on(holder)
-        lines = written.span_lines(self.persisted_on.file_texts, at)
+        lines = written.span_lines_edited(self.persisted_on.file_texts, at, operation)
         parts = written.parts_placed(lines, adapter)
         if not parts:
             return False
@@ -556,14 +556,14 @@ class StoryNode(PersistentNode, ABC):
         """The first line in file, a story test of format, of each step its block there writes, in order, each followed
         by the first line of each step chained onto it: each part of its block read as a step by the format's kind of
         step (``span_read``), a continuation, And or But, put in the chain of the step it continues. None when file
-        writes no block of it."""
+        writes no block of it, or holds it at no line (``span_lines_read``)."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file]
         if not held:
             return []
         node, place = held[0]
         adapter = node.practice.formats.adapter_class(format)
         written = type(self).kind_written_by(adapter).named(self.name).standing_on(node)
-        lines = written.span_lines(self.persisted_on.file_texts, place)
+        lines = written.span_lines_read(self.persisted_on.file_texts, place)
         read = written.span_read(lines.text, adapter) if lines is not None else None
         if read is None:
             return []
@@ -583,14 +583,15 @@ class StoryNode(PersistentNode, ABC):
 
     def _parts_edited_in_code(self, format: str, file: str, line: int, operation: str, lines: Dict[str, int]) -> bool:
         """Render its block in the story test file of format that holds line with operation's edit, lines its lines in
-        the file counted from the block's first line; whether a block of it holds line and took the edit."""
+        the file counted from the block's first line; whether a block of it holds line and took the edit. A block held at
+        no line of the file takes no edit (*OwnLinesNotWritten*), and answers that none was taken."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file and place.line < line]
         if not held:
             return False
         holder, place = max(held, key=lambda each: each[1].line)
-        adapter = holder.practice.formats.adapter_class(format)
-        top = type(self).kind_written_by(adapter).named(self.name).standing_on(holder).span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line
+        written = type(self).kind_written_by(holder.practice.formats.adapter_class(format)).named(self.name).standing_on(holder)
         try:
+            top = written.span_lines_edited(self.persisted_on.file_texts, place, operation).location_of(0, 0).line
             return self.rendered_on(holder, place, operation, {name: at - top for name, at in lines.items()})
         except OwnLinesNotWritten:
             return False

@@ -81,6 +81,41 @@ class _ShopGraph(Graph):
         raise PersistentNodeNotFound(change.file, change.node_path, PersistentNode)
 
 
+class _BehindNode:
+    """A node the graph holds that the shop map's drawing is behind on, its own markdown having written its change: each
+    format graph.synch writes it in through the node's write of a format behind kept to be read."""
+
+    lines_format = "markdown"
+
+    def __init__(self, changes: ChangeLog) -> None:
+        self._changes = changes
+        self.written_behind: list[str] = []
+
+    def fidelity_formats_of(self, format: str) -> list[FidelityFormat]:
+        return [FidelityFormat("shop", "map", format)]
+
+    def holds_addition(self, change: NodeChange) -> bool:
+        return False
+
+    def write_in(self, format: str, change: NodeChange) -> None:
+        self._changes.passed(FidelityFormat("shop", "map", format), change.position)
+
+    def written_behind_in(self, format: str, change: NodeChange) -> None:
+        self.written_behind.append(format)
+        self.write_in(format, change)
+
+
+class _HeldGraph(_ShopGraph):
+    """The shop map's graph, holding the node each change names."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(folder)
+        self.node = _BehindNode(self.changes)
+
+    def _found_for(self, change: NodeChange, call: ToolCall):
+        return self.node, False
+
+
 def _removal(kind: type, at: int) -> NodeChange:
     return NodeChange(f"{kind.__module__}.{kind.__qualname__}", f"shop/screen-{at}", "shop/map.json", "remove", practice="shop")
 
@@ -229,3 +264,16 @@ with description("graph.synch over many changes of its change log"):
         with it("should keep the failure told for every change of the batch"):
             covered = [self.graph.changes.failure_covers("drawio", position) for position in (1, 2, 3, 4)]
             expect(covered).to(equal([True, True, True, False]))
+
+    # An edit whose write failed in a format left its finish, such as a story's move of its story files, to the synch
+    # that writes it there, and the synch wrote that format without ever finishing it.
+    with context("whose change a format other than the node's own is behind on"):
+        with before.all:
+            self.graph = _HeldGraph(self.folder / "behind")
+            kind = f"{_GoneNode.__module__}.{_GoneNode.__qualname__}"
+            change = self.graph.changes.append(NodeChange(kind, "shop/basket", "shop/map.json", "rename", {"name": "Trolley"}, node_name="Basket", practice="shop"))
+            self.graph.changes.passed(_MARKDOWN, change.position)
+            self.graph.synch(ToolCall())
+
+        with it("should write it through the node's write of a format behind, which finishes it once no format is behind"):
+            expect(self.graph.node.written_behind).to(equal(["drawio"]))

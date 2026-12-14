@@ -186,7 +186,7 @@ def _whiteboard_refreshing(action: Render, path: str) -> tuple[list, list[str]]:
     refreshed: list[list[str]] = []
     original = Graph.refresh
     with patch.object(Graph, "refresh", lambda graph, paths, call=None: refreshed.append(list(paths)) or original(graph, paths, call)):
-        rendered = action.render("stories-story-map", format="whiteboard", paths=[path], source="markdown")
+        rendered = action.render("stories-story-map", format="claude_artifact", paths=[path], source="markdown")
     return rendered, [Path(file).name for paths in refreshed for file in paths]
 
 
@@ -256,6 +256,7 @@ with description("Render"):
             format="markdown",
             paths=[],
             content=_PYTHON,
+            source="python",
         )
         expect(str(results[0].content)).to(contain("Cart"))
 
@@ -578,10 +579,23 @@ with description("Render saving what it makes beside its source") as self:
                 pass
             expect(sorted(path.name for path in self.folder.iterdir())).to(equal(["cart-sketch.md", "story-map.md"]))
 
+    with context("a mockup rendered to its design canvas in no session"):
+        with before.each:
+            self.page = self.folder / "buy-a-book.html"
+            self.page.write_text(HtmlUxMap.create().render(OrderingMap().build(UxMap.create())), encoding="utf-8")
+            self.render = lambda: Render().render("ux-mockup", format="claude_artifact", paths=[str(self.page)], source="html")
+
+        with it("should refuse, since no session says where the design canvas is kept"):
+            expect(self.render).to(raise_error(RenderHasNoDeclaredPlace, contain("the design canvas, which")))
+
+        with it("should save no whiteboard file, which is not the design canvas"):
+            _refusal_of(self.render)
+            expect(sorted(path.suffix for path in self.folder.iterdir() if path.suffix == ".whiteboard")).to(equal([]))
+
     with context("a story map rendered to whiteboard"):
         with before.all:
             self.own_folder = _folder_with_story_map()
-            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(self.own_folder / "story-map.md")], source="markdown")
+            self.results = Render().render(_STORIES, format="claude_artifact", paths=[str(self.own_folder / "story-map.md")], source="markdown")
             self.board_file = self.own_folder / "story-map.whiteboard"
 
         with it("should save the board file beside the markdown, titled with the file's name"):
@@ -616,14 +630,14 @@ with description("Render saving what it makes beside its source") as self:
             kept.mkdir()
             story_map = kept / "story-map.md"
             story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-            Render().render(_STORIES, format="whiteboard", paths=[str(story_map)], source="markdown")
+            Render().render(_STORIES, format="claude_artifact", paths=[str(story_map)], source="markdown")
             self.board_file = kept / "story-map.whiteboard"
             Render().record_board(str(self.board_file), "https://claude.ai/artifact/StoryMapBoard")
             board = json.loads(self.board_file.read_text(encoding="utf-8"))
             self.card = next(key for key, record in board["elements"].items() if "Browse Product Catalog" in str(record.get("text")))
             board["elements"][self.card]["y"] = 777
             self.board_file.write_text(json.dumps(board), encoding="utf-8")
-            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(story_map)], source="markdown")
+            self.results = Render().render(_STORIES, format="claude_artifact", paths=[str(story_map)], source="markdown")
 
         with it("should keep the card where the person put it"):
             expect(json.loads(self.board_file.read_text(encoding="utf-8"))["elements"][self.card]["y"]).to(equal(777))
@@ -650,11 +664,11 @@ with description("Render saving what it makes beside its source") as self:
             published = Path(SPEC_FOLDERS.made(prefix="render-real-board-")) / ".context"
             published.mkdir()
             (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-            Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
+            Render().render(_STORIES, format="claude_artifact", paths=[str(published / "story-map.md")], source="markdown")
             Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
             worktree = Path(SPEC_FOLDERS.made(prefix="render-worktree-board-")) / ".context"
             copy_tree(published, worktree)
-            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(worktree / "story-map.md")], source="markdown")
+            self.results = Render().render(_STORIES, format="claude_artifact", paths=[str(worktree / "story-map.md")], source="markdown")
 
         with it("should answer with the board, so the worktree updates the board its checkout published"):
             expect(self.results[0].board).to(equal("https://claude.ai/artifact/RealBoard"))
@@ -665,7 +679,7 @@ with description("Render saving what it makes beside its source") as self:
             published = Path(SPEC_FOLDERS.made(prefix="render-real-board-")) / ".context"
             published.mkdir()
             (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-            Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
+            Render().render(_STORIES, format="claude_artifact", paths=[str(published / "story-map.md")], source="markdown")
             Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
             copied = Path(SPEC_FOLDERS.made(prefix="render-copied-board-")) / ".context"
             copy_tree(published, copied)
@@ -673,7 +687,7 @@ with description("Render saving what it makes beside its source") as self:
             sandbox = UserHome()
             sandbox.enter()
             try:
-                self.results = Render().render(_STORIES, format="whiteboard", paths=[str(copied / "story-map.md")], source="markdown")
+                self.results = Render().render(_STORIES, format="claude_artifact", paths=[str(copied / "story-map.md")], source="markdown")
             finally:
                 sandbox.leave()
 
@@ -689,7 +703,7 @@ with description("Render saving what it makes beside its source") as self:
     with context("a story map's whiteboard file rendered to drawio with no source named"):
         with before.all:
             self.own_folder = _folder_with_story_map()
-            Render().render(_STORIES, format="whiteboard", paths=[str(self.own_folder / "story-map.md")], source="markdown")
+            Render().render(_STORIES, format="claude_artifact", paths=[str(self.own_folder / "story-map.md")], source="markdown")
             Render().render(_STORIES, format="drawio", paths=[str(self.own_folder / "story-map.whiteboard")])
 
         with it("should read the file as the whiteboard its name says it is"):
@@ -716,7 +730,7 @@ with description("A render whose worker process failed"):
 
 def _render_mockup(project: ThrowawayProject) -> list:
     """The project's bookshop mockup rendered to its design canvas."""
-    return Render().for_call(ToolCall({}, project.root)).render("ux-mockup", format="claude_design", paths=["bookshop/buy-a-book.html"], source="html")
+    return Render().for_call(ToolCall({}, project.root)).render("ux-mockup", format="claude_artifact", paths=["bookshop/buy-a-book.html"], source="html")
 
 
 def _rendered_mockup_project(mockup: str) -> ThrowawayProject:
@@ -801,6 +815,11 @@ with description("Render asked for a path, in a session") as self:
 
         with it("should save the drawing beside it"):
             expect((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
+
+        # Card e7b9a3baf139: the graph never reads a drawing in a render format, so its stamp says whose it is.
+        with it("should stamp the drawing in the session's graph as written by the story map's render"):
+            stamped = self.own.action.session.graph.render_stamps.rendered_by("stories")
+            expect(stamped).to(equal({(self.own.folder / "story-map.drawio").resolve(): "story_map"}))
 
     with context("that is under the session's root, with a story file at its story's path beside the story map"):
         with before.all:
@@ -895,7 +914,7 @@ with description("Render asked for a path, in a session") as self:
 
     # Exploratory testing, r3-gizmo-03: a mockup rendered to claude_design answered {} and saved nothing, and a canvas
     # could not be read back. The person's answer (2026-11-23): a mockup render to claude_design works and renders back.
-    with context("that is a mockup in html, rendered to claude_design"):
+    with context("that is a mockup in html, rendered to claude_artifact, the design canvas"):
         # One render serves the examples that only read what it saved; an example that changes the canvas renders into
         # the project made for it.
         with before.all:
@@ -912,9 +931,15 @@ with description("Render asked for a path, in a session") as self:
             expect(saved).to(equal(["version-1/project/canvas.json", "version-1/project/screens/cart-saved.dc.html",
                                     "version-1/project/screens/cart.dc.html", "version-1/project/screens/catalog.dc.html"]))
 
+        # Card e01cb67f39a6: a page in a render format is a UX fidelity's only when its stamp says a UX render wrote it.
+        with it("should stamp each prototype page in the session's graph as written by mockup's render"):
+            stamped = self.rendered_action.session.graph.render_stamps.rendered_by("ux")
+            pages = sorted(file.relative_to(self.rendered_canvas.resolve()).as_posix() for file in stamped if file.suffix == ".html")
+            expect(pages).to(equal(["version-1/project/screens/cart-saved.dc.html", "version-1/project/screens/cart.dc.html", "version-1/project/screens/catalog.dc.html"]))
+
         with it("should render back to the same HTML mockup from its canvas.json"):
             back = self.rendered_action.render(
-                "ux-mockup", format="html", paths=["design-canvas/version-1/project/canvas.json"], source="claude_design"
+                "ux-mockup", format="html", paths=["design-canvas/version-1/project/canvas.json"], source="claude_artifact"
             )
             expect(back[0].content).to(equal(self.mockup))
 
@@ -1415,7 +1440,7 @@ with description("Render asked for a path, in a session") as self:
         with before.each:
             (self.folder / "story-map.drawio").write_text("<mxfile></mxfile>", encoding="utf-8")
             paths = [".context/story-map.md", ".context/story-map.drawio"]
-            self.render = lambda: self.action.render("stories-story-map", format="whiteboard", paths=paths)
+            self.render = lambda: self.action.render("stories-story-map", format="claude_artifact", paths=paths)
 
         with it("should refuse the render, naming each file's format"):
             expect(self.render).to(raise_error(SourceFormatRefused, contain("story-map.md", "markdown", "story-map.drawio", "drawio")))

@@ -205,14 +205,14 @@ with description("Render saving what it makes beside its source, called through 
 
     # Exploratory testing, r3-gizmo-03: a mockup rendered to claude_design answered {} and saved nothing, and its canvas
     # could not be read back. The person's answer (2026-11-23): a mockup render to claude_design works and renders back.
-    with context("a mockup in html rendered to claude_design, then its canvas rendered back to html"):
+    with context("a mockup in html rendered to claude_artifact, the design canvas, then its canvas rendered back to html"):
         with before.all:
             _open_story_map(self)
             self.mockup = HtmlUxMap.create().render(OrderingMap().build(UxMap.create()))
             (self.project.root / "bookshop").mkdir()
             (self.project.root / "bookshop" / "buy-a-book.html").write_text(self.mockup, encoding="utf-8")
-            self.to_canvas = asyncio.run(_render(self.server, self.project.root, "claude_design", "bookshop/buy-a-book.html", "html", "ux-mockup"))
-            self.back = asyncio.run(_render(self.server, self.project.root, "html", "design-canvas/version-1/project/canvas.json", "claude_design", "ux-mockup"))
+            self.to_canvas = asyncio.run(_render(self.server, self.project.root, "claude_artifact", "bookshop/buy-a-book.html", "html", "ux-mockup"))
+            self.back = asyncio.run(_render(self.server, self.project.root, "html", "design-canvas/version-1/project/canvas.json", "claude_artifact", "ux-mockup"))
 
         with it("should save a prototype page for each screen beside the canvas's canvas.json"):
             project = self.project.root / "design-canvas" / "version-1" / "project"
@@ -437,7 +437,7 @@ with description("Render saving what it makes beside its source, called through 
     with context("a story map's whiteboard file rendered to drawio with no source named"):
         with before.all:
             _open_story_map(self)
-            asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+            asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
             self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "drawio", ".context/story-map.whiteboard", source=None))
 
         with it("should draw the story map the whiteboard holds"):
@@ -487,10 +487,10 @@ with description("Render saving what it makes beside its source, called through 
     with context("a story map whose board is kept, rendered to whiteboard again"):
         with before.all:
             _open_story_map(self)
-            asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+            asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
             board_file = self.folder / "story-map.whiteboard"
             board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD), encoding="utf-8")
-            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
 
         with it("should answer the chat with the board kept for the file"):
             expect((self.failed, _BOARD in self.answer)).to(equal((False, True)))
@@ -507,7 +507,7 @@ with description("A comment a person left on a board in Claude, answered through
         self.server.start()
 
         _open_story_map(self)
-        asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+        asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
         board_file = self.folder / "story-map.whiteboard"
         board_file.write_text(Whiteboard.published_to(board_file.read_text(encoding="utf-8"), _BOARD), encoding="utf-8")
 

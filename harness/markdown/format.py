@@ -23,24 +23,29 @@ class Format(str):
     _NAMES_BY_SHORT_NAME = {short: name for name, short in _SHORT_NAMES.items()}
     CODE = frozenset({"python", "typescript", "javascript"})
     TEMPLATED = frozenset({"markdown", *CODE})
-    # The groups a person picks formats by, in the order an action bar offers them: a diagram (a draw.io file or a
-    # Claude Whiteboard board), the markdown, the code,
-    # or a Claude Design canvas. Any other format is a group of its own, under its own name.
+    # The groups a person picks formats by, in the order an action bar offers them: a diagram, the markdown, the code.
+    # A diagram is drawn in draw.io, Miro or a Claude artifact, a board in Claude that is a Claude Whiteboard board or a
+    # Claude Design canvas, as the fidelity's own adapter draws it (CDR 0006). Any other format is a group of its own,
+    # under its own name.
     GROUPS: dict[str, tuple[str, ...]] = {
-        "diagram": ("drawio", "whiteboard"),
+        "diagram": ("drawio", "miro", "claude_artifact"),
         "markdown": ("markdown",),
         "code": ("python", "typescript", "javascript", "html"),
-        "canvas": ("claude_design",),
     }
-    # The groups a fidelity writes in every format of at once: a diagram is both a draw.io file and a Claude Whiteboard
-    # board, so a person picks the diagram, never one of them. In any other group a person picks one of its formats.
     # The group of each format in one, the first group that lists it: every fidelity's chips and listings ask it of
     # every format they hold.
     _GROUP_OF: dict[str, str] = {member: group for group, members in reversed(GROUPS.items()) for member in members}
+    # The groups a fidelity writes in every format of at once: a diagram is drawn in each tool the project names, so a
+    # person picks the diagram, never one of them. In any other group a person picks one of its formats.
     WRITTEN_TOGETHER = frozenset({"diagram"})
-    # The order a fidelity's files are shown in, by group: prose first, then the code, then the diagrams drawn from them,
-    # then the canvas played from them.
-    FILE_ORDER: tuple[str, ...] = ("markdown", "code", "diagram", "canvas")
+    # The format a page a person opens in a browser is written in, such as a UX mockup's screen.
+    _PAGE = "html"
+    # The order a fidelity's files are shown in, by group: prose first, then the code, then the diagrams drawn from them.
+    FILE_ORDER: tuple[str, ...] = ("markdown", "code", "diagram")
+    # The extension of a format whose files end otherwise than in its short name: a Claude artifact is kept as a
+    # Claude Whiteboard board's .whiteboard file, and a Claude Design canvas at the path its fidelity declares.
+    _EXTENSIONS = {"claude_artifact": "whiteboard"}
+    _NAMES_BY_EXTENSION = {extension: name for name, extension in _EXTENSIONS.items()}
     # What the name of a file in a format ends with before its extension: a sketch is saved as orders-sketch.md.
     _FILE_NAME_ENDINGS = {"sketch": "-sketch"}
 
@@ -50,8 +55,10 @@ class Format(str):
 
     @classmethod
     def from_extension(cls, extension: str) -> Format:
-        """The format of a file with this extension, written with or without its dot: `.py` is `python`."""
-        return cls(extension.lstrip("."))
+        """The format of a file with this extension, written with or without its dot: `.py` is `python`, and
+        `.whiteboard` is `claude_artifact`."""
+        folded = extension.lstrip(".").casefold()
+        return cls(cls._NAMES_BY_EXTENSION.get(folded, folded))
 
     @property
     def name(self) -> str:
@@ -65,8 +72,9 @@ class Format(str):
 
     @property
     def extension(self) -> str:
-        """The extension a file in this format ends with, `.md` for `markdown`; empty when no format was given."""
-        return f".{self.short}" if self.name else ""
+        """The extension a file in this format ends with, `.md` for `markdown` and `.whiteboard` for `claude_artifact`;
+        empty when no format was given."""
+        return f".{self._EXTENSIONS.get(self.name, self.short)}" if self.name else ""
 
     @property
     def is_code(self) -> bool:
@@ -88,6 +96,13 @@ class Format(str):
     def is_written_with_its_group(self) -> bool:
         """Whether choosing this format's group chooses every format of it a fidelity writes, as a diagram does."""
         return self.group in self.WRITTEN_TOGETHER
+
+    @property
+    def is_drawing_board_or_page(self) -> bool:
+        """Whether a file in this format pictures a model for a person to look at: a drawing or a board, of the diagram
+        group, or an HTML page. Every practice may draw in these, so a file of one in a render format, which the graph
+        never reads (CDR 0006), is told to be a fidelity's only by the render stamp that says whose render wrote it."""
+        return self.is_written_with_its_group or self.name == self._PAGE
 
     @property
     def group_order(self) -> int:

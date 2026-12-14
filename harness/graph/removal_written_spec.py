@@ -10,9 +10,9 @@ from mamba import before, context, description, it
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_ids import DrawnKeys
 from harness.graph.drawn_again import DrawnBefore
-from harness.graph.file_texts import FileTexts
 from harness.graph.removal_places import RemovalPlaces
 from harness.graph.removal_written import RemovalWritten
+from harness.graph.render_stamps import RenderStamps
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _DRAWING = (
@@ -38,12 +38,12 @@ with description("a removal written in a drawing from what its change keeps") as
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / "model.drawio").write_text(_DRAWING, encoding="utf-8")
-        self.texts = FileTexts()
+        self.stamps = RenderStamps()
         self.kept = DrawnBefore("model.drawio", "model.md", _DRAWN, "m/order").said()
 
     with context("whose change kept what the drawing drew"):
         with before.each:
-            self.written = RemovalWritten(self.texts, self.root, _removal({"drawio": self.kept})).written_in("drawio")
+            self.written = RemovalWritten(self.stamps, self.root, _removal({"drawio": self.kept})).written_in("drawio")
             self.text = (self.root / "model.drawio").read_text(encoding="utf-8")
 
         with it("should say it wrote the removal"):
@@ -57,15 +57,15 @@ with description("a removal written in a drawing from what its change keeps") as
 
     with context("whose change kept nothing of the drawing, as one drawn beside no file of the node"):
         with it("should pass, writing nothing"):
-            written = RemovalWritten(self.texts, self.root, _removal({})).written_in("drawio")
+            written = RemovalWritten(self.stamps, self.root, _removal({})).written_in("drawio")
             expect((written, (self.root / "model.drawio").read_text(encoding="utf-8"))).to(equal((True, _DRAWING)))
 
     with context("kept before cells were keyed by path"):
         with it("should take nothing off, since it cannot tell the node's cells from a person's"):
             unkeyed = {"drawing": "model.drawio", "file": "model.md", "path": "m/order", "ids": ["n--order", "n--line", "note"]}
-            RemovalWritten(self.texts, self.root, _removal({"drawio": unkeyed})).written_in("drawio")
+            RemovalWritten(self.stamps, self.root, _removal({"drawio": unkeyed})).written_in("drawio")
             expect((self.root / "model.drawio").read_text(encoding="utf-8")).to(equal(_DRAWING))
 
     with context("in a format that is not a drawing"):
         with it("should not write it here"):
-            expect(RemovalWritten(self.texts, self.root, _removal({"drawio": self.kept})).written_in("markdown")).to(equal(False))
+            expect(RemovalWritten(self.stamps, self.root, _removal({"drawio": self.kept})).written_in("markdown")).to(equal(False))

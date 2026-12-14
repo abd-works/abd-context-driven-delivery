@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, NoReturn
+from typing import TYPE_CHECKING, Callable, NamedTuple, NoReturn
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
@@ -14,7 +14,7 @@ from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
 from harness.graph.node_lines import NodeLines
 from harness.graph.opened_model import EditKind, LinesEdit, OpenedModel
-from harness.graph.persistent_node import DRAWN_FORMATS
+from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
@@ -335,11 +335,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if nodes and others and self._is_scenario_here(moved):
             return self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.move_before(self._lines_of(others[0])) is None, lambda in_graph: in_graph.made(moved.read_path, before.read_path)))
         if nodes and others and self._is_step_here(moved):
-            return self._save_step_moved(moved, nodes[0], others[0])
+            return self._save_step_moved(moved, StepMove(nodes[0], before, others[0]))
         if not nodes or not others or not is_story_map_file(self._path):
             self._refused_off_own_lines()
         old_path, new_path = moved.read_path, self._path_under(before.read_path.rpartition("/")[0], moved)
         kind = EditKind.MOVE if new_path == old_path else None
+        self._sections_left_held_at_lines(moved, old_path, new_path)
         shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path), kind=kind))
         folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
@@ -366,29 +367,36 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
         return isinstance(part, Step) and isinstance(part.parent, Scenario) and part in part.parent.steps and self._is_scenario_here(part.parent)
 
-    def _save_step_moved(self, moved: StoryNode, node: Node, other: Node) -> StoryMap:
-        """Move the line moved opens with, and the lines of the steps chained onto it, to just before other's line in its
-        scenario (``_step_lines``), and have the knowledge graph read the scenario's steps again in their new order
-        (*MovedInGraph* ``steps_read_in_order``), each keeping the places its story tests write it at."""
-        texts = self._session.graph.file_texts
-        return self._save_steps_again(moved, node, lambda: self._step_lines(node).move_before(NodeLines(other, texts)))
+    def _save_step_moved(self, moved: StoryNode, to: StepMove) -> StoryMap:
+        """Move the line moved, held at to's node, opens with, and the lines of the steps chained onto it, to just before
+        the line of to's step, held at to's other node, in its scenario (``_step_lines``), and have the knowledge graph
+        read the scenario's steps again in their new order (*MovedInGraph* ``steps_read_in_order``), each keeping the
+        places its story tests write it at. Either step held at no line of the file refuses the move
+        (*OwnLinesNotWritten*), every line as it was, by the name of moved's own edit."""
+        node, before, other = to.node, to.before, to.other
+        target = Location(other.source.file, other.source.start_line, other.source.end_line)
+        edit = moved.move_before.__name__
+        write = lambda: self._step_lines(moved, node, edit).move_before(before.plain_lines_edited(other, target, edit))  # noqa: E731 - the write of one edit
+        return self._save_steps_again(moved, node, write)
 
     def _save_step_removed(self, removed: StoryNode, node: Node) -> StoryMap:
         """Take out the line removed opens with, and the lines of the steps chained onto it (``_step_lines``), as its
         scenario's lines take a step out (*ScenarioNodeLines* ``step_taken_out``), and have the knowledge graph read the
         scenario's steps again (*MovedInGraph* ``steps_read_in_order``)."""
-        return self._save_steps_again(removed, node, lambda: self._step_taken_out(node, self._practice.reading.in_graph.edge_index.direct_parent(node)))
+        scenario = self._practice.reading.in_graph.edge_index.direct_parent(node)
+        return self._save_steps_again(removed, node, lambda: self._step_taken_out(removed, node, scenario))
 
-    def _step_taken_out(self, node: Node, scenario: Node | None) -> None:
-        """Take out the lines of the step node, of scenario, as the scenario's lines take a step out; only its lines when
-        it has no scenario read from a file."""
+    def _step_taken_out(self, removed: StoryNode, node: Node, scenario: Node | None) -> None:
+        """Take out the lines of the step removed, held at node, of scenario, as the scenario's lines take a step out;
+        only its lines when it has no scenario read from a file."""
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 
+        lines = self._step_lines(removed, node, removed.remove.__name__)
         if scenario is None or scenario.source is None:
-            self._step_lines(node).take_out()
+            lines.take_out()
             return
-        ScenarioNodeLines(scenario, self._session.graph.file_texts).step_taken_out(self._step_lines(node))
+        ScenarioNodeLines(scenario, self._session.graph.file_texts).step_taken_out(lines)
 
     def _save_continuation_removed(self, removed: StoryNode, node: Node) -> StoryMap:
         """Take out the lines of removed, a step chained onto another (``_step_lines``), and have the knowledge graph read
@@ -399,7 +407,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         order = [each.read_path for each in scenario.steps]
         edges = self._practice.reading.in_graph.edge_index
         step = edges.direct_parent(node)
-        write = lambda lines, held: self._step_taken_out(node, edges.direct_parent(step) if step is not None else None) is None  # noqa: E731 - the write of one edit
+        write = lambda lines, held: self._step_taken_out(removed, node, edges.direct_parent(step) if step is not None else None) is None  # noqa: E731 - the write of one edit
         return self._save_on_own_lines(LinesEdit(removed, [node], write, lambda in_graph: in_graph.steps_read_in_order(scenario.read_path, order, self._practice, left=removed.read_path)))
 
     def _save_steps_again(self, step: StoryNode, node: Node, write: Callable[[], None]) -> StoryMap:
@@ -409,11 +417,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         order = [each.read_path for each in scenario.steps]
         return self._save_on_own_lines(LinesEdit(step, [node], lambda lines, held: write() is None, lambda in_graph: in_graph.steps_read_in_order(scenario.read_path, order, self._practice)))
 
-    def _step_lines(self, node: Node) -> NodeLines:
-        """The line the step node opens with and the lines of the steps chained onto it, in its scenarios file."""
+    def _step_lines(self, step: StoryNode, node: Node, edit: str) -> NodeLines:
+        """The line step, held at node, opens with and the lines of the steps chained onto it, in its scenarios file,
+        taken for edit (*PersistentNode* ``plain_lines_edited``): a step held at no line of the file refuses it."""
         held = [edge.child for edge in self._practice.reading.in_graph.edge_index.from_parent("ands", node)]
         last = max([node.source.start_line, *(each.source.end_line for each in held if each.source is not None)])
-        return NodeLines(node, self._session.graph.file_texts, Location(node.source.file, node.source.start_line, last))
+        return step.plain_lines_edited(node, Location(node.source.file, node.source.start_line, last), edit)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
         """Save the move of moved to be the last epic under parent, made on the map last shown, by moving the lines moved
@@ -489,16 +498,37 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         under the folder its new path names, with what the shared file writes above its stories that the section links
         (*StorySectionMoved*), and have the knowledge graph take the move in place (*StorySectionMovedInGraph*); whether
         any section moved. Refused (*StoryMapEditRefused*) when the story's own file is already there."""
-        story_tests = self._story_tests_folder
-        in_graph = self._practice.reading.in_graph
-        node = next((each for each in in_graph.nodes_at_path(new_path) if each.type == "Story"), None)
-        if story_tests is None or node is None or old_path == new_path:
+        if not self._leaves_sub_epic(old_path, new_path):
             return False
-        root, old_parent = Path(in_graph.source_root), old_path.rpartition("/")[0]
-        shared = [(file, line) for file, line in node.get_fact("headed_in") or [] if file.endswith(Format("markdown").extension) and (root / file).resolve().parent == (story_tests / old_parent).resolve()]
+        shared, old_parent = self._sections_shared(new_path, old_path), old_path.rpartition("/")[0]
         for file, line in shared:
             self._story_section_moved(story, (file, line), (old_parent, old_path, new_path))
         return bool(shared)
+
+    def _sections_shared(self, path: str, old_path: str) -> list[tuple[str, int]]:
+        """Each markdown scenarios file, and the line it heads it at, that heads the story the graph holds at path in a
+        section it shares with the other stories of the sub-epic old_path, the story's path before a move, names: the
+        file in that sub-epic's folder under story_tests."""
+        story_tests = self._story_tests_folder
+        in_graph = self._practice.reading.in_graph
+        node = next((each for each in in_graph.nodes_at_path(path) if each.type == "Story"), None)
+        if story_tests is None or node is None:
+            return []
+        root, folder = Path(in_graph.source_root), (story_tests / old_path.rpartition("/")[0]).resolve()
+        markdown = Format("markdown").extension
+        return [(file, line) for file, line in node.get_fact("headed_in") or [] if file.endswith(markdown) and (root / file).resolve().parent == folder]
+
+    def _leaves_sub_epic(self, old_path: str, new_path: str) -> bool:
+        """Whether a story moved from old_path to new_path leaves the sub-epic it was in, taking its section out of the
+        scenarios files it shared there (``story_sections_moved``)."""
+        return old_path != new_path
+
+    def _sections_left_held_at_lines(self, moved: StoryNode, old_path: str, new_path: str) -> None:
+        """Refuse the move of moved from old_path to new_path, another sub-epic, before any line is written, when a
+        scenarios file the story leaves, one it shares in its old sub-epic, heads its section at no line
+        (*OwnLinesNotWritten*, at line 0): its section has no lines there to move (``story_sections_moved``)."""
+        if self._leaves_sub_epic(old_path, new_path) and any(not line for _, line in self._sections_shared(old_path, old_path)):
+            raise OwnLinesNotWritten(moved, "move", 0)
 
     def _story_section_moved(self, story: StoryNode, heading: tuple[str, int], paths: tuple[str, str, str]) -> None:
         """Move story's section headed at heading, a file named from the source root and a line, as
@@ -538,13 +568,17 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
     def _story_block_moved(self, story: StoryNode, node: Node, place: Location, paths: tuple[str, str]) -> None:
         """Move story's block written at place, node's place in a shared story test, as ``story_blocks_moved`` moves
-        each; paths are the story's old and new path, whose folders a module the block's file imports moves between."""
+        each; paths are the story's old and new path, whose folders a module the block's file imports moves between. A story
+        held at no line there is refused (*OwnLinesNotWritten*), since no line of the file is its block."""
         texts, root = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root)
         shared = root / place.file
         own = self._session.paths.path_named(self.story_file_of(story.name, story.parent)).with_name(f"{Name(story.name).snake}{_code_suffix(shared.name)}")
         if long_path(own).exists():
             raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the block of {story.name} in {shared} has nowhere to go")
-        first, last = self._block_span(type(story), story.name, node, place)
+        block = self._block_written(type(story), story.name, node, place).span_lines_edited(texts, place, "move")
+        if block is None:
+            raise StoryMapEditRefused(self._model, "save", f"{shared} has no block of {story.name} to move: its format writes none")
+        first, last = _first_and_last(block)
         lines = list(texts.of(shared))
         header = lines[:self._first_block_line(place.file, Format.from_extension(shared.suffix).name) - 1]
         if own.name.lower().endswith(SCRIPT_SUFFIXES):
@@ -562,15 +596,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         texts.write(own, [*header, *block])
         self._session.session_graph.changed_in_place([shared, own], moved.made, [self._practice.key])
 
-    def _block_span(self, kind: type, name: str, node: Node, place: Location) -> tuple[int, int]:
-        """The first and last line of the block a story test writes the story called name as at place, node's place
-        there, the comment lines above it that describe the story among them, as the format's adapter reads the block of
-        a story of kind."""
+    def _block_written(self, kind: type, name: str, node: Node, place: Location) -> StoryNode:
+        """The story called name as the story test at place, node's place there, writes it: a story of kind, written by
+        the format's adapter, whose own span is its block there, the comment lines above it that describe the story
+        among them. A move of the block takes its span as an edit (``span_lines_edited``), refused for a story held at no
+        line of the file; a read of it takes its span as a read (``span_lines_read``), none there."""
         format = Format.from_extension(Path(place.file).suffix).name
-        adapter = node.practice.formats.adapter_class(format)
-        block = kind.kind_written_by(adapter).named(name).standing_on(node).span_lines(self._session.graph.file_texts, place)
-        at = block.location_of(0, len(block.text) - 1)
-        return at.line, at.end_line
+        return kind.kind_written_by(node.practice.formats.adapter_class(format)).named(name).standing_on(node)
 
     def _first_block_line(self, file: str, format: str) -> int:
         """The first line of the first story's block in file, a story test of format: what is above it every story of
@@ -578,13 +610,14 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Story
 
-        in_graph = self._practice.reading.in_graph
-        lines = []
-        for story in in_graph.nodes("Story"):
-            for node, place in self.code_places_of(story.path, format):
-                if place.file == file:
-                    lines.append(self._block_span(Story, story.name, node, place)[0])
-        return min(lines)
+        texts = self._session.graph.file_texts
+        held = [(story, node, place) for story in self._practice.reading.in_graph.nodes("Story") for node, place in self.code_places_of(story.path, format) if place.file == file]
+        # A story held at no line of the file reads no block there, and leaves the first line to the others.
+        blocks = [self._block_written(Story, story.name, node, place).span_lines_read(texts, place) for story, node, place in held]
+        firsts = [_first_and_last(block)[0] for block in blocks if block is not None]
+        if not firsts:
+            raise StoryMapEditRefused(self._model, "save", f"{file} holds no story at a line")
+        return min(firsts)
 
     def _shared_examples(self, file: str) -> dict[str, list[str]]:
         """The examples the scenarios file named file writes above its stories, by the heading of the table each is a
@@ -763,9 +796,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def drawn_again(self, format: str) -> None:
         """Draw the map last shown again in format, a drawing, over the drawing the session keeps beside the file
         (``_drawing_in``), through the practice's formats, keeping what only the drawing held, and the thin slice's
-        drawing in format beside it when there is one, as its increments' lanes; each written through the text the
-        graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*)."""
-        self._drawn_over(self._drawing_in(format), Format(format), self._model, self._path)
+        drawing in format beside it when there is one, as its increments' lanes; each written through the stamp the
+        graph keeps of it (*RenderStamps*), so a drawing changed by hand is refused (*FileChangedOutside*)."""
+        self._drawn_over(self._drawing_in(format), Format(format), self._model)
         self.slice_drawn_again(format)
 
     def first_drawn(self, format: str) -> bool:
@@ -785,7 +818,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
         drawing, file = self._slice_drawing(format), self._slice_path
         if drawing is not None and file is not None:
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model), file)
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model))
 
     def slice_renamed(self, format: str, before: DrawnBefore | None, now_path: str) -> None:
         """Draw a rename on the thin slice's drawing in format beside the file, when there is one, from the slice the
@@ -794,7 +827,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         stays where a person left it (*DrawnAgain* ``renamed``)."""
         drawing = self._slice_drawing(format)
         if drawing is not None and before is not None:
-            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path], before, now_path)
+            DrawnAgain(self._session.graph.render_stamps, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path], before, now_path)
 
     def slices_drawn_before(self, path: str, operation: str) -> dict[str, DrawnBefore]:
         """What the thin slice's drawing in each drawn format beside the file draws before operation, an edit the graph
@@ -804,7 +837,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         root = Path(self._practice.reading.in_graph.source_root)
         drawings = {format: self._slice_drawing(format) for format in DRAWN_FORMATS}
         graph, kept = self._session.graph, DrawnAgain.before_removal if operation == "remove" else DrawnAgain.before
-        return {format: kept(DrawnAgain(graph.file_texts, drawing, Format(format)), self._practice.formats, graph, self._slice_path, root, path) for format, drawing in drawings.items() if drawing is not None}
+        return {format: kept(DrawnAgain(graph.render_stamps, drawing, Format(format)), self._practice.formats, graph, self._slice_path, root, path) for format, drawing in drawings.items() if drawing is not None}
 
     def slice_taken_out(self, format: str, before: DrawnBefore | None) -> None:
         """Take a removal off the thin slice's drawing in format beside the file, when there is one: each lane card it
@@ -812,7 +845,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         its increments again."""
         drawing = self._slice_drawing(format)
         if drawing is not None and before is not None:
-            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).taken_out(before, self._session.graph)
+            DrawnAgain(self._session.graph.render_stamps, drawing, Format(format)).taken_out(before)
         self.slice_drawn_again(format)
 
     def _slice_drawing(self, format: str) -> Path | None:
@@ -1212,9 +1245,14 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def shown_with_hand_edits(self) -> StoryMap:
         """The map as shown, its file and the drawings and thin slice beside it first read again when a hand changed them
         since the graph read them (``GraphReads.read_changed_by_hand``), so a person who edits the map by hand sees the
-        edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes."""
+        edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes.
+        A map an edit saved, taken by this call to be shown, is kept again for the next call while the graph has changed
+        in nothing since (*MapsKeptAfterEdits*), since showing it edits nothing: the Story editor shows the map before
+        each edit, and the edit then made the map from the graph again, 0.1 s of a story's rename (card 1c8992500983)."""
         if self.graph.reads.read_changed_by_hand([self._path, *map_files_beside(self._path)]):
             return self._made_from_graph()
+        if self._still_as_saved:
+            MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
         return self._model
 
     def keep_held_still(self) -> None:
@@ -1497,6 +1535,21 @@ class UnopenedStoryMap:
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+
+class StepMove(NamedTuple):
+    """A step moved before another: the node the step is held at, the step it goes before, and the node that step is
+    held at."""
+
+    node: Node
+    before: StoryNode
+    other: Node
+
+
+def _first_and_last(block: NodeLines) -> tuple[int, int]:
+    """The first and last line of the file block, a story's block in a story test, is written on."""
+    at = block.location_of(0, len(block.text) - 1)
+    return at.line, at.end_line
 
 
 def _code_suffix(name: str) -> str:

@@ -108,7 +108,7 @@ class NodeTexts:
         in_graph = practice.reading.in_graph
         nodes = files.kept_nodes(in_graph)
         written = [self._written_of(node) for node in nodes]
-        yield f'{{"source_root":{_encoded(in_graph.source_root)},"root_facts":{_encoded(in_graph.root.facts)},"nodes":['
+        yield f'{{"source_root":{_encoded(in_graph.source_root)},"root_facts":{_encoded(files.kept_root_facts(in_graph))},"nodes":['
         yield from _with_commas(text for _node, text, _violations in written)
         yield '],"edges":['
         yield from _with_commas(_encoded(edge.saved.record) for edge in files.kept_edges(in_graph.edge_index, nodes))

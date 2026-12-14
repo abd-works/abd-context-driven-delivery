@@ -257,11 +257,11 @@ class OpenedModel(ABC, Generic[Model]):
         """Whether the session keeps a drawing of the file in format beside it."""
         return long_path(self._drawing_in(format)).is_file()
 
-    def _drawn_over(self, drawing: Path, format: Format, drawn: object, file: Path) -> None:
-        """Draw drawn, the model the graph holds of file, over drawing in format, the one beside it, through the
-        practice's formats, keeping what only the drawing held."""
+    def _drawn_over(self, drawing: Path, format: Format, drawn: object) -> None:
+        """Draw drawn, a model the graph holds, over drawing in format, through the practice's formats, keeping what
+        only the drawing held."""
         graph = self._session.graph
-        DrawnAgain(graph.file_texts, drawing, format).drawn(self._practice.formats, drawn, graph, [file])
+        DrawnAgain(graph.render_stamps, drawing, format).drawn(self._practice.formats, drawn, graph)
 
     def _drawing_in(self, format: str) -> Path:
         """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it

@@ -38,7 +38,7 @@ Do not skip steps. Do not reorder. Do not use generic "vehicle" without make and
 ### trip_outline
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 ```
 
@@ -67,7 +67,7 @@ The speak beat is one line that captures the car's personality reaction to what 
 ### road_story
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: specification
 ```
 
@@ -90,7 +90,7 @@ The story reads as a journey — what happened in order, told from the car's per
 ### full_journey
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: implementation
 ```
 

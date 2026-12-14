@@ -22,13 +22,21 @@ _PAGE_FILE = "ux/ordering.html"
 _MAP = JsonUxMap().parse((Path(__file__).resolve().parents[1] / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8"))
 _PAGE = HtmlUxMap().copy_of(_MAP).save()
 _LINES = _PAGE.splitlines()
+# The graph reads a UX map only from the current format of its fidelity (CDR 0006), ux.json unless the project says
+# otherwise, so this project makes the mockup's HTML page the mockup's current format.
+_CONFIG = '{"formats": {"ux.mockup": {"current": "html"}}}\n'
+
+
+def _project(page: str) -> dict[str, str]:
+    """The project's files: the mockup page, and the config that makes the page the mockup's current format."""
+    return {_PAGE_FILE: page, ".context/config.json": _CONFIG}
 
 
 class _EditedPage:
     """The ordering map's mockup page in a project of its own, read into the knowledge graph by the UX practice."""
 
     def __init__(self) -> None:
-        self.fixture = RuleFixture(Ux, {_PAGE_FILE: _PAGE})
+        self.fixture = RuleFixture(Ux, _project(_PAGE))
         self.nodes = self.fixture.practice.reading.in_graph
 
     def node(self, node_type: str, name: str):
@@ -57,7 +65,7 @@ class _EditedPage:
 
     def as_fresh_read(self) -> bool:
         """Whether the graph holds each node, and each reference to a screen, where a fresh read of the page holds it."""
-        fresh = RuleFixture(Ux, {_PAGE_FILE: self.text}).practice.reading.in_graph
+        fresh = RuleFixture(Ux, _project(self.text)).practice.reading.in_graph
         held = lambda nodes: sorted((node.type, node.path, node.source.start_line, node.source.end_line) for node in nodes.nodes())
         referred = lambda nodes: sorted(
             (edge.kind, edge.parent.path, edge.child.path, tuple(edge.facts.get(NAMED_ON_FACT, [])))

@@ -54,6 +54,13 @@ class ProcessMemory:
             gc.collect()
         return self.private()
 
+    def objects_kept(self) -> int:
+        """How many blocks the interpreter's object allocator holds for live objects in this process, once every cycle
+        outside the frozen heap is collected: what the objects still held take, without the arenas a few of them keep
+        from going back to the system, which private bytes count too."""
+        gc.collect()
+        return sys.getallocatedblocks()
+
     def private(self) -> float:
         """The MB of the process's private bytes, as they are now."""
         if os.name == "nt":

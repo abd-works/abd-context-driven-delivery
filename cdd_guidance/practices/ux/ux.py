@@ -88,11 +88,10 @@ class UxFolderSearch:
 class UxFormats(PracticeFormats):
     """The formats UX reads and writes: the UX map's, each through its adapter, and the view formats of its front-end
     code fidelity (typescript, javascript), which render into each other and into no format of the UX map. The graph's
-    UX reading keeps the map of every UX map file it reads, a drawing or a board as much as the UX context, so a render
-    of one draws that map, and a render written over one keeps what the file holds by that map; neither file is read
-    again by the render."""
+    UX reading keeps the map of the UX map, ux.json, the current format of ia and mockup (CDR 0006), so a render of it
+    draws that map, and a render written over it keeps what it holds by that map; a board, a drawing or the UX context
+    is a render format the graph holds nothing of, read from disk by the render."""
 
-    graph_reads_drawings = True
     keeps_target_by_graph = True
 
     def drawn_in(self, graph: Any, files: list[Path]) -> UxMap | None:
@@ -105,7 +104,8 @@ class UxFormats(PracticeFormats):
         return reading.maps.of(os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/"))
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
-        """Whether files are one UX map file, whose whole map the reading keeps as it read it (``UxMapsRead.of``)."""
+        """Whether files are one UX map file in a current format, whose whole map the reading keeps as it read it
+        (``UxMapsRead.of``); a render format's file, which the reading reads none of, is not."""
         return len(files) == 1 and self._practice.reading.reads_map_file(files[0])
 
     @property
@@ -178,13 +178,17 @@ class Ux(PracticeGuidance):
     default_workspace_folder = "ux"
     # The folder default_folder found under each root the session worked in, held on this instance once searched.
     _default_folders: dict[Path, str] | None = None
+    # A Claude artifact is drawn as a Claude Whiteboard board at the information architecture and as the Claude Design
+    # canvas at the mockup (CDR 0006), so each fidelity names its own adapter of it (``PracticeFormats.at``).
     format_adapters = {
         "drawio": ("cdd_guidance.practices.ux.model.drawio.nodes", "DrawioUxMap"),
-        "whiteboard": ("cdd_guidance.practices.ux.model.whiteboard.nodes", "WhiteboardUxMap"),
+        "claude_artifact": {
+            "ia": ("cdd_guidance.practices.ux.model.whiteboard.nodes", "WhiteboardUxMap"),
+            "mockup": ("cdd_guidance.practices.ux.model.claude_design.nodes", "ClaudeDesignUxMap"),
+        },
         "html": ("cdd_guidance.practices.ux.model.html.nodes", "HtmlUxMap"),
         "markdown": ("cdd_guidance.practices.ux.model.markdown.nodes", "MarkdownUxMap"),
         "json": ("cdd_guidance.practices.ux.model.json.nodes", "JsonUxMap"),
-        "claude_design": ("cdd_guidance.practices.ux.model.claude_design.nodes", "ClaudeDesignUxMap"),
         "typescript": ("cdd_guidance.practices.ux.model.view.view_formats", "TypeScriptView"),
         "javascript": ("cdd_guidance.practices.ux.model.view.view_formats", "JavaScriptView"),
     }
@@ -239,7 +243,7 @@ class Ux(PracticeGuidance):
     @mcp
     @agent_tool
     def render_story_canvas(self, new_version: bool = False, call: ToolCall | None = None) -> str:
-        """Render the project's story canvas in the claude_design format: the story map of the session's knowledge graph,
+        """Render the project's story canvas in the claude_artifact format, as the design canvas: the story map of the session's knowledge graph,
         made current first, with the screens each story is shown on and the classes and examples its steps name, the UX
         map (ux.json) in the UX practice's root as the graph reads it, the fixtures bundle the session's stack pattern
         builds, the screens the UX map names (its theme, prototype screen and production views, and the view each screen
@@ -250,6 +254,7 @@ class Ux(PracticeGuidance):
         With no saved graph, the graph reads Stories and UX before the rest: the canvas is then drawn from them as soon
         as they are read, its steps opening no class and the canvas saying the classes are still being read, and rendered
         again into the same version with them once the rest of the graph is read, which the session log names."""
+        from cdd_guidance.actions.render.stamped_files import StampedFiles
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 
         if self.session is None:
@@ -262,7 +267,9 @@ class Ux(PracticeGuidance):
         canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self._session_output.folder),
                                     stories_root=Path(self.session.practices["stories"].folder),
                                     graph=self.session.graph, fixtures=fixtures, new_version=new_version, classes_read=classes_read)
-        summary = canvas.render().summary()
+        rendered = canvas.render()
+        StampedFiles(self.session.practice(self.key).fidelities["mockup"]).stamp(rendered.pages)
+        summary = rendered.summary()
         if not classes_read:
             graph.after_rest(lambda: self._rendered_with_classes(call))
         return summary

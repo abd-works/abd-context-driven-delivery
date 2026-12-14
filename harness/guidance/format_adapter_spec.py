@@ -2,7 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import be_false, be_none, be_true, equal, expect, raise_error
+from expects import be, be_false, be_none, be_true, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.guidance.declared_outputs import DeclaredOutputs
@@ -16,7 +16,7 @@ from harness.guidance.format_trip import (
     FormatTrip,
 )
 from harness.guidance.guidance import FidelityGuidance
-from harness.guidance.practice_formats import ExistingText, FormatAdapter, PracticeFormats, Rendered, RenderRequest, Written, lead_of
+from harness.guidance.practice_formats import AdapterChosenByFidelity, ExistingText, NoFidelityDrawsFile, FormatAdapter, PracticeFormats, Rendered, RenderRequest, Written, lead_of
 from harness.installation.data_class import data_of
 import json
 
@@ -266,7 +266,7 @@ def _trip(leaves_out: dict | None = None, outputs: dict | None = None, example: 
     practice = SimpleNamespace(format=Format("lines"), working_set=SimpleNamespace(extended=None), default_workspace_folder="")
     practice.formats = PracticeFormats(practice, _ADAPTERS)
     declared = DeclaredOutputs(outputs or {"lines": "notes/{cart}.lines", "titles": "notes/{cart}.titles"})
-    fidelity = SimpleNamespace(practice_guidance=practice, leaves_out=leaves_out or {}, declared=declared)
+    fidelity = SimpleNamespace(practice_guidance=practice, formats=practice.formats, leaves_out=leaves_out or {}, declared=declared)
     return FormatTrip(fidelity, example, written_in)
 
 
@@ -292,6 +292,65 @@ def _formats() -> PracticeFormats:
     """The formats of a practice of notes, written in lines, and drawn as a drawing of their titles."""
     practice = SimpleNamespace(format=Format("lines"), working_set=SimpleNamespace(extended=None), default_workspace_folder="")
     return PracticeFormats(practice, {"lines": _Lines, "drawing": _Drawing})
+
+
+class _Board(_Lines):
+    """A Claude artifact drawn as a whiteboard, as UX's information architecture draws it."""
+
+
+class _Canvas(_Lines):
+    """A Claude artifact drawn as a design canvas, as UX's mockup draws it."""
+
+
+# CDR 0006 (card 28183cbcaed7): a Claude Whiteboard board and a Claude Design canvas are both one format, claude_artifact,
+# so a practice whose fidelities draw it with different adapters names the adapter of each fidelity.
+with description("the formats of a practice whose adapter of a format each fidelity names") as self:
+    with before.each:
+        self.formats = PracticeFormats(None, {"lines": _Lines, "claude_artifact": {"ia": _Board, "mockup": _Canvas}})
+
+    with context("as one fidelity draws them"):
+        with it("should draw the format with that fidelity's adapter"):
+            expect([self.formats.at(name).adapter_class("claude_artifact") for name in ("ia", "mockup")]).to(equal([_Board, _Canvas]))
+
+        with it("should keep every adapter the fidelities share"):
+            expect(self.formats.at("ia").adapter_class("lines")).to(equal(_Lines))
+
+        with it("should be the same formats each time it is asked"):
+            expect(self.formats.at("ia")).to(be(self.formats.at("ia")))
+
+    with context("as one fidelity draws them, asked to draw them as another fidelity does"):
+        with it("should draw the format with the other fidelity's adapter, as the practice's own formats would"):
+            expect(self.formats.at("ia").at("mockup").adapter_class("claude_artifact")).to(equal(_Canvas))
+
+        with it("should be the formats the practice's own at that fidelity"):
+            expect(self.formats.at("ia").at("mockup")).to(be(self.formats.at("mockup")))
+
+    with context("asked for the adapter of the format at every fidelity that names one"):
+        with it("should make each fidelity's adapter"):
+            formats = PracticeFormats(SimpleNamespace(default_workspace_folder="", fidelities=[]), {"claude_artifact": {"ia": _Board, "mockup": _Canvas}})
+            expect([type(adapter) for adapter in formats.adapters_of("claude_artifact")]).to(equal([_Board, _Canvas]))
+
+        with it("should make the one adapter of a format no fidelity chooses"):
+            formats = PracticeFormats(SimpleNamespace(default_workspace_folder="", fidelities=[]), {"lines": _Lines})
+            expect([type(adapter) for adapter in formats.adapters_of("lines")]).to(equal([_Lines]))
+
+    with context("asked which fidelity draws a file of the format that no fidelity declares"):
+        with it("should refuse, naming the file"):
+            formats = PracticeFormats(SimpleNamespace(default_workspace_folder="", fidelities=[]), {"claude_artifact": {"ia": _Board, "mockup": _Canvas}})
+            expect(lambda: formats.writing("orders/board.whiteboard")).to(raise_error(NoFidelityDrawsFile, "No fidelity of the practice declares orders/board.whiteboard or a file like it, so no adapter of claude_artifact draws it"))
+
+    with context("as a fidelity that names no adapter of the format draws them"):
+        with it("should not hold the format"):
+            expect("claude_artifact" in self.formats.at("code")).to(be_false)
+
+    with context("asked for that format's adapter with no fidelity"):
+        with it("should refuse, naming the format and the fidelities that draw it"):
+            expect(lambda: self.formats.adapter_class("claude_artifact")).to(raise_error(AdapterChosenByFidelity, "claude_artifact is drawn by the adapter of each fidelity (ia, mockup); ask the formats at the fidelity"))
+
+    with context("with no format whose adapter each fidelity names"):
+        with it("should be its own formats at every fidelity"):
+            formats = PracticeFormats(None, {"lines": _Lines})
+            expect(formats.at("ia")).to(be(formats))
 
 
 with description("a drawing rendered from a document") as self:

@@ -68,7 +68,7 @@ class SchemaRuleRun:
         return self._recorded_on(node)
 
     def _recorded_on(self, node) -> list[str]:
-        entry = node.rules.entries.get(self.rule.slug)
+        entry = node.rules.of_slug(self.rule.slug)
         return [violation.message for violation in getattr(entry, "violations", [])]
 
 
