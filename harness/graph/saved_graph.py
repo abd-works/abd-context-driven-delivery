@@ -288,7 +288,7 @@ class SavedPractice:
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
-            practice.reading.in_graph.root.facts,
+            files.kept_root_facts(practice.reading.in_graph),
             [SavedNode.from_node(node) for node in SAVE_TURNS.through(nodes)],
             [edge.saved for edge in SAVE_TURNS.through(edges)],
             [violation for node in nodes for violation in node.violations],
@@ -668,6 +668,14 @@ class SavedFiles:
     def _names(self, file: str) -> bool:
         """Whether file is one of the named files or sits under a named folder."""
         return any(file == item or file.startswith(f"{item}/") for item in self._named or [])
+
+    def kept_root_facts(self, in_graph: PracticeNodes) -> NodeFacts:
+        """The facts about one practice as a whole, kept on its root, that a save keeps: every one in a save of the whole
+        graph, which a graph is opened from again (``PracticeRestore.nodes``); none in a save of named files, such as a
+        validate's checked files, whose readers read only nodes, edges, violations and the folders held beside. After a
+        restart a root's facts name every node whose rules are not yet run (*RulesNotRun*), 15 MB of this repository's
+        graph, which each check after an edit wrote and read back for nothing (card 04578801d0f3)."""
+        return in_graph.root.facts if self._named is None else {}
 
     def kept_nodes(self, in_graph: PracticeNodes) -> list[Node]:
         """The nodes of one practice a save keeps, in the order it holds them: each read from the files, or holding a
