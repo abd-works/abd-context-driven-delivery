@@ -151,7 +151,7 @@ with description("DDD's reading of a working copy into the graph"):
             self.cart = cart_root(graph)
             reach = graph.build._reach = RuleReach(graph)
             cart_class = next(edge.child for edge in graph.edges.from_parent("isA", self.cart) if edge.child.type == "OoadClass")
-            answered = AnsweredGraph(graph, SavedGraph.from_graph(graph))
+            answered = AnsweredGraph(graph)
             cart_class.set_fact("unresolved_calls_otherwise", 7)
             self.answered = [node.node_id for node in answered.changes().practices["ddd"].nodes]
             self.facts = reach.so_far(fixture.practice).facts

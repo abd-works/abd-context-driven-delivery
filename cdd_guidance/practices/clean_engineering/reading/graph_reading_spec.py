@@ -111,14 +111,15 @@ class _WrittenAfterTheRead:
         """Write the till's model with members, such as ``<< composition >> line: Line``, and refresh it, and answer the till's
         relationships with Line as the graph saved after that refresh holds them once read back."""
         graph = self.fixture.practice.reading.graph
-        answered = AnsweredGraph(graph, SavedGraph.from_graph(graph))
+        before = SavedGraph.from_graph(graph).text
+        answered = AnsweredGraph(graph)
         model = self.fixture.root / "pos/.context/pos-model.md"
         lines = "".join(f"+ {member}\n" for member in members)
         model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n{lines}----\n", encoding="utf-8")
         graph.refresh([str(model)])
         restored = Graph()
-        answered.changes()
-        restored.practices.restore(SavedGraph.from_text(answered.saved.text))
+        restored.practices.restore(SavedGraph.from_text(before))
+        restored.practices.take(answered.changes())
         return _relationship_marks_of_till(restored.practices.named(self.fixture.practice.key).reading, "Line")
 
 

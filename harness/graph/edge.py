@@ -133,7 +133,12 @@ class Edge(Generic[End]):
         (card 2f5349326f11). The facts are a tuple of each name with its values, since nearly every edge holds none and
         writing each edge's facts as text took seconds on a large graph (card 60058fc5eccd); a fact holding a value no
         tuple can hold is compared as its text."""
-        return (self.parent.node_id, self.type.kind, self.child.node_id, _facts_key(self.facts) if self.facts else ())
+        return (self.parent.node_id, self.type.kind, self.child.node_id, self.facts_compared)
+
+    @property
+    def facts_compared(self) -> tuple:
+        """What tells the edge's facts apart from another's: each name, in order, with its values; empty for none."""
+        return _facts_key(self.facts) if self.facts else ()
 
     def keep_facts(self, facts: EdgeFacts) -> None:
         """Add each value of facts to the fact of its name, once and in the order they come: one class reaching another

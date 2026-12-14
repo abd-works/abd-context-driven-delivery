@@ -37,7 +37,7 @@ class _Shop:
         self.graph.kept_in = self.root / "kept"
         self.graph.load_files(str(self.root), ["clean_engineering", "ddd"], ["src"])
         self.whole = SavedGraph.from_graph(self.graph)
-        self.answered = AnsweredGraph(self.graph, SavedGraph.from_graph(self.graph))
+        self.answered = AnsweredGraph(self.graph)
 
     def refreshed(self, file: str, text: str | None) -> tuple[GraphChanges, GraphChanges]:
         """What changed once file holds text, or is gone, as answered, and as the two whole graphs tell it."""
@@ -132,7 +132,3 @@ with description("what changed in a graph since it was answered last"):
     with it("should name no node of a file the refresh left as it was"):
         answered, _whole = self.shop.refreshed("src/cart.ts", _GROWN)
         expect([node.name for node in answered.practices["clean_engineering"].nodes]).not_to(contain("stock"))
-
-    with it("should keep, as it is answered, the graph as one written whole holds it"):
-        self.shop.refreshed("src/cart.ts", _GROWN)
-        expect({key: practice.record for key, practice in self.shop.answered.saved.practices.items()}).to(equal({key: practice.record for key, practice in self.shop.whole.practices.items()}))
