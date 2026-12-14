@@ -724,13 +724,11 @@ def _again(failure: Exception | None) -> None:
 with description("a story map edited through its tools") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.read_only = ReadOnlyProject()
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -1098,6 +1096,31 @@ with description("a story map edited through its tools") as self:
         with it("should leave no card of the story on the story map's board"):
             expect([element for element in self.map_board["elements"].values() if "Open Kanban Side Panel" in element.get("text", "")]).to(equal([]))
 
+    # Issue #226: the whiteboard failed an epic's rename below the top epic, "claude_artifact cannot write one Epic's own
+    # lines yet": an epic below the top is drawn on the board as its own cell, which the rename writes its new name on.
+    with context("whose epic below the top is renamed, with the whiteboard chosen and the map drawn"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.choose("claude_artifact", True)
+            self.project.write(".context/story-map.whiteboard", '{"elements": {}}')
+            graph = ToolCall({}, self.project.root).session.graph
+            graph.render_stamps.taken_as_they_are()
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
+                graph.changes.passed(chosen, graph.changes.last_position)
+            self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            self.project.call_from_chat("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
+            self.changes = ToolCall({}, self.project.root).session.graph.changes
+            self.board = json.loads(self.project.text(".context/story-map.whiteboard"))
+
+        with it("should fail on the whiteboard for nothing"):
+            expect(self.changes.failure_of("claude_artifact")).to(equal(""))
+
+        with it("should write the epic's new name on its cell"):
+            expect([element for element in self.board["elements"].values() if element.get("text", "") == "Integrate Editor Apps In Chat Bar"]).not_to(equal([]))
+
+        with it("should leave no cell of the epic's old name"):
+            expect([element for element in self.board["elements"].values() if "Integrate Practice Content Editor Apps" in element.get("text", "")]).to(equal([]))
+
     # The Story UI shows an edit the agent made through the tools: the next read takes the file as it is.
     with context("renamed by the agent through the story map's tools"):
         with before.all:
@@ -1263,6 +1286,19 @@ with description("a story map edited through its tools") as self:
 
             with it("should refuse, naming the node it could not find"):
                 expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("move-work-forward-from-chat-bar/nosuch")))
+
+            # GitHub #225: a robot renamed a story by a path it assumed, and was told only that the map holds no such
+            # story, so it had to read the graph to find the path it meant.
+            with it("should name the paths the map holds under the nearest parent it holds"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain(f"under move-work-forward-from-chat-bar the map holds {CHAT_BAR_FOLDER}")))
+
+        with context("that renames a story under a sub-epic the map does not hold"):
+            with before.all:
+                project = self.read_only.project
+                self.renaming = _failure(lambda: project.call("story.rename", file=MAP_FILE, read_path="move-work-forward-from-chat-bar/nosuch/nostory", name="Anything"))
+
+            with it("should name the paths the map holds under the nearest parent it holds"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain(f"under move-work-forward-from-chat-bar the map holds {CHAT_BAR_FOLDER}")))
 
         # Files are read and written through Windows' long path form, so a story test path of any length is kept.
         with context("that adds a story whose story test path passes 260 characters with the checkout's folder"):
@@ -3399,9 +3435,3 @@ with description("a story map edited through its tools") as self:
 
         with it("should keep none of the graph, so a collection frees it"):
             expect(self.let_go()).to(equal(None))
-
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()

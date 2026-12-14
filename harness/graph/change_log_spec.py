@@ -1,5 +1,6 @@
 """The change log of a knowledge graph: every edit kept the moment it is made, with where each format has written up to."""
 
+import json
 import shutil
 import threading
 from pathlib import Path
@@ -289,6 +290,25 @@ with description("the change log a graph keeps its edits in"):
 
         with it("should stand each fidelity of the format at that position"):
             expect(ChangeLog(self.file).position_of(SCENARIOS_DRAWIO)).to(equal(1))
+
+    # Issue #226: the Claude artifact format was named whiteboard before CDR 0006's rename. A log kept under that name
+    # held the story map's board at change 1901 and the board's cells for change 121's rename, so claude_artifact, found
+    # nowhere in it, stood at change 120 and refused change 121, "claude_artifact cannot write one Epic's own lines yet".
+    with context("that its file was kept while the Claude artifact format was named whiteboard"):
+        with before.each:
+            renamed = json.dumps({**json.loads(_change("Payments").at(2).line), "written_at": {"drawings": {"whiteboard": {"drawing": ".context/story-map.whiteboard", "ids": ["subepic.0.1"]}}}})
+            lines = [_change("Orders").at(1).line, renamed, '{"practice": "stories", "fidelity": "story_map", "format": "whiteboard", "passed": 2}', '{"practice": "stories", "fidelity": "story_map", "format": "claude_artifact", "passed": 1}', '{"format": "whiteboard", "passed": 2}', '{"practice": "ux", "fidelity": "mockup", "format": "whiteboard", "passed": 2}']
+            self.file.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+            self.read = ChangeLog(self.file)
+
+        with it("should stand the fidelity's Claude artifact where its whiteboard stood"):
+            expect(self.read.position_of(FidelityFormat("stories", "story_map", "claude_artifact"))).to(equal(2))
+
+        with it("should keep a change's board cells as its Claude artifact's"):
+            expect(list(self.read.after(1)[0].written_at.drawings)).to(equal(["claude_artifact"]))
+
+        with it("should leave out the whiteboard of a fidelity whose Claude artifact is the design canvas"):
+            expect(self.read.position_of(FidelityFormat("ux", "mockup", "claude_artifact"))).to(equal(0))
 
     with context("that a line of its file is not a change"):
         with before.each:
