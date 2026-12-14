@@ -152,7 +152,7 @@ class StoriesReading(PracticeReading):
         """Note what each step read from files reached in the code (*StepLinksBefore*), which a step read again just as
         it was takes back; the examples the files' scenarios use that sit in a file the refresh keeps, which the read
         takes back by their identity (``StoriesReadAgain.examples_placed_apart``); and whether the refresh of files reads the story maps among them alone (``reads_map_alone``),
-        and if so the facts the story files gave each node the maps were read into, which the read of the maps gives
+        of the files Stories takes something from (``_taken_from``), and if so the facts the story files gave each node the maps were read into, which the read of the maps gives
         back."""
         read_from = self.in_graph.loading.from_root(files)
         steps = [node for node in self.in_graph.naming_lines_where(read_from.__contains__) if node.type in STEP_TYPES and node.source.file in read_from]
@@ -160,7 +160,9 @@ class StoriesReading(PracticeReading):
         self._map_alone = None
         again = StoriesReadAgain(self)
         self._placed_apart = (self.graph.scope, again.examples_placed_apart(files))
-        if not again.reads_map_alone(files):
+        # A file Stories takes nothing from, such as code no story file was read from, leaves the map read alone: read
+        # with every story file for it, a map refreshed with one code file took 15 s against 1.2 s (card f872a04f3ef5).
+        if not again.reads_map_alone(self._taken_from(files, self._files_held())):
             return
         given: dict[str, dict] = {}
         held_elsewhere: dict[tuple[str, ...], tuple[tuple[str, str], ...]] = {}
