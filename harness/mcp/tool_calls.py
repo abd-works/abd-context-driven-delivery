@@ -37,10 +37,13 @@ ToolWork = Callable[[ToolCall, Reporter], SentValue]
 _REPORT_SECONDS = 0.25
 # How long a chat's call may hold its server thread before that chat is told: every chat shares the server's one
 # interpreter, so a call still running Python ten seconds in is holding up every other chat's calls (defect #113; the
-# person, 2026-12-11: warn at 10 seconds, or even 5). The time its thread only waits, on a worker process or on another
-# call's build, is not counted (defect #125). A call whose time limit is longer, such as one annotated ``@long_call``,
+# person, 2026-12-11: warn at 10 seconds, or even 5). The time its thread only waits, on a worker process, on another
+# call's build or for the interpreter, is not counted (defect #125). A call whose time limit is longer, such as one annotated ``@long_call``,
 # is given its own limit.
 SLOW_CALL_SECONDS = 10.0
+# The least of its budget the watch waits before it looks at a run again: one that stands still just under its budget
+# would otherwise be looked at without pause.
+_LOOK_AGAIN_SHARE = 0.05
 
 
 @dataclass(frozen=True)
@@ -153,10 +156,9 @@ class _RunningCall:
         self._task: asyncio.Task | None = None
         self._watch: asyncio.TimerHandle | None = None
         self._is_cut_off = False
-        # The worker thread running the work, once it starts: when it started, and how long it had waited by then.
+        # The worker thread running the work, once it starts, and how long it had run by then.
         self._thread: int | None = None
-        self._started = 0.0
-        self._waited_before = 0.0
+        self._ran_before = 0.0
 
     def report(self, message: str) -> None:
         """Pass a progress report to the caller who started the run, while that caller still waits for it."""
@@ -173,22 +175,21 @@ class _RunningCall:
         self._task.add_done_callback(lambda _: (self._watch.cancel(), on_end(self)))
 
     def _run(self, work: ToolWork) -> SentValue:
-        """Run work on this worker thread, noting the thread and how long it had waited when the work began."""
+        """Run work on this worker thread, noting the thread and how long it had run when the work began."""
         thread = threading.get_ident()
-        self._waited_before = THREAD_WAITS.seconds_waited(thread)
-        self._started = time.perf_counter()
-        # Named last: the watch reads the other two once it sees the thread.
+        self._ran_before = THREAD_WAITS.seconds_running(thread)
+        # Named last: the watch reads the time before once it sees the thread.
         self._thread = thread
         return work(self.call, self.report)
 
     @property
     def seconds_held(self) -> float:
-        """The seconds the run has held its thread running Python: the time since it began, less the time its thread
-        only waited, on a worker process or on another call's build, which slows no other chat (defect #125)."""
+        """The seconds the run has held its thread running Python. The time its thread only waited, on a worker process,
+        on another call's build (defect #125) or for the interpreter another call holds, slows no other chat and is not
+        counted."""
         if self._thread is None:
             return 0.0
-        waited = THREAD_WAITS.seconds_waited(self._thread) - self._waited_before
-        return time.perf_counter() - self._started - waited
+        return THREAD_WAITS.seconds_running(self._thread) - self._ran_before
 
     def _check_held(self, loop: asyncio.AbstractEventLoop, on_slow: Callable[[_RunningCall, float], None], budget: float) -> None:
         """Tell on_slow when the run has held its thread for budget seconds; otherwise look again once it could have."""
@@ -198,7 +199,7 @@ class _RunningCall:
         if held >= budget:
             on_slow(self, budget)
             return
-        self._watch = loop.call_later(budget - held, self._check_held, loop, on_slow, budget)
+        self._watch = loop.call_later(max(budget - held, budget * _LOOK_AGAIN_SHARE), self._check_held, loop, on_slow, budget)
 
     def end(self) -> None:
         """The run is over, with whatever outcome it had; every caller waiting for it hears it now."""

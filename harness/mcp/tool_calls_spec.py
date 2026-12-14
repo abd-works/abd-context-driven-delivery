@@ -406,6 +406,18 @@ class Told:
         tool_calls.SLOW_CALLS.tell_with(self._replaced)
 
 
+class CountedRunning:
+    """The time each thread runs, as these examples set it in place of the system's count, which Windows updates only
+    every 16 ms: all the time that passes but the waits marked, or none, as for a thread that only queues for the
+    interpreter another call holds."""
+
+    def __init__(self) -> None:
+        self.is_queueing = False
+
+    def seconds_running(self, thread: int) -> float:
+        return 0.0 if self.is_queueing else time.perf_counter() - THREAD_WAITS.seconds_waited(thread)
+
+
 def _held_past_budget(calls: _ToolCalls, work: HeldWork, call: ToolCall) -> None:
     """Run call until it has held its thread past the budget, then let it finish. The budget is counted from when the
     work starts on its thread, which a loaded machine may start late, so the spec waits for that first."""
@@ -426,6 +438,12 @@ with description("a call that holds its server thread past the budget"):
     with before.each:
         self.work = HeldWork()
         self.calls = _ToolCalls(self.work, budget=BUDGET_SECONDS)
+        self.running = CountedRunning()
+        self.counted = patch.object(THREAD_WAITS, "seconds_running", self.running.seconds_running)
+        self.counted.start()
+
+    with after.each:
+        self.counted.stop()
 
     with context("that a chat asked for"):
         with it("should tell that chat which tool held the thread, and for how long, so it diagnoses and fixes the cause"):
@@ -470,6 +488,15 @@ with description("a call that holds its server thread past the budget"):
             work = WaitingWork()
             with Told() as told:
                 _held_past_budget(_ToolCalls(work, budget=BUDGET_SECONDS), work, _chat_call())
+            expect(told.calls).to(equal([]))
+
+    # server-health.report was told as holding a thread while graph.batch and board.overview held the interpreter, and its
+    # chat was sent a fix for a call that had done nothing.
+    with context("that only queues past the budget for the interpreter another call holds"):
+        with it("should tell no one, since the other call is the one to fix"):
+            self.running.is_queueing = True
+            with Told() as told:
+                _held_past_budget(self.calls, self.work, _chat_call())
             expect(told.calls).to(equal([]))
 
     # #136: validate was reported as holding the interpreter while it was slowed by another call, a board reading that

@@ -8,11 +8,14 @@ from unittest.mock import patch
 from expects import be, be_above, be_below, contain, equal, expect
 from mamba import before, context, description, it
 
+from harness.agent_tools import thread_waits
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, CALLS_GO_FIRST_SECONDS, CALLS_SHARE, GIVE_WAY_AFTER_SECONDS, GIVE_WAY_EVERY, GIVE_WAY_SECONDS, THREAD_WAITS, WaitedLock, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
 WAIT_SECONDS = 0.01
+# How far apart Windows updates the time it counts for a thread.
+CLOCK_STEP_SECONDS = 0.016
 
 
 def _waited_while(work) -> float:
@@ -75,6 +78,48 @@ with description("the time a thread waits"):
                 waiter.start()
                 waiter.join()
             expect(other).to(equal([0.0]))
+
+
+def _ran_while(work) -> float:
+    """The seconds this thread ran, as the system counts them, while work ran."""
+    thread = threading.get_ident()
+    before_work = THREAD_WAITS.seconds_running(thread)
+    work()
+    return THREAD_WAITS.seconds_running(thread) - before_work
+
+
+def _run_python(seconds: float) -> None:
+    """Run Python until this thread has had the processor for seconds, however long that takes on a busy machine."""
+    until = time.thread_time() + seconds
+    while time.thread_time() < until:
+        pass
+
+
+# server-health.report was told as holding a server thread for over 10 seconds while graph.batch and board.overview ran:
+# its thread had only queued for the interpreter they held, a wait no code marks.
+with description("the time a thread runs"):
+
+    with context("that runs Python"):
+
+        with it("should count the seconds it had the processor"):
+            expect(_ran_while(lambda: _run_python(CLOCK_STEP_SECONDS * 2))).to(be_above(CLOCK_STEP_SECONDS * 0.9))
+
+    with context("that stands still without marking a wait, as one queueing for the interpreter does"):
+
+        with it("should count none of the time"):
+            expect(_ran_while(lambda: time.sleep(CLOCK_STEP_SECONDS * 2))).to(be_below(CLOCK_STEP_SECONDS * 1.1))
+
+    with context("on a system that does not tell one thread's time from another's"):
+
+        with it("should count the time that passes, less the waits that are marked"):
+            def stand_still_then_wait():
+                time.sleep(WAIT_SECONDS)
+                _wait(WAIT_SECONDS * 3)
+
+            with patch.object(thread_waits, "_processor_seconds", lambda _thread: None):
+                ran = _ran_while(stand_still_then_wait)
+            expect(ran).to(be_above(WAIT_SECONDS * 0.9))
+            expect(ran).to(be_below(WAIT_SECONDS * 2.5))
 
 
 with description("a lock whose taking counts as waiting"):
