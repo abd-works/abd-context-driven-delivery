@@ -9,10 +9,17 @@ import { useWindowFollowing, type WindowFollowing } from './explorer/window-foll
 import { FilterView } from './filter/FilterView';
 import { FolderBar } from './graph/FolderBar';
 import { GraphView } from './graph/GraphView';
+import type { NodeEditing } from './graph/node-graph-view';
+import { NodeGraphViews } from './graph/node-graph-views';
+import { NodeEditorView } from './graph/node-editor-view';
+import { registerStoriesNodeViews } from '@stories-client/stories-node-views';
 import { SiteNav } from './SiteNav';
 import { SourceView } from './source/SourceView';
 import { WindowSyncBar } from './sync/WindowSyncBar';
-import { failures, sync } from './graph/graph-page';
+import { api, failures, sync } from './graph/graph-page';
+
+// The node views each practice registers, so the explorer draws and edits a node with its practice's generated parts.
+const NODE_VIEWS = registerStoriesNodeViews(new NodeGraphViews());
 
 // The Graph app's page: the folder its graph is read from, the filter, the tree, and the chosen node's source. Every
 // failure goes through failures.fail: shown on the page and sent once to the chat that opened it (?chat=).
@@ -31,7 +38,7 @@ export function App() {
         <SiteNav canReload={!status.loading && folder.chosen} onReload={() => void graph.load(folder.value, true)} />
         <WindowSyncBar sync={sync} />
         <ExplorerToolbar folder={folder} filter={filter} overlays={overlays} graph={graph} following={following} />
-        <ExplorerSplit status={status} filter={filter} pane={pane} following={following} />
+        <ExplorerSplit status={status} filter={filter} pane={pane} following={following} editing={{ views: NODE_VIEWS, api, onEdited: () => filter.apply(filter.selection) }} />
       </div>
     </main>
   );
@@ -70,7 +77,7 @@ function ExplorerToolbar({ folder, filter, overlays, graph, following }: { folde
 }
 
 // The tree of the graph beside the source of the node chosen in it.
-function ExplorerSplit({ status, filter, pane, following }: { status: LoadStatus; filter: ExplorerFilter; pane: SourcePane; following: WindowFollowing }) {
+function ExplorerSplit({ status, filter, pane, following, editing }: { status: LoadStatus; filter: ExplorerFilter; pane: SourcePane; following: WindowFollowing; editing: NodeEditing }) {
   return (
     <div className="split">
       <GraphView
@@ -83,7 +90,9 @@ function ExplorerSplit({ status, filter, pane, following }: { status: LoadStatus
         activeRule={pane.activeRule}
         onSelect={(selection) => void following.choose(selection)}
         onOpenBranch={(nodeId) => filter.openBranch(nodeId)}
+        editing={editing}
       />
+      <NodeEditorView node={filter.trees.nodeOf(pane.selectedId)} editing={editing} />
       <SourceView
         source={pane.source}
         note={pane.note}

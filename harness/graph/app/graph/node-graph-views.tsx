@@ -1,0 +1,45 @@
+import type { ReactNode } from 'react';
+import type { CddApi } from '@cdd/cdd-shared';
+import type { NodeData } from '@cdd/harness/graph/graph';
+
+// Where a practice node's tools find it: its file and the read path its node tools name it by.
+export type NodePlace = { file: string; read_path: string };
+
+// The base edits every practice node's generated client carries, which a tree entry offers on each node.
+export type NodeClient = {
+  rename(name: string): Promise<unknown>;
+  remove(): Promise<unknown>;
+  moveBefore(other: NodePlace): Promise<unknown>;
+};
+
+// One child type a node of a type may hold, added through its practice's own operation, such as Epic.new_story.
+export type ChildAdding<Client> = { label: string; add: (client: Client, name: string) => Promise<unknown> };
+
+// What a practice registers for one of its node types: how to build the node's generated client, its whole view, and
+// the children Add Child To offers on it.
+export type NodeViews<Client extends NodeClient = NodeClient> = {
+  client: (api: CddApi, file: string, readPath: string) => Client;
+  whole: (client: Client) => ReactNode;
+  children: ChildAdding<Client>[];
+};
+
+// The views each practice registers for its node types, so the Knowledge Graph Explorer draws a node with its
+// practice's generated view and edits it through its practice's generated client, naming no practice itself.
+export class NodeGraphViews {
+  readonly #byType = new Map<string, NodeViews>();
+
+  register<Client extends NodeClient>(nodeType: string, views: NodeViews<Client>): this {
+    this.#byType.set(nodeType, views as unknown as NodeViews);
+    return this;
+  }
+
+  // The views of node's type, when its practice registered them and the node says where its tools find it.
+  of(node: NodeData): NodeViews | null {
+    if (!node.source?.file || !node.path) return null;
+    return this.#byType.get(node.type) ?? null;
+  }
+}
+
+export function placeOf(node: NodeData): NodePlace {
+  return { file: node.source?.file ?? '', read_path: node.path };
+}

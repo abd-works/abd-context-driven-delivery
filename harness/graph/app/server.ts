@@ -8,6 +8,13 @@ import { CddRequestError, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shar
 import { chatRoutes } from '@cdd/harness/chat/chat';
 import { graphRoutes } from '@cdd/harness/graph/graph';
 import { windowsRoutes } from '@cdd/harness/windows/windows';
+import { epicRoutes } from '@cdd/practices/stories/model/epic';
+import { exampleRoutes } from '@cdd/practices/stories/model/example';
+import { incrementRoutes } from '@cdd/practices/stories/model/increment';
+import { scenarioRoutes } from '@cdd/practices/stories/model/scenario';
+import { stepRoutes } from '@cdd/practices/stories/model/step';
+import { storyMapRoutes } from '@cdd/practices/stories/model/story-map';
+import { storyRoutes } from '@cdd/practices/stories/model/story';
 import ports from './ports.json';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -58,7 +65,9 @@ function unanswered(route: string, failure: unknown): void {
   console.error(`Error: the Graph web server could not answer ${route}:`, failure);
 }
 
-const routes = [...graphRoutes, ...windowsRoutes, ...cddProgressRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
+// The Stories nodes' own routes, so the explorer edits a story map node through its generated client.
+const storiesRoutes = [...storyMapRoutes, ...epicRoutes, ...storyRoutes, ...scenarioRoutes, ...stepRoutes, ...exampleRoutes, ...incrementRoutes];
+const routes = [...graphRoutes, ...storiesRoutes, ...windowsRoutes, ...cddProgressRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
 for (const route of routes) {
   app.post(`${API_ROOT}${route.path}`, (request, response) => {
     answer(route, request, response).catch((failure) => unanswered(route.path, failure));

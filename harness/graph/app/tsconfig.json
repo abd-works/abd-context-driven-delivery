@@ -16,6 +16,12 @@
       "@cdd/*": [
         "../../../.claude/language-adapters/typescript/*"
       ],
+      "@graph-app/*": [
+        "./*"
+      ],
+      "@stories-client/*": [
+        "../../../cdd_guidance/practices/stories/client/*"
+      ],
       "react": [
         "./node_modules/@types/react"
       ],
@@ -34,6 +40,7 @@
     "filter",
     "graph",
     "labels",
-    "source"
+    "source",
+    "../../../cdd_guidance/practices/stories/client"
   ]
 }

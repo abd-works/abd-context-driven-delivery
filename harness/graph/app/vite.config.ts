@@ -11,6 +11,8 @@ const resolved = (path: string): string => fileURLToPath(new URL(path, import.me
 // The generated graph classes and views sit in the install, outside this package, so they take React and Monaco from here.
 const aliases = {
   '@cdd': resolved('../../../.claude/language-adapters/typescript'),
+  '@graph-app': resolved('.'),
+  '@stories-client': resolved('../../../cdd_guidance/practices/stories/client'),
   react: resolved('./node_modules/react'),
   '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),
 };

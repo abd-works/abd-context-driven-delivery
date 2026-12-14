@@ -6,6 +6,7 @@ import { ruleHits, selectionForRule, type GraphSelection } from './graph-selecti
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
 import { LoadProgressView } from './LoadProgressView';
+import { NodeGraphView, nodeDragging, type NodeEditing } from './node-graph-view';
 
 type GraphViewProps = {
   trees: ExplorerTrees;
@@ -18,9 +19,10 @@ type GraphViewProps = {
   onSelect: (selection: GraphSelection) => void;
   // Reads the entries a closed entry left out, the first time a person opens it.
   onOpenBranch: (nodeId: string) => Promise<void>;
+  editing: NodeEditing;
 };
 
-export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedId, activeRule, onSelect, onOpenBranch }: GraphViewProps) {
+export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedId, activeRule, onSelect, onOpenBranch, editing }: GraphViewProps) {
   return (
     <div className="panel" data-testid="practice-graph-tree">
       {loading ? <LoadProgressView loadingLabel={loadingLabel} loadingLog={loadingLog} /> : null}
@@ -34,7 +36,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
       ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedId={selectedId} activeRule={activeRule} onSelect={onSelect} onOpenBranch={onOpenBranch} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedId={selectedId} activeRule={activeRule} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
         ))}
       </ul>
     </div>
@@ -47,11 +49,12 @@ type TreeRowProps = {
   activeRule: string;
   onSelect: (selection: GraphSelection) => void;
   onOpenBranch: (nodeId: string) => Promise<void>;
+  editing: NodeEditing;
 };
 
 // One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
 function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryData }) {
-  const { trees, selectedId, onSelect, onOpenBranch } = row;
+  const { trees, selectedId, onSelect, onOpenBranch, editing } = row;
   const [open, setOpen] = useState(false);
   const shown = entry.node;
   const leftOut = entry.children_left_out;
@@ -64,7 +67,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
   const violating = trees.isViolating(entry);
   return (
     <li data-node-id={shown.node_id} data-kind={shown.type} className={shown.node_id === selectedId ? 'is-selected' : undefined}>
-      <div className="tree-row">
+      <div className="tree-row" {...nodeDragging(shown, editing)}>
         <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => setOpen((value) => !value)} />
         <button
           type="button"
@@ -74,6 +77,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
           <KindMark label={shown.type_label} />
           <span className="node-name">{labelOf(entry)}</span>
         </button>
+        <NodeGraphView node={shown} editing={editing} />
       </div>
       {open && opens ? (
         <ul>

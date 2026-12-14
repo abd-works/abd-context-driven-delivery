@@ -1,4 +1,4 @@
-import type { ExplorerEntryData, RuleOnNodeData } from '@cdd/harness/graph/graph';
+import type { ExplorerEntryData, NodeData, RuleOnNodeData } from '@cdd/harness/graph/graph';
 
 // What a row shows for entry: the label Python gave it, which tells it apart from the entries beside it.
 export function labelOf(entry: ExplorerEntryData): string {
@@ -46,6 +46,11 @@ export class ExplorerTrees {
   // The rules the node nodeId runs, as its entry sends them; none for a node the trees do not hold.
   rulesOf(nodeId: string): RuleOnNodeData[] {
     return found(this.entries, nodeId)?.rules ?? [];
+  }
+
+  // The node nodeId as its entry sends it; none for a node the trees do not hold.
+  nodeOf(nodeId: string): NodeData | null {
+    return found(this.entries, nodeId)?.node ?? null;
   }
 
   // Whether a rule the entry runs is broken.

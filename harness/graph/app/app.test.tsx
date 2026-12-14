@@ -11,11 +11,16 @@ import type { Monaco } from '@monaco-editor/react';
 import type { SourceCallout } from './source/source-callouts';
 import { FoldKeys, VS_CODE_FOLD_KEYS } from './source/source-folding';
 import filterChoices from './filter-choices.json';
+import { NodeGraphViews } from './graph/node-graph-views';
+import type { NodeEditing } from './graph/node-graph-view';
+
+// A tree whose nodes no practice registered views for, so no entry offers edits.
+const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, onEdited: async () => undefined };
 
 // A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
 type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };
 function sourced({ node_id, name, type, file, start_line, end_line, ...answer }: SourceFixture): NodeSourceData {
-  return { node: { node_id, name, type, type_label: type, practice: '', source: { file, start_line, end_line } }, ...answer };
+  return { node: { node_id, name, type, type_label: type, practice: '', source: { file, start_line, end_line }, path: '' }, ...answer };
 }
 
 const foldMarks = vi.hoisted(() => ({
@@ -1167,7 +1172,7 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
       },
     ],
   };
-  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} />);
+  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
   expect(document.querySelector('[data-relation="invokes"]')).toBeTruthy();
   expect(document.querySelector('[data-relation="observes"]')).toBeTruthy();
@@ -1183,7 +1188,7 @@ it("should show a node's metrics, each as the graph says it, under a metrics row
   const user = userEvent.setup();
   const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [] }) as ExplorerEntryData;
   const measured = { ...total, metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }] };
-  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} />);
+  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand total' }));
   await user.click(screen.getByRole('button', { name: 'Expand metrics' }));
   expect(screen.getByText('lines in a function: 62, limit 50, past the limit')).toBeTruthy();
