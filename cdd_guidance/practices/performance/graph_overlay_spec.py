@@ -18,7 +18,8 @@ _PROJECT = {
     ".context/story-map.md": "# (E) Edit Story Map\n\n## (E) Change Stories\n\n### (S) Agent --> Rename Story\n",
     "story_tests/edit-story-map/change-stories/change_stories_story.test.md": (
         "# Sub-epic: Change Stories\n\n## Story: Rename Story\n\n#### Scenario: Rename a story\n\n*When* the agent renames the story\n"
-        "*Then* the story is renamed on the map (target: speed at most 0.3 s on dataset cdd-story-map)\n"
+        "*Then* the story is renamed on the map (target: speed at most 0.3 s on dataset cdd-story-map)  \n"
+        "  *And* its scenarios stay under it\n"
     ),
 }
 
@@ -71,5 +72,5 @@ with description("the graph of a project that is no git repository, one of its T
     with it("should hold no measured fact for it"):
         expect(self.then.get_fact("latest_measurement")).to(be_none)
 
-    with it("should report that no budget test recorded it"):
+    with it("should report that no budget test recorded it, once: the And line under the step holds no target of its own"):
         expect(len(self.fixture.hits(BY_SLUG["target-has-budget-test"]))).to(equal(1))
