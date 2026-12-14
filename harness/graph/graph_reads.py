@@ -287,6 +287,8 @@ class GraphReads:
             try:
                 saved = graph.practices.reopen_from(graph.saved_file, copy)
             except SavedGraphUnusable:
+                if copy is not None:
+                    graph.build.let_go(copy)
                 return
             graph.overlays = list(saved.overlays)
             graph.build.heap_settled_unwalked(held_before)
@@ -296,7 +298,7 @@ class GraphReads:
                 self._unchecked = set(graph.practices.roots_by_key)
                 self._stand_on_opened(copy)
             elif copy is not None:
-                copy.unlink(missing_ok=True)
+                graph.build.let_go(copy)
 
     def _stand_on_opened(self, copy: Path | None) -> None:
         """The graph holds what the file it was opened from holds, so the first build in a worker names that file: the

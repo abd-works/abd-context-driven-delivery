@@ -346,6 +346,70 @@ with describe("a worker's answer the graph has taken"):
         expect(self.held.file).to(equal(self.answer))
 
 
+def _answered(held: HeldAnswer, answer: Path) -> None:
+    """Have a build carry out an order with answer as its worker's answer, let it go and the graph keep it, as a build
+    run apart from the server does (``GraphBuild._run_apart``)."""
+    graph = Graph()
+    build = WorkerBuild(graph, _WritingWorker(), threading.Lock(), None, held)
+    try:
+        build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(graph)), answer)
+    finally:
+        held.let_go(answer)
+    held.keep(answer)
+
+
+# Card 788945c3c553: every run of ux_render_heavy_spec left a cdd-graph-answers folder in its temporary folder. The
+# folder was kept for the graph's life and removed only as the graph went, which a cdd server stopped from outside never
+# runs.
+with describe("the answers folder of a graph"):
+    with before.each:
+        self.held = HeldAnswer(_LiveWorker(), lambda: {})
+        self.answer = self.held.next_file()
+
+    with after.each:
+        shutil.rmtree(self.answer.parent, ignore_errors=True)
+
+    with context("once the graph has taken a worker's answer, with no other build waiting on a file of it"):
+        with before.each:
+            _answered(self.held, self.answer)
+
+        with it("is removed"):
+            expect(self.answer.parent.exists()).to(be_false)
+
+        with it("is made again for the next build's answer"):
+            following = self.held.next_file()
+            following.write_text("{}", encoding="utf-8")
+            expect(following.read_text(encoding="utf-8")).to(equal("{}"))
+
+    with context("while another build waits on a file of it for its worker's answer"):
+        with it("stays, so that build's worker can write its answer there"):
+            waiting = self.held.next_file()
+            _answered(self.held, self.answer)
+            expect(waiting.parent.is_dir()).to(be_true)
+
+    with context("holding the copy a start opened the graph from, which the answer replaced"):
+        with before.each:
+            self.copy = self.held.copy_for_open()
+            self.copy.write_text("{}", encoding="utf-8")
+            self.held.opened_from(self.copy, self.held.revision)
+            _answered(self.held, self.answer)
+
+        with it("stays while the copy may still be read by a worker"):
+            expect(self.copy.is_file()).to(be_true)
+
+        with it("is removed once the next build has removed the copy"):
+            _answered(self.held, self.held.next_file())
+            expect(self.answer.parent.exists()).to(be_false)
+
+    with context("whose copy a start let go of, the graph not being opened from it"):
+        with it("is removed"):
+            copy = self.held.copy_for_open()
+            copy.write_text("{}", encoding="utf-8")
+            self.held.let_go(self.answer)
+            self.held.let_go(copy)
+            expect(copy.parent.exists()).to(be_false)
+
+
 class _OrderRefused:
     """An order the disk refuses to write for lack of space."""
 

@@ -521,7 +521,8 @@ class HeldAnswer:
     opened from or saved to its file, names the graph as it was then, and any change since makes the file stale. A
     change an edit made in place by writing files leaves the file standing for the graph once the worker takes the nodes
     the graph holds of those files (``file_with_edits``, *EditedNodes*), so the next refresh starts from it rather than from the whole graph. A worker writes its
-    answers in a folder of the graph's own, removed with it, and each answer's file is removed once the graph has taken
+    answers in a folder of the graph's own, removed once it holds nothing and no build waits on a file of it (``let_go``),
+    and with the graph, and each answer's file is removed once the graph has taken
     it (*WorkerBuild*), so an answer stands only while the kept worker that gave it holds it in memory; once that worker
     is stopped, the graph's saved file stands when it holds what the graph holds, else the next order holds the graph
     written in (card e16432afb63d). The saved file is never removed, and stands only while it holds what it
@@ -538,6 +539,9 @@ class HeldAnswer:
         # The root facts of each practice as the file standing for the graph holds them, by practice.
         self._root_facts_held: dict[str, NodeFacts] = {}
         self._folder: Path | None = None
+        # The files of the folder handed out (``next_file``) that their build or start has not let go of yet: the
+        # folder is removed only while none is out, since a worker may yet write one there.
+        self._handed: set[Path] = set()
         self._file: Path | None = None
         # The saved file's time and size when it stood for the graph, while _file is the graph's own saved file or the
         # copy it was opened from; none while _file is a worker's answer.
@@ -613,7 +617,27 @@ class HeldAnswer:
         # A temp folder clean-up can remove the folder while the server runs; make it again so the worker can write.
         self._folder.mkdir(parents=True, exist_ok=True)
         self._count += 1
-        return self._folder / f"answer-{self._count}.json"
+        file = self._folder / f"answer-{self._count}.json"
+        self._handed.add(file)
+        return file
+
+    @_one_at_a_time
+    def let_go(self, file: Path) -> None:
+        """Note that the build or start handed file (``next_file``) needs it no more: remove it unless it stands for the
+        graph, and remove the graph's answers folder once it holds nothing and no build waits on a file of it, so the
+        next file makes it again. Kept for the graph's life, the folder was removed only as the graph went, which a cdd
+        server stopped from outside never runs, so every stop left one behind (card 788945c3c553)."""
+        self._handed.discard(file)
+        if file != self._file:
+            file.unlink(missing_ok=True)
+        self._remove_folder_when_unused()
+
+    def _remove_folder_when_unused(self) -> None:
+        folder = self._folder
+        if folder is None or self._handed or not folder.is_dir() or any(folder.iterdir()):
+            return
+        # Removed as the graph's going removes it: a folder another program holds a moment longer stays until next time.
+        shutil.rmtree(folder, ignore_errors=True)
 
     @_one_at_a_time
     def keep(self, file: Path) -> None:
@@ -635,8 +659,9 @@ class HeldAnswer:
         opened it. Standing on the shared file, that save left the graph no file to name, and the restart's first build
         sent the worker the whole graph, written in the server's interpreter, which held calls for seconds (#217)."""
         if revision != self._revision:
-            copy.unlink(missing_ok=True)
+            self.let_go(copy)
             return
+        self._handed.discard(copy)
         self._stand_on(copy, file_stamp(copy), revision, owned=True)
 
     @_one_at_a_time
@@ -1091,6 +1116,10 @@ class GraphBuild:
         """Note that copy holds the saved bytes the graph was opened from, what it held at revision (``HeldAnswer.opened_from``)."""
         self._answer.opened_from(copy, revision)
 
+    def let_go(self, file: Path) -> None:
+        """Note that the start handed file (``copy_for_open``) needs it no more (``HeldAnswer.let_go``)."""
+        self._answer.let_go(file)
+
     @property
     def stands_on_saved_file(self) -> bool:
         """Whether the graph holds exactly what its saved file holds, with no worker's answer taken since
@@ -1219,6 +1248,7 @@ class GraphBuild:
             build = WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile, self._answer)
             build.carry_out(lambda: self._order(task, state), answer)
         finally:
+            self._answer.let_go(answer)
             with self._builds_apart_guard:
                 self._builds_apart -= 1
             self._idle.order_ended(time.monotonic())
