@@ -27,7 +27,7 @@ from space.session.files.session_file import RuleReads, SessionFile
 from space.session.files.session_files import SessionFiles
 from space.session.handoffs import HANDOFF_FORMAT_FILE, Handoffs
 from space.session.idea_file import IdeaFile
-from harness.guidance.selection import GuidanceSelection, SelectionPart
+from space.session.practices.guidance_selection import GuidanceSelection, SelectionPart
 from space.session.practices.practice_session_output import PracticeSessionOutput
 from space.session.practices.session_practices import SessionPractices
 from space.session.session_checkout import SessionCheckout

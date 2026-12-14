@@ -1,5 +1,5 @@
 import type { GuidanceSelectionData } from '@cdd/space/session/session'
-import type { SelectionPart } from '@guidance/guidance-selection-view'
+import type { SelectionPart } from '@session-practices/guidance-selection-view'
 
 import type { FilesPage } from './files-page'
 import { reasonOf } from './reason'

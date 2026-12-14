@@ -16,11 +16,11 @@ from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.stages import STAGES
 from harness.installation.data_class import data_field
+from space.session.practices.file_listing import FileListing
 from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
-    from space.session.practices.file_listing import FileListing
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import PracticeSessionOutput
     from space.session.session import Session
@@ -289,9 +289,6 @@ class GuidanceSelection:
 
     def listing(self, linked: list[str]) -> FileListing:
         """What a page lists of the session's files for this selection and linked, the fidelities its link names."""
-        # Imported here: space.session loads this module while it starts, so a top-level import of it would cycle.
-        from space.session.practices.file_listing import FileListing
-
         return FileListing(self, linked, self._session.is_repository, self._session.paths, is_main=self._session.is_main)
 
     def toggle(self, part: SelectionPart, name: str) -> GuidanceSelection:

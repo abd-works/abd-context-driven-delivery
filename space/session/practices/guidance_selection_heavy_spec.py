@@ -1,5 +1,5 @@
 """A session's guidance selection pressed by two callers at the same moment, such as the chat bar and the Files app: what
-only real threads waiting on the real lock of one session.json answer (GuidanceSelection.toggle, harness/guidance/selection.py)."""
+only real threads waiting on the real lock of one session.json answer (GuidanceSelection.toggle, guidance_selection.py)."""
 
 import shutil
 import threading

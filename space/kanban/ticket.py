@@ -41,7 +41,7 @@ from space.repo.repo import Branch
 from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
 from space.session.session_log import LogLine, LogReading
-from harness.guidance.selection import GuidanceSelection
+from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
 from space.session.files.file_comments import CommentSubject
 from space.session.files.file_manager import FileEntry

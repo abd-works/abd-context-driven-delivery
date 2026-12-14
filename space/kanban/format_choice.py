@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from harness.guidance.guidance import FidelityGuidance
 from harness.installation.data_class import data_field
-from harness.guidance.selection import FormatGroup
+from space.session.practices.guidance_selection import FormatGroup
 
 if TYPE_CHECKING:
     from space.session.files.file_manager import FileEntry

@@ -16,7 +16,7 @@
       "@source-view/*": ["../../graph/app/source/*"],
       "@comment-box/*": ["../../chat/app/comment-box/*"],
       "@graph-app/*": ["../../graph/app/*"],
-      "@guidance/*": ["../../guidance/app/*"],
+      "@session-practices/*": ["../../../space/session/practices/app/*"],
       "react": ["./node_modules/@types/react"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
       "react-dom": ["./node_modules/@types/react-dom"],
