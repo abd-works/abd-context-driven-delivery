@@ -145,7 +145,10 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
             self.select_card = next(element for element in elements if element.role == "story" and "Select Sim" in element.text)
 
         with after.all:
-            self.shown_map.close()
+            # Closed only when before.all made it, so a failing before.all shows its own error.
+            shown_map = getattr(self, "shown_map", None)
+            if shown_map is not None:
+                shown_map.close()
 
         # A card's name links to its story's file already, so each screen that shows the story is a card of its own.
         with it("should draw a card under a story for each screen with a prototype in the checkout, linked where the origin shows it"):
