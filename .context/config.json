@@ -14,7 +14,7 @@
     "clean_engineering": ".",
     "bdd": ".",
     "ddd": ".",
-    "ux": "."
+    "ux": "harness/.context/ux"
   },
   "formats": {
     "*": { "switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"] },
