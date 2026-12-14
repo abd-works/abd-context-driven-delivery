@@ -148,16 +148,17 @@ class Render(GuidanceAction):
         return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)))
 
     def _stamped(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
-        """result, with each drawing or board it saved in a render format of worked, a fidelity in a session, stamped in
-        the session's knowledge graph as written by that fidelity's render (*RenderStamps*, *RenderedBy*): the graph
-        never reads a render format (CDR 0006), so the stamp is how a fidelity tells its own drawing from another
-        practice's that its declared paths name too, such as a story map's drawing in an epic's .context. A drawing in
-        the fidelity's current format is read by the graph instead, and a design canvas is kept in versions of its own."""
+        """result, with each drawing, board or page it saved in a render format of worked, a fidelity in a session,
+        stamped in the session's knowledge graph as written by that fidelity's render (*RenderStamps*, *RenderedBy*): the
+        graph never reads a render format (CDR 0006), so the stamp is how a fidelity tells its own drawing or page from
+        another practice's that its declared paths name too, such as a story map's drawing in an epic's .context, or any
+        HTML page in an epic's folder under UX mockup's {epic}/{screen}.html. A file in the fidelity's current format is
+        read by the graph instead."""
         session = worked.practice_guidance.session if isinstance(worked, FidelityGuidance) else None
         if session is None:
             return result
         current = set(session.format_settings.current_of(worked).formats)
-        drawn = [file for file in result.saved if Format.from_extension(file.suffix).is_written_with_its_group and Format.from_extension(file.suffix) not in current]
+        drawn = [file for file in result.saved if Format.from_extension(file.suffix).is_drawing_board_or_page and Format.from_extension(file.suffix) not in current]
         stamps = session.graph.render_stamps
         by = RenderedBy(worked.practice_guidance.key, worked.name)
         for file in (file for file in drawn if file.is_file()):

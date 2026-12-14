@@ -875,8 +875,10 @@ is how a fidelity tells its own drawing from another practice's drawing that its
 story map's drawing in an epic's `.context` under UX mockup's `{epic}/.context/{screen}.drawio`, without reading it
 (card e7b9a3baf139): *PracticeFiles* places each file a render of a practice that places its files by what they hold
 (UX) wrote at the fidelity whose render it was (`rendered_by`), and `UxReading.holds_none_of_its_model` answers that a
-drawing in a render format no UX render stamped holds none of UX's model. The Render action stamps each drawing or board
-it saves in a render format of the fidelity it renders at; a node edit's drawing is stamped with the fidelity whose
+drawing, board or HTML page in a render format no UX render stamped holds none of UX's model, so mockup's
+`{epic}/{screen}.html` lists no page a UX render did not write (card e01cb67f39a6); a page in UX's current format is
+UX's by where it is written, as before. The Render action stamps each drawing, board or page it saves in a render
+format of the fidelity it renders at (`Format.is_drawing_board_or_page`); a node edit's drawing is stamped with the fidelity whose
 declared outputs name it, and an edit that says no fidelity keeps whose its stamp already says. Stamps are kept in
 memory with the graph, so a drawing is no fidelity's after a server restart until a render or an edit draws it again.
 

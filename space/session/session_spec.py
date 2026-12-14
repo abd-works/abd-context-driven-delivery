@@ -23,6 +23,7 @@ from expects import be, be_a, contain, end_with, equal, expect, have_len, raise_
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_reads import GraphReads
+from harness.graph.render_stamps import RenderedBy
 from harness.guidance.guidance import PracticeGuidance
 from harness.installation.data_class import data_of
 from harness.guidance_actions import GuidanceAction
@@ -1832,7 +1833,8 @@ with description("a session whose branch changed code in the folder it works in"
 
 # UX's front-end code is reviewed against the screens it was built from: its view code is Clean Engineering's code to
 # review, so the files a person reviews for it are the IA's and the mockup's, the design canvas opening at its link.
-# The information architecture's drawing draws a UX screen: a drawing that draws none is another practice's.
+# UX is read from its UX map, ux.json, so the information architecture's drawing is only rendered: it is the IA's because
+# ia's render stamped it, as the graph's render stamps say, and a drawing no UX render stamped is no UX fidelity's.
 _CHECKOUT_SITE_MAP = '<mxfile host="drawio-ux"><diagram name="Site Map"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>'
 
 
@@ -1854,7 +1856,10 @@ with description("a session whose UX work has an information architecture, a pub
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text, encoding="utf-8")
         self.home.sessions(self.repo).switch("alpha", self.work, create=True)
-        ux = self.home.sessions(self.repo).current().practice("ux")
+        session = self.home.sessions(self.repo).current()
+        site_map = self.work / "checkout" / ".context" / "information-architecture.drawio"
+        session.graph.render_stamps.stamp(site_map, _CHECKOUT_SITE_MAP, RenderedBy("ux", "ia"))
+        ux = session.practice("ux")
         self.reviewed = ux.fidelities["front_end_code"].session_output.written.files_to_review()
         self.design_view = ux.design_view
 

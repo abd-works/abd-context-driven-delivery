@@ -40,7 +40,8 @@ artifacts, the diagram tool to render chosen in the CDD config just as the langu
    bytes), so a person's edit of a render file is still refused rather than written over (`FileChangedOutside`), and a
    fidelity lists a file in a render format only when a stamp says that fidelity's render wrote it, never by reading
    it: a story map's drawing that UX mockup's `{epic}/.context/{screen}.drawio` names is no UX fidelity's (the lead,
-   card e7b9a3baf139). A person's change made in a render format reaches the graph
+   card e7b9a3baf139), and so is an HTML page in an epic's folder, which mockup's `{epic}/{screen}.html` names, that
+   no UX render wrote (the lead, card e01cb67f39a6). A person's change made in a render format reaches the graph
    only by being brought into the current format: by the Render action when every change joins a node by its identity,
    else by the Generate action.
 3. **Settings come in layers** (*FormatSettings*), each later one overriding the earlier for what it names: CDD's own

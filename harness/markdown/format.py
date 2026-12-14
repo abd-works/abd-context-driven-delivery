@@ -38,6 +38,8 @@ class Format(str):
     # The groups a fidelity writes in every format of at once: a diagram is drawn in each tool the project names, so a
     # person picks the diagram, never one of them. In any other group a person picks one of its formats.
     WRITTEN_TOGETHER = frozenset({"diagram"})
+    # The format a page a person opens in a browser is written in, such as a UX mockup's screen.
+    _PAGE = "html"
     # The order a fidelity's files are shown in, by group: prose first, then the code, then the diagrams drawn from them.
     FILE_ORDER: tuple[str, ...] = ("markdown", "code", "diagram")
     # The extension of a format whose files end otherwise than in its short name: a Claude artifact is kept as a
@@ -94,6 +96,13 @@ class Format(str):
     def is_written_with_its_group(self) -> bool:
         """Whether choosing this format's group chooses every format of it a fidelity writes, as a diagram does."""
         return self.group in self.WRITTEN_TOGETHER
+
+    @property
+    def is_drawing_board_or_page(self) -> bool:
+        """Whether a file in this format pictures a model for a person to look at: a drawing or a board, of the diagram
+        group, or an HTML page. Every practice may draw in these, so a file of one in a render format, which the graph
+        never reads (CDR 0006), is told to be a fidelity's only by the render stamp that says whose render wrote it."""
+        return self.is_written_with_its_group or self.name == self._PAGE
 
     @property
     def group_order(self) -> int:

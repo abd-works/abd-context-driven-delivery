@@ -72,6 +72,14 @@ with description("a format") as self:
         with it("should be picked in the diagram group"):
             expect(Format("miro").group).to(equal("diagram"))
 
+    # Card e01cb67f39a6: a drawing, a board or a page in a render format is a fidelity's only by its render stamp.
+    with description("that pictures a model for a person to look at"):
+        with it("should say a drawing, a board and an HTML page each do"):
+            expect([Format(name).is_drawing_board_or_page for name in ("drawio", "claude_artifact", "miro", "html")]).to(equal([True] * 4))
+
+        with it("should say markdown and code do not"):
+            expect([Format(name).is_drawing_board_or_page for name in ("markdown", "python", "typescript", "json")]).to(equal([False] * 4))
+
     with description("named as the formats a Claude artifact replaced"):
         with it("should be in no group, so no fidelity offers it"):
             expect([Format(name).is_offered for name in ("whiteboard", "claude_design", "canvas")]).to(equal([False] * 3))

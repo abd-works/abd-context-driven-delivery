@@ -931,6 +931,12 @@ with description("Render asked for a path, in a session") as self:
             expect(saved).to(equal(["version-1/project/canvas.json", "version-1/project/screens/cart-saved.dc.html",
                                     "version-1/project/screens/cart.dc.html", "version-1/project/screens/catalog.dc.html"]))
 
+        # Card e01cb67f39a6: a page in a render format is a UX fidelity's only when its stamp says a UX render wrote it.
+        with it("should stamp each prototype page in the session's graph as written by mockup's render"):
+            stamped = self.rendered_action.session.graph.render_stamps.rendered_by("ux")
+            pages = sorted(file.relative_to(self.rendered_canvas.resolve()).as_posix() for file in stamped if file.suffix == ".html")
+            expect(pages).to(equal(["version-1/project/screens/cart-saved.dc.html", "version-1/project/screens/cart.dc.html", "version-1/project/screens/catalog.dc.html"]))
+
         with it("should render back to the same HTML mockup from its canvas.json"):
             back = self.rendered_action.render(
                 "ux-mockup", format="html", paths=["design-canvas/version-1/project/canvas.json"], source="claude_artifact"

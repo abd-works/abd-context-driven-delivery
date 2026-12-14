@@ -3,8 +3,10 @@ screens, regions and transitions is information architecture, and one whose scre
 the file is called, once the session's knowledge graph has read it. A drawing or board that draws no UX screen, such as
 another practice's drawing in an epic's .context, is no UX fidelity's, though UX's patterns name it. The graph reads a map
 only from UX's current format (CDR 0006), so the first project makes the diagram group, drawn in draw.io and as a board,
-UX's current format. In the second, UX is read from its UX map, ux.json, so a drawing is only rendered: a fidelity lists
-a drawing only when the graph's render stamps say that fidelity's render drew it, never by reading it."""
+UX's current format, and the mockup's HTML page mockup's. In the second, UX is read from its UX map, ux.json, so a
+drawing, a board and a page are only rendered: a fidelity lists one only when the graph's render stamps say that
+fidelity's render drew it, never by reading it, so an HTML page no UX render wrote is no UX fidelity's, though mockup's
+{epic}/{screen}.html names every page in an epic's folder."""
 
 import shutil
 from pathlib import Path
@@ -25,8 +27,9 @@ from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FIDELITIES = ("ia", "mockup")
-# The project's format settings: UX's maps are read from its drawings and boards, not from ux.json.
-_CONFIG = '{"formats": {"ux": {"current": "diagram", "diagram": ["drawio", "claude_artifact"]}}}\n'
+# The project's format settings: UX's maps are read from its drawings and boards, and the mockup's from its HTML pages
+# too, not from ux.json.
+_CONFIG = '{"formats": {"ux": {"current": "diagram", "diagram": ["drawio", "claude_artifact"]}, "ux.mockup": {"current": "html"}}}\n'
 
 
 def _bookshop(with_controls: bool) -> UxMap:
@@ -110,11 +113,18 @@ def _drawings_read_from_the_map() -> dict[str, str]:
         "shop/.context/story-map.drawio": '<mxfile><diagram name="Story Map"><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>\n',
         # A drawing of UX's no render of this graph drew, such as one a person saved there.
         "shop/.context/checkout.drawio": DrawioUxMap.create().render(_bookshop(True)),
+        # Book Details' page, drawn by mockup's render, and a page no UX render wrote, such as one a person saved there.
+        "shop/book-details.html": HtmlUxMap.create().render(_bookshop(True)),
+        "shop/checkout.html": HtmlUxMap.create().render(_bookshop(True)),
     }
 
 
-# The drawings a UX render drew, each with the fidelity whose render it was.
-_STAMPED = {"shop/.context/information-architecture.drawio": "ia", "shop/.context/book-details.drawio": "mockup"}
+# The drawings and pages a UX render drew, each with the fidelity whose render it was.
+_STAMPED = {
+    "shop/.context/information-architecture.drawio": "ia",
+    "shop/.context/book-details.drawio": "mockup",
+    "shop/book-details.html": "mockup",
+}
 
 
 with description("the files UX's fidelities list in a session whose UX is read from its UX map, ux.json") as self:
@@ -133,7 +143,7 @@ with description("the files UX's fidelities list in a session whose UX is read f
         for name, fidelity in _STAMPED.items():
             stamps.stamp(self.work / name, (self.work / name).read_text(encoding="utf-8"), RenderedBy("ux", fidelity))
         self.listed = {fidelity: _listed(self.session, fidelity) for fidelity in _FIDELITIES}
-        self.held = {name: _held(self.session, self.work, name) for name in _drawings_read_from_the_map() if name.endswith(".drawio")}
+        self.held = {name: _held(self.session, self.work, name) for name in _drawings_read_from_the_map()}
 
     with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
@@ -146,12 +156,20 @@ with description("the files UX's fidelities list in a session whose UX is read f
         with it("should list at mockup only the drawing mockup's render stamped, and no other practice's drawing"):
             expect([file for file in self.listed["mockup"] if file.endswith(".drawio")]).to(equal(["work/shop/.context/book-details.drawio"]))
 
-        with it("should hold each drawing at the fidelity whose render stamped it, and a drawing no UX render stamped at none"):
+        with it("should list at mockup only the page mockup's render stamped"):
+            expect([file for file in self.listed["mockup"] if file.endswith(".html")]).to(equal(["work/shop/book-details.html"]))
+
+        with it("should list no page at ia"):
+            expect([file for file in self.listed["ia"] if file.endswith(".html")]).to(equal([]))
+
+        with it("should hold each drawing and page at the fidelity whose render stamped it, and one no UX render stamped at none"):
             expect(self.held).to(equal({
                 "shop/.context/information-architecture.drawio": ["ia"],
                 "shop/.context/book-details.drawio": ["mockup"],
                 "shop/.context/story-map.drawio": [],
                 "shop/.context/checkout.drawio": [],
+                "shop/book-details.html": ["mockup"],
+                "shop/checkout.html": [],
             }))
 
 
