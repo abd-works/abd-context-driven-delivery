@@ -495,3 +495,35 @@ Opened: 793 MB of private bytes, 666 MB in use inside Python's allocator, 2.7 ti
 | One copy of each short word the records name (facts' names and short values, types, names, files, stages, violations' files and rules), kept while the file is read (*SharedWords*); each node's facts made again with the kept names | 497 MB | 395 MB | <span style="color:green">better</span>, 184 MB less in use: the strings counted 70 MB of second copies, and the facts' mappings made again hold less than those the decoder made; opening took 3.5 s, 0.3 s more. The graph saved again holds the same nodes, edges and violations as the file |
 | A rule on a node (`GraphRule`), a node's place in the explorer tree (`NodeTree`) and its source (`Source`) keep fixed fields; a place holds no mapping of groups until its node has one | 471 MB | 369 MB | <span style="color:green">better</span>, 26 MB less in use (13 MB of it the 262,000 rules) |
 | A node's rules are made the first time each is asked for: a restore makes on a node holding a violation the rule of each violation, not the twenty others its type carries | 437 MB | 339 MB | <span style="color:green">better</span>, 30 MB less in use; the graph saved again holds the same violations |
+
+## Before and after, server and worker
+
+Two runs each, the code before the card (4dcba40ad, in a scratch worktree) and after (e5f572d4b), on the same copy.
+
+| Step | Before | After | Change |
+|---|---|---|---|
+| Server start: open the saved graph, time | 2.8-3.0 s | 3.4-3.5 s | <span style="color:red">worse</span>, about 0.5 s: each node's facts are made again with the kept words |
+| Server start: private bytes once open | 795 MB | 437-438 MB | <span style="color:green">better</span>, 357 MB less |
+| Server start: peak private bytes | 801 MB | 451-452 MB | <span style="color:green">better</span> |
+| Server start: in use inside Python's allocator | 666 MB | 339 MB | <span style="color:green">better</span>, 1.4 times the file (2.7 before) |
+| Worker start: hold the order's graph, time | 3.4-3.5 s | 3.6-3.9 s | <span style="color:gray">about the same</span> |
+| Worker start: with the answer it keeps, time | 5.7-6.0 s | 5.7-6.1 s | <span style="color:gray">about the same</span> |
+| Worker start: private bytes once ready | 848-849 MB | 491-492 MB | <span style="color:green">better</span>, 357 MB less |
+| Worker start: in use once ready | 716 MB | 389 MB | <span style="color:green">better</span>, 1.6 times the file (2.9 before) |
+
+The private bytes include about 50 MB the Python process and its imported modules hold before any graph is read.
+
+## What is left, by kind, after the cuts
+
+The objects' own sizes, as before (305 MB summed; 339 MB in use).
+
+| Part | MB | Could it go? |
+|---|---|---|
+| Each node's facts: mappings 55 MB, lists 29 MB, strings 26 MB (now each one copy) | 110 | The facts are what the file holds; a mapping per node is about twice the text it was read from. Holding them as fixed fields per node type would mean every reader of `node.data` reading them another way |
+| The edges themselves, 72 bytes each with fixed fields | 33 | Needed |
+| The facts of the edges that keep some | 28 | Mostly the lines a call is named on, as words |
+| The edges reaching each node and leaving each parent by kind (`_to_child`, `_from_parent`), keyed by each node's `id` | 41 | The `id` numbers are 7.6 MB; keying by the node itself would drop them, with care that an emptied entry lets its node go |
+| Node ids | 17 | Needed: the file keeps whole ids |
+| The rules of the 12,000 nodes holding a violation, and the violations | 23 | Only the violated rules now |
+| Each node's source, place in the tree, children list and the node itself | 29 | A node keeps a dictionary of fields beside it (about 14 MB, not counted here): fixed fields on `Node` would save it, but `Node`'s subclasses and the earlier-reads recorder read a node's `__dict__` |
+| Each practice's set of the nodes held (`PracticeNodes._held`) and its other indexes | 17 | |
