@@ -148,6 +148,8 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 + hold(node: Node): None
 + release(node: Node): None
 + drop(dropped: set[int]): set[int]
++ let_go_of_group(group: Node): None
++ cut_ties(): None
 + put_in_source_order(): None
 + unused_node_id(type: str, name: str): str
 ---<<keeps>>--> Node
@@ -159,7 +161,7 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 
 ## PracticeLoading
 
-What a load, a refresh, or a restore does to the nodes one practice holds (`practice.reading.in_graph.loading`): open the practice on a root with its root node alone, close it, and drop the nodes read from files read again.
+What a load, a refresh, or a restore does to the nodes one practice holds (`practice.reading.in_graph.loading`): open the practice on a root with its root node alone, close it, let go of its nodes for good with each node's ties to the others cut, as the graph is let go of or holds a saved graph's nodes in their place, so reference counting frees them though the graph is frozen out of the collector's reach (card 31d5f328a751), and drop the nodes read from files read again.
 
 + PracticeLoading(part: PracticeNodes)
 ------
@@ -167,6 +169,7 @@ What a load, a refresh, or a restore does to the nodes one practice holds (`prac
 ----
 + open(root: Path | None): None
 + close(): None
++ let_go(): None
 + forget_files(files: Iterable[Path]): set[int]
 + from_root(files: Iterable[Path]): set[str]
 
@@ -219,6 +222,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 + merge_fact(key: str, values: list): None
 + has_fact(key: str): bool
 + forget_rules(): None
++ cut_ties(): None
 + place(file: str, start_line: int, end_line: int): None
 + written_at(location: Location): None
 ---<<creates>>--> NodeTree
@@ -230,7 +234,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 
 ## NodeTree
 
-One node's place in its practice's explorer tree (`node.tree`): it puts the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes the node's entry with the entries below it.
+One node's place in its practice's explorer tree (`node.tree`): it puts the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, letting go of the groups it made under the node, which the next placing makes again, takes it out for good as the graph lets go of the node (`cut_ties`), and writes the node's entry with the entries below it.
 
 + NodeTree(node: Node)
 ------
@@ -238,6 +242,7 @@ One node's place in its practice's explorer tree (`node.tree`): it puts the node
 ----
 + populate(parent: Node | None = None): None
 + leave(): None
++ cut_ties(): None
 + rebuild(): None
 + serialize(seen: set[str] | None = None, via: Node | None = None, stack: set[str] | None = None, label: str = ""): ExplorerEntry
 ---<<calls from_parent on>>--> GraphEdges

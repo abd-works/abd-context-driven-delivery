@@ -743,6 +743,19 @@ class Node:
         for violation in kept:
             self.rules.restore(violation)
 
+    def cut_ties(self) -> None:
+        """Cut the node's ties to the other nodes of its graph, as the graph lets go of it for good: its place in the
+        explorer tree with the groups the tree made under it (``NodeTree.cut_ties``), and its rules with the violations
+        they found. Each tie is a cycle, a node and its place, a parent and its children, a rule and its violations, and
+        a graph is frozen out of the collector's reach (*SettledHeap*), so a graph let go of stayed in the cdd server
+        whole, about 750 MB of this repository's, until a whole walk of the heap; with its ties cut, reference counting
+        frees the node as soon as nothing else holds it (card 31d5f328a751). A caller still holding the node reads its
+        name, facts and source as before, and finds it under no node, over none, and holding no violation."""
+        self.tree.cut_ties()
+        if self._rules is not None:
+            self._rules.cut_ties()
+            self._rules = None
+
     def violations_changed(self) -> None:
         """Note that the violations on this node came or went, for a reader that keeps them from one refresh to the next
         (``PracticeNodes.judged``)."""
@@ -955,7 +968,9 @@ class NodeTree:
             yield node
 
     def leave(self) -> None:
-        """Take the node out of the explorer tree, so the next populate places it again from its practice's edges."""
+        """Take the node out of the explorer tree, so the next populate places it again from its practice's edges, and let
+        go of the groups the tree made under it, which that populate makes again (``_groups_let_go``)."""
+        self._groups_let_go()
         self._node._children = []
         self._node._parent = None
         self._populated = False
@@ -1014,10 +1029,49 @@ class NodeTree:
             elif child._parent is node:
                 child._parent = None
                 freed.append(child)
+        self._groups_let_go()
         node._children = []
         self._populated = False
         self._holders = None
         return freed
+
+    def cut_ties(self) -> None:
+        """Take the node out of the explorer tree for good, with the groups the tree made under it, as its graph lets go
+        of it (``Node.cut_ties``): the node and its place hold each other, as a parent and its children do, so none of
+        them was freed but by the collector. The place then belongs to no node."""
+        node = self._node
+        if node is None:
+            return
+        for group in self._groups_made():
+            group.tree.cut_ties()
+        node._children = []
+        node._parent = None
+        self._populated = False
+        self._in_tree = False
+        self._holders = None
+        self._node = None
+
+    def _groups_let_go(self) -> None:
+        """Let go of the groups the tree made under the node, as the node leaves the tree, whose next placing makes new
+        ones in their place: each group still held the nodes once placed under it, and it and its place hold each other,
+        so a tree placed whole again left every group it made before, 72,800 of this repository's graph, to the collector
+        (card 31d5f328a751). The practice no longer opens a group let go of by its id."""
+        groups = self._groups_made()
+        if not groups:
+            return
+        in_graph = self._node.practice.reading.in_graph
+        for group in groups:
+            in_graph.let_go_of_group(group)
+            group.tree.cut_ties()
+
+    def _groups_made(self) -> list[Node]:
+        """The groups the tree made under the node, each once: those among its children it is the place of, and those its
+        relationship edges' kinds sit under."""
+        node = self._node
+        found = {id(child): child for child in node._children if child.is_group and child._parent is node}
+        for holder in (self._holders or {}).values():
+            found.setdefault(id(holder), holder)
+        return list(found.values())
 
     def _is_direct_home(self, parent: Node) -> bool:
         """Whether parent, a node placing the node beside another node that already places it, is the node its first
@@ -1483,6 +1537,12 @@ class PracticeNodes:
         """Hold group, a relationship group one of the practice's nodes made, so an explorer opens it by its id."""
         self._groups[group.node_id] = group
 
+    def let_go_of_group(self, group: Node) -> None:
+        """Hold group no longer, once the node that made it has left the explorer tree; a group of the same id made since
+        in its place stays held."""
+        if self._groups.get(group.node_id) is group:
+            del self._groups[group.node_id]
+
     def holds(self, node_id: str) -> bool:
         """Whether the practice already holds a node called node_id."""
         return self._by_id.get(node_id) is not None
@@ -1712,6 +1772,15 @@ class PracticeNodes:
             self._logged_node(WENT, node)
         return set(dropped)
 
+    def cut_ties(self) -> None:
+        """Cut the ties of the root, every node and every relationship group to the others (``Node.cut_ties``), as the
+        graph lets go of them for good, so reference counting frees each as soon as nothing else holds it."""
+        held = [*self.nodes(), *self._groups.values()]
+        if self._root is not None:
+            held.append(self._root)
+        for node in held:
+            node.cut_ties()
+
     def forget_all(self) -> None:
         """Forget the root, every node, and every relationship group."""
         self.graph.build.changed()
@@ -1831,6 +1900,14 @@ class PracticeLoading:
         """Forget every node and edge, so a load reads them again from nothing."""
         self._part.forget_all()
         self._part.edge_index.clear()
+
+    def let_go(self) -> None:
+        """Forget every node and edge as ``close`` does, first cutting each node's ties to the others (``cut_ties``), as
+        the graph lets go of them for good: as it is let go of itself, or holds a saved graph's nodes in their place,
+        each made anew from its record. A load reads the practice again with ``close``, since a practice may hold again
+        the very objects it parsed before."""
+        self._part.cut_ties()
+        self.close()
 
     def forget_files(self, files: Iterable[Path]) -> set[int]:
         """Drop every node read from one of files, and every node read from a file under one of them that is no longer

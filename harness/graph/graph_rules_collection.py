@@ -127,6 +127,12 @@ class GraphRule:
             self._none_found()
             self.node.violations_changed()
 
+    def cut_ties(self) -> None:
+        """Let go of the violations this rule found here, as its node's graph lets go of the node: each violation holds the
+        rule that found it, and the rule its node, so a rule holding any kept its node alive until the collector came
+        (card 31d5f328a751)."""
+        self._none_found()
+
     def restore(self, violation: Violation) -> None:
         """Keep a violation a saved graph recorded, at the place it was saved with, as this rule's own."""
         restored = NodeViolation(self, violation.message, Location(violation.location, violation.line, violation.end_line), violation.is_candidate)
@@ -285,6 +291,14 @@ class GraphRulesCollection:
         rules keep theirs."""
         for slug in slugs & self._made.keys():
             self._made[slug].forget_found()
+
+    def cut_ties(self) -> None:
+        """Let go of every rule made here and the violations each found, as the node's graph lets go of the node
+        (``Node.cut_ties``): a rule and its violations hold each other, and the rule its node."""
+        for rule in self._made.values():
+            rule.cut_ties()
+        self._made = {}
+        self._kept = None
 
     def restore(self, violation: Violation) -> None:
         entry = self.of_slug(violation.rule)

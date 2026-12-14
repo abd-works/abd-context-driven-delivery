@@ -166,7 +166,7 @@ class GraphPractices:
         from harness.graph.records_restored import RecordsRestored
 
         with self._trees_lock:
-            self._close_all()
+            self._let_go_of_all()
             self._graph.schema_edges.syncs = False
             taker = RecordsRestored(self._graph, self.held, self._graph.scope.folder, self._open)
             try:
@@ -209,7 +209,7 @@ class GraphPractices:
         No tree is placed meanwhile: the trees' lock is held throughout, as ``take`` holds it."""
         folder = self._graph.scope.folder
         with self._trees_lock:
-            self._close_all()
+            self._let_go_of_all()
             kept = {self.held[key]: record for key, record in saved.practices.items() if key in self.held}
             # The practices' own reads recorded every edge saved keeps, so no model object held later records one by its
             # schema (``SchemaEdges``), as after a build; asking walked every node of the graph at each edit (card 2f5349326f11).
@@ -311,7 +311,9 @@ class GraphPractices:
         (card e7b35642083b). The overlay of each supplement the practices hold, which lives on with them, keeps nothing
         of the graph either (``GraphOverlay.let_go_of``). A practice held in another graph since, such as the graph the
         session made next, keeps its reading. Asked only by ``GraphReads.let_go``, holding the graph's reads, so no call
-        reading the graph loses its nodes part way (card ef3fb5c98c36)."""
+        reading the graph loses its nodes part way (card ef3fb5c98c36). Each node's ties to the others are cut as it is
+        forgotten (``PracticeLoading.let_go``), so reference counting frees the graph's nodes at once, though the graph is
+        frozen out of the collector's reach (card 31d5f328a751)."""
         with self._trees_lock:
             self._trees_to_place = {}
             self.opened = {}
@@ -322,7 +324,7 @@ class GraphPractices:
                     practice.read_anew()
             for practice in self.held.values():
                 if practice.reading.graph is self._graph:
-                    practice.reading.in_graph.loading.close()
+                    practice.reading.in_graph.loading.let_go()
                     practice.read_anew()
 
     def _taken_to_place(self, of: Iterable[PracticeGuidance] | None) -> dict[str, PracticeGuidance]:
@@ -353,3 +355,12 @@ class GraphPractices:
         self.opened = {}
         for practice in self.held.values():
             practice.reading.in_graph.loading.close()
+
+    def _let_go_of_all(self) -> None:
+        """Forget every practice's nodes and edges for good, each node's ties to the others cut (``PracticeLoading.let_go``),
+        as the graph holds a saved graph's nodes in their place, each made anew from its record: the nodes replaced are
+        freed by reference counting as they go, while the graph is frozen out of the collector's reach, rather than wait
+        for a whole walk of the heap (card 31d5f328a751)."""
+        self.opened = {}
+        for practice in self.held.values():
+            practice.reading.in_graph.loading.let_go()
