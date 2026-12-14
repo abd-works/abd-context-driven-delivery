@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS
 from cdd_guidance.practices.ux.model.shown_steps import ShownSteps
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, StaleStepLink, step_address
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StepPair, StoryLink, StoryLinkWithoutTarget
@@ -48,8 +49,6 @@ _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
 _BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "domainTerms": "domainTerms",
          WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
-# The edge each kind of link a screen or control shows is kept by, and the fact the formats write those links in.
-_SHOWN_LINKS = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"))
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "theme_tokens", "prototype_screen", "production_views")
 
@@ -279,10 +278,10 @@ class UxGraphSlice:
             node = self.graph.node(kept.node_id)
             if node is None:
                 continue
-            for kind, edge_kind, fact in _SHOWN_LINKS:
-                links = [StoryLink.from_shown(kind, edge.child).written for edge in self.graph.edges.from_parent(edge_kind, node)]
+            for served in SERVED_LINKS:
+                links = [served.text_of(edge.child) for edge in self.graph.edges.from_parent(served.relation, node)]
                 if links:
-                    node.set_fact(fact, [*links, *(written for written in node.get_fact(fact) or [] if _names_no_path(kind, written))])
+                    node.set_fact(served.fact, [*links, *(written for written in node.get_fact(served.fact) or [] if _names_no_path(served.kind, written))])
             self._pair_written(node)
 
     def _pair_written(self, node: "Node") -> None:

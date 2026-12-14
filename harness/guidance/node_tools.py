@@ -115,6 +115,8 @@ _PARENT = "belongsTo"
 _SETTING_VERBS = ("set_", "edit_", "change_")
 # The tool that edits any fact of a kind's ``editable_fields``.
 _EDIT_FIELD = "edit_field"
+# The tools that add, take out and change any link of a kind's ``editable_links``.
+_LINK_TOOLS = frozenset({"link", "unlink", "relink"})
 
 
 class NodeToolCoverage:
@@ -126,9 +128,10 @@ class NodeToolCoverage:
     - the class marks it among the facts no tool edits (``facts_not_edited``), with why: derived from the source, such
       as a story's ``invokes``, or not held by that kind, such as the story map's ``belongsTo``;
     - the class names the tool that edits it (``fact_tools``), one of its own (``change_kind``) or another toolset's
-      published one (``screen.add_shown``);
+      published one (``screen.link``);
     - or the class has the tool the convention gives it: ``rename`` for a name, ``edit_description`` for a description,
       ``move_before`` for an order, ``move_under`` for a parent, ``edit_field`` for one of its ``editable_fields``,
+      ``link``, ``unlink`` and ``relink`` together for a relation of its ``editable_links`` and the fact that holds it,
       ``set_``, ``edit_`` or ``change_`` and the fact's name, or ``new_`` and a type the relation leads to.
 
     Both marks are keyed by the fact, or by ``type.fact`` for a type the class edits beside its own. A node's identity
@@ -199,13 +202,16 @@ class NodeToolCoverage:
         return len(marks) == 2 and self._conventional(node_class, key, fact, tools)
 
     def _exists(self, tool: str, tools: set[str]) -> bool:
-        """Whether tool is one of tools, or another toolset's published tool of the practice (``screen.add_shown``)."""
+        """Whether tool is one of tools, or another toolset's published tool of the practice (``screen.link``)."""
         return tool in tools or "." in tool
 
     def _conventional(self, node_class: type, key: str, fact: str, tools: set[str]) -> bool:
         if _CONVENTIONAL_TOOLS.get(fact) in tools:
             return True
         if fact in getattr(node_class, "editable_fields", ()) and _EDIT_FIELD in tools:
+            return True
+        linked = getattr(node_class, "editable_links", {}).values()
+        if any(fact in (links.relation, links.fact) for links in linked) and _LINK_TOOLS <= tools:
             return True
         names = {Name(fact).snake, Name(fact).snake.removesuffix("s")}
         if any(f"{verb}{name}" in tools for verb in _SETTING_VERBS for name in names):

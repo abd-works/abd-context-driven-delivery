@@ -363,6 +363,27 @@ class MovedInGraph:
             node.set_fact(fact, value)
         node.forget_rules()
 
+    def links_given(self, node: Node, relation: str, targets: list[Node], back: str = "") -> None:
+        """Have node lead to targets by relation, in their order and each once, in place of the nodes it led to, with
+        back, the relation each target records node by, when there is one: an edge to a node it led to already keeps
+        what the edge said, and only the nodes it leads to no more record it no more. Only the edges of node and of
+        those nodes are read, however many the graph holds."""
+        edges, index = self._nodes.graph.edges, self._nodes.edge_index
+        held = {id(edge.child): edge for edge in index.from_parent(relation, node)}
+        given = {id(target): target for target in targets}
+        if list(held) == list(given):
+            return
+        index.drop_edges(list(held.values()))
+        for key, target in given.items():
+            edges.relate(relation, node, target, held[key].facts if key in held else None)
+        if not back:
+            return
+        for edge in (held[key] for key in held if key not in given):
+            theirs = self._nodes.graph.practices.part_of(edge.child.practice).edge_index
+            theirs.drop_edges([each for each in theirs.from_parent(back, edge.child) if each.child is node])
+        for target in (given[key] for key in given if key not in held):
+            edges.relate(back, target, node)
+
     def _place_among_held(self, node: Node) -> None:
         """Put node among the nodes its file's File node holds just before the first one written below it, and keep the
         file's heading sections as the file now reads, as a read of the file would."""

@@ -16,6 +16,7 @@ from cdd_guidance.practices.ux.model.nodes import (Control, InteractionNameShare
 from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
+from harness.graph.node_links import LinkNotHeld, LinkNotWritable
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
@@ -355,12 +356,12 @@ with description("a screen's shows links changed through its tools"):
             found = BY_SLUG["shown-links-name-a-node"].check(self.shop.node("Screen", "Book List"), None)
             expect([finding.message for finding in found]).to(equal([
                 f"Screen 'Book List' shows {_STALE}, whose path names no scenario on the story map: point it at the scenario's "
-                "path (screen.relink_shown) or take it out (screen.remove_shown)."]))
+                "path (screen.relink, relation showsScenarios), or take it out (screen.unlink)."]))
 
     with context("a link taken out"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_WRITTEN)
-            inspect.unwrap(Screen.remove_shown)(self.shop.node("Screen", "Book List"), [_STALE])
+            inspect.unwrap(Screen.unlink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE)
 
         with it("should take it off the screen's record, keeping the others"):
             expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
@@ -377,7 +378,7 @@ with description("a screen's shows links changed through its tools"):
             self.text = self.shop.text
 
         with it("should refuse it, naming what the screen shows"):
-            expect(lambda: inspect.unwrap(Screen.remove_shown)(self.shop.node("Screen", "Book List"), [_SORT])).to(raise_error(LinkNotShown))
+            expect(lambda: inspect.unwrap(Screen.unlink)(self.shop.node("Screen", "Book List"), "showsScenarios", _SORT)).to(raise_error(LinkNotHeld))
 
         with it("should leave the file as it was"):
             expect(self.shop.text).to(equal(self.text))
@@ -385,7 +386,7 @@ with description("a screen's shows links changed through its tools"):
     with context("a link pointed at the path of another scenario"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_WRITTEN)
-            inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _SORT)
+            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _SORT)
 
         with it("should write the new link in the old one's place on the screen's record"):
             expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK, _SORT]))
@@ -399,8 +400,8 @@ with description("a screen's shows links changed through its tools"):
             self.text = self.shop.text
 
         with it("should refuse it, naming the path"):
-            expect(lambda: inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _STALE.replace("pick-the-book", "pick-it"))).to(
-                raise_error(LinkReachesNothing, contain(f"{_BROWSE}/pick-it")))
+            expect(lambda: inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _STALE.replace("pick-the-book", "pick-it"))).to(
+                raise_error(LinkNotWritable, contain(f"{_BROWSE}/pick-it")))
 
         with it("should leave the file as it was"):
             expect(self.shop.text).to(equal(self.text))
@@ -438,7 +439,7 @@ with description("a screen's shows link pointed at a path it already shows later
     with context("written as the screen holds it"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_FIRST_WRITTEN)
-            inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _PICK)
+            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _PICK)
 
         with it("should write the link once, in the old one's place"):
             expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
@@ -446,7 +447,7 @@ with description("a screen's shows link pointed at a path it already shows later
     with context("written with other words for the same path"):
         with before.all:
             self.shop = _Shop(map_written=_STALE_FIRST_WRITTEN)
-            inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _PICK_RETITLED)
+            inspect.unwrap(Screen.relink)(self.shop.node("Screen", "Book List"), "showsScenarios", _STALE, _PICK_RETITLED)
 
         with it("should keep one link to the path, the one it was pointed at, matched by its path and not its words"):
             expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK_RETITLED]))
@@ -469,7 +470,7 @@ def _with_scenario_links(*links: str) -> str:
 
 def _names_no_path(link: str) -> str:
     return (f"Screen 'Book List' shows {link}, which names no path: write it as a markdown link to the scenario's path, "
-            "[key](#epic/story/scenario) (screen.relink_shown), or take it out (screen.remove_shown).")
+            "[key](#epic/story/scenario) (screen.relink, relation showsScenarios), or take it out (screen.unlink).")
 
 
 with description("a screen's shows links that name no path"):
@@ -491,12 +492,12 @@ with description("a screen's shows links that name no path"):
 
     with it("should take out a link that names no path, matched as it is written"):
         shop = _Shop(map_written=_with_scenario_links(_BARE_KEY))
-        inspect.unwrap(Screen.remove_shown)(shop.node("Screen", "Book List"), [_BARE_KEY])
+        inspect.unwrap(Screen.unlink)(shop.node("Screen", "Book List"), "showsScenarios", _BARE_KEY)
         expect(json.loads(shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
 
     with it("should point a link that names no path at a scenario's path"):
         shop = _Shop(map_written=_with_scenario_links(_ANCHORED))
-        inspect.unwrap(Screen.relink_shown)(shop.node("Screen", "Book List"), _ANCHORED, _SORT)
+        inspect.unwrap(Screen.relink)(shop.node("Screen", "Book List"), "showsScenarios", _ANCHORED, _SORT)
         expect(json.loads(shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK, _SORT]))
 
 
@@ -515,9 +516,9 @@ with description("a screen's scenario link written to the path of an outline's e
         self.example_link = f"[Browse Book List › Find a book › Dune](#{example.path})"
         self.text = self.shop.text
 
-    with it("should be refused by relink_shown, as no scenario is at that path"):
-        expect(lambda: inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), f"[Browse Book List](#{_BROWSE})", self.example_link)).to(
-            raise_error(LinkReachesNothing))
+    with it("should be refused by link, as no scenario is at that path"):
+        expect(lambda: inspect.unwrap(Screen.link)(self.shop.node("Screen", "Book List"), "showsScenarios", self.example_link)).to(
+            raise_error(LinkNotWritable))
 
     with it("should leave the file as it was"):
         expect(self.shop.text).to(equal(self.text))
@@ -611,16 +612,16 @@ def _refused(call, *arguments):
 # Card 24442dc53aa9: each tool's refusals on a control, as on a screen.
 with description("a control's shows and steps-alone tools refusing an edit"):
     with it("should refuse to take out a link it does not show, leaving the file as it was"):
-        refused, _, kept = _refused(Control.remove_shown, [_SORT])
-        expect((refused, kept)).to(equal((LinkNotShown, True)))
+        refused, _, kept = _refused(Control.unlink, "showsScenarios", _SORT)
+        expect((refused, kept)).to(equal((LinkNotHeld, True)))
 
     with it("should refuse to relink a link it does not show"):
-        refused, _, kept = _refused(Control.relink_shown, _SORT, _PICK)
-        expect((refused, kept)).to(equal((LinkNotShown, True)))
+        refused, _, kept = _refused(Control.relink, "showsScenarios", _SORT, _PICK)
+        expect((refused, kept)).to(equal((LinkNotHeld, True)))
 
     with it("should refuse to point a link at a path that names no scenario, naming the path"):
-        refused, said, kept = _refused(Control.relink_shown, _STALE, _STALE.replace("pick-the-book", "pick-it"))
-        expect((refused, f"{_BROWSE}/pick-it" in said, kept)).to(equal((LinkReachesNothing, True, True)))
+        refused, said, kept = _refused(Control.relink, "showsScenarios", _STALE, _STALE.replace("pick-the-book", "pick-it"))
+        expect((refused, f"{_BROWSE}/pick-it" in said, kept)).to(equal((LinkNotWritable, True, True)))
 
     with it("should refuse to take out a field of steps served alone it does not hold, naming those it holds"):
         refused, said, kept = _refused(Control.remove_steps_served_alone, "story_steps")

@@ -21,6 +21,7 @@ from harness.graph.edge import NAMED_ON_FACT, EdgeFacts, EdgeType
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
+from harness.graph.node_links import LinkText
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.skipped_folders import skips_folder
 from harness.markdown.format import Format
@@ -36,6 +37,7 @@ from cdd_guidance.practices.ux.model.nodes import (
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
+from cdd_guidance.practices.ux.model.shown_links import SERVED_LINKS
 from cdd_guidance.practices.ux.model.story_link import (
     PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, PairFit, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
 )
@@ -62,9 +64,6 @@ LINKS_WITHOUT_PATH_FACT = "story_links_without_path"
 _NAME_MARKS = ('"name": "{}"', 'value="{}"', 'value="&lt;b&gt;{}&lt;/b&gt;"', '"text": "{}"', '"text": "**{}**')
 # An aggregate groups the classes it holds and is named for its root, so a domain term names the root, not the group.
 _GROUP_TYPES = frozenset({"Aggregate"})
-# The kind of story node a screen or a control serves under each of its edges, and the fact that keeps what it serves
-# as its file writes it. A step is served only in the When→Then pair an interaction carries out.
-_SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"))
 # The names a UX map file kept as the knowledge graph's slice goes by.
 _SLICE_FILE_NAMES = ("ux.json", "ux-map.json")
 # The node types that serve stories: a screen, and each kind of control on it.
@@ -256,10 +255,10 @@ class UxReading(PracticeReading):
         ``whenStep`` and ``thenSteps`` edges and each step's ``pairedOn`` back, as a read of its file links them."""
         _InteractionPairLinks(self).relinked(interaction)
 
-    def shown_relinked(self, node: Node) -> None:
-        """Link node, a screen or control, to the stories and scenarios it now shows, in place of those it showed: its
-        ``shows`` and ``showsScenarios`` edges and each shown node's ``shownOn`` it, as a read of its file links them."""
-        _ServedStoryLinks(self).relinked(node)
+    def links_without_path_kept(self, node: Node) -> None:
+        """Keep on node, a screen or control whose shown links an edit changed, each it now writes that names no path, as
+        a read of its file keeps them."""
+        _ServedStoryLinks(self).without_path_kept(node)
 
     def pair_unlinked(self, interaction: Node) -> None:
         """Drop interaction's links to its When→Then pair, and each step's ``pairedOn`` it, as it is taken out."""
@@ -658,35 +657,21 @@ class _ServedStoryLinks(_LinksAcrossPractices):
             for node in self._reading.in_graph.nodes(node_type):
                 self._link_served(node)
 
-    def relinked(self, node: Node) -> None:
-        """node's edges to what it shows, and each shown node's ``shownOn`` it, dropped, then linked again to the links
-        its facts now hold."""
-        ux_edges = self._reading.in_graph.edge_index
-        shown = [edge.child for _, kind, _ in _SHOWN for edge in ux_edges.from_parent(kind, node)]
-        ux_edges.drop(lambda edge: edge.kind in {kind for _, kind, _ in _SHOWN} and edge.parent is node)
-        # Each shown node keeps its shownOn edge on its own practice's edges.
-        for practice in {id(each.practice): each.practice for each in shown}.values():
-            self._graph.practices.part_of(practice).edge_index.drop(lambda edge: edge.kind == "shownOn" and edge.child is node)
-        self._link_served(node)
-
     def _link_served(self, node: Node) -> None:
-        without_path: list[str] = []
-        for kind, edge, fact in _SHOWN:
-            for written in node.get_fact(fact) or []:
-                try:
-                    link = StoryLink.from_shown(kind, written)
-                except StoryLinkWithoutTarget:
-                    without_path.append(written)
+        for links in SERVED_LINKS:
+            for written in node.get_fact(links.fact) or []:
+                if not LinkText(written).is_link:
                     continue
-                shown = self._followed(node, link, written)
+                shown = self._followed(node, StoryLink.from_shown(links.kind, written), written)
                 if shown is not None:
-                    self._graph.edges.relate(edge, node, shown)
-                    self._graph.edges.relate("shownOn", shown, node)
-        self._keep_without_path(node, without_path)
+                    self._graph.edges.relate(links.relation, node, shown)
+                    self._graph.edges.relate(links.back, shown, node)
+        self.without_path_kept(node)
 
-    def _keep_without_path(self, node: Node, without_path: list[str]) -> None:
+    def without_path_kept(self, node: Node) -> None:
         """Keep on node each link it writes that names no path, a finding the read reports instead of stopping on it;
         a node whose links all name a path keeps none from an earlier read."""
+        without_path = [written for links in SERVED_LINKS for written in node.get_fact(links.fact) or [] if not LinkText(written).is_link]
         if without_path or node.get_fact(LINKS_WITHOUT_PATH_FACT):
             node.set_fact(LINKS_WITHOUT_PATH_FACT, without_path)
 

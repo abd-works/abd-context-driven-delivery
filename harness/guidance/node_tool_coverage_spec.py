@@ -5,6 +5,7 @@ from expects import contain, equal, expect
 from mamba import before, description, context, it
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
+from harness.graph.node_links import WrittenLinks
 from harness.guidance.node_tools import NodeToolCoverage, PracticeNodeTools
 from harness.guidance.schema import Schema
 
@@ -18,6 +19,8 @@ shelf:
   books: [book]
   loans: [loan]
   shelvedBy?: [librarian]
+  recommends?: [book]
+  recommended_keys?: [string]
 
 book:
   fidelity: plan
@@ -48,6 +51,7 @@ class _LibraryNode:
 @agent_toolset
 class Shelf(_LibraryNode):
     editable_fields = {"colour": str}
+    editable_links = {"recommends": WrittenLinks("recommends", "recommended_keys")}
     part_types = ("book",)
     fact_tools = {"book.title": "retitle_book"}
     facts_not_edited = {"shelvedBy": "derived: read from the rota"}
@@ -73,6 +77,21 @@ class Shelf(_LibraryNode):
         return text
 
     @agent_tool
+    def link(self, relation: str, target: str) -> str:
+        """Link it to another."""
+        return target
+
+    @agent_tool
+    def unlink(self, relation: str, target: str) -> str:
+        """Take a link out."""
+        return target
+
+    @agent_tool
+    def relink(self, relation: str, old: str, new: str) -> str:
+        """Change a link."""
+        return new
+
+    @agent_tool
     def new_book(self, name: str) -> str:
         """Add a book."""
         return name
@@ -94,6 +113,9 @@ with description("the node tool coverage of a practice"):
 
         with it("should find a fact of its editable fields covered by edit_field"):
             expect(" ".join(_missing())).not_to(contain("shelf.colour"))
+
+        with it("should find a relation its class links by, and the fact that holds its links, covered by its link tools"):
+            expect(" ".join(_missing())).not_to(contain("shelf.recommends", "shelf.recommended_keys"))
 
         with it("should find a relation covered by the tool that adds a node it leads to"):
             expect(" ".join(_missing())).not_to(contain("shelf.books"))

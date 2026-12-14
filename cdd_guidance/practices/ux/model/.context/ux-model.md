@@ -106,13 +106,13 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + append_region(region: Region): None
 + show_story(story: Story | str): None
 + show_scenario(scenario: Scenario | str): None
-	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone); a map kept as the knowledge graph's slice also holds which steps of its interactions' pairs a screen or a control shows itself (*ShownSteps*, its showsSteps edges), which add_shown and remove_shown add and take out; an old map's fields of steps served alone are kept as read instead (steps_served_alone)
+	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone); a map kept as the knowledge graph's slice also holds which steps of its interactions' pairs a screen or a control shows itself (*ShownSteps*, its showsSteps edges), which link, unlink and relink add, take out and change as they do a story's and a scenario's link (*ServedLinks*, *ShownStepLinks*); an old map's fields of steps served alone are kept as read instead (steps_served_alone)
 + append_interaction(interaction: Interaction): None
 + attach_domain_term(term: str): None
 
 ## ShownSteps
 
-The steps a screen or a control of a map kept as the knowledge graph's slice shows itself, beside its stories and scenarios (`shown_steps.py`): its `showsSteps` edges, each keeping its step's path, so a reworded step is found again at its place, and what else the edge held, such as where the screen is. A step no interaction of the screen or control carries out is refused (*StepNotShowable*), and so is any step in a nested map, which holds a step only in an interaction's pair.
+The steps a screen or a control of a map kept as the knowledge graph's slice shows itself, beside its stories and scenarios (`shown_steps.py`): its `showsSteps` edges, each keeping its step's path, so a reworded step is found again at its place, and what else the edge held, such as where the screen is. A step no interaction of the screen or control carries out is refused (*LinkNotWritable*, by *ShownStepLinks*), and so is any step in a nested map, which holds a step only in an interaction's pair.
 ------
 + links: list[str]
 	// each step by a markdown link to its path; a stale link by the old id the slice names it by

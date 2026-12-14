@@ -27,6 +27,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.node_lines import NodeLines
+from harness.graph.node_links import LINK_EDITS
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.ux.model.nodes import (
@@ -45,7 +46,6 @@ from cdd_guidance.practices.ux.model.nodes import (
 )
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.served import Served
-from cdd_guidance.practices.ux.model.shown_steps import ShownSteps
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
@@ -147,7 +147,8 @@ class JsonRecordNode:
         path = Path(self._graph_node.practice.reading.in_graph.source_root) / file
         return _is_slice_text("".join(self.persisted_on.file_texts.of(path)))
 
-    def _holds_shown_steps(self) -> bool:
+    @property
+    def holds_shown_steps(self) -> bool:
         """Whether its map is kept as the knowledge graph's slice, which alone holds the steps a screen or a control shows
         on its own (*ShownSteps*)."""
         return self._in_slice(self.change_file)
@@ -198,6 +199,7 @@ class JsonRecordNode:
                                                               dict(arguments["example_states"])),
             "put_record_in": lambda: self._whole_record_put_in(record, arguments["record"], arguments["path"], arguments["before"]),
             "set_shown": lambda: self._shown_written(record, arguments),
+            **{edit: lambda: super(JsonRecordNode, self).span_edited(record, operation, arguments) for edit in LINK_EDITS},
             "set_steps_served_alone": lambda: setattr(record, "steps_served_alone", dict(arguments["steps_served_alone"])),
             "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
         }
@@ -239,12 +241,10 @@ class JsonRecordNode:
         found.state = arguments["state"]
 
     def _shown_written(self, read: Any, arguments: dict[str, Any]) -> None:
-        """Write the story and scenario links arguments name as what read, the screen or control's record, shows, in
-        place of the links it showed, a link that names no path kept as written."""
-        read._story_links, read.links_without_path = [], {}
-        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
-            for written in arguments[fact]:
-                read.serve_as_read(kind, written)
+        """Write the links arguments name, by relation, as what read, the screen or control's record, shows, in place of
+        the links it showed, a link that names no path kept as written."""
+        for relation, links in arguments.items():
+            self.editable_links[relation].write_in(read, links)
 
     def _interaction_in(self, read: Any, key: str, operation: str) -> Any:
         """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
@@ -302,17 +302,8 @@ class JsonRecordNode:
             self._graph_node.forget_rules()
             return
         if operation == "set_shown":
-            node = self._graph_node
-            # A parsed screen or control keeps what it shows as its links; a node a saved graph made, as its facts.
-            if isinstance(node, ServesStories):
-                self._shown_written(node, arguments)
-            else:
-                node.set_fact("story_keys", list(arguments["story_keys"]))
-                node.set_fact("scenario_keys", list(arguments["scenario_keys"]))
-            node.forget_rules()
-            node.practice.reading.shown_relinked(node)
-            if "step_links" in arguments and self._in_slice(node.source.file):
-                ShownSteps(node).set_to(arguments["step_links"])
+            for relation, links in arguments.items():
+                self.editable_links[relation].taken(moved, self, links)
             return
         if operation == "take_interaction_out":
             interaction = self.interaction_named(arguments["interaction"])

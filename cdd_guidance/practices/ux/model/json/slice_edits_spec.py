@@ -160,7 +160,7 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
     with context("a story the screen shows pointed at another"):
         with before.all:
             self.shop = _SlicedShop()
-            _tool(self.shop.tool_node("Screen", "Book List"), "relink_shown", f"[Browse Book List](#{_BROWSE})", "[Sort Books](#sell-books/browse-books/sort-books)")
+            _tool(self.shop.tool_node("Screen", "Book List"), "relink", "shows", _BROWSE, "[Sort Books](#sell-books/browse-books/sort-books)")
 
         with it("should write the screen's shows edge to the other story, named from the Stories practice's folder"):
             expect(self.shop.slice_edges("shows", "Book List")).to(equal(["stories:Story:.context/story-map.md:Sort Books"]))
@@ -223,7 +223,7 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
     with context("a story link added to a control"):
         with before.all:
             self.shop = _SlicedShop()
-            _tool(self.shop.tool_node("Control", "Open"), "add_shown", [f"[Browse Book List](#{_BROWSE})"])
+            _tool(self.shop.tool_node("Control", "Open"), "link", "shows", _BROWSE)
 
         with it("should write the control's shows edge to the story, named from the Stories practice's folder"):
             expect(self.shop.slice_edges("shows", "Open")).to(equal(["stories:Story:.context/story-map.md:Browse Book List"]))

@@ -144,6 +144,17 @@ class PracticeSchema:
         named = (*self.types_it_is(parent_type), SchemaKey.from_node_type(parent_type).node_type)
         return any(holder in named for holder in self.holders_of(node_type))
 
+    def linked_types(self, node_type: str, relation: str) -> tuple[str, ...]:
+        """The node types relation may lead to from a node of node_type, in any practice, as the schema type that writes
+        relation for it names them (``declaring``), the extended practice's for a type anchored there; none when none
+        writes it. A node of a type that is one of them (``types_it_is``) may be led to as well."""
+        declared = self.declaring(node_type, relation)
+        if declared is None:
+            anchor = self.anchor_type(node_type) if self._anchor_words else None
+            return self._extended_schema.linked_types(anchor, relation) if anchor else ()
+        references = next((each.references for each in declared.relationships if each.name == relation), ())
+        return tuple(dict.fromkeys(named for reference in references for named in SchemaKey(reference.rpartition(".")[2]).node_types))
+
     def fidelities_for(self, node_type: str) -> list[str]:
         """The fidelity that creates this node type and every higher one; empty when the schema gives none."""
         return list(self._fidelities.get(SchemaKey.from_node_type(node_type).key, []))

@@ -54,6 +54,15 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + field_edited(field: str, text: str): PersistentNode
++ linked(relation: str, target: str): PersistentNode
+	// target is the other node's path, or a markdown link to it; a link the node has already changes nothing
+	-> [LinkEdit](change-log-persistence-model.md#linkedit).checked()
++ unlinked(relation: str, target: str): PersistentNode
+	// target may name a path no node is at any more
+	-> [LinkEdit](change-log-persistence-model.md#linkedit).checked()
++ relinked(relation: str, old: str, new: str): PersistentNode
+	// new takes the place old has among the links
+	-> [LinkEdit](change-log-persistence-model.md#linkedit).checked()
 + moved_under(parent: PersistentNode, before: str): PersistentNode
 	// before is the path of a child of parent; empty puts the node last
 	-> [NodeMove](change-log-persistence-model.md#nodemove).checked()
@@ -98,6 +107,41 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ## FieldText
 
 *FieldText* is the text an edit gives one field of a node, read as the type the node's kind says the field holds (`PersistentNode.editable_fields`): text as it is, a list, a mapping, a number or a yes or no as JSON. It refuses a field the kind does not write (*FieldNotEditable*), saying which tool edits it or why none does, and text that writes no value of the field's type (*FieldTextUnreadable*), before any line is written.
+
+## WrittenLinks
+
+*WrittenLinks* is how the formats of a kind of node write its links of one relation (`PersistentNode.editable_links`): the relation, the fact that holds each link as it is written, and the edge each target records back. It reads and writes them on a node, finds the node a path leads to among the types the practice's schema lets the relation lead to (`PracticeSchema.linked_types`), and says why a path cannot be linked. A practice extends it for a relation whose links it writes another way or that asks more of its target.
+
++ WrittenLinks(relation: str, fact: str, back: str = "")
+------
++ held_by(node: PersistentNode): list[str]
+	// each link as its file writes it, in order
++ written_in(read: PersistentNode): list[str]
++ write_in(read: PersistentNode, links: list[str])
++ taken(moved: MovedInGraph, node: PersistentNode, links: list[str])
+	// the graph drops and relates the relation's edges, and each edge back, as a read of links would
++ named_by(node: PersistentNode, written: str): str
+	// the path of the link written names
++ target_of(node: PersistentNode, path: str): Node | None
++ text_of(target: Node): str
+	// the link a path given alone is written as
++ refused(node: PersistentNode, path: str): str
+	// why node cannot be linked to the node at path; empty when it can
+	-> PracticeSchema.linked_types(node_type, relation)
+
+## LinkEdit
+
+*LinkEdit* is one link of a node added, taken out, or put in another's place. Before any line is written it refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, a link to take out that the node does not have (*LinkNotHeld*), and a link to put in that the relation cannot hold (*LinkNotWritable*). Every check of a link is made here, so a check of how many links of a relation a node may have belongs here too.
+
++ LinkEdit(node: PersistentNode, relation: str, taken_out: str, put_in: str)
+------
++ checked(): LinkEdit
+	-> [WrittenLinks](change-log-persistence-model.md#writtenlinks).refused(node, path)
++ made_on(links: list[str]): list[str]
++ is_made_on(links: list[str]): bool
++ write_in(read: PersistentNode)
++ is_written_in(read: PersistentNode): bool
++ taken(moved: MovedInGraph)
 
 ## NodeMove
 

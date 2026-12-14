@@ -13,9 +13,10 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import InteractionNotFound, LinkReachesNothing
+from cdd_guidance.practices.ux.model.nodes import InteractionNotFound
 from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
+from harness.graph.node_links import LinkNotWritable
 from harness.graph.node_move import NodeNotMovable
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -172,7 +173,8 @@ with description("a UX map kept in its JSON document, edited through the tools o
     with context("story and scenario links added to a control"):
         with before.all:
             self.shop = _Shop()
-            _call(self.shop.tool(JsonControl, "Control", "Sort"), "add_shown", [_SORT_LINK, _STORY_LINK, _SORT_LINK])
+            for relation, target in (("showsScenarios", _SORT_LINK), ("shows", _STORY_LINK), ("showsScenarios", _SORT_LINK)):
+                _call(self.shop.tool(JsonControl, "Control", "Sort"), "link", relation, target)
 
         with it("should write each once on the control's record"):
             written = self.shop.record("Book List", "Books", "Sort")
@@ -190,8 +192,8 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.before = self.shop.text
 
         with it("should refuse it"):
-            expect(lambda: _call(self.shop.tool(JsonScreen, "Screen", "Book Details"), "add_shown", ["[Gone](#sell-books/gone)"])).to(
-                raise_error(LinkReachesNothing))
+            expect(lambda: _call(self.shop.tool(JsonScreen, "Screen", "Book Details"), "link", "shows", "sell-books/gone")).to(
+                raise_error(LinkNotWritable))
 
         with it("should write no line"):
             expect(self.shop.text).to(equal(self.before))

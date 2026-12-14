@@ -6,11 +6,10 @@ import re
 from typing import Any, Iterable, Mapping, Optional, Union
 
 from harness.graph.graph import Node
+from harness.graph.node_links import LinkText
 
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
-# An association written as a markdown link: its key as the link's text, and the path of the node it names after ``#``.
-_WRITTEN_LINK = re.compile(r"^\[(?P<key>[^\]]+)\]\(#(?P<path>[^)\s#]+)\)$")
 # What ends a step's path: its place in its scenario, from 1.
 _STEP_PLACE = re.compile(r"^(?P<scenario>.+)/step-(?P<place>[1-9][0-9]*)$")
 # What a link's path holds below its story, for each kind of link, as a refusal shows it.
@@ -84,11 +83,11 @@ class StoryLink:
         link to a file's heading, is refused (*StoryLinkWithoutTarget*)."""
         if not isinstance(shown, str):
             return cls(kind, node=shown)
-        written = _WRITTEN_LINK.match(shown.strip())
-        if written is None:
+        written = LinkText(shown)
+        if not written.is_link:
             raise StoryLinkWithoutTarget(kind, shown)
-        link = cls(kind, key=written.group("key").strip())
-        link.target = written.group("path")
+        link = cls(kind, key=written.words)
+        link.target = written.path
         return link
 
     @property

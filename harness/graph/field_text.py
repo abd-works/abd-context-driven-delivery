@@ -13,21 +13,34 @@ if TYPE_CHECKING:
 _WRITTEN_AS = {list: "a JSON list", dict: "a JSON object", int: "a JSON number", bool: "true or false"}
 
 
-class FieldNotEditable(ValueError):
-    """A field edit names a field this kind of node does not write: one another of its tools edits, one the graph works
-    out from the source, or one it has no tool for yet; the refusal says which, so the caller knows what to call."""
+class NotEditable(ValueError):
+    """An edit names a part of a node, such as a field, that this kind of node does not write: one another of its tools
+    edits, one the graph works out from the source, or one it has no tool for yet; the refusal says which, so the caller
+    knows what to call."""
 
-    def __init__(self, node: PersistentNode, field: str) -> None:
-        super().__init__(f"{type(node).__name__} {node.name!r} has no field {field!r} to edit; {self._instead(node, field)}")
-        self.field = field
+    # What the edit names, and where the node's kind names those it edits.
+    part = ""
+    parts_named_in = ""
 
-    def _instead(self, node: PersistentNode, field: str) -> str:
-        """What the caller does instead of editing field."""
-        if field in node.fact_tools:
-            return f"its {node.fact_tools[field]} tool changes it"
-        if field in node.facts_not_edited:
-            return f"no tool edits it: {node.facts_not_edited[field]}"
-        return f"its fields are {', '.join(node.editable_fields)}" if node.editable_fields else "it has no field an edit writes"
+    def __init__(self, node: PersistentNode, named: str) -> None:
+        super().__init__(f"{type(node).__name__} {node.name!r} has no {self.part} {named!r} to edit; {self._instead(node, named)}")
+        self.named = named
+
+    def _instead(self, node: PersistentNode, named: str) -> str:
+        """What the caller does instead of editing the part named."""
+        if named in node.fact_tools:
+            return f"its {node.fact_tools[named]} tool changes it"
+        if named in node.facts_not_edited:
+            return f"no tool edits it: {node.facts_not_edited[named]}"
+        edited = getattr(node, self.parts_named_in)
+        return f"its {self.part}s are {', '.join(edited)}" if edited else f"it has no {self.part} an edit writes"
+
+
+class FieldNotEditable(NotEditable):
+    """A field edit names a field this kind of node does not write (``PersistentNode.editable_fields``)."""
+
+    part = "field"
+    parts_named_in = "editable_fields"
 
 
 class FieldTextUnreadable(ValueError):

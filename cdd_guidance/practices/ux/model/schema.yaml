@@ -51,7 +51,7 @@ screen:
   scenario_keys?: [string]
   chromeOf?: screen
   shows?: [story]
-  showsScenarios?: [scenario]
+  showsScenarios?: [scenario | background]
   showsSteps?: [when | then]
   domainTerms?: [class]
   regions?: [region]
@@ -120,7 +120,7 @@ control:
   story_keys?: [string]
   scenario_keys?: [string]
   shows?: [story]
-  showsScenarios?: [scenario]
+  showsScenarios?: [scenario | background]
   showsSteps?: [when | then]
   interactions?: [interaction]
   where:

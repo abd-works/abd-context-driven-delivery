@@ -11,8 +11,8 @@ from harness.graph.graph import Graph
 
 
 # The edits a drawing that lists a node's order or what it serves draws again: a move, a screen's stories and scenarios
-# moved, taken off or relinked, and the old fields of steps it serves alone, or one link of them, taken out or relinked.
-_DRAWN_AGAIN_EDITS = ("move_before", "move_shown_to", "remove_shown", "relink_shown", "add_shown", "remove_steps_served_alone",
+# moved, and the old fields of steps it serves alone, or one link of them, taken out or relinked.
+_DRAWN_AGAIN_EDITS = ("move_before", "move_shown_to", "remove_steps_served_alone",
                       "remove_step_served_alone", "relink_step_served_alone")
 
 
@@ -48,8 +48,7 @@ class UxNode(PersistentNode):
         """How format writes edit of a UX node: a field is written by rendering the node's record through each format's
         adapter (``PersistentNode.rendered``); a move is drawn again in a drawing that holds the order, as a region's
         strip of controls in draw.io lists them in the order the map keeps them, a drawing that keeps each element
-        where it was placed passing it (``edit_left_out_by``); a screen's stories and scenarios moved to another screen
-        or taken off, and a field or one link of steps it served alone taken out or relinked, are drawn again too, as draw.io's callout under
+        where it was placed passing it (``edit_left_out_by``); a screen's stories and scenarios moved to another screen, and a field or one link of steps it served alone taken out or relinked, are drawn again too, as draw.io's callout under
         each screen lists them; code writes nothing of a region or a control moved under another holder, as it writes
         nothing of a move before a sibling; any other edit as every node's."""
         if edit in _DRAWN_AGAIN_EDITS and format in DRAWN_FORMATS and format != self.lines_format:

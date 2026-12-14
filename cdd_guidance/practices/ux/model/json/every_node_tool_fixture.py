@@ -106,10 +106,10 @@ CALLS = (
     ("screen.set_interaction_pair", {**_at(LIST), "interaction": "the Customer opens the list", "when": OPENS, "thens": [LISTED, SORTED], "state": {"page": "sorted"}}),
     ("screen.set_interaction_example_states", {**_at(LIST), "interaction": "the Customer opens the list", "example_states": {"row-1": {"page": "sorted"}}}),
     ("screen.remove_interaction", {**_at(LIST), "interaction": "the Customer opens the list"}),
-    ("screen.add_shown", {**_at(DETAILS), "shown": [SORT_LINK]}),
+    ("screen.link", {**_at(DETAILS), "relation": "showsScenarios", "target": f"{BROWSE}/sort-the-books"}),
     ("screen.move_shown_to", {**_at(LIST), "other": _at(DETAILS), "shown": [SCENARIO_LINK]}),
-    ("screen.remove_shown", {**_at(LIST), "shown": [SCENARIO_LINK]}),
-    ("screen.relink_shown", {**_at(LIST), "shown": SCENARIO_LINK, "to": SORT_LINK}),
+    ("screen.unlink", {**_at(LIST), "relation": "showsScenarios", "target": SCENARIO}),
+    ("screen.relink", {**_at(LIST), "relation": "showsScenarios", "old": SCENARIO, "new": f"{BROWSE}/sort-the-books"}),
     ("screen.remove_steps_served_alone", {**_at(LIST), "field": "step_keys"}),
     ("screen.remove_step_served_alone", {**_at(LIST), "step": OPENS}),
     ("screen.relink_step_served_alone", {**_at(LIST), "step": OPENS, "to": LISTED}),
@@ -127,13 +127,13 @@ CALLS = (
     ("control.move_before", {**_at(f"{BOOKS}/sort"), "other": _at(OPEN)}),
     ("control.remove", _at(f"{BOOKS}/sort")),
     ("control.move_under", {**_at(f"{BOOKS}/sort"), "parent": _at(f"{LIST}/filters")}),
-    ("control.add_shown", {**_at(f"{BOOKS}/sort"), "shown": [SORT_LINK]}),
+    ("control.link", {**_at(f"{BOOKS}/sort"), "relation": "showsScenarios", "target": f"{BROWSE}/sort-the-books"}),
     ("control.new_interaction", {**_at(f"{BOOKS}/sort"), "name": "the Customer picks from the sorted list", "when": PICKS, "thens": [SHOWN]}),
     ("control.set_interaction_pair", {**_at(OPEN), "interaction": "the Customer picks Dune", "when": PICKS, "thens": [SHOWN], "state": {"page": "details"}}),
     ("control.set_interaction_example_states", {**_at(OPEN), "interaction": "the Customer picks Dune", "example_states": {"row-1": {"page": "dune"}}}),
     ("control.remove_interaction", {**_at(OPEN), "interaction": "the Customer picks Dune"}),
-    ("control.remove_shown", {**_at(OPEN), "shown": [SCENARIO_LINK]}),
-    ("control.relink_shown", {**_at(OPEN), "shown": SCENARIO_LINK, "to": SORT_LINK}),
+    ("control.unlink", {**_at(OPEN), "relation": "showsScenarios", "target": SCENARIO}),
+    ("control.relink", {**_at(OPEN), "relation": "showsScenarios", "old": SCENARIO, "new": f"{BROWSE}/sort-the-books"}),
     ("control.remove_steps_served_alone", {**_at(OPEN), "field": "step_keys"}),
     ("control.remove_step_served_alone", {**_at(OPEN), "step": PICKS}),
     ("control.relink_step_served_alone", {**_at(OPEN), "step": PICKS, "to": SHOWN}),
@@ -210,6 +210,15 @@ class ShopProject:
         except (LookupError, ValueError, OwnLinesNotWritten) as refused:
             return f"{type(refused).__name__}: {refused}"
         return ""
+
+    def batch_from_chat(self, edits: list[dict]) -> dict:
+        """graph.batch called from a chat with edits, through the project's own toolsets, as the cdd server answers it."""
+        host = type("ProjectServer", (), {"checkout_toolsets": self.server})()
+        call = ToolCall({"edits": edits}, self.root, ToolRequest(tool="graph.batch", mcp_host=host, answers_a_chat=True))
+        with CALLS_BEING_ANSWERED.answering(call):
+            answer = json.loads(json.dumps(self.server.answer("graph.batch", call), default=data_of))
+        WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+        return answer
 
     def failures(self) -> dict:
         """Each active format's failure, by format; none for a format that failed nothing."""

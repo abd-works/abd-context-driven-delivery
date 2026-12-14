@@ -15,9 +15,6 @@ import cdd_guidance.practices.ux.model.json.every_node_tool_fixture as fixture
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE, ShopProject
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
-from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
-from harness.installation.data_class import data_of
 
 SCREENS = 40
 
@@ -65,15 +62,6 @@ class RealSizeProject(ShopProject):
 
     def __init__(self) -> None:
         super().__init__(ux_map=REAL_SIZE_MAP.save(), beside={"ux/ux.whiteboard": WhiteboardUxMap().render(REAL_SIZE_MAP)})
-
-    def batch_from_chat(self, edits: list[dict]) -> dict:
-        """graph.batch called from a chat with edits, through the project's own toolsets, as the cdd server answers it."""
-        host = type("ProjectServer", (), {"checkout_toolsets": self.server})()
-        call = ToolCall({"edits": edits}, self.root, ToolRequest(tool="graph.batch", mcp_host=host, answers_a_chat=True))
-        with CALLS_BEING_ANSWERED.answering(call):
-            answer = json.loads(json.dumps(self.server.answer("graph.batch", call), default=data_of))
-        WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
-        return answer
 
 
 with description("a UX map the size of the guidance page's, edited from a chat while every format the session offers is active") as self:

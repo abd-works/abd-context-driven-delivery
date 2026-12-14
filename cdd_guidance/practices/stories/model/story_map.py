@@ -1614,7 +1614,7 @@ class Scenario(CodeHeld):
 
     _semantic_type_name = "Scenario"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.add_shown"}
+    fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.link"}
     facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     on_the_thin_slice = False
     step_class = Step
@@ -1976,7 +1976,7 @@ class Headings(list):
 class Story(CodeHeld):
     _semantic_type_name = "Story"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"story_type": "change_kind", "decomposedInto": "new_scenario", "shownOn": "screen.add_shown"}
+    fact_tools = {"story_type": "change_kind", "decomposedInto": "new_scenario", "shownOn": "screen.link"}
     facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")

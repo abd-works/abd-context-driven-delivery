@@ -123,8 +123,8 @@ with story("Write Node Edit To Json"):
         with given("a screen of a UX map kept as the knowledge graph's slice in `ux/ux.json`, whose button carries out a When→Then pair of its story"):
             self.shop = SlicedShop()
         with when("the **Agent** adds the pair's Then, by its path, to what the screen shows"):
-            # Agent -> screen.add_shown -> ServesStories.shown_added -> ShownSteps.set_to(links) -> UxGraphSlice.written
-            self.refused = self.shop.call_from_chat("screen.add_shown", {**SlicedShop.SCREEN, "shown": [SHOWN]})
+            # Agent -> screen.link -> PersistentNode.linked -> ShownStepLinks.taken -> ShownSteps.set_to(links) -> UxGraphSlice.written
+            self.refused = self.shop.call_from_chat("screen.link", {**SlicedShop.SCREEN, "relation": "showsSteps", "target": SHOWN})
             # Every When runs before the first Then is checked, so what this one left is kept.
             self.shown, self.kept = self.shop.steps_shown(), self.shop.lines_kept()
         with then("`ux/ux.json` holds one link from the screen to the Then, keeping the Then's path"):
@@ -132,6 +132,6 @@ with story("Write Node Edit To Json"):
         with and_("every other line of `ux/ux.json` is as it was"):
             expect(self.kept).to(equal(True))
         with when("the **Agent** takes the Then out of what the screen shows"):
-            self.refused_out = self.shop.call_from_chat("screen.remove_shown", {**SlicedShop.SCREEN, "shown": [SHOWN]})
+            self.refused_out = self.shop.call_from_chat("screen.unlink", {**SlicedShop.SCREEN, "relation": "showsSteps", "target": SHOWN})
         with then("`ux/ux.json` is as it was before the Then was added"):
             expect((self.refused_out, self.shop.map_text)).to(equal(("", self.shop.seeded)))

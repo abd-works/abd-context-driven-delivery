@@ -608,6 +608,6 @@ with description("a UX map read into the graph") as self:
         with it("should report each link against shown-links-name-a-node as naming no path"):
             expect(sorted(hit for hit in self.shop.hits("shown-links-name-a-node") if "'Shelf'" in hit)).to(equal(sorted([
                 f"Screen 'Shelf' shows {_HEADLESS_LINK}, which names no path: write it as a markdown link to the scenario's path, "
-                "[key](#epic/story/scenario) (screen.relink_shown), or take it out (screen.remove_shown).",
+                "[key](#epic/story/scenario) (screen.relink, relation showsScenarios), or take it out (screen.unlink).",
                 "Screen 'Shelf' shows Browse Book List, which names no path: write it as a markdown link to the story's path, "
-                "[key](#epic/story) (screen.relink_shown), or take it out (screen.remove_shown)."])))
+                "[key](#epic/story) (screen.relink, relation shows), or take it out (screen.unlink)."])))

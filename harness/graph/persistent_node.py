@@ -35,6 +35,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_move import NodeMove
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
+from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -207,6 +208,9 @@ class PersistentNode(ModelNode):
     # The fields its kind's edit_field tool writes, each with the type it holds, such as ``{"state": dict}``
     # (``field_edited``, *FieldText*); none for a kind with no such tool.
     editable_fields: Mapping[str, type] = {}
+    # The relations its kind's link, unlink and relink tools edit, each with how its formats write the relation's links
+    # (``linked``, *WrittenLinks*); none for a kind with no such tools.
+    editable_links: Mapping[str, WrittenLinks] = {}
     # The tool that edits each schema fact the naming convention gives no tool, and why no tool edits each other one
     # (*NodeToolCoverage*), which a field edit of the fact is refused with.
     fact_tools: Mapping[str, str] = {}
@@ -578,11 +582,12 @@ class PersistentNode(ModelNode):
         drawings; code and drawings write nothing of a move or a description, nor code of an addition, which a drawing
         draws again; a move under another parent is drawn again in each drawing, and code writes none until its kind
         says how; a markdown file besides its own writes a move, a description or a removal on its card's heading
-        lines; a rename is written where each format writes the name; a field its kind declares (``editable_fields``) is
+        lines; a rename is written where each format writes the name; a field its kind declares (``editable_fields``) and
+        a link of a relation it declares (``editable_links``) are
         rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
         its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
         drawn, code = format in DRAWN_FORMATS, Format(format).is_code
-        if edit == _FIELD_EDIT and self.editable_fields:
+        if (edit == _FIELD_EDIT and self.editable_fields) or (edit in LINK_EDITS and self.editable_links):
             return self._renders_in(format, edit)
         if format == self.lines_format and not (code and edit in _HEADING_EDITS):
             return EditWrite.OWN_LINES
@@ -619,6 +624,30 @@ class PersistentNode(ModelNode):
         """Give read, this node as a format read it, the value the text of a field edit writes as the field it names."""
         field = arguments["field"]
         setattr(read, field, FieldText(self, field, arguments["text"]).value)
+
+    def linked(self, relation: str, target: str) -> PersistentNode:
+        """Link this node by relation, one its kind's formats write as links (``editable_links``), to the node target
+        names, by its path or a markdown link to it, after those the relation links, on its own lines and on the
+        knowledge graph (``_link_edited``); answer the node. A node linked already is linked once. A practice's node
+        class declares the tool, ``link``, and names the relations its formats write."""
+        return self._link_edited("link", relation=relation, target=target)
+
+    def unlinked(self, relation: str, target: str) -> PersistentNode:
+        """Take the link of relation to the node target names off this node, as ``linked`` writes one; answer the node.
+        The link is found by the path it names, whether a node is there or not."""
+        return self._link_edited("unlink", relation=relation, target=target)
+
+    def relinked(self, relation: str, old: str, new: str) -> PersistentNode:
+        """Put the link of relation to the node new names in the place of the one old names, as ``linked`` and
+        ``unlinked`` name them; answer the node."""
+        return self._link_edited("relink", relation=relation, old=old, new=new)
+
+    def _link_edited(self, edit: str, **arguments: str) -> PersistentNode:
+        """Make edit, one of ``LINK_EDITS``, by rendering this node through its format's adapter (``rendered``), once it
+        is checked (*LinkEdit*): a relation its kind does not write, a link it does not hold, and a target the schema
+        does not let the relation lead to are refused before any line is written."""
+        LinkEdit.from_arguments(self, edit, arguments).checked()
+        return self.rendered(edit, **arguments)
 
     def rendered(self, operation: str, **arguments: Any) -> PersistentNode:
         """Make operation's edit, with arguments, by rendering this node through the adapter of its own file's format
@@ -694,8 +723,11 @@ class PersistentNode(ModelNode):
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict[str, Any]) -> None:
         """Make operation's edit, with arguments, on read, this node as a format's adapter read it from its span: a
-        field edit gives read the field; a practice's node class says what each other edit it renders changes
-        (``writes_edit_in``)."""
+        field edit gives read the field, a link edit its links; a practice's node class says what each other edit it
+        renders changes (``writes_edit_in``)."""
+        if operation in LINK_EDITS:
+            LinkEdit.from_arguments(self, operation, arguments).write_in(read)
+            return
         if operation != _FIELD_EDIT:
             raise OwnLinesNotWritten(self, operation)
         self._field_written_on(read, arguments)
@@ -704,17 +736,22 @@ class PersistentNode(ModelNode):
         """Whether read, this node as a format's adapter read it from its span, is already as operation's edit leaves
         it, though the edit finds nothing there to change, such as a class whose code no longer declares the member the
         edit takes off: an edit the change log keeps counts as written there, rather than failing and holding every later
-        change back (issue #230). A kind whose edits name a part of the node says so; none of any other edit, which is
+        change back (issue #230). A link edit is, where the links are as it leaves them; a kind whose other edits
+        name a part of the node says so; none of any other edit, which is
         made again."""
-        return False
+        return operation in LINK_EDITS and LinkEdit.from_arguments(self, operation, arguments).is_written_in(read)
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
-        """Have the knowledge graph take operation's edit, just rendered: the field a field edit names, else each
+        """Have the knowledge graph take operation's edit, just rendered: the field a field edit names, the links a link
+        edit changes with the edges a read of them gives, else each
         argument, given to its node as the fact a read of the span gives it (``fact_given``). A kind whose edit changes
         more than a fact, such as a member taken off a class, or what kind of node a read makes of its span, says how."""
         if operation == _FIELD_EDIT:
             field = arguments["field"]
             moved.fact_given(self._graph_node, field, FieldText(self, field, arguments["text"]).value)
+            return
+        if operation in LINK_EDITS:
+            LinkEdit.from_arguments(self, operation, arguments).taken(moved)
             return
         for fact, value in arguments.items():
             moved.fact_given(self._graph_node, fact, value)
@@ -1456,10 +1493,12 @@ class PersistentNode(ModelNode):
 
     def fact_edited(self, change: NodeChange) -> str:
         """The one fact of this node change edits, named as format adapters name the facts they leave out: the field an
-        edit_field names, the description, or the order a move changes; empty for an edit of more than one fact, such as
+        edit_field names, the relation a link edit names, the description, or the order a move changes; empty for an edit of more than one fact, such as
         a rename or a removal. A kind whose own edits change one fact names it."""
         if change.operation == _FIELD_EDIT:
             return str(change.arguments.get("field", ""))
+        if change.operation in LINK_EDITS:
+            return str(change.arguments.get("relation", ""))
         return _FACT_EDITED.get(change.operation, "")
 
     def _passed_by_others(self, format: str, writing: set[str], change: NodeChange) -> None:
@@ -1498,8 +1537,8 @@ class PersistentNode(ModelNode):
     def _own_span_holds(self, change: NodeChange) -> bool:
         """Whether this node's own span in its own file is already as change leaves it (``span_holds_edit``), for an
         edit that names a part of the node by its path, whose name before the edit the change keeps
-        (``NodeChange.named_before``)."""
-        if not change.named_before:
+        (``NodeChange.named_before``), and for a link edit, which names each link by its path."""
+        if not change.named_before and change.operation not in LINK_EDITS:
             return False
         format = self.lines_format
         written = self._written_by(format)
