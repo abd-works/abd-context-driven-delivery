@@ -54,7 +54,6 @@ with story("Start And Pause Robot"):
         with given("Bolt is on step WRITE_THE_SCENARIOS of its card ADD_THE_PAUSE_BUTTON, with WRITE_THE_CODE still to come, and Sparky is working its own card"):
             self.queue = queue_with_bolt_and_sparky(Path(SPEC_FOLDERS.made()))
             self.handed = {BOLT: card_of(self.queue, BOLT), SPARKY: card_of(self.queue, SPARKY)}
-            self.queue.item(self.handed[BOLT]).step(1).on()
         with when("the person pauses Bolt on its line in the queue band"):
             # Person -> bot.pause -> Bot.pause -> Queue.pause_robot
             self.queue.bot(BOLT).pause()

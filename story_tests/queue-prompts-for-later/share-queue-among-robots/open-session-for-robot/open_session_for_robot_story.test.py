@@ -39,7 +39,7 @@ def queue_with_bolt() -> Queue:
 def card_waits_on_review(queue: Queue) -> None:
     """BOLT has done WRITE_THE_CODE, the last of its work, and its card waits on LOOK_AT_THE_PAUSE_BUTTON."""
     card = queue.bot(BOLT).items[0]
-    queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.on(1)))
+    queue.change(card.id, lambda item: item._change_steps(lambda steps: steps.done(1)))
 
 
 # Story: Open Session For Robot
