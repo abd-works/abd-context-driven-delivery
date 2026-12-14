@@ -61,12 +61,12 @@ story.persist(change)
 | UX | screen *Story Map* | `.context/ux-map.md` |
 | BDD | spec *change log* | `.context/bdd-behavior.md` |
 
-#### Scenario Outline: A single node edit answers the person within a second
+#### Scenario Outline: A single node edit answers the person before the formats' files are written
 
 *Given* the {practice} practice holds the {node} in a project the size of this repository's story map, with markdown, drawio, whiteboard and code active; the person waits only for what the view shows, never for the formats' files  
 *When* the **Person** renames the {node} from the {view}  
-*Then* the {view} shows the renamed {node} within one second of the click  
-  *And* the change log holds the rename within that second, the record a load replays on top of the graph's saved JSON  
+*Then* the {view} shows the renamed {node} (target: speed at most 1 s on dataset cdd-stories-every-practice)  
+  *And* the change log holds the rename before the {view} answers, the record a load replays on top of the graph's saved JSON  
   *And* the formats' files are written after the {view} answers, each badge yellow until its format holds the rename
 
 #### Examples
@@ -87,3 +87,36 @@ story.persist(change)
 *Then* the rename is refused, naming the change log file and the error  
   *But* the ++story map++ still holds *Add Book*  
   *And* no format's file is written
+
+#### Scenario: A batch of 5 node edits is answered with its files written
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes and the story test code of its scenarios, with its drawings off  
+*When* the **Agent** changes 5 steps of that scenarios file in one batch  
+*Then* the answer names the place of each of the 5 edits in the change log and the files written (target: speed at most 1 s on dataset cdd-stories-250-node-scenarios-file)  
+  *And* the scenarios file and its story test code hold the 5 changed steps
+
+#### Scenario: A batch of 20 node edits is answered with its files written
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes and the story test code of its scenarios, with its drawings off  
+*When* the **Agent** changes 20 steps of that scenarios file in one batch  
+*Then* the answer names the place of each of the 20 edits in the change log and the files written (target: speed at most 3 s on dataset cdd-stories-250-node-scenarios-file)  
+  *And* the scenarios file and its story test code hold the 20 changed steps
+
+#### Scenario: A batch of 50 node edits is answered with its files written
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes and the story test code of its scenarios, with its drawings off  
+*When* the **Agent** changes 50 steps of that scenarios file in one batch  
+*Then* the answer names the place of each of the 50 edits in the change log and the files written (target: speed at most 5 s on dataset cdd-stories-250-node-scenarios-file)  
+  *And* the scenarios file and its story test code hold the 50 changed steps
+
+#### Scenario: An edit waiting behind a scenarios file changed by hand is written by a synch
+
+*Given* a project the size of this repository holds a scenarios file of 250 nodes changed by hand, and one edit of a step in it waits to be written  
+*When* the **Agent** synchs that scenarios file  
+*Then* the scenarios file holds the waiting edit and the change made by hand (target: speed at most 5 s on dataset cdd-stories-250-node-scenarios-file)
+
+#### Scenario: An edit waiting behind the story map changed by hand is written by a synch
+
+*Given* a project the size of this repository holds a story map changed by hand, and one edit of a story on it waits to be written  
+*When* the **Agent** synchs the story map  
+*Then* the story map holds the waiting edit and the change made by hand (target: speed at most 2 s on dataset cdd-story-map)
