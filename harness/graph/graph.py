@@ -705,8 +705,12 @@ class Node:
     def let_rules_go_unless_found(self) -> None:
         """Let this node's rules go when they found nothing here, as a check that ran them all leaves them: the next ask
         makes them again, and a node holding no violation reads as one whose rules were never made. Running the rules a
-        catch-up had not yet run on 26 000 nodes kept about 95 MB of rule objects for good (card b0242b16771f)."""
-        if self._rules is None or self._rules.violations:
+        catch-up had not yet run on 26 000 nodes kept about 95 MB of rule objects for good (card b0242b16771f). On a node
+        they found something on, only the rules that found it stay (card b60121333034)."""
+        if self._rules is None:
+            return
+        if self._rules.violations:
+            self._rules.keep_only_failing()
             return
         self._rules = None
         if self.practice is not None and self.practice.reading.in_graph is not None:
@@ -2213,11 +2217,12 @@ class PracticeRuleRun:
         """Run on node each rule that runs there, or only the rules of only when given, and record what each finds; the
         node keeps its rules only when one found something (``Node.let_rules_go_unless_found``)."""
         skipped = {slug for slugs, spans in covering for slug in slugs if self._inside(node, spans)}
-        for rule in node.rules:
+        rules = node.rules
+        for rule in rules:
             if not rule.runs or rule.slug in skipped or (only is not None and rule.slug not in only):
                 continue
             for finding in rule.check(context):
-                rule.record(finding)
+                rules.found(rule, finding)
         node.let_rules_go_unless_found()
 
     def _inside(self, node: Node, spans: dict[str, list[tuple[int, int]]]) -> bool:

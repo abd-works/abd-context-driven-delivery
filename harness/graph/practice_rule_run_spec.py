@@ -67,6 +67,16 @@ with description("a practice's rules asked for by each node it holds"):
         with it("should keep its rules on each node they found a violation on"):
             expect(all(node.has_rules_made for node in self.nodes if node.violations)).to(equal(True))
 
+        with it("should keep on a node they found a violation on only the rules that found one"):
+            violated = [node for node in self.nodes if node.violations]
+            expect([rule.slug for node in violated for rule in node.rules.made if not rule.is_failing]).to(equal([]))
+            expect(violated).not_to(equal([]))
+
+        with it("should show every rule its type carries on a node they found a violation on, keeping none of those that found nothing"):
+            node = next(node for node in self.nodes if node.violations)
+            shown = [rule.slug for rule in node.rules.shown]
+            expect((len(shown) > len(node.rules.failed_slugs), [rule.slug for rule in node.rules.made if not rule.is_failing])).to(equal((True, [])))
+
         with it("should keep a node they found nothing on out of the nodes a violation can be on"):
             ruled = self.practice.reading.in_graph.ruled_nodes()
             expect([node.name for node in ruled if not node.violations]).to(equal([]))

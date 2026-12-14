@@ -297,7 +297,7 @@ class Filter:
     def failing_rules(self, node: Node) -> list[GraphRule]:
         """The rules node fails that this filter chooses, by slug or by ``practice.node.rule`` label; every one it fails
         when it chooses none."""
-        return [rule for rule in node.rules.graph_rules if rule.is_failing and (not self.rules or any(self._label_hits(node, label, [rule.slug]) for label in self.rules))]
+        return [rule for rule in node.rules.chosen(True, []) if not self.rules or any(self._label_hits(node, label, [rule.slug]) for label in self.rules)]
 
     def _label_hits(self, node: Node, label: str, hits: list[str]) -> bool:
         parts = label.split(".")

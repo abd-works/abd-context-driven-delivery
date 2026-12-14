@@ -181,13 +181,17 @@ class GraphRulesCollection:
     A rule is made the first time it is asked for, by its slug or with every other (``entries``): a restore gives each
     node holding a violation the rules of those violations, never the other twenty its type carries, which held 262,000
     rule objects for 12,000 nodes of main's graph (card aef258b862b9). A rule not made yet has found nothing here, so
-    what the violations ask reads only the rules made."""
+    what the violations ask reads only the rules made. Every rule is given, made now and kept only when it was made
+    before, to a caller that runs them or shows them (``__iter__``, ``graph_rules``, ``shown``), and a rule that found
+    something is kept (``found``), so a rules run keeps on a node only the rules that found something: running every
+    rule of this repository's graph kept 244,823 rule objects on 11,148 nodes, about 22 each, the twenty that found
+    nothing beside those that found something (card b60121333034)."""
 
     def __init__(self, node: Node, entries: dict[str, GraphRule] | None = None, kept: list[GraphRule] | None = None, slugs: tuple[str, ...] | None = None, checks: dict[str, PracticeGraphRule] | None = None) -> None:
-        # The rules made so far, by slug; every rule once ``entries`` was asked for, in the order of the slugs.
+        # The rules made and kept so far, by slug.
         self._made: dict[str, GraphRule] = dict(entries or {})
-        # The slug of each rule the node's type carries, in order, while some are still to be made; none once all are.
-        self._slugs = slugs
+        # The slug of each rule the node's type carries, in order; those of the rules given when none are named.
+        self._slugs: tuple[str, ...] = tuple(slugs) if slugs is not None else tuple(self._made)
         self._checks = checks
         self.node = node
         # The rules a node filter kept under the node, when one did; otherwise the graph's own filter decides.
@@ -202,29 +206,53 @@ class GraphRulesCollection:
 
     @property
     def entries(self) -> dict[str, GraphRule]:
-        """Every rule the node's type carries, by slug, in order, each made now when it was not yet."""
-        slugs = self._slugs
-        if slugs is not None:
-            made, schema = self._made, self.node.schema
-            self._made = {slug: made.get(slug) or self._made_rule(slug, schema) for slug in slugs}
-            self._slugs = None
+        """Every rule the node's type carries, by slug, in order, each made now and kept when it was not yet: for a caller
+        that records on any of them by hand."""
+        if any(slug not in self._made for slug in self._slugs):
+            self._made = {rule.slug: rule for rule in self._every()}
         return self._made
 
     def of_slug(self, slug: str) -> GraphRule | None:
-        """The rule of slug on the node, made now when it was not yet; none when its type carries no such rule."""
+        """The rule of slug on the node, made now and kept when it was not yet; none when its type carries no such
+        rule."""
         rule = self._made.get(slug)
-        if rule is None and self._slugs is not None and slug in self._slugs:
+        if rule is None and slug in self._slugs:
             rule = self._made[slug] = self._made_rule(slug, self.node.schema)
         return rule
+
+    def found(self, rule: GraphRule, finding: Finding) -> None:
+        """Keep finding as a violation of rule, one of these rules, and keep the rule here."""
+        self._made.setdefault(rule.slug, rule).record(finding)
+
+    def keep_only_failing(self) -> None:
+        """Let go of each rule made here that found nothing, as a rules run that ran them all leaves them: the next ask
+        makes it again."""
+        self._made = {slug: rule for slug, rule in self._made.items() if rule.is_failing}
 
     def _made_rule(self, slug: str, schema: PracticeSchema) -> GraphRule:
         return GraphRule(self.node, slug, self._checks.get(slug), schema)
 
+    def _every(self) -> list[GraphRule]:
+        """Every rule, in the order of the slugs: each made and kept so far, each other made now and not kept."""
+        made = self._made
+        schema = self.node.schema if any(slug not in made for slug in self._slugs) else None
+        return [made.get(slug) or self._made_rule(slug, schema) for slug in self._slugs] + self._made_beside_slugs()
+
     def _made_in_order(self) -> list[GraphRule]:
         """The rules made so far, in the order of the slugs: every rule that can hold a violation here."""
-        if self._slugs is None:
-            return list(self._made.values())
-        return [self._made[slug] for slug in self._slugs if slug in self._made]
+        return [self._made[slug] for slug in self._slugs if slug in self._made] + self._made_beside_slugs()
+
+    def _made_beside_slugs(self) -> list[GraphRule]:
+        """Each rule made here whose slug the node's type does not carry, as a caller that set one by hand keeps it."""
+        if len(self._made) <= len(self._slugs) and all(slug in self._slugs for slug in self._made):
+            return []
+        return [rule for slug, rule in self._made.items() if slug not in self._slugs]
+
+    @property
+    def made(self) -> list[GraphRule]:
+        """The rules made and kept on the node, in the order of the slugs: those that found something, and those asked
+        for by slug since."""
+        return self._made_in_order()
 
     @property
     def shown(self) -> list[GraphRule]:
@@ -237,7 +265,7 @@ class GraphRulesCollection:
     def kept_by(self, wanted: Filter) -> GraphRulesCollection:
         """These rules as the node filter wanted shows them under a node it keeps: only the broken ones of its chosen
         rules when it asks for violations, so the rules a person opens say why the node was kept."""
-        return GraphRulesCollection(self.node, self.entries, self.chosen(wanted.violations, list(wanted.rules)))
+        return GraphRulesCollection(self.node, self._made, self.chosen(wanted.violations, list(wanted.rules)), self._slugs, self._checks)
 
     def chosen(self, violations_only: bool, selected: list[str]) -> list[GraphRule]:
         """Every rule; with violations_only, the violating ones, and of those only the selected slugs when any are."""
@@ -247,7 +275,8 @@ class GraphRulesCollection:
 
     @property
     def slugs(self) -> list[str]:
-        return list(self.entries.keys())
+        """The slug of every rule, making none."""
+        return [*self._slugs, *(rule.slug for rule in self._made_beside_slugs())]
 
     @property
     def violations(self) -> list[Violation]:
@@ -270,14 +299,15 @@ class GraphRulesCollection:
         return [slug for slug in self.slugs if slug not in failed]
 
     def __iter__(self):
-        return iter(self.entries.values())
+        return iter(self._every())
 
     def __getitem__(self, slug: str) -> GraphRule:
         return self.entries[slug]
 
     @property
     def graph_rules(self) -> list[GraphRule]:
-        return list(self.entries.values())
+        """Every rule, those not made yet made now and not kept."""
+        return self._every()
 
     def record(self, check: PracticeGraphRule, finding: Finding) -> None:
         """Keep finding as a violation of check's rule on this node. A check this node has no rule for records nothing,
