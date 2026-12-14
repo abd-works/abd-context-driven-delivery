@@ -88,11 +88,10 @@ class UxFolderSearch:
 class UxFormats(PracticeFormats):
     """The formats UX reads and writes: the UX map's, each through its adapter, and the view formats of its front-end
     code fidelity (typescript, javascript), which render into each other and into no format of the UX map. The graph's
-    UX reading keeps the map of every UX map file it reads, a drawing or a board as much as the UX context, so a render
-    of one draws that map, and a render written over one keeps what the file holds by that map; neither file is read
-    again by the render."""
+    UX reading keeps the map of the UX map, ux.json, the current format of ia and mockup (CDR 0006), so a render of it
+    draws that map, and a render written over it keeps what it holds by that map; a board, a drawing or the UX context
+    is a render format the graph holds nothing of, read from disk by the render."""
 
-    graph_reads_drawings = True
     keeps_target_by_graph = True
 
     def drawn_in(self, graph: Any, files: list[Path]) -> UxMap | None:
@@ -105,7 +104,8 @@ class UxFormats(PracticeFormats):
         return reading.maps.of(os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/"))
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
-        """Whether files are one UX map file, whose whole map the reading keeps as it read it (``UxMapsRead.of``)."""
+        """Whether files are one UX map file in a current format, whose whole map the reading keeps as it read it
+        (``UxMapsRead.of``); a render format's file, which the reading reads none of, is not."""
         return len(files) == 1 and self._practice.reading.reads_map_file(files[0])
 
     @property

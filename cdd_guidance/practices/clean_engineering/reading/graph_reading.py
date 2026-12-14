@@ -33,7 +33,7 @@ from cdd_guidance.practices.clean_engineering.measures.checked_measures import C
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks, MemberNames
-from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawingsRead, DrawnDocuments, is_drawing
+from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
@@ -124,8 +124,6 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.files_by_folder = FilesByFolder()
         # The drawings rendered beside what the last read read, looked for as its files are placed.
         self._drawn: DrawnDocuments | None = None
-        # The class model each drawing beside a model document holds, made for the folder the graph reads from.
-        self._drawings: DrawingsRead | None = None
 
     def parts_as_read(self, file: str) -> "ClassModelAsRead | CodeFileAsRead":
         """file as it reads now, once an edit wrote a class's lines in it: a class model document (*ClassModelAsRead*),
@@ -317,17 +315,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             self._drawn = DrawnDocuments(Path(root))
         return self._drawn
 
-    @property
-    def drawings(self) -> DrawingsRead:
-        """The class model each drawing beside a model document holds, as this reading keeps it (*DrawingsRead*)."""
-        root = Path(self.in_graph.source_root).resolve()
-        if self._drawings is None or self._drawings.root != root:
-            self._drawings = DrawingsRead(root, self.practice.formats, self.keeps_drawing)
-        return self._drawings
-
     def keeps_drawing(self, file: Path) -> bool:
-        """Whether file is a drawio or whiteboard drawn beside a model document, ``.context/*-model.md``, whose class
-        model this reading keeps."""
+        """Whether file is a drawio or whiteboard drawn beside a model document, ``.context/*-model.md``: a render
+        format of the document the graph holds nothing of (CDR 0006), refreshed with the document it is drawn from."""
         document = Path(file).with_suffix(".md")
         return is_drawing(Path(file)) and document.parent.name == ".context" and document.name.endswith(MODEL_DOCUMENT_ENDING)
 

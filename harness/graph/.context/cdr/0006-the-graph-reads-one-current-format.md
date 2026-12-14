@@ -3,7 +3,8 @@
 **Status: accepted by the person on 2026-12-14 ("Yes", to build it as described; card fc90b51a4923), its open questions
 answered on 2026-12-13 (card adabfcda6346).** Built so far: *FormatSettings*, *CurrentFormat*, *FormatNotRead* and
 *CurrentFormatNotSet* (`harness/graph/format_settings.py`), each fidelity's `current` group, and the project's
-`formats` section. The `claude_artifact` rename (decision 4) is a card of its own; until it lands this project switches
+`formats` section; the readings read only each fidelity's current format (`PracticeFormats.graph_reads_drawings`,
+*DrawingsRead* and the Stories reading of a drawn story map are gone, UX reads ux.json alone). The `claude_artifact` rename (decision 4) is a card of its own; until it lands this project switches
 UX mockup's design canvas on as the `canvas` group. The model is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*, with the seam
 classes in `graph-model.md`.
 

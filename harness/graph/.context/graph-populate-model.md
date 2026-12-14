@@ -692,7 +692,9 @@ A pattern's `GraphOverlay` declares `direct_kinds`, the relationship kinds of it
 # Formats: one current format read, every other format rendered
 
 **Status: accepted on 2026-12-14 (card fc90b51a4923). FormatSettings and CurrentFormat are built
-(`format_settings.py`); the readings, RenderFormat and RenderStamps are still to come.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
+(`format_settings.py`), and the readings read only the current format (UX's `_UxMapFiles` reads ux.json alone, Stories
+reads its story map from markdown alone, Clean Engineering and DDD keep no model of a drawing, and
+`PracticeFormats.graph_reads_drawings` is gone); RenderFormat and RenderStamps are still to come.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
 
 Every fidelity of every practice has one **current format**: the one format group the knowledge graph reads that
 fidelity's nodes from and writes their edits to. A **format group** is the kind of format a person picks, as
@@ -755,7 +757,7 @@ The current group of each fidelity, as the graph reads it today and as each fide
 
 What goes, since each kept or read a second form:
 
-- `PracticeFormats.graph_reads_drawings` and the readings of drawings it allowed: Clean Engineering's and DDD's
+- (gone) `PracticeFormats.graph_reads_drawings` and the readings of drawings it allowed: Clean Engineering's and DDD's
   *DrawingsRead*, which kept a parsed model of every drawing beside a model document; the Stories reading of a story map
   drawn in draw.io; UX's reading of its map from `.drawio`, `.whiteboard`, `.md` and `.html` files beside `ux.json`.
 - *RendersKept*, the last render of each drawing; a render that needs the drawing reads it from disk.

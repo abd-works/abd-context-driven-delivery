@@ -9,7 +9,6 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from harness.annotations.name import Name
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
@@ -35,9 +34,8 @@ _CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<member>[A-Za-z_$][\w
 class GraphClassModel:
     """The class model the graph reading holds of the files a drawing is made of. One model document draws the model the
     reading holds for it (``ModelDocuments.model_of``), already read with the graph, each class tied to its node by the
-    line its card starts on, the place the node keeps of it in that document. A drawing beside a model document draws
-    the model the reading keeps of it (``GraphReading.drawings``), each class tied to its node by its path: the class
-    the document beside it holds at the same path. Code draws the classes the code's nodes
+    line its card starts on, the place the node keeps of it in that document. A drawing beside a model document is a
+    render format the graph holds nothing of (CDR 0006). Code draws the classes the code's nodes
     hold, each with what it is for and the properties, operations and parameters their nodes hold, each operation with
     what it does and calls: the whole model the code writes, so a render of code takes it from the graph and does not
     read the code again."""
@@ -56,26 +54,10 @@ class GraphClassModel:
         files = [self._named(path) for path in paths]
         if all(PurePosixPath(file).name == CARD_NAME for file in files):
             return self._modules_drawn(files)
-        drawing = self._reading.drawings.of(files[0]) if len(files) == 1 else None
-        if drawing is not None:
-            return self._drawing_drawn(files[0], drawing)
         document = self._reading.model_documents.model_of(files[0]) if len(files) == 1 else None
         if document is not None:
             return self._document_drawn(files[0], document)
         return self._code_drawn(files)
-
-    def _drawing_drawn(self, relative: str, drawing: CleanEngineeringModel) -> CleanEngineeringModel:
-        """The class model the drawing at relative holds, as the reading keeps it (*DrawingsRead*), each class at the
-        place of the class node written at the card of the same path in the model document beside the drawing
-        (``classes_by_path``); a class at a path the document does not hold, such as one renamed on the drawing alone,
-        carries no place."""
-        document_at = PurePosixPath(relative).with_suffix(".md").as_posix()
-        document = self._reading.model_documents.model_of(document_at)
-        lines = {path: oclass.line for oclass, path in classes_by_path(document)} if document is not None else {}
-        for oclass, path in classes_by_path(drawing):
-            node = self._node_at(document_at, lines.get(path))
-            self._placed(oclass, node)
-        return drawing
 
     def _modules_drawn(self, cards: list[str]) -> CleanEngineeringModel:
         """The modules view the module cards at cards write, each card read on its own, so every module it heads is tied
@@ -215,20 +197,6 @@ def _language_of(file: str | None) -> CodeLanguage | None:
 def _own(node: Node, fact: str) -> object:
     """The fact node holds itself; none when only a node above it holds it, such as the class a member belongs to."""
     return node.facts.get(fact)
-
-
-def classes_by_path(model: CleanEngineeringModel) -> list[tuple[OoadClass, str]]:
-    """Each class of model with its path: the kebab case of each module's name from the top module down, then of the
-    class's name (``harness-graph/graph-reads``), so a drawing's class and its card in the document beside it are found
-    as one, never by the class's name alone."""
-    found: list[tuple[OoadClass, str]] = []
-    waiting: list[tuple[Module, list[str]]] = [(module, []) for module in model.modules]
-    while waiting:
-        module, above = waiting.pop(0)
-        levels = [*above, Name(module.name).kebab]
-        found.extend((oclass, "/".join([*levels, Name(oclass.name).kebab])) for oclass in module.classes)
-        waiting[:0] = [(inner, levels) for inner in module.modules]
-    return found
 
 
 def _posix(file: str | None) -> str:

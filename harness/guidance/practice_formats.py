@@ -527,11 +527,9 @@ class PracticeFormats:
         reading reads, the same table ``for_file`` picks a format from."""
         return frozenset(suffix for name in self._named for suffix in getattr(self.adapter_class(name), "suffixes", ()))
 
-    # Whether the graph's reading of this practice reads a drawing in one of its formats as a model of its own, as UX
-    # reads a board; else the graph reads a drawing from the document beside it, so a render of a drawing reads it.
-    graph_reads_drawings = False
     # Whether a render written over a file whose whole model the graph's reading holds keeps what the file holds by that
-    # model (``Written.held``) rather than by reading the file again, as UX's maps do.
+    # model (``Written.held``) rather than by reading the file again, as UX's map does. The graph holds the model of a
+    # fidelity's current format alone (CDR 0006), so a target in a render format is read from disk.
     keeps_target_by_graph = False
     # Whether the graph's reading of this practice keeps the whole model code files write, their classes, members,
     # signatures and relationships, so a render of code takes that model and never reads the code itself.
@@ -548,8 +546,8 @@ class PracticeFormats:
         links its node gives it (``drawn_in``), for a format that draws links of them or whose whole model the graph
         holds; and, for a practice that keeps a target by the graph (``keeps_target_by_graph``), keeping what the file
         it is written over holds by the model the graph holds of that file (``held``). Nothing is drawn in no session,
-        for a drawing read back, which the graph reads from the document beside it unless the practice reads its
-        drawings itself (``graph_reads_drawings``), or when the graph holds nothing of the files. The graph is refreshed
+        for a drawing read back, a render format the graph holds nothing of (CDR 0006), so the render reads the
+        drawing, or when the graph holds nothing of the files. The graph is refreshed
         with exactly those files and the target, and the files its practices read together with them, such as a story
         map's story files, as they are now: a drawing of one file never makes the whole graph current, which with no
         saved graph to use reads every practice over the whole working copy (defect #118); nor is it refreshed when a
@@ -570,7 +568,7 @@ class PracticeFormats:
 
     def _drawn_files(self, files: list[Path], request: RenderRequest) -> list[Path]:
         """files, when request draws the model the graph holds of them; else none."""
-        read_back = request.source_format.group == _DIAGRAMS and not self.graph_reads_drawings
+        read_back = request.source_format.group == _DIAGRAMS
         return files if files and not read_back and self.draws_from_graph(request.format, files) else []
 
     def draws_from_graph(self, format: Format, files: list[Path]) -> bool:

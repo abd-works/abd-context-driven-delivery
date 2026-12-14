@@ -315,7 +315,7 @@ class StoriesReading(PracticeReading):
 
     def _draws_the_map_held(self, path: Path) -> bool:
         """Whether path is the drawing of a story map the graph read from the markdown beside it, its epics held as
-        drawn there too: the markdown is the one of the two a read takes the map from (``preferred_maps``), so a change
+        drawn there too: the markdown, the map's current format, is the one a read takes the map from (CDR 0006), so a change
         to the drawing changes nothing the graph holds. A drawing added since is read with its map, whose nodes then
         name it."""
         markdown = path.with_suffix(".md")
