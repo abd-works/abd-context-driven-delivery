@@ -33,6 +33,13 @@ class PracticeNodeTools:
         tools = (published for node_class in self._toolsets() for name, published in self._published(node_class) if self._tool_fidelity(node_class, name) == fidelity)
         return list(dict.fromkeys(tools))
 
+    def every(self) -> list[str]:
+        """The published name of every node tool of the practice, each once, in the order the classes and their tools
+        are declared: what an implementation fidelity's code holds, since its code declares every node type the
+        fidelities before it designed, such as ``ooad-class.new_member`` for Clean Engineering's code; none for a
+        practice whose model has no node toolsets."""
+        return list(dict.fromkeys(published for node_class in self._toolsets() for _, published in self._published(node_class)))
+
     def _tool_fidelity(self, node_class: type, tool: str) -> str:
         """The fidelity a tool changes the model of: for a tool that adds a node of a type the schema names, such as
         ``story.new_scenario``, the fidelity creating that type; for any other, the fidelity creating its class's type."""

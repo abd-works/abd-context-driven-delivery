@@ -12,7 +12,9 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
+from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.stories.stories import Stories
 from harness.hooks.hook_server import HookPayload
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -119,12 +121,35 @@ with description("Stories model files"):
             expect(self.stories.fidelities["story_map"].instructions).to(contain("one call of `graph.batch`"))
 
 
-with description("A practice with no node toolsets"):
+with description("A practice whose code fidelity's files no node tool refuses"):
     with before.all:
         self.practice = CleanEngineering()
 
-    with it("should name no node tools for its code fidelity"):
+    with it("should name no node tools for refusing a hand edit of its code"):
         expect(self.practice.node_tools.of_fidelity("code")).to(be_empty)
 
     with it("should refuse no hand edit of its code"):
         expect(self.practice.hand_edit_refusal("harness/guidance/guidance.py")).to(equal(""))
+
+
+with description("An implementation fidelity's instructions"):
+    with before.all:
+        self.clean_engineering = CleanEngineering()
+        self.stories = Stories()
+        self.bdd = Bdd()
+        self.ddd = Ddd()
+
+    with it("should name the class tools at the Clean Engineering code fidelity"):
+        expect(self.clean_engineering.fidelities["code"].instructions).to(contain("ooad-class.new_member", "ooad-class.set_bases", "module.set_dependencies"))
+
+    with it("should name the scenario and step tools at the Stories acceptance tests fidelity"):
+        expect(self.stories.fidelities["acceptance_tests"].instructions).to(contain("scenario.new_step", "story.rename"))
+
+    with it("should name the describe tools at the BDD development fidelity"):
+        expect(self.bdd.fidelities["development"].instructions).to(contain("context.new_observation", "observation.rename"))
+
+    with it("should name the domain class tools at the DDD tactics fidelity"):
+        expect(self.ddd.fidelities["tactics"].instructions).to(contain("domain-class.new_member"))
+
+    with it("should tell the agent to write by hand only what no node tool writes"):
+        expect(self.clean_engineering.fidelities["code"].instructions).to(contain("by hand only"))

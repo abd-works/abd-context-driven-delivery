@@ -18,7 +18,7 @@ from harness.guidance.guidance_instructions import GuidanceInstructions
 from harness.guidance.practice_formats import PracticeFormats, RenderContent, Rendered, RenderRequest
 from harness.guidance.rule import Rule, RulesCollection
 from harness.guidance.schema import Schema
-from harness.guidance.stages import STAGES, ApproachStage
+from harness.guidance.stages import HARDENING, IMPLEMENTATION, STAGES, ApproachStage
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, FidelityOutput, NamedPaths, PracticeOutput, WorkedSession
 from harness.guidance.working_set import COMPANION_PRACTICE, WorkingSet
 from harness.process.answer_reads import HeldForAnswer
@@ -1220,14 +1220,26 @@ class FidelityGuidance(Guidance):
         """The node tools that change what this fidelity writes, which every action working at it uses in place of a
         hand edit of its model files (``PracticeGuidance.node_tools``); none when its practice has no node toolsets."""
         practice = self.practice_guidance
-        tools = practice.node_tools.of_fidelity(self.name) if practice is not None else []
+        if practice is None:
+            return ""
+        writes_code = self.stage in (IMPLEMENTATION, HARDENING)
+        tools = practice.node_tools.every() if writes_code else practice.node_tools.of_fidelity(self.name)
         if not tools:
             return ""
         listed = "\n".join(f"- `{tool}`" for tool in tools)
+        opening = (
+            "Change what this fidelity's code declares through these MCP tools first, one node at a time: adding, "
+            "renaming, moving and removing what the knowledge graph holds of the code, such as a class, a member, a "
+            "scenario or a describe. Each edit changes the node in the graph and its own lines in the code, and in every "
+            "other active format, so the model and the drawings stay current. Write by hand only what no tool writes, "
+            "such as a body; when a tool fails, refuses or is missing, report it as `mcp-fail-loud` says."
+            if writes_code
+            else "Change this fidelity's model through these MCP tools, one node at a time: each edit changes the node in "
+            "the knowledge graph and only its own lines in its file, and in every other active format."
+        )
         return (
             "#### Node tools\n\n"
-            "Change this fidelity's model through these MCP tools, one node at a time: each edit changes the node in "
-            "the knowledge graph and only its own lines in its file, and in every other active format.\n\n"
+            f"{opening}\n\n"
             f"{listed}\n\n"
             "To make more than one edit, send them together in one call of `graph.batch`, in the order they are to be "
             'made: `edits` is a list of `{"tool": "<one of the tools above>", "arguments": {...}}`, each taking the '
