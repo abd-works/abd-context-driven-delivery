@@ -186,7 +186,7 @@ def _seed_project(root: Path) -> None:
     _write(root, f".sessions/{DESIGN_REVIEW}/session.json", json.dumps({"name": DESIGN_REVIEW, "title": "Design review", "workpath": str(root / "design"), **EVERY_STAGE}))
     _write(root, f".sessions/{DESIGN_REVIEW}/session.log", "")
     _write(root, REVIEW_MAP, VIOLATING_MAP_TEXT)
-    review = {"practices": {key: {"enabled": False} for key in ("ux", "ddd", "bdd", "clean_engineering")}, "outputs": {"stories": {"root": ".context"}}}
+    review = {"practices": {key: {"enabled": False} for key in ("ux", "ddd", "bdd", "clean_engineering")}}
     _write(root, f".sessions/{STORY_REVIEW}/session.json", json.dumps({"name": STORY_REVIEW, "title": "Story review", "workpath": str(root / "review"), **review, **EVERY_STAGE}))
     _write(root, f".sessions/{STORY_REVIEW}/session.log", "")
 
@@ -228,7 +228,7 @@ def _seed_plain_folder(root: Path) -> None:
     _write(root, PLAIN_NOTE, "a note\n")
     practices = {key: {"enabled": False} for key in ("ux", "ddd", "bdd", "clean_engineering")}
     practices["stories"] = {"enabled": True, "formats": {"story_map": ["markdown"]}}
-    plain = {"guidance": {"stages": ["discovery"]}, "practices": practices, "outputs": {"stories": {"root": ".context"}}}
+    plain = {"guidance": {"stages": ["discovery"]}, "practices": practices}
     _write(root, f".sessions/{PLAIN_WORK}/session.json", json.dumps({"name": PLAIN_WORK, "title": "Plain work", **plain}))
     _write(root, f".sessions/{PLAIN_WORK}/session.log", "")
 

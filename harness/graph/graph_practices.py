@@ -13,6 +13,7 @@ from harness.guidance.practice_catalogue import UnknownPractice
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
+    from harness.graph.node_filter import FilterRequest
     from harness.graph.records_restored import RecordsRestored
     from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedGraphFile
     from harness.graph.seed_graph import CheckoutMove
@@ -25,6 +26,15 @@ class SwitchedOn(Protocol):
 
     @property
     def working(self) -> list[str]: ...
+
+
+class NarrowedBy(Protocol):
+    """What narrows a graph's views to the work of one session: the node paths, by practice key, of every area the
+    session holds (``shown_areas``), as its three areas hold them; none while it holds none, so its views show the whole
+    graph. The graph holds every node all the same, and its rules and links run on the whole of it."""
+
+    @property
+    def shown_areas(self) -> dict[str, list[str]]: ...
 
 
 class GraphPractices:
@@ -51,6 +61,9 @@ class GraphPractices:
         # What switches the practices on for the graph's views: the session the graph works for, which holds every
         # practice it has in the graph and shows those switched on; none for a graph no session holds, which shows all.
         self.switched_on_by: SwitchedOn | None = None
+        # What narrows the graph's views to a session's areas: the session the graph works for; none for a graph no
+        # session holds, whose views show every node (``narrowed``).
+        self.narrowed_by: NarrowedBy | None = None
         # The practices whose explorer trees are rebuilt but not yet placed (``rebuild_trees``), placed when a node's
         # place is read; a call reading one waits while another places them.
         self._trees_to_place: dict[str, PracticeGuidance] = {}
@@ -71,6 +84,15 @@ class GraphPractices:
             return dict(self.held)
         working = self.switched_on_by.working
         return {key: practice for key, practice in self.held.items() if key in working}
+
+    def narrowed(self, request: FilterRequest | None) -> FilterRequest | None:
+        """request with the areas the session the graph works for narrows its views to (``narrowed_by``), so an
+        explorer tree or branch shows only the nodes at or under them and the nodes on the way to them; request as it
+        is when it names its own areas, when no session narrows the graph, or when the session holds no area."""
+        if self.narrowed_by is None or (request or {}).get("areas"):
+            return request
+        areas = self.narrowed_by.shown_areas
+        return {**(request or {}), "areas": areas} if areas else request
 
     def named(self, key: str) -> PracticeGuidance:
         """The practice called key, opened in the graph on the folder it last loaded the first time it is asked for: the

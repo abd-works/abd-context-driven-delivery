@@ -55,7 +55,7 @@ def _seed_bookshop(root: Path) -> None:
         (root / path).write_text(text, encoding="utf-8")
     practices = {key: {"enabled": False} for key in ("ux", "ddd", "bdd", "clean_engineering")}
     practices["stories"] = {"enabled": True, "formats": {"story_map": ["markdown"]}}
-    session = {"name": BOOKSHOP, "title": "Bookshop", "guidance": {"stages": ["discovery"]}, "practices": practices, "outputs": {"stories": {"root": ".context"}}}
+    session = {"name": BOOKSHOP, "title": "Bookshop", "guidance": {"stages": ["discovery"]}, "practices": practices}
     (root / f".sessions/{BOOKSHOP}").mkdir(parents=True)
     (root / f".sessions/{BOOKSHOP}/session.json").write_text(json.dumps(session), encoding="utf-8")
     (root / f".sessions/{BOOKSHOP}/session.log").write_text("", encoding="utf-8")

@@ -12,14 +12,16 @@ from space.session.session_record import SessionFieldOwnedError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 # Seed: a session.json as a server before the typed record wrote it: a practice's on-switch and formats under
-# ``practices``, its roots and file names apart under ``outputs``, and the checkout's folder it never read.
+# ``practices``, its roots and file names apart under ``outputs``, and the checkout's folder it never read; and a root a
+# person chose for a practice and roots for a fidelity, as a session kept them before the repository's config named
+# where each practice writes.
 _OLD_SHAPE = {
     "name": "refund-order",
     "title": "Refund an order",
     "stage": "Specification",
     "stage_mark": "done",
     "repo_path": "C:/somewhere",
-    "practices": {"stories": {"enabled": False, "formats": {"story_map": "drawio", "scenarios": ["markdown", "python"]}}},
+    "practices": {"stories": {"enabled": False, "root": "docs/stories", "formats": {"story_map": "drawio", "scenarios": ["markdown", "python"]}}},
     "outputs": {"stories": {"root": "docs/stories", "scenarios": {"roots": ["story_tests/refund", "story_tests/returns"]}, "story_map": {"root": ".context", "markdown": "refund-map.md"}}},
 }
 
@@ -40,17 +42,8 @@ with description("a session's record") as self:
         with it("should read the practice as turned off"):
             expect(self.session.record.fields.practice("stories").enabled).to(equal(False))
 
-        with it("should read the practice's chosen root"):
-            expect(self.session.record.fields.practice("stories").root).to(equal("docs/stories"))
-
         with it("should read a format kept as one word as a list of one"):
             expect(self.session.record.fields.practice("stories").fidelity("story_map").formats).to(equal(["drawio"]))
-
-        with it("should read a fidelity's one root as its roots"):
-            expect(self.session.record.fields.practice("stories").fidelity("story_map").roots).to(equal([".context"]))
-
-        with it("should read a fidelity's several roots"):
-            expect(self.session.record.fields.practice("stories").fidelity("scenarios").roots).to(equal(["story_tests/refund", "story_tests/returns"]))
 
         with it("should read the file name chosen for a format"):
             expect(self.session.record.fields.practice("stories").fidelity("story_map").file_names).to(equal({"markdown": "refund-map.md"}))
@@ -60,13 +53,12 @@ with description("a session's record") as self:
                 self.session.record.update(lambda fields: setattr(fields, "title", "Refund an order in full"), "title")
                 self.saved = json.loads(self.file.read_text(encoding="utf-8"))
 
-            with it("should keep each practice's state in one entry"):
+            with it("should keep each practice's state in one entry, with no root for the practice or its fidelities"):
                 expect(self.saved["practices"]["stories"]).to(equal({
                     "enabled": False,
-                    "root": "docs/stories",
                     "fidelities": {
-                        "story_map": {"formats": ["drawio"], "roots": [".context"], "file_names": {"markdown": "refund-map.md"}},
-                        "scenarios": {"formats": ["markdown", "python"], "roots": ["story_tests/refund", "story_tests/returns"]},
+                        "story_map": {"formats": ["drawio"], "file_names": {"markdown": "refund-map.md"}},
+                        "scenarios": {"formats": ["markdown", "python"]},
                     },
                 }))
 

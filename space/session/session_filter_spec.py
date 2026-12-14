@@ -71,6 +71,9 @@ with description("the three areas a session filters its graph by") as self:
             self.session.record.update(lambda fields: setattr(fields, "title", "Fill the whole cart"), "title")
             expect("filter" in self.saved()).to(equal(False))
 
+        with it("should narrow its views to no area, so they show the whole graph"):
+            expect(self.session.filter.shown_areas).to(equal({}))
+
     with context("with the primary area of change set to a sub-epic and a story of the story map"):
         with before.each:
             self.session.filter.set("primary_area_of_change", "stories", [FILL_CART, ADD_BOOK])
@@ -128,6 +131,17 @@ with description("the three areas a session filters its graph by") as self:
                     "primary_area_of_change": {"stories": [FILL_CART, ADD_BOOK]},
                     "areas_impacted": {"stories": [PAY]},
                     "areas_depended_on": {"clean_engineering": ["shop/payment"]},
+                }))
+
+        with context("then a story the primary area holds also set as an area impacted, and the code it uses as an area depended on"):
+            with before.each:
+                self.session.filter.set("areas_impacted", "stories", [ADD_BOOK, PAY])
+                self.session.filter.set("areas_depended_on", "clean_engineering", ["shop/payment"])
+
+            with it("should narrow its views to every area's paths by practice, each once, in the order the areas come"):
+                expect(self.session.filter.shown_areas).to(equal({
+                    "stories": [FILL_CART, ADD_BOOK, PAY],
+                    "clean_engineering": ["shop/payment"],
                 }))
 
     with context("with the areas worked out from the graph for a primary area of change"):

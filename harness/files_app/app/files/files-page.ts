@@ -208,7 +208,7 @@ export class FilesPage {
   private async readPlace(): Promise<void> {
     try {
       const session = await this.session.show()
-      if (session) this.store.change(() => ({ place: [session.repoName, session.branch, session.root].filter(Boolean).join(' · '), practices: Object.values(session.practices ?? {}) }))
+      if (session) this.store.change(() => ({ place: [session.repoName, session.branch, session.root].filter(Boolean).join(' · ') }))
     } catch (failure) {
       this.notices.fail(`The Files app did not read where the session works: ${reasonOf(failure)}`, 'Opening the Files app, calling session.show', { kind: 'session_roots' })
     }

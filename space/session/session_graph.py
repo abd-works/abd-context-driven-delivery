@@ -215,6 +215,7 @@ class SessionGraph(WriteFailuresTold):
         session = self._session
         graph = Graph(output.guidance for output in self._practices.every.values())
         graph.practices.switched_on_by = self._practices
+        graph.practices.narrowed_by = session.filter
         graph.kept_in = session.work_folder
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
@@ -451,8 +452,9 @@ class SessionGraph(WriteFailuresTold):
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
         chooses any), to the files listed, each named from the project, which the filter names as the graph names its
-        files, from its folder, a file above it with ``..``, and to the format groups the session's guidance selection
-        chose, so a view shows only what those formats hold (*Filter* ``formats``). None when the view keeps no node: no
+        files, from its folder, a file above it with ``..``, to the format groups the session's guidance selection
+        chose, so a view shows only what those formats hold (*Filter* ``formats``), and to the session's areas when it
+        holds any (*Filter* ``areas``). None when the view keeps no node: no
         file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
         if not listed or not practices:
@@ -461,7 +463,7 @@ class SessionGraph(WriteFailuresTold):
         paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
         formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
-        return {**chosen, "practices": practices, "paths": paths, "formats": formats}
+        return self.graph.practices.narrowed({**chosen, "practices": practices, "paths": paths, "formats": formats})
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those the graph's views show, the ones switched on (``graph.practices.shown``),

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 
-from expects import be_false, be_true, contain, equal, expect
+from expects import be_false, contain, equal, expect
 
 from space.kanban.card_name import NAME_LENGTH_LIMIT, TicketNameTakenError, TitleNamesNothingError, TitleTooLongError
 from space.kanban.session_board_examples import (
@@ -113,38 +113,6 @@ def _(s):
     @s.then("checkout-flow's root reads src/visits")
     def _(world):
         expect(world.chosen["workpath"]).to(equal(VISITS_ROOT))
-
-    @s.and_("each practice's default root sits under src/visits")
-    def _(world):
-        expect(all(entry["root"].startswith(VISITS_ROOT) for entry in world.chosen["practices"].values())).to(be_true)
-
-
-@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose one practice's root and go back to its default")
-def _(s):
-    @s.given("checkout-flow's Stories practice writes under its default root")
-    def _(world):
-        world.project.seed_session(CHECKOUT_FLOW)
-        world.ticket = world.Ticket.load(CHECKOUT_FLOW.name)
-
-    @s.when("the Person chooses src/billing for checkout-flow's Stories root")
-    def _(world):
-        world.chosen = world.data_of(world.ticket.session.practice("stories").choose_root(path=BILLING_ROOT))
-
-    @s.then("the Stories root reads src/billing, chosen by the Person")
-    def _(world):
-        expect((world.chosen["root"], world.chosen["is_root_chosen"])).to(equal((BILLING_ROOT, True)))
-
-    @s.and_("every other practice stays on its default root")
-    def _(world):
-        expect([name for name, entry in world.data_of(world.ticket)["session"]["practices"].items() if entry["is_root_chosen"]]).to(equal(["stories"]))
-
-    @s.when("the Person puts Stories back on its default root")
-    def _(world):
-        world.chosen = world.data_of(world.ticket.session.practice("stories").use_default_root())
-
-    @s.then("the Stories root is the default again")
-    def _(world):
-        expect(world.chosen["is_root_chosen"]).to(be_false)
 
 
 @shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title that gives a ticket no name")

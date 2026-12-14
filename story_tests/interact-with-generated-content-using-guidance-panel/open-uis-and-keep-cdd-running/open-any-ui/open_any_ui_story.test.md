@@ -158,20 +158,20 @@ Requested 2026-11-18 (Nov 18 demo fixes): "Whiteboard entry opens as an external
 | `.context/story-map.md:579-581` | Requested (2026-11-06): the Graph app loads only the ticket's session folders; Requested (2026-11-12): a graph widget on the ticket, beside its folder and file icons, opens the graph on the ticket's scope |
 | `space/session/session.py:222-243` | Observed: a session's graph holds only the practices it enabled |
 
-#### Scenario: The ticket's graph widget opens the graph on the ticket's practice roots
+#### Scenario: The ticket's graph widget shows the ticket's areas of the graph
 
-*Given* ++checkout-flow++'s practice roots are harness/.context/stories, harness/.context/ux and harness/.context  
-  *And* ++billing-report++, another ticket on the same board, keeps its own story map under its practice roots billing/.context/stories and billing/.context  
+*Given* ++checkout-flow++'s primary area of change is the epic Move Work Forward From Chat Bar  
+  *And* ++billing-report++, another ticket on the same board, works on the epic Report Billing of the same story map  
 *When* the Person opens the knowledge graph from ++checkout-flow++'s graph widget  
-*Then* the Graph app opens on ++checkout-flow++'s practice roots: harness/.context/stories, harness/.context/ux and harness/.context  
-  *And* no folder of ++billing-report++ is loaded, so its story map is not on the graph
+*Then* the Graph app's Stories tree shows the epic Move Work Forward From Chat Bar  
+  *And* it shows no node of Report Billing, which is outside ++checkout-flow++'s areas
 
-#### Scenario: Another ticket's graph widget rescopes the open graph
+#### Scenario: Another ticket's graph widget shows that ticket's areas of the graph
 
-*Given* the knowledge graph is open on ++checkout-flow++'s practice roots  
+*Given* the knowledge graph is open on ++checkout-flow++'s areas  
 *When* the Person opens the knowledge graph from ++billing-report++'s graph widget  
-*Then* the Graph app shows ++billing-report++'s practice roots: billing/.context/stories and billing/.context  
-  *And* no folder of ++checkout-flow++ is loaded, so its story map is not on the graph
+*Then* the Graph app's Stories tree shows the epic Report Billing  
+  *And* it shows no node of Move Work Forward From Chat Bar, which is outside ++billing-report++'s areas
 
 ### Evidence
 

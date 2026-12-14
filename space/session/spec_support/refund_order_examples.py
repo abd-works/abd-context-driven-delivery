@@ -1,5 +1,5 @@
-"""Seeds for a session rooted on the pieces its ticket works on: the ticket refund-order, whose Refund aggregate sits
-beside Payment's in a small project, one folder per aggregate, package and sub-epic."""
+"""Seeds for the session of the ticket refund-order, whose Refund aggregate sits beside Payment's in a small project,
+one folder per aggregate, package and sub-epic."""
 
 from __future__ import annotations
 
@@ -26,8 +26,6 @@ REFUND_STORIES = "story_tests/manage-orders/refund-order"
 PAYMENT_DOMAIN = "domain/orders/payment"
 PAYMENT_CODE = "src/orders/payment"
 PLACE_ORDER_STORIES = "story_tests/manage-orders/place-order"
-# Seed: a sub-epic of another epic that holds a story test of the Refund aggregate, found after the roots are set.
-RETURN_PARCEL_STORIES = "story_tests/ship-orders/return-parcel"
 # An aggregate's code carries its stereotype, which tells DDD the file is a domain's.
 REFUND_AGGREGATE = f"{REFUND_DOMAIN}/refund.py"
 REFUND_POLICY = f"{REFUND_CODE}/refund_policy.py"
@@ -43,12 +41,9 @@ REFUND_ORDER_FILES = {
     REFUND_SHARED_STORY: "x = 1\n",
     REFUND_STORY_TEST: "x = 1\n",
     f"{PLACE_ORDER_STORIES}/place_order_story.test.md": "x = 1\n",
-    f"{RETURN_PARCEL_STORIES}/return-parcel.story.shared.py": "x = 1\n",
 }
 # Seed: the files refund-order's branch changed, one piece of Refund for each practice.
 REFUND_ORDER_CHANGES = (REFUND_AGGREGATE, REFUND_POLICY, REFUND_SCENARIOS, REFUND_SHARED_STORY)
-# The practices and fidelities refund-order's session roots, each by its practice's and its own name.
-ROOTED_FIDELITIES = (("ddd", "model"), ("ddd", "tactics"), ("clean_engineering", "code"), ("stories", "scenarios"), ("stories", "acceptance_tests"))
 
 
 class ChangedOnBranch:
@@ -79,7 +74,7 @@ class RefundOrderSession:
         guidance = self.session.practice(practice)
         return guidance.of_fidelity(guidance.fidelities.entries[fidelity])
 
-    def roots(self, practice: str, fidelity: str) -> list[str]:
+    def folders(self, practice: str, fidelity: str) -> list[str]:
         """The folders fidelity writes under, each a path from the project."""
         return [root.resolve().relative_to(self.repo.resolve()).as_posix() for root in self.output(practice, fidelity).roots]
 

@@ -154,6 +154,17 @@ class SessionFilter:
         kept = self._kept(self._session.record.fields)
         return {area: kept.get(area, {}) for area in AREAS}
 
+    @property
+    def shown_areas(self) -> Area:
+        """The node paths, by practice, of every area together, each once, in the order the areas come: what the
+        session's views of its graph show (``GraphPractices.narrowed_by``); none while no area holds any, so its views
+        show the whole graph."""
+        shown: Area = {}
+        for paths_by_practice in self.areas.values():
+            for practice, paths in paths_by_practice.items():
+                shown[practice] = list(dict.fromkeys([*shown.get(practice, []), *paths]))
+        return shown
+
     def of(self, area: str) -> Area:
         """The node paths, by practice, area holds."""
         return self.areas[self._known(area)]

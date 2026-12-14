@@ -83,38 +83,6 @@ def _(s):
         expect(world.outputs["markdown"]).to(equal([at_work(world, ".context/story-map.md")]))
 
 
-@shared_stories.scenario("Resolve Fidelity Output Paths", "Use the practice's root named in session.json")
-def _(s):
-    @s.given("alpha's session.json names docs/stories as the stories root")
-    def _(world):
-        world.project.seed_session(ALPHA)
-        world.project.seed_session_fields(ALPHA, outputs={"stories": {"root": "docs/stories"}})
-
-    @s.when("Claude Code asks where story_map's files go")
-    def _(world):
-        world.outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].fidelities["story_map"].session_output.written.output_paths()
-
-    @s.then("the markdown file is /work/docs/stories/.context/story-map.md")
-    def _(world):
-        expect(world.outputs["markdown"]).to(equal([at_work(world, "docs/stories/.context/story-map.md")]))
-
-
-@shared_stories.scenario("Resolve Fidelity Output Paths", "Prefer the fidelity's own root")
-def _(s):
-    @s.given("alpha's session.json names docs/stories for stories and docs/map for story_map")
-    def _(world):
-        world.project.seed_session(ALPHA)
-        world.project.seed_session_fields(ALPHA, outputs={"stories": {"root": "docs/stories", "story_map": {"root": "docs/map"}}})
-
-    @s.when("Claude Code asks where story_map's files go")
-    def _(world):
-        world.outputs = world.sessions.held.load(world.project.sessions / ALPHA.name).practices["stories"].fidelities["story_map"].session_output.written.output_paths()
-
-    @s.then("the drawio file is /work/docs/map/.context/story-map.drawio")
-    def _(world):
-        expect(world.outputs["drawio"]).to(equal([at_work(world, "docs/map/.context/story-map.drawio")]))
-
-
 @shared_stories.scenario("Resolve Fidelity Output Paths", "Rename a single-file output and keep a pattern")
 def _(s):
     @s.given("alpha's session.json names our-map.md for story_map's markdown and one-file.py for scenarios' python")

@@ -21,6 +21,7 @@ from harness.installation.files import CommandInstallation  # noqa: E402
 from harness.whiteboard import Whiteboard  # noqa: E402
 from harness.installation.ide_layout import IdeLayout  # noqa: E402
 from harness.installation.install_target import InstallTarget  # noqa: E402
+from harness.installation.context_config import ContextConfig  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from harness.installation.json_file import JsonFileUnreadable  # noqa: E402
 from space.kanban.format_choice import FormatChoice
@@ -263,20 +264,13 @@ with description("the board tools") as self:
                     saved = json.loads((self.project.sessions / "pet-visits" / "session.json").read_text(encoding="utf-8"))
                     expect(saved["workpath"]).to(equal("src/visits"))
 
-            with context("that a person has chosen as one practice's root"):
+            with context("that the project's config names as one practice's folder"):
                 with before.each:
-                    self.chosen = self.project.call("practice-session-output.choose_root", session=session_file_of("pet-visits"), practice="stories", path="src/visits")
+                    ContextConfig(self.project.root).update(practice_folders={"stories": "src/visits"})
 
                 with it("should write that practice's files there"):
                     files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="stories-story-map")["markdown"]
                     expect(files[0]["path"]).to(start_with("src/visits/"))
-
-                with context("and then a new workpath for the ticket"):
-                    with before.each:
-                        self.moved = self.project.call("session.choose_workpath", session=session_file_of("pet-visits"), path="src")
-
-                    with it("should keep that practice writing to the folder chosen for it"):
-                        expect(self.moved["practices"]["stories"]["root"]).to(equal("src/visits"))
 
         # (S) Person --> Set Stage WIP Limit
         with it("should give every stage a limit of 3 tickets until a person sets one"):
@@ -889,7 +883,8 @@ with description("the board tools") as self:
                     docs = project.root / "docs" / ".context"
                     docs.mkdir(parents=True)
                     (docs / "story-map.md").write_text("# Story map\n", encoding="utf-8")
-                    fields = {"outputs": {"stories": {"root": "docs", "story_map": {"markdown": "story-map.md"}}}}
+                    ContextConfig(project.root).update(practice_folders={"stories": "docs"})
+                    fields = {"outputs": {"stories": {"story_map": {"markdown": "story-map.md"}}}}
                     (project.sessions / "pet-visits" / "session.json").write_text(json.dumps({"name": "pet-visits", **fields}), encoding="utf-8")
 
                 self.generated = generated
@@ -920,12 +915,12 @@ with description("the board tools") as self:
                 opened = self.project.call("session.read_file", session=session_file_of("pet-visits"), path="docs/.context/gone.md")
                 expect((opened["path"], opened["text"], opened["version"], opened["language"])).to(equal(("docs/.context/gone.md", "", "", "markdown")))
 
-            # A practice root is a folder of the project, which a page may name by its whole path.
-            with it("should return the text of a file named by its whole path under a practice root"):
+            # A practice's folder is a folder of the project, which a page may name by its whole path.
+            with it("should return the text of a file named by its whole path under a practice's folder"):
                 worktree = self.project.root / "kanban-worktree"
                 worktree.mkdir(exist_ok=True)
                 (worktree / "story-map.md").write_text("# Worktree map\n", encoding="utf-8")
-                self.project.call("practice-session-output.choose_root", session=session_file_of("pet-visits"), practice="stories", path=str(worktree))
+                ContextConfig(self.project.root).update(practice_folders={"stories": str(worktree)})
                 opened = self.project.call("session.read_file", session=session_file_of("pet-visits"), path=(worktree / "story-map.md").as_posix())
                 expect(opened["text"]).to(equal("# Worktree map\n"))
 
@@ -1224,7 +1219,7 @@ with description("the board tools") as self:
                 session_file = self.project.sessions / "sign-up" / "session.json"
                 session = json.loads(session_file.read_text(encoding="utf-8"))
                 session_file.write_text(json.dumps({**session, "workpath": str(self.project.root / "app")}), encoding="utf-8")
-                self.project.call("practice-session-output.choose_root", session=session_file_of("sign-up"), practice="ux", path="app/ux")
+                ContextConfig(self.project.root).update(practice_folders={"ux": "ux"})
                 canvas = self.project.root / "app" / "ux" / "design-canvas" / "version-1" / "project" / "canvas.json"
                 canvas.parent.mkdir(parents=True)
                 canvas.write_text("{}", encoding="utf-8")
@@ -1242,7 +1237,7 @@ with description("the board tools") as self:
                 session_file = self.project.sessions / "sign-up" / "session.json"
                 session = json.loads(session_file.read_text(encoding="utf-8"))
                 session_file.write_text(json.dumps({**session, "workpath": str(self.project.root / "app")}), encoding="utf-8")
-                self.project.call("practice-session-output.choose_root", session=session_file_of("sign-up"), practice="ux", path="app/ux")
+                ContextConfig(self.project.root).update(practice_folders={"ux": "ux"})
                 view = self.project.root / "app" / "ux" / "src" / "CheckoutView.tsx"
                 view.parent.mkdir(parents=True)
                 view.write_text("export function CheckoutView() {}\n", encoding="utf-8")
@@ -1709,10 +1704,10 @@ with description("the board tools") as self:
                 "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
-                "session.choose_workpath", "session.folder_files", "session.workpath_files", "session.all_files", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show",
+                "session.choose_workpath", "session.folder_files", "session.workpath_files", "session.all_files", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
                 "session.guidance_selection", "session.toggle_guidance", "session.guidance_selection_after", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
-                "practice-session-output.enable", "practice-session-output.choose_root", "practice-session-output.add_root", "practice-session-output.use_default_root", "fidelity-session-output.choose_root", "fidelity-session-output.add_root", "fidelity-session-output.propose_roots", "fidelity-session-output.choose_format",
+                "practice-session-output.enable", "fidelity-session-output.choose_format",
                 "backlog-item.create", "backlog-item.start", "backlog-item.start_under", "backlog-item.edit_text", "backlog-item.move_before",
                 "backlog-item.move_after", "backlog-item.nest_under", "backlog-item.leave_parent", "backlog-item.delete",
             }))

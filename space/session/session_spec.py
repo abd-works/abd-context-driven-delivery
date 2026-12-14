@@ -23,6 +23,7 @@ from expects import be, be_a, contain, end_with, equal, expect, have_len, raise_
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_reads import GraphReads
+from harness.installation.context_config import ContextConfig
 from harness.graph.render_stamps import RenderedBy
 from harness.guidance.guidance import PracticeGuidance
 from harness.installation.data_class import data_of
@@ -698,8 +699,6 @@ with description("a session"):
             # default formats than main's: the ticket reads its own, whichever checkout's sessions read the ticket.
             with context("that the repository's own sessions read, with a config.json of its own in its worktree"):
                 with before.each:
-                    from harness.installation.context_config import ContextConfig
-
                     ContextConfig(self.repo).update(practice_folders={"stories": "main-stories"})
                     ContextConfig(self.worktree).update(practice_folders={"stories": "ticket-stories"})
                     self.session = self.home.sessions(self.repo).named("alpha")
@@ -1438,45 +1437,21 @@ with description("a practice"):
                     (self.work / ".context" / "story-map.md").write_text("# Map\n", encoding="utf-8")
                     expect(self.session.session_files.file_manager.read(".context/story-map.md").text).to(equal("# Map\n"))
 
-            with context("with session.json naming a root folder for the practice"):
+            with context("with the repository's config naming a folder for the practice"):
                 with before.each:
-                    self.write_overrides({"stories": {"root": "docs/stories"}})
+                    ContextConfig(self.repo).update(practice_folders={"stories": "docs/stories"})
 
-                with it("should use that root"):
+                with it("should write the practice's files under that folder"):
                     outputs = self.fidelity.session_output.written.output_paths()
                     expect(outputs["markdown"]).to(equal([(self.work / "docs/stories/.context/story-map.md").resolve().as_posix()]))
 
-            with context("that a person chooses a folder as the practice's root"):
-                with it("should write the practice's files under that folder"):
-                    self.stories.keep_root(self.work / "docs")
-                    expect(self.stories.folder).to(equal((self.work / "docs").resolve()))
-
-                with it("should say the practice root is chosen"):
-                    self.stories.keep_root(self.work / "docs")
-                    expect(self.stories.is_root_chosen).to(equal(True))
-
-                with context("that is then put back to the default"):
-                    with it("should say the practice root is not chosen"):
-                        self.stories.keep_root(self.work / "docs")
-                        self.stories.use_default_root()
-                        expect(self.stories.is_root_chosen).to(equal(False))
-
-                with context("that then moves the session's workpath"):
-                    with it("should still write the practice's files under that folder"):
-                        self.stories.keep_root(self.work / "docs")
-                        self.session.choose_workpath("work/inner")
-                        expect(self.stories.folder).to(equal((self.work / "docs").resolve()))
-
-            with context("that a person chooses a folder inside .context as the practice's root"):
+            with context("with the repository's config naming a folder inside .context for the practice"):
                 with before.each:
-                    self.stories.keep_root(self.work / ".context" / "stories")
+                    ContextConfig(self.repo).update(practice_folders={"stories": ".context/stories"})
 
                 with it("should write the practice's documents in that folder itself"):
                     outputs = self.fidelity.session_output.written.output_paths()
                     expect(outputs["markdown"]).to(equal([(self.work / ".context" / "stories" / "story-map.md").resolve().as_posix()]))
-
-                with it("should say the practice root is chosen"):
-                    expect(self.stories.is_root_chosen).to(equal(True))
 
                 with it("should write the scenarios in the story_tests beside that .context"):
                     outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
@@ -1485,68 +1460,19 @@ with description("a practice"):
                         (self.work / "story_tests" / "{epic}/{epic_snake}_story.test.md").resolve().as_posix(),
                     ]))
 
-                with context("and the scenarios' own root one epic's folder in story_tests"):
-                    with it("should write the scenarios under that epic's folder only"):
-                        self.write_overrides({"stories": {"root": ".context/stories", "scenarios": {"root": "story_tests/manage-orders"}}})
-                        outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
-                        expect(outputs["markdown"]).to(equal([
-                            (self.work / "story_tests" / "manage-orders" / "{sub-epic}/{story_snake}_story.test.md").resolve().as_posix(),
-                            (self.work / "story_tests" / "manage-orders" / "{epic_snake}_story.test.md").resolve().as_posix(),
-                        ]))
-
-                with context("and a person chooses one epic's folder for the scenarios"):
-                    with it("should write the scenarios there and keep the story map in the practice's root"):
-                        self.stories.of_fidelity(self.stories.fidelities.entries["scenarios"]).choose_root("work/story_tests/manage-orders")
-                        scenarios = self.stories.fidelities["scenarios"].session_output.written.output_paths()["markdown"]
-                        story_map = self.fidelity.session_output.written.output_paths()["markdown"]
-                        expect((scenarios, story_map)).to(equal((
-                            [
-                                (self.work / "story_tests" / "manage-orders" / "{sub-epic}/{story_snake}_story.test.md").resolve().as_posix(),
-                                (self.work / "story_tests" / "manage-orders" / "{epic_snake}_story.test.md").resolve().as_posix(),
-                            ],
-                            [(self.work / ".context" / "stories" / "story-map.md").resolve().as_posix()],
-                        )))
-
-                with context("and the scenarios' roots the folders of the sub-epics the session works on"):
-                    with before.each:
-                        self.write_overrides({"stories": {"root": ".context/stories", "scenarios": {"roots": ["story_tests/manage-orders/place-order", "story_tests/ship-orders/track-parcel"]}}})
-
-                    with it("should write the scenarios under each sub-epic's folder, and nowhere else in story_tests"):
-                        outputs = self.stories.fidelities["scenarios"].session_output.written.output_paths()
-                        expect(outputs["markdown"]).to(equal([
-                            (self.work / "story_tests" / "manage-orders" / "place-order" / "{story_snake}_story.test.md").resolve().as_posix(),
-                            (self.work / "story_tests" / "ship-orders" / "track-parcel" / "{story_snake}_story.test.md").resolve().as_posix(),
-                        ]))
-
-                    with it("should let the session's file manager read a story test in the second sub-epic"):
-                        story_test = self.work / "story_tests" / "ship-orders" / "track-parcel" / "track-parcel.story.shared.py"
-                        story_test.parent.mkdir(parents=True)
-                        story_test.write_text("shared_stories = None\n", encoding="utf-8")
-                        expect(self.session.session_files.in_root(story_test.resolve())).to(equal(True))
-
-                with context("and a person adds a second sub-epic's folder to the scenarios' roots"):
-                    with it("should write the scenarios under both folders"):
-                        scenarios = self.stories.of_fidelity(self.stories.fidelities.entries["scenarios"])
-                        scenarios.choose_root("work/story_tests/manage-orders/place-order")
-                        scenarios.add_root("work/story_tests/ship-orders/track-parcel")
-                        expect(self.stories.fidelities["scenarios"].session_output.written.output_paths()["markdown"]).to(equal([
-                            (self.work / "story_tests" / "manage-orders" / "place-order" / "{story_snake}_story.test.md").resolve().as_posix(),
-                            (self.work / "story_tests" / "ship-orders" / "track-parcel" / "{story_snake}_story.test.md").resolve().as_posix(),
-                        ]))
-
                 with it("should let the session's file manager read the story tests in that story_tests"):
                     story_test = self.work / "story_tests" / "manage-orders" / "place-order" / "place-order.story.shared.py"
                     story_test.parent.mkdir(parents=True)
                     story_test.write_text("shared_stories = None\n", encoding="utf-8")
                     expect(self.session.session_files.file_manager.read("story_tests/manage-orders/place-order/place-order.story.shared.py").text).to(equal("shared_stories = None\n"))
 
-            with context("with session.json naming a root folder for the fidelity too"):
+            with context("whose session.json an older CDD wrote, naming a root folder for the practice and for a fidelity"):
                 with before.each:
                     self.write_overrides({"stories": {"root": "docs/stories", "story_map": {"root": "docs/map"}}})
 
-                with it("should prefer the fidelity's root"):
+                with it("should write where the repository's config says, here the session's own folder"):
                     outputs = self.fidelity.session_output.written.output_paths()
-                    expect(outputs["drawio"]).to(equal([(self.work / "docs/map/.context/story-map.drawio").resolve().as_posix()]))
+                    expect(outputs["drawio"]).to(equal([(self.work / ".context/story-map.drawio").resolve().as_posix()]))
 
             with context("with session.json naming a file for a single-file output"):
                 with before.each:
@@ -1571,8 +1497,6 @@ with description("a practice"):
 
         with context("with config.json practice_folders pointing a practice at the workpath"):
             with before.each:
-                from harness.installation.context_config import ContextConfig
-
                 ContextConfig(self.repo).update(practice_folders={"bdd": "."})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
@@ -1583,8 +1507,6 @@ with description("a practice"):
 
         with context("with config.json formats switching on the diagram formats for every fidelity"):
             with before.each:
-                from harness.installation.context_config import ContextConfig
-
                 ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "claude_artifact"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.stories = self.home.sessions(self.called).current().practice("stories")
@@ -1599,20 +1521,17 @@ with description("a practice"):
                 chosen = self.stories.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
                 expect(chosen.chosen_formats).to(equal(["markdown", "drawio"]))
 
-        with context("with a root a person chose for the practice"):
+        with context("with the repository's config naming a folder for the practice"):
             with before.each:
                 self.custom = self.repo / "custom-bdd"
                 self.custom.mkdir()
-                self.session.practice("bdd").keep_root(self.custom)
+                ContextConfig(self.repo).update(practice_folders={"bdd": str(self.custom)})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.session = self.home.sessions(self.called).current()
                 self.opened = self.session.practice("bdd")
 
             with it("should point that practice's folder at that folder"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.custom.resolve()))
-
-            with it("should keep that folder in the session's session.json and nowhere else"):
-                expect((self.repo / ".context" / "practices.json").exists()).to(equal(False))
 
 
     # The practice is turned off once, and every example reads what that one change saved and shows.
@@ -1674,8 +1593,7 @@ with description("a practice"):
             self.tree = _REPO_ROOT / "harness" / "guidance"
             self.home.sessions(self.repo).switch("alpha", self.work, create=True)
             self.session = self.home.sessions(self.called).current()
-            for practice in ("clean_engineering", "stories", "bdd"):
-                self.session.practice(practice).keep_root(self.tree)
+            ContextConfig(self.repo).update(practice_folders={practice: str(self.tree) for practice in ("clean_engineering", "stories", "bdd")})
             self.home.sessions(self.repo).switch("alpha", create=True)
             self.session = self.home.sessions(self.called).current()
             started = time.perf_counter()
@@ -3220,11 +3138,11 @@ with description("a session whose graph two calls first ask for at once"):
         self.made: list[object] = []
         opened = self.original
 
-        def slow_open(reads, folder):
+        def slow_open(reads, folder, seed=None):
             # A slow read of the saved graph, so both calls are inside their first ask together.
             self.made.append(reads)
             time.sleep(0.2)
-            return opened(reads, folder)
+            return opened(reads, folder, seed)
 
         GraphReads.open_saved = slow_open
         gate = threading.Barrier(2)

@@ -25,7 +25,7 @@ and it shows no other story of the map"), which the story model has no scope for
 from __future__ import annotations
 
 from expects import be, equal, expect
-from space.kanban.knowledge_graph_examples import BILLING_REPORT, CHECKOUT_FLOW, roots_loaded
+from space.kanban.knowledge_graph_examples import BILLING_REPORT, CHECKOUT_FLOW, epics_shown
 from space.kanban.story_test import SharedStories
 
 shared_stories = SharedStories("Deploy Knowledge Graph App With Board State")
@@ -65,4 +65,4 @@ def _(s):
 
     @s.and_("the graph shows billing-report's practice roots on its next read, without a reload")
     def _(world):
-        expect(roots_loaded(world.graph, world.project.root)).to(equal(BILLING_REPORT.roots))
+        expect(epics_shown(world.graph)).to(equal([BILLING_REPORT.epic]))

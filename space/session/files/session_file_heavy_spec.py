@@ -20,6 +20,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph_build import BuildStep
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.installation.context_config import ContextConfig
 from space.session import Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -29,9 +30,9 @@ PRACTICE_CATALOGUE.create_all()
 
 # Seed: the Bookshop project, whose Stories, DDD and Clean Engineering work in three folders of their own.
 _BOOKSHOP = _REPO_ROOT / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
-_SESSION_ROOTS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
+_PRACTICE_FOLDERS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
 _TURNED_OFF = ("ux", "bdd")
-# The code file the viewer opens, under Clean Engineering's root.
+# The code file the viewer opens, under Clean Engineering's folder.
 ORDER_FILE = "src/bookshop/order.py"
 # A call the cdd server answers for a chat's page, which builds the graph in a worker process.
 FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
@@ -42,10 +43,10 @@ def _bookshop_session():
     project = Path(SPEC_FOLDERS.made(prefix="folds-")) / "bookshop"
     copy_tree(_BOOKSHOP, project)
     (project / ".git").mkdir()
+    ContextConfig(project).update(practice_folders=_PRACTICE_FOLDERS)
     record = project / ".sessions" / "main"
     record.mkdir(parents=True)
-    outputs = {key: {"root": root} for key, root in _SESSION_ROOTS.items()}
-    fields = {"name": "main", "outputs": outputs, "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
+    fields = {"name": "main", "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
     (record / "session.json").write_text(json.dumps(fields), encoding="utf-8")
     return Sessions(project).current()
 

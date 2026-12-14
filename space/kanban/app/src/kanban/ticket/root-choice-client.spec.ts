@@ -34,11 +34,6 @@ async function openedFor(ticket: string) {
 
 describe('Choose Session Root', () => {
   describe('with the roots of a ticket open', () => {
-    it("should show the ticket's practices with their roots", async () => {
-      const page = await openedFor(TICKET)
-      expect(Object.keys(page.roots.ticket!.session.practices)).toContain('stories')
-    })
-
     describe('that a person browses into a folder for the session workpath', () => {
       async function browsed() {
         const page = await openedFor(TICKET)
@@ -74,31 +69,6 @@ describe('Choose Session Root', () => {
 
         it('should show the new workpath in the list of roots', async () => {
           expect((await used()).roots.ticket?.session.workpath).toBe('src/visits')
-        })
-      })
-    })
-
-    describe("that a person chooses a folder for one practice's root", () => {
-      async function chosen() {
-        const page = await openedFor(TICKET)
-        await page.roots.browse('stories', 'src/billing')
-        await page.roots.use()
-        return page
-      }
-
-      it("should show it as that practice's chosen root", async () => {
-        expect(ticketOn(await chosen(), TICKET).session.practices.stories).toMatchObject({ root: 'src/billing', is_root_chosen: true })
-      })
-
-      it('should show the chosen root in the list of roots', async () => {
-        expect((await chosen()).roots.ticket?.session.practices.stories).toMatchObject({ root: 'src/billing', is_root_chosen: true })
-      })
-
-      describe('and then goes back to its default', () => {
-        it('should show the practice on its default root', async () => {
-          const page = await chosen()
-          await page.roots.useDefault('stories')
-          expect(ticketOn(page, TICKET).session.practices.stories?.is_root_chosen).toBe(false)
         })
       })
     })
@@ -138,7 +108,7 @@ describe('Choose Session Root', () => {
         expect(ticketOn(await started(), 'gift-cards').session.workpath).toBe('src/visits')
       })
 
-      it("should stay open on the new ticket's roots, so its practices' roots can be set", async () => {
+      it("should stay open on the new ticket, so its areas can be set up with the chat", async () => {
         expect((await started()).store.state.rootChoice?.ticket?.name).toBe('gift-cards')
       })
     })

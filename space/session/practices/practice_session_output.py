@@ -18,8 +18,7 @@ from harness.whiteboard import Whiteboard
 from harness.installation.context_config import CONTEXT_FOLDER
 from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
-from space.session.files.file_manager import DESIGN_CANVAS_KIND, WHITEBOARD_KIND, FileEntry, Publication, inside_version_control
-from space.session.practices.proposed_roots import ProposedRoots, code_extensions
+from space.session.files.file_manager import DESIGN_CANVAS_KIND, WHITEBOARD_KIND, FileEntry, Publication
 from space.session.validation.validation_report import ValidationReports
 
 if TYPE_CHECKING:
@@ -29,6 +28,13 @@ if TYPE_CHECKING:
     from space.session.session_record import FidelityFields, PracticeFields
 
 _OUTPUT_PATTERN_MARKS = {"*", "{"}
+# The extensions of a code format that writes more than one kind of file; any other writes its format's own extension.
+_CODE_EXTENSIONS = {"typescript": (".ts", ".tsx"), "javascript": (".js", ".jsx")}
+
+
+def code_extensions(label: str) -> tuple[str, ...]:
+    """The extensions of the files a code format such as python writes."""
+    return _CODE_EXTENSIONS.get(Format(label).name, (Format(label).extension,))
 
 
 @identity("session_file", "name")
@@ -99,8 +105,8 @@ class PracticeSessionOutput:
 
     @property
     def fields(self) -> PracticeFields:
-        """What session.json keeps for this practice: whether it is on, the root a person chose, and what each of its
-        fidelities keeps, which each fidelity's FidelitySessionOutput reads and saves for itself."""
+        """What session.json keeps for this practice: whether it is on, and what each of its fidelities keeps, which
+        each fidelity's FidelitySessionOutput reads and saves for itself."""
         return self._session.record.fields.practice(self.name)
 
     def change(self, change: Callable[[PracticeFields], object], said: str) -> None:
@@ -142,27 +148,26 @@ class PracticeSessionOutput:
         return self
 
     @property
-    def _chosen_or_configured_root(self) -> str | None:
-        """Where this practice writes, relative to the session's root, when someone said: the root a person chose in
-        this session, else the folder the project's ``.context/config.json`` names for the practice."""
-        return self.fields.root or self._configured_folder.get(
-            self._session.answer, lambda: self._session.context_config.practice_folder(self.name)
-        )
+    def _configured_folder_name(self) -> str | None:
+        """Where this practice writes, relative to the session's root, as the project's ``.context/config.json`` names
+        it (``practice_folders``); none when it names none. A session chooses no folder of its own (the person,
+        2026-12-14: "session now has a filter property remove all roots; and add that to the repo")."""
+        return self._configured_folder.get(self._session.answer, lambda: self._session.context_config.practice_folder(self.name))
 
     @property
     def folder(self) -> Path:
-        """The folder this practice writes its code under: the root chosen or configured,
-        else the practice's own default folder under the session's root, such as src for BDD, or the folder holding the
-        project's UX map for UX."""
-        relative = self._chosen_or_configured_root or self._guidance.default_folder
+        """The folder this practice writes its code under: the folder the project's config names, else the practice's
+        own default folder under the session's root, such as src for BDD, or the folder holding the project's UX map
+        for UX."""
+        relative = self._configured_folder_name or self._guidance.default_folder
         return self._session.paths.folder_under_root(relative)
 
     @property
     def output_root(self) -> Path:
-        """The folder this practice's fidelities declare their outputs under: the root chosen or configured, else the
-        session's root itself. A declared output such as `.context/story-map.md` or `**/*_spec.py` is named from the
-        workpath, so the practice's own default folder is not added."""
-        return self._session.paths.folder_under_root(self._chosen_or_configured_root or ".")
+        """The folder this practice's fidelities declare their outputs under: the folder the project's config names,
+        else the session's root itself. A declared output such as `.context/story-map.md` or `**/*_spec.py` is named
+        from the workpath, so the practice's own default folder is not added."""
+        return self._session.paths.folder_under_root(self._configured_folder_name or ".")
 
     @property
     def output_folders(self) -> set[Path]:
@@ -182,100 +187,6 @@ class PracticeSessionOutput:
             return ""
         latest = CanvasVersions.in_practice_root(self.folder).latest
         return (latest.link or "") if latest is not None else ""
-
-    @property
-    @data_field
-    def root(self) -> str:
-        """The folder this practice writes under, as a path from the project: the one a person chose, or the
-        workpath plus the practice's default folder."""
-        return self._session.paths.from_project(self.folder)
-
-    @property
-    @data_field
-    def is_root_chosen(self) -> bool:
-        """Whether a person chose this practice's root, rather than it being the default."""
-        return bool(self.fields.root)
-
-    @property
-    def is_root_default(self) -> bool:
-        """Whether nobody said where this practice writes: no root chosen in the session, none configured for the
-        project, so it writes under its own default folder."""
-        return not self._chosen_or_configured_root
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def choose_root(self, path: str) -> PracticeSessionOutput:
-        """Write this practice's files under path, a folder in the repository. An empty path, a file, and a folder outside the project are refused: the practice writes its documents into this folder."""
-        root = self.root_named(path)
-        if root.is_file():
-            raise OutputRootRefused(path, f"{path} is a file, and a practice writes its documents into a folder")
-        self.keep_root(root)
-        return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def add_root(self, path: str) -> PracticeSessionOutput:
-        """Add path, a file or a folder in the repository, as a root of every fidelity of this practice, beside the roots each has, kept in session.json, as the Files app's file menu does with Add to practice. An empty path, one outside the project, one inside a .git folder, and one that is already a root of every fidelity of the practice are refused, and no fidelity takes it."""
-        root = self.root_named(path)
-        if all(root in output.roots for output in self.fidelity_outputs):
-            raise OutputRootRefused(path, f"{path} is already a root of {self.short_name}")
-        for output in self.fidelity_outputs:
-            output.add_root(path)
-        return self
-
-    def root_named(self, path: str) -> Path:
-        """The file or folder path names as a root, read from the repository; an empty path, which names nothing, a path
-        outside the project, and a path inside a .git folder, which holds git's own record and no one's work, raise
-        *OutputRootRefused*. A folder that is not there yet is a root the practice writes into."""
-        if not str(path or "").strip():
-            raise OutputRootRefused(path, "an empty path names no folder")
-        project = self._session.checkout.root.resolve()
-        root = (project / path).resolve()
-        # A ticket's session works in its own worktree, beside the repository's own folder; a root may be in either.
-        checkouts = {project, self._session.sessions.repo.root.resolve()}
-        checkout = next((checkout for checkout in checkouts if root.is_relative_to(checkout)), None)
-        if checkout is None:
-            raise OutputRootRefused(path, f"{path} is outside the project {project.as_posix()}")
-        if inside_version_control(root.relative_to(checkout).parts):
-            raise OutputRootRefused(path, f"{path} is inside a .git folder, which holds git's own record, not anyone's work")
-        return root
-
-    @property
-    def kept_roots(self) -> set[Path]:
-        """Every root session.json keeps for a fidelity of this practice, a file or a folder, besides its own root."""
-        return {root for output in self.fidelity_outputs for root in output.kept_roots} - {self.output_root}
-
-    @property
-    @data_field
-    def added_roots(self) -> list[str]:
-        """The files and folders a person added to this practice's fidelities as roots, each a path from the project,
-        in name order: the Files app's file bar shows each at its top, under its own name, the project's top folder as ``.``."""
-        return sorted(self._session.paths.from_project(root) or "." for root in self.kept_roots)
-
-    def keep_root(self, root: Path) -> None:
-        """Write this practice's files under root, kept in session.json relative to the workpath, so the root still
-        names the same folder after the workpath moves."""
-        relative = Path(os.path.relpath(Path(root).resolve(), self._session.work_root)).as_posix()
-        self.change(lambda fields: setattr(fields, "root", relative), f"root {relative}")
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def use_default_root(self) -> PracticeSessionOutput:
-        """Write this practice's files under its default root again: the workpath plus the practice's own folder."""
-        self.change(lambda fields: setattr(fields, "root", ""), "root default")
-        return self
-
-
-class OutputRootRefused(ValueError):
-    """A path was chosen as the root a practice or a fidelity writes under that names no folder of the project: an empty
-    path, a file, or a folder outside the project. Kept as a root, the agent would be told to write its files there."""
-
-    def __init__(self, path: str, reason: str) -> None:
-        super().__init__(f"{reason}; choose a folder in the repository as a root")
-        self.path = path
 
 
 class FormatNotOfferedError(ValueError):
@@ -328,8 +239,6 @@ class FidelitySessionOutput:
         self.validation_reports = ValidationReports(self)
         # The files it writes in the session: where each format goes, which are there, and which the branch changed.
         self.written = WrittenFiles(self)
-        # The folders it proposes for the pieces the session's ticket works on, before a person confirms them as roots.
-        self.proposed_roots = ProposedRoots(self)
         # The formats it offers, worked out from the outputs it declared: kept until it declares others.
         self._offered: tuple[DeclaredOutputs, list[str]] | None = None
 
@@ -382,36 +291,6 @@ class FidelitySessionOutput:
         else its own format."""
         chosen = self.fields.formats
         return self.formats.switched_on if chosen is None else chosen
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def choose_root(self, path: str) -> FidelitySessionOutput:
-        """Write this fidelity's files under path, a folder in the repository, or read path, a file, as its root, apart from its practice's root; an empty path and one outside the project are refused: such as the stories scenarios and acceptance tests of one epic in story_tests/<epic>, while the story map stays in the practice's root, the project's .context."""
-        self.keep_roots([self._practice.root_named(path)])
-        return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def add_root(self, path: str) -> FidelitySessionOutput:
-        """Write this fidelity's files under path as well, a folder in the repository, or read path, a file, as one more root, beside the roots it has; an empty path and one outside the project are refused: such as one more sub-epic's folder in story_tests that the session's ticket works on, so the session holds that sub-epic's scenarios and story tests and no other's."""
-        added = self._relative(self._practice.root_named(path))
-        before = [self._relative(root) for root in self.roots]
-
-        def with_root(fields: FidelityFields) -> None:
-            # Added to the roots the file holds inside the change, so a root another chat adds at the same moment stays.
-            fields.roots = list(dict.fromkeys([*(fields.roots or before), added]))
-
-        self._change(with_root, f"root {added} added")
-        return self
-
-    @mcp
-    @agent_tool
-    @noSessionLog
-    def propose_roots(self, names: list[str]) -> list[str]:
-        """Return the folders this fidelity proposes to write under, each a path from the project as choose_root and add_root take it: the narrowest folder holding each piece the session's branch changed, and each piece names name, such as the aggregate or the story a ticket's text names (an aggregate's folder, a package, a sub-epic's folder in story_tests). Show them to the person and set only those confirmed."""
-        return self.proposed_roots.proposed(names)
 
     @mcp
     @agent_tool
@@ -474,35 +353,12 @@ class FidelitySessionOutput:
 
     @property
     def fields(self) -> FidelityFields:
-        """What session.json keeps for this fidelity: the formats chosen, its own roots, and a file name per format for
-        a single-file output."""
+        """What session.json keeps for this fidelity: the formats chosen, and a file name per format for a single-file
+        output."""
         return self._practice.fields.fidelity(self._fidelity.name)
 
     def _change(self, change: Callable[[FidelityFields], object], said: str) -> None:
         self._practice.change(lambda fields: change(fields.fidelity(self._fidelity.name)), f"{self._fidelity.name} {said}")
-
-    def keep_roots(self, roots: list[Path]) -> None:
-        """Write this fidelity's files under each of roots, such as the folders of the sub-epics a ticket works on in
-        story_tests, apart from its practice's root; kept in session.json relative to the workpath, in place of every
-        root it had."""
-        relative = list(dict.fromkeys(self._relative(root) for root in roots))
-        self._change(lambda fields: setattr(fields, "roots", relative), f"roots {', '.join(relative)}")
-
-    def _relative(self, root: Path) -> str:
-        """root as session.json keeps it: its path from the folder the session works in."""
-        return Path(os.path.relpath(Path(root).resolve(), self._session.work_root)).as_posix()
-
-    @property
-    @data_field
-    def root_paths(self) -> list[str]:
-        """The folders this fidelity writes under (``roots``), each a path from the project, so the answer to a choice of
-        root shows the roots it now has."""
-        return [self._session.paths.from_project(root) for root in self.roots]
-
-    @property
-    def kept_roots(self) -> list[Path]:
-        """The roots session.json keeps for this fidelity, files and folders; none while it keeps its practice's."""
-        return [self._session.paths.folder_under_root(root) for root in self.fields.roots or []]
 
     @property
     def root(self) -> Path:
@@ -511,9 +367,8 @@ class FidelitySessionOutput:
 
     @property
     def roots(self) -> list[Path]:
-        """The folders this fidelity writes under: its own roots when session.json names them, as ``roots`` or one
-        ``root``, else its practice's output root."""
-        return self.kept_roots or [self._practice.output_root]
+        """The folders this fidelity writes under: its practice's output root."""
+        return [self._practice.output_root]
 
 
 class WrittenFiles:

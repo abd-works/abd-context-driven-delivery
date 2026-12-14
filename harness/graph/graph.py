@@ -1393,8 +1393,8 @@ class GraphExplorer:
     @mcp
     @agent_tool
     def explorer_trees(self, filter: FilterRequest | None = None) -> list[ExplorerEntry]:
-        """Return the explorer tree of each practice the filter names, or of every loaded practice the graph's views show (a session's graph shows the practices switched on) when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them. Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
-        wanted = Filter(self, filter)
+        """Return the explorer tree of each practice the filter names, or of every loaded practice the graph's views show (a session's graph shows the practices switched on) when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them; a session's graph keeps only the nodes in the session's areas when it holds any (``GraphPractices.narrowed``). Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
+        wanted = Filter(self, self.practices.narrowed(filter))
         opened = self.practices.opened
         shown = self.practices.shown
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
@@ -1408,7 +1408,7 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        level = ExplorerLevel(Filter(self, filter))
+        level = ExplorerLevel(Filter(self, self.practices.narrowed(filter)))
         kept = level.opened(node, node.parent)
         return kept if kept is not None else ExplorerEntry(node, label=level.label_at(node, node.parent))
 

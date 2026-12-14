@@ -85,15 +85,14 @@ class SessionFiles:
     @property
     def file_manager(self) -> FileManager:
         """The session's file manager, held in memory, reading under the session's roots: the folder each practice works
-        in, as ``session.json`` records it or by the practice's default, the folder its declared outputs sit under,
-        each file or folder a person added to its fidelities as a root, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories root's ``.context``. A
-        new one when those roots change."""
+        in, as the repository's ``.context/config.json`` names it or by the practice's default, the folder its declared
+        outputs sit under, and each folder those outputs are written in, such as the ``story_tests`` beside the Stories
+        root's ``.context``. A new one when those roots change."""
         practices = self._session.own_practices.values()
         named = frozenset(
             {practice.folder for practice in practices}
             | {practice.output_root for practice in practices}
             | {folder for practice in practices for folder in practice.output_folders}
-            | {root for practice in practices for root in practice.kept_roots}
         )
         if self._file_manager is None or self._roots_named != named:
             # Resolving a path asks the file system, so the roots are resolved only when the roots named change.

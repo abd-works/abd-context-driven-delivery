@@ -22,8 +22,10 @@ if TYPE_CHECKING:
 class FilterRequest(TypedDict, total=False):
     """What a call to ``graph.return_nodes``, ``graph.explorer_trees``, or ``graph.explorer_branch`` asks the filter
     for: practice(s), type(s), a name, the identities a view names (``identities``, as every format writes a node's),
-    rules, relationships, whether only violations, path(s), and the format groups a view chose (``formats``, such as
-    ``markdown``, ``code`` or ``diagram``). A key that takes a list also takes one value under its singular name."""
+    rules, relationships, whether only violations, path(s), the format groups a view chose (``formats``, such as
+    ``markdown``, ``code`` or ``diagram``), and the areas a session narrows its views to (``areas``: node paths by
+    practice key, as a session's three areas hold them). A key that takes a list also takes one value under its singular
+    name."""
 
     practices: list[str]
     practice: str
@@ -36,6 +38,7 @@ class FilterRequest(TypedDict, total=False):
     paths: list[str]
     path: str
     formats: list[str]
+    areas: dict[str, list[str]]
 
 
 class FilterChoices:
@@ -167,6 +170,12 @@ class Filter:
         self.rules = list(request.get("rules") or [])
         self.relationships = list(request.get("relationships") or [])
         self.formats = list(request.get("formats") or [])
+        # The node paths a session narrows its views to, by practice key: a node is kept only at or under one of them.
+        self.areas = {key: list(paths) for key, paths in (request.get("areas") or {}).items() if paths}
+        # The ids of the nodes at the areas' paths, found once for this request, and whether each node asked sits at or
+        # under one of them, by node id, since every node below a node asks it again on its way up.
+        self._area_ids: set[str] | None = None
+        self._in_area: dict[str, bool] = {}
 
     def _listed(self, request: FilterRequest, many: str, one: str) -> list[str]:
         """A request key that takes a list or a single value, such as ``types`` or ``type``."""
@@ -187,7 +196,42 @@ class Filter:
             return False
         if self.relationships and not self._on_relationship(node):
             return False
+        if self.areas and not self._in_areas(node):
+            return False
         return not self.paths or self._listed_or_below_listed(node)
+
+    def _in_areas(self, node: Node) -> bool:
+        """Whether node sits at the path of a node an area names, or under one: a session's areas name an epic, a
+        package or a class, and everything it holds is in the area with it. The walk up keeps its own list, as
+        ``_listed_at_or_above`` does, since a chain of nodes runs deeper than Python's call stack."""
+        if node.practice.key not in self.areas:
+            return False
+        named = self._area_node_ids()
+        unknown: list[Node] = []
+        above: Node | None = node
+        while above is not None and above.node_id not in self._in_area:
+            if above.node_id in named:
+                self._in_area[above.node_id] = True
+                break
+            unknown.append(above)
+            above = above.parent
+        inside = above is not None and self._in_area[above.node_id]
+        for passed in unknown:
+            self._in_area[passed.node_id] = inside
+        return inside
+
+    def _area_node_ids(self) -> set[str]:
+        """The id of every node at a path the areas name, in the practices the graph holds open: one node as each file
+        it is written in reads it, such as a story on the story map and in its scenarios file."""
+        if self._area_ids is None:
+            opened = self.graph.practices.opened
+            self._area_ids = {
+                found.node_id
+                for key, paths in self.areas.items() if key in opened
+                for path in paths
+                for found in opened[key].reading.in_graph.nodes_at_path(path)
+            }
+        return self._area_ids
 
     def lists(self, file: str) -> bool:
         """True when file, named as a viewer lists it, is one of the chosen paths or sits under one: the same test a

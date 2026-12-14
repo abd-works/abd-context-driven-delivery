@@ -38,7 +38,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _STORY_MAP = "# (E) Sell Books\n## (S) Customer --> Browse Book List\n"
 _SCENARIOS_ROOT = "tests"
-# The story file named from the scenarios fidelity's root, as the map's links name it, and from the project's root, as
+# The story file named from the Stories folder, as the map's links name it, and from the project's root, as
 # the graph names it.
 _STORY_FILE = "story_tests/sell-books/browse-book-list/browse_book_list_story.test.md"
 _GONE_FILE = "story_tests/sell-books/gone/gone_story.test.md"
@@ -53,8 +53,8 @@ _INTERACTION_ID = "ux:Interaction:ux.json:book-shelf.open the list"
 _SESSION = {
     "name": "main",
     "practices": {
-        "stories": {"enabled": True, "root": "tests/.context", "fidelities": {"scenarios": {"formats": ["markdown"], "roots": [_SCENARIOS_ROOT]}}},
-        "ux": {"enabled": True, "root": "ux"},
+        "stories": {"enabled": True, "fidelities": {"scenarios": {"formats": ["markdown"]}}},
+        "ux": {"enabled": True},
         **{key: {"enabled": False} for key in ("bdd", "ddd", "clean_engineering")},
     },
 }
@@ -113,8 +113,8 @@ _CONTROL_ID = "ux:StoryDemoControl:ux.json:book-shelf.Books.Titles"
 _DDD_SESSION = {
     "name": "main",
     "practices": {
-        "ddd": {"enabled": True, "root": _DOMAIN_ROOT},
-        "ux": {"enabled": True, "root": "ux"},
+        "ddd": {"enabled": True},
+        "ux": {"enabled": True},
         **{key: {"enabled": False} for key in ("stories", "bdd", "clean_engineering")},
     },
 }
@@ -141,6 +141,7 @@ def _domain_project(session: dict | None) -> Path:
     project = Path(SPEC_FOLDERS.made(prefix="slice-reroot-")).resolve()
     (project / ".git").mkdir()
     if session is not None:
+        _write(project, ".context/config.json", json.dumps({"practice_folders": {"ddd": _DOMAIN_ROOT}}))
         _write(project, ".sessions/main/session.json", json.dumps(session))
     _write(project, f"{_DOMAIN_ROOT}/{_DOMAIN_FILE}", _DOMAIN_MODEL)
     _write(project, _UX_FILE, json.dumps(_bound_slice("ux:none"), indent=2))
@@ -162,11 +163,12 @@ def _own_roots_graph(project: Path) -> Graph:
 
 
 with description("a UX map kept as the graph's slice") as self:
-    with context("in a project whose scenarios are read from another folder than the Stories root"):
+    with context("in a project whose Stories folder is below its top, its map's links named from that folder"):
         with before.all:
             self.home = ExampleHome()
             self.project = Path(SPEC_FOLDERS.made(prefix="slice-links-")).resolve()
             (self.project / ".git").mkdir()
+            _write(self.project, ".context/config.json", json.dumps({"practice_folders": {"stories": _SCENARIOS_ROOT}}))
             _write(self.project, ".sessions/main/session.json", json.dumps(_SESSION))
             _write(self.project, "tests/.context/story-map.md", _STORY_MAP)
             _write(self.project, f"{_SCENARIOS_ROOT}/{_STORY_FILE}", _SCENARIOS)
@@ -176,8 +178,7 @@ with description("a UX map kept as the graph's slice") as self:
             steps = [node for node in stories.nodes() if node.type in ("Given", "When", "Then")]
             self.story = next(node.node_id for node in stories.nodes("Story"))
             self.when, self.then = (next(step.node_id for step in steps if step.type == kind) for kind in ("When", "Then"))
-            # Named from the scenarios fidelity's root and from the Stories root, as a read of each practice from its own
-            # root named them.
+            # Named from the Stories folder, as a read of the practice from its own folder named them.
             self.old_when = self.when.replace(f":{_SCENARIOS_ROOT}/{_STORY_FILE}:", f":{_STORY_FILE}:")
             self.old_then = self.then.replace(f":{_SCENARIOS_ROOT}/{_STORY_FILE}:", f":{_STORY_FILE}:")
             self.old_story = self.story.replace(":tests/.context/story-map.md:", ":.context/story-map.md:")
