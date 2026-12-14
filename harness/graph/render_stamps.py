@@ -77,19 +77,19 @@ class RenderStamp:
         return _hash_of(_read(file)) == self.written_hash
 
     @classmethod
-    def from_record(cls, record: dict[str, Any]) -> RenderStamp:
-        """The stamp a saved graph keeps as record (``record``); a *KeyError*, *TypeError* or *ValueError* naming what is
-        wrong when record is not one."""
-        by = record.get("by")
-        tops = record.get("tops")
+    def from_record(cls, record: Any) -> RenderStamp:
+        """The stamp a saved graph keeps as record (``record``); *RenderStampsUnreadable* naming the field that is missing
+        or of the wrong type when record is not one, each field taken as JSON writes it and never cast, so the text "ab"
+        is not read as rendered by practice a at fidelity b, nor the text "false" as unsure (card 8ccf373dd0e5)."""
+        fields = _StampRecord(record)
         return cls(
-            int(record["size"]),
-            int(record["modified"]),
-            bytes.fromhex(record["written"]),
-            bool(record.get("unsure", False)),
-            None if by is None else RenderedBy(str(by[0]), str(by[1])),
-            None if record.get("parts") is None else bytes.fromhex(record["parts"]),
-            None if tops is None else tuple((str(top), bytes.fromhex(kept)) for top, kept in tops),
+            fields.whole_number("size"),
+            fields.whole_number("modified"),
+            fields.hash("written"),
+            fields.flag("unsure"),
+            fields.rendered_by(),
+            fields.hash("parts") if fields.holds("parts") else None,
+            fields.tops(),
         )
 
     @property
@@ -112,6 +112,71 @@ class RenderStampsUnreadable(ValueError):
     """A saved graph's record of render stamps that is not one: the message names what is wrong with it."""
 
 
+class _StampRecord:
+    """One stamp's record as a saved graph keeps it, read a field at a time, each field refused by name, as
+    *RenderStampsUnreadable*, when it is missing or JSON holds it as another type than the stamp writes."""
+
+    def __init__(self, record: Any) -> None:
+        if not isinstance(record, dict):
+            raise RenderStampsUnreadable(f"the stamp is {record!r}, not an object")
+        self._record = record
+
+    def holds(self, field: str) -> bool:
+        """Whether the record says field, a field it may leave out, at all: one it holds as null says nothing."""
+        return self._record.get(field) is not None
+
+    def whole_number(self, field: str) -> int:
+        """field as the whole number the record holds, never true or false, which JSON keeps apart from numbers."""
+        value = self._required(field)
+        if type(value) is not int:
+            raise RenderStampsUnreadable(f"{field} is {value!r}, not a whole number")
+        return value
+
+    def flag(self, field: str) -> bool:
+        """field, which the record leaves out when it is false, as true or false."""
+        value = self._record.get(field, False)
+        if not isinstance(value, bool):
+            raise RenderStampsUnreadable(f"{field} is {value!r}, not true or false")
+        return value
+
+    def hash(self, field: str) -> bytes:
+        """field as the bytes of the hex text the record holds."""
+        return self._bytes_of(field, self._required(field))
+
+    def rendered_by(self) -> RenderedBy | None:
+        """The practice and fidelity whose render wrote the file, a list of the two texts in the record; none when it
+        says none."""
+        if not self.holds("by"):
+            return None
+        by = self._record["by"]
+        if not isinstance(by, list) or len(by) != 2 or not all(isinstance(each, str) for each in by):
+            raise RenderStampsUnreadable(f"by is {by!r}, not a list of a practice and a fidelity")
+        return RenderedBy(by[0], by[1])
+
+    def tops(self) -> tuple[tuple[str, bytes], ...] | None:
+        """The hash of the parts under each part at the top of the model, by its path, each a pair in the record; none
+        when it says none."""
+        if not self.holds("tops"):
+            return None
+        tops = self._record["tops"]
+        if not isinstance(tops, list) or not all(isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str) for pair in tops):
+            raise RenderStampsUnreadable(f"tops is {tops!r}, not a list of pairs of a path and a hash")
+        return tuple((top, self._bytes_of("tops", kept)) for top, kept in tops)
+
+    def _required(self, field: str) -> Any:
+        if field not in self._record:
+            raise RenderStampsUnreadable(f"{field} is missing")
+        return self._record[field]
+
+    def _bytes_of(self, field: str, value: Any) -> bytes:
+        if not isinstance(value, str):
+            raise RenderStampsUnreadable(f"{field} holds {value!r}, not hex")
+        try:
+            return bytes.fromhex(value)
+        except ValueError as reason:
+            raise RenderStampsUnreadable(f"{field} holds {value!r}, not hex") from reason
+
+
 @dataclass(frozen=True)
 class SavedStamps:
     """The render stamps a save of the graph keeps, by each drawing's whole path, each named in the record from project,
@@ -129,11 +194,18 @@ class SavedStamps:
     def from_record(cls, record: dict[str, Any]) -> SavedStamps:
         """The stamps a saved graph keeps as record (``record``), whole; *RenderStampsUnreadable* naming what is wrong
         when record is not one."""
-        try:
-            project = Path(str(record["project"]))
-            return cls(project, {(project / name).resolve(): RenderStamp.from_record(stamp) for name, stamp in dict(record["drawings"]).items()})
-        except (KeyError, TypeError, ValueError, AttributeError) as reason:
-            raise RenderStampsUnreadable(f"{type(reason).__name__}: {reason}") from reason
+        if not isinstance(record, dict) or not isinstance(record.get("project"), str) or not isinstance(record.get("drawings"), dict):
+            raise RenderStampsUnreadable(f"the render stamps are {record!r}, not an object of a project and its drawings")
+        project = Path(record["project"])
+        stamps: dict[Path, RenderStamp] = {}
+        for name, stamp in record["drawings"].items():
+            drawing = project / name
+            try:
+                stamps[drawing.resolve()] = RenderStamp.from_record(stamp)
+            except RenderStampsUnreadable as reason:
+                # The drawing by its whole path, so the person knows which stamp of the saved graph is not one.
+                raise RenderStampsUnreadable(f"the stamp of {drawing.as_posix()}: {reason}") from reason
+        return cls(project, stamps)
 
     @property
     def record(self) -> dict[str, Any]:

@@ -943,7 +943,7 @@ the graph keeps, so a save writes them as they are; not whole when the graph sta
 + whole: bool
 ----
 + {static} from_record(record: dict): SavedStamps
-	// RenderStampsUnreadable naming what is wrong when record is not one
+	// RenderStampsUnreadable naming what is wrong when record is not one, and the drawing by its whole path
 + record: dict
 	// the project, and each stamp by its drawing's path from it
 + rooted_at(project: Path): SavedStamps
@@ -972,7 +972,7 @@ from a person's, about a hundred bytes for each file.
 + matches(file: Path): bool
 	// size and modified compared first; the hash only when either differs or the stamp is unsure
 + {static} from_record(record: dict): RenderStamp
-	// the stamp a saved graph keeps; KeyError, TypeError or ValueError when record is not one
+	// the stamp a saved graph keeps; RenderStampsUnreadable naming the field missing or of the wrong type, never cast
 + record: dict
 	// every field as JSON keeps it in the saved graph's rendered record
 

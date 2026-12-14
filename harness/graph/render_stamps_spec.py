@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from expects import be_false, be_none, be_true, equal, expect, raise_error
+from expects import be_false, be_none, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
@@ -329,7 +329,7 @@ with description("the stamps of a graph, kept with its saved graph and restored 
 
     with context("whose record is not one of a stamp"):
         with it("should refuse it, naming what it lacks"):
-            expect(lambda: RenderStamp.from_record({"size": 3})).to(raise_error(KeyError))
+            expect(lambda: RenderStamp.from_record({"size": 3})).to(raise_error(RenderStampsUnreadable, contain("modified")))
 
 
 # Card 24d58cf0409a: the stamps were kept in the manifest, so a save with none dropped them, and a graph that stamped a
@@ -354,6 +354,41 @@ with description("the stamps a save keeps, beside the graph's manifest"):
 
     with it("should refuse by name a record whose stamps are not stamps"):
         expect(lambda: SavedStamps.from_record({"project": self.root.as_posix(), "drawings": {"ux/cart.drawio": {"size": 3}}})).to(raise_error(RenderStampsUnreadable))
+
+    # Card 8ccf373dd0e5: a stamp's fields were cast, so the text "ab" was read as rendered by practice a at fidelity b and
+    # the text "false" as unsure, and the refusal named the field but not the drawing.
+    with context("read from a record whose stamp holds a field of the wrong type"):
+        with before.each:
+            self.record = self.file.record
+            self.cart = self.record["drawings"]["ux/cart.drawio"]
+
+        with it("should refuse a by that is text, naming it"):
+            self.cart["by"] = "ab"
+            expect(lambda: SavedStamps.from_record(self.record)).to(raise_error(RenderStampsUnreadable, contain("by")))
+
+        with it("should refuse an unsure that is text, naming it"):
+            self.cart["unsure"] = "false"
+            expect(lambda: SavedStamps.from_record(self.record)).to(raise_error(RenderStampsUnreadable, contain("unsure")))
+
+        with it("should refuse a size that is text, naming it"):
+            self.cart["size"] = "42"
+            expect(lambda: SavedStamps.from_record(self.record)).to(raise_error(RenderStampsUnreadable, contain("size")))
+
+        with it("should refuse a modified time that is true or false, naming it"):
+            self.cart["modified"] = True
+            expect(lambda: SavedStamps.from_record(self.record)).to(raise_error(RenderStampsUnreadable, contain("modified")))
+
+        with it("should refuse a written hash that is not hex, naming it"):
+            self.cart["written"] = 7
+            expect(lambda: SavedStamps.from_record(self.record)).to(raise_error(RenderStampsUnreadable, contain("written")))
+
+        with it("should refuse tops that are not pairs of a path and a hash, naming them"):
+            self.cart["tops"] = ["sell-books"]
+            expect(lambda: SavedStamps.from_record(self.record)).to(raise_error(RenderStampsUnreadable, contain("tops")))
+
+        with it("should name the drawing whose stamp it refuses by its whole path"):
+            self.cart["by"] = "ab"
+            expect(lambda: SavedStamps.from_record(self.record)).to(raise_error(RenderStampsUnreadable, contain((self.root / "ux" / "cart.drawio").as_posix())))
 
     with context("taken by a graph before it restored any"):
         with it("should keep the file's stamp of each drawing the graph has not stamped, and its own of the rest"):
