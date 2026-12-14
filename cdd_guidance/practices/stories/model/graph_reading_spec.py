@@ -376,3 +376,25 @@ with description("the files a refresh of a scenarios file reads Stories with, a 
 
         with it("should keep the story test on the scenario both write"):
             expect(self.code_files_after).to(equal([PYTHON_STORY_TEST]))
+
+    # Card a9d45fb6a011: a refresh of the story map alone that places no story anew worked out the files of every story's
+    # parts, walking every Stories node and edge, though it reads no story's files again: about 0.1 s of a description
+    # written on this repository's story map by hand.
+    with context("with a description written on the story map by hand, refreshed alone"):
+        with before.all:
+            from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
+
+            worked_out = []
+            kept = StoriesReadAgain._parts_by_story
+            StoriesReadAgain._parts_by_story = lambda reading_again: (worked_out.append(True), kept(reading_again))[1]
+            try:
+                self.read, self.map_story_test, _code_files = _map_refreshed_alone(MAP_TEXT + "\nKept for the shop, by hand.\n")
+            finally:
+                StoriesReadAgain._parts_by_story = kept
+            self.parts_worked_out = len(worked_out)
+
+        with it("should read no story test again"):
+            expect(self.map_story_test in self.read).to(equal(False))
+
+        with it("should work out no story's parts"):
+            expect(self.parts_worked_out).to(equal(0))

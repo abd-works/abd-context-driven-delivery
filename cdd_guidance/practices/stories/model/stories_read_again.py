@@ -128,8 +128,10 @@ class StoriesReadAgain:
             return None
         if not any(self._held_from(path) for path in maps):
             return None
-        parts = self._parts_by_story()
-        read = self._closed_over({id(story): story for story in self._placed_again(maps)}, parts)
+        placed = self._placed_again(maps)
+        # Only a story placed anew reads its parts' files again: a description written by hand places none, and working
+        # out every story's parts walks every Stories node and edge, about 0.1 s on this repository (card a9d45fb6a011).
+        read = self._closed_over({id(story): story for story in placed}, self._parts_by_story()) if placed else set()
         slices = {path.parent / name for path in maps for name in THIN_SLICING_FILES if (path.parent / name).is_file()}
         return sorted({*(Path(path).resolve() for path in maps), *slices, *(self._root / file for file in read)})
 
