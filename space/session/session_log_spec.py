@@ -50,7 +50,9 @@ with description("a session loop"):
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     with context("whose log line points at a chat"):
@@ -284,7 +286,9 @@ with description("a hook log"):
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     with context("of a session that two hooks append to"):
@@ -330,7 +334,9 @@ with description("a session a chat switches to"):
         (self.repo / ".git").mkdir()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     with context("whose practices write under their default folders"):

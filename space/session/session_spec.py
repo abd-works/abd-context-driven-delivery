@@ -94,7 +94,9 @@ with description("a session"):
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     # (S) Session --> Persist Hook Session
@@ -1077,7 +1079,9 @@ with description("a loop"):
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     with context("that is opened"):
@@ -1149,7 +1153,9 @@ with description("a loop"):
 # (E) Record Session Log
 with description("an action"):
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     with before.each:
@@ -1265,7 +1271,9 @@ with description("a practice"):
         self.home = ExampleHome()
 
     with after.each:
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     # One project for every example here, made once: each reads what the session and the calls after it answered and
@@ -2263,9 +2271,9 @@ with description("a session's guidance selection") as self:
 with description("a session on an MCP host whose CDD_REPO is the CDD checkout, not the project"):
     with before.each:
         self.made = SPEC_FOLDERS.since()
-        self.home = ExampleHome()
         self._prior_repo = os.environ.get("CDD_REPO")
         self._prior_project = os.environ.get("CDD_PROJECT")
+        self.home = ExampleHome()
         self.cdd = Path(SPEC_FOLDERS.made(prefix="checkout-"))
         (self.cdd / ".git").mkdir()
         self.home.sessions(self.cdd).switch("overlay", Path.home(), create=True)
@@ -2280,7 +2288,9 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = prior
-        self.home.close()
+        home = getattr(self, "home", None)
+        if home is not None:
+            home.close()
         self.made.remove()
 
     with context("with a session named on the project"):
