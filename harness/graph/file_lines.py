@@ -1,5 +1,6 @@
-"""FileLines. The lines of each source file a graph build reads, read from disk once per build; and the form of a path
-every read of a working-copy file opens it by, whatever its length (``long_path``)."""
+"""FileLines. The lines of each source file a graph build reads, read from disk once per build; this process's reach of
+a path of any length by its plain form (``LONG_PATH_REACH``), switched on as the module is imported; and the
+extended-length form of a path for a Windows that has no such reach (``long_path``)."""
 
 from __future__ import annotations
 
@@ -23,6 +24,71 @@ WINDOWS_PATH_LIMIT = 248
 EXTENDED_LENGTH_PREFIX = "\\\\?\\"
 _EXTENDED_UNC_PREFIX = EXTENDED_LENGTH_PREFIX + "UNC\\"
 _UNC_PREFIX = "\\\\"
+
+
+class LongPathsNotReached(OSError):
+    """Raised when Windows was asked to let this process open paths of any length and still refuses them: every read
+    of a file deep in the working copy would then answer that nothing is there, and a refresh would drop its nodes."""
+
+    def __init__(self) -> None:
+        super().__init__("this process was marked long-path aware (IsLongPathAwareProcess) and Windows still answers that long paths are off (RtlAreLongPathsEnabled 0)")
+
+
+class LongPathReach:
+    """Whether this process opens a path of any length by its plain form, ``C:\\...``, whoever opens it: CDD's own reads,
+    pathlib, ``os.walk``, and every library the process loads. Windows opens a plain path of 260 characters or more only
+    in a process marked long-path aware, and marks a process only when its program asks for it and the machine's
+    ``LongPathsEnabled`` is 1; with that 0, a story test git wrote at 262 characters was read as gone by validate, a
+    refresh and the graph (card b32499681082). ``reach()`` marks this process, and only it, in the block Windows keeps
+    for it (the PEB's ``IsLongPathAwareProcess``, read at every path a call names through ``RtlAreLongPathsEnabled``), so
+    the machine's setting stays as the person chose it, and no read anywhere has to remember to prefix its path.
+    Elsewhere, and on a Windows older than 10 1607, which has no such mark, it does nothing: there ``long_path`` and
+    ``walk`` are what reach a long path."""
+
+    # Where the byte of flags holding the mark sits in the process's environment block, and the mark's bit in it.
+    _FLAGS_OFFSET = 3
+    _LONG_PATH_AWARE = 0x80
+    _PROCESS_BASIC_INFORMATION = 0
+
+    def reach(self) -> bool:
+        """Mark this process long-path aware, and answer whether it now opens a plain path of any length."""
+        if os.name != "nt":
+            return False
+        import ctypes
+
+        ntdll = ctypes.WinDLL("ntdll")
+        enabled = getattr(ntdll, "RtlAreLongPathsEnabled", None)
+        if enabled is None:
+            return False
+        enabled.restype = ctypes.c_ubyte
+        if enabled():
+            return True
+        flags = ctypes.c_ubyte.from_address(self._environment_block(ntdll) + self._FLAGS_OFFSET)
+        flags.value |= self._LONG_PATH_AWARE
+        if not enabled():
+            raise LongPathsNotReached()
+        return True
+
+    def _environment_block(self, ntdll) -> int:
+        """The address of this process's environment block, as Windows answers it for the process itself."""
+        import ctypes
+
+        class BasicInformation(ctypes.Structure):
+            _fields_ = [("exit_status", ctypes.c_void_p), ("environment_block", ctypes.c_void_p), ("affinity", ctypes.c_void_p), ("priority", ctypes.c_void_p), ("process", ctypes.c_void_p), ("parent", ctypes.c_void_p)]
+
+        information = BasicInformation()
+        query = ntdll.NtQueryInformationProcess
+        query.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p]
+        query.restype = ctypes.c_long
+        status = query(ctypes.c_void_p(-1), self._PROCESS_BASIC_INFORMATION, ctypes.byref(information), ctypes.sizeof(information), None)
+        if status != 0 or not information.environment_block:
+            raise LongPathsNotReached()
+        return information.environment_block
+
+
+# Every process that reads the working copy imports this module, so it reaches long paths from its first read.
+LONG_PATH_REACH = LongPathReach()
+LONG_PATH_REACH.reach()
 
 
 def extended_length_form(path: str, limit: int = WINDOWS_PATH_LIMIT) -> str:
