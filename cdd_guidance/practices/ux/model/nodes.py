@@ -686,7 +686,7 @@ class Control(ServesStories):
 
     _semantic_type_name = "Control"
     graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "steps_served_alone")
-    editable_fields = ("control_type", "label", "bound_field", "bound_property")
+    editable_fields = {"control_type": str, "label": str, "bound_field": str, "bound_property": str}
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:
@@ -703,7 +703,7 @@ class Control(ServesStories):
     @persisted
     def edit_field(self, field: str, text: str) -> Control:
         """Write text as the control's field, one of control_type, label, bound_field and bound_property, in its record,
-        and answer the control (``UxNode.field_edited``)."""
+        and answer the control (``PersistentNode.field_edited``)."""
         return self.field_edited(field, text)
 
     @mcp
@@ -912,7 +912,7 @@ class Region(UxNode):
 
     _semantic_type_name = "Region"
     graph_facts = ("area", "view")
-    editable_fields = ("area", "view")
+    editable_fields = {"area": str, "view": str}
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -924,7 +924,7 @@ class Region(UxNode):
     @persisted
     def edit_field(self, field: str, text: str) -> Region:
         """Write text as the region's field, its area or its view (the path of the view component it draws, from the UX
-        map's folder), in its record, and answer the region (``UxNode.field_edited``)."""
+        map's folder), in its record, and answer the region (``PersistentNode.field_edited``)."""
         return self.field_edited(field, text)
 
     @mcp
@@ -1005,8 +1005,7 @@ class Screen(ServesStories):
 
     # The component a screen's view declares is called by the screen's name in Pascal case, then View.
     view_component = "{name}View"
-    editable_fields = ("slug", "layout", "image", "prototype", "view", "state")
-    MAPPING_FIELDS = ("state",)
+    editable_fields = {"slug": str, "layout": str, "image": str, "prototype": str, "view": str, "state": dict}
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a screen: its description too is written by rendering its record through each
@@ -1025,9 +1024,9 @@ class Screen(ServesStories):
     @persisted
     def edit_field(self, field: str, text: str) -> Screen:
         """Write text as the screen's field, one of slug, layout, image, prototype, view and state, in its record, and
-        answer the screen (``UxNode.field_edited``). The state is where the screen opens for its story before any
+        answer the screen (``PersistentNode.field_edited``). The state is where the screen opens for its story before any
         interaction's pair runs, written as a JSON object, such as {"page": "plans"}; text that is no JSON object is
-        refused before any line is written (*FieldNotAMapping*)."""
+        refused before any line is written (*FieldTextUnreadable*)."""
         return self.field_edited(field, text)
 
     @mcp

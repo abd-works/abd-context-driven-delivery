@@ -187,7 +187,7 @@ class JsonRecordNode:
         edits: dict[str, Callable[[], None]] = {
             "rename": lambda: setattr(record, "name", arguments["name"]),
             "edit_description": lambda: setattr(record, "description", arguments["description"].strip()),
-            "edit_field": lambda: setattr(record, arguments["field"], arguments["text"]),
+            "edit_field": lambda: self._field_written_on(record, arguments),
             "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
             "take_out": lambda: self._held_taken_out(record, arguments["path"]),
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
@@ -277,11 +277,8 @@ class JsonRecordNode:
             self._placed_again(self._map_holding(self._graph_node))
 
     def _edit_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
-        """Have the knowledge graph take a field written as the fact a read of the record gives it; any other edit as
-        every node takes it."""
-        if operation == "edit_field":
-            moved.fact_given(self._graph_node, arguments["field"], arguments["text"])
-            return
+        """Have the knowledge graph take an edit of an interaction or of what a screen or control shows as the facts and
+        links a read of the record gives it; any other edit as every node takes it."""
         if operation == "set_interaction_pair":
             interaction = self.interaction_named(arguments["interaction"])
             moved.fact_given(interaction, "step_pair", arguments["step_pair"])

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any, List, Optional
 
 from harness.graph.edit_write import EditWrite
@@ -15,25 +14,6 @@ from harness.graph.graph import Graph
 # moved, taken off or relinked, and the old fields of steps it serves alone, or one link of them, taken out or relinked.
 _DRAWN_AGAIN_EDITS = ("move_before", "move_shown_to", "remove_shown", "relink_shown", "add_shown", "remove_steps_served_alone",
                       "remove_step_served_alone", "relink_step_served_alone", "move_under")
-
-
-class FieldNotEditable(ValueError):
-    """A field edit names a field this kind of node has no tool to write, such as a screen's regions, which their own
-    tools change."""
-
-    def __init__(self, node: "UxNode", field: str) -> None:
-        super().__init__(f"{type(node).__name__} {node.name!r} has no field {field!r} to edit; its fields are {', '.join(node.editable_fields)}")
-        self.field = field
-
-
-class FieldNotAMapping(ValueError):
-    """An edit of one of a node's mapping fields, such as a map's production_views or a screen's state, whose text is
-    no JSON object."""
-
-    def __init__(self, node: "UxNode", field: str, text: str) -> None:
-        super().__init__(f"{type(node).__name__} {node.name!r} keeps {field} as a mapping; write it as a JSON object, such as "
-                         f'{{"page": "cart"}} or {{"BoardView": "space/kanban/app/src/board/BoardView.tsx"}}, not {text!r}')
-        self.field = field
 
 
 class UxNode(PersistentNode):
@@ -52,12 +32,6 @@ class UxNode(PersistentNode):
         ("Interaction", "Control"),
         ("Interaction", "StoryDemoControl"),
     }
-    # The fields of this kind its edit_field tool writes, each a single value its record keeps; none for a kind with no
-    # such tool.
-    editable_fields: tuple[str, ...] = ()
-    # The fields of editable_fields its kind keeps as a mapping, whose edit's text is that mapping written as a JSON
-    # object.
-    MAPPING_FIELDS: tuple[str, ...] = ()
 
     @property
     def node_path(self) -> str:
@@ -82,26 +56,7 @@ class UxNode(PersistentNode):
             return EditWrite.DRAWN_AGAIN
         if edit == "move_under" and Format(format).is_code:
             return EditWrite.NOTHING
-        return self._renders_in(format, edit) if edit == "edit_field" else super().writes_edit_in(format, edit)
-
-    def field_edited(self, field: str, text: str) -> UxNode:
-        """Write text as field, one of the fields its kind edits (``editable_fields``), by rendering its record through
-        its format's adapter, and have the knowledge graph take it; answer the node. A field its kind does not edit is
-        refused before any line is written (*FieldNotEditable*), and so is text for a mapping field that is no JSON object
-        (*FieldNotAMapping*)."""
-        if field not in self.editable_fields:
-            raise FieldNotEditable(self, field)
-        return self.rendered("edit_field", field=field, text=self._mapping_of(field, text) if field in self.MAPPING_FIELDS else text)
-
-    def _mapping_of(self, field: str, text: str) -> dict:
-        """text, the edit of a mapping field, read as the JSON object it writes."""
-        try:
-            mapping = json.loads(text)
-        except json.JSONDecodeError as unread:
-            raise FieldNotAMapping(self, field, text) from unread
-        if not isinstance(mapping, dict):
-            raise FieldNotAMapping(self, field, text)
-        return mapping
+        return super().writes_edit_in(format, edit)
 
     def part_put_in(self, node_type: str, name: str, **fields: str) -> "UxNode":
         """Put a new node of node_type, called name and with fields, under this node in its file: a format that writes

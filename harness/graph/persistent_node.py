@@ -9,7 +9,7 @@ import inspect
 import json
 import os
 import typing
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, TypeVar
@@ -21,6 +21,7 @@ from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
 from harness.graph.edit_write import EditWrite
+from harness.graph.field_text import FieldText
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.model_node import ModelNode
@@ -111,6 +112,8 @@ _NEITHER_DRAWN_NOR_CODED = ("move_before", "edit_description")
 _HEADING_EDITS = ("move_before", "edit_description", "remove")
 # The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.
 _FACT_EDITED = {"edit_description": "description", "move_before": "order"}
+# The edit every kind of node writes any of its ``editable_fields`` by.
+_FIELD_EDIT = "edit_field"
 # The ways the file its tools named a node by writes an edit as the edit is made, when it is code.
 _WRITTEN_AS_MADE = (EditWrite.OWN_LINES, EditWrite.RENDERED)
 
@@ -197,6 +200,13 @@ class PersistentNode(ModelNode):
     # Whether the last level of its path is its name, as a story's is, so a rename gives it the path its new name gives
     # (``Graph.node_changed_by``); a kind whose path its place gives, as a step's ``step-2``, keeps its path through one.
     path_names_it = True
+    # The fields its kind's edit_field tool writes, each with the type it holds, such as ``{"state": dict}``
+    # (``field_edited``, *FieldText*); none for a kind with no such tool.
+    editable_fields: Mapping[str, type] = {}
+    # The tool that edits each schema fact the naming convention gives no tool, and why no tool edits each other one
+    # (*NodeToolCoverage*), which a field edit of the fact is refused with.
+    fact_tools: Mapping[str, str] = {}
+    facts_not_edited: Mapping[str, str] = {}
 
     def __init_subclass__(cls, **named: Any) -> None:
         super().__init_subclass__(**named)
@@ -540,9 +550,12 @@ class PersistentNode(ModelNode):
         a move or a description and takes a removal out as a format of its own; a removal is taken out of code and
         drawings; code and drawings write nothing of a move or a description, nor code of an addition, which a drawing
         draws again; a markdown file besides its own writes a move, a description or a removal on its card's heading
-        lines; a rename is written where each format writes the name. A kind that renders an edit, or whose code holds
+        lines; a rename is written where each format writes the name; a field its kind declares (``editable_fields``) is
+        rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
         its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
         drawn, code = format in DRAWN_FORMATS, Format(format).is_code
+        if edit == _FIELD_EDIT and self.editable_fields:
+            return self._renders_in(format, edit)
         if format == self.lines_format and not (code and edit in _HEADING_EDITS):
             return EditWrite.OWN_LINES
         if edit == "remove" and (code or drawn):
@@ -562,6 +575,20 @@ class PersistentNode(ModelNode):
         if format in DRAWN_FORMATS:
             return EditWrite.NOTHING if edit in _NEITHER_DRAWN_NOR_CODED else EditWrite.DRAWN_AGAIN
         return EditWrite.RENDERED_ONCE_TAKEN if Format(format).is_code else EditWrite.RENDERED
+
+    def field_edited(self, field: str, text: str) -> PersistentNode:
+        """Write text as field, one of the fields its kind edits (``editable_fields``), by rendering this node through
+        its format's adapter (``rendered``), and have the knowledge graph take the value the text writes; answer the
+        node. A field its kind does not edit is refused before any line is written (*FieldNotEditable*), and so is text
+        that writes no value of the type the field holds (*FieldTextUnreadable*). A practice's node class declares the
+        tool, ``edit_field``, and names the fields its formats write."""
+        FieldText(self, field, text).checked()
+        return self.rendered(_FIELD_EDIT, field=field, text=text)
+
+    def _field_written_on(self, read: Any, arguments: dict[str, Any]) -> None:
+        """Give read, this node as a format read it, the value the text of a field edit writes as the field it names."""
+        field = arguments["field"]
+        setattr(read, field, FieldText(self, field, arguments["text"]).value)
 
     def rendered(self, operation: str, **arguments: Any) -> PersistentNode:
         """Make operation's edit, with arguments, by rendering this node through the adapter of its own file's format
@@ -632,14 +659,21 @@ class PersistentNode(ModelNode):
         raise OwnLinesNotWritten(self, "render")
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict[str, Any]) -> None:
-        """Make operation's edit, with arguments, on read, this node as a format's adapter read it from its span; a
-        practice's node class says what each edit it renders changes (``writes_edit_in``)."""
-        raise OwnLinesNotWritten(self, operation)
+        """Make operation's edit, with arguments, on read, this node as a format's adapter read it from its span: a
+        field edit gives read the field; a practice's node class says what each other edit it renders changes
+        (``writes_edit_in``)."""
+        if operation != _FIELD_EDIT:
+            raise OwnLinesNotWritten(self, operation)
+        self._field_written_on(read, arguments)
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
-        """Have the knowledge graph take operation's edit, just rendered: each argument given to its node as the fact a
-        read of the span gives it (``fact_given``). A kind whose edit changes more than a fact, such as a member taken
-        off a class, or what kind of node a read makes of its span, says how."""
+        """Have the knowledge graph take operation's edit, just rendered: the field a field edit names, else each
+        argument, given to its node as the fact a read of the span gives it (``fact_given``). A kind whose edit changes
+        more than a fact, such as a member taken off a class, or what kind of node a read makes of its span, says how."""
+        if operation == _FIELD_EDIT:
+            field = arguments["field"]
+            moved.fact_given(self._graph_node, field, FieldText(self, field, arguments["text"]).value)
+            return
         for fact, value in arguments.items():
             moved.fact_given(self._graph_node, fact, value)
 
@@ -1357,7 +1391,7 @@ class PersistentNode(ModelNode):
         """The one fact of this node change edits, named as format adapters name the facts they leave out: the field an
         edit_field names, the description, or the order a move changes; empty for an edit of more than one fact, such as
         a rename or a removal. A kind whose own edits change one fact names it."""
-        if change.operation == "edit_field":
+        if change.operation == _FIELD_EDIT:
             return str(change.arguments.get("field", ""))
         return _FACT_EDITED.get(change.operation, "")
 

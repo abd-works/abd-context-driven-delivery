@@ -53,6 +53,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
++ field_edited(field: str, text: str): PersistentNode
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
@@ -86,6 +87,10 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 - _tell_failed(format: str, change: NodeChange, error: Exception): None
 	// the format's place stays before the change, so the chat's graph.synch writes it once the file or the code is fixed
 	-> [WriteFailuresTold](change-log-persistence-model.md#writefailurestold-interface).failed(write)
+
+## FieldText
+
+*FieldText* is the text an edit gives one field of a node, read as the type the node's kind says the field holds (`PersistentNode.editable_fields`): text as it is, a list, a mapping, a number or a yes or no as JSON. It refuses a field the kind does not write (*FieldNotEditable*), saying which tool edits it or why none does, and text that writes no value of the field's type (*FieldTextUnreadable*), before any line is written.
 
 ## NodeChange
 

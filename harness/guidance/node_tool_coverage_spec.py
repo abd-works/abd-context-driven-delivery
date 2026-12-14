@@ -47,7 +47,7 @@ class _LibraryNode:
 
 @agent_toolset
 class Shelf(_LibraryNode):
-    editable_fields = ("colour",)
+    editable_fields = {"colour": str}
     part_types = ("book",)
     fact_tools = {"book.title": "retitle_book"}
     facts_not_edited = {"shelvedBy": "derived: read from the rota"}

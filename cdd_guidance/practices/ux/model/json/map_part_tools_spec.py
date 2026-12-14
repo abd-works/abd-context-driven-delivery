@@ -14,7 +14,7 @@ from mamba import before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import InteractionNotFound, LinkReachesNothing, PartNameTaken
-from cdd_guidance.practices.ux.model.ux_node import FieldNotAMapping
+from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -132,7 +132,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
             self.before = self.shop.text
 
         with it("should refuse it"):
-            expect(lambda: _call(self.shop.tool(JsonScreen, "Screen", "Book List"), "edit_field", "state", "shelf")).to(raise_error(FieldNotAMapping))
+            expect(lambda: _call(self.shop.tool(JsonScreen, "Screen", "Book List"), "edit_field", "state", "shelf")).to(raise_error(FieldTextUnreadable))
 
         with it("should write no line"):
             expect(self.shop.text).to(equal(self.before))
