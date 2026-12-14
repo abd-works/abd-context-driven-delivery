@@ -2559,8 +2559,9 @@ class Epic(CodeHeld):
 
     @property
     def map_facts(self) -> Dict[str, Any]:
-        """The facts the story map's rules read about this epic, as the parts it holds now give them. An epic is sized by its sub-epics and stories, against the band of its layer, and may name the verb all its
-        stories open with: those it holds, and those only story tests hold under it (``parts_held_elsewhere``)."""
+        """The facts the story map's rules read about this epic, as the parts it holds now give them. An epic
+        is sized by its sub-epics and stories, against the band of its layer, and may name the verb all its stories open
+        with: those it holds, and those only story tests hold under it (``parts_held_elsewhere``)."""
         facts = self._name_facts()
         held_elsewhere = self.parts_held_elsewhere
         facts.count(len(self.epics) + len(self.stories) + len(held_elsewhere), self._child_band_for_layer())
