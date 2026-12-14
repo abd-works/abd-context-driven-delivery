@@ -79,12 +79,15 @@ class DocumentLinks:
     def link_beyond(self, node: Node) -> None:
         """Draw the edges the build leaves to the graph's *DocumentFiles*: from node, a practice's File node, to each
         file no practice holds a File node for that its links reach; from node, a File node no practice holds, to
-        everything its links reach, keeping on it the links whose target is not there."""
+        everything its links reach; either way keeping on it the links whose target is not there, a heading missing
+        from a file no practice holds among them, which the build, reaching no such file, never sees."""
         self._link_file(node, beyond=True)
 
     def _link_file(self, node: Node, beyond: bool) -> None:
         """Draw an edge from node to what each link of its file reaches, and keep on node the links whose target is
-        not there, unless beyond is drawing the rest of a practice's File node, whose missing links the build kept."""
+        not there. Beyond the build every link is followed again, so what it keeps holds the build's missing links too:
+        a story map's link to a heading a domain model no practice read does not have was kept by neither (card
+        4c5738cf56a8)."""
         markdown = Path(node.source.file).suffix.lower() in MARKDOWN_SUFFIXES
         missing = []
         for link in self._links_of(node, markdown):
@@ -93,8 +96,6 @@ class DocumentLinks:
                 missing.append({"line": link.line, "words": link.words, "link": link.target, "missing": reached})
             elif reached is not None and reached is not node and not (beyond and node.practice is not None and reached.practice is not None):
                 self._relate(node, reached, {NAMED_ON_FACT: [str(link.line)], LINK_WORDS: [f"{link.line} {link.words}"], LINK_TARGETS: [f"{link.line} {link.target}"]})
-        if beyond and node.practice is not None:
-            return
         if missing and markdown:
             node.keep_fact(MISSING_LINKS, missing)
         else:
