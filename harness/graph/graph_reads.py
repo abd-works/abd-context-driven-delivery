@@ -322,7 +322,6 @@ class GraphReads:
         """Read each chosen practice from its root, with the graph's overlays: from the saved graph when it holds every
         one of them on the same root with the same overlays and the load is not forced, else from the working copy,
         which is then saved; in a worker process when apart."""
-        graph = self._graph
         with self.taken():
             report_progress("Checking the saved graph")
             if force:

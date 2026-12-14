@@ -267,6 +267,53 @@ def burst_holding_reads(graph: Graph, checked: Path) -> list[threading.Thread]:
     return waiting
 
 
+class SlowTurn:
+    """A graph's worker turn that takes a moment before each taking, as a busy machine does: a call that lets the graph
+    go while it takes the turn gives a call waiting for the graph that moment to take it."""
+
+    def __init__(self, turn) -> None:
+        self._turn = turn
+
+    def acquire(self, blocking: bool = True) -> bool:
+        time.sleep(0.2)
+        return self._turn.acquire(blocking)
+
+    def release(self) -> None:
+        self._turn.release()
+
+    def locked(self) -> bool:
+        return self._turn.locked()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *_failure) -> None:
+        self.release()
+
+
+def held_through_refresh(graph: Graph, checked: Path) -> list[str]:
+    """Hold the graph's reads as an after-edit check does for the whole check, with another call waiting for them on a
+    thread of its own, and refresh FIRST as the check's joined refresh, no build having the worker; what happened, in
+    order: the other call taking the graph, and the check ending its refresh and letting the graph go."""
+    happened: list[str] = []
+    lock = graph.reads.changing = CountedLock(graph.reads.changing)
+    graph.build._worker_turn = SlowTurn(graph.build._worker_turn)
+
+    def other_call() -> None:
+        with lock:
+            happened.append("another call took the graph")
+
+    with lock:
+        other = threading.Thread(target=other_call)
+        other.start()
+        lock.asked(2)
+        graph.reads.refreshed([FIRST], checked, joins=True)
+        happened.append("the check refreshed and let the graph go")
+    other.join(30)
+    return happened
+
+
 # Defect #129: each after-edit check refreshed its file in a build of its own, and a burst of edits queued one build for
 # each behind the graph's lock; with the graph held over a whole checkout each build took minutes.
 with description("a graph's after-edit refreshes") as self:
@@ -346,53 +393,6 @@ with description("a graph's after-edit refreshes") as self:
 
         with it("should let no other call take the graph until the check lets it go"):
             expect(self.happened).to(equal(["the check refreshed and let the graph go", "another call took the graph"]))
-
-
-class SlowTurn:
-    """A graph's worker turn that takes a moment before each taking, as a busy machine does: a call that lets the graph
-    go while it takes the turn gives a call waiting for the graph that moment to take it."""
-
-    def __init__(self, turn) -> None:
-        self._turn = turn
-
-    def acquire(self, blocking: bool = True) -> bool:
-        time.sleep(0.2)
-        return self._turn.acquire(blocking)
-
-    def release(self) -> None:
-        self._turn.release()
-
-    def locked(self) -> bool:
-        return self._turn.locked()
-
-    def __enter__(self):
-        self.acquire()
-        return self
-
-    def __exit__(self, *_failure) -> None:
-        self.release()
-
-
-def held_through_refresh(graph: Graph, checked: Path) -> list[str]:
-    """Hold the graph's reads as an after-edit check does for the whole check, with another call waiting for them on a
-    thread of its own, and refresh FIRST as the check's joined refresh, no build having the worker; what happened, in
-    order: the other call taking the graph, and the check ending its refresh and letting the graph go."""
-    happened: list[str] = []
-    lock = graph.reads.changing = CountedLock(graph.reads.changing)
-    graph.build._worker_turn = SlowTurn(graph.build._worker_turn)
-
-    def other_call() -> None:
-        with lock:
-            happened.append("another call took the graph")
-
-    with lock:
-        other = threading.Thread(target=other_call)
-        other.start()
-        lock.asked(2)
-        graph.reads.refreshed([FIRST], checked, joins=True)
-        happened.append("the check refreshed and let the graph go")
-    other.join(30)
-    return happened
 
 
 def counted(graph: Graph) -> HeldBuild:
