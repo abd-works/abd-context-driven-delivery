@@ -1,18 +1,21 @@
 """graph.batch makes many node edits in one call through the cdd server's own tools, as a chat calls them, on a real
-throwaway project whose story map is active in markdown, draw.io and a whiteboard: each file is written once, at the
-end, and a failed edit stops the batch there, the edits before it kept."""
+throwaway project whose story map is active in markdown, draw.io and a whiteboard: each file of the current format is
+written once, at the end, each drawing is drawn after the answer (*WritesAfterAnswer*), and a failed edit stops the
+batch there, the edits before it kept."""
 
 import functools
 import json
 import time
 from typing import Any
 
-from expects import be_true, contain, equal, expect
+from expects import be_above, be_true, contain, equal, expect
 from mamba import description, context, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.data_class import data_of
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.markdown.format import Format
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -62,13 +65,17 @@ class _BatchedProject:
         formats = Stories().formats
         model = formats.adapter_class("markdown")().parse(self.text(_STORY_MAP))
         for format in _FORMATS:
-            (self.root / f".context/story-map.{format}").write_text(formats.adapter_class(format)().render(model), encoding="utf-8")
+            (self.root / f".context/story-map{Format(format).extension}").write_text(formats.adapter_class(format)().render(model), encoding="utf-8")
         for fidelity, format in (("story_map", "markdown"), *(("story_map", format) for format in _FORMATS), ("scenarios", "markdown")):
             self._server.invoke("fidelity-session-output.choose_format", {"session": ".sessions/batch/session.json", "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
 
     def call(self, tool: str, **arguments: Any) -> Any:
         answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))
         return json.loads(json.dumps(answered, default=data_of))
+
+    def drawn(self) -> None:
+        """Wait until every drawing waiting after the edits' answers is drawn, or refused as changed by hand."""
+        WRITES_AFTER_ANSWER.of(ToolCall({}, self.root).session.graph.changes).write_waiting()
 
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
@@ -99,7 +106,9 @@ def _renames(stories: range) -> list[dict[str, Any]]:
 def _batched() -> tuple[_BatchedProject, dict[str, Any]]:
     """Fifty story renames made in one batch, with what the batch answered."""
     project = _BatchedProject()
-    return project, project.call("graph.batch", edits=_renames(range(_STORIES)))
+    answer = project.call("graph.batch", edits=_renames(range(_STORIES)))
+    project.drawn()
+    return project, answer
 
 
 @functools.cache
@@ -116,7 +125,9 @@ def _changed_by_hand() -> tuple[_BatchedProject, dict[str, Any]]:
     batch answered, the project left with its drawing written by graph.synch afterwards."""
     project = _BatchedProject()
     project.changing_by_hand(_DRAWING, 27)
-    return project, project.call("graph.batch", edits=_renames(range(_STORIES)))
+    answer = project.call("graph.batch", edits=_renames(range(_STORIES)))
+    project.drawn()
+    return project, answer
 
 
 @functools.cache
@@ -139,13 +150,11 @@ with description("graph.batch") as self:
 
         with it("renames every story in each drawn format"):
             project, _ = _batched()
-            expect([all(f"Add Title {each}" in project.text(f".context/story-map.{format}") for each in range(_STORIES)) for format in _FORMATS]).to(equal([True, True]))
+            expect([all(f"Add Title {each}" in project.text(f".context/story-map{Format(format).extension}") for each in range(_STORIES)) for format in _FORMATS]).to(equal([True, True]))
 
-        with it("writes each file once, in the format that keeps it"):
+        with it("writes each file of the current format once, its drawings drawn after the answer"):
             _, answer = _batched()
-            expect((answer["files_written"], answer["formats_written"])).to(equal((
-                [_STORY_MAP, _SCENARIOS, ".context/story-map.drawio", ".context/story-map.whiteboard"], ["markdown", "drawio", "claude_artifact"],
-            )))
+            expect((answer["files_written"], answer["formats_written"])).to(equal(([_STORY_MAP, _SCENARIOS], ["markdown"])))
 
         with it("answers the change-log position each edit kept its change at"):
             _, answer = _batched()
@@ -169,21 +178,25 @@ with description("graph.batch") as self:
             project, _ = _changed_by_hand()
             expect(project.text(_DRAWING)).to(contain("by hand"))
 
-        with it("names the drawing as waiting for graph.synch"):
+        with it("names no file waiting, since the batch writes no drawing"):
             _, answer = _changed_by_hand()
-            expect(answer["files_waiting"]).to(equal([_DRAWING]))
+            expect(answer["files_waiting"]).to(equal([]))
 
-        with it("still writes the story map, its scenarios file and its whiteboard"):
+        with it("still writes the story map and its scenarios file"):
             _, answer = _changed_by_hand()
-            expect(answer["files_written"]).to(equal([_STORY_MAP, _SCENARIOS, ".context/story-map.whiteboard"]))
+            expect(answer["files_written"]).to(equal([_STORY_MAP, _SCENARIOS]))
+
+        with it("still draws every rename in the whiteboard"):
+            project, _ = _changed_by_hand()
+            expect(all(f"Add Title {each}" in project.text(".context/story-map.whiteboard") for each in range(_STORIES))).to(be_true)
 
         with it("ends the call without a failure"):
             _, answer = _changed_by_hand()
             expect(answer["failed"]).to(equal(False))
 
-        with it("leaves every edit of the batch for graph.synch to write on top of the hand edit"):
+        with it("leaves the edits the drawing had not drawn before the hand edit for graph.synch to write on top of it"):
             project, _ = _changed_by_hand()
-            expect(project.call("graph.synch")["written"]).to(equal(_STORIES))
+            expect(project.call("graph.synch")["written"]).to(be_above(0))
 
         with it("renames every story in the drawing once graph.synch has written them"):
             project, _ = _changed_by_hand()

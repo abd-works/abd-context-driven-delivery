@@ -43,7 +43,7 @@ _SESSION = "budgets"
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 _STORY_MAP = ".context/story-map.md"
 # The story map and the thin slice, each with the drawings beside it, as this repository keeps them.
-_MAPS = [f".context/{name}.{suffix}" for name in ("story-map", "thin-slice") for suffix in ("md", "drawio", "claude_artifact")]
+_MAPS = [f".context/{name}.{suffix}" for name in ("story-map", "thin-slice") for suffix in ("md", "drawio", "whiteboard")]
 _CHOSEN = {"story_map": ("markdown", "drawio", "claude_artifact"), "scenarios": ("markdown",)}
 _TOOLSETS = (
     "space.session.sessions:Sessions",
