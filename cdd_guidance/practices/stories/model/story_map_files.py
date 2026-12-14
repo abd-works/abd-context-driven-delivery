@@ -5,7 +5,7 @@ markdown format, its links, and a story test's reader all find the same files.""
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
-from typing import Iterator, List, Optional
+from typing import Iterable, Iterator, List, Optional
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import walk
@@ -148,7 +148,14 @@ class StoryMapFiles:
         """Each markdown file scenarios are written in, in this folder and the folders below it: in a `scenarios`, `md`
         or `stories` folder, a `scenarios.md` or `story-scenarios.md`, or a story's own file. Grouped by the kind of
         file in that order, then by path, so a folder's scenarios read in the same order every time."""
-        found = [(kind, path) for walked in self.story_folders() for path in self._markdown_in(walked) for kind in [_scenario_file_kind(PurePosixPath(path.relative_to(walked).as_posix()))] if kind is not None]
+        return self.scenario_files_among([path for walked in self.story_folders() for path in self._markdown_in(walked)])
+
+    def scenario_files_among(self, files: Iterable[Path]) -> List[Path]:
+        """Those of files, whole paths, that ``scenario_files_below`` reads, in the order it reads them, so a read of some
+        of them gives a story its scenarios and its headings in the order a read of them all does."""
+        walked = self.story_folders()
+        markdown = [(path, folder) for path in files if path.suffix.lower() == _MARKDOWN for folder in walked if folder in path.parents]
+        found = [(kind, path) for path, folder in markdown for kind in [_scenario_file_kind(PurePosixPath(path.relative_to(folder).as_posix()))] if kind is not None]
         return [path for _kind, path in sorted(found)]
 
     def story_folders(self) -> List[Path]:

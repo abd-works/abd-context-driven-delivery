@@ -6,7 +6,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, BookshopWorkingCopy
+from cdd_guidance.practices.stories.model.fixtures.bookshop_project import MAP_PART_TYPES, BookshopWorkingCopy, map_parts_in_order
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
@@ -28,20 +28,12 @@ with story("Take Book Back"):
         with when("the Customer returns the Book"):
             pass
 """
-_FROM_THE_MAP = ("Epic", "SubEpic", "Story")
 
 
 def _of_the_map(graph: Graph) -> dict:
     """The node of each epic, sub-epic and story read from the story map, by its name."""
     nodes = graph.practices.named("stories").reading.in_graph.nodes()
-    return {node.name: node for node in nodes if node.type in _FROM_THE_MAP and node.source.file == _STORY_MAP}
-
-
-def _parts_in_order(graph: Graph) -> dict[str, list[str]]:
-    """The ids of the parts under the practice's root and under each epic and sub-epic, in the order the graph holds them."""
-    part = graph.practices.named("stories").reading.in_graph
-    holders = [part.root, *(node for node in part.nodes() if node.type in ("Epic", "SubEpic"))]
-    return {node.node_id: [child.node_id for child in graph.edges.direct_children(node) if child.type in _FROM_THE_MAP] for node in holders}
+    return {node.name: node for node in nodes if node.type in MAP_PART_TYPES and node.source.file == _STORY_MAP}
 
 
 class _MapEdited:
@@ -63,10 +55,9 @@ class _MapEdited:
         self.maps_parsed = len(parsed)
         self.held = _of_the_map(graph)
         self.recorded_again = [name for name, node in _of_the_map(graph).items() if before.get(name) is not node]
-        whole = Graph()
-        whole.load_working_copy(str(project.root), {key: str(project.root) for key in PRACTICES}, force=True)
+        whole = project.read_whole()
         self.differences = state_differences(graph_state(graph), graph_state(whole))
-        self.parts, self.parts_read_whole = _parts_in_order(graph), _parts_in_order(whole)
+        self.parts, self.parts_read_whole = map_parts_in_order(graph), map_parts_in_order(whole)
 
 
 # Card 6a49c46a2354: one description changed by hand recorded all 900 epics and stories of this repository's map again

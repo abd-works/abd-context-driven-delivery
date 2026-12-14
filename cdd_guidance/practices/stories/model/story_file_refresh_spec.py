@@ -30,6 +30,10 @@ _CHANGE_QUANTITY_RENAMED = "story_tests/fill-cart/add-books/change_cart_lines_st
 # A scenarios file holding a story no story map holds.
 _UNMAPPED = "story_tests/fill-cart/add-books/wrap_gift_story.test.md"
 _UNMAPPED_TEXT = "## Story: Wrap Gift\n\n**Story type:** website\n\n### Scenario: Customer wraps a Book\n\n*When* the Customer wraps the Book\n"
+# A scenarios file written under the heading of its sub-epic, which the story map holds.
+_VIEW_CART = "story_tests/fill-cart/review-cart/view_cart_story.test.md"
+_SUB_EPIC_HEADING = "# Sub-epic: Review Cart\n\n"
+_VIEW_CART_TEXT = "## Story: View Cart\n\n### Scenario: Customer views the Cart\n\n*When* the Customer opens the Cart\n"
 # A folder no file sits in, for an edit whose refresh reads no story file but the map again.
 _NO_FOLDER = "no-such-folder/"
 # The drawings a Story UI edit writes beside the story map and its thin slice, which the markdown beside them holds.
@@ -138,6 +142,38 @@ with description("a Bookshop working copy whose story files are refreshed after 
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.refreshed.differences).to(equal({}))
+
+    # Card 277f7e1f10eb: a rename of the sub-epic writes the headings its node keeps, so one a refresh of the scenarios
+    # file alone left out kept the sub-epic's old name in that file.
+    with context("that adds a scenarios file written under the heading of a sub-epic of the story map"):
+        with before.all:
+            path = self.project.root / _VIEW_CART
+
+            def added() -> None:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(_SUB_EPIC_HEADING + _VIEW_CART_TEXT, encoding="utf-8")
+
+            self.refreshed = _RefreshedAfter(self.project, added, [_VIEW_CART])
+
+        with it("should keep the nodes of every other story as they were"):
+            expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _FILL_CART)).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds, the sub-epic headed in the file"):
+            expect(self.refreshed.differences).to(equal({}))
+
+        with context("then moves that heading down a line"):
+            with before.all:
+                self.refreshed = _Refreshed(self.project, _VIEW_CART, _SUB_EPIC_HEADING, "\n" + _SUB_EPIC_HEADING)
+
+            with it("should hold what a whole read of the same files holds, the sub-epic headed at its new line"):
+                expect(self.refreshed.differences).to(equal({}))
+
+        with context("then takes that heading out"):
+            with before.all:
+                self.refreshed = _Refreshed(self.project, _VIEW_CART, _SUB_EPIC_HEADING, "")
+
+            with it("should hold what a whole read of the same files holds, the sub-epic headed in no file"):
+                expect(self.refreshed.differences).to(equal({}))
 
     with context("that changes a story test refreshed with the domain model, whose terms its steps link to"):
         with before.all:

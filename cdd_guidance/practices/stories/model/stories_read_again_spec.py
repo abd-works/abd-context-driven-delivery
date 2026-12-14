@@ -169,6 +169,59 @@ class _StoryFilesRead:
 
 # Card f872a04f3ef5: a story map refreshed with a story test had Stories read every story file again with it, 25 s of a
 # refresh of 50 files on this repository; the map is read alone first, then the story test alone.
+# A scenarios file, two story tests in code and a shared story file that all write one scenario: the graph reads the
+# scenario from the scenarios file, keeps the story test read last as its code and the other as a heading of its story;
+# the shared story file, which writes no line of the story itself, gives it an example.
+_VIEW_CART = "story_tests/fill-cart/review-cart/view_cart_story.test.md"
+_VIEW_CART_TEST = "story_tests/fill-cart/review-cart/view-cart/view_cart_story.test.py"
+_VIEW_CART_SHARED = "story_tests/fill-cart/review-cart/review-cart.story.shared.py"
+_REVIEW_CART_TEST = "story_tests/fill-cart/review-cart/review_cart_story.test.py"
+_VIEW_CART_IN_CODE = '''from story_test import scenario, story, when
+
+# Story: View Cart
+with story("View Cart"):
+    with scenario("Customer views the Cart"):
+        with when("the Customer opens the Cart"):
+            cart = {cart}
+'''
+_VIEW_CART_IN_SHARED = '''from cart_examples import FULL_CART
+from story_tests.shared_stories import SharedStories
+
+shared_stories = SharedStories("Review Cart")
+
+
+@shared_stories.scenario("View Cart", "Customer views the Cart")
+def _(s):
+    @s.when("the Customer opens the Cart")
+    def _(world):
+        world.cart = FULL_CART
+'''
+
+
+# Card 277f7e1f10eb: on this repository a story test read again for another story took the lines and the bodies of the
+# first story test away from each scenario the two wrote.
+with description("a Bookshop working copy whose scenarios file writes a scenario three files of story tests write too") as self:
+    with before.all:
+        self.project = BookshopWorkingCopy(written={
+            _VIEW_CART: "## Story: View Cart\n\n### Scenario: Customer views the Cart\n\n*When* the Customer opens the Cart\n",
+            _VIEW_CART_TEST: _VIEW_CART_IN_CODE.format(cart="first_cart()"),
+            _REVIEW_CART_TEST: _VIEW_CART_IN_CODE.format(cart="second_cart()"),
+            _VIEW_CART_SHARED: _VIEW_CART_IN_SHARED,
+            "cart_examples.py": 'FULL_CART = {"books": 9}\n',
+        })
+
+    with context("with a step of that scenario reworded in the scenarios file"):
+        with before.all:
+            self.read = _edited(self.project, _VIEW_CART, "opens the Cart", "looks at the Cart")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should read all three with it"):
+            expect(self.read).to(equal(sorted([_VIEW_CART_SHARED, _REVIEW_CART_TEST, _VIEW_CART_TEST, _VIEW_CART])))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+
 with description("a Bookshop working copy whose story map and one story test change together") as self:
     with before.all:
         self.project = BookshopWorkingCopy(written=_WRITTEN)

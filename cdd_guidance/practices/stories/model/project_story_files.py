@@ -107,8 +107,8 @@ class ProjectStoryFiles:
         stories the scenarios of files alone (``with_scenarios_of``), never of every scenarios file beside it: what a
         refresh that reads some stories' files again reads, every other story keeping the parts the graph holds
         (*StoriesReadAgain*)."""
-        paths = [Path(item).resolve() for item in files]
-        return self._merged_of(files, lambda path: self._formats.for_file(path).with_scenarios_of(path, self.project, paths))
+        paths = sorted(Path(item).resolve() for item in files)
+        return self._merged_of(paths, lambda path: self._formats.for_file(path).with_scenarios_of(path, self.project, paths))
 
     def _merged_of(self, files: list[Path], map_read: Callable[[Path], StoryMap]) -> StoryMap:
         paths = [Path(item).resolve() for item in files]
@@ -154,7 +154,7 @@ class ProjectStoryFiles:
     def _epic_along(self, merged: StoryMap, story: StoryNode) -> StoryNode:
         """The epic of merged at the epic names above story in its code map, made where merged lacks one."""
         holder: StoryNode = merged
-        for code_epic in [epic for epic in self._epics_above(story) if epic.name != story.name]:
+        for code_epic in self._epics_above(story):
             found = next((epic for epic in holder.epics if epic.name == code_epic.name), None)
             if found is None:
                 found = Epic(code_epic.name, len(holder.epics) + 1)
@@ -164,13 +164,23 @@ class ProjectStoryFiles:
         return holder
 
     def _epics_above(self, story: StoryNode) -> list[StoryNode]:
-        """The epics above story, from its map's top epic down."""
+        """The epics above story in the map its story test is, from the top one down, but for the story's own folder,
+        which that map reads as an epic of the story's name."""
         above = []
         node = story.parent
         while isinstance(node, Epic):
-            above.insert(0, node)
+            if node.name != story.name:
+                above.insert(0, node)
             node = node.parent
         return above
+
+    def top_epics_of_code_stories(self, files: list[Path]) -> dict[str, str]:
+        """The name of the top epic the folders of the story tests in code among files put each of their stories under,
+        by the story's path (``story_path_in``)."""
+        tests = [path for path in files if self.reader_of(path) is not None]
+        stories = self._story_map_of_code_unheard(tests).descendants.stories()
+        above = [(story, self._epics_above(story)) for story in stories if story.source is not None]
+        return {story_path_in(story.source.file, story.name): epics[0].name for story, epics in above if epics}
 
     def _maps_to_read(self, paths: list[Path], tests: list[Path]) -> list[Path]:
         """The story maps among paths, and the map beside each story test and scenarios markdown file among them, which
@@ -234,11 +244,13 @@ class ProjectStoryFiles:
             self._merge_epics(found, list(epic.epics))
 
     def _texts_by_reader(self, tests: list[Path]) -> dict[type, dict[str, str]]:
-        """Each story test's text by its path from project, grouped by the code format that reads it."""
-        by_reader: dict[type, dict[str, str]] = {}
+        """Each story test's text by its path from project, grouped by the code format that reads it, in the order the
+        practice holds its formats: the stories a format reads stand in the same order whichever story tests are read
+        with them."""
+        by_reader: dict[type, dict[str, str]] = {reader: {} for reader in self.code_readers}
         for path in tests:
-            by_reader.setdefault(self.reader_of(path), {})[path_from(self.project, path)] = long_path(path).read_text(encoding="utf-8")
-        return by_reader
+            by_reader[self.reader_of(path)][path_from(self.project, path)] = long_path(path).read_text(encoding="utf-8")
+        return {reader: texts for reader, texts in by_reader.items() if texts}
 
     def reader_of(self, path: Path):
         """The code format whose story type reads the story test at path; none for any other file."""
