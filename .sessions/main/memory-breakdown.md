@@ -263,7 +263,7 @@ the answer's edges the nodes' ids as it restores them.
 |---|---|---|
 | Garbage frozen between walks of everything | 40-55 MB a code check, up to 20 orders | No: fixed, walked once a million objects were frozen |
 | Parsed nodes after a refresh reads files | about 520 MB once the catch-up's files are read | The worker parses what it reads; a node kept parsed holds its code bodies, call graphs and members. Turning a parsed node back into a plain node once the refresh answered would give most of it back: queued for the lead |
-| Free memory Python's allocator keeps | 200-520 MB | Python keeps an arena while any block in it is used; only a worker started again gives it back. The idle stop (card c890c6a84557) does that after 10 minutes with no order |
+| Free memory Python's allocator keeps | 200-520 MB | Python keeps an arena while any block in it is used; only a worker started again gives it back. The idle stop (card c890c6a84557) does that after 2 minutes with no order (card c293e45a0c72) |
 | The last answer's edges, ids decoded from the file | about 48 MB until the first whole answer | With card b9425cd866d9 |
 | A check of one code file | 22-25 s in the worker | A defect of its own: `harness/graph/node_lines.py` with one line added; queued for the lead |
 
