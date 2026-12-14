@@ -11,6 +11,130 @@
       "specification",
       "implementation"
     ],
-    "version": 2
+    "version": 4,
+    "chips": {
+      "diagram": false,
+      "markdown": true,
+      "code": true
+    }
+  },
+  "practices": {
+    "stories": {
+      "fidelities": {
+        "story_map": {
+          "formats": [
+            "drawio",
+            "markdown"
+          ]
+        },
+        "scenarios": {
+          "formats": [
+            "markdown",
+            "python"
+          ]
+        },
+        "acceptance_tests": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "ddd": {
+      "fidelities": {
+        "bounded_context": {
+          "formats": [
+            "drawio",
+            "markdown"
+          ]
+        },
+        "model": {
+          "formats": [
+            "drawio",
+            "markdown",
+            "python"
+          ]
+        },
+        "tactics": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "ux": {
+      "fidelities": {
+        "ia": {
+          "formats": [
+            "json",
+            "markdown"
+          ]
+        },
+        "mockup": {
+          "formats": [
+            "claude_artifact",
+            "html"
+          ]
+        },
+        "front_end_code": {
+          "formats": [
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "clean_engineering": {
+      "fidelities": {
+        "modules": {
+          "formats": [
+            "drawio",
+            "markdown"
+          ]
+        },
+        "model": {
+          "formats": [
+            "drawio",
+            "markdown",
+            "python"
+          ]
+        },
+        "code": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    },
+    "bdd": {
+      "fidelities": {
+        "realization": {
+          "formats": [
+            "markdown",
+            "python"
+          ]
+        },
+        "behavior": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        },
+        "development": {
+          "formats": [
+            "python",
+            "typescript",
+            "javascript"
+          ]
+        }
+      }
+    }
   }
 }
