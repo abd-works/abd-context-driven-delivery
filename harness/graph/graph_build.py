@@ -998,15 +998,19 @@ class GraphBuild:
         try:
             if not reads.holds_whole_read:
                 return True
-            return self._saved_by_worker()
+            return self.saved_by_worker()
         finally:
             reads.changing.release()
 
-    def _saved_by_worker(self) -> bool:
+    def saved_by_worker(self) -> bool:
         """Have the kept worker take the nodes of the files the edits since its last answer wrote (*EditedNodes*), which
         holds the graph then, and save it to the graph's saved file, without running the rules; whether the file now
         holds what the graph holds: written by that save, with nothing changed meanwhile, which the worker's order could
-        not have held."""
+        not have held. Called holding the graph's reads, as the idle stop (``saved_before_stop``) and a restart's
+        catch-up (``GraphReads.save_caught_up``) do: the worker writes the whole graph in its own process, where the
+        server's interpreter took 7 s for this repository's 245 MB graph (card a173d234a52f). Nothing for a graph
+        changed by something no file read again accounts for, which only the whole graph written into an order could
+        save."""
         if self._answer.file_with_edits is None or self._read_again_after_build:
             return False
         self.graph.scope = self.graph.scope.refreshing([])

@@ -12,10 +12,13 @@ from types import SimpleNamespace
 from typing import Any
 
 from harness.drawio import DrawioFile
-from harness.graph.change_log import ChangeLog
+from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
+from harness.graph.graph_build import BuildOrder, BuildTask
+from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_reads import GraphReads
+from harness.graph.saved_graph import SavedGraph, file_stamp
 from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, Rendered
 from harness.markdown.format import Format
 from harness.whiteboard import Box
@@ -223,3 +226,39 @@ class PartDrawingFormats(DrawingFormats):
         self.whole = len(drawn.nodes)
         held = [(turn, node) for turn, node in zip(drawn.turns, drawn.nodes) if node[0] == path or node[0].startswith(path + "/")]
         return DrawnModel(*[node for _turn, node in held], turns=tuple(turn for turn, _node in held))
+
+
+class KeptWorkerSaving:
+    """The graph's kept worker carrying out each order at once: it answers the graph as the server holds it and, when
+    the order saves, writes that graph to the graph's saved file and notes the save beside its answer, as the worker's
+    save does, at the change log's last position; or writes nothing, as a save the disk refuses leaves the file (writes).
+    A change made after its save (logged_after) is appended to the graph's change log once it has saved."""
+    is_alive = True
+    generation = 0
+
+    def __init__(self, graph: Graph, writes: bool = True, logged_after: NodeChange | None = None) -> None:
+        self._graph = graph
+        self._writes = writes
+        self._logged_after = logged_after
+        self.tasks: list[BuildTask] = []
+
+    def run(self, files: list[str]) -> int:
+        task = BuildOrder.from_text(Path(files[0]).read_text(encoding="utf-8")).task
+        self.tasks.append(task)
+        position = self._graph.changes.last_position
+        built = SavedGraph.from_graph(self._graph).at_log_position(position)
+        Path(files[1]).write_text(built.text, encoding="utf-8")
+        if task.saves and self._writes:
+            path = self._graph.saved_file.path
+            path.write_text(built.text, encoding="utf-8")
+            GraphFileWritten(path, file_stamp(path), frozenset(built.practices), position).written_at(files[4])
+        if self._logged_after is not None:
+            self._graph.changes.append(self._logged_after)
+        return 0
+
+
+def kept_worker_saving(graph: Graph, writes: bool = True, logged_after: NodeChange | None = None) -> KeptWorkerSaving:
+    """Give graph a kept worker that saves it as its orders say (*KeptWorkerSaving*)."""
+    worker = KeptWorkerSaving(graph, writes, logged_after)
+    graph.build._worker = worker
+    return worker

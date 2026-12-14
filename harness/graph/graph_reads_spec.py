@@ -18,6 +18,7 @@ from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
+from harness.graph.spec_support import KeptWorkerSaving, kept_worker_saving
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -1172,11 +1173,12 @@ with description("a graph's save once a restart's catch-up has read every file")
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("with a call coming to wait for the graph's reads part way through the save"):
+    with context("changed by something no file read again accounts for, which only this process can save, with a call coming to wait for the graph's reads part way through the save"):
         with before.all:
             saved_shop(self.folder)
             graph = opened_again(self.folder)
             graph.reads.current(False, ["clean_engineering"])
+            graph.build.changed()
             graph.reads.changed_unsaved()
             self.waiting = CallComingToWait(graph)
             reads = graph.reads
@@ -1193,6 +1195,73 @@ with description("a graph's save once a restart's catch-up has read every file")
 
         with it("should hold the graph saved, with nothing left to save"):
             expect(self.graph.reads.saving.is_waiting).to(equal(False))
+
+
+class SavesInProcess:
+    """The saves a graph writes in this process (``Graph.save_json``), counted."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.count = 0
+        saves = graph.save_json
+
+        def save_json(*args, **kwargs):
+            self.count += 1
+            return saves(*args, **kwargs)
+
+        graph.save_json = save_json
+
+
+def caught_up_and_saved(folder: Path, edited: bool) -> tuple[Graph, KeptWorkerSaving, SavesInProcess]:
+    """A restarted server's graph of the shop saved in folder, changed since it was saved, with a kept worker that saves
+    as its orders say, saved once its catch-up has read every file: changed by an edit that wrote FIRST when edited,
+    else by something no file read again accounts for."""
+    saved_shop(folder)
+    graph = opened_again(folder)
+    graph.reads.current(False, ["clean_engineering"])
+    since = graph.build.revision
+    graph.build.changed()
+    if edited:
+        graph.build.changed_by([folder / FIRST], since)
+    graph.reads.changed_unsaved()
+    worker = kept_worker_saving(graph)
+    saves = SavesInProcess(graph)
+    reads = graph.reads
+    with reads.in_background():
+        reads.save_caught_up()
+    return graph, worker, saves
+
+
+# Card a173d234a52f: writing a 245 MB graph took the cdd server's interpreter 7 s, twice in each restart's catch-up,
+# while board.overview and every ping beside it waited for the interpreter.
+with description("a graph's save once a restart's catch-up has read every file, with a kept worker") as self:
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="saved-by-worker-"))
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that holds the graph once it takes the nodes of the files the edits since its answer wrote"):
+        with before.each:
+            self.graph, self.worker, self.saves = caught_up_and_saved(self.folder, edited=True)
+
+        with it("should have the worker save the graph, running no rules"):
+            expect([(task.step, task.saves, task.checks) for task in self.worker.tasks]).to(equal([(BuildStep.REFRESH, True, False)]))
+
+        with it("should write no graph in the server's interpreter"):
+            expect(self.saves.count).to(equal(0))
+
+        with it("should hold the graph saved, with nothing left to save"):
+            expect(self.graph.reads.saving.is_waiting).to(equal(False))
+
+    with context("changed by something no file read again accounts for"):
+        with before.each:
+            self.graph, self.worker, self.saves = caught_up_and_saved(self.folder, edited=False)
+
+        with it("should write the graph in the server, since only the whole graph sent in an order could save it"):
+            expect(self.saves.count).to(equal(1))
+
+        with it("should give the worker no order"):
+            expect(self.worker.tasks).to(equal([]))
 
 
 class HeapCollector:

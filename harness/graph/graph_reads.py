@@ -966,15 +966,29 @@ class GraphReads:
         (``manifest_held``). It is a run in the background (``BACKGROUND_RUNS``), since writing a whole graph takes a
         few seconds of Python, and it gives way to calls: a call that waits for the graph meanwhile stops the save, which
         writes nothing and starts again once no call waits (*SaveTurns*), since the 3 to 7 s it holds the graph's reads
-        kept a check arriving meanwhile waiting 17 s (card c62eddea46ce)."""
+        kept a check arriving meanwhile waiting 17 s (card c62eddea46ce). The graph's kept worker writes it instead
+        when it can hold what the graph holds (``_saved_by_worker``): written here, this repository's 245 MB graph took
+        the interpreter 7 s, twice in each catch-up, while every call beside it, board.overview and a ping among them,
+        waited for the interpreter (card a173d234a52f)."""
         with BACKGROUND_RUNS.running("saving the graph caught up after a restart"), SAVE_TURNS.giving_way_while(lambda: self.must_give_way):
             while True:
                 self.give_way()
                 try:
-                    self.saving.wait_until_saved()
+                    if not self._saved_by_worker():
+                        self.saving.wait_until_saved()
                     return
                 except SaveGaveWay:
                     continue
+
+    def _saved_by_worker(self) -> bool:
+        """Whether the graph's file holds every change once its kept worker has saved it (``GraphBuild.saved_by_worker``):
+        at once when nothing waits to be saved; never for a graph that does not hold the whole working copy as read,
+        whose file a restarted server would trust, nor for one changed by something no file read again accounts for,
+        which this process then writes."""
+        if not self.saving.is_waiting:
+            return True
+        with self.taken():
+            return self.holds_whole_read and self._graph.build.saved_by_worker()
 
     @contextmanager
     def in_background(self) -> Iterator[None]:
