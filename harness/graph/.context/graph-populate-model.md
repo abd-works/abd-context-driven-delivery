@@ -885,7 +885,12 @@ server restores them wherever it takes the saved manifest as its graph's (card 2
 the fidelity that rendered it again, and a drawing changed by hand while no server ran no longer matches its stamp's
 size and time, then hash, so its next write is refused. A graph whose stamps were neither restored nor written in its
 process, as a kept worker's, does not know them (`known`), so its save says nothing of them and *SavedGraphFile* keeps
-the record the file holds, never writing none over the server's.
+the record the file holds, never writing none over the server's. Restoring merges by drawing: a drawing this process
+stamped keeps its own stamp, every other takes its saved one (card 24d58cf0409a). A graph read whole again because the
+saved graph cannot be used, its graph key differing or its shape older, as after an upgrade, still keeps the stamps the
+file holds whose drawing still matches (`restored_still_matching`, card 9fc3aeeed014), since stamps say what is on disk,
+not what the graph was made under: *SavedGraphUnusable* carries them (`rendered`) from the read that refused the file,
+so graph.json is read no extra time, and a drawing changed since keeps no stamp.
 
 A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
 the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
@@ -915,7 +920,9 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 + kept(): dict[Path, RenderStamp]
 	// each stamp by the file's whole path: what a save keeps with the manifest
 + restored(stamps: dict[Path, RenderStamp])
-	// the stamps a saved manifest kept, each as it was saved; stamps that are known already stay, being as new or newer
+	// the stamps a saved manifest kept, each as it was saved, for each drawing this process has not stamped
++ restored_still_matching(stamps: dict[Path, RenderStamp])
+	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
 ---<<keeps>>--> RenderStamp
 
 ## RenderStamp

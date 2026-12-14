@@ -375,6 +375,18 @@ class ManifestCheck:
         return self.rebuilt is not None
 
 
+def rendered_kept_in(record: dict[str, Any]) -> dict[Path, RenderStamp] | None:
+    """The render stamps a saved graph's manifest record keeps, by each drawing's whole path from the project it names;
+    none when it keeps none, as a manifest saved by a graph that knew no stamps. A *KeyError*, *TypeError*, *ValueError*
+    or *AttributeError* naming what is wrong when they are not stamps. Read on its own too, from the manifest of a graph
+    saved in another shape, since the stamps say what is on disk, not what the graph was made under (card 9fc3aeeed014)."""
+    rendered = record.get("rendered")
+    if rendered is None:
+        return None
+    project = Path(str(record["project"]))
+    return {(project / name).resolve(): RenderStamp.from_record(stamp) for name, stamp in dict(rendered).items()}
+
+
 class GraphManifest:
     """What one project's saved graph was made from (the graph, file and git keys), and whether every candidate file has
     been hashed since it was opened: a manifest read from its record has not, so its first check hashes them all. With
@@ -405,14 +417,13 @@ class GraphManifest:
         the record is not one."""
         try:
             project = Path(str(record["project"]))
-            rendered = record.get("rendered")
             return cls(
                 project,
                 GraphKey.from_record(record["graph"]),
                 FileKey.from_record(project, record["files"]),
                 GitKey.from_record(record["git"]),
                 False,
-                None if rendered is None else {(project / name).resolve(): RenderStamp.from_record(stamp) for name, stamp in dict(rendered).items()},
+                rendered_kept_in(record),
             )
         except (KeyError, TypeError, ValueError, AttributeError) as reason:
             raise GraphManifestUnreadable(f"{type(reason).__name__}: {reason}") from reason

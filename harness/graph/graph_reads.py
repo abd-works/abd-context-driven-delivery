@@ -306,8 +306,15 @@ class GraphReads:
         again, and one changed by hand while no server ran is refused (card 264a2f807953)."""
         graph = self._graph
         graph.manifest = saved.manifest
-        if saved.manifest is not None and saved.manifest.rendered is not None:
-            graph.render_stamps.restored(saved.manifest.rendered)
+        if saved.rendered is not None:
+            graph.render_stamps.restored(saved.rendered)
+
+    def _keep_stamps_of(self, unusable: SavedGraphUnusable) -> None:
+        """Hold the render stamps the saved graph unusable refused keeps, those whose drawing still matches, as a graph
+        read whole again keeps them: they say what is on disk, not what the graph was made under, so a UX drawing is
+        still listed at its fidelity after an upgrade, and the next save keeps them (card 9fc3aeeed014)."""
+        if unusable.rendered is not None:
+            self._graph.render_stamps.restored_still_matching(unusable.rendered)
 
     def _stand_on_opened(self, copy: Path | None) -> None:
         """The graph holds what the file it was opened from holds, so the first build in a worker names that file: the
@@ -342,6 +349,7 @@ class GraphReads:
                 saved = self._saved_to_load()
             except SavedGraphUnusable as unusable:
                 report_progress(unusable.rebuilt.progress)
+                self._keep_stamps_of(unusable)
                 return self._read_whole(unusable.rebuilt, apart, None)
             report_progress("Loading the saved graph")
             self._hold_saved(saved, apart)
@@ -731,6 +739,7 @@ class GraphReads:
         try:
             saved = graph.saved_file.kept_for(key)
         except SavedGraphUnusable as unusable:
+            self._keep_stamps_of(unusable)
             return unusable.rebuilt
         report_progress("Loading the saved graph")
         graph.scope = LoadScope(graph.scope.folder)

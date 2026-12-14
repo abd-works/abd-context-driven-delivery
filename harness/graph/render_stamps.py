@@ -145,18 +145,25 @@ class RenderStamps:
             return dict(self._stamps)
 
     def restored(self, stamps: dict[Path, RenderStamp]) -> None:
-        """Hold stamps, those a saved graph kept, in place of any held, each as it was: a file changed while no server
-        ran no longer matches its stamp, so its next write is refused (*FileChangedOutside*), and a drawing a render wrote
-        is listed at that render's fidelity again (``rendered_by``). Stamps that already know what the graph wrote are
-        kept as they are, since a stamp taken in this process is at least as new as the one its last save kept, and the
-        older one would refuse the graph's own later write as a hand edit.
-        """
+        """Hold each of stamps, those a saved graph kept, as it was, for each file this process has not stamped: a file
+        changed while no server ran no longer matches its stamp, so its next write is refused (*FileChangedOutside*), and
+        a drawing a render wrote is listed at that render's fidelity again (``rendered_by``). A file this process stamped
+        keeps its own stamp, since a stamp taken in this process is at least as new as the one its last save kept, and the
+        older one would refuse the graph's own later write as a hand edit; every other drawing still takes its saved
+        stamp, so the next save keeps them all (card 24d58cf0409a)."""
         with self._guard:
-            if self._known:
-                return
-            self._stamps = {Path(file).resolve(): stamp for file, stamp in stamps.items()}
+            taken = {resolved: stamp for resolved, stamp in ((Path(file).resolve(), stamp) for file, stamp in stamps.items()) if resolved not in self._stamps}
+            self._stamps.update(taken)
             self._known = True
-            self._revision += 1
+            if taken:
+                self._revision += 1
+
+    def restored_still_matching(self, stamps: dict[Path, RenderStamp]) -> None:
+        """Hold, as ``restored`` does, each of stamps whose file still holds what it says was written (``matches``): a
+        graph read whole again under another graph key keeps the stamps its saved graph kept, since they say what is on
+        disk, not what the graph was made under, but not one of a drawing changed since, whose saved stamp no longer
+        says what the graph wrote there (card 9fc3aeeed014)."""
+        self.restored({file: stamp for file, stamp in stamps.items() if stamp.matches(Path(file))})
 
     def read(self, file: Path) -> str:
         """The file's text as it is on disk, empty for a file that is not there, read for one write and kept nowhere;

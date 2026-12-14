@@ -296,6 +296,37 @@ with description("the stamps of a graph, kept with its saved graph and restored 
         with it("should keep the newer stamp, so the graph's own write is not refused as a hand edit"):
             expect(self.stamps.changed_by_hand(self.drawing)).to(be_false)
 
+    # Card 24d58cf0409a: once any file was stamped, restoring took none of the saved stamps, so the next save dropped
+    # every other drawing's stamp.
+    with context("restored into stamps that stamped another drawing since"):
+        with before.each:
+            self.other = (self.root / "ux" / "cart.drawio").resolve()
+            self.restored = RenderStamps(clock=_LATE)
+            self.restored.write(self.other, _DRAWN, RenderedBy("ux", "mockup"))
+            self.restored.restored(self.kept)
+
+        with it("should list both drawings, the saved one by its saved stamp"):
+            expect(self.restored.rendered_by("ux")).to(equal({self.drawing.resolve(): "mockup", self.other: "mockup"}))
+
+    # Card 9fc3aeeed014: a graph read whole again under another graph key keeps the saved stamps still true of disk.
+    with context("restored keeping only those still matching their drawing"):
+        with context("with the drawing as the render left it"):
+            with before.each:
+                self.restored = RenderStamps(clock=_LATE)
+                self.restored.restored_still_matching(self.kept)
+
+            with it("should list the drawing at the fidelity whose render stamped it"):
+                expect(self.restored.rendered_by("ux")).to(equal({self.drawing.resolve(): "mockup"}))
+
+        with context("with the drawing changed by hand while no server ran"):
+            with before.each:
+                _saved_by_hand(self.drawing, _DRAWN.replace('id="0"', 'id="moved"'))
+                self.restored = RenderStamps(clock=_LATE)
+                self.restored.restored_still_matching(self.kept)
+
+            with it("should keep no stamp of it"):
+                expect(self.restored.rendered_by("ux")).to(equal({}))
+
     with context("whose record is not one of a stamp"):
         with it("should refuse it, naming what it lacks"):
             expect(lambda: RenderStamp.from_record({"size": 3})).to(raise_error(KeyError))

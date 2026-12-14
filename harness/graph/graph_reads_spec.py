@@ -2,6 +2,7 @@
 arrives while another refresh of the graph runs joins the next one, so a burst of edits costs one more build, not one
 for each edit, and each check is still answered with the nodes of its own files."""
 
+import json
 import os
 import shutil
 import threading
@@ -17,8 +18,9 @@ from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
 from harness.graph.render_stamps import RenderedBy
-from harness.graph.saved_graph import SavedGraph
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph
 from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.spec_support import KeptWorkerSaving, kept_worker_saving
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
@@ -703,20 +705,7 @@ with description("a graph opened again from the graph saved for its folder") as 
     with context("with a drawing a UX render wrote, then saved"):
         with before.all:
             folder = self.folder / "stamped"
-            (folder / ".context").mkdir(parents=True)
-            (folder / ".context" / "story-map.md").write_text("# (E) Sell Books\n\n## (S) Customer --> Add Book\n", encoding="utf-8")
-            self.drawing = (folder / "ux" / "book-details.drawio").resolve()
-            self.drawing.parent.mkdir(parents=True)
-            self.changed = (folder / "ux" / "cart.drawio").resolve()
-            stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
-            stories.reads.open(folder)
-            stories.reads.current(False)
-            stories.render_stamps.write(self.drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
-            stories.render_stamps.write(self.changed, "<mxfile/>\n", RenderedBy("ux", "mockup"))
-            stories.save_json()
-            stamp = os.stat(self.changed).st_mtime_ns + 1_000_000_000
-            self.changed.write_text('<mxfile id="by-hand"/>\n', encoding="utf-8")
-            os.utime(self.changed, ns=(stamp, stamp))
+            self.drawing, self.changed = stamped_and_saved(folder)
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             self.again.reads.open_saved(folder)
 
@@ -725,6 +714,49 @@ with description("a graph opened again from the graph saved for its folder") as 
 
         with it("should refuse a write over a drawing changed by hand while no server ran"):
             expect(lambda: self.again.render_stamps.write(self.changed, "<mxfile/>\n")).to(raise_error(FileChangedOutside))
+
+    # Card 9fc3aeeed014: a graph read whole again because its key differs, as after an upgrade that saves graphs in a new
+    # shape, never took the saved manifest, so no stamp was restored and its first stamp's save dropped the others. The
+    # stamps say what is on disk, not what the graph was made under, so those whose drawing still matches are kept.
+    with context("with a drawing a UX render wrote, then saved in an older shape, as before an upgrade"):
+        with before.all:
+            folder = self.folder / "stamped-outdated"
+            self.drawing, self.changed = stamped_and_saved(folder)
+            saved = folder / ".context" / "graph.json"
+            # The server that saved it is gone before the upgrade, so it writes no change of its own over the file.
+            UNSAVED_GRAPHS.save_before_reading(saved)
+            document = json.loads(saved.read_text(encoding="utf-8"))
+            document["version"] = SAVED_SHAPE_VERSION - 1
+            saved.write_text(json.dumps(document), encoding="utf-8")
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+            self.rebuilt = self.again.reads.current(False)
+
+        with it("should read the whole graph again, since the saved graph is in another shape"):
+            expect(self.rebuilt).not_to(equal(None))
+
+        with it("should list the drawing at the fidelity a saved stamp says rendered it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should keep no stamp of a drawing changed by hand while no server ran"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.changed)).to(equal(None))
+
+    with context("with a drawing a UX render wrote, then saved, and loaded by a graph that reads another practice too"):
+        with before.all:
+            folder = self.folder / "stamped-loaded"
+            self.drawing, self.changed = stamped_and_saved(folder)
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in ("stories", "clean_engineering")])
+            self.again.reads.open(folder)
+            self.loaded = self.again.reads.load(False, False)
+
+        with it("should read the whole graph again, since the saved graph holds other practices"):
+            expect(self.loaded.rebuilt_because).not_to(equal(""))
+
+        with it("should list the drawing at the fidelity a saved stamp says rendered it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should keep no stamp of a drawing changed by hand while no server ran"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.changed)).to(equal(None))
 
     # Card 84a709f18acd: text written over the drawing that is no drawing at all was refused as a hand edit to keep, so a
     # synch said the drawing was changed by hand rather than that it cannot be read.
@@ -751,6 +783,26 @@ with description("a graph opened again from the graph saved for its folder") as 
 
 SELL_BOOKS_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
 SELL_BOOKS_THIN_SLICE = "# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Stories in this increment:**\n\n- *Place Order*\n"
+
+
+def stamped_and_saved(folder: Path) -> tuple[Path, Path]:
+    """A story map's graph saved in folder after a UX mockup render wrote two drawings, the second then changed by hand
+    while no server ran: the two drawings, each by its whole path."""
+    (folder / ".context").mkdir(parents=True)
+    (folder / ".context" / "story-map.md").write_text("# (E) Sell Books\n\n## (S) Customer --> Add Book\n", encoding="utf-8")
+    drawing = (folder / "ux" / "book-details.drawio").resolve()
+    drawing.parent.mkdir(parents=True)
+    changed = (folder / "ux" / "cart.drawio").resolve()
+    stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+    stories.reads.open(folder)
+    stories.reads.current(False)
+    stories.render_stamps.write(drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+    stories.render_stamps.write(changed, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+    stories.save_json()
+    stamp = os.stat(changed).st_mtime_ns + 1_000_000_000
+    changed.write_text('<mxfile id="by-hand"/>\n', encoding="utf-8")
+    os.utime(changed, ns=(stamp, stamp))
+    return drawing, changed
 
 
 def stories_read(folder: Path) -> Graph:
