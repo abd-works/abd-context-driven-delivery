@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from expects import be_below, equal, expect
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -160,6 +160,52 @@ with description("a session's graph a restarted server opened, whose saved file 
     with it("should hold the shelf as the refresh read it"):
         names = self.graph.reads.read_held(lambda graph: {node.name for node in graph.practices.held["clean_engineering"].reading.in_graph.nodes() if node.source_file == _SHELF})
         expect(sorted(names & {"books", "shelved_books"})).to(equal(["shelved_books"]))
+
+
+def _whole_sends_of_a_refresh(graph: Graph, folder: Path) -> list[str]:
+    """What the graph's build said of sending the worker the whole graph, while it refreshed the shelf for a chat's call."""
+    whole_sends = _WholeSends()
+    logging.getLogger("harness.graph.graph_build").addHandler(whole_sends)
+    try:
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            graph.reads.refresh([str(folder / _SHELF)], apart=True)
+    finally:
+        logging.getLogger("harness.graph.graph_build").removeHandler(whole_sends)
+    return whole_sends.said
+
+
+# #225: after the restart that #217's copy fixed, a graph still came to stand on the shared saved file itself whenever no
+# chat's call opened it: opened by a warm outside a call, or saved by its own server since. The server a restart
+# replaced saved that file again as it ended, and the next refresh wrote the whole graph on the server's thread.
+with description("a session's graph standing on its shared saved file, which the server a restart replaced saves again as it stops"):
+
+    with after.each:
+        self.graph.build.stop_worker()
+        # The Bookshop is copied from the checkout with its folders' read-only flags, which a plain removal cannot delete.
+        FolderDeletion(self.folder.parent).delete()
+
+    with context("opened outside a chat's call"):
+
+        with before.each:
+            self.folder = _saved_bookshop()
+            self.graph = _graph()
+            self.graph.reads.open_saved(self.folder)
+            _saved_again_by_the_server_replaced(self.folder)
+
+        with it("should send its worker the graph it opened, never the whole graph written in its own process"):
+            expect(_whole_sends_of_a_refresh(self.graph, self.folder)).to(equal([]))
+
+    with context("saved by its own server since it was opened"):
+
+        with before.each:
+            self.folder = _saved_bookshop()
+            self.graph = _graph()
+            self.graph.reads.open_saved(self.folder)
+            self.graph.save_json()
+            _saved_again_by_the_server_replaced(self.folder)
+
+        with it("should send its worker the graph it saved, never the whole graph written in its own process"):
+            expect(_whole_sends_of_a_refresh(self.graph, self.folder)).to(equal([]))
 
 
 with description("a big session graph the cdd server saves in its own process, as a restart's catch-up does"):
