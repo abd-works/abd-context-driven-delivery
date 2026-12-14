@@ -41,6 +41,19 @@ class FormatNotRead(ValueError):
         self.layer = layer
 
 
+class CurrentGroupNamesSeveralFormats(ValueError):
+    """A fidelity's current group, other than code, that names more than one format (CDR 0006 decision 1): the graph
+    reads a fidelity's nodes from one format, so a project's config.json that names several is refused when read."""
+
+    def __init__(self, fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...]) -> None:
+        self.practice = _practice_name(fidelity)
+        self.fidelity = fidelity.name
+        self.group = group
+        self.formats = tuple(str(format) for format in formats)
+        super().__init__(f"{self.practice}.{self.fidelity}: its current group {group!r} names {len(self.formats)} formats "
+                         f"({', '.join(self.formats)}), but only code names several: name one format for it in .context/config.json")
+
+
 @dataclass(frozen=True)
 class CurrentFormat:
     """The one format group a fidelity's nodes are read from and written to, with the formats of that group the project
@@ -76,12 +89,16 @@ class FormatSettings:
 
     def current_of(self, fidelity: FidelityGuidance) -> CurrentFormat:
         """The fidelity's current format: the group the nearest layer names, with the formats that layer gives the
-        group. Refused (*CurrentFormatNotSet*) when no layer names one."""
+        group. Refused (*CurrentFormatNotSet*) when no layer names one, and (*CurrentGroupNamesSeveralFormats*) when a
+        group other than code names several formats."""
         layers = self._config.formats_of(_practice_name(fidelity), fidelity.name)
         group = str(layers.get(CURRENT) or fidelity.current or "")
         if not group:
             raise CurrentFormatNotSet(fidelity)
-        return CurrentFormat(fidelity, group, tuple(self.formats_of(fidelity, group)))
+        formats = tuple(self.formats_of(fidelity, group))
+        if group != CODE and len(formats) > 1:
+            raise CurrentGroupNamesSeveralFormats(fidelity, group, formats)
+        return CurrentFormat(fidelity, group, formats)
 
     def formats_of(self, fidelity: FidelityGuidance, group: str) -> list[Format]:
         """The formats group is written in for fidelity: those the nearest layer names for it, each checked against

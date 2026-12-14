@@ -8,7 +8,7 @@ from expects import be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from harness.graph.format_settings import CurrentFormatNotSet, FormatNotRead, FormatSettings
+from harness.graph.format_settings import CurrentFormatNotSet, CurrentGroupNamesSeveralFormats, FormatNotRead, FormatSettings
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.context_config import ContextConfig
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -74,6 +74,21 @@ with description("the formats a fidelity is read and written in"):
 
         with it("should refuse the language by name"):
             expect(lambda: self.settings.current_of(_fidelity("clean_engineering", "code"))).to(raise_error(FormatNotRead, contain("'cobol'")))
+
+    # Card 502cb350b144 (CDR 0006 decision 1): a current group names one format; only code names several.
+    with context("in a project whose config names a current group that is not code with several formats"):
+        with before.each:
+            self.config.save({"formats": {"ux": {"current": "diagram", "diagram": ["drawio", "claude_artifact"]}}})
+
+        with it("should refuse the group, naming the practice, the fidelity, the group and the formats"):
+            expect(lambda: self.settings.current_of(_fidelity("ux", "mockup"))).to(
+                raise_error(CurrentGroupNamesSeveralFormats, contain("ux.mockup", "diagram", "drawio", "claude_artifact")))
+
+        with it("should carry the practice, fidelity, group and formats it refused"):
+            try:
+                self.settings.current_of(_fidelity("ux", "mockup"))
+            except CurrentGroupNamesSeveralFormats as refused:
+                expect((refused.practice, refused.fidelity, refused.group, refused.formats)).to(equal(("ux", "mockup", "diagram", ("drawio", "claude_artifact"))))
 
     with context("in a project that names no code languages"):
         with before.each:
