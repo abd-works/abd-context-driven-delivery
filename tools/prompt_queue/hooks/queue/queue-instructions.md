@@ -66,7 +66,7 @@ A plan with parts, such as phases, is one card for each part, in order, never on
 
 ## Test only what changed
 
-After each change, run only the unit specs of what it changed, never a whole tier. A robot runs no heavy or e2e spec; writing or changing one is fine, and each report lists the heavy and e2e specs its change touches. As soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names, those of the areas it changed and no others, and has that robot fix what they find, so a break is found before later work sits on it. The lead runs the whole unit, heavy and e2e tiers only once every robot is done, or when the person asks from the band's full-run button, for all the changes together.
+After each change, run only the unit specs of what it changed, never a whole tier. A robot runs no heavy or e2e spec; writing or changing one is fine, and each report lists the heavy and e2e specs its change touches. When a robot reports a card done, the lead adds the heavy and e2e specs its report names to one list and runs none of them; the whole list runs once, when every robot is done. Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way. The lead runs the whole unit, heavy and e2e tiers only once every robot is done, or when the person asks from the band's full-run button, for all the changes together.
 
 ## Check robot alive
 

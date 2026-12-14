@@ -4,7 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { FailureData } from '@cdd/tools/error_display/failure'
 import type { FailureFixData } from '@cdd/tools/error_display/failure-fix'
 
-import type { FailureJson, QueueFailureJson } from '../../types'
+import type { FailureJson, QueueFailureFixJson, QueueFailureJson } from '../../types'
 import { callTool } from '../shared/cdd-tool'
 import { commandOf, filledPrompt } from '../shared/chat-command'
 import { debugCommandOf } from '../shared/debug-command'
@@ -20,6 +20,8 @@ const shownFailure = atom({ plugin: 'cdd-board', key: 'failure' } as const, null
 // owner writes it, and Fix and ✕ on it hide it here by keeping its id.
 const queueFailure = atom({ plugin: 'prompt-queue', key: 'failure' } as const, null as QueueFailureJson)
 const handledQueueFailure = atom({ plugin: 'cdd-board', key: 'handledQueueFailure' } as const, 0)
+// The stage a chat reports its fix of the queue's failure at, as last read: a draw reads it here and never calls cdd.
+const queueFailureFix = atom({ plugin: 'cdd-board', key: 'queueFailureFix' } as const, null as QueueFailureFixJson)
 // The failure whose message the person opened from its icon, by its words, so a newer failure shows closed, as its icon
 // alone; empty while none is open.
 const openedFailure = atom({ plugin: 'cdd-board', key: 'openedFailure' } as const, '')
@@ -34,6 +36,8 @@ type FixStage = Pick<FailureFixData, 'state' | 'root_cause' | 'note'>
 
 // How often the line reads the stage the chat reports its fix at, through failure-fix.of, as the pages do.
 export const FIX_READ_MILLISECONDS = 2_000
+// How often the line asks whether a chat has started to fix the queue's failure, while none reports it.
+export const UNFIXED_READ_MILLISECONDS = 30_000
 // A new failure's icon pulses for PULSE_BEATS beats of PULSE_BEAT_MILLISECONDS each, lit on every other beat, then
 // stops: about a second and a half, long enough to be seen and short enough not to nag.
 export const PULSE_BEATS = 4
@@ -91,7 +95,7 @@ export class FailureClient {
 
   // Whether the chat reported the fix done, so the line shows it fixed.
   get isFixed(): boolean {
-    return this.json.fix !== undefined && FINAL_STAGES.has(this.json.fix.state)
+    return isFinal(this.json.fix)
   }
 
   // The id of the prompt queue's failure this is, which Fix and ✕ hide; undefined for the board's own.
@@ -112,9 +116,11 @@ export async function currentFailure($: EngineInterface): Promise<FailureClient 
   const pulsing = await read($, pulsingFailure)
   const json = (await read($, shownFailure)) as ShownFailureData | null
   if (json) return new FailureClient({ ...json, is_open: json.failure === opened, pulse_beats: pulsing?.failure === json.failure ? pulsing.beats : 0 })
-  const queued = await read($, queueFailure)
-  if (!queued || queued.id === (await read($, handledQueueFailure))) return null
-  const fix = await fixedStageOf($, queued.failure)
+  const queued = await shownQueueFailure($)
+  if (!queued) return null
+  const known = await read($, queueFailureFix)
+  const fix = known?.failure === queued.failure ? known.fix ?? undefined : undefined
+  if (known?.id !== queued.id || !isFinal(fix)) followQueueFix($, queued.failure)
   return new FailureClient({ failure: queued.failure, context: queued.context, queue_failure_id: queued.id, fix, is_open: queued.failure === opened })
 }
 
@@ -123,12 +129,54 @@ export async function toggleFailure($: EngineInterface, failure: FailureClient):
   await update($, openedFailure, () => (failure.isOpen ? '' : failure.failure))
 }
 
-// The stage a chat reports its fix of the queue's failure at, when one has: a failure being fixed shows so, with its
-// cause and no Fix, and one the queue keeps again after its fix, such as a call a page retried before the fix was
-// served, shows fixed instead of offering Fix to send it once more.
-async function fixedStageOf($: EngineInterface, failure: string): Promise<FixStage | undefined> {
+// The prompt queue's latest failure, unless Fix or ✕ already handled it.
+async function shownQueueFailure($: EngineInterface): Promise<QueueFailureJson> {
+  const queued = await read($, queueFailure)
+  return queued && queued.id !== (await read($, handledQueueFailure)) ? queued : null
+}
+
+function isFinal(fix: FixStage | undefined): boolean {
+  return fix !== undefined && FINAL_STAGES.has(fix.state)
+}
+
+// The failures whose fix is being followed, by their words, the queue's and the board's own: each is followed by one
+// round of reads, however often the bar is drawn or the failure is shown again. Asking on every draw called cdd about
+// 530 times a minute in a chat whose robots kept the bar drawing (2026-12-14).
+const followedQueueFailures = new Set<string>()
+const followedBoardFailures = new Set<string>()
+
+// Follows the fix of the queue's failure, once the draw that asked has returned, as state written while the bar draws
+// is refused.
+function followQueueFix($: EngineInterface, failure: string): void {
+  if (followedQueueFailures.has(failure)) return
+  followedQueueFailures.add(failure)
+  setTimeout(() => void readQueueFix($, failure).catch(() => followedQueueFailures.delete(failure)), 0)
+}
+
+// Keeps the stage a chat reports its fix of the queue's failure at: a failure being fixed shows so, with its cause and
+// no Fix, and one the queue keeps again after its fix, such as a call a page retried before the fix was served, shows
+// fixed instead of offering Fix to send it once more. It reads again while the line shows the failure and its fix is
+// not done: soon while a chat fixes it, seldom while none does.
+async function readQueueFix($: EngineInterface, failure: string): Promise<void> {
+  const queued = await shownQueueFailure($)
+  if (queued?.failure !== failure) {
+    followedQueueFailures.delete(failure)
+    return
+  }
   const reported = await reportedStageOf($, failure)
-  return reported && (reported.state === 'fixing' || FINAL_STAGES.has(reported.state)) ? reported : undefined
+  const fix = reported && (reported.state === 'fixing' || isFinal(reported)) ? reported : undefined
+  await keepQueueFix($, { id: queued.id, failure, fix: fix ?? null })
+  if (isFinal(fix)) {
+    followedQueueFailures.delete(failure)
+    return
+  }
+  $.clock.after(fix ? FIX_READ_MILLISECONDS : UNFIXED_READ_MILLISECONDS, () => void readQueueFix($, failure).catch(() => followedQueueFailures.delete(failure)))
+}
+
+// Stored only when it differs from what is kept, as every store draws the bar again.
+async function keepQueueFix($: EngineInterface, fix: NonNullable<QueueFailureFixJson>): Promise<void> {
+  if (JSON.stringify(await read($, queueFailureFix)) === JSON.stringify(fix)) return
+  await update($, queueFailureFix, () => fix)
 }
 
 // The stage a chat reports its fix of failure at; none while no chat has reported one, or the server does not answer.
@@ -217,17 +265,28 @@ export async function fixFailure($: EngineInterface, failure: FailureClient): Pr
 }
 
 // Reads the stage the chat reports its fix of failure at every FIX_READ_MILLISECONDS, while the line still shows that
-// failure and the chat has not reported it done; a read the server does not answer is tried again at the next.
+// failure and the chat has not reported it done; a read the server does not answer is tried again at the next. A
+// failure already followed, such as one shown again while its fix is under way, is followed by the reads it has.
 export function watchFix($: EngineInterface, failure: string): void {
-  $.clock.after(FIX_READ_MILLISECONDS, () => void readFixStage($, failure))
+  if (followedBoardFailures.has(failure)) return
+  followedBoardFailures.add(failure)
+  readFixLater($, failure)
+}
+
+function readFixLater($: EngineInterface, failure: string): void {
+  $.clock.after(FIX_READ_MILLISECONDS, () => void readFixStage($, failure).catch(() => followedBoardFailures.delete(failure)))
 }
 
 async function readFixStage($: EngineInterface, failure: string): Promise<void> {
   const shown = (await read($, shownFailure)) as ShownFailureData | null
-  if (!shown || shown.failure !== failure) return
+  if (!shown || shown.failure !== failure) {
+    followedBoardFailures.delete(failure)
+    return
+  }
   const reported = await callTool<FailureFixData | null>($, 'failure-fix.of', { failure }).catch(() => null)
   if (reported) await showFixStage($, failure, { state: reported.state, root_cause: reported.root_cause, note: reported.note })
-  if (!reported || !FINAL_STAGES.has(reported.state)) watchFix($, failure)
+  if (reported && FINAL_STAGES.has(reported.state)) followedBoardFailures.delete(failure)
+  else readFixLater($, failure)
 }
 
 async function showFixStage($: EngineInterface, failure: string, fix: FixStage): Promise<void> {

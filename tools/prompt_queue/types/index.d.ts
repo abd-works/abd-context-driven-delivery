@@ -90,6 +90,8 @@ declare module 'claude-code' {
       isSubAgentMode: boolean
       tasks: SubAgentTask[]
       notice: string
+      // Why the last read of the queue failed; empty once a read succeeds.
+      unreadReason: string
       failure: QueueFailure | null
       queuedByKey: string
       isPlaying: boolean

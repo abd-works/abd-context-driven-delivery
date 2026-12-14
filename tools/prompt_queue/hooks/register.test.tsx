@@ -639,8 +639,9 @@ test("the chat's start shows the failure once the cdd server has not answered on
 const LONG_QUEUE = Array.from({ length: 53 }, (_, place) => ({ id: `long-${place}`, text: `Card ${place}: "quoted" ${'words '.repeat(500)}`, title: `Card ${place}` }))
 
 /** The band drawn over a chat whose queue was never read, the cdd server holding queued and, after each answer, acting. */
-async function bandReads($: TestEngine, on: TestOn, queued: Prompt[], acting?: (seeded: ReturnType<typeof seedQueue>, tool: string, args: Record<string, unknown>) => void) {
+async function bandReads($: TestEngine, on: TestOn, queued: Prompt[], acting?: (seeded: ReturnType<typeof seedQueue>, tool: string, args: Record<string, unknown>) => void, isSubAgentMode = false) {
   const seeded = seedQueue(on, false, '', queued)
+  if (isSubAgentMode) seeded.setSubAgentMode(true)
   seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
   if (acting) seeded.onAnswered.push((tool, args) => acting(seeded, tool, args))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -654,6 +655,18 @@ test('a queue longer than one answer may be is read whole, in segments, and draw
   const { queue } = await bandReads($, on, LONG_QUEUE)
 
   expect([queue.is_on, queue.prompts.map(prompt => prompt.text)]).toEqual([true, LONG_QUEUE.map(card => card.text)])
+})
+
+test('a queue longer than one answer may be, on 12 bots, is drawn with every bot once read', async ($, on) => {
+  const bots = Array.from({ length: 12 }, (_, place) => `Proof bot ${place + 1}`)
+  const { seeded } = await bandReads($, on, LONG_QUEUE.map((card, place) => ({ ...card, robot: bots[place % bots.length]! })), undefined, true)
+  seeded.stored.isExpanded = { value: true, version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = JSON.stringify((await ui.find({ type: 'Box', key: 'prompt-queue' }))?.children ?? null)
+  await ui.unmount()
+
+  expect(bots.filter(bot => !drawn.includes(`${bot}"`))).toEqual([])
 })
 
 test('a queue changed between two of its segments is read again, never joined from two queues', async ($, on) => {
@@ -671,6 +684,36 @@ test('a short queue is read with one call', async ($, on) => {
   const { seeded } = await bandReads($, on, QUEUED)
 
   expect(seeded.calls.filter(call => call.tool.startsWith('queue.show')).map(call => [call.tool, call.args.number])).toEqual([['queue.show_segment', 1]])
+})
+
+// Reported 2026-12-14: the band could not read a queue of 55 cards and went on drawing the 25 it had read before, saying
+// nothing, so the person saw an old queue as the queue.
+async function drawnAfterReadFailed($: TestEngine, on: TestOn, readBefore: boolean, answersAgain = false): Promise<string> {
+  const seeded = seedQueue(on, true)
+  if (!readBefore) seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  heldClock(on)
+  chatStartAnswers(on)
+  on('agent.list', () => ({ value: [] }) as never)
+  if (answersAgain) seeded.stored.unreadReason = { value: 'the answer was cut off', version: 1 }
+  else seeded.refuse('queue.show_segment')
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = JSON.stringify((await ui.find({ type: 'Box', key: 'prompt-queue' }))?.children ?? null)
+  await ui.unmount()
+  return drawn
+}
+
+test('a band that cannot read its queue again says the cards it draws are as last read', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, true)).toContain('This is the queue as last read, which may be out of date. Reading it again failed: ')
+})
+
+test('a band that has never read its queue says it cannot read it, beside Start', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, false)).toContain('The queue could not be read: ')
+})
+
+test('a band whose queue is read again says no more that it could not be', async ($, on) => {
+  expect(await drawnAfterReadFailed($, on, true, true)).not.toContain('the answer was cut off')
 })
 
 // A reload that drew the band with its queue never read in this chat, and raised no session.start, left it drawing Start.
@@ -5818,7 +5861,7 @@ test("in sub-agent mode the note on a new message says to check a robot is alive
 })
 
 
-test("in sub-agent mode the note on a new message says the lead runs a finished robot's heavy and e2e specs, and every tier once all robots are done", async ($, on) => {
+test("in sub-agent mode the note on a new message says the lead lists a finished robot's heavy and e2e specs, and runs every tier once all robots are done", async ($, on) => {
   groupedQueue(on)
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
@@ -5828,7 +5871,7 @@ test("in sub-agent mode the note on a new message says the lead runs a finished 
 
   await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
 
-  expect(['the lead runs the heavy and e2e specs its report names', 'the whole unit, heavy and e2e tiers only once every robot is done'].map(words => carried.join(' ').includes(words))).toEqual([true, true])
+  expect(['the lead adds the heavy and e2e specs its report names to one list and runs none of them', 'the whole unit, heavy and e2e tiers only once every robot is done'].map(words => carried.join(' ').includes(words))).toEqual([true, true])
 })
 
 test("the hand-out tells this chat to check a robot is alive before saying it waits on it", async ($, on) => {

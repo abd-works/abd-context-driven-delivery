@@ -215,21 +215,21 @@ Card f42b7fad8eb5. The story line is already on `.context/story-map.md` (uncommi
 
 ## Under (E) Share Queue Among Robots (Gears)
 
-### (S) Lead --> Run Impacted Heavy And E2e After Each Robot
+### (S) Lead --> Run Impacted Heavy And E2e Once Every Robot Is Done
 
-Card de864049c829 (decided by the person, 2026-12-08). Robots run only the unit specs of their own changes, so the heavy and e2e specs their changes touch wait. Waiting for every robot before running any of them lets a break sit for hours under later work. So as soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names, those of the areas it changed and no others, and has the robot fix what they find. The whole unit, heavy and e2e run waits until every robot is done, or until the person asks for it from the band.
+Decided by the person, 2026-12-14. Robots run only the unit specs of their own changes. When a robot reports a card done, the lead adds the heavy and e2e specs its report names to one list and runs none of them, because run after each card they hold every robot back for minutes each time. The whole list runs once, when every robot is done, and a break found then goes back to the robot that made it. Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way.
 
-#### Scenario: Run a finished robot's heavy and e2e specs
+#### Scenario: List a finished robot's heavy and e2e specs
 
 *Given* Sparky and Gizmo work their cards, and Sparky reports card [a] done, naming prompt_queue_heavy_spec.py as still to run
 *When* the lead reads Sparky's report
-*Then* the lead runs prompt_queue_heavy_spec.py alone, not the whole heavy tier, while Gizmo keeps working
+*Then* the lead adds prompt_queue_heavy_spec.py to the list of specs to run and runs nothing, while Gizmo keeps working
 
 #### Scenario: Run the full tiers once every robot is done
 
 *Given* Sparky and Gizmo both reported their last cards done
-*When* the lead has run each one's impacted specs
-*Then* the lead runs the whole unit, heavy and e2e tiers once, for all the changes together
+*When* the lead has read both reports
+*Then* the lead runs the whole unit, heavy and e2e tiers once, the listed specs among them, for all the changes together
 
 ### (S) Person --> Ask Lead For Full Run
 
