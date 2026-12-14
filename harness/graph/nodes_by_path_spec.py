@@ -116,3 +116,26 @@ with description("the nodes of a practice by path"):
         with it("should read every node again, and find each"):
             expect(len(self.practice.by_path.at("step-299"))).to(equal(1))
             expect(self.practice.times_read).to(equal(2))
+
+
+# Card a9d45fb6a011: a story test edited by hand reads again a few hundred of this repository's 16,000 Stories nodes, more
+# than 256, so every node's path was worked out again, about 0.1 s; a practice that holds many nodes looks at a few hundred
+# changed nodes one by one.
+with description("the nodes of a practice holding thousands by path"):
+    with before.each:
+        self.practice = _Practice()
+        self.practice.held.extend(SimpleNamespace(type="Step", path=f"held-{number}") for number in range(4000))
+        self.practice.by_path.at("place-order")
+
+    with context("once a few hundred nodes changed"):
+        with before.each:
+            for number in range(300):
+                self.practice.held.append(SimpleNamespace(type="Step", path=f"step-{number}"))
+                self.practice.by_path.changed(self.practice.held[-1], None)
+
+        with it("should look at only those nodes again"):
+            self.practice.by_path.at("step-299")
+            expect(self.practice.times_read).to(equal(1))
+
+        with it("should find each"):
+            expect(len(self.practice.by_path.at("step-299"))).to(equal(1))

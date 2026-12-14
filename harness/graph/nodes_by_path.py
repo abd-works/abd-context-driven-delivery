@@ -14,6 +14,10 @@ if TYPE_CHECKING:
 # How many nodes may change before every node is gathered again: past it, finding each one's place among the nodes of its
 # type takes as long as gathering them all, and a load holds a hundred thousand.
 _FEW_CHANGED = 256
+# Of a practice that holds many nodes, the share that may change before every node is gathered again: a story test edited
+# by hand reads again a few hundred of this repository's 16,000 Stories nodes, and gathering them all again for it took
+# about 0.1 s (card a9d45fb6a011).
+_SHARE_CHANGED = 8
 
 
 class NodesByPath:
@@ -30,6 +34,8 @@ class NodesByPath:
         self._gathered_under: tuple[int, PracticeSchema] | None = None
         # Each node changed since the nodes were last looked at, with the path it was at then, by the node's id.
         self._changed: dict[int, tuple[Node, str | None]] = {}
+        # How many nodes may change before every node is gathered again, by how many were gathered last.
+        self._most_changed = _FEW_CHANGED
         # Whether paths were taken out and put in since all were gathered, so they no longer come in the nodes' order.
         self._out_of_order = False
         # A view may ask for a path while another thread makes an edit.
@@ -55,7 +61,7 @@ class NodesByPath:
             return
         with self._taking_turns:
             self._changed.setdefault(id(node), (node, path))
-            if len(self._changed) > _FEW_CHANGED:
+            if len(self._changed) > self._most_changed:
                 self.forget()
 
     def forget(self) -> None:
@@ -77,10 +83,13 @@ class NodesByPath:
     def _gathered(self) -> dict[str, list[Node]]:
         found: dict[str, list[Node]] = {}
         self._changed = {}
+        gathered = 0
         for node in self._in_graph.nodes():
             if node.type != FILE_NODE_TYPE:
                 found.setdefault(node.path, []).append(node)
+                gathered += 1
         self._found, self._gathered_under, self._out_of_order = found, self._under(), False
+        self._most_changed = max(_FEW_CHANGED, gathered // _SHARE_CHANGED)
         return found
 
     def _take_changed(self, found: dict[str, list[Node]]) -> None:
