@@ -367,15 +367,16 @@ Source text Monaco displays: file, start and end line, and text with each call m
 
 ## FormatSettings
 
-**Proposed (card b9bffb4035aa, CDR 0006).** For each fidelity of each practice, the one current format group the graph reads its nodes from and writes their edits to, and the formats each group is written in, settled from CDD's own defaults, the fidelity's guidance and the project's `.context/config.json` `formats` section (every practice, one practice, one practice at one fidelity). The session's format choices and the Render action ask it which formats a group writes; every format outside the current group is rendered from the graph and never read into it. The whole design is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*.
+**Proposed (card b9bffb4035aa, CDR 0006).** For each fidelity of each practice, the one current format group the graph reads its nodes from and writes their edits to, and the formats each group is written in, settled from CDD's own defaults, the fidelity's guidance and the project's `.context/config.json` `formats` section (every practice, one practice, one practice at one fidelity). Code is written in the languages the config names, or the ones the repository's files are in when it names none; a diagram in the tools the config names, `drawio`, `miro` or `claude_artifact` (a Claude Whiteboard board or the Claude Design canvas). The session's format choices and the Render action ask it which formats a group writes; every format outside the current group is rendered from the graph and never read into it. The whole design is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*.
 
-+ FormatSettings(config: ContextConfig)
++ FormatSettings(config: ContextConfig, root: Path)
 ------
 ----
 + current_of(fidelity: FidelityGuidance): CurrentFormat
 + formats_of(fidelity: FidelityGuidance, group: str): list[Format]
 + render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
 ---<<reads>>--> ContextConfig
+---<<asks>>--> LoadScope
 ---<<creates>>--> CurrentFormat
 ---<<creates>>--> RenderFormat
 

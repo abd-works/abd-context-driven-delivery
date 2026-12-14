@@ -351,6 +351,8 @@ node of the file by as many lines as it added or took out, so the graph names th
 ----
 + write_over(lines: list[str]): None
 + take_out(): None
++ taken_back(): None
+	// the lines its last write put in taken out, every line after them moved up again, as a refused new card leaves it
 + put_after(above: NodeLines | None, lines: list[str]): None
 	// just after above's lines, or at the top of the file when none
 + move_before(other: NodeLines): None
@@ -689,28 +691,39 @@ A pattern's `GraphOverlay` declares `direct_kinds`, the relationship kinds of it
 
 # Formats: one current format read, every other format rendered
 
-**Status: proposed (card b9bffb4035aa), for the person's review before any code changes.** The decision is
-`cdr/0006-the-graph-reads-one-current-format.md`.
+**Status: proposed (card b9bffb4035aa), with the person's answers of 2026-12-13 (card adabfcda6346); no code changes
+yet.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
 
 Every fidelity of every practice has one **current format**: the one format group the knowledge graph reads that
 fidelity's nodes from and writes their edits to. A **format group** is the kind of format a person picks, as
 `Format.GROUPS` names it: markdown, diagram, code (and a group of its own for a format in none, such as `json`). The
-group is the format; which language or tool it is written in (python or typescript for code, drawio, whiteboard or a
-Claude Design canvas for a diagram) is a setting of the project, not a format of its own. Every other format a session
-switches on for the fidelity is a **render format**: written from the graph by the Render action, or by the Generate
-action when the content has to be moved with judgement, opened only while that write runs and let go of at once. The
-graph never reads a render format into nodes and keeps nothing of one after it is written but its *RenderStamp*.
+group is the format; which language or tool it is written in is a setting of the project, not a format of its own:
+
+- **Code** is written in any code language: the languages the project's CDD config names, or, when it names none, the
+  languages the repository's files are already written in. A language is one CDD reads code in, such as python,
+  typescript or javascript; a language the config names that CDD has no code adapter for is refused by name.
+- **Diagram** is drawn in one or more of three tools: `drawio`, `miro`, and `claude_artifact`, a board in Claude. The
+  Claude Whiteboard board and the Claude Design canvas are both Claude artifacts: the fidelity's own adapter for
+  `claude_artifact` says which one it draws, a whiteboard for the story map and the models, the design canvas for UX
+  mockup. The project's CDD config names which diagram tools it renders, as it names the languages of its code.
+
+Every other format a session switches on for the fidelity is a **render format**: written from the graph by the Render
+action, or by the Generate action when the content has to be moved with judgement, opened only while that write runs
+and let go of at once. The graph never reads a render format into nodes and keeps nothing of one after it is written
+but its *RenderStamp*.
 
 Code is the one current group that names several formats at once: a fidelity whose current group is code reads every
-language the project writes it in (python, typescript and javascript files), because each language is its own files and
-gives its own nodes, never a second form of a node another file gave. Every other current group names one format.
+language the project writes it in (python, typescript and javascript files in this repository), because each language
+is its own files and gives its own nodes, never a second form of a node another file gave. Every other current group
+names one format.
 
 Each format keeps its own editable file and its paths from the fidelity's `outputs`; nodes in every format are joined by
 their identity (`graph-identity.md`). This section changes only which file the graph reads and what it keeps.
 
 The settings come in layers, each later one overriding the one before for what it names:
 
-1. CDD's own, for every practice: a diagram is drawn in `drawio`, code is written in `python`.
+1. CDD's own, for every practice: a diagram is drawn in `drawio`; code is written in the languages the repository's
+   files are already written in, of those CDD reads code in.
 2. The fidelity's guidance: its `current` group in its practice markdown's YAML block, and the groups its `outputs` offer.
 3. The project's `.context/config.json` `formats` section: under `"*"` for every practice, `"<practice>"` for one
    practice, `"<practice>.<fidelity>"` for one practice at one stage (a practice has one fidelity at each stage).
@@ -722,11 +735,13 @@ This project's `formats` section, as the person set it:
 "formats": {
   "*":         { "switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"] },
   "ux":        { "switched_on": ["current"] },
-  "ux.mockup": { "switched_on": ["current", "diagram"], "diagram": ["whiteboard", "claude_design"] }
+  "ux.mockup": { "switched_on": ["current", "diagram"], "diagram": ["claude_artifact"] }
 }
 ```
 
-It replaces `default_formats`, whose `default` entry stood for the current format without naming it.
+It replaces `default_formats`, whose `default` entry stood for the current format without naming it. The `diagram`
+entry names the diagram tools a fidelity renders, `drawio`, `miro` or `claude_artifact`, as the `code` entry names the
+languages; a project that names no `code` languages reads the ones its files are written in.
 
 The current group of each fidelity, as the graph reads it today and as each fidelity's YAML will name it:
 
@@ -748,6 +763,9 @@ What goes, since each kept or read a second form:
 - *FileTexts* keeps the text of current-format files only.
 - Each fidelity's `default_format`, replaced by `current`; `ContextConfig.default_formats` and
   `FidelityFormats.default_formats`, replaced by *FormatSettings*.
+- The `whiteboard` and `claude_design` formats and the `canvas` group, replaced by the one diagram format
+  `claude_artifact`: `Format.GROUPS` names the diagram group `drawio`, `miro`, `claude_artifact`, and each fidelity's
+  `outputs` name `claude_artifact` where they named `whiteboard` or `claude_design`, at the same paths.
 
 ## FormatSettings
 
@@ -762,8 +780,9 @@ one practice at one stage without restating the rest.
 - **Current Format.** The FormatSettings give each fidelity its *CurrentFormat*: the group the nearest layer names, with
   the formats the nearest layer names for that group.
 - **Formats of a Group.** The FormatSettings say which formats a group is written in for a fidelity: this project's
-  diagrams are drawio, its code python, typescript and javascript, and UX mockup's diagrams whiteboard and the Claude
-  Design canvas.
+  diagrams are drawio, its code python, typescript and javascript, and UX mockup's diagram the Claude artifact its
+  adapter draws, the design canvas. Code a project's config names no languages for is written in the languages the
+  repository's files are in.
 - **Render Formats.** The FormatSettings make a *RenderFormat* for each format the session switched on for a fidelity
   outside its current group.
 
@@ -771,8 +790,10 @@ one practice at one stage without restating the rest.
 - A fidelity's current format is one group, and only the code group names more than one format in it.
 - A fidelity none of the layers gives a current group is refused (*CurrentFormatNotSet*), naming the practice and the
   fidelity, never read in every format it declares.
+- A code language or a diagram tool the config names that CDD has no adapter for is refused (*FormatNotRead*), naming
+  it and the layer that named it, never skipped.
 
-+ FormatSettings(config: ContextConfig)
++ FormatSettings(config: ContextConfig, root: Path)
 ------
 
 // Current Format
@@ -781,11 +802,15 @@ one practice at one stage without restating the rest.
 
 // Formats of a Group
 + formats_of(fidelity: FidelityGuidance, group: str): list[Format]
+- _languages_held(): tuple[Format, ...]
+	// the code languages of the files under root, by extension, among those CDD reads code in; asked once
+	-> LoadScope.source_files(root, suffixes)
 
 // Render Formats
 + render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
 	// every switched-on format outside the fidelity's current group, each once
 ---<<reads>>--> ContextConfig
+---<<asks>>--> LoadScope
 ---<<creates>>--> CurrentFormat
 ---<<creates>>--> RenderFormat
 

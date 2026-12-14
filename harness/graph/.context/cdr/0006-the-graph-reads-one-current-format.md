@@ -1,7 +1,7 @@
 # The graph reads one current format of each fidelity; every other format is only rendered
 
-**Status: proposed (card b9bffb4035aa), for the person's review before any code changes.** The model is in
-`graph-populate-model.md`, section *Formats: one current format read, every other format rendered*, with the seam
+**Status: proposed (card b9bffb4035aa), its open questions answered by the person on 2026-12-13 (card adabfcda6346);
+no code changes yet.** The model is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*, with the seam
 classes in `graph-model.md`.
 
 The person, 2026-12-13: every practice has one **current** format, the one the knowledge graph is populated from, read
@@ -12,11 +12,17 @@ from the action that runs and the project's configuration, with defaults for eve
 and the project's overrides. Clean Engineering's code is the one case with several current formats at once, because
 python, typescript and javascript are different files that give different nodes.
 
+The person's answers, 2026-12-13: code is any code language, the ones the repository already holds or the ones set in
+the project's CDD config; UX mockup's current format is the UX map, `ux.json`; a diagram is drawn in one of three
+tools, drawio, Miro or a Claude artifact, and the Claude Whiteboard board and the Claude Design canvas are both Claude
+artifacts, the diagram tool to render chosen in the CDD config just as the languages of code are; the word stays
+*group*.
+
 ## Decision
 
 1. **A fidelity has one current format group.** The *format group* is the kind of format `Format.GROUPS` already names
-   (markdown, diagram, code; a format in no group, such as `json`, is a group of its own). The graph reads a fidelity's
-   nodes only from its current group's files and writes node edits there. *CurrentFormat* names the group and the
+   (markdown, diagram, code; a format in no group, such as `json`, is a group of its own), and keeps that word. The
+   graph reads a fidelity's nodes only from its current group's files and writes node edits there. *CurrentFormat* names the group and the
    formats of it the project uses; only code names several, one for each language.
 2. **Every other switched-on format is a render format.** *RenderFormat* writes its file from the model the graph holds,
    reading the file from disk only while it writes it, so a person's layout and the cells only a drawing holds are kept
@@ -26,12 +32,21 @@ python, typescript and javascript are different files that give different nodes.
    only by being brought into the current format: by the Render action when every change joins a node by its identity,
    else by the Generate action.
 3. **Settings come in layers** (*FormatSettings*), each later one overriding the earlier for what it names: CDD's own
-   (diagram in drawio, code in python); the fidelity's `current` group in its practice markdown; the project's
-   `.context/config.json` `formats` section under `"*"`, `"<practice>"`, `"<practice>.<fidelity>"` (a practice has one
+   (diagram in drawio, code in the languages the repository's files are already written in); the fidelity's `current`
+   group in its practice markdown; the project's `.context/config.json` `formats` section under `"*"`, `"<practice>"`, `"<practice>.<fidelity>"` (a practice has one
    fidelity at each stage, so this is the practice-and-stage layer); then the session's switched-on formats. The
    `formats` section replaces `default_formats`. This project sets diagram = drawio, code = python, typescript and
-   javascript, and UX mockup's diagram = whiteboard and the Claude Design canvas.
-4. **Identity still joins the formats** (`graph-identity.md`). Each format stays its own editable file at the paths its
+   javascript, and UX mockup's diagram = claude_artifact (the design canvas). A code language or diagram tool the config
+   names that CDD has no adapter for is refused by name (*FormatNotRead*).
+4. **Code is any code language; a diagram is one of three tools.** The code group's formats are every language CDD reads
+   code in, and a project writes the ones its config names, or, when it names none, the ones its files are already
+   written in. The diagram group's formats are `drawio`, `miro` and `claude_artifact`; `claude_artifact` is a board in
+   Claude, a Claude Whiteboard board or a Claude Design canvas, and each fidelity's own adapter says which it draws (a
+   whiteboard for the story map and the models, the design canvas for UX mockup). The `whiteboard` and `claude_design`
+   formats and the `canvas` group go into `claude_artifact`; the files keep their paths.
+5. **UX reads the UX map.** UX's current format, at ia and at mockup, is the UX map, `ux.json`; the mockup's HTML pages
+   and the design canvas are rendered from it.
+6. **Identity still joins the formats** (`graph-identity.md`). Each format stays its own editable file at the paths its
    fidelity's `outputs` declare, and a render or an alignment matches nodes by identity. This decision changes only which
    file the graph reads and what it keeps in memory.
 
@@ -63,8 +78,9 @@ is held after it is written.
   `python` and are read from markdown.
 - `PracticeFormats.graph_reads_drawings` goes, with every reading it allowed. `PracticeFormats.keeps_target_by_graph`
   (UX) keeps a target by the graph's model only when the target is the current format; a render file is read from disk.
-- `Format.GROUPS` puts `claude_design` in the diagram group, since the person counts the design canvas as UX mockup's
-  diagram (open question below).
+- `Format.GROUPS` names the diagram group `drawio`, `miro`, `claude_artifact`, and the `canvas` group goes. Each
+  fidelity's `outputs` name `claude_artifact` where they named `whiteboard` or `claude_design`, at the same paths, and
+  `format_adapters` name the whiteboard and design canvas adapters for `claude_artifact`.
 - A node edit writes its current-format file and then draws each render format, as a drawing is drawn after the answer
   today (*DrawnAgain*); a render format that cannot be drawn alone is drawn whole.
 
@@ -79,12 +95,11 @@ is held after it is written.
 - **Keep the text of each drawing to refuse a hand edit.** Replaced by the stamp, which tells the same thing in a hundred
   bytes.
 
-## Open questions for the person
+## Questions the person answered (2026-12-13)
 
-1. "Code = python, typescript, script": is *script* JavaScript, or also shell and PowerShell scripts?
-2. UX mockup's current format: the UX map (`ux.json`), as the graph reads it here, or the mockup's HTML pages, which
-   its `leaves_out` lines name as holding everything?
-3. Should the design canvas join the diagram group (with drawio and whiteboard), or stay a group of its own that UX
-   mockup switches on?
-4. The code calls a format's kind its *group* (`Format.GROUPS`, the chips a person picks); keep that word, or rename it
-   *kind* everywhere?
+1. "Code = python, typescript, script": *script* meant any code language, the ones the repository already holds or the
+   ones set in the project's CDD config (decision 4).
+2. UX mockup's current format is the UX map, `ux.json` (decision 5).
+3. The design canvas is a diagram, as the whiteboard is, and both are Claude artifacts: the diagram group holds drawio,
+   Miro and Claude artifact, chosen in the CDD config as languages are for code (decision 4).
+4. The word stays *group* (decision 1).
