@@ -1094,3 +1094,12 @@ What is left, by its share of the editor's read (cProfile, the map's 2.6 s, the 
 5. Modelled areas (`ModelledAreas.link` and `record`, 0.17 s of either edit) and the term links of every step
    (`TermLinks.link`, 0.15 s) still look at every step.
 6. The rules not yet run kept after a read with none (`keep_rules_not_run`, 0.16 s of the map edit).
+
+Where the card ended (2026-12-13): the person dropped the 300 ms target, so none of the six items above was built. The
+story map edit measured once more at e3bc80ba2, read as the Story editor reads it: 0.86-1.21 s over four reads (1.2-1.6 s
+before the card's cuts). Its profile then (cProfile, about twice real time, 2.1 s of the editor's read): recording the
+whole map again 0.40 s, carrying the edges of the 913 map nodes it dropped 0.26 s, dropping them 0.15 s, the links
+between documents 0.29 s, term links 0.15 s, modelled areas 0.16 s, the map parsed three times 0.26 s, the rules not yet
+run kept 0.11 s. Item 1, reading again only the map nodes whose own lines changed (a digest of each node's heading and
+description kept as a fact, matched to the parsed map by path identity, the rest kept with their edges), was designed
+but not finished and left no code. The 9.7 s first story map edit with rules after the graph opens was not looked into.
