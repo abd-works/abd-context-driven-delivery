@@ -36,10 +36,11 @@ class _GraphNode:
 
 
 class _Fidelity:
-    """A fidelity of the node's practice: its name."""
+    """A fidelity of the node's practice: its name, and the formats the session switched on for it."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, chosen: tuple[str, ...] = ("markdown", "python")) -> None:
         self.name = name
+        self.session_output = type("SessionOutput", (), {"chosen_formats": list(chosen)})()
 
 
 class _Graph(GraphOfModel):
@@ -50,15 +51,15 @@ class _Graph(GraphOfModel):
         self.file_texts = FileTexts()
 
 
-def _node(graph: _Graph, formats: DrawingFormats, drawn: tuple[Path, Path] | None, standing: _GraphNode) -> OoadNode:
+def _node(graph: _Graph, formats: DrawingFormats, drawn: tuple[Path, Path] | None, standing: _GraphNode, fidelities: "list[_Fidelity] | None" = None) -> OoadNode:
     """A class node of the file cart.md that persists on graph, drawn by formats in the drawing drawn beside it, standing
-    on standing."""
+    on standing, written by fidelities, BDD's by default."""
     kind = type("DrawnNode", (OoadNode,), {
         "persisted_on": property(lambda self: graph),
         "_practice": property(lambda self: type("Practice", (), {"formats": formats})()),
         "change_file": property(lambda self: "cart.md"),
         "_drawn_in": lambda self, format: drawn,
-        "fidelities_writing": property(lambda self: FIDELITIES),
+        "fidelities_writing": property(lambda self: fidelities or FIDELITIES),
     })
     node = kind("Cart", 1)
     node.__dict__["_stands_on"] = standing
@@ -148,6 +149,14 @@ with description("the fidelities that write a persistent node in a format") as s
         with it("should be every fidelity of its practice"):
             node = _node(self.graph, DrawingFormats(), None, _GraphNode("cart", {"python": Location("cart_spec.py", 4, 12)}))
             expect([fidelity.name for fidelity in node.fidelities_writing_in("python")]).to(equal(["behavior", "realization", "development"]))
+
+    # Card 10757da7e607: DDD's code of classes with no bodies is at the model fidelity, which the session gave markdown
+    # alone, and python only to tactics, so a stereotype set on a class was never written in its code.
+    with context("placed in a file at a fidelity the session switched the format off for"):
+        with it("should be every fidelity of its practice, so one with the format switched on writes it"):
+            model, tactics = _Fidelity("model", ("markdown",)), _Fidelity("tactics", ("python",))
+            node = _node(self.graph, DrawingFormats(), None, _GraphNode("order", {"python": Location("order.py", 1, 20)}, {"order.py": "model"}), [model, tactics])
+            expect([fidelity.name for fidelity in node.fidelities_writing_in("python")]).to(equal(["model", "tactics"]))
 
 
 def _class_written_in(root: Path, files: list[str]) -> OoadNode:

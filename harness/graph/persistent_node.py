@@ -292,13 +292,18 @@ class PersistentNode(ModelNode):
         the node in, in format, such as the development fidelity for a block of a spec with bodies; every fidelity of
         the node when the graph places it in no file of format, or in a file the practice places at no fidelity, as a
         drawing beside its file is. A fidelity with format switched on that writes other files, such as the behavior
-        fidelity of a spec the development fidelity writes, does not write the node there."""
+        fidelity of a spec the development fidelity writes, does not write the node there. The fidelity a file is at
+        goes by what it holds, so a code file whose classes have no bodies yet is at the model fidelity: when the session
+        has format switched off for that fidelity, every fidelity of the node is answered, so one with format switched on,
+        such as DDD's tactics for its python, writes the node's code, which the file's fidelity alone would leave
+        unwritten (card 10757da7e607)."""
         node = self._graph_node
         place = node.places.get(format)
         if place is None:
             return self.fidelities_writing
         at = node.practice.reading.fidelity_written_at(place.file)
-        return [fidelity for fidelity in self.fidelities_writing if fidelity.name == at] or self.fidelities_writing
+        placed = [fidelity for fidelity in self.fidelities_writing if fidelity.name == at and format in fidelity.session_output.chosen_formats]
+        return placed or self.fidelities_writing
 
     @property
     def written_file(self) -> Path:
