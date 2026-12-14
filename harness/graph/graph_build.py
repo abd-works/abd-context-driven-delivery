@@ -34,6 +34,7 @@ from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.file_lines import BuildReads
+from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.idle_worker import IdleWorkerStop
@@ -733,6 +734,8 @@ class WorkerBuild:
         # How many nodes the answer taken replaced, when the worker answered only its changes; none when it answered the
         # whole graph, which every node is made again from.
         self.replaced: int | None = None
+        # What the worker's save of the graph wrote, when its order saved it (*GraphFileWritten*).
+        self.saved_to: GraphFileWritten | None = None
 
     def carry_out(self, ordered: Callable[[], BuildOrder], answer: Path) -> None:
         """Make the order and write it, run the worker on it, which writes the graph it built to answer, then have the
@@ -748,8 +751,8 @@ class WorkerBuild:
         before it waits for the reads, and a build holding the reads that waits for the worker never holds it, so
         neither ever waits on the other."""
         with GRAPH_TEMP_FOLDERS.build_folder() as folder:
-            order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
-            files = [str(order_file), str(answer), str(changes_file), str(errors_file)]
+            order_file, changes_file, errors_file, saved_note = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt", "saved.json"))
+            files = [str(order_file), str(answer), str(changes_file), str(errors_file), str(saved_note)]
             exit_code = self._worker_answered(ordered, files, answer)
             if exit_code == ANSWER_GONE_EXIT and self._held is not None:
                 # The answer the order named is gone, so the graph's own state goes with the order this time.
@@ -763,6 +766,7 @@ class WorkerBuild:
             # ten of them for one file's answer of 20,000 members, while chats' calls waited (#219).
             with SERVER_TURN, SETTLED_HEAP.paused():
                 self._take_answer(answer, changes_file)
+            self.saved_to = GraphFileWritten.from_note(saved_note)
             # The graph and the kept worker each hold what the answer says now, so its file, 120 to 250 MB on this
             # repository, is removed at once: kept, one per graph, it filled a disk nearly full (card e16432afb63d).
             answer.unlink(missing_ok=True)
@@ -901,6 +905,9 @@ class GraphBuild:
         self._shape = 0
         # The overlays the last builds read, kept while the graph has not changed since (*OverlaysRead*).
         self._overlays_read = OverlaysRead()
+        # What the last build carried out in this process saved, when it saved the graph: a kept worker notes it for
+        # the cdd server, which counts the save as its own (``_worker_saved``).
+        self.saved_to: GraphFileWritten | None = None
 
     def wait_for_worker(self) -> None:
         """Wait, holding none of the graph's reads, until no build has the worker. A check's build lets the reads go
@@ -961,15 +968,8 @@ class GraphBuild:
         holds: written by that save, with nothing changed meanwhile, which the worker's read could not have held."""
         if self._answer.file_with_edits is None or self._read_again_after_build:
             return False
-        graph = self.graph
-        path = graph.saved_file.path
-        before = file_stamp(path)
-        graph.scope = graph.scope.refreshing([])
+        self.graph.scope = self.graph.scope.refreshing([])
         self.run(BuildTask(BuildStep.REFRESH, saves=True, apart=True, checks=False, stays_apart=True))
-        stamp = file_stamp(path)
-        if stamp is None or stamp == before or self._read_again_after_build or graph.manifest is None:
-            return False
-        self._answer.saved_as(path, stamp, self.revision)
         return self._answer.saved_holds_graph
 
     def changed(self) -> None:
@@ -1171,7 +1171,25 @@ class GraphBuild:
             self._leave_not_run_as_worker_ran(task)
         if meanwhile is not None:
             self._changed_meanwhile_kept(meanwhile)
+        self._worker_saved(build.saved_to, meanwhile)
         return build.replaced
+
+    def _worker_saved(self, written: GraphFileWritten | None, meanwhile: ChangedMeanwhile | None) -> None:
+        """Count the save the worker made of the graph it answered, written, as this server's own save: the saved file
+        holds what the graph holds now (``HeldAnswer.saved_as``), its time and size are those the next save here
+        compares (``SavedGraphFile.written_elsewhere``), and no save of the graph is left waiting (*PutOffSave*), so the
+        server never writes the whole graph again in its interpreter, holding other chats' calls, before the file is next
+        read or as the process ends (card cfed10d7d049). A save while other calls changed the graph, or while files
+        changed during an earlier build wait to be read again, holds less than the graph does, and is not counted."""
+        if written is None or (meanwhile is not None and (meanwhile.whole or meanwhile.files)) or self._read_again_after_build:
+            return
+        graph = self.graph
+        saved_file = graph.saved_file
+        if written.path != saved_file.path:
+            return
+        saved_file.written_elsewhere(written)
+        self._answer.saved_as(written.path, written.stamp, self.revision)
+        graph.reads.saving.written_by_worker()
 
     def _leave_not_run_as_worker_ran(self, task: BuildTask) -> None:
         """Leave not yet run the rules what the worker that ran them for task left not yet run: nothing when task runs every rule not yet run, since
@@ -1259,15 +1277,23 @@ class GraphBuild:
         the log and the build kept, left to be saved before the file is read or as the process ends (*PutOffSave*), so
         the next save writes it (GitHub #194, where each refused save threw away a whole build and the next call built it
         all again; card 09397f680bfb, where nothing then marked the file as behind)."""
-        if task.saves:
-            report_progress("Saving the graph")
-            try:
-                self.graph.save_json()
-            except OSError as refused:
-                _LOG.warning("the graph built is kept, saved nowhere until the next save: %s", refused)
-                self.graph.reads.saving.add()
+        self.saved_to = self._saved(task)
         if task.checked is not None:
             task.checked.write(self.graph)
+
+    def _saved(self, task: BuildTask) -> GraphFileWritten | None:
+        """Save the graph when task saves it; what the save wrote, none when task saves nothing, no folder is loaded,
+        or the file refused the save."""
+        if not task.saves:
+            return None
+        report_progress("Saving the graph")
+        try:
+            saved = self.graph.save_json()
+        except OSError as refused:
+            _LOG.warning("the graph built is kept, saved nowhere until the next save: %s", refused)
+            self.graph.reads.saving.add()
+            return None
+        return self.graph.saved_file.held if saved.path else None
 
     def _order(self, task: BuildTask, state: SavedGraph | None) -> BuildOrder:
         """task as a worker carries it out: from state when one is given, else from what the graph holds now, which

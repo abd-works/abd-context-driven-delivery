@@ -20,7 +20,9 @@ from harness.graph.graph import Graph
 from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, BuildOrder, BuildStep, BuildTask
 from harness.graph import graph_worker
 from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
-from harness.graph.saved_graph import SavedGraph, file_stamp
+from harness.graph.graph_file_written import GraphFileWritten
+from harness.graph.load_scope import LoadScope
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.project_guidelines import PACKAGE_PREFIX
@@ -76,7 +78,7 @@ def _kept_worker_failing(errors_at: str, folder_in_its_place: bool = False) -> t
     errors = folder / errors_at
     if folder_in_its_place:
         errors.mkdir(parents=True)
-    order = json.dumps([str(folder / "no-order.json"), str(folder / "answer-1.json"), str(folder / "changes.json"), str(errors)])
+    order = json.dumps([str(folder / "no-order.json"), str(folder / "answer-1.json"), str(folder / "changes.json"), str(errors), str(folder / "saved.json")])
     printed, stdin = io.StringIO(), sys.stdin
     sys.stdin = io.StringIO(order + "\n")
     try:
@@ -116,7 +118,7 @@ def _kept_worker_refused_space() -> str:
     folder = Path(SPEC_FOLDERS.made())
     carry_out, stdin = KeptGraph.carry_out, sys.stdin
     KeptGraph.carry_out = refused
-    sys.stdin = io.StringIO(json.dumps([str(folder / "order.json"), str(folder / "answer-1.json"), str(folder / "changes.json"), str(folder / "errors.txt")]) + "\n")
+    sys.stdin = io.StringIO(json.dumps([str(folder / "order.json"), str(folder / "answer-1.json"), str(folder / "changes.json"), str(folder / "errors.txt"), str(folder / "saved.json")]) + "\n")
     printed = io.StringIO()
     try:
         with contextlib.redirect_stdout(printed):
@@ -143,7 +145,7 @@ def _kept_worker_serving_an_order_whose_answer_is_gone() -> str:
     state = folder / "answers" / "answer-11.json"
     order = folder / "order.json"
     order.write_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), state).text, encoding="utf-8")
-    line = json.dumps([str(order), str(folder / "answer-12.json"), str(folder / "changes.json"), str(folder / "errors.txt")])
+    line = json.dumps([str(order), str(folder / "answer-12.json"), str(folder / "changes.json"), str(folder / "errors.txt"), str(folder / "saved.json")])
     printed, stdin = io.StringIO(), sys.stdin
     sys.stdin = io.StringIO(line + "\n")
     try:
@@ -183,7 +185,7 @@ def _kept_worker_watched_collecting() -> tuple[list[str], bool]:
 
     carry_out, collect, stdin = KeptGraph.carry_out, gc.collect, sys.stdin
     KeptGraph.carry_out, gc.collect = watched_build, watched_collect
-    sys.stdin = io.StringIO(json.dumps(["order.json", "answer-1.json", "changes.json", "errors.txt"]) + "\n")
+    sys.stdin = io.StringIO(json.dumps(["order.json", "answer-1.json", "changes.json", "errors.txt", "saved.json"]) + "\n")
     try:
         with contextlib.redirect_stdout(_Printed()):
             _serve_kept()
@@ -212,7 +214,7 @@ class _OrdersThenQuiet:
     catch-up's batches arrive and then a pause with no call."""
 
     def __init__(self, orders: int, quiet_seconds: float = 0.0) -> None:
-        self._lines = [json.dumps([f"order-{number}.json", f"answer-{number}.json", "changes.json", "errors.txt"]) + "\n" for number in range(orders)]
+        self._lines = [json.dumps([f"order-{number}.json", f"answer-{number}.json", "changes.json", "errors.txt", "saved.json"]) + "\n" for number in range(orders)]
         self._quiet_seconds = quiet_seconds
 
     def __iter__(self):
@@ -383,3 +385,30 @@ with description("a kept graph worker's first order, holding the whole graph"):
     with context("for a read"):
         with it("should write its whole answer alone"):
             expect(_first_order_holding_the_whole_graph(BuildStep.READ)).to(equal((True, False)))
+
+
+def _kept_worker_note_of_its_order(saves: bool) -> tuple[GraphFileWritten | None, tuple[int, int] | None]:
+    """Have a kept worker carry out a read of a folder's graph that saves it when saves says, then note its save; what
+    the note says and the saved file's time and size."""
+    folder = Path(SPEC_FOLDERS.made())
+    graph, kept = Graph([]), KeptGraph()
+    graph.scope, graph.kept_in = LoadScope(folder), folder
+    try:
+        (folder / "order.json").write_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.READ, saves=saves, checks=False), SavedGraph.from_graph(graph)).text, encoding="utf-8")
+        kept.carry_out(str(folder / "order.json"), str(folder / "answer.json"), str(folder / "changes.json"))
+        kept.save_noted_at(str(folder / "saved.json"))
+        return GraphFileWritten.from_note(folder / "saved.json"), file_stamp(folder / GRAPH_FILE_NAME)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# Card cfed10d7d049: a worker that saved the graph said nothing of it, so the cdd server wrote the whole graph again in
+# its own interpreter before the file was next read, holding other chats' calls.
+with description("a kept graph worker's order that saves the graph"):
+    with it("should note the saved file's time and size as its save left them, for the server to count the save"):
+        written, stamp = _kept_worker_note_of_its_order(saves=True)
+        expect(written.stamp).to(equal(stamp))
+
+    with context("that does not save it"):
+        with it("should note no save"):
+            expect(_kept_worker_note_of_its_order(saves=False)[0]).to(equal(None))

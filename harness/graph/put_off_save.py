@@ -47,6 +47,14 @@ class PutOffSave:
             self._waiting = True
             UNSAVED_GRAPHS.keep(self._graph.saved_file.path, self)
 
+    def written_by_worker(self) -> None:
+        """The graph's file holds every change waiting, as a save the graph's kept worker made of the graph it holds
+        now writes it: nothing is left to write, so the server writes no whole graph of its own in its interpreter
+        before the file is read or as the process ends (card cfed10d7d049). A change after it waits again (``add``).
+        Called while the graph's reads are held, so no change comes between the save and this."""
+        with self._guard:
+            self._waiting = False
+
     def drop(self) -> None:
         """Write none of the changes waiting, as a graph let go of asks (``GraphReads.let_go``): its practices hold none
         of its nodes, so a write would put a graph of nothing over its file. The file keeps the older graph, whose

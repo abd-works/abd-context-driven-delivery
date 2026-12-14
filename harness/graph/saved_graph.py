@@ -16,6 +16,7 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.save_turns import SAVE_TURNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
+from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
@@ -835,6 +836,21 @@ class SavedGraphFile:
     def stamp_held(self) -> tuple[int, int] | None:
         """The file's time and size when this object last read or wrote it; none before it did."""
         return None if self._practices_kept is None else self._practices_kept[0]
+
+    @property
+    def held(self) -> GraphFileWritten | None:
+        """The file as this object last read or wrote it: its time and size then, and the practices it held; none
+        before it did."""
+        kept = self._practices_kept
+        return None if kept is None else GraphFileWritten(self.path, kept[0], kept[1])
+
+    def written_elsewhere(self, written: GraphFileWritten) -> None:
+        """Note that another process wrote this file as written says, as a graph's kept worker saving the graph it
+        built writes it: the next save here keeps the practices it holds without reading it, while the file is as that
+        save left it (card cfed10d7d049). A note of another file says nothing of this one."""
+        if written.path != self.path:
+            return
+        self._practices_kept = (written.stamp, written.practices)
 
     def bytes_at(self, stamp: tuple[int, int]) -> bytes | None:
         """The file's bytes while it still holds what it held at stamp, its time and size then, read while this holder

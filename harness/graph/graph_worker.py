@@ -111,6 +111,13 @@ class KeptGraph:
             self._built_anew(order, result, changes_file)
         self._answer = result
 
+    def save_noted_at(self, note: str) -> None:
+        """Write at note what the last order's save of the graph wrote, when it saved it, so the cdd server counts the
+        save as its own rather than writing the whole graph again in its interpreter (card cfed10d7d049)."""
+        written = self._graph.build.saved_to if self._graph is not None else None
+        if written is not None:
+            written.written_at(note)
+
     def _carried_out_held(self, order: BuildOrder, result: str, changes_file: str) -> None:
         """Carry the order out on the graph held, writing what a refresh changed at changes_file, and the whole graph at
         result after any other step, or when the changes cannot say what the graph holds now."""
@@ -284,10 +291,11 @@ def _serve_orders(collection: CollectedBetweenOrders) -> None:
     while (line := lines.next_line(collection)) is not None:
         if not line.strip():
             continue
-        order_file, result, changes_file, errors = json.loads(line)
+        order_file, result, changes_file, errors, saved_note = json.loads(line)
         try:
             with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=ThrottledReporter(_report_line))):
                 kept.carry_out(order_file, result, changes_file)
+                kept.save_noted_at(saved_note)
             code = 0
         except AnswerGone:
             _failure_written_at(errors, traceback.format_exc())
