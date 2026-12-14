@@ -634,7 +634,10 @@ class GraphReads:
         made twice. A log that cannot be read refuses the load, and it is replayed again on the next.
 
         The practices whose changes wait are made current first, once, built where apart says, as the call that loads
-        the graph builds: a call naming another practice, such as a UX screen's, checked only its own files. It waits
+        the graph builds: a call naming another practice, such as a UX screen's, checked only its own files. For a chat's
+        call only the files those changes were made in are read now, and every other file of theirs changed since the
+        graph was saved after it answers (``_read_now_or_later``): read first, they kept the first edit after a restart
+        waiting over a minute on this repository (card 9eb5fa46b8a1). It waits
         for a change another call is making, rather than read the graph as last held, since the replay writes from it;
         the graph's reads are let go of before the replay, whose edits take the change log's turn and then the reads,
         as every edit takes them. The replay
@@ -647,9 +650,9 @@ class GraphReads:
         # Set before the replay, whose node loads make the graph current again, so they do not replay it a second time.
         self._replayed = True
         try:
-            waiting = graph.practices_behind_on_log()
-            if waiting:
-                self.made_current_waiting(apart, waiting, None)
+            for practice, files in graph.files_behind_on_log().items():
+                if practice in graph.practices.roots_by_key:
+                    self.made_current_waiting(apart, [practice], files)
             self._replaying_on = threading.current_thread()
             try:
                 graph.replayed_from_log()

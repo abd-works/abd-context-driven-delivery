@@ -21,6 +21,7 @@ from harness.graph.graph import Graph, Node
 from harness.graph.graph_build import BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkers, IdleWorkerStop
+from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.saved_graph import file_stamp
 from harness.graph.spec_support import KeptWorkerSaving, kept_worker_saving
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
@@ -479,6 +480,11 @@ def _edited_in_place(graph: Graph, edit: Callable[[Node, Node], object]) -> None
         edit(cart, till)
 
 
+def _members_read_again(cart: Node, till: Node) -> None:
+    """Cart's members taken off the graph and read again from its code, as an edit of a member reads them."""
+    MovedInGraph(cart.practice.reading.in_graph, cart.source.file).parts_read_again(cart, ("Operation",))
+
+
 def _batch_of_two(cart: Node, till: Node) -> None:
     """Two edits of a batch that holds the graph unchanging: one whose format notes the file it wrote, and one inside its
     own hold, as each edit of a batch takes it again."""
@@ -557,6 +563,10 @@ with describe("a graph whose kept worker is about to be stopped for having no or
 
         with it("has its worker take the nodes of every file of a batch, one of whose edits notes its own file, and save the graph"):
             _edited_in_place(self.graph, lambda cart, till: _batch_of_two(cart, till))
+            expect((self.graph.build.saved_before_stop(), len(self.worker.tasks))).to(equal((True, 1)))
+
+        with it("has its worker save the graph when the edit read a class's members again, as a member's rename does"):
+            _edited_in_place(self.graph, _members_read_again)
             expect((self.graph.build.saved_before_stop(), len(self.worker.tasks))).to(equal((True, 1)))
 
         with it("notes the file for a build whose worker runs meanwhile, which reads it again once its answer is taken"):
