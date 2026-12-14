@@ -163,6 +163,10 @@ class DrawingFormats:
         """None: a rename is drawn by rendering the whole model."""
         return None
 
+    def part_drawn_alone(self, drawn: DrawnModel, path: str) -> None:
+        """None: an edit inside one part is drawn by rendering the whole model."""
+        return None
+
     def render(self, request: Any) -> Rendered:
         self.renders += 1
         self.nodes_drawn += len(request.drawn.nodes)

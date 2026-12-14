@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import KeptDocument
-from harness.guidance.practice_formats import DrawnPart, RenderRequest
+from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, RenderRequest
 from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
 
@@ -131,14 +131,46 @@ class DrawnAgain:
         """Draw drawn, a model graph holds, over the drawing through formats, the practice's, keeping what only the
         drawing held. Nothing is rendered when the drawing is as the graph last wrote it and drew the parts drawn shows
         (the parts its *RenderStamp* keeps), since a render would write it as it is: a story added to the story map, which no increment
-        delivers, changes nothing the thin slice shows (card 1c8992500983)."""
+        delivers, changes nothing the thin slice shows (card 1c8992500983). When only the parts under one part at the
+        top of the model changed, that part alone is drawn over its own cells (``_part_drawn_alone``)."""
         held = self._held
         parts = formats.drawn_parts(drawn)
-        if parts is not None and self._stamps.draws(self._drawing, held, parts):
+        if parts is not None and (self._stamps.draws(self._drawing, held, parts) or self._part_drawn_alone(formats, drawn, held, parts)):
             return
         apart = self._rendered_apart(formats, drawn, graph, held, held)
         rendered = apart[0] if apart is not None else formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
         self._kept_onto(held, rendered, held, parts)
+
+    def _part_drawn_alone(self, formats: Any, drawn: object, held: str, parts: tuple[DrawnPart, ...]) -> bool:
+        """Draw drawn by rendering alone the one part at the top of it whose parts differ from those the drawing's stamp
+        keeps (*RenderStamps* ``top_changed``), when held, the drawing read once from disk, is as the graph last wrote it
+        and the practice draws that part alone (``PracticeFormats.part_drawn_alone``): the part rendered over the drawing,
+        each of its cells where the drawing had it, then written onto that part's own cells, the cells only the drawing
+        held among them kept (*KeptDocument*), and put in where those cells were, every other character as it was, while
+        it stands clear of the parts beside it (*DrawnIds* ``stands_clear``). Whether it could: a part that reads back as
+        another (*PartDrawnWhole*), or whose cells the drawing does not hold so, and the whole model is drawn. A story
+        added, moved or given another actor drew this repository's whole story map in each of its two drawings (card
+        1c8992500983)."""
+        top = self._stamps.top_changed(self._drawing, held, parts)
+        alone = formats.part_drawn_alone(drawn, top) if top else None
+        if alone is None:
+            return False
+        try:
+            keys, rendered = self._rendered_alone(formats, alone, onto=held)
+        except PartDrawnWhole:
+            return False
+        ids = DrawnIds(self._format)
+        first = next((cell for cell in keys.ids if keys.keys.get(cell, ())[:-1] == (top,)), None)
+        beside = ids.of_top_part(held, first, list(dict.fromkeys(part.path.split("/", 1)[0] for part in parts))) if first is not None else None
+        if beside is None:
+            return False
+        part = KeptDocument(self._format, rendered.layout_kept, self._drawing, rewritten=rendered.rewritten).onto(ids.only(held, beside.own), str(rendered.content)).text
+        text = ids.replaced(held, beside.own, part) if ids.stands_clear(held, part, beside) else None
+        if text is None:
+            return False
+        self._written(text, held)
+        self._stamps.keep_parts(self._drawing, parts)
+        return True
 
     def _rendered_apart(self, formats: Any, drawn: object, graph: Any, onto: str, held: str) -> tuple[Any, dict[str, Any]] | None:
         """drawn rendered onto onto, with the keys of the cells it said, while this thread lets go of the graph, when it
@@ -309,14 +341,16 @@ class DrawnAgain:
     def taken_out(self, removed: DrawnBefore) -> None:
         """Take a removal off the drawing: each cell the render before it drew for the removed node or a node under it
         (removed, *DrawnBefore* ``of_its_node``), each cell drawn inside one and each arrow that joins one, every other
-        line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths."""
+        line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths. The
+        parts the drawing draws are then known but for the part at the top of the model the removal was under, so the
+        next edit inside that part draws it alone (*RenderStamps* ``tops_without``)."""
         held = self._held
+        tops = self._stamps.tops_without(self._drawing, removed.path)
         text = DrawnIds(self._format).taken_out(held, removed.of_its_node().ids)
         self._written(text, held)
         if text != held:
-            # The parts the drawing draws now are known to no one; a drawing that drew none of the removal's cells
-            # still draws what it drew.
-            self._stamps.keep_parts(self._drawing, None)
+            # A drawing that drew none of the removal's cells still draws what it drew.
+            self._stamps.keep_tops(self._drawing, tops)
 
     def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its

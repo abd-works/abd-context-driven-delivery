@@ -132,6 +132,9 @@ class RenderStamps:
         with self._guard:
             held = self._stamps.get(resolved)
             stamp = RenderStamp.from_written(resolved, written, by or (held.by if held is not None else None), self._clock)
+            if held is not None and held.written_hash == stamp.written_hash:
+                # The same text draws the same parts.
+                stamp = dataclasses.replace(stamp, parts_hash=held.parts_hash, top_hashes=held.top_hashes)
             self._stamps[resolved] = stamp
             if held is None or held.by != stamp.by:
                 self._revision += 1
@@ -155,6 +158,26 @@ class RenderStamps:
         with self._guard:
             held = self._stamps.get(Path(drawing).resolve())
         return held is not None and held.parts_hash is not None and (held.written_hash, held.parts_hash) == (_hash_of(text), _hash_of(repr(tuple(parts))))
+
+    def tops_without(self, drawing: Path, path: str) -> tuple[tuple[str, bytes], ...] | None:
+        """The hashes of the parts under each part at the top of the model that the drawing's stamp keeps, by its path,
+        once the node at path is taken off: a part at the top taken off whole leaves them, and the one path is under
+        keeps no hash, so the next edit inside it finds it differs and draws it alone; none when the stamp keeps none."""
+        with self._guard:
+            held = self._stamps.get(Path(drawing).resolve())
+        if held is None or held.top_hashes is None:
+            return None
+        top = path.split("/", 1)[0]
+        return tuple((each, b"" if each == top else kept) for each, kept in held.top_hashes if each != path)
+
+    def keep_tops(self, drawing: Path, tops: tuple[tuple[str, bytes], ...] | None) -> None:
+        """Keep on the drawing's stamp, just written, the hashes of the parts under each part at the top of the model it
+        draws (tops, ``tops_without``), and no hash of the whole parts, which nobody rendered."""
+        resolved = Path(drawing).resolve()
+        with self._guard:
+            held = self._stamps.get(resolved)
+            if held is not None:
+                self._stamps[resolved] = dataclasses.replace(held, parts_hash=None, top_hashes=tops)
 
     def top_changed(self, drawing: Path, text: str, parts: Sequence[Any]) -> str:
         """The path of the one part at the top of the model whose parts differ from those the drawing's stamp keeps,

@@ -10,7 +10,7 @@ from mamba import before, description, it
 from cdd_guidance.practices.stories.model.drawn_map import DrawnMap
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
 from cdd_guidance.practices.stories.stories import Stories
-from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
+from cdd_guidance.practices.stories.stories_formats import EpicDrawnAlone, ThinSlicedMap
 from harness.annotations.name import Name
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.render_stamps import RenderStamps
@@ -61,6 +61,9 @@ _NAMED = {"a story": "add", "a sub-epic": "fill", "an epic": "sell"}
 class _WholeMaps:
     """Stories' formats saying no parts of the map they draw."""
 
+    def part_drawn_alone(self, drawn, path):
+        return None
+
     def __init__(self, formats) -> None:
         self._formats = formats
 
@@ -86,6 +89,16 @@ class _PartsOfMaps(_WholeMaps):
 
     def part_drawn(self, drawn, path):
         return self._formats.part_drawn(drawn, path)
+
+    def part_drawn_alone(self, drawn, path):
+        return self._formats.part_drawn_alone(drawn, path)
+
+    def render(self, request):
+        self.alone += isinstance(request.drawn, EpicDrawnAlone)
+        return self._formats.render(request)
+
+    # How many renders drew one epic alone.
+    alone = 0
 
 
 def _drawn_twice(formats: _WholeMaps, format: str, sliced: bool, node: str) -> tuple[list[str], object]:
@@ -120,6 +133,54 @@ with description("a rename of a story, a sub-epic and an epic, in each drawing o
 
     with it("should key the cells the next edit keeps as a render of the whole map does"):
         expect([what for what, (whole, alone) in self.drawn.items() if alone[1] != whole[1]]).to(equal([]))
+
+
+def _with_story_added() -> StoryMap:
+    edited = _bookshop()
+    edited.epics[0].epics[0].stories.append(_story("Gift Wrap", "Reader", "sell-books/fill-cart"))
+    return edited
+
+
+def _with_stories_swapped() -> StoryMap:
+    edited = _bookshop()
+    cart = edited.epics[0].epics[0]
+    cart.stories.refill(list(reversed(list(cart.stories))))
+    return edited
+
+
+def _with_actor_changed() -> StoryMap:
+    edited = _bookshop()
+    edited.epics[1].stories[0].actors = ["Buyer"]
+    return edited
+
+
+# Each edit inside one epic at the top of the map: the map once the edit is made.
+_EDITS = {"a story added": _with_story_added, "two stories swapped": _with_stories_swapped, "a story given another actor": _with_actor_changed}
+
+
+def _drawn_after(formats: _WholeMaps, format: str, edited) -> str:
+    """The story map's drawing in format, drawn whole, then drawn again once the map is edited."""
+    root = Path(SPEC_FOLDERS.made())
+    file, drawing = root / "map.md", root / f"map.{format}"
+    graph = GraphOfModel(_bookshop())
+    again = DrawnAgain(RenderStamps(), drawing, Format(format))
+    again.drawn_from_graph(formats, graph, [file])
+    graph.model = edited()
+    again.drawn_from_graph(formats, graph, [file])
+    return drawing.read_text(encoding="utf-8")
+
+
+with description("an edit inside one epic at the top of a story map, in each drawing of the story map") as self:
+    with before.all:
+        formats, self.alone = Stories().formats, _PartsOfMaps(Stories().formats)
+        self.drawn = {f"{edit} on {drawing}": (_drawn_after(_WholeMaps(formats), format, edited), _drawn_after(self.alone, format, edited))
+                      for drawing, (format, sliced) in _RENDERS.items() if not sliced for edit, edited in _EDITS.items()}
+
+    with it("should write the drawing a render of the whole map writes"):
+        expect([what for what, (whole, alone) in self.drawn.items() if alone != whole]).to(equal([]))
+
+    with it("should draw only the epic the edit is inside"):
+        expect(self.alone.alone).to(equal(len(self.drawn)))
 
 
 with description("a removal of a story, a sub-epic and an epic, its cells found from the part of a story map that holds it, in each drawing") as self:

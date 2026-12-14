@@ -169,6 +169,25 @@ with description("a render-format file a practice's render wrote"):
         with it("should say it draws none once its text is not what was written"):
             expect(self.stamps.draws(self.drawing, _DRAWN.replace('id="0"', 'id="1"'), self.parts)).to(be_false)
 
+        with context("then stamped again as it stands, as a removal that took nothing off it does"):
+            with before.each:
+                self.stamps.stamp(self.drawing, _DRAWN)
+
+            with it("should say it still draws those parts"):
+                expect(self.stamps.draws(self.drawing, _DRAWN, self.parts)).to(be_true)
+
+        with context("then written again with a story taken off"):
+            with before.each:
+                tops = self.stamps.tops_without(self.drawing, "sell-books/fill-cart")
+                self.stamps.write(self.drawing, _DRAWN.replace('id="0"', 'id="1"'))
+                self.stamps.keep_tops(self.drawing, tops)
+
+            with it("should say it draws no parts, which nobody rendered"):
+                expect(self.stamps.draws(self.drawing, _DRAWN.replace('id="0"', 'id="1"'), (self.parts[0], self.parts[2]))).to(be_false)
+
+            with it("should say the part at the top the story was under differs, every other part as it drew it"):
+                expect(self.stamps.top_changed(self.drawing, _DRAWN.replace('id="0"', 'id="1"'), (self.parts[0], self.parts[2]))).to(equal("sell-books"))
+
         with context("then written again by a render that says no parts"):
             with before.each:
                 self.stamps.write(self.drawing, _DRAWN.replace('id="0"', 'id="1"'))

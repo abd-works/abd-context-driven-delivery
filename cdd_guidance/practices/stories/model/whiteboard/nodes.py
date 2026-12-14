@@ -35,7 +35,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
 )
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
 from harness.catalog_generator.git_citation import GitCitation
-from harness.guidance.practice_formats import Written
+from harness.guidance.practice_formats import PartDrawnWhole, Written
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 
 class _BoardStoryNode(WhiteboardNode):
@@ -182,11 +182,20 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         still reads back as this map. Drawn onto no previous board, every element is laid out afresh and reads back as
         the map by how it was laid out, so the board is not read back. Written in a folder of a checkout with an
         origin, each story's name links to its own file there."""
+        return self._drawn_from(canonical, written, "")
+
+    def render_alone(self, canonical: StoryMap, path: str, written: Written = Written()) -> str:
+        return self._drawn_from(canonical, written, path)
+
+    def _drawn_from(self, canonical: StoryMap, written: Written, alone: str) -> str:
+        """canonical drawn as a board over the board written holds, only its epic at alone when alone names one, whose
+        stories alone are linked."""
         drawn = self.copy_of(canonical)
+        drawn.alone = alone
         citation = GitCitation.from_branch(written.folder) if written.folder is not None else None
         if citation is not None:
             links = StoryMapLinks(written.folder)
-            for story in drawn.descendants.stories():
+            for story in (story for epic in drawn.drawn_epics for story in epic.descendants.stories()):
                 story.take_links(links, citation)
         previous = str(written.previous)
         board = drawn.board().drawn_over(previous)
@@ -198,12 +207,14 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         board = drawn.board().drawn_over(previous, fresh=drawn._element_keys(misread))
         if not drawn._epics_read_otherwise(board):
             return board
+        if alone:
+            raise PartDrawnWhole(f"the epic at {alone} reads back otherwise once laid out afresh")
         return drawn.board().drawn_over(previous, fresh=frozenset(drawn.board().order))
 
     def _epics_read_otherwise(self, drawn: str) -> List[Epic]:
         """Each top epic of this map that the board drawn reads back with other stories, sub-epics, order or actors, as
         when a story moved was kept where it stood; every top epic when drawn reads back with other top epics."""
-        read, epics = self.parse(drawn).epics, self.epics
+        read, epics = self.parse(drawn).epics, self.drawn_epics
         if len(read) != len(epics):
             return list(epics)
         return [epic for epic, back in zip(epics, read) if drawn_shape(epic) != drawn_shape(back)]
@@ -219,7 +230,7 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
 
     def board(self) -> Whiteboard:
         board = Whiteboard()
-        for epic in self.epics:
+        for epic in self.drawn_epics:
             board.draw(epic)
         return board
 

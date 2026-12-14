@@ -16,13 +16,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 from harness.markdown.format import Format
-from harness.whiteboard.whiteboard import Whiteboard
+from harness.whiteboard.whiteboard import ElementId, OtherElement, Whiteboard
 
 # The id of a draw.io cell, written on its own or wrapped to carry a link, in the order the drawing writes its cells.
 _CELL_ID = re.compile(r'<(?:mxCell|UserObject)\b[^>]*?(?<![\w-])id="([^"]*)"')
@@ -37,6 +37,9 @@ PAGE_CELLS = frozenset({"0", "1"})
 # break after it, so taking it out leaves every other line as it was.
 _CELL = re.compile(r'[ \t]*<(mxCell|UserObject)\b[^>]*?(?:/>|>.*?</\1>)[ \t]*(?:\r?\n)?', re.DOTALL)
 _DRAWIO = "drawio"
+# The geometry of a draw.io cell, and where it says the cell starts across the page and how wide it is.
+_GEOMETRY = re.compile(r'<mxGeometry\b[^>]*>')
+_ACROSS = re.compile(r'(?<![\w-])(x|width)="([^"]*)"')
 # The attributes of a draw.io cell's tag that name a cell by its id.
 _NAMING_ATTRIBUTES = ("id", "parent", "source", "target")
 # The words a draw.io cell says: its value, or the label of the object that wraps it to carry a link.
@@ -106,6 +109,23 @@ class DrawnKeys:
         """What a change keeps (``said``)."""
         keys = said.get("keys", {})
         return cls(tuple(said.get("ids", ())), {cell: tuple(key) for cell, key in keys.items()} if isinstance(keys, dict) else {})
+
+
+def _cell_id(cell: str) -> str:
+    """The id of cell, a draw.io cell written on its own or wrapped to carry a link."""
+    found = _CELL_ID.match(cell.lstrip())
+    return found.group(1) if found is not None else ""
+
+
+@dataclass(frozen=True)
+class TopPartCells:
+    """The cells a drawing draws for one part at the top of the model (own), in the order it writes them, and those it
+    draws for the parts at the top before it (left) and after it (right), as a part drawn alone over its own cells
+    must stand clear of them."""
+
+    own: tuple[str, ...]
+    left: tuple[str, ...]
+    right: tuple[str, ...]
 
 
 def _at_or_under(path: str, node: str) -> bool:
@@ -406,3 +426,120 @@ class DrawnIds:
             return _CELL.sub(lambda cell: "" if any(named in gone for _, named in _NAMING.findall(cell.group(0))) else cell.group(0), text)
         board = Whiteboard.from_text(text)
         return board.save() if board.taken_off(gone) else text
+
+    def of_top_part(self, text: str, first: str, tops: Sequence[str]) -> TopPartCells | None:
+        """The cells text, a drawing in the format, draws for the part at the top of the model whose first cell is
+        first, and for the parts beside it (*TopPartCells*), tops the paths of the parts at the top in order; none when
+        the drawing does not hold first. A draw.io cell's id goes on from the id of the cell of the part at the top it
+        is under (`{epic}/{sub-epic}/{story}`), whose id is that part's path; a board writes the elements of each part at
+        the top together, from its own element, of the role first has, to the next element of that role, and keeps
+        the elements a person added, which no practice draws, at the back."""
+        if self._format.name == _DRAWIO:
+            return self._drawio_top_part(text, first, list(tops))
+        return self._board_top_part(text, first)
+
+    def _drawio_top_part(self, text: str, first: str, tops: list[str]) -> TopPartCells | None:
+        if first not in tops:
+            return None
+        at, drawn = tops.index(first), ([], [], [])
+        for cell in self.of(text):
+            top = cell.split("/", 1)[0]
+            if cell not in PAGE_CELLS and top in tops:
+                turn = tops.index(top)
+                drawn[0 if turn == at else 1 if turn < at else 2].append(cell)
+        return TopPartCells(tuple(drawn[0]), tuple(drawn[1]), tuple(drawn[2])) if first in drawn[0] else None
+
+    def _board_top_part(self, text: str, first: str) -> TopPartCells | None:
+        role = ElementId.read(first).role
+        runs: list[list[str]] = []
+        for element in Whiteboard.from_text(text).elements:
+            if isinstance(element, OtherElement):
+                continue
+            if element.id.role == role:
+                runs.append([])
+            if runs:
+                runs[-1].append(str(element.id))
+        at = next((turn for turn, run in enumerate(runs) if run[0] == first), None)
+        if at is None:
+            return None
+        return TopPartCells(tuple(runs[at]), tuple(cell for run in runs[:at] for cell in run), tuple(cell for run in runs[at + 1:] for cell in run))
+
+    def only(self, text: str, ids: Collection[str]) -> str:
+        """text, a drawing in the format, holding only the cells or elements of ids, with the page it draws them on:
+        the drawing a part of it drawn alone is drawn over, so each of its cells keeps where it stood."""
+        wanted = set(ids) | PAGE_CELLS
+        if self._format.name == _DRAWIO:
+            return _CELL.sub(lambda cell: cell.group(0) if _cell_id(cell.group(0)) in wanted else "", text)
+        board = json.loads(text)
+        board["elements"] = {key: element for key, element in board.get("elements", {}).items() if key in wanted}
+        board["order"] = [key for key in board.get("order", []) if key in wanted]
+        return json.dumps(board, indent=1, ensure_ascii=False)
+
+    def replaced(self, text: str, ids: Collection[str], part: str) -> str | None:
+        """text, a drawing in the format, with the cells or elements of ids taken out and every cell part, a drawing of
+        one part of it, draws put in where the first of them was, every other character as it was; none when text
+        holds none of ids."""
+        if self._format.name == _DRAWIO:
+            return self._cells_replaced(text, set(ids), [cell.group(0) for cell in _CELL.finditer(part) if _cell_id(cell.group(0)) not in PAGE_CELLS])
+        return self._elements_replaced(text, set(ids), json.loads(part))
+
+    def _cells_replaced(self, text: str, gone: set[str], cells: list[str]) -> str | None:
+        written: list[str] = []
+        put, last = False, 0
+        for cell in _CELL.finditer(text):
+            if _cell_id(cell.group(0)) not in gone:
+                continue
+            written.append(text[last:cell.start()])
+            if not put:
+                written.extend(cells)
+                put = True
+            last = cell.end()
+        if not put:
+            return None
+        written.append(text[last:])
+        return "".join(written)
+
+    def _elements_replaced(self, text: str, gone: set[str], part: dict) -> str | None:
+        board = json.loads(text)
+        elements = board.get("elements", {})
+        order = [key for key in board.get("order", []) if key in elements]
+        order += [key for key in elements if key not in order]
+        at = next((turn for turn, key in enumerate(order) if key in gone), None)
+        if at is None:
+            return None
+        drawn = part.get("elements", {})
+        new_order = [key for key in part.get("order", []) if key in drawn]
+        new_order += [key for key in drawn if key not in new_order]
+        order = [*(key for key in order[:at] if key not in gone), *new_order, *(key for key in order[at:] if key not in gone and key not in drawn)]
+        held = {**{key: element for key, element in elements.items() if key not in gone}, **drawn}
+        board["order"] = order
+        board["elements"] = {key: held[key] for key in order}
+        return json.dumps(board, indent=1, ensure_ascii=False)
+
+    def stands_clear(self, text: str, part: str, beside: TopPartCells) -> bool:
+        """Whether part, a drawing of one part at the top of the model drawn alone, stands clear across text, the
+        drawing, of every cell drawn for the parts at the top beside it (beside): after those before it and before
+        those after it, so the drawing read back by where its cells sit finds each part as it did. A story added to an
+        epic that crowds the next epic's cards is drawn with the whole map, which lays out again what it must."""
+        spans = self._spans(text)
+        left = [end for cell in beside.left if cell in spans for end in spans[cell]]
+        right = [end for cell in beside.right if cell in spans for end in spans[cell]]
+        drawn = [end for cell, span in self._spans(part).items() if cell not in PAGE_CELLS for end in span]
+        return not drawn or ((not left or max(left) <= min(drawn)) and (not right or max(drawn) <= min(right)))
+
+    def _spans(self, text: str) -> dict[str, tuple[float, float]]:
+        """Where each cell or element of text, a drawing in the format, starts and ends across the drawing, by its id;
+        none for one placed nowhere, such as an arrow."""
+        if not text.strip():
+            return {}
+        if self._format.name == _DRAWIO:
+            found = {}
+            for cell in _CELL.finditer(text):
+                geometry = _GEOMETRY.search(cell.group(0))
+                if geometry is not None:
+                    across = dict(_ACROSS.findall(geometry.group(0)))
+                    left = float(across.get("x", 0) or 0)
+                    found[_cell_id(cell.group(0))] = (left, left + float(across.get("width", 0) or 0))
+            return found
+        elements = json.loads(text).get("elements", {})
+        return {key: (float(element["x"]), float(element["x"]) + float(element.get("w", 0) or 0)) for key, element in elements.items() if "x" in element}
