@@ -65,14 +65,32 @@ class PracticeNodeTools:
         return isinstance(practice_class, type) and isinstance(self._practice, practice_class)
 
     def _fidelity_of(self, node_class: type) -> str:
-        """The fidelity that creates node_class's type: the schema's type named as the class, else as its nearest base
-        class; empty when the schema names none of them."""
+        """The fidelity that creates node_class's type: the first of the schema types it edits (``edited_types``) that
+        names one; empty when the schema names none of them."""
         types = self._practice.schema.types
-        for base in node_class.__mro__:
-            kind = types.get(Name(base.__name__).camel)
+        for key in self.edited_types(node_class):
+            kind = types.get(key)
             if kind is not None and kind.fidelity:
                 return kind.fidelity
         return ""
+
+    def edited_types(self, node_class: type) -> tuple[str, ...]:
+        """The schema keys of the types node_class's tools edit as its own: those it names (``schema_types``), such as
+        ``class`` for ``OoadClass``, else its own name and each of its base classes', camel cased, such as ``story`` and
+        ``storyNode`` for ``Story``."""
+        named = getattr(node_class, "schema_types", None)
+        if named is not None:
+            return tuple(named)
+        names = [getattr(node_class, "domain_slug", None) or "", *(base.__name__ for base in node_class.__mro__)]
+        return tuple(dict.fromkeys(Name(name).camel for name in names if name))
+
+    def toolset_classes(self) -> list[type]:
+        """Every node class of the practice annotated ``@agent_toolset``, in the order they are declared."""
+        return self._toolsets()
+
+    def tools_of(self, node_class: type) -> list[str]:
+        """The name of each of node_class's tools, such as ``rename``, in the order they are declared."""
+        return [name for name, _ in self._published(node_class)]
 
     def _published(self, node_class: type) -> list[tuple[str, str]]:
         """Each of node_class's tools, by its name and the name MCP publishes it under, ``{toolset}.{tool}``, as
@@ -80,6 +98,98 @@ class PracticeNodeTools:
         toolset = Name(getattr(node_class, "domain_slug", None) or node_class.__name__).kebab
         members = ToolsetMembers.of(node_class)
         return [(name, f"{toolset}.{name}") for name, _ in members.annotated if name in members.tool_names]
+
+
+# A node's identity is its path, kept through every rename, so no tool edits it.
+_IDENTITY_FACTS = frozenset({"identity", "id"})
+# The fields of a schema type that describe the type itself rather than hold a fact of its nodes.
+_TYPE_FIELDS = frozenset({"is", "fidelity", "path", "named_by"})
+# The tool that edits each of these facts on any kind of node that has the tool.
+_CONVENTIONAL_TOOLS = {
+    "name": "rename", "description": "edit_description", "description_text": "edit_description",
+    "sequential_order": "move_before", "belongsTo": "move_under",
+}
+# The back-edge to a node's parent, which a node moved under another changes, never one a ``new_`` tool adds.
+_PARENT = "belongsTo"
+# How a tool that sets one fact is named: ``set_bases``, ``edit_keyword``, ``change_actor``.
+_SETTING_VERBS = ("set_", "edit_", "change_")
+# The tool that edits any fact of a kind's ``editable_fields``.
+_EDIT_FIELD = "edit_field"
+
+
+class NodeToolCoverage:
+    """Which facts and relations of a practice's schema no node tool changes: the rule ``node-tools-cover-the-schema``
+    of the CDD architecture pattern, checked by code. Each type the schema names is edited by the node classes whose
+    ``edited_types`` hold it as their own, or whose ``part_types`` hold it as a part they edit through named tools,
+    as ``OoadClass`` edits an operation through ``rename_member``. A fact of a type is covered on a class when:
+
+    - the class marks it among the facts no tool edits (``facts_not_edited``), with why: derived from the source, such
+      as a story's ``invokes``, or not held by that kind, such as the story map's ``belongsTo``;
+    - the class names the tool that edits it (``fact_tools``), one of its own (``change_kind``) or another toolset's
+      published one (``screen.add_shown``);
+    - or the class has the tool the convention gives it: ``rename`` for a name, ``edit_description`` for a description,
+      ``move_before`` for an order, ``move_under`` for a parent, ``edit_field`` for one of its ``editable_fields``,
+      ``set_``, ``edit_`` or ``change_`` and the fact's name, or ``new_`` and a type the relation leads to.
+
+    Both marks are keyed by the fact, or by ``type.fact`` for a type the class edits beside its own. A node's identity
+    is its path, kept through every rename, and needs no tool."""
+
+    def __init__(self, practice: PracticeGuidance) -> None:
+        self._practice = practice
+        self._tools = practice.node_tools
+
+    def missing(self) -> list[str]:
+        """Each fact or relation no node tool changes, in schema order, as ``type.fact on Class, Class`` naming the
+        classes it is missing on, or ``type.fact (no node toolset)`` for a type no class edits; none when every fact
+        has a tool or a mark."""
+        found: list[str] = []
+        for key, kind in self._practice.schema.types.items():
+            classes = [node_class for node_class in self._tools.toolset_classes() if self._edits(node_class, key)]
+            for fact in self._facts_of(kind):
+                found.extend(self._missing_on(key, fact, classes))
+        return found
+
+    def _missing_on(self, key: str, fact: str, classes: list[type]) -> list[str]:
+        if not classes:
+            return [f"{key}.{fact} (no node toolset)"]
+        lacking = [node_class.__name__ for node_class in classes if not self._covers(node_class, key, fact)]
+        return [f"{key}.{fact} on {', '.join(lacking)}"] if lacking else []
+
+    def _facts_of(self, kind) -> list[str]:
+        """The facts and relations of kind a node of it holds: every field but those describing the type and the
+        identity."""
+        fields = (name for name, _ in kind.fields if name not in _TYPE_FIELDS and name not in _IDENTITY_FACTS)
+        return list(dict.fromkeys(fields))
+
+    def _edits(self, node_class: type, key: str) -> bool:
+        return key in self._tools.edited_types(node_class) or key in getattr(node_class, "part_types", ())
+
+    def _covers(self, node_class: type, key: str, fact: str) -> bool:
+        marks = (f"{key}.{fact}", fact) if key in self._tools.edited_types(node_class) else (f"{key}.{fact}",)
+        not_edited = getattr(node_class, "facts_not_edited", {})
+        named = getattr(node_class, "fact_tools", {})
+        if any(mark in not_edited for mark in marks):
+            return True
+        tools = set(self._tools.tools_of(node_class))
+        if any(mark in named for mark in marks):
+            return self._exists(named[next(mark for mark in marks if mark in named)], tools)
+        return len(marks) == 2 and self._conventional(node_class, key, fact, tools)
+
+    def _exists(self, tool: str, tools: set[str]) -> bool:
+        """Whether tool is one of tools, or another toolset's published tool of the practice (``screen.add_shown``)."""
+        return tool in tools or "." in tool
+
+    def _conventional(self, node_class: type, key: str, fact: str, tools: set[str]) -> bool:
+        if _CONVENTIONAL_TOOLS.get(fact) in tools:
+            return True
+        if fact in getattr(node_class, "editable_fields", ()) and _EDIT_FIELD in tools:
+            return True
+        names = {Name(fact).snake, Name(fact).snake.removesuffix("s")}
+        if any(f"{verb}{name}" in tools for verb in _SETTING_VERBS for name in names):
+            return True
+        kind = self._practice.schema.types[key]
+        led_to = next((relationship.targets for relationship in kind.relationships if relationship.name == fact and fact != _PARENT), ())
+        return any(f"new_{Name(target).snake}" in tools for target in led_to)
 
 
 class NodeToolsSection:

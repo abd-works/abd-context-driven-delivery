@@ -153,3 +153,18 @@ with description("An implementation fidelity's instructions"):
 
     with it("should tell the agent to write by hand only what no node tool writes"):
         expect(self.clean_engineering.fidelities["code"].instructions).to(contain("by hand only"))
+
+
+# A node class is matched to its schema type by the keys it edits (schema_types), since the schema names Clean
+# Engineering's class `class`, not `ooadClass`, and DDD's building blocks by their kinds; matched by its class name, the
+# model fidelities named no class tool at all.
+with description("A model fidelity's instructions"):
+    with before.all:
+        self.clean_engineering = CleanEngineering()
+        self.ddd = Ddd()
+
+    with it("should name the class tools at the Clean Engineering model fidelity"):
+        expect(self.clean_engineering.fidelities["model"].instructions).to(contain("ooad-class.new_member", "ooad-class.rename"))
+
+    with it("should name the domain class tools at the DDD model fidelity"):
+        expect(self.ddd.fidelities["model"].instructions).to(contain("domain-class.new_member", "domain-class.set_stereotypes"))

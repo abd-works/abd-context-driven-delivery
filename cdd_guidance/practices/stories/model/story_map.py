@@ -791,6 +791,9 @@ class Example(StoryNode):
     """
 
     _semantic_type_name = "Example"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"row": "edit_field"}
+    facts_not_edited = {"decomposedInto": "an example holds no nodes under it"}
     on_the_thin_slice = False
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
@@ -1039,6 +1042,12 @@ class Increment(StoryNode):
     stay on the map as its spine until this increment replaces them."""
 
     _semantic_type_name = "Increment"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"stories": "add_story"}
+    facts_not_edited = {
+        "belongsTo": "an increment sits under its story map, the only one",
+        "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
+    }
     on_the_thin_slice = False
 
     def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
@@ -1131,6 +1140,16 @@ class Increment(StoryNode):
 @agent_toolset
 class Step(CodeHeld):
     _semantic_type_name = "Step"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    schema_types = ("step", "given", "when", "then", "storyNode")
+    fact_tools = {
+        "text": "rename", "step_type": "edit_keyword", "ands": "new_continuation", "decomposedInto": "new_continuation",
+        "pairedOn": "screen.set_interaction_pair",
+    }
+    facts_not_edited = {
+        "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
+        "then.observes": "derived: read from the examples its step test checks",
+    }
     on_the_thin_slice = False
     # A step is at the path its place among its scenario's steps gives it, `step-2`, which a rename leaves as it was.
     path_names_it = False
@@ -1588,6 +1607,9 @@ class Scenario(CodeHeld):
     """
 
     _semantic_type_name = "Scenario"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.add_shown"}
+    facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     on_the_thin_slice = False
     step_class = Step
     background_class = Background
@@ -1947,6 +1969,9 @@ class Headings(list):
 @agent_toolset
 class Story(CodeHeld):
     _semantic_type_name = "Story"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"story_type": "change_kind", "decomposedInto": "new_scenario", "shownOn": "screen.add_shown"}
+    facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
     scenario_class = Scenario
@@ -2263,6 +2288,10 @@ class Epic(CodeHeld):
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    schema_types = ("epic", "subEpic", "storyNode")
+    fact_tools = {"decomposedInto": "new_story"}
+    facts_not_edited = {"uses": "derived: the home modules of what its stories demonstrate and invoke"}
     story_class = Story
     """The story class this format's epics hold; an epic copied into this format makes its stories of it, and its
     story map makes a new story of it."""
@@ -2530,6 +2559,9 @@ class StoryMap(StoryNode, FormatAdapter):
     # roots.
 
     _semantic_type_name = "StoryMap"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"decomposedInto": "new_epic"}
+    facts_not_edited = {"belongsTo": "the story map is the root"}
     epic_class = Epic
     """The epic class this format's maps are made of; a map copied into this format makes its epics of it."""
     increment_class = Increment
