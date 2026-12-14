@@ -1049,3 +1049,48 @@ worker runs with the reads let go (here a put-off read of the clone's changed st
 (*ChangedMeanwhile*), and its files, story-map.md and thin-slice.md, are read again in a worker after that build
 (`GraphBuild.read_again_after_build`), which still reads the Stories practice again. Of the worker's 1.1 s for a plain
 check, Clean Engineering's compared facts (`ComparedFacts.record`) take about 0.36 s.
+
+## Hand edits a9d45fb6a011: the story map and a story test edited by hand, read again (2026-12-13), handed off part way
+
+Measured on a clone of this repository (`git clone --shared`, own `.sessions` and CDD_HOME) with main's saved graph,
+in one process (`hand.py` in the robot's scratchpad): the Story editor's read (`GraphReads.read_changed_by_hand`, no
+rules), and a check's read with its rules (`GraphReads.refreshed`), three or four rounds each, the machine shared with
+other robots, so times move by 0.1-0.2 s. The edits are `hand_edit_memory_heavy_spec`'s: a description added under
+Organise Context Into Guideline on the story map, and a scenario of `view_story_map_story.test.md` reworded. Colours:
+<span style="color:green">green is better</span>, <span style="color:goldenrod">amber about the same</span>.
+
+| What was timed | Before (2819fc683) | After (e3bc80ba2) | Change |
+|---|---|---|---|
+| A description added on the story map, read as the Story editor reads it | 1.1-1.6 s | 0.84-1.2 s | <span style="color:green">better</span>, over the 300 ms budget |
+| The same, read with its rules (after the first) | 1.55-1.7 s | 1.42-1.5 s | <span style="color:green">better</span>, over the budget |
+| The first story map edit with its rules after the graph is opened | 9.3 s | 9.7 s | <span style="color:goldenrod">about the same</span>, cold rules |
+| A scenario of the story test reworded, read as the Story editor reads it | 0.48-0.55 s | 0.44-0.46 s (0.66 s first) | <span style="color:green">better</span>, over the budget |
+| The same, read with its rules | 0.68-0.73 s | 0.65-0.68 s | <span style="color:goldenrod">about the same</span> |
+
+What each cut stops, each pushed with its spec, red before the fix:
+
+| Commit | What it stops | Time it took (cProfile, about half of it real) |
+|---|---|---|
+| 044b6f84f | A refresh of the map alone that places no story anew worked out every story's parts, walking every Stories node and edge (`StoriesReadAgain._files_with_maps`) | 0.18 s of the map edit |
+| 2dd6cb5c5 | Whether the refresh read a model document again was worked out from its folders for every term link of every step (`RelinkedSteps._refreshed`) | 0.18 s of either edit |
+| 0804516fe | The links between documents resolved the path of each link and each File node, 1,125 resolves, since 124 story files link to the map (`DocumentLinks._whole_path`) | 0.16 s of the map edit |
+| 317dd7a21 | The old path folders' warning found each renamed node through the path of every Stories node (`_story_map_nodes_at`) | 0.06-0.23 s of either edit |
+| 4348d2725 | The path index gathered every path once more than 256 nodes changed, of 16,000; now an eighth of those gathered | 0.2 s, with e3bc80ba2 |
+| e3bc80ba2 | Putting the nodes read in source order forgot the path index, so the UX reading's next lookup worked out every node's path (`NodesByPath.put_in_order`) | 0.15 s of the story test edit |
+
+What is left, by its share of the editor's read (cProfile, the map's 2.6 s, the story test's 1.2 s):
+
+1. The story map: Stories records every node of the map again (`StoryMap.record`, 0.38 s), carries the edges of the
+   nodes it dropped to those read again (`carry_edges`, 0.26 s) and drops them (`_forget`, 0.18 s): the whole map is read
+   again for one description. Reading only the nodes whose lines changed, keeping the rest with their edges, is the cut
+   that reaches the budget; it is the design question robot 16's prototype raised.
+2. The story map is parsed three times a refresh (`_stories_written_in` for `reads_map_alone` and `files_with`, then the
+   read; 0.17 s), and once more for a story test edit (`maps_alone` through `with_scenarios_of`, 0.14 s). The parsed map
+   is changed as it is read, so a kept parse must be a copy or the names and chains alone.
+3. The story test: `_parts_by_story` still walks every Stories node and edge (0.18 s) for the files of the stories the
+   edited file writes; the by-file index (`naming_lines_of`) can find those stories and their parts alone.
+4. The links between documents relink the 124 story files that name the map on each map edit (0.2 s): only a map
+   whose headings changed, or a file holding a missing link to it, needs it.
+5. Modelled areas (`ModelledAreas.link` and `record`, 0.17 s of either edit) and the term links of every step
+   (`TermLinks.link`, 0.15 s) still look at every step.
+6. The rules not yet run kept after a read with none (`keep_rules_not_run`, 0.16 s of the map edit).
