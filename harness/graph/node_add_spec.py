@@ -17,8 +17,10 @@ _CART = "### Cart\n\nWhat a customer fills.\n"
 
 
 class _PlainContext(BoundedContext):
-    """A bounded context whose children are written as the base node writes every kind's."""
+    """A bounded context whose tools add an aggregate alone, its lines written as the base node writes every kind's."""
 
+    child_kinds = {"Aggregate": {"description": str}}
+    child_written = PersistentNode.child_written
     child_lines = PersistentNode.child_lines
 
 
