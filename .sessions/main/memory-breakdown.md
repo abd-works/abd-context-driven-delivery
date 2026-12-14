@@ -445,3 +445,49 @@ itself, the parsed nodes a refresh keeps, and Clean Engineering's code index and
 
 Queued next for the graph's memory: card 8ec20655334b (Clean Engineering's kept operations keep the nodes a refresh
 replaced) and card aef258b862b9 (memory near the file size, by object kind).
+
+# The graph held in memory against the saved file, by object kind — 2026-12-13
+
+Card aef258b862b9 (card b9425cd866d9 carried on), robot Graph.
+
+**The goal.** Main's saved graph is 247 MB on disk (106,200 nodes, 450,715 edges). Held in memory, the same graph
+should come close to that.
+
+## How it was measured
+
+- A copy of main's saved graph (`.sessions/main/graph.json`, 247 MB) in the chat's scratchpad, opened in a Python
+  process of its own with a CDD home and a temp folder of its own, the way the cdd server opens a session's graph
+  (`GraphReads.open_saved`), then a collection. Private bytes from Windows (`PrivateUsage`), and the memory in use
+  inside Python's allocator (`sys._debugmallocstats`, blocks of 512 bytes and less, which is nearly all of the graph).
+- **By kind:** every object reached from each part of the graph, each counted once, in this order: the edges and their
+  facts, each node's fields, each practice's edge index, then the rest of each practice's reading. The sizes are
+  `sys.getsizeof`, which does not count the fields Python 3.12 keeps beside an object of a class with no fixed fields
+  (its values array, 60-130 bytes an object): that is most of the gap between the sum (466 MB) and the memory in use.
+- Two runs of each figure; they differed by under 1 %.
+
+## What the graph holds, by kind, before any cut
+
+Opened: 793 MB of private bytes, 666 MB in use inside Python's allocator, 2.7 times the file.
+
+| Part | MB | What it is |
+|---|---|---|
+| Each node's facts (`node.data`) | 149 | 922,000 strings (64 MB, 38.6 MB of them second copies of a word already held, mostly the facts' names, since each record is decoded on its own), 55 MB of dictionaries, 29 MB of lists |
+| Each practice's index of the node pairs each kind of edge joins (`EdgeIndex._pairs`) | 75 | a tuple of two `id` numbers for every edge (25 MB of tuples, 29 MB of numbers), in sets (21 MB) |
+| The facts of each edge | 57 | an empty dictionary of its own for each of the 450,000 edges that keep none (29 MB), and the facts of the rest |
+| Each node's rules, made at the restore for each node holding a violation (`node._rules`) | 37 | 262,000 rule objects (`GraphRule`) for 12,000 nodes, beside their fields' values arrays |
+| Each node's source (`Source`) | 18 | the file name a second time for each node (10.4 MB of second copies of 2,869 file names) |
+| The edges themselves | 22 | 48 bytes an edge, beside its values array |
+| The edges reaching each node, and leaving each parent by kind (`_to_child`, `_from_parent`) | 34 | a list for each node, keyed by its `id` |
+| Node ids | 17 | one string each, needed |
+| Each node's place in the explorer tree (`NodeTree`) | 12 | an object and an empty dictionary for each node |
+| Each practice's nodes held by file (`PracticeNodes._held`) | 8 | |
+| Node names, types, children lists, the node objects | 23 | each node's type name held as a string of its own (5.3 MB for 42 types) |
+| **Sum of the objects' own sizes** | **466** | |
+| Fields kept beside objects with no fixed fields, and the allocator's rounding | about 200 | the difference to the 666 MB in use |
+
+## The cuts, one commit each
+
+| Cut | Private bytes | In use | Change |
+|---|---|---|---|
+| Before | 793 MB | 666 MB | |
+| An edge keeps fixed fields (`__slots__`), and an edge keeping no fact shares one empty mapping | 756 MB | 629 MB | <span style="color:green">better</span>, 37 MB less |

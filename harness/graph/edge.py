@@ -104,22 +104,60 @@ def _shared_type(kind: str, order: int, display: str) -> EdgeType:
     return edge_type
 
 
+class FactsKeptThroughEdge(TypeError):
+    """A fact was put straight on the facts of an edge that keeps none, which every such edge shares
+    (``Edge.facts``): an edge takes its first facts through ``keep_facts``."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"An edge that keeps no facts takes {name!r} through keep_facts, not on the facts it shares.")
+        self.name = name
+
+
+class _NoFacts(dict):
+    """The facts of an edge that keeps none, one empty mapping every such edge shares: nearly all of a graph's 450,000
+    edges keep no fact, and an empty dictionary of each one's own held 29 MB (card aef258b862b9). Read as any edge's
+    facts; taking a fact off it takes nothing; putting one on refuses, since it would land on every such edge."""
+
+    def __setitem__(self, name: str, values: list[str]) -> None:
+        raise FactsKeptThroughEdge(name)
+
+    def setdefault(self, name: str, values: list[str] | None = None) -> list[str]:
+        raise FactsKeptThroughEdge(name)
+
+    def update(self, *facts: object, **named: object) -> None:
+        if any(facts) or named:
+            raise FactsKeptThroughEdge(", ".join(named) or "facts")
+
+
+_NO_FACTS = _NoFacts()
+
+
 class Edge(Generic[End]):
     """One edge: the EdgeType of its kind, which says where its group sits and how its nodes show, the two ends it
     joins, and the facts it keeps about the relationship, which a rule reads as it reads a node's. On a graph the ends
     are nodes; a saved graph keeps the same edge with the ids of its nodes (``saved``), which a restore turns back into
-    nodes."""
+    nodes.
 
-    # Its place among its kind's edges in the index that holds it (*EdgesOfKind*); no edge is held anywhere else.
-    place: int = 0
+    Its fields are fixed (``__slots__``), with no dictionary of its own: a graph holds 450,000 edges, and a dictionary
+    of fields for each held about 35 MB beside the edges themselves (card aef258b862b9). ``place`` is its place among
+    its kind's edges in the index that holds it (*EdgesOfKind*); no edge is held anywhere else."""
+
+    __slots__ = ("type", "parent", "child", "_facts", "place")
 
     def __init__(self, type: EdgeType, parent: End, child: End, facts: EdgeFacts | None = None) -> None:
         self.type = type
         self.parent = parent
         self.child = child
-        self.facts: EdgeFacts = {}
+        self._facts: EdgeFacts | None = None
+        self.place = 0
         if facts:
             self.keep_facts(facts)
+
+    @property
+    def facts(self) -> EdgeFacts:
+        """What the edge keeps about the relationship, by name; the one empty mapping every edge keeping none shares."""
+        facts = self._facts
+        return _NO_FACTS if facts is None else facts
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> Edge[str]:
@@ -144,10 +182,14 @@ class Edge(Generic[End]):
         """Add each value of facts to the fact of its name, once and in the order they come: one class reaching another
         in two ways keeps both. A value is looked for among those kept by a set, not along the list, since a fact can
         hold thousands of values, such as every line one class names another on (card 60058fc5eccd)."""
+        if not facts:
+            return
+        if self._facts is None:
+            self._facts = {}
         for name, values in facts.items():
-            kept = self.facts.get(name)
+            kept = self._facts.get(name)
             if kept is None:
-                self.facts[name] = list(dict.fromkeys(values))
+                self._facts[name] = list(dict.fromkeys(values))
                 continue
             held = set(kept)
             for value in dict.fromkeys(values):
