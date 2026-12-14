@@ -140,6 +140,36 @@ with description("a render-format file a practice's render wrote"):
         with it("should be no practice's"):
             expect(self.stamps.rendered_by("ux")).to(equal({}))
 
+    # One record for each drawing (card 264a2f807953): the stamp keeps a hash of the parts of the model the drawing draws,
+    # so an edit that changes one part draws only that part.
+    with context("that drew a model showing some parts"):
+        with before.each:
+            self.parts = ("Sell Books", "Fill Cart")
+            self.stamps.keep_parts(self.drawing, self.parts)
+
+        with it("should say it draws those parts while it holds what was written"):
+            expect(self.stamps.draws(self.drawing, _DRAWN, self.parts)).to(be_true)
+
+        with it("should say it draws no other parts"):
+            expect(self.stamps.draws(self.drawing, _DRAWN, ("Sell Books",))).to(be_false)
+
+        with it("should say it draws none once its text is not what was written"):
+            expect(self.stamps.draws(self.drawing, _DRAWN.replace('id="0"', 'id="1"'), self.parts)).to(be_false)
+
+        with context("then written again by a render that says no parts"):
+            with before.each:
+                self.stamps.write(self.drawing, _DRAWN.replace('id="0"', 'id="1"'))
+
+            with it("should say it draws none, so the next edit draws it whole"):
+                expect(self.stamps.draws(self.drawing, _DRAWN.replace('id="0"', 'id="1"'), self.parts)).to(be_false)
+
+        with context("then let go of its parts"):
+            with before.each:
+                self.stamps.keep_parts(self.drawing, None)
+
+            with it("should say it draws none"):
+                expect(self.stamps.draws(self.drawing, _DRAWN, self.parts)).to(be_false)
+
 
 with description("a render-format file the graph never wrote"):
     with before.each:

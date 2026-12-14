@@ -27,7 +27,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
-from harness.graph.parts_drawn import PartsDrawn, parts_drawn
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import DrawnPart, RenderRequest
@@ -131,11 +130,11 @@ class DrawnAgain:
     def drawn(self, formats: Any, drawn: object, graph: Any) -> None:
         """Draw drawn, a model graph holds, over the drawing through formats, the practice's, keeping what only the
         drawing held. Nothing is rendered when the drawing is as the graph last wrote it and drew the parts drawn shows
-        (*PartsDrawn*), since a render would write it as it is: a story added to the story map, which no increment
+        (the parts its *RenderStamp* keeps), since a render would write it as it is: a story added to the story map, which no increment
         delivers, changes nothing the thin slice shows (card 1c8992500983)."""
         held = self._held
         parts = formats.drawn_parts(drawn)
-        if parts is not None and self._parts.draws(self._drawing, held, parts):
+        if parts is not None and self._stamps.draws(self._drawing, held, parts):
             return
         apart = self._rendered_apart(formats, drawn, graph, held, held)
         rendered = apart[0] if apart is not None else formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
@@ -158,10 +157,10 @@ class DrawnAgain:
     def _kept_onto(self, before: str, rendered: Any, held: str, parts: tuple[DrawnPart, ...] | None = None) -> None:
         """Write rendered, a render of the model, onto before, the drawing as it is to be drawn over, keeping each cell
         a person placed where they placed it and what only the drawing held (*KeptDocument*); held is the drawing as it
-        was read for this draw, and parts the parts of the model rendered, kept beside its stamp (*PartsDrawn*)."""
+        was read for this draw, and parts the parts of the model rendered, kept on its stamp (*RenderStamp*)."""
         text = self._merged(before, rendered)
         self._written(text, held)
-        self._parts.keep(self._drawing, text, parts)
+        self._stamps.keep_parts(self._drawing, parts)
 
     def _merged(self, before: str, rendered: Any) -> str:
         """rendered, a render of the model, as it is written onto before."""
@@ -272,17 +271,17 @@ class DrawnAgain:
     def _renamed_alone(self, formats: Any, drawn: object, parts: tuple[DrawnPart, ...], on_disk: str, before: DrawnBefore, drawn_before: DrawnKeys, now: str) -> bool:
         """Draw a rename of the node at before's path to now over the cells of that node and of the nodes under it
         alone, rendering only the part of drawn that holds it, when the drawing, read once from disk (on_disk), is as the
-        graph last wrote it and drew parts with the rename undone (*PartsDrawn*): the cells drawn before (drawn_before,
+        graph last wrote it and drew parts with the rename undone (the parts its *RenderStamp* keeps): the cells drawn before (drawn_before,
         keyed by the paths now) given the ids the part's render gives the cells drawn for the same nodes, and the renamed
         node's own cells its words, every other character as it was (*DrawnIds* ``cells_renamed``); a drawing that
         shows the node nowhere is left as it is. Whether it could: anything else the model changed since, a name
         another part has too, or a cell the part draws that the drawing did not, and the whole model is drawn. Drawn
         whole, a story's rename on this repository's story map and thin slice took 1 s (card 1c8992500983)."""
         if not any(part.path == now for part in parts):
-            return not before.name and self._parts.draws(self._drawing, on_disk, parts)
+            return not before.name and self._stamps.draws(self._drawing, on_disk, parts)
         if not before.name or _named_alike(parts, before.path, now, before.name):
             return False
-        if not self._parts.draws(self._drawing, on_disk, _parts_before_rename(parts, before.path, now, before.name)):
+        if not self._stamps.draws(self._drawing, on_disk, _parts_before_rename(parts, before.path, now, before.name)):
             return False
         part, rendered = self._rendered_alone(formats, formats.part_drawn(drawn, now))
         renamed = _ids_renamed(drawn_before, part, now, on_disk)
@@ -293,7 +292,7 @@ class DrawnAgain:
         if text is None:
             return False
         self._written(text, on_disk)
-        self._parts.keep(self._drawing, text, parts)
+        self._stamps.keep_parts(self._drawing, parts)
         return True
 
     def removed(self, formats: Any, graph: Any, files: list[Path], before: DrawnBefore) -> bool:
@@ -317,7 +316,7 @@ class DrawnAgain:
         if text != held:
             # The parts the drawing draws now are known to no one; a drawing that drew none of the removal's cells
             # still draws what it drew.
-            self._parts.keep(self._drawing, text, None)
+            self._stamps.keep_parts(self._drawing, None)
 
     def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its
@@ -330,11 +329,6 @@ class DrawnAgain:
             with DrawnPaths.gathering() as keys:
                 rendered = formats.render(RenderRequest(self._format, previous=onto, drawn=drawn))
         return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
-
-    @property
-    def _parts(self) -> PartsDrawn:
-        """What the graph keeps of the parts each drawing it wrote draws, beside its stamps (*PartsDrawn*)."""
-        return parts_drawn(self._stamps)
 
     @property
     def _held(self) -> str:

@@ -1,18 +1,21 @@
 """RenderStamps, RenderStamp, RenderedBy. All the knowledge graph keeps of a render-format file it wrote, such as a drawing
-beside a model document: the file's size, its modification time, a hash of what was written and the practice and
-fidelity whose render wrote it, never its text or a model of it (CDR 0006). A render reads the file from disk only while it writes it, so a person's layout is kept, then lets the text
+beside a model document: the file's size, its modification time, a hash of what was written, the practice and fidelity
+whose render wrote it and, for a drawing of a practice that says the parts its drawings show, a hash of the parts of the
+model it draws, never its text or a model of it (CDR 0006). A render reads the file from disk only while it writes it, so a person's layout is kept, then lets the text
 go; a stamp that no longer matches the file says a person changed it since, and the next write is refused rather than
 written over (*FileChangedOutside*)."""
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import os
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
@@ -39,14 +42,16 @@ class RenderedBy:
 @dataclass(frozen=True, slots=True)
 class RenderStamp:
     """What is left in memory of one write of a render-format file: enough to tell the graph's own write from a
-    person's, and the practice and fidelity whose render wrote it (by; none when the writer did not say), about a
-    hundred bytes for each file. Unsure when it was taken within a clock tick of the file's time."""
+    person's, the practice and fidelity whose render wrote it (by; none when the writer did not say), and the hash of
+    the parts of the model the text draws (parts_hash; none when the render did not say them), about a hundred bytes for
+    each file. Unsure when it was taken within a clock tick of the file's time."""
 
     size: int
     modified: int
     written_hash: bytes
     unsure: bool = False
     by: RenderedBy | None = None
+    parts_hash: bytes | None = None
 
     @classmethod
     def from_written(cls, file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int] = time.time_ns) -> RenderStamp:
@@ -129,6 +134,24 @@ class RenderStamps:
             if held is None or held.by != stamp.by:
                 self._revision += 1
         return stamp
+
+    def keep_parts(self, drawing: Path, parts: Sequence[Any] | None) -> None:
+        """Keep on the drawing's stamp, just written or found standing as written, that its text draws parts of the
+        model; with no parts, let go of them, since the text no longer says which parts it draws. A drawing with no
+        stamp keeps nothing, so its next edit draws it whole."""
+        resolved = Path(drawing).resolve()
+        with self._guard:
+            held = self._stamps.get(resolved)
+            if held is not None:
+                self._stamps[resolved] = dataclasses.replace(held, parts_hash=None if parts is None else _hash_of(repr(tuple(parts))))
+
+    def draws(self, drawing: Path, text: str, parts: Sequence[Any]) -> bool:
+        """Whether text, the drawing as it is on disk, is what the graph last wrote there, and that text draws parts:
+        every cell of the drawing then stands as a render of a model showing parts writes it, so an edit that changes one
+        part draws only that part (card 1c8992500983)."""
+        with self._guard:
+            held = self._stamps.get(Path(drawing).resolve())
+        return held is not None and held.parts_hash is not None and (held.written_hash, held.parts_hash) == (_hash_of(text), _hash_of(repr(tuple(parts))))
 
     def rendered_by(self, practice: str) -> dict[Path, str]:
         """Each file still there that a render of the practice keyed practice wrote, with the fidelity whose render it
