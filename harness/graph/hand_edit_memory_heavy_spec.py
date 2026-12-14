@@ -15,7 +15,15 @@ rises 115 MB at most while it runs, since the code-use checks and the TDD overla
 code reaches, and keep it; read as the Story editor reads it, about 21 MB. Each edit after it keeps 0 to 6 MB and rises
 5 to 11 MB at most, and sixteen story map edits kept 13 MB between them, so nothing piles up; a story map edit takes 1.6
 to 2.2 s, a story test's 0.6 to 1.1 s. The budgets below are those with a margin for a loaded machine: a refresh that
-keeps a graph, its nodes or the files it parsed again fails here, and says how much it kept."""
+keeps a graph, its nodes or the files it parsed again fails here, and says how much it kept.
+
+What each edit and the rules run keep is counted in the blocks the interpreter's allocator holds for live objects
+(``ProcessMemory.objects_kept``), not in private bytes. Since 013199011 a saved graph is restored straight into nodes, and
+that restore leaves none of the freed space the old one left behind for the edits after it to fill, so private bytes
+counted every object an edit made, about 200 MB more for the first edit, where the objects kept were the same block for
+block (card b60121333034). Measured at c69b305f9, before that commit: the first edit kept 1,415,092 blocks, the rounds
+after the first 405,231 between them, and running every rule not yet run 887,122. One ceiling on the private bytes the
+whole run keeps stays, so a refresh that keeps memory outside the allocator's blocks still fails here."""
 
 import os
 import shutil
@@ -39,33 +47,40 @@ _STORY_TEST = "story_tests/author-story-maps/view-story-map/view_story_map_story
 _REWORDED_SCENARIO = "#### Scenario: Picking a story map opens it"
 # Fewer nodes than this repository's graph holds by far: a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
-# The first edit after the graph is opened, read with its rules: 99-100 MB kept, 115 MB at most while it ran.
-_FIRST_KEPT_BUDGET_MB = 160
-_FIRST_RISE_BUDGET_MB = 200
+# The first edit after the graph is opened, read with its rules: 1,415,092 blocks kept at c69b305f9; the working set rose
+# 115 MB at most while it ran then, 211 MB since 013199011 leaves no freed space for it to fill.
+_FIRST_KEPT_BUDGET_BLOCKS = 1_800_000
+_FIRST_RISE_BUDGET_MB = 260
 # Each edit after it: 0 to 6 MB kept, 5 to 11 MB at most while it ran.
 _EDIT_KEPT_BUDGET_MB = 20
 _EDIT_RISE_BUDGET_MB = 60
-# Edits that leave the files as they were, after the first round of them: 13 MB over sixteen story map edits.
+# Edits that leave the files as they were, after the first round of them: 405,231 blocks over three rounds at c69b305f9,
+# most of them nodes let go of that readers of touched nodes kept, about 45,000 once they kept none (card b60121333034).
 _ROUNDS = 4
-_ROUNDS_KEPT_BUDGET_MB = 40
+_ROUNDS_KEPT_BUDGET_BLOCKS = 200_000
 # The rules of every node not yet run, run in this process: before a check let the rules of a node it found nothing on go,
 # running the rules of 26,000 nodes a catch-up not yet run kept about 95 MB of rule objects for good (card b0242b16771f). Set
 # before a run measured them on the graph read for the spec: the kept budget leaves room for the violations found, the
 # rise for the rules made and let go node by node.
-_DEBT_KEPT_BUDGET_MB = 60
+# Kept 887,122 blocks at c69b305f9, 816,000 once a node keeps only the rules that found something (card b60121333034).
+_DEBT_KEPT_BUDGET_BLOCKS = 1_100_000
 _DEBT_RISE_BUDGET_MB = 250
+# The private bytes the whole run keeps, from the graph opened to every rule run: 123 MB at c69b305f9, 303 MB since
+# 013199011.
+_RUN_KEPT_CEILING_MB = 450
 # A story map edit read as the Story editor reads it: 1.6 to 2.2 s; a story test's 0.6 to 1.1 s.
 _STORY_MAP_EDIT_BUDGET_SECONDS = 3.5
 _STORY_TEST_EDIT_BUDGET_SECONDS = 2.0
 
 
 class _HandEdit:
-    """One edit of a file by hand, read again: the seconds it took, the MB the process kept after it, and the most the
-    working set rose while it was read."""
+    """One edit of a file by hand, read again: the seconds it took, the MB and the allocator's blocks the process kept
+    after it, and the most the working set rose while it was read."""
 
-    def __init__(self, seconds: float, kept_mb: float, rise_mb: float, read: bool) -> None:
+    def __init__(self, seconds: float, kept_mb: float, kept_blocks: int, rise_mb: float, read: bool) -> None:
         self.seconds = seconds
         self.kept_mb = kept_mb
+        self.kept_blocks = kept_blocks
         self.rise_mb = rise_mb
         self.read = read
 
@@ -99,6 +114,7 @@ class _HandEditsOfTheRepository:
         self.graph.reads.current(True)
         self.held = self.held_nodes
         self.not_run_at_first = self._not_run()
+        self.opened_mb = self.memory.kept()
 
     def _edited(self) -> None:
         story_map = self._text_of(_STORY_MAP)
@@ -111,11 +127,11 @@ class _HandEditsOfTheRepository:
         self.story_test_edits: list[_HandEdit] = []
         for round in range(_ROUNDS):
             if round == 1:
-                self.after_first_round_mb = self.memory.kept()
+                self.after_first_round_blocks = self.memory.objects_kept()
             self.story_map_edits += [self._read_as_the_editor_reads(_STORY_MAP, described), self._read_as_the_editor_reads(_STORY_MAP, story_map)]
             self.story_test_edits += [self._read_as_the_editor_reads(_STORY_TEST, reworded), self._read_as_the_editor_reads(_STORY_TEST, story_test)]
         self.edits = [self.story_test_put_back, *self.story_map_edits, *self.story_test_edits]
-        self.rounds_kept_mb = self.memory.kept() - self.after_first_round_mb
+        self.rounds_kept_blocks = self.memory.objects_kept() - self.after_first_round_blocks
 
     def _read_with_its_rules(self, path: str, text: str) -> _HandEdit:
         """The edit read as a check reads it, in this process: the file read again and the rules it reaches run."""
@@ -132,6 +148,7 @@ class _HandEditsOfTheRepository:
             in_graph = practice.reading.in_graph
             RulesNotRun(in_graph.root).add(set(), {node.node_id for node in in_graph.nodes()})
         kept_before = self.memory.kept()
+        blocks_before = self.memory.objects_kept()
         working_before = self.memory.working_set()
         with self.memory:
             started = time.perf_counter()
@@ -139,7 +156,9 @@ class _HandEditsOfTheRepository:
                 pass
             seconds = time.perf_counter() - started
         self.not_run_once_run = self._not_run()
-        return _HandEdit(seconds, self.memory.kept() - kept_before, self.memory.highest - working_before, True)
+        debt = _HandEdit(seconds, self.memory.kept() - kept_before, self.memory.objects_kept() - blocks_before, self.memory.highest - working_before, True)
+        self.run_kept_mb = self.memory.kept() - self.opened_mb
+        return debt
 
     def _not_run(self) -> list[str]:
         """The practices whose rules have not yet run anything."""
@@ -153,12 +172,13 @@ class _HandEditsOfTheRepository:
         file = self.copy / path
         file.write_bytes(text.encode("utf-8"))
         kept_before = self.memory.kept()
+        blocks_before = self.memory.objects_kept()
         working_before = self.memory.working_set()
         with self.memory:
             started = time.perf_counter()
             was_read = read(file)
             seconds = time.perf_counter() - started
-        return _HandEdit(seconds, self.memory.kept() - kept_before, self.memory.highest - working_before, bool(was_read))
+        return _HandEdit(seconds, self.memory.kept() - kept_before, self.memory.objects_kept() - blocks_before, self.memory.highest - working_before, bool(was_read))
 
     def _text_of(self, path: str) -> str:
         return (self.copy / path).read_bytes().decode("utf-8")
@@ -200,10 +220,10 @@ with description("a hand edit read again on this repository's graph") as self:
         expect(all(edit.read for edit in [self.run.first, *self.run.edits])).to(be_true)
 
     with description("the first edit after the graph is opened, read with the rules it reaches"):
-        with it("should keep at most what the rules work out once, under 160 MB"):
-            expect(self.run.first.kept_mb).to(be_below(_FIRST_KEPT_BUDGET_MB))
+        with it("should keep at most what the rules work out once, under 1,800,000 blocks"):
+            expect(self.run.first.kept_blocks).to(be_below(_FIRST_KEPT_BUDGET_BLOCKS))
 
-        with it("should rise under 200 MB while it is read"):
+        with it("should rise under 260 MB while it is read"):
             expect(self.run.first.rise_mb).to(be_below(_FIRST_RISE_BUDGET_MB))
 
     with description("each edit after it, read as the Story editor reads it"):
@@ -220,15 +240,19 @@ with description("a hand edit read again on this repository's graph") as self:
             expect(max(edit.seconds for edit in self.run.story_test_edits)).to(be_below(_STORY_TEST_EDIT_BUDGET_SECONDS))
 
     with description("rounds of edits that leave the files as they were"):
-        with it("should keep under 40 MB between them, so nothing piles up"):
-            expect(self.run.rounds_kept_mb).to(be_below(_ROUNDS_KEPT_BUDGET_MB))
+        with it("should keep under 200,000 blocks between them, so nothing piles up"):
+            expect(self.run.rounds_kept_blocks).to(be_below(_ROUNDS_KEPT_BUDGET_BLOCKS))
 
     with description("the rules of every node not yet run, run as a catch-up after a restart runs them"):
         with it("should have no rule not yet run once run"):
             expect(self.run.not_run_once_run).to(equal([]))
 
-        with it("should keep under 60 MB, the violations found and no rule objects of the nodes they found none on"):
-            expect(self.run.debt.kept_mb).to(be_below(_DEBT_KEPT_BUDGET_MB))
+        with it("should keep under 1,100,000 blocks, the violations found and the rules that found them, no other rule object"):
+            expect(self.run.debt.kept_blocks).to(be_below(_DEBT_KEPT_BUDGET_BLOCKS))
 
         with it("should rise under 250 MB while it is run"):
             expect(self.run.debt.rise_mb).to(be_below(_DEBT_RISE_BUDGET_MB))
+
+    with description("the whole run, from the graph opened to every rule run"):
+        with it("should keep under 450 MB of private bytes"):
+            expect(self.run.run_kept_mb).to(be_below(_RUN_KEPT_CEILING_MB))
