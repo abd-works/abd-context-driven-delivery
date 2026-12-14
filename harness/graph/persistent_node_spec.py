@@ -74,7 +74,8 @@ class _Fidelity:
 
     def __init__(self, name: str, formats: list[str]) -> None:
         self.name = name
-        self.practice_guidance = type("Practice", (), {"key": "cart"})()
+        # Its practice's formats name no adapter of a format for each fidelity, so every fidelity draws a drawing alike.
+        self.practice_guidance = type("Practice", (), {"key": "cart", "formats": SimpleNamespace(chosen_by_fidelity=lambda format: False)})()
         self.session_output = _Chosen(formats)
 
 

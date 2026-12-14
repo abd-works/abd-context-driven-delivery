@@ -5,7 +5,7 @@ import inspect
 from pathlib import Path
 
 from expects import be_none, be_true, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
@@ -50,6 +50,23 @@ class _DrawnMap:
     def texts(self, role: str) -> list[str]:
         """The text of each element of role on the board."""
         return [element.text for element in self.board.elements if element.id.role == role]
+
+
+class _SessionOutput:
+    """What a session keeps for one fidelity: the formats switched on for it, and no file placed beside another."""
+
+    def __init__(self, chosen: list[str]) -> None:
+        self.chosen_formats = chosen
+        self.written = self
+
+    def saved_beside(self, source: Path, format: str) -> None:
+        return None
+
+
+def _switched_on(map: _DrawnMap, chosen: dict[str, list[str]]) -> None:
+    """Switch on, for each fidelity of the map's practice named in chosen, the formats chosen names for it."""
+    for fidelity in map.fixture.practice.fidelities:
+        fidelity.work_in(_SessionOutput(chosen.get(fidelity.name, [])))
 
 
 def _region_box(board: Whiteboard) -> tuple:
@@ -133,3 +150,40 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
 
         with it("should put the control's card on the board"):
             expect([text for text in self.map.texts("control") if text.startswith("**Checkout Now**")]).to(equal(["**Checkout Now**\n*button*"]))
+
+
+# Card 0aa0e956f4df: the Claude artifact is the IA's whiteboard, drawn again after each edit, and the mockup's design
+# canvas, which its render draws whole; switched on for the mockup alone, a node edit drew the IA's board beside the map.
+with description("a node of a UX map edited in its JSON document, with the Claude artifact switched on by fidelity"):
+    with context("on only for the mockup, which draws it as the design canvas"):
+        with before.all:
+            self.map = _DrawnMap()
+            _switched_on(self.map, {"ia": ["json"], "mockup": ["claude_artifact"]})
+            region = self.map.node("Region", "product list")
+            change = self.map.kept(region, "rename", {"name": "Products Shown"})
+            inspect.unwrap(Screen.rename)(region, "Products Shown")
+            self.written = self.map.drawn(region, change)
+
+        with after.all:
+            _switched_on(self.map, {})
+
+        with it("should pass, having no drawing to draw"):
+            expect(self.written).to(be_true)
+
+        with it("should leave the information architecture's board beside the map as it was"):
+            expect(self.map.texts("region")).to(equal(["product list"]))
+
+    with context("on for the information architecture and the mockup"):
+        with before.all:
+            self.map = _DrawnMap()
+            _switched_on(self.map, {"ia": ["json", "claude_artifact"], "mockup": ["claude_artifact"]})
+            region = self.map.node("Region", "product list")
+            change = self.map.kept(region, "rename", {"name": "Products Shown"})
+            inspect.unwrap(Screen.rename)(region, "Products Shown")
+            self.written = self.map.drawn(region, change)
+
+        with after.all:
+            _switched_on(self.map, {})
+
+        with it("should draw the rename on the information architecture's board"):
+            expect(self.map.texts("region")).to(equal(["Products Shown"]))

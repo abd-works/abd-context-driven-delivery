@@ -1117,10 +1117,25 @@ class PersistentNode(ModelNode):
     def _drawing_beside(self, file: Path, format: str) -> Path | None:
         """The drawing in format beside file, where a render of it saves it: the file a fidelity format is chosen for
         places for it (``saved_beside``), else, for a file no fidelity declares, beside it under its own name in format;
-        none when no such drawing is there."""
-        chosen = (fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
-        placed = [output.written.saved_beside(file, format) for output in chosen]
+        none when no such drawing is there, or when every fidelity format is chosen for renders it whole rather than
+        drawing it again after an edit (``_draws_again_at``), as UX's mockup renders its Claude artifact, the design
+        canvas, while the information architecture draws its whiteboard again (card 0aa0e956f4df)."""
+        chosen = [fidelity for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats]
+        drawing = [fidelity for fidelity in chosen if self._draws_again_at(fidelity, format)]
+        if chosen and not drawing:
+            return None
+        placed = [fidelity.session_output.written.saved_beside(file, format) for fidelity in drawing]
         return next((drawing for drawing in [*placed, file.with_suffix(Format(format).extension)] if drawing is not None and drawing.is_file()), None)
+
+    def _draws_again_at(self, fidelity: FidelityGuidance, format: str) -> bool:
+        """Whether fidelity draws format again after an edit: every drawing does but one its adapter of format renders
+        whole, as the design canvas (``draws_design_canvas``); a format no fidelity names an adapter of its own for is
+        drawn alike at every fidelity."""
+        formats = self._practice.formats
+        if not formats.chosen_by_fidelity(format):
+            return True
+        drawn = formats.at(fidelity.name)
+        return format in drawn and not getattr(drawn.adapter_class(format), "draws_design_canvas", False)
 
     def _written_by(self, format: str) -> PersistentNode:
         """This node, called as it is now, as format's own node class writes it, standing on the same graph node: itself
