@@ -9,12 +9,13 @@ changes; *FoldersMadeAlone* names each spec file that still calls tempfile itsel
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
-from typing import Protocol
+from typing import Iterator, Protocol
 
 from space.session.spec_support.folder_reaper import HELD_FOLDERS, SPEC_FOLDER_PREFIX, remove_folder
 
@@ -59,6 +60,16 @@ class SpecFolders:
         leaves a folder for each example until the process ends, and a run killed first leaves them all."""
         with self._lock:
             return FoldersMadeSince(self, len(self._made), threading.current_thread())
+
+    @contextlib.contextmanager
+    def removing_those_made(self) -> Iterator[None]:
+        """Remove, when the block ends, each folder this thread made inside it, as a story test's scenario does
+        (``story_tests/story_fixtures.py``): a scenario's folders go with it, not at the end of the process."""
+        since = self.since()
+        try:
+            yield
+        finally:
+            since.remove()
 
     def cleaned(self, helper):
         """A helper function that removes each folder it made once it answers, as ``@SPEC_FOLDERS.cleaned``: a spec's

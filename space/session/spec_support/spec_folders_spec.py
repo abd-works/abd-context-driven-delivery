@@ -117,6 +117,17 @@ with description("the temporary folders a spec makes for itself") as self:
             folder = helper()
             expect(folder.exists()).to(be_false)
 
+    with description("a block that removes the folders made inside it"):
+        with it("should remove them when the block ends, and leave one made before it"):
+            folders = SpecFolders(_HeldFolders())
+            before = Path(folders.made("before-"))
+            with folders.removing_those_made():
+                inside = Path(folders.made("inside-"))
+            try:
+                expect([before.is_dir(), inside.exists()]).to(equal([True, False]))
+            finally:
+                remove_folder(before)
+
     with description("a folder another thread makes while this thread's folders are removed"):
         with it("should not be dropped from the list, so the next removal still finds it"):
             folders = SpecFolders(_HeldFolders())
