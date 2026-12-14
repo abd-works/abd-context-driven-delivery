@@ -22,7 +22,6 @@ from space.session.validation.validation_report import ValidationReport
 if TYPE_CHECKING:
     from space.repo.repo import Repo
 
-VIOLATION_HISTORY_FILE = "violation-history.jsonl"
 # How many characters of a commit's sha the history keeps, as ``git log --oneline`` shows it.
 SHORT_SHA = 7
 # What a hit's subject calls its node: ``OoadClass `Graph```, whose name is in backticks.

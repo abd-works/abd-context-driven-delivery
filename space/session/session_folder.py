@@ -8,11 +8,11 @@ import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from space.repo.cdd_written import BEING_REMOVED_PREFIX, HOOK_LOGS_FOLDER
+from space.repo.cdd_written import BEING_REMOVED_PREFIX, HOOK_LOGS_FOLDER, VIOLATION_HISTORY_FILE
 from space.repo.repo import Repo
 from space.session.session_log import HookLog
 from space.work_state import COMPLETE_FOLDER
-from space.session.validation.violation_history import VIOLATION_HISTORY_FILE, ViolationHistory
+from space.session.validation.violation_history import ViolationHistory
 
 if TYPE_CHECKING:
     from space.session.session import Session

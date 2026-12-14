@@ -35,6 +35,10 @@ INJECTED_RULES_FILE = "injected-rules.txt"
 # The name a record folder takes for the moment between leaving the sessions and being deleted
 # (space/session/session_folder.py): what a removal could not delete stays set aside, and is no session's record.
 BEING_REMOVED_PREFIX = "_removing-"
+# A session's violation history: each validate's run and hits, written again by every validate and read back only by the
+# next one on the same machine (space/session/validation/violation_history.py). Committed, main's reached 111 MB, which
+# GitHub refused (card 2661a62a720f).
+VIOLATION_HISTORY_FILE = "violation-history.jsonl"
 
 
 class CddWrittenFiles:
@@ -44,7 +48,7 @@ class CddWrittenFiles:
 
     # The names of the files CDD writes anywhere in the session folders.
     _FILES = (*LEFT_BESIDE, GRAPH_FILE_NAME, EDITED_GRAPH_FILE, CHANGE_LOG_FILE_NAME, PROGRESS_CACHE_FILE, SESSION_ERROR_FILE,
-              LAST_INJECTED_RULES_FILE, INJECTED_RULES_FILE)
+              LAST_INJECTED_RULES_FILE, INJECTED_RULES_FILE, VIOLATION_HISTORY_FILE)
     # The names of the folders in the session folders CDD writes every file of.
     _FOLDERS = (CHECKED_GRAPHS_FOLDER, CHAT_INJECTIONS_FOLDER, HOOK_LOGS_FOLDER, E2E_RESULTS_FOLDER, f"{BEING_REMOVED_PREFIX}*")
     # The folders in the session folders, each with the names of the files in it CDD writes.
