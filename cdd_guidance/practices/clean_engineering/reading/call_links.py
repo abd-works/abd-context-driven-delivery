@@ -238,7 +238,10 @@ class CallLinks:
         the graph holds on a whole read, and on a refresh for the members of the files it relinks (``RelinkedFiles``), every
         other member's edges and counts staying as the graph holds them. Answer, on a refresh, each member linked again
         that now calls other members than it did before, so what is driven through it is followed again; none on a
-        whole read, where every member is new."""
+        whole read, where every member is new. A member read again is weighed against what the member of its identity
+        called before the refresh dropped it (``calls_before_refresh``): taken as changed for being a new node, every
+        member of a test helper file read again linked every spec that names one again, 1,151 of 1,153 specs for a
+        refresh of 50 files (card f872a04f3ef5)."""
         in_graph = self._reading.in_graph
         relinked = self._reading.relinked_files
         classes = [node for node in in_graph.nodes("OoadClass") if relinked.links(node.source.file)]
@@ -263,7 +266,10 @@ class CallLinks:
             counted = unjoined.get(id(node), Counter())
             for cause, fact in UNRESOLVED_CALLS_FACTS.items():
                 node.set_fact(fact, counted[cause])
-        return None if called_before is None else [caller for caller in callers if self._called_by(caller) != called_before.get(id(caller), set())]
+        if called_before is None:
+            return None
+        read_again = self._reading.calls_before_refresh()
+        return [caller for caller in callers if self._called_by(caller) != called_before.get(id(caller), read_again.get(caller.node_id, set()))]
 
     def _forget_calls_of(self, callers: list["Node"]) -> dict[int, set[str]]:
         """Drop the ``invokes`` edges each of callers recorded, which only this linking records from a member, so a

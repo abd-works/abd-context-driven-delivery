@@ -19,8 +19,6 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
 
-# The kinds of member test support declares, whose calls an observation follows.
-_MEMBER_TYPES = ("Operation", "Property")
 
 
 class RelinkedSpecs:
@@ -56,17 +54,17 @@ class RelinkedSpecs:
         }
 
     def _support_reached(self, bdd: "PracticeReading", clean: "PracticeReading") -> list[Node]:
-        """The members of test code whose calls the refresh may have changed: each read again, and each Clean
-        Engineering linked again that now calls other members than it did (``calls_changed``); and every member of test
-        code that calls one of them, directly or through other test code. A spec holding one is linked again itself, and
-        a spec naming one of support kept apart from the specs is too, since what an observation drives through it may
-        have changed. Test support linked again that calls what it called before drives what it drove before, so the
-        many specs naming a common helper are not linked again for a refresh that left the helper's calls alone."""
+        """The members of test code whose calls the refresh changed: each Clean Engineering linked again, read again or
+        not, that now calls other members than it, or the member of its identity before the refresh, did
+        (``calls_changed``); and every member of test code that calls one of them, directly or through other test code.
+        A spec holding one is linked again itself, and a spec naming one of support kept apart from the specs is too,
+        since what an observation drives through it may have changed. Test support that calls what it called before
+        drives what it drove before, so the many specs naming a common helper are not linked again for a refresh that
+        left the helper's calls alone, even when it read the helper's file again: taking every member of a helper file
+        read again, `__init__` among them, linked again 1,151 of 1,153 specs for a refresh of 50 files (card
+        f872a04f3ef5)."""
         is_support = bdd.test_code.is_test_code
-        read_files = {node.source.file for node in clean.in_graph.nodes_read_now() if node.source.file}
-        changed = [node for node in clean.calls_changed or [] if is_support(node.source.file)]
-        read = [node for kind in _MEMBER_TYPES for node in clean.in_graph.nodes(kind) if node.source.file in read_files and is_support(node.source.file)]
-        members = list({id(node): node for node in [*read, *changed]}.values())
+        members = [node for node in clean.calls_changed or [] if is_support(node.source.file)]
         callers: dict[int, list[Node]] = {}
         for edge in clean.in_graph.edge_index.of("invokes"):
             if edge.parent.source.file and is_support(edge.parent.source.file):

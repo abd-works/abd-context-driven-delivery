@@ -127,6 +127,30 @@ with description("the specs a refresh of test support links"):
         with it("should link the spec that calls it as a fresh build links it"):
             expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))
 
+    # Card f872a04f3ef5: each member of a test support file read again was taken as calling other members, being a new
+    # node, so a refresh of a helper file every spec uses, beside specs of its own, linked again 1,151 of this
+    # repository's 1,153 specs.
+    with context("that calls what it called before, refreshed beside another spec"):
+        with before.all:
+            self.fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))
+            self.graph = self.fixture.practice.reading.graph
+            reworded = _CART_EXAMPLES.replace("def check_cart():\n", "def check_cart():\n    \"\"\"Check the cart totals.\"\"\"\n")
+            (self.fixture.root / "src/checks/cart_examples.py").write_text(reworded, encoding="utf-8")
+            self.counted = _CountedLinks()
+            self.counted.start()
+            self.graph.refresh([str(self.fixture.root / "src/checks/cart_examples.py"), str(self.fixture.root / "src/shop/shelf_spec.py")])
+            self.counted.stop()
+            self.fresh = _whole({**_FILES, "src/checks/cart_examples.py": reworded})
+
+        with after.all:
+            self.counted.stop()
+
+        with it("should link the other spec alone, the spec that calls it keeping its links"):
+            expect(sorted(set(self.counted.files))).to(equal(["src/shop/shelf_spec.py"]))
+
+        with it("should leave the links a fresh build of the files links"):
+            expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))
+
 
 # Card 2f5349326f11: a class that comes to declare a member name another class declares, a total the shelf comes to
 # keep beside the cart's, changes nothing a spec calling the cart's total drives, so the spec is not linked again for
