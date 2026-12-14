@@ -16,3 +16,4 @@
 **/e2e-test-results/
 **/_removing-*/
 **/validation-reports/*.json
+**/violation-history.jsonl
