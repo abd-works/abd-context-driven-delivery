@@ -165,14 +165,47 @@ class StoryNodeNotFound(LookupError):
     each scenarios file that holds the scenarios of the story the path lies under in a folder the story's path on the
     map does not lead to (*ScenariosFileAstray*), so the graph reads them as a story no map holds."""
 
-    def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None, astray: "List[ScenariosFileAstray] | None" = None) -> None:
+    def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None, astray: "List[ScenariosFileAstray] | None" = None,
+                 nearest: "PathsUnderNearest | None" = None) -> None:
         held = ", ".join(held_in or [])
         told = [f"{held} holds it: name it by {held}"] if held else []
-        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or [])]))
+        near = [nearest.said] if nearest is not None and nearest.paths else []
+        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or []), *near]))
         self.node = node
         self.kind = kind
         self.held_in = list(held_in or [])
         self.astray = list(astray or [])
+        self.nearest = nearest
+
+
+class PathsUnderNearest:
+    """The paths a story map holds right under the nearest parent of a path it does not hold: the deepest part of the
+    path the map holds, or the map's top when it holds none of it, so a caller that named a node by a path it assumed
+    corrects the path in one step instead of reading the graph to find it (GitHub #225)."""
+
+    # The most paths a refusal names; a parent holding more says how many it leaves out.
+    MOST_NAMED = 30
+
+    def __init__(self, parent: str, paths: List[str]) -> None:
+        self.parent = parent
+        self.paths = list(paths)
+
+    @classmethod
+    def of(cls, read_path: str, held: List[str]) -> "PathsUnderNearest":
+        """The paths of held right under the deepest parent of read_path that held holds, or under the map's top."""
+        known = set(held)
+        segments = read_path.split("/")[:-1]
+        parent = next(("/".join(segments[:count]) for count in range(len(segments), 0, -1) if "/".join(segments[:count]) in known), "")
+        depth = parent.count("/") + 2 if parent else 1
+        under = [path for path in held if path.count("/") + 1 == depth and (not parent or path.startswith(f"{parent}/"))]
+        return cls(parent, under)
+
+    @property
+    def said(self) -> str:
+        named = ", ".join(self.paths[:self.MOST_NAMED])
+        more = f" and {len(self.paths) - self.MOST_NAMED} more" if len(self.paths) > self.MOST_NAMED else ""
+        where = f"under {self.parent}" if self.parent else "at its top"
+        return f"{where} the map holds {named}{more}"
 
 
 @hosted_only
@@ -281,7 +314,7 @@ class StoryNode(PersistentNode, ABC):
             found = None
         if not isinstance(found, cls):
             opened = shown.opened
-            raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path))
+            raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path))
         return found
 
     @property
@@ -2776,6 +2809,10 @@ class StoryMap(StoryNode, FormatAdapter):
         if found is None:
             raise StoryNodeNotFound(read_path, StoryNode)
         return found
+
+    def paths_under_nearest(self, read_path: str) -> PathsUnderNearest:
+        """The paths this map holds right under the nearest parent of read_path it holds (*PathsUnderNearest*)."""
+        return PathsUnderNearest.of(read_path, [part.read_path for part in self.written_parts if part.read_path])
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._increments if isinstance(part, Increment) else self._epics
