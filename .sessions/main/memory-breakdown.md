@@ -527,3 +527,54 @@ The objects' own sizes, as before (305 MB summed; 339 MB in use).
 | The rules of the 12,000 nodes holding a violation, and the violations | 23 | Only the violated rules now |
 | Each node's source, place in the tree, children list and the node itself | 29 | A node keeps a dictionary of fields beside it (about 14 MB, not counted here): fixed fields on `Node` would save it, but `Node`'s subclasses and the earlier-reads recorder read a node's `__dict__` |
 | Each practice's set of the nodes held (`PracticeNodes._held`) and its other indexes | 17 | |
+
+# Clean Engineering's kept operations let go of the nodes a refresh replaced — 2026-12-14
+
+Card 8ec20655334b, robot Graph. Code changed: commit 6184110d6.
+
+**Short answer.** Three parts of Clean Engineering's compared facts compare each operation with the others and keep what
+they read from one record to the next (*KeptOperations*): the exact and near copies (`BodyCopies`), the bodies of one
+shape (`SameBodies`) and the values handed down (`HandedDownParameters`). A refresh that reads an operation again with
+nothing the part reads changed carries the part instead of running it, and the part kept the operation it had read, in
+its own operations held and its groups, and kept every node touched since it last ran, until it next ran. Each refresh
+of the 360 files left 4,285 more replaced nodes alive, 8,570 after the third. Now a carried part puts each operation
+read again in the place of the one it replaces (`KeptOperations.carried`), and once the refresh is done each keeps only
+the touched nodes its next record reads (`PracticeReading.refresh_ends`, called where the build lets go of its reach).
+The nodes no practice holds stay at 3,549 after every refresh, and memory in use stays flat: 23 MB less in use after the
+third refresh.
+
+## How it was measured
+
+- The method of card d8e1a081e014, so the numbers compare: a copy of main's saved graph (`.sessions/main/graph.json`,
+  248 MB) in the chat's scratchpad, restored and refreshed in a Python process of its own, with a CDD home and a temp
+  folder of its own, as a kept worker does it (`KeptGraph.carry_out`): the first order restores the saved file, then
+  three refresh orders, each starting from the worker's last answer, each reading the same 360 files of this checkout
+  again (the first 240 code files of `harness` and `cdd_guidance` by name, and the first 120 scenarios files of
+  `story_tests`) without running the rules.
+- After each order: garbage collected, then private bytes and their peak, the memory in use inside Python's allocator
+  (`sys._debugmallocstats`), the nodes alive that no practice holds, and, for each part, the operations it holds, the
+  nodes it keeps as touched (its own, and those *NodesTouched* keeps for it), and how many of those no practice holds.
+- Before is e4d4b18a8 in a scratch worktree, after is 6184110d6; two runs each, on the same copy.
+
+## Before and after
+
+| After the order | Before | After | Change |
+|---|---|---|---|
+| Worker started, graph restored: in use | 387 MB | 387 MB | <span style="color:gray">about the same</span> |
+| First refresh: in use | 635 MB | 635 MB | <span style="color:gray">about the same</span>: the parts ran over every operation, as the first record after a restore does |
+| Second refresh: in use | 650 MB | 638 MB | <span style="color:green">better</span>, 12 MB less |
+| Third refresh: in use | 663 MB | 640 MB | <span style="color:green">better</span>, 23 MB less |
+| Third refresh: private bytes | 1,145-1,171 MB | 1,130 MB | <span style="color:green">better</span>, 15-41 MB less |
+| Third refresh: peak private bytes | 1,208-1,215 MB | 1,197-1,199 MB | <span style="color:green">better</span>, about 15 MB less |
+| Nodes alive that no practice holds, after the second refresh | 7,935 | 3,549 | <span style="color:green">better</span> |
+| Nodes alive that no practice holds, after the third refresh | 12,321 | 3,549 | <span style="color:green">better</span>: before, each refresh added 4,285 |
+| Replaced nodes kept by each of the three parts, after the third refresh | 8,570 | 0 | <span style="color:green">better</span> |
+| Nodes kept as touched for the values handed down, after the third refresh | 29,555 | 13,177 | <span style="color:green">better</span>: at 30,000 the part forgets which were touched and its next record compares every operation again |
+| Time of a refresh of the 360 files | 46-54 s | 43-58 s | <span style="color:gray">about the same</span> |
+
+## What is left
+
+| What stays | Size | Why |
+|---|---|---|
+| The 3,549 nodes alive that no practice holds, the same after every refresh | 3,549 objects | Parts of the models the reads parse that the graph never holds as nodes (stories, properties, parameters, invariants and operations of the parsed models), held by the model objects that read them; they do not grow from one refresh to the next |
+| Nodes a part keeps as touched that the practice still holds | 4,370 for the copies and shapes, 13,177 for the values handed down | Only their entries: the nodes are the graph's own. The next record reads them again |
