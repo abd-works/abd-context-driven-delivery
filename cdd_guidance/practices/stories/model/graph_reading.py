@@ -41,6 +41,7 @@ from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
+from cdd_guidance.practices.stories.model.story_part_files import files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
@@ -383,7 +384,7 @@ class StoriesReading(PracticeReading):
         root is resolved once and each path only made normal: resolving each of this repository's 667 files took about
         50 ms of every refresh of a story file (card 2f5349326f11)."""
         root = self.root.resolve()
-        named = {file for node in self.in_graph.nodes() for file in _files_of(node)}
+        named = {file for node in self.in_graph.nodes() for file in files_read_from(node)}
         files = {Path(os.path.normpath(root / file)) for file in named}
         return frozenset(path for path in files if not path.is_dir())
 
@@ -745,14 +746,6 @@ def story_file_of(step: "Node") -> str:
     return step.get_fact(CODE_FILE_FACT) or step.source.file
 
 
-def _files_of(node: "Node") -> list[str]:
-    """The files Stories read node from: its own and, for a scenario markdown and code both write, the story test."""
-    own = [node.source.file] if node.source is not None and node.source.file else []
-    # The scenario keeps its story test as its own fact: asking its ancestors would place every explorer tree.
-    code = node.get_fact(CODE_FILE_FACT) if node.type == "Scenario" and node.has_fact(CODE_FILE_FACT) else ""
-    return [*own, code] if code else own
-
-
 class StoryLinks:
     """The edges between the Stories practice and Clean Engineering: a step invokes the operations it calls, an epic
     uses the modules those operations sit in, and an example demonstrates the classes it names and retrieves the
@@ -824,7 +817,7 @@ class StoryLinks:
     @cached_property
     def story_files(self) -> set[str]:
         """The files the Stories practice read its story map and story tests from, read once: test code."""
-        return {file for node in self.stories.in_graph.nodes() for file in _files_of(node)}
+        return {file for node in self.stories.in_graph.nodes() for file in files_read_from(node)}
 
     def _is_tested_code(self, member: "Node") -> bool:
         """True for Clean Engineering code a step can invoke: never a function of a story test, such as a helper
