@@ -15,7 +15,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be_true, equal, expect
+from expects import be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.validate.report_files import ReportFiles
@@ -102,13 +102,17 @@ with description("the report files of validate calls of one fidelity"):
 
             patcher = mock.patch.object(os, "scandir", scanning)
             self.scanning = patcher
+            self.scanning.start()
+            self.later = self.session.call(_LATER)
+
+        with after.each:
+            self.scanning.stop()
 
         with it("should save the later report without failing"):
-            self.scanning.start()
-            try:
-                self.session.call(_LATER).save("later report")
-            finally:
-                self.scanning.stop()
+            expect(lambda: self.later.save("later report")).not_to(raise_error)
+
+        with it("should drop the earlier call's checked graph"):
+            self.later.save("later report")
             expect(self.session.graph_of(_EARLIER).parent.exists()).to(equal(False))
 
     with context("with an earlier call that ended without saving its report, such as one that failed"):
