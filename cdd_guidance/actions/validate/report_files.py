@@ -109,8 +109,14 @@ class ReportFiles:
 
     def _writable_then_retried(self, remove: Callable[[str], Any], path: str, error: BaseException) -> None:
         """Delete path again once it may be written: Windows refuses to delete a file or folder marked read-only, and an
-        earlier checked graph can carry that mark, which would fail the whole validate."""
+        earlier checked graph can carry that mark, which would fail the whole validate. A file or folder already gone,
+        as when another validate removes the same checked graph, is nothing left to delete; any other failure is raised."""
+        if isinstance(error, FileNotFoundError):
+            return
         if not isinstance(error, PermissionError):
             raise error
-        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
-        remove(path)
+        try:
+            os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+            remove(path)
+        except FileNotFoundError:
+            return

@@ -4,10 +4,12 @@ running in this process builds or reads. Reported 2026-12-13: an after-edit chec
 failed with FileNotFoundError on its own checked graph, which a validate of the same fidelity started three seconds
 later had removed on saving its report."""
 
+import os
 import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
@@ -82,6 +84,32 @@ with description("the report files of validate calls of one fidelity"):
 
                 with it("should drop the earlier call's checked graph"):
                     expect(self.session.graph_of(_EARLIER).parent.exists()).to(equal(False))
+
+    # Reported 2026-12-13: another validate removed an earlier checked graph while this one's removal walked it, and the
+    # walk's FileNotFoundError failed the validate; a folder already gone is nothing left to remove.
+    with context("with an earlier call's checked graph another validate removes while it is being dropped"):
+        with before.each:
+            self.session.call(_EARLIER).release()
+            self.vanishing = self.session.graph_of(_EARLIER).parent
+            real_scandir = os.scandir
+
+            def scanning(path=".", *args, **kwargs):
+                if Path(path) == self.vanishing and self.vanishing.exists():
+                    patcher.stop()
+                    shutil.rmtree(self.vanishing)
+                    patcher.start()
+                return real_scandir(path, *args, **kwargs)
+
+            patcher = mock.patch.object(os, "scandir", scanning)
+            self.scanning = patcher
+
+        with it("should save the later report without failing"):
+            self.scanning.start()
+            try:
+                self.session.call(_LATER).save("later report")
+            finally:
+                self.scanning.stop()
+            expect(self.session.graph_of(_EARLIER).parent.exists()).to(equal(False))
 
     with context("with an earlier call that ended without saving its report, such as one that failed"):
         with before.each:
