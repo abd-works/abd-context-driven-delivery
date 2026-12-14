@@ -574,10 +574,21 @@ class StoriesReading(PracticeReading):
             return
         root = Path(self.in_graph.source_root)
         folders = OldPathFolders(self._story_files(), root)
+        on_maps = self._story_map_nodes_at({now for _old, now in renamed}, root)
         for old, now in renamed:
-            for node in self.in_graph.nodes_at_path(now):
-                if node.source is not None and is_story_map_file(root / node.source.file):
-                    folders.warned(node, root / node.source.file, old)
+            for node in on_maps.get(now, []):
+                folders.warned(node, root / node.source.file, old)
+
+    def _story_map_nodes_at(self, paths: set[str], root: Path) -> dict[str, list[Node]]:
+        """The epics, sub-epics and stories read from a story map at each of paths: only their paths are worked out,
+        never every step's and example's, which a path lookup after a story map read again gathers, about 0.1 s of a
+        description written on this repository's map by hand (card a9d45fb6a011)."""
+        found: dict[str, list[Node]] = {}
+        for kind in ("Epic", "SubEpic", "Story"):
+            for node in self.in_graph.nodes(kind):
+                if node.source is not None and is_story_map_file(root / node.source.file) and node.path in paths:
+                    found.setdefault(node.path, []).append(node)
+        return found
 
     def changes_kept(self, changes: list[NodeChange]) -> list[int]:
         """The position of each rename of an epic, sub-epic or story in changes whose old path's folder under its story

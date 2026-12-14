@@ -2411,6 +2411,35 @@ with description("a story map edited through its tools") as self:
                     folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
                     expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
 
+                # Card a9d45fb6a011: the warning found each renamed node by working out the path of every Stories node,
+                # every step and example of every story file, about 0.1 s of the story map edited by hand on this
+                # repository; only the nodes read from a story map can be warned on.
+                with context("that has a description written on its story map by hand, read again"):
+                    with before.all:
+                        from harness.graph import nodes_by_path
+                        from harness.graph.nodes_by_path import NodesByPath
+
+                        self.project.map.write_text(self.project.map.read_text(encoding="utf-8") + "\nKept by hand.\n", encoding="utf-8")
+                        graph = ToolCall({}, self.project.root).session.graph
+                        graph.practices.named("stories").reading.in_graph.nodes_at_path("")
+                        gathered = []
+                        kept, few = NodesByPath._gathered, nodes_by_path._FEW_CHANGED
+                        NodesByPath._gathered = lambda by_path: (gathered.append(True), kept(by_path))[1]
+                        # This repository's map reads again more nodes than a path lookup takes one by one, as none here.
+                        nodes_by_path._FEW_CHANGED = 0
+                        try:
+                            graph.refresh([str(self.project.map)])
+                        finally:
+                            NodesByPath._gathered, nodes_by_path._FEW_CHANGED = kept, few
+                        self.gathered = len(gathered)
+
+                    with it("should work out the path of no node of every story file"):
+                        expect(self.gathered).to(equal(0))
+
+                    with it("should warn on the story again that its scenarios and its acceptance tests are kept in that folder"):
+                        folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
+                        expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
+
                 # Saving the graph cuts the change log back to what every format holds; a rename whose old folder still
                 # holds story files stays in it, since the warning is raised from it.
                 with context("that is saved and built again"):
