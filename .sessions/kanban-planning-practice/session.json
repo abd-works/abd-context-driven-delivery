@@ -136,5 +136,10 @@
         }
       }
     }
+  },
+  "test_tiers": {
+    "cdd_guidance/practices": {
+      "unit": "mamba"
+    }
   }
 }
