@@ -16,6 +16,7 @@ from harness.graph.graph_rules_collection import GraphRule
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedNode, SavedPractice
 from harness.graph.violation import Violation
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _STORY = "stories:Story:.:Fill Cart"
@@ -23,6 +24,8 @@ _SCENARIO = "stories:Scenario:.:Fill Cart:Add one book"
 _CART = "clean_engineering:OoadClass:src/shop.py:Cart"
 _ORDER = "clean_engineering:OoadClass:src/shop.py:Order"
 _TOTAL = "clean_engineering:Operation:src/shop.py:total:Cart"
+_SHARED_FILE = "tests/fill-cart/fill_cart.story.shared.ts"
+_SHARED = f"stories:StoryShared:{_SHARED_FILE}"
 _HAS = EdgeType("has", 2, "direct")
 _REALIZED = EdgeType("realizedBy", 12, "relationship")
 _OWNS = EdgeType("owns", 2, "direct")
@@ -44,6 +47,13 @@ def _saved(folder: Path) -> SavedGraph:
     hit = Violation.from_data({"rule": "hide-inner-details", "practice": "clean_engineering", "node_id": _CART, "subject": "Cart", "location": "src/shop.py", "line": 3, "end_line": 9, "message": "Cart shows its insides.", "severity": "error", "scope": "paths", "source": []})
     engineering = SavedPractice.from_fields("clean_engineering", str(folder), {}, [_node(_CART, "OoadClass", "clean_engineering", {"owner": "shop"}), _node(_ORDER, "OoadClass", "clean_engineering", {"owner": "shop"}), _node(_TOTAL, "Operation", "clean_engineering")], [Edge(_OWNS, _CART, _TOTAL)], [hit])
     return SavedGraph([], {"stories": stories, "clean_engineering": engineering})
+
+
+def _saved_with_overlay(folder: Path) -> SavedGraph:
+    """Stories saved with LERN's overlay: a story test's shared steps holding a violation of a rule LERN adds."""
+    shared = SavedNode({"node_id": _SHARED, "name": "fill_cart.story.shared.ts", "type": "StoryShared", "practice": "stories", "file": _SHARED_FILE, "line": 1, "end_line": 40, "stage": "", "facts": {}})
+    hit = Violation.from_data({"rule": "outline-entries-loop-over-examples", "practice": "stories", "node_id": _SHARED, "subject": "fill_cart.story.shared.ts", "location": _SHARED_FILE, "line": 12, "end_line": 12, "message": "entry 'one book' is written by hand.", "severity": "error", "scope": "paths", "source": []})
+    return SavedGraph(["lern_domain_driven"], {"stories": SavedPractice.from_fields("stories", str(folder), {}, [shared], [], [hit])})
 
 
 def _opened(folder: Path) -> tuple[Graph, int, int]:
@@ -134,6 +144,20 @@ with description("a graph opened from the graph saved for its folder"):
 
         with it("should make each edge between the nodes it joins, never an edge between their ids beside it"):
             expect(self.edges_made).to(equal(0))
+
+    # The overlays a saved graph names are applied before its records are taken, as a load applies them before it
+    # reads: a violation of a rule only an overlay adds was dropped when the node holding it carried none of the
+    # overlay's rules yet (card 7c0f6f8571de).
+    with context("that was saved with a pattern overlay, holding a violation of a rule only the overlay adds"):
+        with before.each:
+            _saved_with_overlay(self.folder).written_at(self.file)
+            self.graph, _, _ = _opened(self.folder)
+
+        with it("should apply the overlay it was saved with"):
+            expect([Path(overlay).name for overlay in self.graph.overlays]).to(equal(["lern_domain_driven"]))
+
+        with it("should hold the violation of the overlay's rule on its node"):
+            expect([violation.rule for violation in self.graph.node(_SHARED).violations]).to(equal(["outline-entries-loop-over-examples"]))
 
     with context("that ends inside a record"):
         with before.each:

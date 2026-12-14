@@ -146,8 +146,8 @@ class GraphPractices:
             self._open(practice, practice.reading.in_graph.source_root_path)
 
     def reopen_from(self, file: SavedGraphFile, copy: Path | None = None) -> SavedGraph:
-        """Choose and hold every practice file keeps of those the graph holds, each on the source root it was saved
-        with, under the folder of the graph's scope, each node and edge made as its record is read
+        """Choose and hold every practice file keeps of those the graph holds, with the overlays it was saved with, each
+        on the source root it was saved with, under the folder of the graph's scope, each node and edge made as its record is read
         (``SavedGraphFile.restored_into``), the file copied to copy when named; the saved graph, without its records. ``SavedGraphUnusable`` when the file cannot be used, the graph then
         holding each chosen practice open with no node."""
         return self._held_from(lambda taker: file.restored_into(taker, copy), chooses=True)
@@ -162,13 +162,13 @@ class GraphPractices:
 
     def _held_from(self, restored_into: Callable[[RecordsRestored], SavedGraph], chooses: bool) -> SavedGraph:
         """Hold the practices a saved graph keeps as restored_into hands their records over, as ``hold`` holds them,
-        choosing them when chooses; on a failure, every chosen practice open with no node."""
+        choosing them, and the overlays the file was saved with, when chooses; on a failure, every chosen practice open with no node."""
         from harness.graph.records_restored import RecordsRestored
 
         with self._trees_lock:
             self._let_go_of_all()
             self._graph.schema_edges.syncs = False
-            taker = RecordsRestored(self._graph, self.held, self._graph.scope.folder, self._open)
+            taker = RecordsRestored(self._graph, self.held, self._graph.scope.folder, self._open, takes_overlays=chooses)
             try:
                 with SETTLED_HEAP.paused():
                     saved = restored_into(taker)

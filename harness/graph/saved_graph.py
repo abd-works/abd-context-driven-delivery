@@ -129,6 +129,11 @@ class SavedRecordsTaker(Protocol):
     them: each practice as the file names it, then that practice's nodes, edges and violations, one record at a time,
     so no record outlives its own taking."""
 
+    def overlays(self, overlays: list[str]) -> None:
+        """The pattern overlays the file was saved with, before its first practice is begun, so each node taken
+        carries the rules those overlays add and keeps its violations of them."""
+        ...
+
     def practice(self, key: str, source_root: str, root_facts: NodeFacts) -> bool:
         """Begin taking the practice called key, read from source_root, with the facts about it as a whole; whether its
         records are taken, the others being read past."""
@@ -746,6 +751,8 @@ class SavedGraphRecords:
             if within[0].get("version") != SAVED_SHAPE_VERSION:
                 raise SavedGraphOutdated(str(self.path), within[0].get("version"))
             key, holder = path[1], within[-1]
+            if not begun:
+                taker.overlays(list(within[0].get("overlays") or []))
             if key not in begun:
                 begun[key] = taker.practice(key, str(holder.get("source_root") or ""), dict(holder.get("root_facts") or {}))
             return getattr(taker, self._TAKEN_BY[path[2]]) if begun[key] else _read_past

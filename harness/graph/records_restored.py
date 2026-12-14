@@ -74,10 +74,14 @@ class RecordsRestored:
     violations. A practice's file comes before the next one's, and an edge may reach a node of a practice later in the
     file, so an edge whose end is not made yet waits, with every later edge of its parent's of the same kind, so each
     parent's edges of a kind are held in the order the file keeps them; they are recorded once every node is made
-    (``finished``), as are the violations, each on its node."""
+    (``finished``), as are the violations, each on its node. A restore that takes the file as the graph's whole state
+    (takes_overlays) applies the overlays the file was saved with before its first practice, so each node carries the
+    rules they add and keeps its violations of them."""
 
-    def __init__(self, graph: Graph, held: dict[str, PracticeGuidance], folder: Path | None, opened: Callable[[PracticeGuidance, Path | None], None]) -> None:
+    def __init__(self, graph: Graph, held: dict[str, PracticeGuidance], folder: Path | None, opened: Callable[[PracticeGuidance, Path | None], None],
+                 takes_overlays: bool = False) -> None:
         self._graph = graph
+        self._takes_overlays = takes_overlays
         self._held = held
         self._folder = folder
         self._opened = opened
@@ -91,6 +95,12 @@ class RecordsRestored:
         self._waiting_groups: set[tuple[int | str, str]] = set()
         self._violations: list[Violation] = []
         self._words = SharedWords()
+
+    def overlays(self, overlays: list[str]) -> None:
+        """Apply the overlays the file was saved with, when this restore takes them: a node made before they apply
+        carries none of their rules, so its saved violations of those rules are dropped (card 7c0f6f8571de)."""
+        if self._takes_overlays:
+            self._graph.overlays = overlays
 
     def practice(self, key: str, source_root: str, root_facts: NodeFacts) -> bool:
         """Open the practice called key on the root it was saved with, or folder when it was saved with none, holding the
