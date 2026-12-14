@@ -1263,7 +1263,7 @@ Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/s
 
 Requested (2026-12-07, "change, select ... like the chat ui does").
 
-Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose_and_hand_off_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> Hand Off Session
 
@@ -1273,11 +1273,9 @@ Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/
 
 Requested (2026-12-07, the chat bar's Active session only).
 
-Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> List Session Files
-
-## (E) Choose And Hand Off Session
 
 ## (E) Track And Sync Changes In Git
 

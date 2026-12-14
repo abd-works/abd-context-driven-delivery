@@ -1,7 +1,7 @@
 /**
- * Choose And Hand Off Session at the browser tier: the scenarios whose behaviour lives only in the board app.
+ * Work In A Session at the browser tier: the scenarios whose behaviour lives only in the board app.
  *
- * Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md. The Python tiers replay the rest from choose-and-hand-off-session.story.shared.py.
+ * Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md. The Python tiers replay the rest from work-in-a-session.story.shared.py.
  *
  * Each scenario runs against the board app built and served on the throwaway fixture project
  * (space/kanban/app/test-utils/fixture-repo.ts) with its real cdd server, as the board app's own Playwright specs do.
