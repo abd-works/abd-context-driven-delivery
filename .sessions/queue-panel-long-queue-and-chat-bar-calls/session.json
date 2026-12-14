@@ -1,0 +1,6 @@
+{
+  "name": "queue-panel-long-queue-and-chat-bar-calls",
+  "title": "Queue panel long queue and chat bar calls",
+  "scope": "story",
+  "workpath": "tools/prompt_queue"
+}
