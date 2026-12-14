@@ -1393,6 +1393,9 @@ class HeapCollector:
         self.young = young
         self.calls: list[str] = []
 
+    def get_count(self) -> tuple[int, int, int]:
+        return self.young, 0, 0
+
     def get_objects(self, generation: int) -> list[object]:
         return [object()] * self.young if generation == 0 else []
 

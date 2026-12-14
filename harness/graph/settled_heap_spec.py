@@ -22,12 +22,18 @@ class _Collector:
         self.young = 0
         self.frozen = 0
         self.calls: list[str] = []
+        # The generations whose objects were listed, each listing an object of every object in it.
+        self.listed: list[int] = []
+
+    def get_count(self) -> tuple[int, int, int]:
+        return self.young, 0, 0
 
     def get_freeze_count(self) -> int:
         self.calls.append("count frozen")
         return self.frozen
 
     def get_objects(self, generation: int) -> list[object]:
+        self.listed.append(generation)
         return [object()] * self.young if generation == 0 else []
 
     def freeze(self) -> None:
@@ -137,6 +143,14 @@ with describe("the heap settled after a graph is built"):
                 self.collector.young = 10
                 self.heap.settle_new()
                 expect(self.collector.calls).not_to(contain("count frozen"))
+
+            # #228: after the rest of a graph read whole was taken, with the collector paused, the youngest generation
+            # held every object of the answer, and listing them to count them was one call into the collector that
+            # no other thread could come between.
+            with it("counts what it freezes without listing the objects made since the last freeze"):
+                self.collector.young = 10
+                self.heap.settle_new()
+                expect(self.collector.listed).not_to(contain(0))
 
     # Issue #219: a session's put-off reads, run in the background, settled the whole heap after a worker's answer, one
     # collection of every object the cdd server holds that no call can come between, while chats' calls were answered.
