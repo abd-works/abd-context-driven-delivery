@@ -153,8 +153,11 @@ class _CheckBehindCatchUp:
         self.graph.reads.open_saved(_REPOSITORY)
 
     def _checked(self, paths: list[str], name: str) -> Path:
+        """Check paths as the check after an edit names them, each from the root (``ChangedArtifact._read_as_edited``):
+        the checked file keeps the nodes read from the files it names as their nodes name them, so a whole path names
+        none of them (card 7c0f6f8571de)."""
         checked = self.kept / name
-        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in paths], checked, apart=True, joins=True)
+        self.graph.reads.refreshed(paths, checked, apart=True, joins=True)
         return checked
 
     def leave(self) -> None:
