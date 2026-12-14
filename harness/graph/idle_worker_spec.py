@@ -189,6 +189,25 @@ with describe("a graph's kept worker watched for having no order") as self:
             self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
             expect(self.stopped).to(equal([]))
 
+    with context("stopped by the graph's holder while its save before the stop runs"):
+        with before.each:
+            worker = self.worker
+
+            def save_while_stopped() -> bool:
+                self.idle.worker_stopped()
+                worker.stop()
+                raise OSError("the worker's process ended")
+
+            self.idle = IdleWorkerStop(worker, self.turn, self.builds.running, save_while_stopped, lambda: self.stopped.append(True), self.workers)
+            self.idle.order_ended(_ENDED_AT)
+
+        with it("does nothing, as the worker is already stopped"):
+            expect(self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)).to(equal(False))
+
+        with it("does not tell the graph's answers it stopped again"):
+            self.idle.stop_if_idle(_ENDED_AT + IDLE_WORKER_SECONDS)
+            expect(self.stopped).to(equal([]))
+
     with context("whose graph's answers fail to be told it stopped"):
         with it("tells them again at the next look"):
             told = _ToldOnceFailing()

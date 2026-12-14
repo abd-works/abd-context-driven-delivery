@@ -79,9 +79,9 @@ class IdleWorkerStop:
         nothing, and the answers are told then."""
         if self._last_order_at is None or now - self._last_order_at < self._watched_by.idle_seconds:
             return False
-        if self._builds_running() or not self._saved_first():
+        if self._builds_running() or not self._saved_before_stop():
             return False
-        if self._builds_running() or not self._turn.acquire(blocking=False):
+        if self._last_order_at is None or self._builds_running() or not self._turn.acquire(blocking=False):
             return False
         try:
             self._worker.stop()
@@ -90,6 +90,17 @@ class IdleWorkerStop:
         finally:
             self._turn.release()
         return True
+
+
+    def _saved_before_stop(self) -> bool:
+        """Whether the graph's saved file holds the graph. A save that fails because the worker was stopped meanwhile by
+        its holder (``worker_stopped``) is no failure: there is nothing left to stop, so the answer is no."""
+        try:
+            return self._saved_first()
+        except Exception:
+            if self._last_order_at is None:
+                return False
+            raise
 
 
 class IdleWorkers:
