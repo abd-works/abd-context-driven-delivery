@@ -67,6 +67,7 @@ class CddVersion:
         self._project = Path(self._project_git.folder)
         self._release = release
         self._fetch_problem = ""
+        self._snapshot: tuple[Version, Version | None] | None = None
 
     @classmethod
     @tool_subject
@@ -87,6 +88,7 @@ class CddVersion:
             self._git.run("fetch", "--tags", "origin", timeout=FETCH_SECONDS)
         except RepoConnectError as unreachable:
             self._fetch_problem = str(unreachable)
+        self._snapshot = self._taken()
         return self
 
     @mcp
@@ -96,6 +98,7 @@ class CddVersion:
         """Answer the version this chat runs, read from disk now, against the latest release tag as last fetched,
         without fetching. The chat bar reads it after every turn, so a changed version shows at once without asking
         origin on each turn; ``check`` fetches."""
+        self._snapshot = self._taken()
         return self
 
     @command(name="version")
@@ -117,6 +120,7 @@ class CddVersion:
         project.write(written)
         self._project_git.run("commit", "-m", f"Version v{written}", "--", PYPROJECT)
         self._project_git.run("push", "origin", "HEAD")
+        self._snapshot = None
         return self
 
     # Its publish pushes, tags, and waits on GitHub.
@@ -203,11 +207,19 @@ class CddVersion:
         size = standing.value.removeprefix("behind ")
         return f"CDD {running} is behind the {latest} release, a {size} update. Press to update and reinstall."
 
+    def _taken(self) -> tuple[Version, Version | None]:
+        """The running version and the newest release tag, each read once, so every field of one answer agrees."""
+        return ProjectVersion.of(self._checkout).version, ReleaseTags(self._git).latest
+
     @property
     def _running(self) -> Version:
-        return ProjectVersion.of(self._checkout).version
+        if self._snapshot is None:
+            self._snapshot = self._taken()
+        return self._snapshot[0]
 
     @property
     def _latest(self) -> Version | None:
         """The newest release tag the checkout fetched; None when there is none."""
-        return ReleaseTags(self._git).latest
+        if self._snapshot is None:
+            self._snapshot = self._taken()
+        return self._snapshot[1]
