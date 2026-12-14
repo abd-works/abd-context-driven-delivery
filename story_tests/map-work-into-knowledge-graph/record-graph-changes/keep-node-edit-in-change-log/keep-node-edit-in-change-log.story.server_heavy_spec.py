@@ -42,6 +42,7 @@ from harness.graph.file_lines import long_path  # noqa: E402
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS  # noqa: E402
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
+from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import McpHost, ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 
@@ -92,10 +93,17 @@ _CHOSEN = {
 }
 
 
-def _drawn(practice: type, text: str, format: str, written_in: str = "markdown") -> str:
-    """text, written in the practice's format written_in, as the practice's format renders it."""
-    formats = practice().formats
-    return formats.adapter_class(format)().render(formats.adapter_class(written_in)().parse(text))
+def _drawn(practice: type, text: str, file: str, written_in: str = "markdown") -> str:
+    """text, written in the practice's format written_in, as the practice draws file, by its extension's format at the
+    fidelity that declares file (``PracticeFormats.writing``), since UX draws a Claude artifact by each fidelity's own
+    adapter."""
+    formats = practice().formats.writing(file)
+    return formats.adapter_class(Format.from_extension(Path(file).suffix))().render(formats.adapter_class(written_in)().parse(text))
+
+
+def _drawings_beside(file: str) -> list[str]:
+    """The draw.io and Claude artifact drawings kept beside file, under its name, each by its format's extension."""
+    return [str(Path(file).with_suffix(Format(format).extension).as_posix()) for format in ("drawio", "claude_artifact")]
 
 
 class _SizedProject:
@@ -113,13 +121,10 @@ class _SizedProject:
             CLASS_MODEL: CLASS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT, DOMAIN_MODEL: _DOMAIN_MODEL_TEXT,
             AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n", _LEDGER_MODEL: _LEDGER_MODEL_TEXT, BDD_REALIZATION: BDD_REALIZATION_TEXT,
             BDD_SPEC_CODE: BDD_SPEC_CODE_TEXT, UX_MAP: UX_MAP_TEXT, SCREEN_AGGREGATE: SCREEN_AGGREGATE_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT,
-            CLASS_MODEL.replace(".md", ".drawio"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "drawio"),
-            CLASS_MODEL.replace(".md", ".whiteboard"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "claude_artifact"),
-            DOMAIN_MODEL.replace(".md", ".drawio"): _drawn(Ddd, DOMAIN_MODEL_TEXT, "drawio"),
-            DOMAIN_MODEL.replace(".md", ".whiteboard"): _drawn(Ddd, DOMAIN_MODEL_TEXT, "claude_artifact"),
-            "ux/ux.drawio": _drawn(Ux, UX_MAP_TEXT, "drawio", "json"),
-            "ux/ux.whiteboard": _drawn(Ux, UX_MAP_TEXT, "claude_artifact", "json"),
-            **{_STORY_MAP.replace(".md", f".{format}"): _drawn(Stories, (_REPO / _STORY_MAP).read_text(encoding="utf-8"), format) for format in _STORY_MAP_DRAWINGS},
+            **{drawing: _drawn(CleanEngineering, CLASS_MODEL_TEXT, drawing) for drawing in _drawings_beside(CLASS_MODEL)},
+            **{drawing: _drawn(Ddd, DOMAIN_MODEL_TEXT, drawing) for drawing in _drawings_beside(DOMAIN_MODEL)},
+            **{drawing: _drawn(Ux, UX_MAP_TEXT, drawing, "json") for drawing in _drawings_beside(UX_MAP)},
+            **{drawing: _drawn(Stories, (_REPO / _STORY_MAP).read_text(encoding="utf-8"), drawing) for drawing in _drawings_beside(_STORY_MAP)},
         }
         for path, text in files.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
