@@ -18,6 +18,7 @@ export default defineConfig({
       '@source-view': resolved('../../graph/app/source'),
       '@comment-box': resolved('../../chat/app/comment-box'),
       '@graph-app': resolved('../../graph/app'),
+      '@guidance': resolved('../../guidance/app'),
       react: resolved('./node_modules/react'),
       'react-dom': resolved('./node_modules/react-dom'),
       '@monaco-editor/react': resolved('./node_modules/@monaco-editor/react'),

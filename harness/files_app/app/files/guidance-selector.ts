@@ -1,10 +1,8 @@
 import type { GuidanceSelectionData } from '@cdd/space/session/session'
+import type { SelectionPart } from '@guidance/guidance-selection-view'
 
 import type { FilesPage } from './files-page'
 import { reasonOf } from './reason'
-
-// The part of the selection a press toggles, as Session.toggle_guidance names it.
-export type SelectionPart = 'stage' | 'practice' | 'format'
 
 // How long the page waits before reading the selection again after a read failed, so a cdd server restarting for a
 // repin is not asked many times a second.

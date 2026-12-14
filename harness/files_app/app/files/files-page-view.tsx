@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { Component, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import type { FileEntryData, SessionFileData } from '@cdd/space/session/session'
 
@@ -8,12 +8,12 @@ import type { SourceCallout } from '@source-view/source-callouts'
 import { FailureBandView } from './failure-band-view'
 import { FormatAlignmentView } from './format-alignment-view'
 import { WindowSyncBar } from '@graph-app/sync/WindowSyncBar'
+import { GuidanceSelectionView } from '@guidance/guidance-selection-view'
 import { FileView } from './file-view'
 import { FilesGraphView } from './files-graph-view'
 import type { FilesPage } from './files-page'
 import { SCROLLING_PANE } from './file-source-view'
 import { drawioPageOf, isDrawio, isWhiteboard, missingNoteOf, revealLabelOf } from './files-paths'
-import { formatGlyphOf } from './format-chips'
 import { applyTheme, storedTheme, type FilesTheme } from './files-theme'
 
 const fileNameOf = (path: string): string => path.split('/').at(-1) ?? path
@@ -339,30 +339,6 @@ function FileBarButtonsView({ page }: { page: FilesPage }) {
   )
 }
 
-// The session's practices along the top, each a toggle in its practice colour: filled while selected, which is the
-// session working on it, an outline while it is off. A press turns it on or off for the session, here and on the chat bar.
-function PracticeTogglesView({ page }: { page: FilesPage }) {
-  const { guidance } = useFilesState(page)
-  if (!guidance?.practices.length) return null
-  return (
-    <div className="practice-toggles" role="group" aria-label="Practices">
-      {guidance.practices.map(practice => (
-        <button
-          key={practice.key}
-          type="button"
-          className={`practice-toggle ${practice.is_selected ? 'is-on' : 'is-off'}`}
-          style={{ '--practice-colour': practice.colour } as CSSProperties}
-          aria-pressed={practice.is_selected}
-          title={`${practice.short_name}: ${practice.is_selected ? 'on, press to turn it off here and on the chat bar' : 'off, press to turn it on here and on the chat bar'}`}
-          onClick={() => void page.guidance.toggle('practice', practice.key)}
-        >
-          {practice.short_name}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 // The open file's comment actions along the top left: send every comment not yet sent, clear the processed ones.
 function CommentToolbarView({ page, file }: { page: FilesPage; file: SessionFileData }) {
   const open = file.comments.filter(comment => comment.state === 'not_sent').length
@@ -544,12 +520,6 @@ function ToastsView({ page }: { page: FilesPage }) {
   )
 }
 
-// The chat bar's icon for each stage (harness/chat-ui/pane/hooks/chat-bar/stage-client.ts STAGE_ICONS), so a stage looks
-// the same on the bar and here.
-const STAGE_ICONS: Record<string, string> = { Discovery: '⌕', Specification: '▤', Implementation: '⚙', Hardening: '⛨' }
-
-// A button for each stage, before the practices, as the chat bar's stage buttons: filled orange while selected. A press
-// selects the stage beside those selected, or no longer, here and on the chat bar.
 // Which files the page lists, first of the filters along the top and orange while selected, as the stages are: every
 // file under the session's root, or the ones this session's branch changed, with how many.
 function ScopeTogglesView({ page }: { page: FilesPage }) {
@@ -565,51 +535,6 @@ function ScopeTogglesView({ page }: { page: FilesPage }) {
       <button type="button" className={`scope-toggle ${scope === 'session' ? 'is-shown' : ''}`} aria-pressed={scope === 'session'} aria-label="This session" title={`This session: the ${page.fileBar.sessionWorkCount} files of this session's own work (those its branch changed, or in a folder with no git, those its fidelities declare), among those its stages, practices and formats select`} onClick={() => page.showScope('session')}>
         Δ<sup className="scope-count">{page.fileBar.sessionWorkCount}</sup>
       </button>
-    </div>
-  )
-}
-
-function StageTogglesView({ page }: { page: FilesPage }) {
-  const { guidance } = useFilesState(page)
-  if (!guidance?.stages.length) return null
-  return (
-    <div className="stage-toggles" role="group" aria-label="Stages">
-      {guidance.stages.map(stage => (
-        <button
-          key={stage.name}
-          type="button"
-          className={`stage-toggle ${stage.is_selected ? 'is-shown' : ''}`}
-          aria-pressed={stage.is_selected}
-          title={`${stage.title}: ${stage.is_selected ? 'selected, press to hide its files here and on the chat bar' : 'press to show its files here and on the chat bar'}`}
-          onClick={() => void page.guidance.toggle('stage', stage.name)}
-        >
-          {STAGE_ICONS[stage.title] ?? stage.title}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-// The format groups the selected fidelities offer, after the practices, with the chat bar's glyphs: filled orange while
-// selected. A press selects it or no longer, here and on the chat bar; while any is selected, the list shows only the
-// files in the formats selected.
-function FormatTogglesView({ page }: { page: FilesPage }) {
-  const { guidance } = useFilesState(page)
-  if (!guidance?.formats.length) return null
-  return (
-    <div className="format-toggles" role="group" aria-label="Formats">
-      {guidance.formats.map(format => (
-        <button
-          key={format.label}
-          type="button"
-          className={`format-toggle ${format.is_chosen ? 'is-chosen' : 'is-not-made'}`}
-          aria-pressed={format.is_chosen}
-          title={`${format.label}: offered by ${format.offered}; ${format.is_chosen ? 'selected, press to show every format' : 'press to show only the formats selected'}`}
-          onClick={() => void page.guidance.toggle('format', format.label)}
-        >
-          {formatGlyphOf(format.label)}
-        </button>
-      ))}
     </div>
   )
 }
@@ -670,14 +595,13 @@ function ThemeToggleView({ page }: { page: FilesPage }) {
 
 // The page's head: what it shows, then the toggles that choose which files show and how the page looks.
 function FilesHeadView({ page }: { page: FilesPage }) {
+  const { guidance } = useFilesState(page)
   return (
     <header className="files-head">
       <span className="files-kind">{page.link.windowTitle.toUpperCase()}</span>
       <span className="files-subject">{page.heading}</span>
       <ScopeTogglesView page={page} />
-      <StageTogglesView page={page} />
-      <PracticeTogglesView page={page} />
-      <FormatTogglesView page={page} />
+      <GuidanceSelectionView selection={guidance} onToggle={(part, name) => void page.guidance.toggle(part, name)} />
       <ReadsTogglesView page={page} />
       <SendsDirectlyView page={page} />
       <ThemeToggleView page={page} />
