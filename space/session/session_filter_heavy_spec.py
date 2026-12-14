@@ -19,6 +19,13 @@ _STORY_MAP = """\
 ### (S) Customer --> Place Order
 """
 _TAKE_ORDERS = "sell-books/take-orders"
+# A package of three classes: the checkout uses the cart, and the cart uses the payment.
+_SHOP = {
+    "__init__.py": "",
+    "payment.py": "class Payment:\n    def charge(self, amount: int) -> bool:\n        return amount > 0\n",
+    "cart.py": "from shop.payment import Payment\n\n\nclass Cart:\n    def pay(self) -> bool:\n        return Payment().charge(3)\n",
+    "checkout.py": "from shop.cart import Cart\n\n\nclass Checkout:\n    def finish(self) -> bool:\n        return Cart().pay()\n",
+}
 
 
 with description("the areas of a session whose graph holds a story map") as self:
@@ -26,6 +33,9 @@ with description("the areas of a session whose graph holds a story map") as self
         self.project = ThrowawayProject()
         (self.project.root / ".context").mkdir()
         (self.project.root / ".context" / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
+        (self.project.root / "shop").mkdir()
+        for name, text in _SHOP.items():
+            (self.project.root / "shop" / name).write_text(text, encoding="utf-8")
         self.session = Sessions(self.project.root).current()
         self.session.session_graph.current()
         self.session.filter.set("primary_area_of_change", "stories", [_TAKE_ORDERS])
@@ -40,3 +50,7 @@ with description("the areas of a session whose graph holds a story map") as self
 
     with it("should refuse a story's name, which no node is at"):
         expect(lambda: self.session.filter.add("areas_impacted", "stories", ["Place Order"])).to(raise_error(NotANodePathError, contain("Place Order")))
+
+    with it("should work out, from the code's calls, the class that uses the primary area and the class it uses"):
+        worked_out = self.session.filter.work_out({"clean_engineering": ["shop/cart"]})
+        expect((worked_out["areas_impacted"], worked_out["areas_depended_on"])).to(equal(({"clean_engineering": ["shop/checkout"]}, {"clean_engineering": ["shop/payment"]})))

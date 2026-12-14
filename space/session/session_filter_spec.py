@@ -25,6 +25,14 @@ ADD_BOOK = "sell-books/fill-cart/add-book-to-cart"
 PAY = "sell-books/pay"
 
 
+# What the faked graph's links say of the primary area: the story that uses the cart, and the code the cart uses.
+LINKED = {"impacted": {"stories": [PAY]}, "depended_on": {"clean_engineering": ["shop/payment"]}}
+
+
+def reach_in_faked_graph(node_paths: GraphNodePaths, primary: dict) -> tuple[dict, dict]:
+    return (LINKED["impacted"], LINKED["depended_on"]) if primary else ({}, {})
+
+
 def missing_from_faked_graph(node_paths: GraphNodePaths, practice: str, paths: list[str]) -> list[str]:
     if practice not in HELD_PATHS:
         raise UnknownPractice(practice, tuple(HELD_PATHS))
@@ -35,6 +43,8 @@ with description("the three areas a session filters its graph by") as self:
     with before.each:
         self.faked_graph = patch.object(GraphNodePaths, "missing", missing_from_faked_graph)
         self.faked_graph.start()
+        self.faked_links = patch.object(GraphNodePaths, "reach", reach_in_faked_graph)
+        self.faked_links.start()
         self.project = ThrowawayProject()
         folder = self.project.root / ".sessions" / "fill-cart"
         folder.mkdir(parents=True)
@@ -45,6 +55,7 @@ with description("the three areas a session filters its graph by") as self:
     with after.each:
         self.project.close()
         self.faked_graph.stop()
+        self.faked_links.stop()
 
     def saved(self) -> dict:
         return json.loads(self.file.read_text(encoding="utf-8"))
@@ -119,6 +130,27 @@ with description("the three areas a session filters its graph by") as self:
                     "areas_depended_on": {"clean_engineering": ["shop/payment"]},
                 }))
 
+    with context("with the areas worked out from the graph for a primary area of change"):
+        with before.each:
+            self.session.filter.set("areas_impacted", "clean_engineering", ["shop/cart"])
+            self.answered = self.session.filter.work_out({"stories": [FILL_CART]})
+
+        with it("should set the primary area of change as given"):
+            expect(self.session.filter.of("primary_area_of_change")).to(equal({"stories": [FILL_CART]}))
+
+        with it("should set the areas impacted to the nodes whose links reach the primary area, in place of those held"):
+            expect(self.session.filter.of("areas_impacted")).to(equal({"stories": [PAY]}))
+
+        with it("should set the areas depended on to the nodes the primary area's links reach"):
+            expect(self.session.filter.of("areas_depended_on")).to(equal({"clean_engineering": ["shop/payment"]}))
+
+        with it("should answer every area"):
+            expect(self.answered).to(equal(self.session.filter.areas))
+
+    with context("asked to work out the areas from a name, not a node's path"):
+        with it("should refuse it, naming the path, and keep nothing"):
+            expect(lambda: self.session.filter.work_out({"stories": ["Fill Cart"]})).to(raise_error(NotANodePathError, contain("Fill Cart")))
+
     with context("asked to set an area that is none of the three"):
         with it("should refuse it, naming the area and the three there are"):
             expect(lambda: self.session.filter.set("roots", "stories", [FILL_CART])).to(
@@ -165,6 +197,10 @@ with description("the three areas a session filters its graph by") as self:
             self.session.filter.set("areas_impacted", "stories", [PAY, FILL_CART])
             self.tools["remove_from_area"].invoke({**self.named, "area": "areas_impacted", "practice": "stories", "paths": [PAY]}, project=self.project.root)
             expect(self.saved()["filter"]).to(equal({"areas_impacted": {"stories": [FILL_CART]}}))
+
+        with it("should work out the areas from the primary area of change"):
+            answered = self.tools["work_out_areas"].invoke({**self.named, "primary_area_of_change": {"stories": [FILL_CART]}}, project=self.project.root)
+            expect(answered["areas_depended_on"]).to(equal({"clean_engineering": ["shop/payment"]}))
 
         with it("should read the areas"):
             self.session.filter.set("primary_area_of_change", "stories", [FILL_CART])

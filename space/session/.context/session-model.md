@@ -307,6 +307,8 @@ Mixed into *Session*: the published tools that read and edit the three areas the
 	-> SessionFilter.areas
 + set_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 	-> SessionFilter.set
++ work_out_areas(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]
+	-> SessionFilter.work_out
 + add_to_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 	-> SessionFilter.add
 + remove_from_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
@@ -325,6 +327,9 @@ The three areas one session narrows its checkout's one knowledge graph to, in th
 	// refuses an unknown area (UnknownAreaError) and a path no node of the practice is at (NotANodePathError)
 + add(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 	// each path once, after those held
++ work_out(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]
+	-> GraphNodePaths.reach
+	// sets the primary area as given and the other two from the graph's links, in place of what they held
 + remove(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 + << composition >> node_paths: GraphNodePaths
 
@@ -336,6 +341,10 @@ The session's knowledge graph asked whether a path is a node's: the one place th
 ----
 + missing(practice: str, paths: list[str]): list[str]
 	-> PracticeNodes.nodes_at_path
++ reach(primary: dict[str, list[str]]): tuple[dict[str, list[str]], dict[str, list[str]]]
+	-> EdgeIndex.reaching
+	-> EdgeIndex.leaving
+	// the nodes outside primary and its tree whose links reach it (impacted) and those its links reach (depended on); a tree edge (direct, gathered) is no link, a container of the primary area is not reached, and a node under another reached node is said by that node
 	// a practice the graph does not hold is refused (UnknownPractice)
 
 ## SessionLogTools

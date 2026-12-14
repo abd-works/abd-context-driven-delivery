@@ -3,11 +3,12 @@ areas, each the node paths of every practice the work touches, kept in its sessi
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 from space.session.session_record import SessionFields
 
 if TYPE_CHECKING:
+    from harness.graph.graph import Node
     from space.session.session import Session
 
 # The three areas, in the person's words (2026-12-14): the primary area of change is the new code, or the packages,
@@ -53,16 +54,86 @@ class MisshapenFilterError(ValueError):
 
 
 class GraphNodePaths:
-    """The session's knowledge graph asked whether a path is a node's: the one place the filter reads the graph."""
+    """The session's knowledge graph asked whether a path is a node's, and which nodes link to an area and which it
+    links to: the one place the filter reads the graph."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def reach(self, primary: Area) -> tuple[Area, Area]:
+        """The nodes outside primary, by practice, whose links reach a node of primary or one under it (the areas
+        impacted), and those its nodes' links reach (the areas depended on). A link is any edge that does not hang a
+        node under its parent in the tree, such as a call, a step's invoked operation or a story's realizing class; the
+        tree's own edges only say what is under what."""
+        practices = list(self._session.graph.practices.opened.values())
+        inside = self._inside(practices, primary)
+        linking, linked = _Reached(inside), _Reached(inside)
+        for node in inside.values():
+            for index in (practice.reading.in_graph.edge_index for practice in practices):
+                linking.add(edge.parent for edge in index.reaching(node) if edge.display not in _TREE_DISPLAYS)
+                linked.add(edge.child for edge in index.leaving(node) if edge.display not in _TREE_DISPLAYS)
+        return linking.area, linked.area
+
+    def _inside(self, practices: list, primary: Area) -> dict[int, Node]:
+        """Each node of primary, and every node the tree hangs under one, by its identity."""
+        held = {practice.key: practice for practice in practices}
+        pending = [node for key, paths in primary.items() if key in held for path in paths for node in held[key].reading.in_graph.nodes_at_path(path)]
+        inside: dict[int, Node] = {}
+        while pending:
+            node = pending.pop()
+            if id(node) in inside:
+                continue
+            inside[id(node)] = node
+            pending.extend(node.practice.reading.in_graph.edge_index.direct_children(node))
+        return inside
 
     def missing(self, practice: str, paths: list[str]) -> list[str]:
         """Each of paths no node of the practice whose key is practice is at; a practice the graph does not hold is
         refused (*UnknownPractice*)."""
         in_graph = self._session.graph.practices.named(practice).reading.in_graph
         return [path for path in paths if not in_graph.nodes_at_path(path)]
+
+
+# The edge displays that hang a node under its parent in the tree, which say what is under what, never what uses what.
+_TREE_DISPLAYS = frozenset({"direct", "gathered"})
+
+
+class _Reached:
+    """The nodes a walk of links reached outside the nodes it started inside, kept as an area: their paths by practice,
+    each once, in the order reached. A node the tree holds one of those nodes under, such as the package a class sits
+    in, is not reached by being its container; and a node under another reached node is said by that node alone, so a
+    class stands for the operations it holds."""
+
+    def __init__(self, inside: dict[int, Node]) -> None:
+        self._inside = inside
+        self._above_inside = {id(above) for node in inside.values() for above in _tree_ancestors(node)}
+        self._reached: dict[int, Node] = {}
+
+    def add(self, nodes: Iterable[Node]) -> None:
+        for node in nodes:
+            if id(node) in self._inside or id(node) in self._above_inside or node.practice is None:
+                continue
+            self._reached.setdefault(id(node), node)
+
+    @property
+    def area(self) -> Area:
+        area: Area = {}
+        for node in self._reached.values():
+            if any(id(above) in self._reached for above in _tree_ancestors(node)):
+                continue
+            paths = area.setdefault(node.practice.key, [])
+            if node.path not in paths:
+                paths.append(node.path)
+        return area
+
+
+def _tree_ancestors(node: Node) -> list[Node]:
+    """The nodes the tree holds node under, nearest first."""
+    ancestors, parent = [], node.practice.reading.in_graph.edge_index.direct_parent(node) if node.practice is not None else None
+    while parent is not None and all(parent is not each for each in ancestors):
+        ancestors.append(parent)
+        parent = parent.practice.reading.in_graph.edge_index.direct_parent(parent) if parent.practice is not None else None
+    return ancestors
 
 
 class SessionFilter:
@@ -94,6 +165,21 @@ class SessionFilter:
     def add(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
         """Add paths to the nodes of practice that area holds, each once, after those it holds, and answer every area."""
         return self._changed(self._known(area), practice, self._checked(practice, paths), lambda held, given: held + [path for path in given if path not in held], "add")
+
+    def work_out(self, primary_area_of_change: Area) -> dict[str, Area]:
+        """Set the primary area of change to the node paths given, by practice, and work the other two areas out from the
+        graph's links in place of what they held: the areas impacted, the nodes whose links reach it, and the areas
+        depended on, the nodes its links reach. Answer every area, for the person to confirm or correct with set, add
+        and remove. A path no node is at is refused, naming it, and nothing is kept."""
+        primary = {practice: self._checked(practice, paths) for practice, paths in primary_area_of_change.items() if paths}
+        impacted, depended_on = self._node_paths.reach(primary)
+        worked_out = {PRIMARY_AREA_OF_CHANGE: primary, AREAS_IMPACTED: impacted, AREAS_DEPENDED_ON: depended_on}
+
+        def kept(fields: SessionFields) -> None:
+            fields.filter = {area: held for area, held in worked_out.items() if held}
+
+        self._session.record.update(kept, f"filter worked out from {primary}")
+        return self.areas
 
     def remove(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
         """Take paths out of the nodes of practice that area holds, and answer every area."""

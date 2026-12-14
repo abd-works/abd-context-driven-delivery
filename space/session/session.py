@@ -262,6 +262,12 @@ class SessionFilterTools:
 
     @mcp
     @agent_tool
+    def work_out_areas(self, primary_area_of_change: dict[str, list[str]]) -> dict[str, Area]:
+        """Set primary_area_of_change, the node paths by practice key the work adds to and changes, such as {"stories": ["sell-books/fill-cart"], "clean_engineering": ["shop/cart"]}, and work out from the session's knowledge graph the other two areas in place of what they held: areas_impacted, the nodes whose links (calls, a step's invoked operation, a story's realizing class) reach a node in it or under it, and areas_depended_on, the nodes its links reach. Keep them in session.json and return every area, for the person to confirm or correct with set_area, add_to_area and remove_from_area. A path no node is at is refused, naming it, and nothing is kept."""
+        return self.filter.work_out(primary_area_of_change)
+
+    @mcp
+    @agent_tool
     def add_to_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
         """Add paths, node paths of practice as set_area takes them, to those area holds, each once, as the work reaches further; keep it in session.json and return every area. A path no node of the practice is at is refused, naming it, and nothing is kept."""
         return self.filter.add(area, practice, paths)
