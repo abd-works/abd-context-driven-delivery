@@ -630,5 +630,5 @@ practice may hold again the very objects it parsed before.
 | What stays | Why |
 |---|---|
 | The let-go graph's own objects (*Graph*, each practice's part, readings) | They hold each other, so the collector frees them, but they hold no node any more: a few MB at most |
-| The whole settle a session asks for once it lets go of a graph (`SessionGraph._settled_once_let_go`) | It now finds next to nothing to free, yet still leaves a whole walk to do; whether to drop it is for the session's code (`space/session`), not this card |
+| ~~The whole settle a session asks for once it lets go of a graph~~ | Dropped in 35eb07039 (card f1085a819f66): letting go cuts the ties, so counting frees the graph and no whole walk is asked |
 | The 3,549 parsed-model parts of card 8ec20655334b | A refresh's partial drop keeps its plain close, untouched here; they did not fall out of this change |
