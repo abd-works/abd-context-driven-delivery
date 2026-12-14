@@ -1,5 +1,25 @@
 {
   "name": "performance-overlay",
   "title": "Performance overlay",
-  "scope": "feature"
+  "scope": "feature",
+  "practices": {
+    "stories": {
+      "enabled": true
+    },
+    "ddd": {
+      "enabled": true
+    },
+    "ux": {
+      "enabled": false
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": true
+    }
+  },
+  "guidance": {
+    "version": 1
+  }
 }
