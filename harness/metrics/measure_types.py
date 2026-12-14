@@ -8,7 +8,7 @@ class UnknownMeasureType(Exception):
     """A measure type no target or fact can have, such as one misspelt in a target's notation."""
 
     def __init__(self, name: str) -> None:
-        super().__init__(f"no measure type is called {name!r}: choose one of {', '.join(MeasureType.names())}")
+        super().__init__(f"no measure type is called {name!r}: choose one of {', '.join(each.name for each in MeasureType.every())}")
         self.name = name
 
 
@@ -34,11 +34,6 @@ class MeasureType:
         if found is None:
             raise UnknownMeasureType(name)
         return found
-
-    @classmethod
-    def names(cls) -> tuple[str, ...]:
-        """The name of each measure type there is."""
-        return tuple(type.name for type in _EVERY)
 
     def is_within(self, figure: float, limit: float) -> bool:
         """Whether figure keeps to limit, by which way this type is better."""

@@ -6,7 +6,7 @@ from pathlib import Path
 from expects import be_none, contain, equal, expect
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices and the Performance overlay
-from cdd_guidance.practices.performance.graph_overlay import LATEST_FACT, RAISED_FACT, TARGET_FACT, PerformanceOverlay, WrittenTarget
+from cdd_guidance.practices.performance.graph_overlay import LATEST_FACT, RAISED_FACT, TARGET_FACT, WrittenTarget
 from cdd_guidance.practices.performance.performance import Performance
 from cdd_guidance.practices.performance.rules import BY_SLUG
 from cdd_guidance.practices.performance.spec_support import NodeWithFacts, latest_facts, target_facts
@@ -32,10 +32,6 @@ def _step(*facts: dict[str, object]) -> NodeWithFacts:
     for each in facts:
         merged.update(each)
     return NodeWithFacts("then the story is renamed on the map", RENAME_STEP, merged)
-
-
-def _reports(slug: str, node: NodeWithFacts) -> list[str]:
-    return [finding.message for finding in BY_SLUG[slug].check(node, None)]
 
 
 # Story: Name Performance Target Where Risk Is Real
@@ -87,7 +83,7 @@ with story("Refuse Target Without Dataset"):
         with given("the rename step holds the target with no dataset"):
             self.step = _step({TARGET_FACT: target_facts(Target.from_type(RENAME_STEP, SPEED, 0.3))})
         with when("Claude Code validates stories-scenarios with the Performance overlay on"):
-            self.reports = _reports("target-names-its-dataset", self.step)
+            self.reports = [finding.message for finding in BY_SLUG["target-names-its-dataset"].check(self.step, None)]
         with then("`target-names-its-dataset` reports the rename step: its speed target names no dataset to measure on"):
             expect(self.reports).to(equal(["Its speed target names no dataset to measure on: write `(target: speed at most 0.3 s on dataset <name>)`."]))
 
@@ -132,7 +128,7 @@ with story("Report Target Without Budget Test"):
         with but_("the measured fact log holds no fact for the rename step"):
             self.facts[LATEST_FACT] = None
         with when("Claude Code validates stories-acceptance-tests with the Performance overlay on"):
-            self.reports = _reports("target-has-budget-test", _step(self.facts))
+            self.reports = [finding.message for finding in BY_SLUG["target-has-budget-test"].check(_step(self.facts), None)]
         with then("`target-has-budget-test` reports the rename step: no budget test has recorded its speed"):
             expect(self.reports[0]).to(contain("No budget test has recorded its target (speed at most 0.3 s on dataset cdd-story-map)"))
 
@@ -142,7 +138,7 @@ with story("Report Target Without Budget Test"):
         with and_("the log holds 0.17 s for the rename step on c2"):
             self.facts[LATEST_FACT] = latest_facts(rename_speed(0.17, "c2"), True, "met")
         with when("Claude Code validates stories-acceptance-tests with the Performance overlay on"):
-            self.reports = _reports("target-has-budget-test", _step(self.facts))
+            self.reports = [finding.message for finding in BY_SLUG["target-has-budget-test"].check(_step(self.facts), None)]
         with then("`target-has-budget-test` reports nothing for the rename step"):
             expect(self.reports).to(equal([]))
 
@@ -159,8 +155,8 @@ with story("Refuse Target Raised Without Person"):
         with but_("no fact records who raised it"):
             expect(self.fact.raised_by).to(equal(""))
         with when("Claude Code validates stories-scenarios with the Performance overlay on"):
-            raised = PerformanceOverlay._raised_without_person(self.target, self.fact)
-            self.reports = _reports("budget-raised-only-by-person", _step({RAISED_FACT: raised}))
+            raised = Performance().graph_overlay.raised_without_person(self.target, self.fact)
+            self.reports = [finding.message for finding in BY_SLUG["budget-raised-only-by-person"].check(_step({RAISED_FACT: raised}), None)]
         with then("`budget-raised-only-by-person` reports the rename step: its limit went from 0.3 s to 0.5 s with no person's word recorded"):
             expect(self.reports[0]).to(contain("its limit went from 0.3 s to 0.5 s with no person's word recorded"))
 
@@ -171,7 +167,7 @@ with story("Refuse Target Raised Without Person"):
             self.fact = PerformanceMeasurement(RENAME_STEP, SPEED, 0.4, "c3", 0.5, "the person, 2026-12-15: renames of 5,000-line maps may take 0.5 s",
                                                machine="jeff-laptop", dataset="cdd-story-map")
         with when("Claude Code validates stories-scenarios with the Performance overlay on"):
-            raised = PerformanceOverlay._raised_without_person(self.target, self.fact)
-            self.reports = _reports("budget-raised-only-by-person", _step({RAISED_FACT: raised}))
+            raised = Performance().graph_overlay.raised_without_person(self.target, self.fact)
+            self.reports = [finding.message for finding in BY_SLUG["budget-raised-only-by-person"].check(_step({RAISED_FACT: raised}), None)]
         with then("`budget-raised-only-by-person` reports nothing for the rename step"):
             expect(self.reports).to(equal([]))

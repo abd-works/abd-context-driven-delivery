@@ -33,7 +33,7 @@ class TargetResult:
     def summary(self) -> str:
         """The result in one sentence: met, missed by how much, or not measured, and stale when it is."""
         target = self.target
-        if self.fact is None:
+        if not self.is_measured:
             return f"{target.node_path}: {target.wording()} is not measured"
         figure = f"{self.fact.figure:g} {target.type.unit} on {self.fact.commit}"
         verdict = "meets" if self.is_met else f"misses by {target.missed_by(self.fact.figure):g} {target.type.unit}"

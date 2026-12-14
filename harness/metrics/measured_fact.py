@@ -46,12 +46,9 @@ class MeasuredFact:
         limit = record.get("target_limit")
         fields = dict(node_path=str(record["node"]), type=type, figure=float(record["figure"]), commit=str(record["commit"]),
                       target_limit=None if limit is None else float(limit), raised_by=str(record.get("raised_by") or ""))
-        return pair(**fields, **pair.own_fields(record))
-
-    @classmethod
-    def own_fields(cls, record: FactRecord) -> dict[str, str]:
-        """The fields only this pair class keeps, read from record: none for most."""
-        return {}
+        if issubclass(pair, PerformanceMeasurement):
+            fields.update(machine=str(record.get("machine") or ""), dataset=str(record.get("dataset") or ""))
+        return pair(**fields)
 
     @property
     def key(self) -> tuple[str, ...]:
@@ -72,10 +69,6 @@ class PerformanceMeasurement(MeasuredFact):
     dataset: str = ""
 
     measure_types = (SPEED, MEMORY)
-
-    @classmethod
-    def own_fields(cls, record: FactRecord) -> dict[str, str]:
-        return {"machine": str(record.get("machine") or ""), "dataset": str(record.get("dataset") or "")}
 
     @property
     def key(self) -> tuple[str, ...]:

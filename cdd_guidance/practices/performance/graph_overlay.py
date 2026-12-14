@@ -86,7 +86,8 @@ class PerformanceOverlay(GraphOverlay):
         history = self._history or GitCommitHistory(root)
         check = TargetCheck(MeasuredFactLog(root / FACTS_FOLDER, history), history)
         for node, target in self._targets(graph, root):
-            self._record(node, target, check, graph)
+            missed = self._record(node, target, check)
+            node.set_fact(PROFILE_FACT, self._operations_behind(node, graph) if missed else [])
 
     def _targets(self, graph: Graph, root: Path) -> list[tuple[Node, Target]]:
         found: list[tuple[Node, Target]] = []
@@ -100,27 +101,25 @@ class PerformanceOverlay(GraphOverlay):
                 found.extend(self._target_of(operation, self._docstring_lines(operation, root)))
         return found
 
-    @staticmethod
-    def _target_of(node: Node, text: str) -> list[tuple[Node, Target]]:
+    def _target_of(self, node: Node, text: str) -> list[tuple[Node, Target]]:
         written = WrittenTarget.found_in(text)
         target = written.on(node.path, _file_of(node)) if written is not None else None
         return [] if target is None else [(node, target)]
 
-    @staticmethod
-    def _docstring_lines(operation: Node, root: Path) -> str:
+    def _docstring_lines(self, operation: Node, root: Path) -> str:
         """The lines of the operation's source that start `Target:`, read from its file."""
         source = operation.source
         if source is None or not source.file:
             return ""
         try:
             lines = (root / source.file).read_text(encoding="utf-8").splitlines()[source.start_line - 1:source.end_line]
-        except (OSError, UnicodeDecodeError):
+        except OSError:
             return ""
         return "\n".join(line for line in lines if line.strip().lower().startswith("target:"))
 
-    def _record(self, node: Node, target: Target, check: TargetCheck, graph: Graph) -> None:
-        """The target, its latest fact and whether that fact is current, raised without the person, and meets it, as
-        facts on node."""
+    def _record(self, node: Node, target: Target, check: TargetCheck) -> bool:
+        """The target, its latest fact and whether that fact is current and raised without the person, as facts on
+        node; answers whether the latest fact misses the target."""
         node.set_fact(TARGET_FACT, {"type": target.type.name, "limit": target.limit, "unit": target.type.unit,
                                     "dataset": target.dataset, "wording": target.wording(),
                                     "names_its_dataset": target.names_its_dataset})
@@ -129,15 +128,14 @@ class PerformanceOverlay(GraphOverlay):
             result = check.checked(target, [file] if file else None)
         except MeasuredFactLogUnreadable as error:
             node.set_fact(UNREADABLE_FACT, str(error))
-            return
+            return False
         fact = result.fact
         node.set_fact(LATEST_FACT, None if fact is None else {**fact.record(), "met": result.is_met, "summary": result.summary()})
-        node.set_fact(STALE_FACT, result.stale_after or "")
-        node.set_fact(RAISED_FACT, self._raised_without_person(target, fact))
-        node.set_fact(PROFILE_FACT, [] if fact is None or result.is_met else self._operations_behind(node, graph))
+        node.set_fact(STALE_FACT, "" if result.is_current or result.stale_after is None else result.stale_after)
+        node.set_fact(RAISED_FACT, self.raised_without_person(target, fact))
+        return fact is not None and not result.is_met
 
-    @staticmethod
-    def _raised_without_person(target: Target, fact: MeasuredFact | None) -> str:
+    def raised_without_person(self, target: Target, fact: MeasuredFact | None) -> str:
         """What says the target was loosened past the limit its latest fact was measured against, with no person's word
         recorded; empty when it was not."""
         if fact is None or fact.target_limit is None or fact.raised_by:
@@ -147,8 +145,7 @@ class PerformanceOverlay(GraphOverlay):
             return f"its limit went from {fact.target_limit:g} {unit} to {target.limit:g} {unit} with no person's word recorded"
         return ""
 
-    @staticmethod
-    def _operations_behind(step: Node, graph: Graph) -> list[str]:
+    def _operations_behind(self, step: Node, graph: Graph) -> list[str]:
         """The paths of the operations the steps of step's scenario invoke; for an operation, none but itself."""
         scenario = step.parent
         if step.type == "Operation" or scenario is None:

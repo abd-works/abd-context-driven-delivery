@@ -4,6 +4,7 @@ from expects import be_a, be_none, equal, expect
 from mamba import context, description, it
 
 from cdd_guidance.practices.performance.graph_overlay import PerformanceOverlay, WrittenTarget
+from cdd_guidance.practices.performance.performance import Performance
 from harness.metrics.measure_types import SPEED
 from harness.metrics.measured_fact import PerformanceMeasurement
 from harness.metrics.target import PerformanceTarget, Target
@@ -37,13 +38,13 @@ with description("a written target") as self:
 with description("a target raised past its last measured limit") as self:
     with it("should be reported when no person's word is recorded"):
         fact = PerformanceMeasurement(RENAME, SPEED, 0.17, "c2", 0.3, machine="jeff-laptop", dataset="cdd-story-map")
-        expect(PerformanceOverlay._raised_without_person(Target.from_type(RENAME, SPEED, 0.5, "cdd-story-map"), fact)).to(
+        expect(PerformanceOverlay(Performance()).raised_without_person(Target.from_type(RENAME, SPEED, 0.5, "cdd-story-map"), fact)).to(
             equal("its limit went from 0.3 s to 0.5 s with no person's word recorded"))
 
     with it("should pass when the person's word is recorded"):
         fact = PerformanceMeasurement(RENAME, SPEED, 0.4, "c3", 0.5, "the person, 2026-12-15", machine="jeff-laptop", dataset="cdd-story-map")
-        expect(PerformanceOverlay._raised_without_person(Target.from_type(RENAME, SPEED, 0.5, "cdd-story-map"), fact)).to(equal(""))
+        expect(PerformanceOverlay(Performance()).raised_without_person(Target.from_type(RENAME, SPEED, 0.5, "cdd-story-map"), fact)).to(equal(""))
 
     with it("should pass a target tightened below its last limit"):
         fact = PerformanceMeasurement(RENAME, SPEED, 0.17, "c2", 0.3, machine="jeff-laptop", dataset="cdd-story-map")
-        expect(PerformanceOverlay._raised_without_person(Target.from_type(RENAME, SPEED, 0.2, "cdd-story-map"), fact)).to(equal(""))
+        expect(PerformanceOverlay(Performance()).raised_without_person(Target.from_type(RENAME, SPEED, 0.2, "cdd-story-map"), fact)).to(equal(""))

@@ -38,12 +38,27 @@ Story map: [Find And Fix Performance Misses](../../../../.context/story-map.md#e
 
 ## Story: [Set Operation Target From Fixed Figure](#deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/set-operation-target-from-fixed-figure)
 
+### Examples
+
+#### profile
+
+| profile | example | of | names | taking | dataset | machine |
+| --- | --- | --- | --- | --- | --- | --- |
+| profile | rename profile | a rename on the CDD story map | `StoryMapFile.write_lines` | 2.6 s of 2.8 s | cdd-story-map | a throwaway copy on jeff-laptop |
+| profile | release profile | the release's story map edits | where the time goes, operation by operation | | cdd-story-map | a throwaway copy on jeff-laptop |
+
+#### operation target
+
+| operation target | example | operation | docstring line |
+| --- | --- | --- | --- |
+| operation target | write lines target | `StoryMapFile.write_lines` | "Target: speed at most 0.2 s on dataset cdd-story-map" |
+
 #### Scenario: Set the operation's target from the figure after the fix
 
-*Given* a profile of the rename names `StoryMapFile.write_lines` as taking 2.6 s of 2.8 s
+*Given* the ++[rename profile](#deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/set-operation-target-from-fixed-figure/rename-profile)++ names `StoryMapFile.write_lines` as taking 2.6 s of 2.8 s
   *And* after the fix a budget test records 0.15 s for `StoryMapFile.write_lines` on c2
 *When* the agent sets the operation's target
-*Then* the operation's docstring reads "Target: speed at most 0.2 s on dataset cdd-story-map"
+*Then* the operation's docstring holds the ++[write lines target](#deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/set-operation-target-from-fixed-figure/write-lines-target)++, "Target: speed at most 0.2 s on dataset cdd-story-map"
   *And* the commit that fixed it names the profile it acted on
 
 ## Story: [Profile Release On Throwaway Copy](#deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/profile-release-on-throwaway-copy)
@@ -52,7 +67,7 @@ Story map: [Find And Fix Performance Misses](../../../../.context/story-map.md#e
 
 *Given* the release is in Hardening with the Performance overlay on
 *When* the agent profiles the release
-*Then* the profile was taken on a throwaway copy of the server, never the live one, and says what it timed and on which dataset
+*Then* the ++[release profile](#deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/set-operation-target-from-fixed-figure/release-profile)++ was taken on a throwaway copy of the server, never the live one, and says what it timed and on which dataset
 
 ## Story: [Measure Memory Growth Over Many Edits](#deliver-work-with-context-guidance/deliver-work-with-overlays/find-and-fix-performance-misses/measure-memory-growth-over-many-edits)
 

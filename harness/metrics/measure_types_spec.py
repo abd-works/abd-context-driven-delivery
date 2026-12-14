@@ -9,7 +9,7 @@ with description("a measure type") as self:
         expect(MeasureType.from_name("speed")).to(equal(SPEED))
 
     with it("should name each of the nine types"):
-        expect(MeasureType.names()).to(equal(("speed", "memory", "complexity", "size", "coupling", "cohesion",
+        expect(tuple(each.name for each in MeasureType.every())).to(equal(("speed", "memory", "complexity", "size", "coupling", "cohesion",
                                               "duplication", "maintainability", "reuse")))
 
     with it("should refuse a name no type has, listing the names it could be"):

@@ -69,8 +69,7 @@ class MeasuredFactLog:
                 facts.append(self._fact_of(file, number, line))
         return facts
 
-    @staticmethod
-    def _fact_of(file: Path, number: int, line: str) -> MeasuredFact:
+    def _fact_of(self, file: Path, number: int, line: str) -> MeasuredFact:
         try:
             return MeasuredFact.from_record(json.loads(line))
         except (ValueError, KeyError, TypeError, UnknownMeasureType) as error:
