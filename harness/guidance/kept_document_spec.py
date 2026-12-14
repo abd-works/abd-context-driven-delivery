@@ -227,6 +227,28 @@ with description("a document rendered onto one that is already there") as self:
         with it("should name each cell of the page as kept"):
             expect(self.kept.kept).to(equal([f"person-note '{NOTE}'", "cart 'Cart overview'"]))
 
+    # tools-model.drawio gained a page of an earlier render, "CleanEngineering Model", in front of its module's page,
+    # "tools", both drawing the module's cards: each render was drawn onto both, the first page's places winning (card
+    # 738d3fbb5159). The page the render draws is found by its id, and the other page is left as it was.
+    with context("as a draw.io drawing whose page the render draws comes after another page drawing the same cards"):
+        with before.each:
+            self.other = ("CleanEngineering Model", "CleanEngineering-model", _box("cart", "Cart", 700, 700, 120, 60) + _box("order", "Order", 900, 700, 120, 60))
+            self.kept = KeptDocument(Format("drawio")).onto(_pages(self.other, ("Model", "model", _box("cart", "Cart", 20, 40, 120, 60))), _drawing("20", ORDER_CELL))
+            self.document = ET.fromstring(self.kept.text)
+
+        with it("should keep the pages in the order the file gave them"):
+            expect([page.get("name") for page in self.document.iter("diagram")]).to(equal(["CleanEngineering Model", "Model"]))
+
+        with it("should leave the other page as it was"):
+            other = ET.tostring(next(self.document.iter("diagram")), encoding="unicode")
+            expect(other).to(equal(ET.tostring(ET.fromstring(_pages(self.other)).find("diagram"), encoding="unicode")))
+
+        with it("should draw the render on the page with its id"):
+            expect(ET.tostring(self.document.findall("diagram")[1], encoding="unicode")).to(contain('id="order"'))
+
+        with it("should keep each card where the page with its id placed it"):
+            expect(_geometry_of(self.kept.text, "cart", "Model")["x"]).to(equal("20"))
+
     # A drawing whose second page holds what a person wrote, as pml-web's domain model drawing kept a page for each
     # bounded context: every page's cells are the file's, not only the first page's.
     with context("as a draw.io drawing of two pages, whose second page holds a note a person wrote"):

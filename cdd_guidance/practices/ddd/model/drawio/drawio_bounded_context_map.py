@@ -209,6 +209,12 @@ class AggregateViewDiagram(ClassDiagramWriter):
         return True
 
     @property
+    def own_pages(self) -> List[Tuple[str, str]]:
+        """Only the page named for the domain model: an aggregate is not a page of its own, so a page a person named
+        as one of the aggregates is never drawn over."""
+        return [self.single_page]
+
+    @property
     def page_type(self) -> type:
         return AggregateViewPage
 

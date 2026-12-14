@@ -334,6 +334,10 @@ class _ClassDiagramReader:
                 prop.arrow.derive()
 
 
+# The name and id of the one page a modules view is drawn on.
+MODULES_PAGE = ('Modules Context', 'modules-context')
+
+
 class _ModulesDiagramWriter(ModulesView):
     """Writes one modules-view diagram: top-level modules layered by dependency depth, path children nested inside."""
 
@@ -349,13 +353,14 @@ class _ModulesDiagramWriter(ModulesView):
         }
 
     def write(self) -> str:
-        previous_positions = _whole_page(self._kept).positions() if self._kept else {}
+        over = _page_drawn_over(self._kept, [MODULES_PAGE])
+        previous_positions = over[2].positions() if over else {}
         self._lay_out()
         mxfile = ET.Element('mxfile')
         mxfile.set('host', 'CleanEngineering.diagram.drawio')
         diagram = ET.SubElement(mxfile, 'diagram')
-        diagram.set('name', 'Modules Context')
-        diagram.set('id', 'modules-context')
+        diagram.set('name', MODULES_PAGE[0])
+        diagram.set('id', MODULES_PAGE[1])
         model_el = ET.SubElement(diagram, 'mxGraphModel')
         page_width = int(max(MODULES_PAGE_WIDTH, max((b.x + b.w for b in self._bounds.values()), default=MODULE_START_X) + MODULES_PAGE_MARGIN))
         page_height = int(max(MODULES_PAGE_HEIGHT, max((b.y + b.h for b in self._bounds.values()), default=MODULE_START_Y) + MODULES_PAGE_MARGIN))
@@ -450,11 +455,18 @@ class ClassDiagramWriter(ClassView):
         ET.indent(ET.ElementTree(mxfile), space='  ')
         return ET.tostring(mxfile, encoding='unicode', xml_declaration=False)
 
+    @property
+    def own_pages(self) -> List[Tuple[str, str]]:
+        """The name and id of each page a diagram on one page may be drawn on, as a drawing names it: the page named for
+        the one module it draws, as tools-model.drawio's "tools" page, then the page a render names for no module."""
+        named = [(module.name.strip(), f'page-{_cell_slug(module.name.strip())}') for module in self.named_modules]
+        return [*named[:len(named) == 1], self.single_page]
+
     def _write_single_page(self, mxfile: ET.Element) -> None:
-        graph = self._add_diagram_page(mxfile, *(_kept_single_page(self.kept) or self.single_page))
+        over = _page_drawn_over(self.kept, self.own_pages)
+        graph = self._add_diagram_page(mxfile, *(over[:2] if over else self.single_page))
         page = self.page_type(self)
-        drawn = ClassDiagramPage(_whole_page(self.kept)) if self.kept else None
-        page.write(graph, *self._held_by_ids_now(drawn))
+        page.write(graph, *self._held_by_ids_now(ClassDiagramPage(over[2]) if over else None))
 
     def _write_module_page(self, mxfile: ET.Element, module: Module) -> None:
         page_name = module.name.strip()
@@ -674,25 +686,25 @@ def _card_lines(section: str) -> List[str]:
     ]
 
 
-def _kept_single_page(text: Optional[str]) -> Optional[Tuple[str, str]]:
-    """The name and id of the one page the drawing text holds, which a diagram that fits on one page is drawn on again,
-    as a module's drawing named its page for the module; none when text holds no drawing, or more than one page."""
+def _page_drawn_over(text: Optional[str], own: List[Tuple[str, str]]) -> Optional[Tuple[str, str, DrawioPage]]:
+    """The name, id and cells of the page of the drawing text that a diagram on one page is drawn on again: the first of
+    own, the names and ids of the pages it may be drawn on, that a page of text has by its name or its id, else the one
+    page text holds, whatever a person named it (under the last of own, the page a render names for no module, when
+    they named it nothing); none when text holds no drawing, or several pages none of which is named for it. Found by its name or id, never by its place among the pages: tools-model.drawio, holding a page an
+    earlier render left in front of its "tools" page, had every render drawn over that first page (card 738d3fbb5159)."""
     if not text:
         return None
     try:
         document = ET.fromstring(text.strip())
     except ET.ParseError:
         return None
-    pages = document.findall("diagram") if document.tag == "mxfile" else []
-    if len(pages) != 1 or not pages[0].get("name"):
+    if document.tag == "mxGraphModel" and document.find("root") is not None:
+        return (*own[-1], DrawioPage("", document.find("root")))
+    pages = [page for page in document.findall("diagram") if page.find("mxGraphModel/root") is not None] if document.tag == "mxfile" else []
+    named = next((page for name, page_id in own for page in pages if page.get("name") == name or page.get("id") == page_id), None)
+    held = named if named is not None else (pages[0] if len(pages) == 1 else None)
+    if held is None:
         return None
-    name = pages[0].get("name", "")
-    return name, pages[0].get("id") or f"page-{_cell_slug(name)}"
-
-
-def _whole_page(text: str) -> DrawioPage:
-    """Every cell of the drawing text holds, read as one page; no cell for text that is not a drawing."""
-    try:
-        return DrawioFile.from_text(text).whole
-    except UnreadableDrawio:
-        return DrawioFile().whole
+    name = held.get("name") or ""
+    name_and_id = (name, held.get("id") or f"page-{_cell_slug(name)}") if name else own[-1]
+    return (*name_and_id, DrawioPage(name, held.find("mxGraphModel/root")))
