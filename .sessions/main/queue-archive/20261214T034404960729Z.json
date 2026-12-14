@@ -1,0 +1,30 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:44:04.960729+00:00",
+  "prompts": [
+    {
+      "id": "bbd338f00aee",
+      "text": "The person, 2026-12-13: \"I'd rather the memory be a lot closer to the file size; then we determine if loading only what we need when we need it makes it more efficient; that's later.\"\n\nToday main's saved graph.json is 247 MB (105,799 nodes, 450,082 edges), and the same graph held in memory is 755 MB in the server once open and 939 MB in a worker once ready (memory-breakdown.md, card b9425cd866d9). Find, per kind of object, what the in-memory graph spends beyond what the file holds: each node and edge object's own size, a dictionary per object for its fields, strings held more than once (ids, names, kinds, paths), indexes kept beside the graph, and per-practice extras. Then cut it until the graph held in memory is close to the file's size: for example fixed attributes per class instead of a dictionary per object, one shared copy of each repeated string, compact edge lists, indexes built from what the nodes already hold. The file stays readable as it is (full ids, no numbering). Measure in a process of its own on a copy of main's saved graph, before and after, by object kind, and put the table in .sessions/main/memory-breakdown.md. Loading only what is needed, when it is needed, is a later question; not this card.",
+      "steps": [
+        {
+          "text": "Measure on a copy of main's saved graph, by object kind: what the in-memory graph holds beyond the file's 247 MB",
+          "state": "pending"
+        },
+        {
+          "text": "Red examples for the largest cuts (an object's size, one copy of a repeated string)",
+          "state": "pending"
+        },
+        {
+          "text": "Cut the largest kinds first until memory is close to the file's size; run the touched unit specs; commit --only and push after each cut",
+          "state": "pending"
+        },
+        {
+          "text": "Before and after table by object kind in memory-breakdown.md; module context updated; scratch removed",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "A graph in memory is close to its saved file's size"
+    }
+  ]
+}
