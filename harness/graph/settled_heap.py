@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import threading
+import time
 from contextlib import contextmanager
 from typing import Any, Callable, Iterator
 
@@ -17,6 +18,12 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 FROZEN_GROWTH_WORTH_SETTLING = 500_000
 # The collector's generations, which hold only the objects made since the last freeze.
 _YOUNG_GENERATIONS = (0, 1, 2)
+# How often a whole settle left to do looks whether it may walk the heap now.
+WHOLE_SETTLE_LOOK_SECONDS = 0.5
+# How long a whole settle left to do waits for a quiet moment before it walks the heap at the first moment no call is
+# answered, however soon after the last: a cdd server some chat calls every second or two is never quiet that long, and the
+# garbage frozen meanwhile, 3.5 to 4 MB an edit, is freed by nothing else (card e7b35642083b).
+WHOLE_SETTLE_LONGEST_WAIT_SECONDS = 60.0
 
 
 class SettledHeap:
@@ -33,16 +40,28 @@ class SettledHeap:
     (``settle``): a session's graph the idle sweep let go of stayed in the cdd server whole, about 750 MB of this
     repository's, until the next whole read (card e7b35642083b).
 
-    A whole settle is one collection no call can come between, seconds on the cdd server's heap, so it is made only on
-    a thread that may walk the heap now (walks, ``BackgroundRuns.may_walk_heap``): a run in the background, such as a
-    session's put-off reads taking a worker's answer, freezes what is new without walking it and keeps the whole
-    settle, which the next settle on a thread that may walk the heap makes (#219)."""
+    A whole settle is one collection no call can come between, seconds on the cdd server's heap, so it is made only at
+    a quiet moment (walks, ``BackgroundRuns.may_walk_heap``): a settle asked for at any other moment, on a call's
+    thread, a run in the background such as a session's put-off reads taking a worker's answer (#219), or the idle
+    graph workers' thread, freezes what is new without walking it and leaves the whole settle to a thread of its own,
+    which looks every look_seconds for a quiet moment and walks the heap then, or, once it has waited
+    longest_wait_seconds, at the first moment no call is answered. The after-edit check, answering a chat, walked the
+    heap the put-off reads had left to settle on its own thread, 10 s in which every other chat waited (#221)."""
 
-    def __init__(self, collector: Any = gc, walks: Callable[[], bool] = BACKGROUND_RUNS.may_walk_heap) -> None:
+    def __init__(self, collector: Any = gc, walks: Callable[..., bool] = BACKGROUND_RUNS.may_walk_heap, look_seconds: float = WHOLE_SETTLE_LOOK_SECONDS, longest_wait_seconds: float = WHOLE_SETTLE_LONGEST_WAIT_SECONDS) -> None:
         self._collector = collector
         self._walks = walks
-        # Whether a whole settle was asked for on a thread that might not walk the heap then, and is still to do.
+        self._look_seconds = look_seconds
+        self._longest_wait_seconds = longest_wait_seconds
+        # Whether a whole settle was asked for at a moment the heap might not be walked, and is still to do.
         self._whole_settle_not_yet_run = False
+        # The thread waiting for a moment to make the whole settle left to do; none while none waits.
+        self._waiting: threading.Thread | None = None
+        # Set to end the wait, as a spec's heap asks once its example ends.
+        self._stopped = threading.Event()
+        # Held while the heap is walked or frozen, so a settle of what is new never freezes in the middle of a walk; taken
+        # again on its own thread by a finalizer the walk runs that settles, which then waits for no one.
+        self._settling = threading.RLock()
         # How many objects settles of what is new froze since the last whole settle, or the last restore settled without
         # walking, counted as each froze them: counting every frozen object (``get_freeze_count``) walks them all, 0.09 s
         # on this repository's graph after every worker's answer (card 0a45fcb26c4c).
@@ -72,19 +91,16 @@ class SettledHeap:
                     self._collector.enable()
 
     def settle(self) -> None:
-        """Collect what is no longer held, frozen objects included, then freeze everything still held; on a thread that
-        may not walk the heap now, freeze what is new without walking it and keep the whole settle to do, which frees what is
-        garbage among it: collecting what one worker's answer of 20,000 nodes made held the interpreter 0.24 s (#219)."""
+        """Collect what is no longer held, frozen objects included, then freeze everything still held; at a moment the
+        heap may not be walked, freeze what is new without walking it and leave the whole settle to the thread that waits
+        for a quiet moment (``_whole_settled_when_quiet``): collecting what one worker's answer of 20,000 nodes made held
+        the interpreter 0.24 s (#219), and the whole heap of the cdd server 10 s (#221)."""
         if not self._walks():
-            self._whole_settle_not_yet_run = True
-            self._collector.freeze()
+            with self._settling:
+                self._collector.freeze()
+            self._leave_whole_settle()
             return
-        collector = self._collector
-        collector.unfreeze()
-        collector.collect()
-        collector.freeze()
-        self._frozen_since_settle = 0
-        self._whole_settle_not_yet_run = False
+        self._settled_whole()
 
     def settle_new(self) -> None:
         """Collect the youngest objects no longer held, those made since the collector last ran, then freeze everything
@@ -92,15 +108,61 @@ class SettledHeap:
         it walks only the few the last moments made. A full collection of everything the server made since the last
         settle held the interpreter after each worker's answer (#205). An object frozen let go of since in a cycle,
         or one let go of after a collection kept it, waits for the next ``settle``, which this is once the objects
-        frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last. What it freezes is counted as the young
-        objects still held once it has collected, every one made since the last freeze, so nothing walks the frozen."""
+        frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last, or a whole settle is left to do, at a
+        moment the heap may be walked; at any other moment it is left to the thread that waits for one. What it freezes
+        is counted as the young objects still held once it has collected, every one made since the last freeze, so
+        nothing walks the frozen."""
         if self._whole_settle_not_yet_run or self._frozen_since_settle > FROZEN_GROWTH_WORTH_SETTLING:
-            self.settle()
-            return
+            if self._walks():
+                self._settled_whole()
+                return
+            self._leave_whole_settle()
         collector = self._collector
-        collector.collect(0)
-        self._frozen_since_settle += sum(len(collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
-        collector.freeze()
+        with self._settling:
+            collector.collect(0)
+            self._frozen_since_settle += sum(len(collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
+            collector.freeze()
+
+    def stop_waiting(self) -> None:
+        """End the wait for a quiet moment, leaving the whole settle undone, as a spec's heap asks once its example ends."""
+        self._stopped.set()
+        waiting = self._waiting
+        if waiting is not None:
+            waiting.join(5)
+
+    def _settled_whole(self) -> None:
+        collector = self._collector
+        with self._settling:
+            collector.unfreeze()
+            collector.collect()
+            collector.freeze()
+            self._frozen_since_settle = 0
+            self._whole_settle_not_yet_run = False
+
+    def _leave_whole_settle(self) -> None:
+        """Leave the whole settle to the thread that waits for a moment to make it, starting one when none waits."""
+        with self._settling:
+            self._whole_settle_not_yet_run = True
+            if self._waiting is not None or self._stopped.is_set():
+                return
+            self._waiting = threading.Thread(target=self._whole_settled_when_quiet, name="settled heap, waiting for a quiet moment", daemon=True)
+        self._waiting.start()
+
+    def _whole_settled_when_quiet(self) -> None:
+        """Look every ``look_seconds`` for a quiet moment and make the whole settle left to do then, or, once the wait has
+        gone on ``longest_wait_seconds``, at the first moment no call is answered; end once it is made, by this thread or
+        another, or the wait is stopped."""
+        began = time.monotonic()
+        try:
+            while self._whole_settle_not_yet_run and not self._stopped.wait(self._look_seconds):
+                waited_longest = time.monotonic() - began >= self._longest_wait_seconds
+                if self._walks() or (waited_longest and self._walks(0.0)):
+                    self._settled_whole()
+        finally:
+            with self._settling:
+                self._waiting = None
+            if self._whole_settle_not_yet_run and not self._stopped.is_set():
+                self._leave_whole_settle()
 
     def settle_held(self) -> None:
         """Freeze everything held now without walking it, as after a saved graph is restored with the collector paused
@@ -108,8 +170,9 @@ class SettledHeap:
         free, and the whole collection ``settle`` makes held every call of the cdd server for over a second after a
         warm read restored a graph of 214 MB (#210). Garbage made in a cycle since the last collection waits for the
         next ``settle``. What it froze is held, so the objects frozen from here on are counted from it."""
-        self._collector.freeze()
-        self._frozen_since_settle = 0
+        with self._settling:
+            self._collector.freeze()
+            self._frozen_since_settle = 0
 
     @property
     def frozen(self) -> int:

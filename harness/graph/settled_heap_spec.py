@@ -1,5 +1,6 @@
 import gc
 import threading
+import time
 import weakref
 
 from expects import be_above, be_false, be_none, be_true, contain, equal, expect
@@ -40,6 +41,16 @@ class _Collector:
     def collect(self, generation: int = 2) -> int:
         self.calls.append("collect" if generation == 2 else f"collect {generation}")
         return 0
+
+
+def _eventually(happened, seconds: float = 2.0) -> bool:
+    """Whether happened comes true within seconds, looking every millisecond."""
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        if happened():
+            return True
+        time.sleep(0.001)
+    return happened()
 
 
 with describe("the heap settled after a graph is built"):
@@ -87,7 +98,8 @@ with describe("the heap settled after a graph is built"):
 
         with before.each:
             self.collector = _Collector()
-            self.heap = SettledHeap(self.collector)
+            # Every settle here comes at a quiet moment, so the heap may be walked whenever it is due.
+            self.heap = SettledHeap(self.collector, lambda quiet_seconds=None: True)
             self.heap.settle()
             self.collector.calls.clear()
 
@@ -133,9 +145,15 @@ with describe("the heap settled after a graph is built"):
         with before.each:
             self.collector = _Collector()
             self.walks = False
-            self.heap = SettledHeap(self.collector, lambda: self.walks)
+            self.walks_without_quiet = False
+            # The heap looks for a quiet moment only once a minute, so an example asks it to settle before it looks.
+            self.heap = SettledHeap(self.collector, self._walks, look_seconds=60.0, longest_wait_seconds=60.0)
             self.collector.young = 10
             self.heap.settle()
+
+        with after.each:
+            self.walks = True
+            self.heap.stop_waiting()
 
         with it("freezes what is new without walking it"):
             expect(self.collector.calls).to(equal(["freeze"]))
@@ -147,6 +165,38 @@ with describe("the heap settled after a graph is built"):
                 self.walks = True
                 self.heap.settle_new()
                 expect(self.collector.calls).to(equal(["unfreeze", "collect", "freeze"]))
+
+        # #221: the after-edit check, answering a chat, settled on its own thread the whole heap the put-off reads had
+        # left to settle: 10 s in which every other chat's call waited for the interpreter.
+        with describe("then asked to settle what is new on a thread that may not walk it, such as a call's"):
+
+            with it("settles only what is new"):
+                self.collector.calls.clear()
+                self.heap.settle_new()
+                expect(self.collector.calls).to(equal(["collect 0", "freeze"]))
+
+        with describe("then a quiet moment comes, with no call answered"):
+
+            with it("walks the whole heap on a thread of its own"):
+                self._settled_by_a_heap_looking_often(longest_wait_seconds=60.0)
+                self.walks = True
+                expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
+
+        with describe("then no quiet moment comes for the longest wait, though at moments no call is answered"):
+
+            with it("walks the whole heap at such a moment"):
+                self._settled_by_a_heap_looking_often(longest_wait_seconds=0.0)
+                self.walks_without_quiet = True
+                expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
+
+        def _settled_by_a_heap_looking_often(self, longest_wait_seconds: float) -> None:
+            self.heap.stop_waiting()
+            self.heap = SettledHeap(self.collector, self._walks, look_seconds=0.001, longest_wait_seconds=longest_wait_seconds)
+            self.heap.settle()
+            self.collector.calls.clear()
+
+        def _walks(self, quiet_seconds: float | None = None) -> bool:
+            return self.walks or (quiet_seconds == 0.0 and self.walks_without_quiet)
 
     # Issue #210: settling after a warm read restored a 214 MB saved graph walked every object of the cdd server, over a
     # second in which every call waited for the interpreter.

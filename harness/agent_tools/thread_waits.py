@@ -211,20 +211,20 @@ running Python (#213). Runs that restore a saved graph take turns
             if self._calls_running():
                 time.sleep(went_on * CALLS_SHARE)
 
-    def may_walk_heap(self) -> bool:
-        """Whether this thread may make a collection walking the whole heap now (*SettledHeap*), which holds the
-        interpreter in one piece no call can come between: at once on a thread that is no run in the background, such as
-        one answering a call, which holds its own caller anyway; on a run in the background only at a quiet moment, no
-        call answered on another thread now nor for ``QUIET_SECONDS_BEFORE_HEAP_WALK`` before, whether it runs Python or
-        waits, since a call waiting on a worker takes the interpreter back as its answer comes (#219)."""
-        thread = threading.get_ident()
+    def may_walk_heap(self, quiet_seconds: float | None = None) -> bool:
+        """Whether a collection walking the whole heap may be made now (*SettledHeap*), which holds the interpreter in one
+        piece no call can come between, on whatever thread it is made: only at a quiet moment, no call answered now on
+        any thread, this one included, but those of runs in the background, nor for quiet_seconds before
+        (``QUIET_SECONDS_BEFORE_HEAP_WALK`` unless given), whether it runs Python or waits, since a call waiting on a
+        worker takes the interpreter back as its answer comes (#219). A call's thread never makes one, as it holds every
+        other chat's call too, not only its own: the after-edit check walked the cdd server's heap for 10 s on its own
+        thread (#221). A process that answers no call, such as a graph worker, makes one at once."""
         with self._guard:
-            if thread not in self._runs:
-                return True
             background = set(self._runs)
-        if any(other not in background for other in CALLS_BEING_ANSWERED.threads_answering):
+        if any(thread not in background for thread in CALLS_BEING_ANSWERED.threads_answering):
             return False
-        return time.monotonic() - CALLS_BEING_ANSWERED.last_ended >= QUIET_SECONDS_BEFORE_HEAP_WALK
+        quiet = QUIET_SECONDS_BEFORE_HEAP_WALK if quiet_seconds is None else quiet_seconds
+        return time.monotonic() - CALLS_BEING_ANSWERED.last_ended >= quiet
 
     def _calls_go_first(self) -> bool:
         """Whether a call on another thread, begun less than ``CALLS_GO_FIRST_SECONDS`` ago, is running Python now."""

@@ -554,10 +554,38 @@ def _walks_in_the_background() -> bool:
 # server holds that no call can come between, beside chats' calls: board.overview held its thread over 10 s.
 with description("a collection walking the whole heap"):
 
-    with context("on a thread that answers a call or makes an edit"):
+    with context("on a thread answering no call, with no call answered for a quiet moment"):
 
         with it("should be made at once"):
-            expect(BACKGROUND_RUNS.may_walk_heap()).to(be(True))
+            with patch("harness.agent_tools.thread_waits.QUIET_SECONDS_BEFORE_HEAP_WALK", 0.0):
+                walks = BACKGROUND_RUNS.may_walk_heap()
+            expect(walks).to(be(True))
+
+    # #221: the after-edit check settled the whole heap on the thread answering it, once the put-off reads had left the
+    # whole settle to do: 10 s in which every other chat's call waited for the interpreter.
+    with context("on a thread that answers a call"):
+
+        with it("should wait for a quiet moment"):
+            with patch("harness.agent_tools.thread_waits.QUIET_SECONDS_BEFORE_HEAP_WALK", 0.0):
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(tool="session.check_changed_artifact"))):
+                    walks = BACKGROUND_RUNS.may_walk_heap()
+            expect(walks).to(be(False))
+
+    # #221: the idle graph workers' thread, which answers no call and is no run in the background, settled the whole heap
+    # as it stopped a worker, whatever calls were answered beside it.
+    with context("on a thread answering no call, while a call is answered on another thread"):
+
+        with it("should wait for a quiet moment"):
+            with _CallBeside(0.03):
+                walks = BACKGROUND_RUNS.may_walk_heap()
+            expect(walks).to(be(False))
+
+    with context("asked to wait for no quiet moment, once no call is answered, the last a moment ago"):
+
+        with it("should be made"):
+            with _CallBeside(0.0):
+                pass
+            expect(BACKGROUND_RUNS.may_walk_heap(quiet_seconds=0.0)).to(be(True))
 
     with context("on a thread running in the background"):
 

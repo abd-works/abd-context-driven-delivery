@@ -17,7 +17,8 @@ from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import SavedGraph
-from harness.graph.settled_heap import SETTLED_HEAP
+from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -1192,3 +1193,83 @@ with description("a graph's save once a restart's catch-up has read every file")
 
         with it("should hold the graph saved, with nothing left to save"):
             expect(self.graph.reads.saving.is_waiting).to(equal(False))
+
+
+class HeapCollector:
+    """The collector a heap settles through, noting each call and holding as many young objects as a heap needs to
+    settle whole, so an example walks nothing of the process's own heap."""
+
+    def __init__(self, young: int) -> None:
+        self.young = young
+        self.calls: list[str] = []
+
+    def get_objects(self, generation: int) -> list[object]:
+        return [object()] * self.young if generation == 0 else []
+
+    def freeze(self) -> None:
+        self.calls.append("freeze")
+        self.young = 0
+
+    def unfreeze(self) -> None:
+        self.calls.append("unfreeze")
+
+    def collect(self, generation: int = 2) -> int:
+        self.calls.append("collect" if generation == 2 else f"collect {generation}")
+        return 0
+
+    def isenabled(self) -> bool:
+        return True
+
+    def disable(self) -> None:
+        """Pausing the collector while the answer is taken changes nothing an example reads."""
+
+    def enable(self) -> None:
+        """Running it again changes nothing an example reads either."""
+
+
+class KeptWorkerAnswering:
+    """The graph's kept worker carrying out each order at once, answering the graph as the server holds it."""
+    is_alive = True
+    generation = 0
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+
+    def run(self, files: list[str]) -> int:
+        Path(files[1]).write_text(SavedGraph.from_graph(self._graph).text, encoding="utf-8")
+        return 0
+
+
+def checked_for_a_chat(graph: Graph, checked: Path) -> HeapCollector:
+    """Have graph's kept worker refresh FIRST, changed, for an after-edit check a chat's call asks for, as the check of a
+    changed artifact and its validate's checked graph both ask through ``GraphReads.refreshed``, while the heap holds
+    more new objects than are worth a whole settle, as the put-off reads leave it; the heap's collector."""
+    collector = HeapCollector(FROZEN_GROWTH_WORTH_SETTLING + 1)
+    heap = SettledHeap(collector)
+    graph.build._worker = KeptWorkerAnswering(graph)
+    (graph.scope.folder / FIRST).write_text("class Cart:\n    def total(self) -> int:\n        return 2\n", encoding="utf-8")
+    try:
+        with patch("harness.graph.graph_build.SETTLED_HEAP", heap), patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0):
+            with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                graph.reads.refreshed([FIRST], checked, apart=True, joins=True)
+    finally:
+        heap.stop_waiting()
+    return collector
+
+
+# Issue #221: the after-edit check, answering a chat, settled on its own thread the whole heap the put-off reads had left
+# to settle, once its worker answered, by the check's own refresh and by its validate's checked graph: 10 s in which
+# every other chat's call, board.overview among them, waited for the interpreter.
+with description("a graph's after-edit check answered for a chat, its worker's answer taken while the heap is due a whole settle") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="checked-for-a-chat-"))
+        self.collector = checked_for_a_chat(shop(self.folder), self.folder / "checked.json")
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should walk no heap on the call's thread"):
+        expect(self.collector.calls).not_to(contain("collect"))
+
+    with it("should freeze what taking the answer made"):
+        expect(self.collector.calls).to(contain("freeze"))
