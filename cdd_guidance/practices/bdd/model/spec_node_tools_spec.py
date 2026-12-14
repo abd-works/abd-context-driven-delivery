@@ -2,13 +2,17 @@
 through one file, and the lines each format that holds the block is then written with. A new fact is one more line of a
 table here. The graph after each edit is compared with a fresh read of the files."""
 
-from expects import equal, expect, raise_error
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation
 from cdd_guidance.practices.bdd.model.spec_files import SpecFileRefused
 from cdd_guidance.practices.bdd.model.specs_on_graph import ADD_ONE, BASKET_SPEC, CART_REALIZATION, CART_SPEC, COUPON_REALIZATION, FILES, SpecsOnGraph
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.guidance.node_tools import PracticeNodeTools
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.mcp.mcp_server import ProjectToolsets
 
 _CART, _EMPTY, _FILLED, _TILL = "cart/a-cart", "cart/a-cart/that-is-empty", "cart/a-cart/with-a-book-added", "cart/a-till"
 _HOLDS, _HOLDS_NONE = f"{_FILLED}/should-hold-the-book", f"{_EMPTY}/should-hold-no-book"
@@ -193,6 +197,19 @@ def _edit_made(edit, written: dict[str, str], gone: tuple[str, ...] | list[str] 
 def _unlike(made: dict[str, tuple[list[str], list[str]]], which: int) -> dict[str, list[str]]:
     """The edits of made that left something, each with what: its files unlike the table, or the graph unlike a read."""
     return {change: left[which] for change, left in made.items() if left[which]}
+
+
+# A toolset with one tool whose signature cannot be read is skipped whole, so every chat loses all of its tools.
+with description("BDD's node toolsets, served to a chat"):
+    with before.all:
+        self.server = ProjectToolsets()
+        self.server.start(ToolsetReference.of(kind) for kind in PracticeNodeTools(PRACTICE_CATALOGUE.create("bdd", fidelity=None)).toolset_classes())
+
+    with it("should skip none of them"):
+        expect(self.server.skipped.as_data).to(equal([]))
+
+    with it("should serve the tools that add, move, rename and remove a spec file"):
+        expect(list(self.server.tools)).to(contain("spec.new_spec", "spec.move_to", "spec.rename", "spec.remove"))
 
 
 with description("the specs of a shop, edited by BDD's node tools"):

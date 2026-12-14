@@ -111,23 +111,23 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
     @mcp
     @agent_tool
     @persisted
-    def new_spec(self, file: str, describe: str) -> "BddModel":
-        """Write a new spec file at file, a path from the project in a language the practice reads, such as
+    def new_spec(self, new_file: str, describe: str) -> "BddModel":
+        """Write a new spec file at new_file, a path from the project in a language the practice reads, such as
         ``shop/till_spec.py``, holding one top describe called describe, and take it into the knowledge graph; answer
         the spec it was asked of. A file already there, or one the project's specs are not named as, is refused
         (*SpecFileRefused*)."""
-        self._added = SpecFiles(self).added(file, describe)
+        SpecFiles(self).added(new_file, describe)
         return self
 
     @mcp
     @agent_tool
     @persisted
-    def move_to(self, file: str) -> "BddModel":
-        """Move this spec's file, the one it is named by, to file, a path from the project, with what it imports by a
+    def move_to(self, new_file: str) -> "BddModel":
+        """Move this spec's file, the one it is named by, to new_file, a path from the project, with what it imports by a
         relative path reached from there and its realization naming it there, and have the knowledge graph read it
         there; answer the spec. A file already there, or one the project's specs are not named as, is refused
         (*SpecFileRefused*)."""
-        SpecFiles(self).moved(file)
+        SpecFiles(self).moved(new_file)
         return self
 
     @mcp
