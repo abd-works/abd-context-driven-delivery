@@ -275,6 +275,25 @@ with description("a session's validation reports folder holding many reports") a
                 self.logged.during(self.dropping)
                 expect(any(self.locked in message for message in self.logged.messages)).to(equal(True))
 
+        # Another validate dropping the same report removes it between this one's refused removal and its retry.
+        with context("with an older report another validate removes while it is being dropped"):
+            with before.each:
+                self.vanishing = f"ddd-model-20261204T{1:06d}.md"
+                self.logged = _LoggedRecords()
+                real_unlink = Path.unlink
+
+                def unlinking(path, *args, **kwargs):
+                    if Path(path).name == self.vanishing:
+                        real_unlink(path)
+                        raise PermissionError(13, "The process cannot access the file because it is being used by another process", str(path))
+                    return real_unlink(path, *args, **kwargs)
+
+                self.dropping = lambda: _while_patched(Path, "unlink", unlinking, lambda: self.ddd.session_output.validation_reports.drop_older(self.saved))
+
+            with it("should log nothing, as the report is gone"):
+                self.logged.during(self.dropping)
+                expect(self.logged.messages).to(equal([]))
+
         with context("with two older reports validates still running have claimed, beside finished ones"):
             with before.each:
                 self.running = [f"ddd-model-20261204T{number:06d}_2.md" for number in (REPORTS_PER_FIDELITY - 3, REPORTS_PER_FIDELITY - 1)]

@@ -121,11 +121,14 @@ class ValidationReport:
 
     def _delete(self, file: Path) -> None:
         """Delete file; Windows refuses to delete a file marked read-only, so such a file is made writable and deleted
-        again."""
+        again. A file another validate removed in between is gone, which is what was asked."""
         try:
             file.unlink(missing_ok=True)
         except PermissionError:
-            os.chmod(file, stat.S_IWRITE | stat.S_IREAD)
+            try:
+                os.chmod(file, stat.S_IWRITE | stat.S_IREAD)
+            except FileNotFoundError:
+                return
             file.unlink(missing_ok=True)
 
     @property
