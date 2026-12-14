@@ -106,6 +106,16 @@ class ValidationReport:
         writing leaves the report saying it has not finished rather than half a result."""
         FileSwap(self._file).write_text(text)
 
+    def remove(self) -> None:
+        """Delete the report and the violations saved beside it. Windows refuses to delete a file marked read-only, so
+        such a file is made writable and deleted again."""
+        for file in (self._file, self.saved_graph):
+            try:
+                file.unlink(missing_ok=True)
+            except PermissionError:
+                os.chmod(file, stat.S_IWRITE | stat.S_IREAD)
+                file.unlink(missing_ok=True)
+
     @property
     def is_finished(self) -> bool:
         """Whether Validate wrote its result into the report. A report Validate claimed and never wrote its result into,
@@ -251,6 +261,17 @@ class ValidationReports:
         fidelity = self._output.fidelity
         own = re.compile(rf"^{re.escape(fidelity.slug)}-\d{{8}}T")
         return [ValidationReport(folder / name, fidelity) for name in REPORTS_FOLDER_LISTINGS.names(folder) if own.match(name)]
+
+    def drop_older(self, saved: ValidationReport) -> None:
+        """Remove every report of this fidelity made before the one before saved, each with the violations saved beside
+        it. Every validate saves a report, and a session validated for weeks held over a thousand, two gigabytes.
+        Called once the session's violation history has recorded saved's run, which folds in the judgment of the run
+        before it, so the history keeps what each report found and judged; only saved and the one before it are read
+        again, as the board answers the latest report, or the one before while the latest has no result yet. A report
+        newer than saved, claimed by a validate still running, is left in place."""
+        earlier = [report for report in self.listed() if saved.is_newer_than(report)]
+        for report in earlier[:-1]:
+            report.remove()
 
     def new(self) -> ValidationReport:
         """A report of this fidelity made now, its file created under a name no other call holds and saying its validate

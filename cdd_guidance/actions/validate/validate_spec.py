@@ -782,17 +782,6 @@ with description("a validate action on practice guidance") as self:
         with it("should report only the violations of the guidance's own practice"):
             expect(self.spec_and_story_report).not_to(contain("verb-noun-format"))
 
-        # A rule over a whole practice compares the files a validate names with every file the session's graph holds, so
-        # two validates of one file found other hits as other chats loaded other files; the report names those files.
-        with context("after another validate refreshed other files into the session's graph"):
-            with before.all:
-                self.sample_validated(["bdd-development"], [SPEC_FILE])
-                self.held_report, _ = self.sample_validated(["ddd-tactics"], [ENTITY_ROOT_FILE])
-
-            with it("should name the folders of the files the graph held beside those it checked"):
-                expect(self.held_report).to(contain("The session's graph also held"))
-                expect(self.held_report).to(contain(f"- `{'/'.join(Path(SPEC_FILE).parent.parts[:2])}`"))
-
         # Calls running at once would each read the graph the last one wrote.
         with it("should write no graph that every call in the session shares"):
             expect((self.sample_session / "edited-graph.json").exists()).to(equal(False))
@@ -850,6 +839,25 @@ with description("a validate action on practice guidance") as self:
 
         with it("should say where the report is saved"):
             expect(self.entity_root_report).to(contain(str(self.entity_root_saved)))
+
+        # A rule over a whole practice compares the files a validate names with every file the session's graph holds, so
+        # two validates of one file found other hits as other chats loaded other files; the report names those files.
+        with context("after another validate refreshed other files into the session's graph"):
+            with before.all:
+                self.sample_validated(["bdd-development"], [SPEC_FILE])
+                self.held_report, _ = self.sample_validated(["ddd-tactics"], [ENTITY_ROOT_FILE])
+
+            with it("should name the folders of the files the graph held beside those it checked"):
+                expect(self.held_report).to(contain("The session's graph also held"))
+                expect(self.held_report).to(contain(f"- `{'/'.join(Path(SPEC_FILE).parent.parts[:2])}`"))
+
+        # Every validate saved a report and nothing removed one, so a session's folder grew past two gigabytes.
+        with context("that has validated one fidelity more than twice"):
+            with before.all:
+                self.sample_validated(["ddd-tactics"], [ENTITY_ROOT_FILE])
+
+            with it("should keep only that fidelity's latest report and the one before it"):
+                expect(len(list((self.sample_session / "validation-reports").glob("ddd-tactics-*.md")))).to(equal(2))
 
         # A report's name is dated to the second, so a second call in that second would write over the first's report.
         with context("that is validated twice in the same second"):

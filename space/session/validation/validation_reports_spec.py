@@ -202,6 +202,34 @@ with description("a session's validation reports folder holding many reports") a
             claimed = _fidelity(self.folder, "ddd-model").session_output.validation_reports.new()
             expect(ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")).file).to(equal(claimed.file))
 
+    # Every validate saves a report and nothing else removed one, so a session's folder grew past two gigabytes. Once
+    # the violation history has recorded a run, which folds in the judgment of the run before it, only the saved report
+    # and the one before it are read again: the board answers the latest, or the one before while the latest has no
+    # result yet.
+    with context("that a fidelity's newest report has been saved and recorded in the violation history"):
+        with before.each:
+            self.ddd = _fidelity(self.folder, "ddd-model")
+            self.saved = validation_report.ValidationReport(self.folder / f"ddd-model-20261204T{REPORTS_PER_FIDELITY:06d}.md", self.ddd)
+            self.kept = [f"ddd-model-20261204T{number:06d}.md" for number in (REPORTS_PER_FIDELITY - 1, REPORTS_PER_FIDELITY)]
+
+        with it("should keep only that report and the one before it of its fidelity"):
+            self.ddd.session_output.validation_reports.drop_older(self.saved)
+            expect([report.name for report in self.ddd.session_output.validation_reports.listed()]).to(equal(self.kept))
+
+        with it("should remove the violations saved beside each report it drops"):
+            self.ddd.session_output.validation_reports.drop_older(self.saved)
+            expect(sorted(file.name for file in self.folder.glob("ddd-model-*.json"))).to(equal([Path(name).with_suffix(".json").name for name in self.kept]))
+
+        with it("should leave every report of another fidelity in place"):
+            self.ddd.session_output.validation_reports.drop_older(self.saved)
+            expect(len(_fidelity(self.folder, "stories-scenarios").session_output.validation_reports.listed())).to(equal(REPORTS_PER_FIDELITY))
+
+        with context("with a newer report a validate still running has claimed"):
+            with it("should keep the newer report"):
+                claimed = self.ddd.session_output.validation_reports.new()
+                self.ddd.session_output.validation_reports.drop_older(self.saved)
+                expect([report.name for report in self.ddd.session_output.validation_reports.listed()]).to(equal([*self.kept, claimed.name]))
+
 
 # How long the board's other reading may take to ask about its report while the kept reports are looked through.
 ASKING_SECONDS = 5

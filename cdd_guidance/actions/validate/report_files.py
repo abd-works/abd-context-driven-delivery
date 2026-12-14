@@ -76,6 +76,12 @@ class ReportFiles:
             report.write(text)
             self._drop_older_checked_graphs(report)
 
+    def drop_older(self) -> None:
+        """Remove the earlier reports of each claimed report's fidelity but the one before it, once the session's
+        violation history has recorded this call's runs and so folded in that one's judgment."""
+        for report in self._reports:
+            report.fidelity.session_output.validation_reports.drop_older(report)
+
     def release(self) -> None:
         """End this call's claim on its checked graph, once the call has saved its report or failed: the next newer
         report of its fidelity may drop it, as it drops every earlier one."""

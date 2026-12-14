@@ -97,13 +97,15 @@ class CheckedGraph:
         """Save text, the call's report, into each claimed report file, with the violations of the graph this call
         checked kept beside each under the same name, and record each in the session's violation history: the hits its
         fidelity's practice found in the files the call checked, accepted or not. The report's text is written last, so
-        a call cut off before then leaves each report saying it has not finished."""
+        a call cut off before then leaves each report saying it has not finished. Once the history holds the run, which
+        folds in the judgment of the run before it, each fidelity keeps only its new report and the one before it."""
         for checked in self._checked_fidelities:
             self.save_at(checked.report.saved_graph)
         self._reports.save(text)
         history = self._session.folder.violation_history
         for checked in self._checked_fidelities:
             history.record(checked.report, self.found_by(checked.fidelity), self._built_from)
+        self._reports.drop_older()
 
     @property
     def _checked_files(self) -> set[str]:
