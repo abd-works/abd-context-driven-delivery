@@ -236,7 +236,17 @@ class Bookshop:
         ]
 
 
+_CONFIG_FILE = ".context/config.json"
+# A project that reads the information architecture from its Claude artifact: a format each UX fidelity draws with an
+# adapter of its own, the whiteboard at ia (CDR 0006).
+_IA_IN_CLAUDE_ARTIFACT = json.dumps({"formats": {"ux.ia": {"current": "diagram", "diagram": ["claude_artifact"]}}})
+
 with description("a UX map read into the graph") as self:
+    with context("from a project whose information architecture is read from its Claude artifact"):
+        with it("should read the project without refusing the format its fidelities draw with adapters of their own"):
+            shop = Bookshop(("ux",), {_CONFIG_FILE: _IA_IN_CLAUDE_ARTIFACT})
+            expect([node.source.file for node in shop.ux.nodes("UxMap")]).to(contain(_MAP_FILE))
+
     with context("from a project that holds the map as JSON, its drawing, and its UX context"):
         with before.all:
             self.shop = Bookshop(("ux",))

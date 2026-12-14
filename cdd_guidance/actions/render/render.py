@@ -133,7 +133,9 @@ class Render(GuidanceAction):
         read = SourceFiles(sources, worked)
         source = read.format_read_in(source)
         written = worked.session_output.written if isinstance(worked, FidelityGuidance) else None
-        if self._draws_design_canvas(worked, Format(format)) and worked.session_output.roots:
+        if self._draws_design_canvas(worked, Format(format)) and not worked.session_output.roots:
+            raise RenderHasNoDeclaredPlace("the design canvas", Format(format), [], "name a fidelity in a session, which keeps its design canvas in a folder of its own, not beside the source as a whiteboard file")
+        if self._draws_design_canvas(worked, Format(format)):
             return RenderedCanvas.of(worked, format).save(self._drawn(RenderRequest.from_files(worked, format, paths, source)))
         saved = RenderedFile.from_sources(sources, Format(source), Format(format), self._placement_of(worked), written)
         if saved is None and (Format(format).is_code or Format(format).group in SAVED_GROUPS):

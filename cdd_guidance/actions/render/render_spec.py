@@ -579,6 +579,19 @@ with description("Render saving what it makes beside its source") as self:
                 pass
             expect(sorted(path.name for path in self.folder.iterdir())).to(equal(["cart-sketch.md", "story-map.md"]))
 
+    with context("a mockup rendered to its design canvas in no session"):
+        with before.each:
+            self.page = self.folder / "buy-a-book.html"
+            self.page.write_text(HtmlUxMap.create().render(OrderingMap().build(UxMap.create())), encoding="utf-8")
+            self.render = lambda: Render().render("ux-mockup", format="claude_artifact", paths=[str(self.page)], source="html")
+
+        with it("should refuse, since no session says where the design canvas is kept"):
+            expect(self.render).to(raise_error(RenderHasNoDeclaredPlace, contain("the design canvas, which")))
+
+        with it("should save no whiteboard file, which is not the design canvas"):
+            _refusal_of(self.render)
+            expect(sorted(path.suffix for path in self.folder.iterdir() if path.suffix == ".whiteboard")).to(equal([]))
+
     with context("a story map rendered to whiteboard"):
         with before.all:
             self.own_folder = _folder_with_story_map()

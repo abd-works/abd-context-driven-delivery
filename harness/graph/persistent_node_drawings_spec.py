@@ -62,6 +62,7 @@ def _node(graph: _Graph, formats: DrawingFormats, drawn: tuple[Path, Path] | Non
         "persisted_on": property(lambda self: graph),
         "_practice": property(lambda self: type("Practice", (), {"formats": formats})()),
         "change_file": property(lambda self: "cart.md"),
+        "_source_root": property(lambda self: drawn[1].parent if drawn else Path()),
         "_drawn_in": lambda self, format: drawn,
         "fidelities_writing": property(lambda self: fidelities or FIDELITIES),
     })

@@ -152,6 +152,10 @@ class DrawingFormats:
         # Whether each render was made only to say the ids it gives its cells (*DrawnPaths* ``saying_ids_only``).
         self.ids_only: list[bool] = []
 
+    def writing(self, file: str) -> DrawingFormats:
+        """These formats, which draw every file the same way: no format of them is chosen by fidelity."""
+        return self
+
     def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
         return graph.model
 

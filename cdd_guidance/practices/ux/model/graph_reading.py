@@ -370,7 +370,7 @@ class _UxMapFiles:
         current = self._current_formats()
         self._formats = [
             adapter
-            for adapter in (formats.adapter(name) for name in formats if name in current)
+            for adapter in (adapter for name in formats if name in current for adapter in formats.adapters_of(name))
             if isinstance(adapter, UxMap) and adapter.document_suffixes
         ]
 

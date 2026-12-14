@@ -46,6 +46,17 @@ class AdapterChosenByFidelity(ValueError):
         super().__init__(f"{format} is drawn by the adapter of each fidelity ({', '.join(self.fidelities)}); ask the formats at the fidelity")
 
 
+class NoFidelityDrawsFile(ValueError):
+    """A file of a format each fidelity of a practice draws with an adapter of its own, such as a ``.whiteboard`` file of
+    UX's Claude artifact, was asked for its adapter, and no fidelity of the practice declares it or a file of its kind,
+    so nothing says whether a whiteboard or a design canvas draws it."""
+
+    def __init__(self, file: str, format: str) -> None:
+        self.file = file
+        self.format = format
+        super().__init__(f"No fidelity of the practice declares {file} or a file like it, so no adapter of {format} draws it")
+
+
 class ObjectModel(Protocol):
     """A practice's object model, which a format's adapter reads from text and renders back to it: it names the kind of
     model it is (``semantic_type``)."""
@@ -436,6 +447,8 @@ class PracticeFormats:
         self._chosen_by_fidelity = frozenset(name for name, adapter in self._named.items() if isinstance(adapter, dict))
         # The fidelity these formats are drawn at (``at``); none for the practice's own formats.
         self._fidelity = ""
+        # The practice's own formats, which every copy at a fidelity (``at``) was made from.
+        self._whole = self
         # Each adapter imported and each made, by its format and, for a format chosen by fidelity, the fidelity: the
         # formats at each fidelity share them with the practice's own, so an adapter every fidelity shares is made once.
         self._classes: dict[tuple[Format, str], Any] = {}
@@ -446,15 +459,16 @@ class PracticeFormats:
         """These formats as the fidelity named fidelity draws them: each format whose adapter each fidelity names drawn
         by that fidelity's, and left out where it names none, every other adapter the practice's own. The same formats
         each time; the practice's own formats when no format is chosen by fidelity."""
-        if not self._chosen_by_fidelity or self._fidelity == fidelity:
+        whole = self._whole
+        if not whole._chosen_by_fidelity or self._fidelity == fidelity:
             return self
-        if fidelity not in self._at:
-            drawn = copy.copy(self)
+        if fidelity not in whole._at:
+            drawn = copy.copy(whole)
             drawn._fidelity = fidelity
-            drawn._named = {name: adapter.get(fidelity) if name in self._chosen_by_fidelity else adapter for name, adapter in self._named.items()
-                            if name not in self._chosen_by_fidelity or fidelity in adapter}
-            self._at[fidelity] = drawn
-        return self._at[fidelity]
+            drawn._named = {name: adapter.get(fidelity) if name in whole._chosen_by_fidelity else adapter for name, adapter in whole._named.items()
+                            if name not in whole._chosen_by_fidelity or fidelity in adapter}
+            whole._at[fidelity] = drawn
+        return whole._at[fidelity]
 
     def chosen_by_fidelity(self, format: str) -> bool:
         """Whether each fidelity names its own adapter of format, such as UX's Claude artifact, drawn as the whiteboard
@@ -474,6 +488,8 @@ class PracticeFormats:
         suffix = PurePosixPath(file).suffix
         alike = declaring or next((fidelity for fidelity in fidelities for format in self._chosen_by_fidelity
                                    if any(path.endswith(suffix) for path in fidelity.declared.paths_in(format.name))), None)
+        if alike is None and self.chosen_by_fidelity(Format.from_extension(suffix)):
+            raise NoFidelityDrawsFile(file, Format.from_extension(suffix).name)
         return self.at(alike.name) if alike is not None else self
 
     def _key(self, format: Format) -> tuple[Format, str]:
@@ -537,6 +553,14 @@ class PracticeFormats:
             named = self._named[format]
             self._classes[key] = getattr(importlib.import_module(named[0]), named[1]) if isinstance(named, tuple) else named
         return self._classes[key]
+
+    def adapters_of(self, format: str) -> list[FormatAdapter]:
+        """Every adapter that draws format: its one adapter, or, for a format each fidelity draws with an adapter of its
+        own, the adapter of each fidelity that names one."""
+        format = Format(format)
+        if self._fidelity or not self.chosen_by_fidelity(format):
+            return [self.adapter(format)]
+        return [self.at(fidelity).adapter(format) for fidelity in self._named[format]]
 
     def adapter(self, format: str) -> FormatAdapter:
         """The adapter of format, made once on first use and kept: every render and every read through it uses the
