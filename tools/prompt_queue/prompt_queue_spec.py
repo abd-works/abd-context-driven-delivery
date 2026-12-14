@@ -2108,8 +2108,11 @@ with describe("the lead's rule for heavy and e2e specs while robots work"):
             words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
             self.rule = words.split("## Test only what changed", 1)[1].split("\n## ", 1)[0]
 
-        with it("runs a finished robot's heavy and e2e specs, those its report names, as soon as it reports"):
-            expect(self.rule).to(contain("As soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names"))
+        with it("lists a finished robot's heavy and e2e specs, those its report names, and runs them once every robot is done"):
+            expect(self.rule).to(contain("When a robot reports a card done, the lead adds the heavy and e2e specs its report names to one list and runs none of them; the whole list runs once, when every robot is done."))
+
+        with it("batches anything else that takes over a minute the same way"):
+            expect(self.rule).to(contain("Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way."))
 
         with it("keeps the whole tiers for when every robot is done or the person asks"):
             expect(self.rule).to(contain("once every robot is done, or when the person asks from the band"))
