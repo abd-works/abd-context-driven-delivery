@@ -1,6 +1,7 @@
 """How Clean Engineering reads code into its graph: each class's properties and operations, and the edges that say which
 class a property's value is and which parameters an operation takes."""
 
+import json
 import os
 
 from expects import be_true, contain, equal, expect, have_key
@@ -9,7 +10,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
 from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT, THROUGH_FACT
-from cdd_guidance.practices.clean_engineering.reading.code_read import ClassNodes
+from cdd_guidance.practices.clean_engineering.reading.code_read import PUBLIC_SOURCES_READ, ClassNodes
 from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
@@ -401,6 +402,23 @@ with description("Clean Engineering reading code into its graph"):
         with it("should keep what the unchanged files document, as a read parsed it"):
             expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
 
+    # Card 4cf85933af2c: what a read kept of each file's documentation was not saved with the graph, so the first
+    # refresh after a start parsed every file of the folder again, 0.6 s of it for harness/graph's 98 files.
+    with context("with one file of its folder refreshed, in a graph held from its saved file as a start holds it"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            graph = self.fixture.practice.reading.graph
+            graph.practices.hold(SavedGraph.from_document(json.loads(json.dumps(SavedGraph.from_graph(graph).document))))
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.parsed = _refresh_noting_parses(self.fixture, "shop/cart.py", refused={"till.py"})
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should parse none of the unchanged files again"):
+            expect("till.py" in self.parsed).to(equal(False))
+
+        with it("should keep what the unchanged files document"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
     # Card 4ce06e39d4e0: what a sibling documents is kept only while it is unchanged, and a sibling that does not parse
     # stays on its folder with the reason while it is kept.
     with context("with one file of its folder refreshed and a sibling changed"):
@@ -526,12 +544,13 @@ with description("Clean Engineering reading code into its graph"):
     with context("with a sibling deleted and refreshed"):
         with before.all:
             self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
-            self.till = (self.fixture.root / "shop/till.py").resolve()
-            self.till.unlink()
-            self.fixture.practice.reading.graph.refresh([str(self.till)])
+            till = self.fixture.root / "shop/till.py"
+            till.unlink()
+            self.fixture.practice.reading.graph.refresh([str(till)])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
         with it("should keep no documentation of the file deleted"):
-            expect(self.till in self.fixture.practice.reading.kept_documentation).to(equal(False))
+            expect(list(self.shop.get_fact(PUBLIC_SOURCES_READ))).to(equal(["cart.py"]))
 
     # Card 3010252d6928 (#187): a refresh linked the type of every property, operation and parameter the practice holds
     # again, about 2 s of each one-file refresh of this repository; it links again only those of the files it links
@@ -738,7 +757,7 @@ with description("Clean Engineering reading code into its graph"):
     # Card 9a4a99728aad: each refresh read the text of every code file the graph holds again from disk, to ask whether
     # it names what the refresh changed, and each spec's text again for the classes it imports, about 1 s of a check of
     # one file; a file is read again only when it changed since. A file in the folder of the file refreshed is still
-    # read, for the text its documentation was kept from (*KeptDocumentation*), so the file left is in another folder.
+    # read, for the text its documentation was kept from (``PUBLIC_SOURCES_READ``), so the file left is in another folder.
     with context("with a refresh of one file, beside a file of another folder and a spec it leaves as they were"):
         with before.all:
             from pathlib import Path

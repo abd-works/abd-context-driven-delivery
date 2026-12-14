@@ -7,6 +7,7 @@ package imports the reading back."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -28,7 +29,8 @@ _PARAMETER_NAMES_EXCLUDED_FROM_COUNT = frozenset({"self", "cls"})
 
 class MeasuredReading(Protocol):
     """What the measures ask of the practice's reading of the code, which ``GraphReading`` answers: the graph, the
-    practice's nodes in it, and the project's test code, which no measure is taken of."""
+    practice's nodes in it, the project's test code, which no measure is taken of, and the production code files on disk
+    under a folder, by path from the source root, or every one when no folder is named."""
 
     @property
     def graph(self) -> "Graph": ...
@@ -38,6 +40,8 @@ class MeasuredReading(Protocol):
 
     @property
     def test_code(self) -> "ProjectTestCode": ...
+
+    def production_files_under(self, folder: str) -> dict[str, Path]: ...
 
 
 def is_under(path: str | None, folder: str | None) -> bool:

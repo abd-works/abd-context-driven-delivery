@@ -17,8 +17,10 @@ from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.edge import CAME
 from harness.graph.graph import Node
+from harness.graph.kept_scans import KeptScans
 from harness.graph.rule_reach import ChangeSoFar
 from harness.guidance.guidance import PracticeGuidance
+from harness.graph.load_scope import LoadScope
 from harness.graph.node_metric import NodeMetric
 from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
 from harness.installation.context_config import CONFIG_NAME, ContextConfig
@@ -29,8 +31,8 @@ from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
-from cdd_guidance.practices.clean_engineering.measures.checked_measures import CheckedCodeMeasures
-from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
+from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURES_TAKEN_FACT, CheckedCodeMeasures
+from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, MODULE, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools, NotMeasuredYet
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks, MemberNames
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
@@ -38,9 +40,9 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import Reli
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeRead, DescribedClasses, FilesByFolder, KeptDocumentation
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeFolders, CodeRead, DescribedClasses, FilesByFolder
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
-from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
+from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations, source_order
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
@@ -58,6 +60,8 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 # The documents in a `.context` Clean Engineering reads besides class model documents: a module's card, whose words are
 # facts of its module, and a bounded context's document, whose presence is one.
 _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
+# The kinds of file a code measure is taken of.
+_MEASURED_SUFFIXES = frozenset(suffix for language in CODE_LANGUAGES for suffix in language.suffixes)
 
 
 class GraphReading(HoldsProjectTestCode, PracticeReading):
@@ -121,8 +125,6 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.kept_operations: dict[type, KeptOperations] = {}
         # The collections each code file assigned when *SecondRegistries* last compared them, by the file.
         self.collections_read: dict[str, tuple[tuple[str, frozenset[str]], ...]] = {}
-        # The documentation of each public source file a read parsed, kept for the refreshes after it.
-        self.kept_documentation = KeptDocumentation()
         # The code files under the source root by their folder, kept while a scan lists the same ones.
         self.files_by_folder = FilesByFolder()
         # The drawings rendered beside what the last read read, looked for as its files are placed.
@@ -186,15 +188,45 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             return []
         limited = [(measure, chosen.limit(measure)) for measure in MEASURES if node.type in NODE_TYPES[measure.of]]
         held = [(measure, limit, measure.value_on(node)) for measure, limit in limited if limit is not None or measure in SHOWN_WITHOUT_LIMIT]
-        return [NodeMetric(measure.name, measure.label, value, limit, measure.least) for measure, limit, value in held if value is not None]
+        untaken = self._not_measured_yet(node) if any(value is None for _measure, _limit, value in held) else set()
+        return [
+            NotMeasuredYet(measure.name, measure.label, None, limit, measure.least) if value is None else NodeMetric(measure.name, measure.label, value, limit, measure.least)
+            for measure, limit, value in held
+            if value is not None or measure.name in untaken
+        ]
 
-    def keep_code_measures(self, files: list[Path]) -> None:
+    def _not_measured_yet(self, node: Node) -> set[str]:
+        """The names of the measures of the module node that nobody has taken since its files last changed
+        (``MEASURES_TAKEN_FACT``) and that no reason is kept for; none for any other node, and for a module that holds
+        no production code, which is never measured."""
+        taken = node.get_fact(MEASURES_TAKEN_FACT, None) or []
+        names = {measure.name for measure in MEASURES if measure.of == MODULE and self.chosen_tools.supplied_by_a_tool(measure) and measure.name not in taken and not node.has_fact(measure.not_taken_fact)}
+        return names if node.type == "Module" and names and self._holds_production_code(node) else set()
+
+    def _holds_production_code(self, module: Node) -> bool:
+        """Whether a file of the module's own folder, or of a package inside it, is production code."""
+        own = [module, *(folder for folder in self.in_graph.nodes("Package") if is_under(folder.source.file, module.source.file))]
+        return any(folder.get_fact(PRODUCTION_FACT, False) for folder in own)
+
+    def production_files_under(self, folder: str) -> dict[str, Path]:
+        """Each production code file on disk at or below folder, or every one when folder is empty, by its path from the
+        source root: those of the folders the practice takes its files from, whether or not the graph read them."""
+        root, suffixes = Path(self.in_graph.source_root), set(self.practice.formats.suffixes)
+        found: dict[str, Path] = {}
+        for top in self.scope.roots(root):
+            listed = self.files_by_folder.of(KeptScans.of(self.graph).files(self.scope, top, suffixes), root)
+            within = [path for name, paths in listed.items() if not folder or is_under(name, folder) for path in paths if path.suffix in _MEASURED_SUFFIXES]
+            found.update({path.relative_to(root).as_posix(): path for path in within})
+        return {relative: found[relative] for relative in sorted(found) if not self.test_code.is_test_code(relative)}
+
+    def keep_code_measures(self, files: list[Path], checking: bool = True) -> None:
         """Keep the code measures of files as facts on the functions, classes and modules read from them, each supplied
         by the tool the project chose for the measure in the file's language, so the limit rules read them as they read
-        any fact. A project whose config chooses no tools keeps none."""
+        any fact. checking says whether the rules run next: only then is every file of a module measured that nobody has
+        measured yet, since a body changed by hand runs none. A project whose config chooses no tools keeps none."""
         if files and self.chosen_tools.measures_code:
             report_progress("clean_engineering · code measures")
-            CheckedCodeMeasures(self, files, self.chosen_tools, self.measuring_tools, self._classes_linked_again()).take()
+            CheckedCodeMeasures(self, files, self.chosen_tools, self.measuring_tools, self._classes_linked_again(), checking).take()
 
     def _classes_linked_again(self) -> list[Node]:
         """The classes the refresh under way kept whose own edges, or their members' edges, came or went, as a class
@@ -344,6 +376,19 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         document = Path(file).with_suffix(".md")
         return is_drawing(Path(file)) and document.parent.name == ".context" and document.name.endswith(MODEL_DOCUMENT_ENDING)
 
+    def files_of_names(self) -> list[Path]:
+        """Each module's card, which names the module its folder is."""
+        return [path for path in context_documents(Path(self.in_graph.source_root)) if path.name == CARD_NAME]
+
+    def read_names(self) -> None:
+        """Add each folder of code as its module or package, under the folder around it, with its card; no source file is
+        read."""
+        report_progress("clean_engineering · names")
+        self.code_index.forget()
+        folders = CodeFolders(self, LoadScope(self.graph.scope.folder).within(self.folders_taken_from))
+        folders.add()
+        folders.link()
+
     def read_working_copy(self) -> None:
         """Keep the class model each model document describes, then read each source file with its language's class
         model, adding the folders, classes, properties, operations, and parameters it parsed as nodes, and each class a
@@ -365,7 +410,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         StatementLinks(self).link()
         FieldLinks(self).link()
         ComparedFacts(self).record()
-        self.keep_code_measures(list(self.scope.edited_files or []))
+        self.keep_code_measures(list(self.scope.edited_files or []), self.graph.build.checking)
         self._exempt_test_code()
 
     def _exempt_test_code(self) -> None:

@@ -22,7 +22,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Mapping
 
+from harness.graph.node_metric import NodeMetric
 from harness.installation.context_config import ContextConfig
+from harness.installation.data_class import data_field, data_fields
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.measures.read_facts import MODULE_IMPORT_LOOPS_FACT, IMPORTED_MODULES_FACT, counted_parameters, parameters_of
@@ -45,6 +47,27 @@ FUNCTION, CLASS, MODULE = "function", "class", "module"
 NODE_TYPES = {FUNCTION: ("Operation", "Property"), CLASS: ("OoadClass",), MODULE: ("Module",)}
 
 
+@data_fields
+@dataclass(frozen=True)
+class NotMeasuredYet(NodeMetric):
+    """A measure of a module nobody has taken since the module's files last changed, or since the graph was read: the
+    tree says so, in place of a figure, until the module's next check takes it."""
+
+    value: None = None
+
+    @property
+    @data_field
+    def is_past_limit(self) -> bool:
+        return False
+
+    @property
+    @data_field
+    def said(self) -> str:
+        """The measure as the tree shows it: ``lines of code in a module's longest file: not measured yet, limit 800``."""
+        limit = "" if self.limit is None else f", limit {self.limit:g}{' or higher' if self.least else ''}"
+        return f"{self.label}: not measured yet{limit}"
+
+
 @dataclass(frozen=True)
 class CodeMeasure:
     """One measure: its name, which the config chooses a tool and a limit under, what a table calls it in plain
@@ -64,6 +87,9 @@ class CodeMeasure:
     # How the answers for a module written in several languages, each from the tool chosen in that language, make one:
     # the first answer, unless the measure says otherwise, such as the longest of each language's longest files.
     combined: Callable[[list], float | int] | None = field(default=None, compare=False)
+    # True for a measure of a module that compares its files with every other production file, so it is taken only when
+    # the rules run next, never for a body changed by hand.
+    over_every_file: bool = False
 
     @property
     def file_fact(self) -> str:
@@ -168,7 +194,7 @@ AVERAGE_CLASS_COMPLEXITY = CodeMeasure(
     "classes whose total complexity averages {value} (the paths through all a class's methods, added up)",
     MODULE,
 )
-COPIED_CODE_BLOCKS = CodeMeasure("copied_code_blocks", "blocks of code a module repeats from another file", "{value} blocks of code repeated from another file", MODULE)
+COPIED_CODE_BLOCKS = CodeMeasure("copied_code_blocks", "blocks of code a module repeats from another file", "{value} blocks of code repeated from another file", MODULE, over_every_file=True)
 ABSTRACTNESS = CodeMeasure("abstractness", "share of a module's classes that are abstract (abstractness, 0 to 1)", "{value} of its classes abstract", MODULE)
 INSTABILITY = CodeMeasure("instability", "share of a module's imports that go outward (instability, 0 to 1)", "{value} of its imports going outward", MODULE)
 

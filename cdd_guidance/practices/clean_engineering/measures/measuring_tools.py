@@ -14,7 +14,7 @@ import importlib
 import re
 import textwrap
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from cdd_guidance.practices.clean_engineering.measures.code_measures import (
@@ -36,7 +36,6 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     CodeMeasure,
 )
 from cdd_guidance.practices.clean_engineering.measures.copied_blocks import CopiedBlocks
-from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.clean_engineering.measures.read_facts import IMPORTED_MODULES_FACT, IMPORTING_MODULES_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 
@@ -215,7 +214,7 @@ class RadonTool(MeasuringTool):
 class ReaderTool(MeasuringTool):
     """The practice's own reading of the code: the measures counted from the graph's nodes and edges that no fact
     keeps yet, the groups of a Python class's methods that share no data, read from the class's own text, and the
-    blocks of code a module repeats from another file, read from the text of every production file the graph holds."""
+    blocks of code a module repeats from another file, read from the text of every production file."""
 
     name = READER
 
@@ -288,24 +287,16 @@ class ReaderTool(MeasuringTool):
         return found
 
     def _copied_code_blocks(self, measured: MeasuredNode) -> int:
-        """The blocks of code the module's files repeat from another file, compared with every production file the
-        graph holds, since a copy shows only when files are compared; the module keeps where the first is."""
+        """The blocks of code the module's files repeat from another file, compared with every production file on
+        disk, whether or not the graph read it, since a copy shows only when files are compared; the module keeps where the first is."""
         root = Path(measured.reading.in_graph.source_root).resolve()
         if self._copied is None:
-            self._copied = CopiedBlocks(self._production_files(measured.reading, root))
+            self._copied = CopiedBlocks(measured.reading.production_files_under(""))
         named = [file.relative_to(root).as_posix() for file in (file.resolve() for file in measured.files) if root in file.parents]
         blocks = [block for name in named for block in self._copied.of(name)]
         if blocks:
             measured.node.set_fact(COPIED_CODE_BLOCKS.file_fact, blocks[0].said)
         return len(blocks)
-
-    def _production_files(self, reading: "MeasuredReading", root: Path) -> dict[str, Path]:
-        """Each production code file the graph read a function or a class from, by its path from the source root. One the
-        disk no longer holds, which a graph read before it was moved or deleted names until its folder is read again,
-        copies nothing (``WrittenWindows.over``)."""
-        suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
-        named = sorted(filter(None, reading.in_graph.files_read("OoadClass", "Operation")))
-        return {name: root / name for name in named if PurePosixPath(name).suffix in suffixes and not reading.test_code.is_test_code(name)}
 
     def _abstractness(self, measured: MeasuredNode) -> float | None:
         """The share of the module's classes that are abstract."""

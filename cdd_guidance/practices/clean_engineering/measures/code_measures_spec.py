@@ -600,6 +600,31 @@ def _refreshed_measures(files: dict, refreshed: str, tools: dict, kept: bool = T
     return fixture
 
 
+def _changed_by_hand(asked: list[str]) -> object:
+    """A practice read whole from a module of three files, one of them values alone, none of it measured, then refreshed
+    once the body of one file was changed by hand, as an editor's save refreshes it, running no rules; asked is given
+    the name of each file lizard is asked to measure, from then on."""
+
+    class NotingLizard(LinesLizard):
+        def value(self, measure, measured):
+            asked.extend(file.name for file in measured.files)
+            return super().value(measure, measured)
+
+    files = {**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE, "shop/rates.py": "TAX = 2\n"}
+    fixture = practice_from_files(files)
+    fixture.practice.reading.measuring_tools.update({"lizard": NotingLizard, "radon": MeasuresNothing})
+    cart = fixture.root / "shop/cart.py"
+    cart.write_text(_CART.replace("return not self._lines", "return len(self._lines) == 0"), encoding="utf-8")
+    fixture.practice.reading.graph.reads.refresh([str(cart)], apart=False, checks=False)
+    return fixture
+
+
+def _said_of_module(fixture: object) -> list[str]:
+    """Each metric of the module shop, as the explorer tree says it."""
+    module = next(node for node in fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+    return [metric.said for metric in fixture.practice.reading.metrics_of(module)]
+
+
 # A refresh measured a module over the files it read alone: harness/graph's longest file read 56 lines after a refresh,
 # 1,599 after a whole read (card 2f5349326f11).
 with description("a module's measures after a refresh of one of its files") as self:
@@ -627,6 +652,33 @@ with description("a module's measures after a refresh of one of its files") as s
             self.fixture = _refreshed_measures(files, "shop/cart.py", {"lizard": LinesLizard, "radon": MeasuresNothing}, kept=False)
 
         with it("should measure again the module's files the graph read classes from, and keep the longer one"):
+            expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines_file"])).to(equal({"longest_file_lines_file": "shop/invoice.py"}))
+
+    # Card 4cf85933af2c: the first body changed by hand in a module after the graph opened measured every file of the
+    # module, 1.6 s for 98 files, though the refresh ran no rule to read it.
+    with context("that runs no rules, in a module no check has measured"):
+        with before.all:
+            self.made_all = SPEC_FOLDERS.since()
+            self.asked: list[str] = []
+            self.fixture = _changed_by_hand(self.asked)
+            self.shown = _said_of_module(self.fixture)
+            self.asked_by_refresh = sorted(set(self.asked))
+            self.asked.clear()
+            self.fixture.practice.reading.graph.reads.refresh([str(self.fixture.root / "shop/cart.py")], apart=False)
+
+        with after.all:
+            self.made_all.remove()
+
+        with it("should measure only the file changed"):
+            expect(self.asked_by_refresh).to(equal(["cart.py"]))
+
+        with it("should say of the module's measures that they are not measured yet, never nothing and never zero"):
+            expect([said for said in self.shown if said.startswith(LONGEST_FILE_LINES.label)]).to(equal([f"{LONGEST_FILE_LINES.label}: not measured yet, limit 800"]))
+
+        with it("should measure the rest of the module at its next check, every file on disk in it"):
+            expect(sorted(set(self.asked))).to(equal(["cart.py", "invoice.py", "rates.py"]))
+
+        with it("should then say the module's longest file"):
             expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines_file"])).to(equal({"longest_file_lines_file": "shop/invoice.py"}))
 
     with context("with a block of code the refreshed file's module repeats in a file the refresh did not read"):

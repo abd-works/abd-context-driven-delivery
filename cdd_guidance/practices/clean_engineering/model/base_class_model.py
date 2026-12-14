@@ -1410,10 +1410,10 @@ class ModuleSourceFacts:
         for name, fact in ModuleContext(folder).folder_facts().items():
             setattr(self._module, name, fact)
 
-    def take_public_sources(self, documentation: List[str]) -> None:
-        """Keep the facts the folder's public source files give, from the documentation each writes: how many there
-        are, and whether their documentation carries internal design notes."""
-        public = PublicSources(documentation)
+    def take_public_sources(self, internal_notes: List[str]) -> None:
+        """Keep the facts the folder's public source files give, from the internal design notes each one's documentation
+        carries (``internal_notes_in``): how many files there are, and whether any carries such notes."""
+        public = PublicSources(internal_notes)
         self._module.public_source_files = public.count
         self._module.public_source_internal = public.internal_notes()
 

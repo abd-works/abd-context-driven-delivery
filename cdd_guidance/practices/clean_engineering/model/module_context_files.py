@@ -165,22 +165,26 @@ class ModuleContext:
         }
 
 
-class PublicSources:
-    """<<Value Object>> The documentation of a folder's public source files, each file's doc strings and comments."""
+def internal_notes_in(documentation: str) -> str:
+    """Whether a source file's doc strings and comments carry internal design notes: 'heading' for an internal-design
+    section heading, 'mixed' for internal notes inline, else ''."""
+    if _INTERNAL_MARKDOWN.search(documentation):
+        return "heading"
+    return "mixed" if "## Internal" in documentation or "_ holds " in documentation else ""
 
-    def __init__(self, documentation: List[str]) -> None:
-        self._documentation = documentation
+
+class PublicSources:
+    """<<Value Object>> The public source files of a folder, each by the internal design notes its documentation
+    carries (``internal_notes_in``)."""
+
+    def __init__(self, notes: List[str]) -> None:
+        self._notes = notes
 
     @property
     def count(self) -> int:
-        return len(self._documentation)
+        return len(self._notes)
 
     def internal_notes(self) -> str:
-        """Whether the documentation carries internal design notes: 'heading' for an internal-design section heading,
-        'mixed' for internal notes inline, else ''."""
-        text = "\n".join(self._documentation)
-        if _INTERNAL_MARKDOWN.search(text):
-            return "heading"
-        if "## Internal" in text or "_ holds " in text:
-            return "mixed"
-        return ""
+        """The notes the folder's files carry: 'heading' when one writes a heading, 'mixed' when one writes them inline,
+        else ''."""
+        return next((kind for kind in ("heading", "mixed") if kind in self._notes), "")

@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.clean_engineering.measures.code_measures import CLASS, CLASSES_DEPENDED_ON, FUNCTION, MEASURES, METHODS_SET_OFF, MODULE, ChosenTools, CodeMeasure, MeasureNotTaken
+from cdd_guidance.practices.clean_engineering.measures.code_measures import CLASS, CLASSES_DEPENDED_ON, FUNCTION, MEASURES, METHODS_SET_OFF, MODULE, TOTAL_COMPLEXITY, ChosenTools, CodeMeasure, MeasureNotTaken
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import MeasuredNode, MeasuringTool, ToolDoesNotTakeMeasure
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
@@ -26,6 +26,11 @@ _LANGUAGE_OF = {suffix: language.name for language in CODE_LANGUAGES for suffix 
 # taken over all of them: its longest file read 56 lines after a refresh and 1,599 after a whole read (card
 # 2f5349326f11).
 FILES_MEASURED_FACT = "files_measured"
+# The fact a module keeps of which of its measures were taken since its files last changed, by name: any other is not
+# measured yet, whatever the module, so nobody reads a missing figure as none or as zero. A body changed by hand runs no
+# rule, so it measures its own file alone, and the module's next check measures the rest: measuring every file of a
+# module at its first change took 1.6 s for 98 files (card 4cf85933af2c).
+MEASURES_TAKEN_FACT = "measures_taken"
 # The measures of a class counted from its edges and its members' edges alone, which a refresh takes again of a class
 # of a file it did not read whose edges came or went, as its calls into a file read again are linked again.
 _READ_FROM_EDGES = (CLASSES_DEPENDED_ON, METHODS_SET_OFF)
@@ -38,8 +43,10 @@ class CheckedCodeMeasures:
     not installed, is kept as its reason on the first function or class of the file it was asked of, and on the
     module, so its rule reports it once for the file and not for every function in it."""
 
-    def __init__(self, reading: "MeasuredReading", files: list[Path], chosen: ChosenTools, tools: dict[str, type[MeasuringTool]], linked_again: list["Node"] = ()) -> None:
+    def __init__(self, reading: "MeasuredReading", files: list[Path], chosen: ChosenTools, tools: dict[str, type[MeasuringTool]], linked_again: list["Node"] = (), checking: bool = True) -> None:
         self._reading = reading
+        # Whether the rules run once these are kept, so each file of a module is measured, and not the files named alone.
+        self._checking = checking
         # The classes of other files whose edges a refresh changed, whose measures read from edges are taken again.
         self._linked_again = linked_again
         self._chosen = chosen
@@ -53,9 +60,6 @@ class CheckedCodeMeasures:
         # Each checked production code file, by its path from the source root.
         self._files = {relative: file for relative, file in named.items() if relative and self._is_production_code(relative, file)}
         self._root = root
-        # Each production code file a node of the graph was read from, by its path from the source root, found when a
-        # module is first measured.
-        self._held: dict[str, Path] | None = None
 
     def take(self) -> None:
         """Keep each measure of each function, class and module read from the checked files on its node."""
@@ -89,13 +93,6 @@ class CheckedCodeMeasures:
     def _is_production_code(self, relative: str, file: Path) -> bool:
         return file.suffix in _LANGUAGE_OF and not self._reading.test_code.is_test_code(relative)
 
-    def _held_files(self) -> dict[str, Path]:
-        """Each production code file the graph read a class or a member from, and that is still on disk."""
-        if self._held is None:
-            named = self._reading.in_graph.files_read("OoadClass", "Operation", "Property")
-            self._held = {relative: self._root / relative for relative in sorted(filter(None, named)) if self._is_production_code(relative, Path(relative))}
-        return self._held
-
     def _is_measured_class(self, node: "Node") -> bool:
         """A class read from code: neither one only a model document describes, nor the holder of a file's functions."""
         return node.type == "OoadClass" and not node.get_fact(DESCRIBED_FACT) and node.name != MODULE_FUNCTION_HOLDER
@@ -116,25 +113,53 @@ class CheckedCodeMeasures:
         return is_under(relative, module.source.file or "") and not any(is_under(relative, inner) for inner in nested)
 
     def _measure_module(self, module: "Node", nested: list[str]) -> None:
-        """Keep the module's measures, each taken over all its production code files: those the read names, those an
-        earlier read measured, and those the graph read a class or a member from, each still on disk. A measure of one
-        file is asked of a file the read names, or one with no answer to it kept (``FILES_MEASURED_FACT``); every other
-        measure is asked of all the module's files."""
-        kept = dict(module.get_fact(FILES_MEASURED_FACT) or {}) if module.has_fact(FILES_MEASURED_FACT) else {}
-        named = {relative: file for relative, file in self._files.items() if self._holds(module, relative, nested)}
-        earlier = {**{relative: self._root / relative for relative in kept}, **self._held_files()}
-        earlier = {relative: file for relative, file in earlier.items() if relative not in named and self._holds(module, relative, nested) and file.is_file()}
-        files = dict(sorted({**named, **earlier}.items()))
-        answered = {relative: {} if relative in named else dict(kept.get(relative) or {}) for relative in files}
-        for measure in (measure for measure in MEASURES if measure.of == MODULE and self._chosen.supplied_by_a_tool(measure)):
-            if measure.combined is None:
+        """Keep the module's measures, each taken over all its production code files on disk, whether or not the graph
+        read them. A measure of one file is asked of a file the read names, and, when the rules run next, of each with no
+        answer to it kept (``FILES_MEASURED_FACT``). The module's measures are taken once each of its files is measured;
+        until then, and for one compared with every other file until the rules run, none is kept
+        (``MEASURES_TAKEN_FACT``), never the one taken before the file changed."""
+        files = self._files_of(module, nested)
+        kept = module.get_fact(FILES_MEASURED_FACT) if module.has_fact(FILES_MEASURED_FACT) else {}
+        answered = {relative: {} if relative in self._files else dict(kept.get(relative) or {}) for relative in files}
+        measures = [measure for measure in MEASURES if measure.of == MODULE and self._chosen.supplied_by_a_tool(measure)]
+        by_file = [measure for measure in measures if measure.combined is not None]
+        unmeasured = [relative for relative, answers in answered.items() if any(measure.name not in answers for measure in by_file)]
+        asked = [relative for relative in unmeasured if self._checking or relative in self._files]
+        for relative in asked:
+            self._measure_file(module, files[relative], by_file, answered[relative])
+        self._measure_classes_of([relative for relative in asked if relative not in self._files])
+        module.set_fact(FILES_MEASURED_FACT, {relative: answers for relative, answers in answered.items() if answers})
+        taken = [measure for measure in measures if len(asked) == len(unmeasured) and (self._checking or not measure.over_every_file)]
+        for measure in measures:
+            if measure not in taken:
+                module.forget_fact(measure.name)
+                module.forget_fact(measure.file_fact)
+            elif measure in by_file:
+                self._keep_combined(module, measure, {relative: answers[measure.name] for relative, answers in answered.items() if answers.get(measure.name) is not None})
+            else:
                 self._measure_as_one(module, measure, self._by_language(files.values()))
-                continue
-            for relative, file in files.items():
-                if measure.name not in answered[relative]:
-                    answered[relative][measure.name] = self._answer(measure, _LANGUAGE_OF[file.suffix], MeasuredNode(module, self._reading, (file,)))
-            self._keep_combined(module, measure, {relative: answers[measure.name] for relative, answers in answered.items() if answers.get(measure.name) is not None})
-        module.set_fact(FILES_MEASURED_FACT, answered)
+        module.set_fact(MEASURES_TAKEN_FACT, [measure.name for measure in taken])
+
+    def _files_of(self, module: "Node", nested: list[str]) -> dict[str, Path]:
+        """The module's production code files, by path from the source root: those on disk and those the read names."""
+        found = {**self._reading.production_files_under(module.source.file or ""), **self._files}
+        return {relative: found[relative] for relative in sorted(found) if self._holds(module, relative, nested)}
+
+    def _measure_file(self, module: "Node", file: Path, measures: list[CodeMeasure], answers: dict[str, float | int | None]) -> None:
+        """Keep in answers each of measures, taken of the module's one file, that it holds no answer to."""
+        for measure in measures:
+            if measure.name not in answers:
+                answers[measure.name] = self._answer(measure, _LANGUAGE_OF[file.suffix], MeasuredNode(module, self._reading, (file,)))
+
+    def _measure_classes_of(self, files: list[str]) -> None:
+        """Keep the total complexity of each class of files, a module's files measured now though the read does not name
+        them: the module's average is taken over every class of it."""
+        if not files or not self._chosen.supplied_by_a_tool(TOTAL_COMPLEXITY):
+            return
+        for node in self._reading.in_graph.naming_lines_where(set(files).__contains__):
+            if self._is_measured_class(node):
+                file = self._root / node.source.file
+                self._measure_as_one(node, TOTAL_COMPLEXITY, {_LANGUAGE_OF[file.suffix]: (file,)})
 
     def _by_language(self, files) -> dict[str, tuple[Path, ...]]:
         found: dict[str, tuple[Path, ...]] = {}

@@ -39,12 +39,13 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUC
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
-from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, internal_notes_in
 from cdd_guidance.practices.source_code import ScriptImports
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
     from harness.graph.graph import Node
+    from harness.graph.load_scope import LoadScope
 
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
     from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -69,6 +70,16 @@ OUTSIDE_FACT = "imported_classes_outside"
 # and the reason (``UNREADABLE_REASON``) apart, so the path is never read back out of a sentence.
 UNREADABLE_SOURCES = "unreadable_sources"
 UNREADABLE_FILE, UNREADABLE_REASON = "file", "reason"
+# What each public source file of a folder said of itself when a read last parsed it, kept on the folder's node by the
+# file's name and saved with the graph: the digest of the text parsed, the internal design notes its documentation
+# carries (``internal_notes_in``), and the reason it does not parse, when it does not. A folder's facts count every public
+# file in it, so a refresh of one file parsed each of its siblings again, about 1.3 s of each one-file refresh of this
+# repository (#187), and the first refresh after a start still did (card 4cf85933af2c); a sibling is parsed again only
+# when its text is no longer the text parsed. The text, not the file's modification time and size, says so: an edit made
+# while a read parsed the file, or one of the same size within the time the file system can tell apart, leaves both as
+# they were.
+PUBLIC_SOURCES_READ = "public_sources_read"
+SOURCE_DIGEST, SOURCE_NOTES = "digest", "internal_notes"
 # The fidelities a class is read at, by name: model while none of its operations has a body, code once one has.
 MODEL_FIDELITY, CODE_FIDELITY = "model", "code"
 # A name a type hint writes, as the code spells an identifier: each is resolved by the file the hint is written in.
@@ -102,8 +113,8 @@ class CodeRead:
         # Each file whose parse this read decides, by parsing it or by what was kept for it, so its folder lists it as
         # not parsing only as this read finds it.
         self._decided: set[Path] = set()
-        # The digest of the text each file this read parsed was parsed from, by its resolved path (*KeptDocumentation*).
-        self._parsed_texts: dict[Path, bytes] = {}
+        # The digest of the text each file this read parsed was parsed from, by its resolved path (``PUBLIC_SOURCES_READ``).
+        self._parsed_texts: dict[Path, str] = {}
 
     def read(self) -> None:
         """Parse the files, add the folders, classes, and members they hold, join or add each class a model document
@@ -155,7 +166,7 @@ class CodeRead:
         text = self._text_of(file)
         if text is None:
             return None
-        self._parsed_texts[resolved] = text_digest(text)
+        self._parsed_texts[resolved] = text_digest(text).hex()
         try:
             parsed = self._reading.practice.formats.for_file(file).parse(text)
         except UnreadableSource as unreadable:
@@ -179,35 +190,30 @@ class CodeRead:
             return None
 
     def _record_public_sources(self) -> None:
-        """Give each folder the documentation of its own public source files: each one this read parsed, and each one
-        an edited-file scope left out, as an earlier read kept it while the file holds the text that read parsed, else
-        read now (*KeptDocumentation*). A file that cannot be read counts as a file with no documentation. What was kept
-        for a file no longer in its folder is dropped."""
-        kept = self._reading.kept_documentation
+        """Give each folder what its own public source files document: each one this read parsed, and each one an
+        edited-file scope left out, as an earlier read kept it on the folder's node while the file holds the text that
+        read parsed, else read now (``PUBLIC_SOURCES_READ``). A file that cannot be read counts as a file with no
+        documentation and is kept nowhere, so the next read tries it again."""
         for folder, directory, paths in self._folders.public_files():
             # Each file by its whole path, the folder's worked out once for the files listed in it (card 2f5349326f11).
-            whole = directory.resolve()
-            kept.forget_all_in_but(whole, {whole / path.name for path in paths})
-            folder.source_facts.take_public_sources([self._documentation_of(path, whole / path.name, kept) for path in paths])
+            whole, before = directory.resolve(), self._folders.public_sources_read_before(folder, directory)
+            read = {path.name: self._public_source_read(path, whole / path.name, before.get(path.name)) for path in paths}
+            folder.source_facts.take_public_sources([source[SOURCE_NOTES] for source in read.values()])
+            folder.set_fact(PUBLIC_SOURCES_READ, {name: source for name, source in read.items() if source[SOURCE_DIGEST]})
 
-    def _documentation_of(self, path: Path, resolved: Path, kept: "KeptDocumentation") -> str:
-        """The documentation the public source file at path, resolved its whole path, writes: from this read's parse when it parsed the file, else
-        as kept while the file holds the text it was parsed from, else read now, without the file's classes; kept for
-        the next read either way, under the digest of the text read. A file that does not parse is kept on its folder
-        with the reason either way."""
+    def _public_source_read(self, path: Path, resolved: Path, before: dict | None) -> dict:
+        """What the public source file at path, resolved its whole path, says of itself: as before, what an earlier read
+        kept, while the file holds the text that read parsed; else from this read's parse when it parsed the file, or
+        read now, without the file's classes. A file that does not parse is kept on its folder with the reason either
+        way."""
         self._decided.add(path)
-        found = kept.of(resolved) if resolved not in self._tried else None
-        if found is None:
-            if resolved in self._tried:
-                module = self._tried[resolved]
-                documented = module.documentation if module is not None else ""
-            else:
-                documented = self._documentation_read(path)
-            found = (documented, self._unreadable.get(path))
-            kept.keep(resolved, self._parsed_texts.get(resolved), *found)
-        elif found[1] is not None:
-            self._unreadable[path] = found[1]
-        return found[0]
+        if before is not None and resolved not in self._tried and before[SOURCE_DIGEST] == _digest_of(resolved):
+            if before[UNREADABLE_REASON] is not None:
+                self._unreadable[path] = before[UNREADABLE_REASON]
+            return before
+        module = self._tried.get(resolved)
+        documented = module.documentation if module is not None else "" if resolved in self._tried else self._documentation_read(path)
+        return {SOURCE_DIGEST: self._parsed_texts.get(resolved), SOURCE_NOTES: internal_notes_in(documented), UNREADABLE_REASON: self._unreadable.get(path)}
 
     def _documentation_read(self, path: Path) -> str:
         """What the file at path documents, read by its language's class model; nothing for one that does not parse,
@@ -215,7 +221,7 @@ class CodeRead:
         text = self._text_of(path)
         if text is None:
             return ""
-        self._parsed_texts[path.resolve()] = text_digest(text)
+        self._parsed_texts[path.resolve()] = text_digest(text).hex()
         try:
             return self._reading.practice.formats.for_file(path).documentation_in(text)
         except UnreadableSource as unreadable:
@@ -223,43 +229,11 @@ class CodeRead:
             return ""
 
 
-class KeptDocumentation:
-    """The documentation each public source file wrote when a read last parsed it, and the reason it did not parse
-    when it did not, with the digest of the text that read parsed, kept on the practice's reading from one read to the
-    next. A folder's facts count the documentation of every public source file in it, and keep each one that does not
-    parse, so a refresh of one file parsed each of its siblings again, about 1.3 s of each one-file refresh of this
-    repository (#187); a sibling is parsed again only when its text is no longer the text parsed. The text, not the
-    file's modification time and size, says so: an edit made while a read parsed the file, or one of the same size
-    within the time the file system can tell apart, leaves the time and size as they were kept."""
-
-    def __init__(self) -> None:
-        self._kept: dict[Path, tuple[bytes, str, str | None]] = {}
-
-    def __contains__(self, file: Path) -> bool:
-        return file in self._kept
-
-    def keep(self, file: Path, parsed_text: bytes | None, documentation: str, unreadable: str | None) -> None:
-        """Keep what the file at file documents, parsed from the text whose digest is parsed_text; nothing for a file
-        whose text no read could take, which is read again each time."""
-        if parsed_text is not None:
-            self._kept[file] = (parsed_text, documentation, unreadable)
-
-    def of(self, file: Path) -> tuple[str, str | None] | None:
-        """The documentation kept for the file at file, with the reason it did not parse or none, while it holds the
-        text it was parsed from; none otherwise."""
-        kept = self._kept.get(file)
-        return (kept[1], kept[2]) if kept is not None and kept[0] == _digest_of(file) else None
-
-    def forget_all_in_but(self, directory: Path, files: set[Path]) -> None:
-        """Drop what is kept for each file of directory but files, the ones still in it."""
-        for gone in [file for file in self._kept if file.parent == directory and file not in files]:
-            del self._kept[gone]
-
-
-def _digest_of(file: Path) -> bytes | None:
-    """The digest of the text the file holds now; none for a file the disk cannot give as text."""
+def _digest_of(file: Path) -> str | None:
+    """The digest of the text the file holds now, as a folder's node keeps it; none for a file the disk cannot give as
+    text."""
     try:
-        return text_digest(file.read_text(encoding=SOURCE_ENCODING))
+        return text_digest(file.read_text(encoding=SOURCE_ENCODING)).hex()
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -773,13 +747,14 @@ class CodeFolders:
     is added as, and what its production files import. A module owns a module card (``.context/module-context.md``);
     any other folder with source is a package. With an edited-file scope, only the folders holding those files."""
 
-    def __init__(self, reading: "GraphReading") -> None:
+    def __init__(self, reading: "GraphReading", scope: "LoadScope | None" = None) -> None:
+        """The folders of scope, as reading names them, or of the read under way when none is given."""
         self._graph = reading.graph
         self._in_graph = reading.in_graph
         self._test_code = reading.test_code
         self._root = Path(self._in_graph.source_root)
         self._suffixes = reading.practice.formats.suffixes
-        self._scope = reading.scope
+        self._scope = reading.scope if scope is None else scope
         self._modules: dict[str, Module] = self._found(self._scope.folders)
         self._nodes: "dict[str, Node]" = {}
         self._imports: dict[str, list[str]] = {relative: [] for relative in self._modules}
@@ -793,6 +768,15 @@ class CodeFolders:
             found.append((folder, directory, sorted(path for path in paths if self._is_public_source(path.name))))
         return found
 
+    def public_sources_read_before(self, module: Module, directory: Path) -> dict[str, dict]:
+        """What the folder's node keeps of the public source files a read before this one parsed, by file name; none for
+        a folder the graph does not hold yet."""
+        node = self._in_graph.node(self._node_id(directory.relative_to(self._root).as_posix(), module))
+        return node.get_fact(PUBLIC_SOURCES_READ) if node is not None and node.has_fact(PUBLIC_SOURCES_READ) else {}
+
+    def _node_id(self, relative: str, module: Module) -> str:
+        return f"clean_engineering:{module.type}:{relative}"
+
     def _is_public_source(self, file_name: str) -> bool:
         """True for a file of a folder other modules may read: production code whose name does not start with `_`."""
         return not file_name.startswith("_") and not self._test_code.is_test_code(file_name)
@@ -801,7 +785,7 @@ class CodeFolders:
         """Add each folder to the graph as its Module's node. A folder the graph holds already, as a refresh of one of
         its files finds it, keeps its node, which takes what the folder says now."""
         for relative, module in self._modules.items():
-            node = self._in_graph.add(module, f"clean_engineering:{module.type}:{relative}", Location(relative, 1, 1))
+            node = self._in_graph.add(module, self._node_id(relative, module), Location(relative, 1, 1))
             if node is not module:
                 self._read_again(node, relative, module)
             self._nodes[relative] = node
