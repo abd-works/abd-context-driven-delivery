@@ -538,13 +538,14 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
     def _story_block_moved(self, story: StoryNode, node: Node, place: Location, paths: tuple[str, str]) -> None:
         """Move story's block written at place, node's place in a shared story test, as ``story_blocks_moved`` moves
-        each; paths are the story's old and new path, whose folders a module the block's file imports moves between."""
+        each; paths are the story's old and new path, whose folders a module the block's file imports moves between. A story
+        held at no line there is refused (*OwnLinesNotWritten*), since no line of the file is its block."""
         texts, root = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root)
         shared = root / place.file
         own = self._session.paths.path_named(self.story_file_of(story.name, story.parent)).with_name(f"{Name(story.name).snake}{_code_suffix(shared.name)}")
         if long_path(own).exists():
             raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the block of {story.name} in {shared} has nowhere to go")
-        first, last = self._block_span(type(story), story.name, node, place)
+        first, last = _first_and_last(self._block_written(type(story), story.name, node, place).own_span_lines(texts, place, "move"))
         lines = list(texts.of(shared))
         header = lines[:self._first_block_line(place.file, Format.from_extension(shared.suffix).name) - 1]
         if own.name.lower().endswith(SCRIPT_SUFFIXES):
@@ -562,15 +563,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         texts.write(own, [*header, *block])
         self._session.session_graph.changed_in_place([shared, own], moved.made, [self._practice.key])
 
-    def _block_span(self, kind: type, name: str, node: Node, place: Location) -> tuple[int, int]:
-        """The first and last line of the block a story test writes the story called name as at place, node's place
-        there, the comment lines above it that describe the story among them, as the format's adapter reads the block of
-        a story of kind."""
+    def _block_written(self, kind: type, name: str, node: Node, place: Location) -> StoryNode:
+        """The story called name as the story test at place, node's place there, writes it: a story of kind, written by
+        the format's adapter, whose own span is its block there, the comment lines above it that describe the story
+        among them. A move of the block takes its span as an edit (``own_span_lines``), refused for a story held at no
+        line of the file; a read of it takes its span as a read (``own_span_lines_read``), none there."""
         format = Format.from_extension(Path(place.file).suffix).name
-        adapter = node.practice.formats.adapter_class(format)
-        block = kind.kind_written_by(adapter).named(name).standing_on(node).own_span_lines(self._session.graph.file_texts, place, "block")
-        at = block.location_of(0, len(block.text) - 1)
-        return at.line, at.end_line
+        return kind.kind_written_by(node.practice.formats.adapter_class(format)).named(name).standing_on(node)
 
     def _first_block_line(self, file: str, format: str) -> int:
         """The first line of the first story's block in file, a story test of format: what is above it every story of
@@ -578,13 +577,11 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Story
 
-        in_graph = self._practice.reading.in_graph
-        lines = []
-        for story in in_graph.nodes("Story"):
-            for node, place in self.code_places_of(story.path, format):
-                if place.file == file:
-                    lines.append(self._block_span(Story, story.name, node, place)[0])
-        return min(lines)
+        texts = self._session.graph.file_texts
+        held = [(story, node, place) for story in self._practice.reading.in_graph.nodes("Story") for node, place in self.code_places_of(story.path, format) if place.file == file]
+        # A story held at no line of the file reads no block there, and leaves the first line to the others.
+        blocks = [self._block_written(Story, story.name, node, place).own_span_lines_read(texts, place) for story, node, place in held]
+        return min(_first_and_last(block)[0] for block in blocks if block is not None)
 
     def _shared_examples(self, file: str) -> dict[str, list[str]]:
         """The examples the scenarios file named file writes above its stories, by the heading of the table each is a
@@ -1497,6 +1494,12 @@ class UnopenedStoryMap:
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+
+def _first_and_last(block: NodeLines) -> tuple[int, int]:
+    """The first and last line of the file block, a story's block in a story test, is written on."""
+    at = block.location_of(0, len(block.text) - 1)
+    return at.line, at.end_line
 
 
 def _code_suffix(name: str) -> str:

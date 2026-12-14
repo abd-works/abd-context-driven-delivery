@@ -587,10 +587,18 @@ class PersistentNode(ModelNode):
 
     def own_span_lines(self, texts: FileTexts, place: Location | None, edit: str) -> NodeLines | None:
         """Its own span, as its kind spans it (``span_lines``), at place, else at the lines it is read from: the one way
-        every edit and every read of a node's own span takes it. A node at no line has no span, and refuses edit
+        every edit of a node's own span takes it. A node at no line has no span, and refuses edit
         (*OwnLinesNotWritten*, at line 0) before any line is read or written (``_has_lines``)."""
         if not self._has_lines(place):
             raise OwnLinesNotWritten(self, edit, 0)
+        return self.span_lines(texts, place)
+
+    def own_span_lines_read(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
+        """Its own span, as ``own_span_lines`` takes it, for a read that changes no line, such as a graph refresh, a
+        validation or an explorer view: none for a node at no line, since no line of the file is its own, and a read
+        of one node held at no line must not fail the read of every other (card 8e3551076199)."""
+        if not self._has_lines(place):
+            return None
         return self.span_lines(texts, place)
 
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines | None:

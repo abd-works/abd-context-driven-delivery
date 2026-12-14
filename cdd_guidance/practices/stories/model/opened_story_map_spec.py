@@ -15,7 +15,7 @@ from harness.graph.change_log import NodeChange
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
-from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap
+from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT, Epic, Story, StoryMap
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 _MAP_FILE = ".context/story-map.md"
@@ -119,6 +119,20 @@ def _headed(story_map: StoryMap) -> list[tuple]:
     """What the heading of each epic and story of story_map says, in map order."""
     parts = [part for part in story_map.written_parts if isinstance(part, (Epic, Story))]
     return [(part.name, part.read_path, getattr(part, "actors", None), getattr(part, "kind", None)) for part in parts]
+
+
+def _held_at_no_line_of(part, file: str) -> None:
+    """Have the graph hold part at no line of file, as a saved graph keeps a node at line 0 when its read placed it at
+    none: each node at its path read from file at line 0, every other one written there no longer, and one of them
+    headed there at line 0."""
+    in_graph = part.persisted_on.practices.named("stories").reading.in_graph
+    held = in_graph.nodes_at_path(part.read_path)
+    for node in held:
+        if node.source is not None and node.source.file == file:
+            node.source.start_line, node.source.end_line = 0, 0
+        else:
+            node.not_written_in(file)
+    held[0].set_fact(HEADED_IN_FACT, [(file, 0)])
 
 
 def _map_read_again(project: _Project) -> StoryMap:
@@ -363,6 +377,20 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should leave its scenarios file as it was"):
             expect(self.project.text(_UNMAPPED_FILE)).to(equal(_UNMAPPED))
+
+    # A read of a node at no line reads nothing; only an edit of it is refused (card 8e3551076199).
+    with context("of a scenario the graph holds at no line of the story test that writes it in Python, its steps read there"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_STORY_TEST_FILE, _STORY_TEST)
+            self.scenario = self.project.story(_SCENARIOS_FILE, "Gift Order").scenarios[0]
+            _held_at_no_line_of(self.scenario, _STORY_TEST_FILE)
+
+        with after.all:
+            self.project.removed()
+
+        with it("should read no step there, refusing nothing"):
+            expect(self.scenario.step_chains_written_in_code("python", _STORY_TEST_FILE)).to(equal([]))
 
 
 _CHAT = "c0ffee00-1111-2222-3333-444455556666"

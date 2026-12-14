@@ -556,14 +556,14 @@ class StoryNode(PersistentNode, ABC):
         """The first line in file, a story test of format, of each step its block there writes, in order, each followed
         by the first line of each step chained onto it: each part of its block read as a step by the format's kind of
         step (``span_read``), a continuation, And or But, put in the chain of the step it continues. None when file
-        writes no block of it."""
+        writes no block of it, or holds it at no line (``own_span_lines_read``)."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file]
         if not held:
             return []
         node, place = held[0]
         adapter = node.practice.formats.adapter_class(format)
         written = type(self).kind_written_by(adapter).named(self.name).standing_on(node)
-        lines = written.own_span_lines(self.persisted_on.file_texts, place, "step_chains")
+        lines = written.own_span_lines_read(self.persisted_on.file_texts, place)
         read = written.span_read(lines.text, adapter) if lines is not None else None
         if read is None:
             return []

@@ -2612,6 +2612,27 @@ with description("a story map edited through its tools") as self:
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
                 expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
 
+        # A read of a node at no line reads nothing; only an edit of it is refused (card 8e3551076199).
+        with context("with a story moved out of the story test in Python it shares with a story the graph also heads at no line of it"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(SHARED_STORY_TEST_FILE, SHARED_STORY_TEST)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
+                stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                kanban = next(node for node in stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar") if node.type == "Story")
+                kanban.set_fact("headed_in", [*(kanban.get_fact("headed_in") or []), (SHARED_STORY_TEST_FILE, 0)])
+                self.project.call_from_chat("story.move_before", **self.project.named("Open Story UI Side Panel From Chat Bar"), other=self.project.named("Host The App"))
+                self.own_test = "story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should write its block in its own story test, below what the shared story test writes above its stories"):
+                expect(self.project.text(self.own_test)).to(equal(_SHARED_STORY_TEST_HEAD + _STORY_UI_BLOCK))
+
         with context("with a story moved one level deeper, under a sub-epic of another epic, out of the story test in TypeScript it shares with its sub-epic's other stories (card c13e024f9ee0)"):
             with before.all:
                 self.project = StoryMapProject.fresh()
