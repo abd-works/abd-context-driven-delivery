@@ -224,6 +224,16 @@ with description("DDD's reading of a working copy into the graph"):
             self.reopened.reads.open_saved(built.root)
             self.facts_before = dict(cart_root(self.reopened).facts)
             (built.root / "src/invoice/invoice.ts").rename(built.root / "src/invoice/bill.ts")
+            # What the refresh's reach noted, asked as its build finishes: the build lets go of the reach once it is
+            # done (card d8e1a081e014).
+            build, finish = self.reopened.build, self.reopened.build._finish
+            self.noted = set()
+
+            def finished(task) -> None:
+                self.noted = build.change_so_far(self.reopened.practices.named("ddd")).facts
+                finish(task)
+
+            build._finish = finished
             self.reopened.refresh([str(built.root / "src/invoice/invoice.ts"), str(built.root / "src/invoice/bill.ts")])
             # The fixture keeps the folder the reopened graph reads, which goes when the fixture does.
             self.kept_folder = built
@@ -238,8 +248,7 @@ with description("DDD's reading of a working copy into the graph"):
         with it("should tell the refresh each fact of the kept root it changed"):
             now = cart_root(self.reopened).facts
             changed = {key for key in self.facts_before.keys() | now.keys() if self.facts_before.get(key) != now.get(key)}
-            noted = self.reopened.build.change_so_far(self.reopened.practices.named("ddd")).facts
-            expect((bool(changed), sorted(changed - noted))).to(equal((True, [])))
+            expect((bool(changed), sorted(changed - self.noted))).to(equal((True, [])))
 
 
 with description("DDD's reading of a building block whose class a Clean Engineering model document describes"):

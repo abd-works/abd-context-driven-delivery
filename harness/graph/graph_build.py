@@ -1035,8 +1035,8 @@ class GraphBuild:
 
     @property
     def refreshing(self) -> bool:
-        """Whether the build under way in this process, or the last one when none is, is a refresh, whose reach notes
-        what it changes (*RuleReach*) until the next build starts."""
+        """Whether the build under way in this process is a refresh, whose reach notes what it changes (*RuleReach*)
+        until the build is done."""
         return self._reach is not None
 
     def facts_may_be_set_on(self, node: Node) -> bool:
@@ -1310,9 +1310,22 @@ class GraphBuild:
         self._warming = task.warms
         try:
             self._carry_out(task.step, task.checks, task.rules_batch)
+            self._warming = False
+            self._finish(task)
         finally:
             self._warming = False
-        self._finish(task)
+            self._reach_let_go()
+
+    def _reach_let_go(self) -> None:
+        """Let go of the reach of the refresh just built, and have each open practice settle the places it keeps
+        (``PlacesHeld.settle``), so neither keeps the nodes the refresh let go of once it is done: kept until the next
+        build, the reach's nodes from before and the places' nodes let go of kept the 26,000 nodes a refresh of 360 files
+        replaced, and the 380,000 edges they reach, about 270 MB, alive in a kept worker (card d8e1a081e014)."""
+        if self._reach is None:
+            return
+        self._reach = None
+        for practice in self.graph.practices.opened.values():
+            practice.reading.in_graph.places.settle()
 
     def _hold(self, saved: SavedGraph) -> None:
         self.graph.practices.hold(saved)

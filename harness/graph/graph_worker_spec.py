@@ -506,6 +506,43 @@ with description("a kept graph worker that restored the graph its order names fr
         expect(_kept_worker_restored_from_the_saved_file()).to(equal([True, True]))
 
 
+def _restored_nodes_alive_after_a_refresh_of_their_file() -> list[str]:
+    """Have a kept worker restore a graph's saved file holding a class that owns two operations, as its first order, then
+    carry out a refresh of the class's file; the names of the nodes it restored that are still alive once the refresh
+    answered and the garbage is collected."""
+    folder = Path(SPEC_FOLDERS.made())
+    saved = folder / GRAPH_FILE_NAME
+    shop = folder / "src" / "shop.py"
+    shop.parent.mkdir(parents=True)
+    shop.write_text("class Cart:\n    def total(self) -> int:\n        return 0\n\n    def count(self) -> int:\n        return 1\n", encoding="utf-8")
+    cart, total, count = "clean_engineering:OoadClass:src/shop.py:Cart", "clean_engineering:Operation:src/shop.py:total:Cart", "clean_engineering:Operation:src/shop.py:count:Cart"
+    nodes = [SavedNode({"node_id": node_id, "name": node_id.split(":")[3], "type": kind, "practice": "clean_engineering", "file": "src/shop.py", "line": 1, "end_line": 6, "stage": "", "facts": {}}) for node_id, kind in [(cart, "OoadClass"), (total, "Operation"), (count, "Operation")]]
+    owns = EdgeType("owns", 2, "direct")
+    SavedGraph([], {"clean_engineering": SavedPractice.from_fields("clean_engineering", str(folder), {}, nodes, [Edge(owns, cart, total), Edge(owns, cart, count)], [])}).written_at(saved)
+    try:
+        graph = Graph()
+        graph.scope = LoadScope(folder).refreshing([])
+        graph.practices.choose({graph.practices.held["clean_engineering"]: folder})
+        (folder / "restore.json").write_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), saved, file_stamp(saved)).text, encoding="utf-8")
+        kept = KeptGraph()
+        kept.carry_out(str(folder / "restore.json"), str(folder / "restored.json"), str(folder / "restored-changes.json"))
+        restored = [weakref.ref(node) for node in kept._graph.practices.opened["clean_engineering"].reading.in_graph.nodes()]
+        graph.scope = LoadScope(folder).refreshing([str(shop)])
+        (folder / "refresh.json").write_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), folder / "restored.json").text, encoding="utf-8")
+        kept.carry_out(str(folder / "refresh.json"), str(folder / "refreshed.json"), str(folder / "refreshed-changes.json"))
+        gc.collect()
+        return sorted(node.name for node in (ref() for ref in restored) if node is not None)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# Card d8e1a081e014: the refresh's reach kept every node held before it, and the places of the nodes it let go of were kept
+# by them, until the next refresh; a refresh of 360 files kept 26,000 nodes and 380,000 edges, about 270 MB, alive.
+with description("a kept graph worker that refreshed a file of the graph it restored from the saved file"):
+    with it("should let go of the nodes it restored from that file once the refresh answered"):
+        expect(_restored_nodes_alive_after_a_refresh_of_their_file()).to(equal([]))
+
+
 _STORY_MAP_FILE = ".context/story-map.md"
 _STORY_MAP = "# (E) Sell Books\n\n## (E) Take Orders\n\n### (S) Customer --> Gift Order\n\n### (S) Customer --> Pay Order\n"
 
