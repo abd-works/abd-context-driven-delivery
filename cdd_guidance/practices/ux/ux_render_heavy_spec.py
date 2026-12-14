@@ -1,5 +1,7 @@
-"""A mockup rendered to its diagram by a chat through a real cdd server: the drawing and the whiteboard, saved beside
-each other in the epic's ``.context``. Heavy: the spec starts a cdd server of its own, on its own port, from a
+"""A mockup rendered to its diagrams by a chat through a real cdd server: the mockup's drawing, saved in the epic's
+``.context``, and the information architecture's whiteboard, saved beside the mockup page, which is none of the
+information architecture's own files. A board is drawn at the information architecture: the mockup's Claude artifact is
+the design canvas (CDR 0006). Heavy: the spec starts a cdd server of its own, on its own port, from a
 throwaway ``~/.cdd``, and works on a throwaway project, so it never reaches the person's server."""
 import asyncio
 import json
@@ -74,9 +76,9 @@ async def _render_view(server: SpecServer, project: Path) -> tuple[bool, str]:
         return bool(result.isError), result.content[0].text
 
 
-async def _render(server: SpecServer, project: Path, format: str) -> tuple[bool, str]:
+async def _render(server: SpecServer, project: Path, guidance: str, format: str) -> tuple[bool, str]:
     async with server.chat(project, _CALL_SECONDS) as chat:
-        arguments = {"guidance": "ux-mockup", "format": format, "paths": [_MOCKUP], "source": "html"}
+        arguments = {"guidance": guidance, "format": format, "paths": [_MOCKUP], "source": "html"}
         result = await chat.call_tool("render.render", arguments=arguments)
         return bool(result.isError), result.content[0].text
 
@@ -93,8 +95,8 @@ with description("a mockup rendered to its diagram through a cdd server") as sel
         (self.project.root / "bookshop").mkdir()
         (self.project.root / _MOCKUP).write_text(mockup_page(), encoding="utf-8")
         self.saved = self.project.root / "bookshop" / ".context"
-        self.drawn = asyncio.run(_render(self.server, self.project.root, "drawio"))
-        self.boarded = asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
+        self.drawn = asyncio.run(_render(self.server, self.project.root, "ux-mockup", "drawio"))
+        self.boarded = asyncio.run(_render(self.server, self.project.root, "ux-ia", "claude_artifact"))
 
     with after.all:
         OPEN_PROJECTS.close_all()
@@ -109,10 +111,10 @@ with description("a mockup rendered to its diagram through a cdd server") as sel
             drawing = (self.saved / "buy-a-book.drawio").read_text(encoding="utf-8")
             expect(served_by_quantity(DrawioUxMap.create().parse(drawing))).to(equal([_SCENARIO_LINK]))
 
-    with context("to whiteboard"):
-        with it("should answer the chat with the board saved beside the drawing"):
+    with context("to the information architecture's whiteboard"):
+        with it("should answer the chat with the board saved beside the mockup page, under the page's own name"):
             failed, answer = self.boarded
-            expect((failed, json.loads(answer)[0]["path"].replace("\\", "/"))).to(equal((False, (self.saved / "buy-a-book.whiteboard").as_posix())))
+            expect((failed, json.loads(answer)[0]["path"].replace("\\", "/"))).to(equal((False, (self.project.root / "bookshop" / "buy-a-book.whiteboard").as_posix())))
 
         with it("should answer the writes that put the board in Claude, the control's card among them"):
             writes = [write for batch in json.loads(self.boarded[1])[0]["batches"] for write in batch]
@@ -121,7 +123,7 @@ with description("a mockup rendered to its diagram through a cdd server") as sel
             )
 
         with it("should save a board that reads back the scenario a control serves, with its link"):
-            board = (self.saved / "buy-a-book.whiteboard").read_text(encoding="utf-8")
+            board = (self.project.root / "bookshop" / "buy-a-book.whiteboard").read_text(encoding="utf-8")
             expect(served_by_quantity(WhiteboardUxMap.create().parse(board))).to(equal([_SCENARIO_LINK]))
 
         with it("should leave the mockup page as it was"):

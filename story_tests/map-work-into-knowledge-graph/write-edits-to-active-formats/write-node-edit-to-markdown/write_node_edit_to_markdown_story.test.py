@@ -596,8 +596,10 @@ with story("Write Node Edit To Markdown"):
         with given("the markdown format is switched off for the Clean Engineering practice's model"):
             self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
             # The modules fidelity has markdown on too, and writes the class's card as the model does, so both are off:
-            # modules keeps drawio, since a fidelity keeps one format at least.
+            # modules keeps drawio and the model python, since a fidelity keeps one format at least and markdown, the
+            # model's current format, is the only one either has chosen until then.
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "modules", "format": "drawio", "is_chosen": True})
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "python", "is_chosen": True})
             for fidelity in ("model", "modules"):
                 self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": fidelity, "format": "markdown", "is_chosen": False})
         with and_("the Agent removed the class NodeChange its code declares, naming it by harness/graph/change_log.py, while harness/graph/.context/change-log-persistence-model.md still holds its card"):

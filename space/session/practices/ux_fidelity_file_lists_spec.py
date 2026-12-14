@@ -1,7 +1,9 @@
 """The files UX's ia and mockup fidelities list in a session, by the fidelity each file's UX map shows: a map with only
 screens, regions and transitions is information architecture, and one whose screens hold controls is a mockup, whatever
 the file is called, once the session's knowledge graph has read it. A drawing or board that draws no UX screen, such as
-another practice's drawing in an epic's .context, is no UX fidelity's, though UX's patterns name it."""
+another practice's drawing in an epic's .context, is no UX fidelity's, though UX's patterns name it. The graph reads a map
+only from UX's current format (CDR 0006), so the project makes the diagram group, drawn in draw.io and as a board,
+UX's current format here."""
 
 import shutil
 from pathlib import Path
@@ -21,6 +23,8 @@ from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _FIDELITIES = ("ia", "mockup")
+# The project's format settings: UX's maps are read from its drawings and boards, not from ux.json.
+_CONFIG = '{"formats": {"ux": {"current": "diagram", "diagram": ["drawio", "claude_artifact"]}}}\n'
 
 
 def _bookshop(with_controls: bool) -> UxMap:
@@ -67,6 +71,8 @@ with description("the files UX's fidelities list in a session working in a folde
         self.home = ExampleHome()
         self.repo = Path(SPEC_FOLDERS.made(prefix="ux-fidelity-file-lists-")).resolve()
         (self.repo / ".git").mkdir()
+        (self.repo / ".context").mkdir()
+        (self.repo / ".context" / "config.json").write_text(_CONFIG, encoding="utf-8")
         self.work = self.repo / "work"
         for name, text in _files().items():
             (self.work / name).parent.mkdir(parents=True, exist_ok=True)
