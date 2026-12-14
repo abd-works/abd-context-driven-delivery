@@ -3,6 +3,7 @@ it was made, with the graph its validation checked saved beside it."""
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import stat
@@ -24,6 +25,8 @@ from space.session.validation.validation_judgment import JUDGMENT_SECTION, Repor
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import FidelitySessionOutput
+
+logger = logging.getLogger(__name__)
 
 # Where, in the session's work folder, the whole graph a validate builds is written for its judge to read: a graph of
 # its own for each report, ignored by git as every saved graph is (``graph.json``), and only the latest of each fidelity
@@ -107,14 +110,23 @@ class ValidationReport:
         FileSwap(self._file).write_text(text)
 
     def remove(self) -> None:
-        """Delete the report and the violations saved beside it. Windows refuses to delete a file marked read-only, so
-        such a file is made writable and deleted again."""
+        """Delete the report and the violations saved beside it, each on its own. A file that cannot be deleted, as on
+        Windows while another process reads it, is logged by name and left for the next validate to remove: the
+        validate removing it has already saved its result, which a failure here would fail."""
         for file in (self._file, self.saved_graph):
             try:
-                file.unlink(missing_ok=True)
-            except PermissionError:
-                os.chmod(file, stat.S_IWRITE | stat.S_IREAD)
-                file.unlink(missing_ok=True)
+                self._delete(file)
+            except OSError as refused:
+                logger.warning("validation report %s left in place, to be removed by the next validate: %s", file, refused)
+
+    def _delete(self, file: Path) -> None:
+        """Delete file; Windows refuses to delete a file marked read-only, so such a file is made writable and deleted
+        again."""
+        try:
+            file.unlink(missing_ok=True)
+        except PermissionError:
+            os.chmod(file, stat.S_IWRITE | stat.S_IREAD)
+            file.unlink(missing_ok=True)
 
     @property
     def is_finished(self) -> bool:

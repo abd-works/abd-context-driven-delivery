@@ -2,6 +2,7 @@
 session that has been validated for weeks holds hundreds of reports, so the folder is listed once while nothing is added
 to it, and a fidelity's latest report is found by reading from the newest back, never by opening every report."""
 
+import logging
 import os
 import threading
 from pathlib import Path
@@ -81,6 +82,25 @@ def _while_patched(owner, name: str, patched, run) -> None:
         run()
     finally:
         patcher.stop()
+
+
+class _LoggedRecords(logging.Handler):
+    """The messages the validation reports' module logs while a run runs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
+
+    def during(self, run) -> None:
+        logger = logging.getLogger(validation_report.__name__)
+        logger.addHandler(self)
+        try:
+            run()
+        finally:
+            logger.removeHandler(self)
 
 
 counts: dict[str, int] = {}
@@ -223,6 +243,37 @@ with description("a session's validation reports folder holding many reports") a
         with it("should leave every report of another fidelity in place"):
             self.ddd.session_output.validation_reports.drop_older(self.saved)
             expect(len(_fidelity(self.folder, "stories-scenarios").session_output.validation_reports.listed())).to(equal(REPORTS_PER_FIDELITY))
+
+        # On Windows another process reading a report holds it, and its removal fails: the validate has saved its result
+        # by then, so the report is left for the next validate to remove instead of failing it.
+        with context("with an older report another process holds open"):
+            with before.each:
+                self.locked = f"ddd-model-20261204T{1:06d}.md"
+                self.logged = _LoggedRecords()
+                real_unlink = Path.unlink
+
+                def unlinking(path, *args, **kwargs):
+                    if Path(path).name == self.locked:
+                        raise PermissionError(13, "The process cannot access the file because it is being used by another process", str(path))
+                    return real_unlink(path, *args, **kwargs)
+
+                self.dropping = lambda: _while_patched(Path, "unlink", unlinking, lambda: self.ddd.session_output.validation_reports.drop_older(self.saved))
+
+            with it("should leave the held report in place"):
+                self.dropping()
+                expect((self.folder / self.locked).is_file()).to(equal(True))
+
+            with it("should still remove the violations saved beside the held report"):
+                self.dropping()
+                expect((self.folder / self.locked).with_suffix(".json").exists()).to(equal(False))
+
+            with it("should still remove every other report it drops"):
+                self.dropping()
+                expect([report.name for report in self.ddd.session_output.validation_reports.listed()]).to(equal([self.locked, *self.kept]))
+
+            with it("should log the report it could not remove, naming its file"):
+                self.logged.during(self.dropping)
+                expect(any(self.locked in message for message in self.logged.messages)).to(equal(True))
 
         with context("with a newer report a validate still running has claimed"):
             with it("should keep the newer report"):
