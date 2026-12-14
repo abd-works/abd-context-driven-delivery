@@ -12,10 +12,11 @@ import re
 from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_tool, agent_toolset
+from harness.graph.edit_write import EditWrite
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
-from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, persisted
 from harness.markdown.format import Format
 from harness.markdown.markdown import heading_anchor
 from harness.mcp.mcp_annotations import mcp
@@ -28,6 +29,9 @@ from cdd_guidance.practices.clean_engineering.model.markdown.class_card import m
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
     from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContextMap
     from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
@@ -73,6 +77,44 @@ def called_class(callee: str) -> str:
 class DomainNode(PersistentNode):
     """A node of the DDD model. Most also subclass a Clean Engineering node, and the DDD practice registers itself on
     this class, so each is a node of the DDD practice's graph."""
+
+    # The edits its tools make on the document that describes the domain as a whole (``document_edited``).
+    document_edits: frozenset[str] = frozenset()
+
+    def document_edited(self, operation: str, edit: "Callable[[DescribedSections, int], None]", taken: "Callable[[], None] | None" = None) -> "DomainNode":
+        """Make operation by edit, a change of what the document that describes this node writes, given the sections it
+        writes and the line this node's heading is on, and have the knowledge graph hold what the document then says
+        (``DddReading.document_edited``), which first takes what only the edit knows, such as the new parent of a node
+        moved (taken); answer the node. One DDD edit may change several sections, such as an event
+        its aggregate emits, another reacts to and the event map lists, so the document is rendered before and after
+        the edit and only the lines it changed are written. A node no document describes, or a document whose changed
+        line cannot be found, refuses operation (*OwnLinesNotWritten*)."""
+        node = self._graph_node
+        reading = node.practice.reading
+        place = reading.document_place(node)
+        if place is None or not reading.document_edited(node, place.file, lambda sections: edit(sections, place.line), taken):
+            raise OwnLinesNotWritten(self, operation)
+        return self
+
+    def removed(self) -> "DomainNode":
+        """Take this node out of its file and off the knowledge graph as any node is, then have the graph hold what the
+        document it was described in says now, such as the mappings that joined what is gone."""
+        reading = self._graph_node.practice.reading
+        place = reading.document_place(self._graph_node)
+        super().removed()
+        if place is not None and place.file == self.change_file:
+            reading.sections_read_again(place.file)
+        return self
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a DDD node: an edit of the whole document is written there as it is made, whichever
+        file its tools named the node by, drawn again in each drawing, and written in no code, which declares no
+        mapping, event or aggregate of its own; any other edit as its kind writes it."""
+        if edit not in self.document_edits:
+            return super().writes_edit_in(format, edit)
+        if format in DRAWN_FORMATS:
+            return EditWrite.DRAWN_AGAIN
+        return EditWrite.OWN_LINES if format == self.lines_format == "markdown" else EditWrite.NOTHING
 
 
 class InvariantObject(DomainNode, Property):

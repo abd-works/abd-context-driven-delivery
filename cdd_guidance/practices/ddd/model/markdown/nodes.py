@@ -26,10 +26,24 @@ _NOTE = "> "
 # The rule a document may write between its contexts.
 _RULE = "---"
 _MODULE = "**Module:**"
+# The line a nested context writes under its heading: the context it is part of, as a link to that context's heading.
+_PART_OF = "**Part of:**"
 # `*Group*`: the heading a sketch grouped the following aggregates under.
 _GROUP = re.compile(r"^\*([^*].*?)\*$")
 # Lines that end a card's section and return to the aggregate's own lines: its arcs, its events, the next aggregate.
 _LEAVES_CARD = ("integrations:", "emits events:", "consumes events:", "### ")
+
+
+# The part of an aggregate's section that holds its cards, beside its arcs and its events.
+_CARDS = "cards"
+_PART_AT = {CARD.strip(): _CARDS, "integrations:": "integrations", "emits events:": "emits", "consumes events:": "consumes"}
+
+
+def _parts_in_order(lines: list[str]) -> list[str]:
+    """The parts of an aggregate's section in the order lines write them, as a person may write its arcs above its
+    cards."""
+    found = (part for line in lines for opening, part in _PART_AT.items() if line.strip().lower().startswith(opening))
+    return list(dict.fromkeys(found))
 
 
 class AggregateSection:
@@ -41,6 +55,7 @@ class AggregateSection:
 
     def read(self, lines: list[str]) -> None:
         """Read the lines under the aggregate's heading: each `####` card section, then its own lines."""
+        self._aggregate.parts_order = _parts_in_order(lines)
         sections, own_lines = self._split_cards(lines)
         self._aggregate.classes.extend(card for section in sections for card in cards_of(section))
         AggregateLines(self._aggregate).read(own_lines)
@@ -69,22 +84,31 @@ class AggregateSection:
         written = [f"{_AGGREGATE}{aggregate.name}", ""]
         if aggregate.description:
             written.extend([*aggregate.description.split("\n"), ""])
-        if aggregate.classes:
-            for card in aggregate.ordered_cards:
-                written.extend(CardSection(card).lines())
-        elif aggregate.root is not None:
-            root = aggregate.root
-            written.append(f"{root.name} - {root.intent}" if root.intent else root.name)
-            written.extend(f"  {item.name}" for item in root.operations)
-            written.extend(f"  {item.name}" for item in root.invariant_objects)
+        own = AggregateLines(aggregate)
+        parts = {_CARDS: self._root_lines(), "integrations": own.arc_lines(), "emits": own.emitted_lines(), "consumes": own.consumed_lines()}
+        for part in aggregate.parts_written(list(parts)):
+            written.extend(parts[part])
+        if (parts["emits"] or parts["consumes"]) and written[-1]:
             written.append("")
-        written.extend(AggregateLines(aggregate).integration_lines())
         return written
+
+    def _root_lines(self) -> list[str]:
+        """The aggregate's `####` cards; its root line and the members under it when it holds no card."""
+        aggregate = self._aggregate
+        if aggregate.classes:
+            return [line for card in aggregate.cards_written for line in CardSection(card).lines()]
+        root = aggregate.root
+        if root is None or (aggregate.keeps_order and not aggregate.names_root):
+            return []
+        held = [f"  {item.name}" for item in [*root.operations, *root.invariant_objects]]
+        return [f"{root.name} - {root.intent}" if root.intent else root.name, *held, ""]
 
 
 class ContextSection:
-    """A context's `## Context | owner` section: what it is, its `> ` notes, its module, the `*Group*` headings that
-    group its aggregates with their notes, and each aggregate's section."""
+    """A context's `## Context | owner` section: the context it is part of, what it is, its `> ` notes, its module, the
+    `*Group*` headings that group its aggregates with their notes, and each aggregate's section, then the section of
+    each context nested in it. Every context is headed `##`, so a nested one says which context holds it by a link to
+    that context's heading, `**Part of:** [Sales](#sales--custom)`."""
 
     def __init__(self, context: BoundedContext) -> None:
         self._context = context
@@ -111,6 +135,8 @@ class ContextSection:
             return grouped.group(1)
         if line.startswith(_MODULE):
             context.module_name = line[len(_MODULE):].strip().strip("`")
+        elif line.startswith(_PART_OF):
+            context.part_of = line[len(_PART_OF):].strip()
         elif line.startswith(_NOTE):
             context.keep_note(line[len(_NOTE):].strip(), group)
         elif line.strip("-"):
@@ -137,6 +163,9 @@ class ContextSection:
     def lines(self) -> list[str]:
         context = self._context
         written = [f"{_CONTEXT}{context.name} | {context.owner or ''}", ""]
+        part_of = context.parent.heading_link if isinstance(context.parent, BoundedContext) else context.part_of
+        if part_of:
+            written.extend([f"{_PART_OF} {part_of}", ""])
         if context.description:
             written.extend([*context.description.split("\n"), ""])
         written.extend(_quoted(context.notes))
@@ -144,14 +173,14 @@ class ContextSection:
             written.append(f"{_MODULE} `{context.module_name}`")
             written.extend(_quoted(context.module_notes))
             written.append("")
-        for nested in context.contexts:
-            written.extend(ContextSection(nested).lines())
         last_group: str | None = None
         for aggregate in context.aggregates:
             if aggregate.group and aggregate.group != last_group:
                 last_group = aggregate.group
                 written.extend(self._group_lines(aggregate.group))
             written.extend(AggregateSection(aggregate).lines())
+        for nested in context.contexts:
+            written.extend(ContextSection(nested).lines())
         return written
 
     def _group_lines(self, group: str) -> list[str]:
@@ -176,6 +205,8 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         # The lines of the text being parsed, and the line the next context is looked for from.
         self._lines: list[str] = []
         self._index = 0
+        # The names of the events in the order the text's event map lists them, for a map that keeps that order.
+        self.event_order: list[str] = []
 
     def _read_context_at(self, start: int) -> BoundedContext:
         """The context whose `## Context | owner` heading is at start, holding the lines up to the next heading."""
@@ -188,13 +219,28 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         return context
 
     def parse(self, text: str, file: str = "") -> "MarkdownBoundedContextMap":
-        """Read the text's contexts into this map, and return it."""
+        """Read the text's contexts into this map, each nested one under the context it says it is part of, and return
+        it."""
+        self._read_text(text)
+        self._nest_contexts()
+        return self
+
+    def parse_as_written(self, text: str) -> "MarkdownBoundedContextMap":
+        """Read the text's contexts into this map as an edit of the text needs them, and return it: every context in
+        the order the text heads them, each nested one by its own line, and the parts of each aggregate and the entries
+        of the event map in the order they are written, so the map renders each line where the text holds it."""
+        self._read_text(text)
+        for aggregate in self.every_aggregate:
+            aggregate.keeps_order = True
+        self.event_order = [entry.partition(":")[0].strip() for entry in self._event_map_entries()]
+        return self
+
+    def _read_text(self, text: str) -> None:
         self.contexts = []
         self._lines = text.splitlines()
         self._index = 0
         self._read_title()
         self._read_contexts()
-        return self
 
     def _read_title(self) -> None:
         """The map's own name from its `# ` heading, the lines above it, and the lines between it and the first `## `
@@ -278,6 +324,8 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         events = [event for aggregate in source.every_aggregate for event in aggregate.events]
         if not events:
             return []
+        order = {name: at for at, name in enumerate(getattr(source, "event_order", []))}
+        events.sort(key=lambda event: order.get(event.name, len(order)))
         return [f"{_CONTEXT}{_EVENT_MAP}", "", *(f"- {event.map_entry()}" for event in events), ""]
 
     def _wrap_bounded_context_document(self, body: str, sketch: str) -> str:
@@ -313,6 +361,17 @@ class MarkdownBoundedContextMap(BoundedContextMap):
             self.contexts.append(self._read_context_at(start))
             start = self._next_context_at()
         self.wire_events(self._event_map_entries())
+
+    def _nest_contexts(self) -> None:
+        """Put each context that says it is part of another under the context whose heading its link opens, in the order
+        the document heads them; one whose link opens no other context's heading, or a context nested in it, stays where
+        it is."""
+        for context in [each for each in self.contexts if each.part_of]:
+            holder = next((each for each in self.every_context if each.is_opened_by(context.part_of)), None)
+            if holder is None or holder in context.every_context:
+                continue
+            self.contexts.remove(context)
+            holder.append_context(context)
 
     def _ruled_above(self, start: int) -> bool:
         """Whether the last line above the heading at start that is not blank is a ``---`` rule."""
