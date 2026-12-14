@@ -6,12 +6,8 @@
   "branch": "kanban-planning-practice",
   "worktree": "C:\\dev\\abd-cdd-kanban-planning-practice",
   "guidance": {
-    "stages": [
-      "discovery",
-      "specification",
-      "implementation"
-    ],
-    "version": 4,
+    "stages": [],
+    "version": 7,
     "chips": {
       "diagram": false,
       "markdown": true,
