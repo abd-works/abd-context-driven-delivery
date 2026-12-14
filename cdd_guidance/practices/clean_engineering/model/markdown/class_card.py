@@ -7,8 +7,8 @@ members under its heading, read onto a class and written from one.
     	// a note on the property
     ----                                operations below
     + addLine(book: Book): Line
-    	-> Line.create                  a call the operation makes
     	// an invariant the operation keeps
+    	-> Line.create                  a call the operation makes
     - recalculate()                     a private operation, read as `_recalculate`
     ---<<runs>>--> Git                  a dependency on another class
 
@@ -335,8 +335,8 @@ def _constructor_line(oclass: OoadClass, constructors: List[Operation]) -> str:
 
 
 def lines_under(callees: List[str], notes: List[str]) -> List[str]:
-    """The calls and notes written under a member, indented."""
-    return [f"\t{CALL} {callee}" for callee in callees] + [f"\t{NOTE} {note}" for note in notes]
+    """The notes and calls written under a member, indented, notes first as the model files hold them."""
+    return [f"\t{NOTE} {note}" for note in notes] + [f"\t{CALL} {callee}" for callee in callees]
 
 
 def public_line(body: str) -> str:

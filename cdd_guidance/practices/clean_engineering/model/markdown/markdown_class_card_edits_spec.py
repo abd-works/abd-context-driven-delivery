@@ -91,6 +91,16 @@ with description("a class card rendered again for one edit of its class"):
             _before, after = _edited("new_member", NODE_LINES_CARD, declaration="- _put(start: int): None")
             expect(after[after.index("---<<writes the file through>>--> FileTexts") - 1]).to(equal("- _put(start: int): None"))
 
+    # Card 3f4e06a70434: a full render wrote an operation's interaction line before its note; the model files hold the note first.
+    with description("that renders a card whose operation has a note and an interaction line"):
+        with it("should write the note before the interaction line, as the model files hold them"):
+            before, _after = _edited("new_member", NODE_LINES_CARD, declaration="taken_back(): None")
+            moved = before.index("- _moved(start: int, removed: int, added: int): None")
+            expect(before[moved + 1:moved + 3]).to(equal([
+                "\t// every node the graph read from this file: its source and each place it is written in moved past the change",
+                "\t-> texts.write(file, text)",
+            ]))
+
     with description("that adds the first property to a card that writes no member"):
         with it("should write the properties' rule and the property, and no rule for operations the card has none of"):
             _before, after = _edited("new_member", BARE_CARD, declaration="position: int")
