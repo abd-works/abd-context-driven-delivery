@@ -213,7 +213,7 @@ section: body
 - *Refactor Knowledge Graph App To Web Domain Access*
 - *Attach Violations To Latest Graph*
 - *Choose Where A Backlog Item Works*
-- *Choose Session And Practice Roots*
+- *Work Out Session Areas From Graph*
 - *List Ticket Context Files*
 - *Open Session Files From Details*
 - *View Files In Rich Viewer*
@@ -391,7 +391,7 @@ section: body
 - *Generate With Overlay Rules*
 - *Validate With Overlay Rules*
 - *Place Ticket In Column*
-- *Choose Ticket Workpath And Roots*
+- *Choose Ticket Workpath And Areas*
 - *Refuse Unusable Ticket Title*
 - *Find Ticket Branch And Worktree*
 - *Protect Work When Closing Session*

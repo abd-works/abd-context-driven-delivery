@@ -54,38 +54,51 @@ section: body
 *Then* nothing is sent
 *And* a toast asks to open checkout-flow's chat or pick one in the chat list
 
-## Story: Choose Ticket Workpath And Roots
+## Story: Choose Ticket Workpath And Areas
 
 #### Scenario: Choose a ticket's workpath
 
 *Given* checkout-flow works on the whole [repository](../../../../space/kanban/.context/kanban-model.md#repo)
 *And* the repository has src/billing and src/visits under src
 *When* the Person browses src for checkout-flow's workpath
-*Then* the roots dialog lists src/billing and src/visits
+*Then* the areas dialog lists src/billing and src/visits
 *When* the Person chooses src/visits as checkout-flow's workpath
 *Then* checkout-flow's workpath reads src/visits
-*And* each practice's default practice root sits under src/visits
 
-#### Scenario: Choose one practice's root and go back to its default
+#### Scenario: Show a ticket's three areas
 
-*Given* checkout-flow's Stories [practice](../../../../space/kanban/.context/kanban-model.md#practiceguidance) writes under its default root
-*When* the Person chooses src/billing for checkout-flow's Stories root
-*Then* the Stories root reads src/billing, chosen by the Person
-*And* every other practice stays on its default root
-*When* the Person puts Stories back on its default root
-*Then* the Stories root is the default again
+*Given* checkout-flow's [session](../../../../space/kanban/.context/kanban-model.md#session) holds the sub-epic Fill Cart as its primary area of change, the story Pay as an area impacted and the payment package as an area depended on  
+*When* the Person opens checkout-flow's [areas](../../../../space/session/.context/session-model.md#sessionfilter)  
+*Then* the areas dialog shows checkout-flow's workpath, then its primary area of change, its areas impacted and its areas depended on, in that order  
+  *And* the primary area of change shows Fill Cart at sell-books/fill-cart  
+  *And* the areas impacted show Pay at sell-books/pay  
+  *And* the areas depended on show payment at shop/payment
 
-#### Scenario: Choose a ticket's root
+> Requested 2026-12-14, not built yet: the dialog today shows only the workpath and Set up with the chat (`space/kanban/app/src/kanban/ticket/root-choice-view.tsx`).
 
-> From `story_tests/move-work-forward-on-session-board/steer-ticket-sessions/steer-ticket-sessions.story.shared.py`, generated 2026-11-16 from the story test's code.
+#### Scenario: Ask the ticket's chat to work out its areas
 
-*Given* checkout-flow works on the whole repository  
-  *And* the repository has src/billing and src/visits under src  
-*When* the Person browses src for checkout-flow's root  
-*Then* the roots dialog lists src/billing and src/visits  
-*When* the Person chooses src/visits as checkout-flow's root  
-*Then* checkout-flow's root reads src/visits  
-  *And* each practice's default root sits under src/visits
+*Given* checkout-flow's session has no primary area of change  
+  *And* a chat works on checkout-flow  
+*When* the Person asks checkout-flow's chat to set up its areas  
+*Then* the chat's prompt holds Set up the areas of ticket checkout-flow's session with session.set_up_areas, for the Person to send  
+  *And* the areas dialog closes
+
+#### Scenario: Add a node to an area
+
+*Given* checkout-flow's areas impacted hold the story Pay  
+*When* the Person adds the story Show Receipt, at sell-books/show-receipt, to checkout-flow's areas impacted  
+*Then* the areas impacted show Pay, then Show Receipt at sell-books/show-receipt
+
+> Requested 2026-12-14, not built yet on the board: `session.add_to_area` does this for an agent today.
+
+#### Scenario: Take a node out of an area
+
+*Given* checkout-flow's areas impacted hold the stories Pay and Show Receipt  
+*When* the Person takes Show Receipt out of checkout-flow's areas impacted  
+*Then* the areas impacted show only Pay
+
+> Requested 2026-12-14, not built yet on the board: `session.remove_from_area` does this for an agent today.
 
 ## Story: Refuse Unusable Ticket Title
 
