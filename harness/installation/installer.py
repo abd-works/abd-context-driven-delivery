@@ -264,13 +264,17 @@ class InstallRun:
         channels.language_adapters.record(toolset)
 
     def _install_agents(self) -> None:
-        """Copy cdd_guidance/agents into the IDE agents folder, each named as its front matter names it. The source
-        stays on cdd_guidance. An agent kept in a folder of its own kind, such as exploratory-testing/tester.md, is
-        installed flat under its front matter's name, since an IDE reads agents from one folder."""
+        """Copy each folder of agent definitions the repository ships (the delivery roles in cdd_guidance/agents, and
+        the robots the prompt queue starts, in tools/prompt_queue/robots) into the IDE agents folder, each
+        named as its front matter names it. The sources stay where they are. An agent kept in a folder of its own kind,
+        such as exploratory-testing/tester.md, is installed flat under its front matter's name, since an IDE reads
+        agents from one folder."""
+        for source in self._installer.toolsets.agents_folders:
+            if source.is_dir():
+                self._install_agents_from(source)
+
+    def _install_agents_from(self, source: Path) -> None:
         installer = self._installer
-        source = installer.toolsets.agents_folder
-        if not source.is_dir():
-            return
         for path in sorted(source.rglob("*.md")):
             if ".context" in path.relative_to(source).parts:
                 continue

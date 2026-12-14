@@ -1356,7 +1356,7 @@ with description("guidance agents"):
     with after.all:
         self.machine.leave()
 
-    with it("should install the agents from cdd_guidance/agents"):
+    with it("should install the agents from cdd_guidance/agents and the robots from tools/prompt_queue/robots"):
         tree = Path(SPEC_FOLDERS.made())
         try:
             InstallRun(Installer.create(ide="Cursor", path=tree, repo=_REPO_ROOT), [], replace=False)._install_agents()
@@ -1367,6 +1367,7 @@ with description("guidance agents"):
             ]))
             expect((tree / "agents" / "discoverer.md").read_text(encoding="utf-8")).to(contain("name: discoverer"))
             expect(((_REPO_ROOT / "cdd_guidance" / "agents" / "discovery.md").is_file())).to(equal(True))
+            expect((tree / "agents" / "strategic-robot.md").read_text(encoding="utf-8")).to(contain("name: strategic-robot"))
         finally:
             shutil.rmtree(tree, ignore_errors=True)
 

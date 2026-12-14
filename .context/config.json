@@ -149,6 +149,7 @@
       "cdd_guidance/actions/*/*.md",
       "cdd_guidance/patterns/*/*.md",
       "cdd_guidance/agents/*.md",
+      "tools/prompt_queue/robots/*.md",
       "cdd_guidance/rules/*.md",
       "harness/*/*.md"
     ]

@@ -160,3 +160,17 @@ with description("a repository's guidance modules, which a cdd server imports wh
             "cdd_guidance.practices.shop.shop",
             "cdd_guidance.practices.shop.model.canvas",
         ]))
+
+
+# Card 28cdd357a536: the robots the prompt queue starts are defined beside the queue, in tools/prompt_queue/robots, and
+# still install as agents with the delivery roles kept in cdd_guidance/agents.
+with description("the folders of agent definitions a repository ships") as self:
+    with before.all:
+        self.folders = RepositoryToolsets(Path("checkout")).agents_folders
+        self.root = Path("checkout").resolve()
+
+    with it("should hold the delivery roles in cdd_guidance/agents first"):
+        expect(self.folders[0]).to(equal(self.root / "cdd_guidance" / "agents"))
+
+    with it("should hold the robots the prompt queue starts, beside the queue in tools/prompt_queue/robots"):
+        expect(self.folders[1:]).to(equal([self.root / "tools" / "prompt_queue" / "robots"]))

@@ -5,7 +5,7 @@ from mamba import before, context, describe, it
 
 from harness.markdown.front_matter import FrontMatter
 
-ROBOTS = Path(__file__).parent / "robots"
+ROBOTS = Path(__file__).parent
 
 
 with describe("the agents the hand-out starts robots as"):
