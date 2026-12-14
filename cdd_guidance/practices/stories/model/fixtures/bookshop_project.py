@@ -111,3 +111,29 @@ class BookshopWorkingCopy(BookshopProject):
         """The names of the examples the step called step_name in file observes."""
         steps = [node for node in self.stories.nodes() if node.name == step_name and node.source.file == file]
         return sorted(edge.child.name for step in steps for edge in self.graph.edges.from_parent("observes", step))
+
+
+class StoryFilesRead:
+    """The story tests and scenarios files each read of Stories reads, from the project's root, while the count runs."""
+
+    def __init__(self, project: BookshopWorkingCopy) -> None:
+        self.files: set[str] = set()
+        self._project = project
+        self._reading = project.graph.practices.named("stories").reading
+        self._original = type(self._reading).read_working_copy
+
+    def __enter__(self) -> "StoryFilesRead":
+        files, root, original = self.files, self._project.root, self._original
+
+        def counting(reading) -> None:
+            # The files Stories takes its stories from, which a story map among the named files widens; none, every one.
+            named = reading._files_to_read
+            files.update(Path(path).resolve().relative_to(root).as_posix() for path in (named if named is not None else []) if "story_tests" in Path(path).parts)
+            files.update(["every story file"] if named is None else [])
+            return original(reading)
+
+        type(self._reading).read_working_copy = counting
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        type(self._reading).read_working_copy = self._original

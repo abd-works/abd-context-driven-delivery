@@ -174,13 +174,12 @@ class ProjectStoryFiles:
             node = node.parent
         return above
 
-    def top_epics_of_code_stories(self, files: list[Path]) -> dict[str, str]:
-        """The name of the top epic the folders of the story tests in code among files put each of their stories under,
-        by the story's path (``story_path_in``)."""
+    def paths_of_code_stories(self, files: list[Path]) -> list[str]:
+        """The path of each story the story tests in code among files hold, as their folders give it
+        (``story_path_in``); none for one its folders put under no epic."""
         tests = [path for path in files if self.reader_of(path) is not None]
         stories = self._story_map_of_code_unheard(tests).descendants.stories()
-        above = [(story, self._epics_above(story)) for story in stories if story.source is not None]
-        return {story_path_in(story.source.file, story.name): epics[0].name for story, epics in above if epics}
+        return [story_path_in(story.source.file, story.name) for story in stories if story.source is not None and self._epics_above(story)]
 
     def _maps_to_read(self, paths: list[Path], tests: list[Path]) -> list[Path]:
         """The story maps among paths, and the map beside each story test and scenarios markdown file among them, which

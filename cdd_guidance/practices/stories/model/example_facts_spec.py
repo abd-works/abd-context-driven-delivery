@@ -23,11 +23,11 @@ def _stories_practice():
     return Graph().practices.named("stories")
 
 
-def _facts(name: str) -> dict:
+def _facts(name: str, declaring: str) -> dict:
     model = StoryMap()
     for file, text in _DECLARED.items():
         model.sources.add(file, text)
-    return StoryRecording(model, _stories_practice(), None).example_facts("tests/story.ts", name)
+    return StoryRecording(model, _stories_practice(), None).example_facts([declaring], name)
 
 
 with description("the facts of an example"):
@@ -36,11 +36,11 @@ with description("the facts of an example"):
 
     with description("declared as a TypeScript or JavaScript function"):
         with it("should read the members read in its declaration"):
-            expect(_facts("validCart")["source_reads"]).to(contain("first"))
+            expect(_facts("validCart", "tests/checkout.examples.ts")["source_reads"]).to(contain("first"))
 
     with description("declared as a Python module constant"):
         with it("should read the members read in its declaration"):
-            expect(_facts("VALID_CART")["source_reads"]).to(contain("first"))
+            expect(_facts("VALID_CART", "tests/checkout_examples.py")["source_reads"]).to(contain("first"))
 
     with description("of an examples module a Python story test imports from its package root"):
         with it("should be looked for under each folder above the story test"):

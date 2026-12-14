@@ -11,7 +11,7 @@ from expects import equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
-from cdd_guidance.practices.stories.model.fixtures.bookshop_project import _BOOKSHOP, PRACTICES, BookshopWorkingCopy
+from cdd_guidance.practices.stories.model.fixtures.bookshop_project import _BOOKSHOP, PRACTICES, BookshopWorkingCopy, StoryFilesRead
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
 from harness.graph.edge import EdgeIndex
 from harness.graph.graph import Graph, PracticeNodes
@@ -141,32 +141,6 @@ with description("a Bookshop working copy whose place-order story tests take the
 _STORY_MAP = ".context/story-map.md"
 
 
-class _StoryFilesRead:
-    """The story tests and scenarios files each read of Stories reads, from the project's root, while the count runs."""
-
-    def __init__(self, project: BookshopWorkingCopy) -> None:
-        self.files: set[str] = set()
-        self._project = project
-        self._reading = project.graph.practices.named("stories").reading
-        self._original = type(self._reading).read_working_copy
-
-    def __enter__(self) -> "_StoryFilesRead":
-        files, root, original = self.files, self._project.root, self._original
-
-        def counting(reading) -> None:
-            # The files Stories takes its stories from, which a story map among the named files widens; none, every one.
-            named = reading._files_to_read
-            files.update(Path(path).resolve().relative_to(root).as_posix() for path in (named if named is not None else []) if "story_tests" in Path(path).parts)
-            files.update(["every story file"] if named is None else [])
-            return original(reading)
-
-        type(self._reading).read_working_copy = counting
-        return self
-
-    def __exit__(self, *_exc) -> None:
-        type(self._reading).read_working_copy = self._original
-
-
 # Card f872a04f3ef5: a story map refreshed with a story test had Stories read every story file again with it, 25 s of a
 # refresh of 50 files on this repository; the map is read alone first, then the story test alone.
 # A scenarios file, two story tests in code and a shared story file that all write one scenario: the graph reads the
@@ -230,7 +204,7 @@ with description("a Bookshop working copy whose story map and one story test cha
         story_map.write_text(story_map.read_text(encoding="utf-8").replace(heading, heading + "\nThe Payment Provider holds the money until the Order ships.\n", 1), encoding="utf-8")
         step = 'with then("the Payment Provider answers authorized")'
         authorize.write_text(authorize.read_text(encoding="utf-8").replace(step, 'with then("the Payment Provider answers that it authorized it")', 1), encoding="utf-8")
-        with _StoryFilesRead(self.project) as read:
+        with StoryFilesRead(self.project) as read:
             self.project.graph.refresh([_STORY_MAP, _AUTHORIZE])
         self.read = sorted(read.files)
         self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
@@ -255,7 +229,7 @@ with description("a Bookshop working copy whose story map and one code file chan
         heading = "### (S:system) Payment Provider --> Authorize Payment\n"
         story_map.write_text(story_map.read_text(encoding="utf-8").replace(heading, heading + "\nThe Payment Provider holds the money until the Order ships.\n", 1), encoding="utf-8")
         code.write_text(code.read_text(encoding="utf-8") + "\n\ndef order_total(order):\n    return order.total\n", encoding="utf-8")
-        with _StoryFilesRead(self.project) as read:
+        with StoryFilesRead(self.project) as read:
             self.project.graph.refresh([_STORY_MAP, _ORDER_CODE])
         self.read = sorted(read.files)
         self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
@@ -264,4 +238,23 @@ with description("a Bookshop working copy whose story map and one code file chan
         expect(self.read).to(equal([]))
 
     with it("should hold what a whole read of the same files holds"):
+        expect(self.differences).to(equal({}))
+
+
+_VIEW_BOOK = "story_tests/browse-books/view_book_story.test.md"
+_VIEW_BOOK_TEXT = "## Story: View Book\n\n### Scenario: View a Book\n\n*When* the Customer opens TINY_TALES\n\n#### Examples\n\n| example | title |\n| --- | --- |\n| TINY_TALES | Tiny Tales |\n"
+# A story test of another story, which declares a constant of the name of that example.
+_ADD_BOOK_TEST = "story_tests/browse-books/add-book/add_book_story.test.py"
+_ADD_BOOK_TEST_TEXT = 'from story_test import scenario, story, when\n\nTINY_TALES = Book(shelf.first)\n\nwith story("Add Book"):\n    with scenario("Add a Book"):\n        with when("the Shop Clerk adds a Book"):\n            add(TINY_TALES)\n'
+
+
+# Card 55f0218e9885: an example no file of its story declares took the members read in the first file of the read that
+# declares one of its name, so a whole read gave it another story's and a refresh of its own file gave it none.
+with description("a Bookshop working copy where another story's test declares a constant of the name of an example") as self:
+    with before.all:
+        self.project = BookshopWorkingCopy(written={_VIEW_BOOK: _VIEW_BOOK_TEXT, _ADD_BOOK_TEST: _ADD_BOOK_TEST_TEXT})
+        _edited(self.project, _VIEW_BOOK, "opens TINY_TALES", "looks at TINY_TALES")
+        self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+    with it("should hold what a whole read holds once that example's scenarios file is read again"):
         expect(self.differences).to(equal({}))

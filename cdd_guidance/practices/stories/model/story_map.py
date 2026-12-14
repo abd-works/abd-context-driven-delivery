@@ -926,7 +926,11 @@ class Example(StoryNode):
         whichever file the read held first, so a read of one story's files and a whole read disagreed (card
         3f1a7a65122c)."""
         code_file = getattr(self.scope, "code_file", "") if self.scope is not None else ""
-        return recording.example_facts(code_file or file, self.name)
+        story = self.scope
+        while story is not None and not isinstance(story, Story):
+            story = story.parent
+        headed = [heading for heading, _line in story.headings.facts.get(HEADED_IN_FACT, [])] if story is not None else []
+        return recording.example_facts(list(dict.fromkeys([code_file or file, *headed])), self.name)
 
     @property
     def declaration(self) -> Optional[tuple]:

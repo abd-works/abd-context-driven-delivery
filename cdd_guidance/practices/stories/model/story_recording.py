@@ -30,6 +30,9 @@ if TYPE_CHECKING:
 _EPIC_TYPES = ("Epic", "SubEpic")
 # The fact a node keeps of each heading it is written under (``story_map.HEADED_IN_FACT``, which imports this module).
 _HEADED_IN_FACT = "headed_in"
+# The facts the TDD supplement gives a story from the steps its scenarios hold: the tier it is tested at, and what its
+# tests cross for real and what they stub.
+FACTS_OF_A_TESTED_STORY = ("tier", "real_resources", "stubbed_boundaries")
 # The drawings a story map or thin slice is rendered to beside its markdown, which draw the nodes the markdown holds.
 _DRAWING_SUFFIXES = (".drawio", ".whiteboard")
 _EXPORT_CONST = re.compile(r"export const (\w+)")
@@ -247,6 +250,11 @@ def _keep_changed(node: Node, facts: dict) -> None:
             node.keep_fact(key, fact)
 
 
+def _headed_in_files(node: Node) -> set[str]:
+    """The files node, a story's, is written under a heading of."""
+    return {file for file, _line in node.get_fact(_HEADED_IN_FACT) or []} if node.has_fact(_HEADED_IN_FACT) else set()
+
+
 def _keep_headings(node: Node, headings: list[list]) -> None:
     """Give node, a story's or an epic's, headings, each a file and a line, as the headings it is written under; no fact
     of them when there are none, as a whole read leaves a node written under none."""
@@ -358,17 +366,21 @@ class StoryRecording:
         the stories they write, so those stories hold no part, while every other story keeps its scenarios,
         backgrounds and examples, and its node, as the graph read them. A story no map holds, read from a scenarios file
         the refresh read again, gave its node up with that file, and is written again under no epic, as a whole read
-        writes it. Epics and increments stay as they are."""
+        writes it. A story written in a file the refresh does not read, such as one under whose heading no scenario is
+        written yet, keeps what that file gave it. Epics and increments stay as they are."""
         read_again = self._files_read_again()
         for story in self.story_map.unplaced_stories:
             if file_of(story) in read_again and not self._in_graph.holds(_story_id(story)):
                 story.record(self, None)
         for story in [*self.story_map.descendants.stories(), *self.story_map.unplaced_stories]:
             held = self._in_graph.node(_story_id(story))
-            if held is None or self.graph.edges.direct_children(held):
+            if held is None or self.graph.edges.direct_children(held) or _headed_in_files(held) - read_again:
                 continue
             story.record(self, self.graph.edges.direct_parent(held))
             self._take_what_files_give(story, held)
+            if not self.graph.edges.direct_children(held):
+                for fact in FACTS_OF_A_TESTED_STORY:
+                    held.forget_fact(fact)
         self._head_epics_again(read_again)
         self._write_off_the_map(counted_again)
 
@@ -400,30 +412,33 @@ class StoryRecording:
     def _write_off_the_map(self, counted_again: list[Node]) -> None:
         """Write the stories only story tests hold that the refresh read again, whose nodes went with those files: each
         under the epics its test's folders name, an epic only story tests give written again with them after the map's
-        own, as a whole read writes them. Count the parts of each epic under the top epics they sit under now, and under
-        counted_again, the top epics they sat under before the refresh."""
+        own, as a whole read writes them. Count the parts of each epic that holds one of them now again, and those of
+        counted_again, the epics that held them before the refresh."""
         root = self._in_graph.root
         held = {child.name: child for child in self.graph.edges.direct_children(root) if child.type == "Epic"}
+        counted = {id(node) for node in counted_again}
         for epic in self.story_map.epics:
             node = held.get(epic.name)
             if node is None and epic.is_off_the_map:
                 epic.record(self, root)
-            elif node is not None and (any(node is each for each in counted_again) or any(story.is_off_the_map for story in epic.descendants.stories())):
-                self._write_under(epic, node)
+            elif node is not None:
+                self._write_under(epic, node, counted)
 
-    def _write_under(self, epic: "Epic", node: Node) -> None:
+    def _write_under(self, epic: "Epic", node: Node, counted: set[int]) -> None:
         """Write under node, the node the graph holds of epic, the sub-epics and stories only story tests give that it
         does not hold: each such sub-epic after the map's own and before the stories, each such story last; then count
-        the parts of node again (``_count_again``)."""
+        the parts of node again (``_count_again``), when epic holds one of them or node is among counted, each by its
+        ``id``: the stories off the map any other epic holds were not read, so the count it has stands."""
         index = self._in_graph.edge_index
+        is_counted = id(node) in counted or any(part.is_off_the_map for part in (*epic.epics, *epic.stories))
         # Asked before any story of epic is written: one written sits under node, among the parts node held.
-        near = {_story_id(story): story.repeats_later_sibling for story in epic.stories}
+        near = {_story_id(story): story.repeats_later_sibling for story in epic.stories} if is_counted else {}
         held = {(child.type, child.name): child for child in self.graph.edges.direct_children(node)}
         first_story = next((child for (kind, _name), child in held.items() if kind == "Story"), None)
         for part in epic.epics:
             under = held.get((part.recorded_type, part.name))
             if under is not None:
-                self._write_under(part, under)
+                self._write_under(part, under, counted)
             elif part.is_off_the_map:
                 part.record(self, node)
                 if first_story is not None:
@@ -432,7 +447,8 @@ class StoryRecording:
             # Two story tests may each write a story of one name here, so a story is known by its file too.
             if story.is_off_the_map and self._in_graph.node(_story_id(story)) is None:
                 story.record(self, node)
-        self._count_again(epic, node, near)
+        if is_counted:
+            self._count_again(epic, node, near)
 
     def _count_again(self, epic: "Epic", node: Node, near: dict[str, bool]) -> None:
         """Give node, the node the graph holds of epic, what the parts of epic now give it: the facts it is sized by, the
@@ -558,27 +574,20 @@ class StoryRecording:
         found = next((candidate for candidate in candidates if candidate in read), None)
         return Path(root) / found if found is not None else None
 
-    @cached_property
-    def _example_declarations(self) -> dict[str, str]:
-        """Each example the code the story map was read from declares, in the way its language declares one (a
-        function or a constant), mapped to the first file's text that declares it."""
-        declarations: dict[str, str] = {}
-        for source in self.story_map.sources:
-            for name in source.declared_examples:
-                declarations.setdefault(name, source.text)
-        return declarations
+    def example_facts(self, files: list[str], name: str) -> dict:
+        """The facts of the example called name of the story written in files, the file that uses the example first. They
+        save with the graph, so a reader in any process has them:
 
-    def example_facts(self, file: str, name: str) -> dict:
-        """The facts of the example called name that story file declares or imports. They save with the graph, so a
-        reader in any process has them:
-
-        - ``source_reads``: every name read as a member (``.name``) in the first code file the map was read from that
-          declares name as its language declares an example (a TypeScript or JavaScript function or constant, a Python
-          function or constant), so an example is linked to the properties it reads on the classes its code reaches;
+        - ``source_reads``: every name read as a member (``.name``) in the first of files, or of the module it imports
+          name from, that declares name as its language declares an example (a TypeScript or JavaScript function or
+          constant, a Python function or constant), so an example is linked to the properties it reads on the classes
+          its code reaches; none when only another story's file declares one of that name, so a read of one story's
+          files and a whole read agree (card 55f0218e9885);
         - ``export_names``: the names exported by the file the example comes from, when that is another file the map
           read (an examples module the story test imports); otherwise the story file's own apply."""
-        declaring = self._declaring_source(file, name)
-        text = declaring.text if declaring is not None else self._example_declarations.get(name, "")
+        file = files[0]
+        declaring = next((found for each in files if (found := self._declaring_source(each, name)) is not None), None)
+        text = declaring.text if declaring is not None else ""
         facts = {"source_reads": sorted(set(_MEMBER_READ.findall(text)))}
         origin = self.source_of(self.source_of(file).example_source(name))
         if origin.file != file and origin.text:

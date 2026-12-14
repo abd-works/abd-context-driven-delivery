@@ -14,7 +14,7 @@ from harness.graph.graph import READ_AT_FIDELITY, WRITTEN_IN_FACT
 
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, is_story_map_file
-from cdd_guidance.practices.stories.model.story_recording import StoryRecording
+from cdd_guidance.practices.stories.model.story_recording import FACTS_OF_A_TESTED_STORY, StoryRecording
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 _EPIC_TYPES = ("Epic", "SubEpic")
 # The facts only a story's or an epic's story files give it, its own headings there and its notes, which the map alone
 # reads none of, so a refresh of the map alone gives them back from the nodes it dropped (``give_back_facts``).
-_FACTS_STORY_FILES_GIVE = (HEADED_IN_FACT, "notes", "front_matter", "term_targets", "tier", "real_resources", "stubbed_boundaries")
+_FACTS_STORY_FILES_GIVE = (HEADED_IN_FACT, "notes", "front_matter", "term_targets", *FACTS_OF_A_TESTED_STORY)
 # The facts a story takes from the scenarios its story files hold.
 _FACTS_OF_A_STORY_S_SCENARIOS = ("scenario_count", "child_count")
 # The facts a node takes once it is recorded: the drawings it is drawn in, compared apart, and the fidelity it was read
@@ -101,7 +101,17 @@ class MapReadAlone:
         self.story_map.record_with(self._recording)
         # The map alone was read: each story takes back its scenarios, backgrounds and examples before Stories links them.
         self._in_graph.loading.carry_edges()
+        self._put_sub_epics_first()
         self._give_back_facts()
+
+    def _put_sub_epics_first(self) -> None:
+        """Put each sub-epic only story tests give before the stories of the epic it is under, where a whole read writes
+        it: its edge was led from that epic's node only once the map's own parts were written under it."""
+        for epic in (node for kind in _EPIC_TYPES for node in self._in_graph.nodes(kind)):
+            parts = self._edges.direct_children(epic)
+            first_story = next((at for at, part in enumerate(parts) if part.type == "Story"), len(parts))
+            for sub_epic in [part for part in parts[first_story:] if part.type == "SubEpic"]:
+                self._in_graph.edge_index.move_before("decomposedInto", sub_epic, parts[first_story])
 
     def _parts_held_as_read(self, held: list["Node"]) -> dict[int, "Node"]:
         """Each epic, sub-epic and story of the maps that reads as the graph holds it, with the node that holds it, by
