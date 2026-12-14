@@ -1322,14 +1322,17 @@ class GraphBuild:
 
     def _reach_let_go(self) -> None:
         """Let go of the reach of the refresh just built, and have each open practice settle the places it keeps
-        (``PlacesHeld.settle``), so neither keeps the nodes the refresh let go of once it is done: kept until the next
-        build, the reach's nodes from before and the places' nodes let go of kept the 26,000 nodes a refresh of 360 files
-        replaced, and the 380,000 edges they reach, about 270 MB, alive in a kept worker (card d8e1a081e014)."""
+        (``PlacesHeld.settle``) and what its reading keeps for its next read (``PracticeReading.refresh_ends``), so none
+        keeps the nodes the refresh let go of once it is done: kept until the next build, the reach's nodes from before
+        and the places' nodes let go of kept the 26,000 nodes a refresh of 360 files replaced, and the 380,000 edges they
+        reach, about 270 MB, alive in a kept worker (card d8e1a081e014), and Clean Engineering's kept operations 11,000
+        to 13,000 more (card 8ec20655334b)."""
         if self._reach is None:
             return
         self._reach = None
         for practice in self.graph.practices.opened.values():
             practice.reading.in_graph.places.settle()
+            practice.reading.refresh_ends()
 
     def _hold(self, saved: SavedGraph) -> None:
         self.graph.practices.hold(saved)

@@ -132,6 +132,13 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         else a code file (*CodeFileAsRead*)."""
         return ClassModelAsRead(self, file) if file.endswith(".md") else CodeFileAsRead(self, file)
 
+    def refresh_ends(self) -> None:
+        """Have each part that compares the operations keep, of the nodes touched since it last read them, only those its
+        next record reads (``KeptOperations.settle``), so the nodes the refresh replaced are freed now (card
+        8ec20655334b)."""
+        for kept in self.kept_operations.values():
+            kept.settle(self.in_graph)
+
     @property
     def chosen_tools(self) -> ChosenTools:
         """The tool and the limit the project it reads chose for each code measure, read once for each project and

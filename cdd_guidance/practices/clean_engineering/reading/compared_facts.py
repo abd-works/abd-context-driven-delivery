@@ -30,7 +30,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_drift import CardDrif
 from cdd_guidance.practices.clean_engineering.reading.operation_verbs import VerbsForOneTarget
 from cdd_guidance.practices.clean_engineering.reading.owned_dependencies import DependenciesToOwn
 from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations, code_operations
-from cdd_guidance.practices.clean_engineering.reading.passed_state import HandedDownParameters, ParameterEveryOperationTakes
+from cdd_guidance.practices.clean_engineering.reading.passed_state import HANDS_DOWN, HandedDownParameters, ParameterEveryOperationTakes
 from cdd_guidance.practices.clean_engineering.reading.same_bodies import SameBodies
 from cdd_guidance.practices.clean_engineering.reading.second_registries import SecondRegistries
 
@@ -71,7 +71,7 @@ class ComparedFacts:
             (FailureMessages.reads, lambda: FailureMessages(in_graph, self.classes)),
             (DependenciesToOwn.reads, lambda: DependenciesToOwn(self.classes)),
             (SameBodies.reads, lambda: SameBodies(in_graph, self._kept_operations(SameBodies), change is None)),
-            (HandedDownParameters.reads, lambda: HandedDownParameters(in_graph, self._kept_operations(HandedDownParameters), change is None)),
+            (HandedDownParameters.reads, lambda: HandedDownParameters(in_graph, self._kept_operations(HandedDownParameters, HANDS_DOWN), change is None)),
             (ParameterEveryOperationTakes.reads, lambda: ParameterEveryOperationTakes(self.classes)),
             (SecondRegistries.reads, lambda: SecondRegistries(in_graph, self.classes)),
             (VerbsForOneTarget.reads, lambda: VerbsForOneTarget(self.operations)),
@@ -88,7 +88,16 @@ class ComparedFacts:
                 made().record()
                 written |= reads.writes if change is None else self._changed(reads.writes, change)
             else:
-                reads.carry(change.pairs)
+                self._carry(reads, change)
+
+    def _carry(self, reads: FactReads, change: "ChangeSoFar") -> None:
+        """Give each node read again the facts the part reads describes wrote on the node it replaces, and have a part
+        that keeps the operations it compares keep those read again in their place (``KeptOperations.carried``), so it
+        keeps none the refresh let go of (card 8ec20655334b)."""
+        reads.carry(change.pairs)
+        for part, kept in self._reading.kept_operations.items():
+            if part.reads is reads:
+                kept.carried(self._reading.in_graph, change.pairs)
 
     @cached_property
     def _set_in_place(self) -> frozenset[str]:
@@ -114,10 +123,11 @@ class ComparedFacts:
             self._operations = code_operations(self._reading.in_graph)
         return self._operations
 
-    def _kept_operations(self, part: type) -> KeptOperations:
+    def _kept_operations(self, part: type, edges_reader: str | None = None) -> KeptOperations:
         """What part, which compares operations with each other, keeps of them from one record to the next, kept on the
-        reading, so a refresh compares again only the operations it changed (*KeptOperations*)."""
-        return self._reading.kept_operations.setdefault(part, KeptOperations(part.__name__))
+        reading, so a refresh compares again only the operations it changed (*KeptOperations*); with the name it takes
+        the operations whose calls changed by, for a part that reads those again too."""
+        return self._reading.kept_operations.setdefault(part, KeptOperations(part.__name__, edges_reader))
 
     def _changed(self, writes: frozenset[str], change: "ChangeSoFar") -> frozenset[str]:
         """The facts of writes a part just recorded that may differ from what the graph held before the refresh: each the
