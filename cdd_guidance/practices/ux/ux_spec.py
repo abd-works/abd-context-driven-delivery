@@ -58,9 +58,10 @@ class _FixturesThatBuild:
 class _CanvasDrawn:
     """A story canvas that records, in drawn, whether the classes its steps name were read when it rendered."""
 
-    def __init__(self, drawn: list, made: dict) -> None:
+    def __init__(self, drawn: list, made: dict, pages: list | None = None) -> None:
         self._drawn = drawn
         self._classes_read = made["classes_read"]
+        self.pages = pages or []
 
     def render(self) -> "_CanvasDrawn":
         self._drawn.append(self._classes_read)
@@ -310,7 +311,10 @@ with description("Ux ensure_javascript tool"):
                     graph.current_drawing = lambda practices, call=None: self.rest_held
                     graph.after_rest = self.after_rest.append
                     self.kept_canvas = project_story_canvas.ProjectStoryCanvas
-                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, made)
+                    self.page = self.session.practices["ux"].folder / "design-canvas" / "version-1" / "project" / "screens" / "cart.dc.html"
+                    self.page.parent.mkdir(parents=True, exist_ok=True)
+                    self.page.write_text("<html><body>Cart</body></html>\n", encoding="utf-8")
+                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, made, [self.page])
                     self.ux.render_story_canvas()
 
                 with after.each:
@@ -318,6 +322,11 @@ with description("Ux ensure_javascript tool"):
 
                 with it("should render the canvas from Stories and UX, its classes left out"):
                     expect(self.drawn).to(equal([False]))
+
+                # Card 3ea25f483991: a fidelity lists a page in a render format only when a UX render stamped it.
+                with it("should list the screen page it wrote at mockup, stamped as mockup's render drew it"):
+                    written = self.session.practice("ux").fidelities["mockup"].session_output.written
+                    expect(written.holds(self.page)).to(be_true)
 
                 with context("that the rest of the graph is read"):
                     with before.each:

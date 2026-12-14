@@ -254,6 +254,7 @@ class Ux(PracticeGuidance):
         With no saved graph, the graph reads Stories and UX before the rest: the canvas is then drawn from them as soon
         as they are read, its steps opening no class and the canvas saying the classes are still being read, and rendered
         again into the same version with them once the rest of the graph is read, which the session log names."""
+        from cdd_guidance.actions.render.stamped_files import StampedFiles
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 
         if self.session is None:
@@ -266,7 +267,9 @@ class Ux(PracticeGuidance):
         canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self._session_output.folder),
                                     stories_root=Path(self.session.practices["stories"].folder),
                                     graph=self.session.graph, fixtures=fixtures, new_version=new_version, classes_read=classes_read)
-        summary = canvas.render().summary()
+        rendered = canvas.render()
+        StampedFiles(self.session.practice(self.key).fidelities["mockup"]).stamp(rendered.pages)
+        summary = rendered.summary()
         if not classes_read:
             graph.after_rest(lambda: self._rendered_with_classes(call))
         return summary

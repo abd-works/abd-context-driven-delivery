@@ -189,6 +189,12 @@ class RenderedStoryCanvas:
     """Whether the graph held the classes the canvas's steps name when it was drawn (``ProjectStoryCanvas.classes_read``)."""
 
     @property
+    def pages(self) -> List[Path]:
+        """Each HTML page of the version's project folder, the screens, the context pages and the main page this render
+        wrote, which the UX practice stamps as its mockup's render drew them."""
+        return sorted((self.version.folder / PROJECT_FOLDER).rglob("*.html"))
+
+    @property
     def unshot(self) -> List[Screen]:
         """The screens of the UX map whose screenshot the version does not carry, so their thumbnails read *No
         screenshot* (``thumbnails-need-screenshots``): one the map names no image for, or names one kept nowhere."""

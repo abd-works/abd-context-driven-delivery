@@ -9,11 +9,11 @@ from cdd_guidance.actions.render.rendered_file import CLAUDE_ARTIFACT, SAVED_GRO
 from cdd_guidance.actions.render.render_order import WorkerRender
 from cdd_guidance.actions.render.render_result import AnsweredContent, RenderResult, SavedCode, SavedFile
 from cdd_guidance.actions.render.source_files import SourceFiles
+from cdd_guidance.actions.render.stamped_files import StampedFiles
 from harness.guidance_actions import GuidanceArg, GuidanceAction, WorkedGuidance
 from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
-from harness.graph.render_stamps import RenderedBy
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
 from harness.installation.published_links import ArtifactAddress
 from itertools import chain
@@ -154,15 +154,8 @@ class Render(GuidanceAction):
         another practice's that its declared paths name too, such as a story map's drawing in an epic's .context, or any
         HTML page in an epic's folder under UX mockup's {epic}/{screen}.html. A file in the fidelity's current format is
         read by the graph instead."""
-        session = worked.practice_guidance.session if isinstance(worked, FidelityGuidance) else None
-        if session is None:
-            return result
-        current = set(session.format_settings.current_of(worked).formats)
-        drawn = [file for file in result.saved if Format.from_extension(file.suffix).is_drawing_board_or_page and Format.from_extension(file.suffix) not in current]
-        stamps = session.graph.render_stamps
-        by = RenderedBy(worked.practice_guidance.key, worked.name)
-        for file in (file for file in drawn if file.is_file()):
-            stamps.stamp(file, stamps.as_it_is(file), by)
+        if isinstance(worked, FidelityGuidance):
+            StampedFiles(worked).stamp(result.saved)
         return result
 
     def _with_supplement_records(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
