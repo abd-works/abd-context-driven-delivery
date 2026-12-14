@@ -32,11 +32,14 @@ class MeasuredFactLogUnreadable(Exception):
 class MeasuredFactLog:
     """The measured facts of the project whose facts folder is folder, in the order history gives its commits. Each
     commit's facts are one JSON Lines file named for the commit, only ever added to, so two branches that measure
-    different commits never write the same file."""
+    different commits never write the same file. Its files are read together, the first time a fact is asked for, so
+    make one log for each read of the facts: it then holds what it read and what it recorded since."""
 
     def __init__(self, folder: Path | str, history: CommitHistory) -> None:
         self._folder = Path(folder)
         self._history = history
+        # The facts of each node and type, oldest commit first; none before they are read.
+        self._held: dict[tuple[str, str], list[MeasuredFact]] | None = None
 
     def record(self, fact: MeasuredFact) -> MeasuredFact:
         """Add fact to its commit's file and answer it; FactAlreadyRecorded when the commit holds one of its key."""
@@ -45,17 +48,30 @@ class MeasuredFactLog:
         self._folder.mkdir(parents=True, exist_ok=True)
         with self._file_of(fact.commit).open("a", encoding="utf-8", newline="\n") as file:
             file.write(json.dumps(fact.record(), ensure_ascii=False) + "\n")
+        self._held = None
         return fact
 
     def facts_of(self, node_path: str, type: MeasureType) -> list[MeasuredFact]:
         """The facts of type for the node, oldest commit first; MeasuredFactLogUnreadable for a line it cannot read."""
-        return [fact for commit in self._history.order() for fact in self._read(self._file_of(commit))
-                if fact.node_path == node_path and fact.type == type]
+        if self._held is None:
+            self._held = self._read_all()
+        return list(self._held.get((node_path, type.name), []))
 
     def latest(self, node_path: str, type: MeasureType) -> MeasuredFact | None:
         """The fact of type for the node on the newest commit measured; none when none was recorded."""
         facts = self.facts_of(node_path, type)
         return facts[-1] if facts else None
+
+    def _read_all(self) -> dict[tuple[str, str], list[MeasuredFact]]:
+        """Every fact of the history's commits, by its node and type, oldest commit first. The history is asked for its
+        commits only when a fact is kept: a project that measures nothing starts no git."""
+        measured = {file.stem for file in self._folder.glob("*.jsonl")}
+        facts: dict[tuple[str, str], list[MeasuredFact]] = {}
+        for commit in self._history.order() if measured else []:
+            if commit in measured:
+                for fact in self._read(self._file_of(commit)):
+                    facts.setdefault((fact.node_path, fact.type.name), []).append(fact)
+        return facts
 
     def _file_of(self, commit: str) -> Path:
         return self._folder / f"{commit}.jsonl"

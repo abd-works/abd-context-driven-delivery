@@ -54,7 +54,33 @@ with description("the measured fact log") as self:
             with it("should answer the c2 figure as the latest"):
                 expect(self.log.latest(RENAME, SPEED).figure).to(equal(0.17))
 
+    with context("with facts of several nodes on c1 and c2"):
+        with before.each:
+            for node in ("rename", "add", "remove"):
+                for commit in ("c1", "c2"):
+                    MeasuredFactLog(self.folder, self.history).record(PerformanceMeasurement(node, SPEED, 0.2, commit, 0.3, machine="jeff-laptop", dataset="cdd-story-map"))
+            self.latest = [self.log.latest(node, SPEED).commit for node in ("rename", "add", "remove")]
+
+        with it("should answer each node's latest fact"):
+            expect(self.latest).to(equal(["c2", "c2", "c2"]))
+
+        with it("should ask the history for its commits once, however many nodes are asked for"):
+            expect(self.history.times_asked).to(equal(1))
+
+        with it("should answer a fact recorded after it was read"):
+            self.history.committed("c3")
+            self.log.record(_speed(0.1, "c3"))
+            expect(self.log.latest(RENAME, SPEED).commit).to(equal("c3"))
+
     with it("should answer no latest fact for a node never measured"):
+        expect(self.log.latest(RENAME, SPEED)).to(be_none)
+
+    with it("should ask the history nothing while no fact is kept"):
+        self.log.latest(RENAME, SPEED)
+        expect(self.history.times_asked).to(equal(0))
+
+    with it("should leave out a fact of a commit the history does not hold"):
+        self.log.record(_speed(2.8, "of-another-branch"))
         expect(self.log.latest(RENAME, SPEED)).to(be_none)
 
     with it("should keep a maintainability fact of its own pair"):

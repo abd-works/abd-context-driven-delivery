@@ -56,7 +56,7 @@ def _repository() -> tuple[Path, str]:
     (folder / "README.md").write_text("throwaway\n", encoding="utf-8")
     git.run("add", "README.md")
     git.run("-c", "user.name=spec", "-c", "user.email=spec@example.invalid", "commit", "-q", "-m", "one")
-    return folder, git.run("rev-parse", "--short", "HEAD")
+    return folder, git.run("rev-parse", "HEAD")
 
 
 def _graph(folder: Path, target: str, facts: list[dict] | None = None, commit: str = "") -> RuleFixture:
@@ -108,6 +108,21 @@ with description("a Then step holding a speed target") as self:
             path = _then(_graph(self.folder, TARGET)).path
             fixture = _graph(self.folder, TARGET, [_fact(path, self.commit, 0.17, 0.3)], self.commit)
             expect(fixture.hits(BY_SLUG["latest-measurement-meets-target"]) + fixture.hits(BY_SLUG["target-has-budget-test"])).to(equal([]))
+
+    with context("whose facts git cannot place, its commits unreadable"):
+        with before.each:
+            path = _then(_graph(self.folder, TARGET)).path
+            self.objects = self.folder / ".git" / "objects"
+            self.objects.rename(self.folder / ".git" / "objects-away")
+            self.fixture = _graph(self.folder, TARGET, [_fact(path, self.commit, 0.17, 0.3)], self.commit)
+
+        with it("should be read, and reported as a target whose measured facts cannot be read"):
+            expect(self.fixture.hits(BY_SLUG["latest-measurement-meets-target"])[0]).to(contain("Its measured facts cannot be read"))
+
+        with it("should hold its measured fact once git answers again"):
+            (self.folder / ".git" / "objects-away").rename(self.objects)
+            self.fixture.practice.reading.graph.reads.refresh([str(self.fixture.root / ".context/story-map.md")], apart=False)
+            expect([_then(self.fixture).get_fact("latest_measurement")["figure"], self.fixture.hits(BY_SLUG["latest-measurement-meets-target"])]).to(equal([0.17, []]))
 
     with context("raised past the limit its fact was measured against"):
         with it("should be reported when no person's word is recorded"):

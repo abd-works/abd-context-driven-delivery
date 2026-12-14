@@ -12,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph, Node
 from harness.graph.pattern_overlays import GraphOverlay
+from harness.metrics.commit_history import CommitHistoryUnreadable
 from harness.metrics.measure_types import MeasureType, UnknownMeasureType
 from harness.metrics.measured_fact import MeasuredFact
 from harness.metrics.measured_fact_log import MeasuredFactLogUnreadable
@@ -113,9 +114,10 @@ class PerformanceOverlay(GraphOverlay):
         try:
             file = _file_of(node)
             result = measurements.checked(target, [file] if file else None)
-        except MeasuredFactLogUnreadable as error:
+        except (MeasuredFactLogUnreadable, CommitHistoryUnreadable) as error:
             node.set_fact(UNREADABLE_FACT, str(error))
             return False
+        node.set_fact(UNREADABLE_FACT, "")
         fact = result.fact
         node.set_fact(LATEST_FACT, None if fact is None else {**fact.record(), "met": result.is_met, "summary": result.summary()})
         node.set_fact(STALE_FACT, "" if result.is_current or result.stale_after is None else result.stale_after)

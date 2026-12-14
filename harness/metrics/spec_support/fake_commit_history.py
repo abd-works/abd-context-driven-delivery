@@ -5,16 +5,19 @@ from harness.metrics.commit_history import CommitHistory
 
 
 class FakeCommitHistory(CommitHistory):
-    """Commits c1, c2, ... as the spec lists them, the last the head, with the files each changed."""
+    """Commits c1, c2, ... as the spec lists them, the last the head, with the files each changed. It counts how often
+    its commits are asked for (times_asked)."""
 
     def __init__(self, *commits: str, changes: dict[str, list[str]] | None = None) -> None:
         self._commits = list(commits)
         self._changes = changes or {}
+        self.times_asked = 0
 
     def head(self) -> str:
         return self._commits[-1]
 
     def order(self) -> list[str]:
+        self.times_asked += 1
         return list(self._commits)
 
     def changed_after(self, commit: str, files: list[str]) -> str | None:
