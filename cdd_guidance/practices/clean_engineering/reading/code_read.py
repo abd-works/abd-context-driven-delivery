@@ -353,10 +353,11 @@ class DescribedClasses:
     A card is the class of the code at its path: the folder its document describes, then the kebab case of its name; a
     class of the code is at the nearest folder at or above its file whose ``.context`` holds a model document, then the
     kebab case of its name. The code's node takes the document's place (``Node.written_at``), the document's facts, and
-    each member the code lacks, so the code's measures and the document's description sit on one node. A card at a path
-    no class of the code is at, or two are at, since two classes at one path name neither, is a class no code declares
-    yet, added at its card in its document,
-    so the model's rules check the design before its code is written, owned by the folder the document describes (the
+    each member the code lacks, so the code's measures and the document's description sit on one node. A path drops the
+    underscore of a private class, such as a spec's helper `_Graph` beside `Graph`, so of several classes at a card's
+    path the card is the one whose name is written as the card writes it. A card at a path no class of the code is at,
+    or where several are written alike, since such classes name neither, is a class no code declares yet, added at its
+    card in its document, so the model's rules check the design before its code is written, owned by the folder the document describes (the
     one holding its ``.context``), else the practice's root, and keeps the fact that only a document declares it."""
 
     def __init__(self, reading: "GraphReading", classes: "ClassNodes") -> None:
@@ -394,14 +395,16 @@ class DescribedClasses:
         oclass.set_fact(PRODUCTION_FACT, True)
 
     def _code_of(self, folder: str, card: OoadClass) -> "Node | None":
-        """The class of the code at card's path, folder and the kebab case of its name; none when no class of the code is
-        there, or two are."""
+        """The class of the code at card's path, folder and the kebab case of its name: of several there, the one whose
+        name is written as card's is; none when no class of the code is there, or several are written alike."""
         if self._code_at is None:
             self._code_at = {}
             for node in self._in_graph.nodes("OoadClass"):
                 if not node.has_fact(DESCRIBED_FACT):
                     self._code_at.setdefault((self._naming_folder_of(node.source.file), _kebab(node.name)), []).append(node)
         found = self._code_at.get((folder, Name(card.name).kebab), [])
+        if len(found) > 1:
+            found = [node for node in found if node.name == card.name]
         return found[0] if len(found) == 1 else None
 
     def _naming_folder_of(self, file: str) -> str:

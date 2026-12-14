@@ -49,19 +49,23 @@ _SECTION_TEXT = f"## {_SECTION}\n\nThe graph names no practice.\n\n- `types` —
 _FORMAT_SETTINGS = "The formats each fidelity of each practice is read and written in."
 
 
+# A spec beside the code whose private helper class is at the path of the class Queue, since a path drops the underscore.
+_HELPER_SPEC = {"tools/prompt_queue/queue_page_spec.py": "class _Queue:\n    def show(self) -> None:\n        return None\n"}
+
+
 class _ToolsProject:
     """A throwaway project holding the tools module, its model markdown and the code of its Queue, its session's
     Clean Engineering model written in markdown, whose class tools run on a ProjectToolsets; the model markdown ends
-    with more, such as a section, when given."""
+    with more, such as a section, when given, and the project holds files besides, when given."""
 
-    def __init__(self, formats: tuple[str, ...] = ("markdown",), more: str = "") -> None:
+    def __init__(self, formats: tuple[str, ...] = ("markdown",), more: str = "", files: dict[str, str] | None = None) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
         session = self.root / ".sessions" / "main"
         session.mkdir(parents=True)
         practices = {"clean_engineering": {"enabled": True, "fidelities": {"model": {"formats": list(formats)}}}}
         (session / "session.json").write_text(json.dumps({"name": "main", "workpath": str(self.root), "practices": practices}), encoding="utf-8")
-        for relative, text in {**_FILES, _MODEL: _FILES[_MODEL] + (f"\n{more}" if more else "")}.items():
+        for relative, text in {**_FILES, _MODEL: _FILES[_MODEL] + (f"\n{more}" if more else ""), **(files or {})}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         self.server = ProjectToolsets(project=self.root)
@@ -175,6 +179,30 @@ with description("a member the code of a class already declares, added on the cl
 
         with it("should write it in every format within a second, as one node edit does"):
             expect(self.seconds < 1.0).to(equal(True))
+
+
+with description("a class with a card, while a spec beside its code has a private class of the same name"):
+    # Change 2100: harness/graph's _Graph, a helper of persistent_node_drawings_spec.py, is at the path of Graph, so the
+    # card joined neither, and markdown could not write the member added to Graph through its code.
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        self.project = _ToolsProject(("markdown", "python"), files=_HELPER_SPEC)
+        self.project.call("ooad-class.new_member", file=_CODE, read_path=_QUEUE, declaration="close(): None")
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
+    with it("should write a member added through the code on the class's card"):
+        expect(self.project.text(_MODEL)).to(contain("+ close(): None"))
+
+    with it("should declare the member in the class's own code"):
+        expect(self.project.text(_CODE).count("def close(")).to(equal(1))
+
+    with it("should leave the spec's private class as it was"):
+        expect(self.project.text("tools/prompt_queue/queue_page_spec.py")).to(equal(_HELPER_SPEC["tools/prompt_queue/queue_page_spec.py"]))
 
 
 with description("a class added just after a class card of a module's model markdown"):
