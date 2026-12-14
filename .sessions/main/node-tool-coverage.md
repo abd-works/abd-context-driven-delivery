@@ -20,7 +20,11 @@ How to read the cells:
 
 Formats: md markdown, dio drawio, wb whiteboard (claude_artifact), py Python, ts TypeScript, json, html.
 "Formats not written" lists the formats `writes_edit_in` answers `not_yet` for: the change waits in the change log and
-that format is not written.
+that format is not written. Only a format that holds the node is listed: a format holds the nodes of the fidelities that
+declare it in their outputs, the fidelity creating the node's type and each one after it
+(`NodeToolCoverage.formats_of`). Stories' drawing and whiteboard are declared by the story map fidelity alone, so they
+hold epics, stories and the thin slice's increments, and no scenario, step or example; those live in the scenarios
+file and the story test code. No tool is built to write a node into a format that does not hold it.
 
 ## Clean Engineering (formats: md model and module cards, dio, wb, py, ts, js)
 
@@ -83,7 +87,7 @@ that format is not written.
 | Domain event | the event (a property) | domain-class.new_member | domain-class.rename_member | **MISSING** | domain-class.remove_member | |
 | Domain class | members, bases, description, name | as Clean Engineering's class above (domain-class.*) | | | | |
 
-## Stories (formats: md story map, thin slice and scenarios files, dio, wb, py and ts story tests)
+## Stories (formats: md story map, thin slice and scenarios files; dio and wb of the story map and thin slice only, so epics, stories and increments; py and ts story tests)
 
 | Node | Fact or relation | Add | Change | Move | Remove | Formats not written |
 |---|---|---|---|---|---|---|
@@ -104,18 +108,18 @@ that format is not written.
 | Story | shownOn (screens) | (screen.add_shown, UX) | | | | |
 | Story | invokes | *derived* from its steps | | | | |
 | Scenario | name, description | - | scenario.rename, scenario.edit_description | - | - | |
-| Scenario | outline | - | scenario.make_outline; back to a plain scenario: **MISSING** | - | - | dio, wb, code |
+| Scenario | outline | - | scenario.make_outline; back to a plain scenario: **MISSING** | - | - | code |
 | Scenario | the scenario itself | (story.new_scenario) | - | scenario.move_before; to a story with no scenarios: **MISSING** | scenario.remove | |
 | Scenario | steps, examples | scenario.new_step, scenario.new_example | | | | |
 | Scenario | background | **MISSING** | **MISSING** | - | **MISSING** | |
 | Scenario | specifiedBy (BDD observation) | **MISSING** | - | - | **MISSING** | |
-| Step | text, keyword, description | - | step.rename, step.edit_keyword, step.edit_description | - | - | edit_keyword: dio, wb, code |
+| Step | text, keyword, description | - | step.rename, step.edit_keyword, step.edit_description | - | - | edit_keyword: code |
 | Step | And, But continuations | step.new_continuation | - | step.move_before | step.remove | |
 | Step | actor | - | **MISSING** | - | - | |
 | Step | names (domain term links in its text) | written in its text through step.rename; no tool links a term without retyping the step: **MISSING** | | | | |
 | Step | observes (examples), invokes | *derived* | | | | |
 | Step | pairedOn (UX interaction) | (screen/control.set_interaction_pair, UX) | | | | |
-| Example | row values, name | (scenario.new_example) | example.edit_field, example.rename | example.move_before | example.remove | edit_field: dio, wb, code |
+| Example | row values, name | (scenario.new_example) | example.edit_field, example.rename | example.move_before | example.remove | edit_field: code |
 | Example | columns of the table | **MISSING** | **MISSING** | **MISSING** | **MISSING** | |
 | Example | demonstrates, retrievedUsing, refersTo (links in the table) | **MISSING** | **MISSING** | - | **MISSING** | |
 | Increment | name, description | (story-map.new_increment) | increment.rename, increment.edit_description | increment.move_before | increment.remove | |
@@ -176,9 +180,10 @@ that format is not written.
 
 ## What pass 2 added to pass 1
 
-1. Stories' drawings (drawio, whiteboard) are not written for a story's kind or actor, an outline, a step's keyword, an
-   example's value, or an increment's stories (`writes_edit_in` answers `not_yet`), so those drawings fall behind until a
-   whole render.
+1. Stories' drawings (drawio, whiteboard) are not written for a story's kind or actor, or an increment's stories
+   (`writes_edit_in` answers `not_yet`), so those drawings fall behind until a whole render. An outline, a step's keyword
+   and an example's value are not written to the story test code. The drawings hold no scenario, step or example, so
+   nothing is asked of them there (corrected 2026-12-14: pass 2 first listed those as drawings to write).
 2. A UX map written in one of json and markdown never gets the other written; the html prototype is written by no tool;
    interaction edits are not drawn again.
 3. A class or aggregate added beside one named by its code (`new_class_after`, `new_aggregate`) is not written to the model

@@ -149,6 +149,29 @@ class NodeToolCoverage:
                 found.extend(self._missing_on(key, fact, classes))
         return found
 
+    def formats_of(self, key: str) -> list[str]:
+        """The formats that hold a node of the type key: those the fidelity creating it declares in its outputs, and
+        each fidelity after it, which builds it out. A format is asked to write only the nodes it holds: Stories' drawing
+        holds the story map and the thin slice, so it holds a story but no scenario, step or example."""
+        types = self._practice.schema.types
+        kind = types.get(key)
+        while kind is not None and not kind.fidelity and kind.supertype in types:
+            kind = types[kind.supertype]
+        names = [fidelity.name for fidelity in self._practice.fidelities]
+        if kind is None or kind.fidelity not in names:
+            return []
+        held = (self._formats_declared(fidelity) for fidelity in self._practice.fidelities if fidelity.name in names[names.index(kind.fidelity):])
+        return list(dict.fromkeys(format for formats in held for format in formats))
+
+    def _formats_declared(self, fidelity) -> list[str]:
+        """Each format fidelity declares an output in: the output's own name when it names a format, else the format of
+        each file it declares, as the story map's ``thin_slice`` is markdown, a drawing and a whiteboard."""
+        offered = {str(format) for format in fidelity.formats}
+        found: list[str] = []
+        for label in fidelity.outputs:
+            found.extend([label] if label in offered else [str(format) for format in fidelity.declared.formats_written_in(label)])
+        return found
+
     def _missing_on(self, key: str, fact: str, classes: list[type]) -> list[str]:
         if not classes:
             return [f"{key}.{fact} (no node toolset)"]
