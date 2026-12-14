@@ -3055,8 +3055,10 @@ with description("the owners of a checkout's branches, while answers are served"
 
 
 with description("a session read for a board") as self:
+    # Each example makes its own project, so each removes it, after the sessions that hold it are let go.
     with after.each:
         self.home.close()
+        shutil.rmtree(self.repo, ignore_errors=True)
 
     with before.each:
         self.home = ExampleHome()
