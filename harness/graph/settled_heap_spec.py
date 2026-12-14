@@ -6,7 +6,7 @@ import weakref
 from expects import be_above, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, describe, it
 
-from harness.graph.settled_heap import FROZEN_GROWTH_FORCING_WALK, FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, WHOLE_WALK_QUIET_TIMES, SettledHeap
+from harness.graph.settled_heap import FROZEN_GROWTH_FORCING_WALK, FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, QUIET_MULTIPLE_OF_LAST_WALK, SettledHeap
 
 
 class Held:
@@ -146,6 +146,8 @@ with describe("the heap settled after a graph is built"):
             self.collector = _Collector()
             self.walks = False
             self.walks_without_quiet = False
+            self.now = 100.0
+            self.looks = 0
             # The heap looks for a quiet moment only once a minute, so an example asks it to settle before it looks.
             self.heap = SettledHeap(self.collector, self._walks, look_seconds=60.0, longest_wait_seconds=60.0)
             self.collector.young = 10
@@ -189,7 +191,9 @@ with describe("the heap settled after a graph is built"):
             with it("walks nothing at such a moment"):
                 self._settled_by_a_heap_looking_often(longest_wait_seconds=0.0)
                 self.walks_without_quiet = True
-                expect(_eventually(lambda: "collect" in self.collector.calls, seconds=0.05)).to(be_false)
+                self.looks = 0
+                expect(_eventually(lambda: self.looks >= 3)).to(be_true)
+                expect(self.collector.calls).not_to(contain("collect"))
 
             with describe("with more objects frozen since the last whole settle than force a walk"):
 
@@ -200,13 +204,33 @@ with describe("the heap settled after a graph is built"):
                     self.walks_without_quiet = True
                     expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
 
+                with it("walks it only once the longest wait has passed on the heap's clock"):
+                    self._settled_by_a_heap_looking_often(longest_wait_seconds=60.0)
+                    self.collector.young = FROZEN_GROWTH_FORCING_WALK + 1
+                    self.heap.settle_new()
+                    self.walks_without_quiet = True
+                    self.looks = 0
+                    expect(_eventually(lambda: self.looks >= 3)).to(be_true)
+                    expect(self.collector.calls).not_to(contain("collect"))
+                    self.now += 60.0
+                    expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
+
+                with it("walks it when only settle, never settle_new, froze them"):
+                    self._settled_by_a_heap_looking_often(longest_wait_seconds=60.0)
+                    self.collector.young = FROZEN_GROWTH_FORCING_WALK + 1
+                    self.heap.settle()
+                    self.walks_without_quiet = True
+                    self.now += 60.0
+                    expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
+
         def _settled_by_a_heap_looking_often(self, longest_wait_seconds: float) -> None:
             self.heap.stop_waiting()
-            self.heap = SettledHeap(self.collector, self._walks, look_seconds=0.001, longest_wait_seconds=longest_wait_seconds)
+            self.heap = SettledHeap(self.collector, self._walks, look_seconds=0.001, longest_wait_seconds=longest_wait_seconds, clock=lambda: self.now)
             self.heap.settle()
             self.collector.calls.clear()
 
         def _walks(self, quiet_seconds: float | None = None) -> bool:
+            self.looks += 1
             return self.walks or (quiet_seconds == 0.0 and self.walks_without_quiet)
 
     # Card 594188cee54d: a walk of the whole heap no call can come between took 1.3 s on a clone's server and about 10 s
@@ -224,7 +248,7 @@ with describe("the heap settled after a graph is built"):
 
         with it("walks the heap again only after no call was answered for several times as long"):
             self.heap.settle()
-            expect(self.quiets_asked).to(equal([5.0 * WHOLE_WALK_QUIET_TIMES]))
+            expect(self.quiets_asked).to(equal([5.0 * QUIET_MULTIPLE_OF_LAST_WALK]))
 
         def _collected_in_five_seconds(self, generation: int = 2) -> int:
             self.collector.calls.append("collect" if generation == 2 else f"collect {generation}")

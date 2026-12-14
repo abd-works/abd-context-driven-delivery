@@ -23,10 +23,10 @@ _YOUNG_GENERATIONS = (0, 1, 2)
 # busy day. Below it the walk waits for a quiet moment however long that takes, since a walk made between two calls held
 # the call that came next for the whole walk, about 10 s on the live server (card 594188cee54d).
 FROZEN_GROWTH_FORCING_WALK = 5_000_000
-# How many times as long as the last whole walk took no call must have been answered before the next one walks: a walk is
+# The multiple of the last whole walk's length for which no call must have been answered before the next walk: a walk is
 # one collection no call can come between, so it waits for a quiet stretch long enough that the person has stopped, not
 # for a pause between two of a chat's calls (card 594188cee54d).
-WHOLE_WALK_QUIET_TIMES = 3.0
+QUIET_MULTIPLE_OF_LAST_WALK = 3.0
 # How often a whole settle left to do looks whether it may walk the heap now.
 WHOLE_SETTLE_LOOK_SECONDS = 0.5
 # How long a whole settle left to do waits for a quiet moment before it walks the heap at the first moment no call is
@@ -55,7 +55,7 @@ class SettledHeap:
     graph workers' thread, freezes what is new without walking it and leaves the whole settle to a thread of its own,
     which looks every look_seconds for a quiet moment and walks the heap then. The after-edit check, answering a chat,
     walked the heap the put-off reads had left to settle on its own thread, 10 s in which every other chat waited (#221).
-    A quiet moment is one in which no call was answered for ``WHOLE_WALK_QUIET_TIMES`` as long as the last walk took: a
+    A quiet moment is one in which no call was answered for ``QUIET_MULTIPLE_OF_LAST_WALK`` as long as the last walk took: a
     walk made at the first moment between two calls held the call that came next for the whole walk, so board.overview
     and a ping took 12 to 24 s on the live server (card 594188cee54d). Only once more than ``FROZEN_GROWTH_FORCING_WALK``
     objects were frozen since the last whole settle, and the wait has gone on longest_wait_seconds, is the heap walked at
@@ -66,7 +66,7 @@ class SettledHeap:
         self._collector = collector
         self._walks = walks
         self._clock = clock
-        # How long the last whole walk of the heap took, which the next waits several times as long a quiet for.
+        # How long the last whole walk of the heap took; the next walk waits for a quiet stretch that is a multiple of it.
         self._last_walk_seconds = 0.0
         self._look_seconds = look_seconds
         self._longest_wait_seconds = longest_wait_seconds
@@ -114,7 +114,7 @@ class SettledHeap:
         the interpreter 0.24 s (#219), and the whole heap of the cdd server 10 s (#221)."""
         if not self._may_walk():
             with self._settling:
-                self._collector.freeze()
+                self._freeze_counting_young()
             self._leave_whole_settle()
             return
         self._settled_whole()
@@ -134,11 +134,14 @@ class SettledHeap:
                 self._settled_whole()
                 return
             self._leave_whole_settle()
-        collector = self._collector
         with self._settling:
-            collector.collect(0)
-            self._frozen_since_settle += sum(len(collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
-            collector.freeze()
+            self._collector.collect(0)
+            self._freeze_counting_young()
+
+    def _freeze_counting_young(self) -> None:
+        young = sum(len(self._collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
+        self._frozen_since_settle += young
+        self._collector.freeze()
 
     def stop_waiting(self) -> None:
         """End the wait for a quiet moment, leaving the whole settle undone, as a spec's heap asks once its example ends."""
@@ -148,9 +151,9 @@ class SettledHeap:
             waiting.join(5)
 
     def _may_walk(self) -> bool:
-        """Whether the whole heap may be walked now: no call answered for ``WHOLE_WALK_QUIET_TIMES`` as long as the last
+        """Whether the whole heap may be walked now: no call answered for ``QUIET_MULTIPLE_OF_LAST_WALK`` as long as the last
         walk took, and never for less than the quiet every walk asks (``QUIET_SECONDS_BEFORE_HEAP_WALK``)."""
-        return self._walks(max(QUIET_SECONDS_BEFORE_HEAP_WALK, WHOLE_WALK_QUIET_TIMES * self._last_walk_seconds))
+        return self._walks(max(QUIET_SECONDS_BEFORE_HEAP_WALK, QUIET_MULTIPLE_OF_LAST_WALK * self._last_walk_seconds))
 
     def _settled_whole(self) -> None:
         collector = self._collector
@@ -177,10 +180,10 @@ class SettledHeap:
         once the wait has gone on ``longest_wait_seconds`` and more than ``FROZEN_GROWTH_FORCING_WALK`` objects were frozen
         since the last whole settle, at the first moment no call is answered; end once it is made, by this thread or
         another, or the wait is stopped."""
-        began = time.monotonic()
+        began = self._clock()
         try:
             while self._whole_settle_not_yet_run and not self._stopped.wait(self._look_seconds):
-                forced = time.monotonic() - began >= self._longest_wait_seconds and self._frozen_since_settle > FROZEN_GROWTH_FORCING_WALK
+                forced = self._clock() - began >= self._longest_wait_seconds and self._frozen_since_settle > FROZEN_GROWTH_FORCING_WALK
                 if self._may_walk() or (forced and self._walks(0.0)):
                     self._settled_whole()
         finally:
