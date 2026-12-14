@@ -35,12 +35,6 @@ class DrawnPart(NamedTuple):
     shown: tuple[str, ...] = ()
 
 
-class PartDrawnWhole(Exception):
-    """A part of a model drawn alone over a drawing reads back as another part, as when a card it keeps where a person
-    left it now sits under another bar: the drawing is drawn whole instead, which lays out every part that reads back
-    otherwise (``PracticeFormats.part_drawn_alone``)."""
-
-
 class ObjectModel(Protocol):
     """A practice's object model, which a format's adapter reads from text and renders back to it: it names the kind of
     model it is (``semantic_type``)."""
@@ -621,14 +615,6 @@ class PracticeFormats:
         """The part of drawn, a model ``drawn_parts`` reads, that holds the node at path: that node with every node under
         it, and the nodes above it, each drawn as a render of the whole model draws it but for where it stands."""
         raise NotImplementedError(f"{type(self).__name__} reads the parts of a model it draws and must draw one alone")
-
-    def part_drawn_alone(self, drawn: ObjectModel, path: str) -> ObjectModel | None:
-        """The part of drawn, a model ``drawn_parts`` reads, at path, a part at the top of it, as a render draws it alone:
-        only the cells of that part and of every part under it, each placed where a render of the whole of drawn places
-        it, so an edit inside that part draws it alone over the drawing rather than the whole model (*DrawnAgain*). A
-        render of it that reads back as another part raises *PartDrawnWhole*. None, as here, for a practice whose
-        drawings place a part by what the other parts hold, each drawn again whole."""
-        return None
 
     def unlinked_parts(self, model: ObjectModel) -> list[str]:
         """The parts of model, drawn from the graph, that carry no link, since no node is written at their place; none
