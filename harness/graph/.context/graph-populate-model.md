@@ -900,7 +900,10 @@ checkout, which its graph key already refuses, carries no stamp of the old check
 8ccf373dd0e5). Every save drops the stamp of a drawing gone from disk (`SavedStamps.standing`), so the record does not
 grow with each drawing ever deleted; and a drawing whose stamp `taken_as_they_are` let go, deleted from disk, is
 remembered until it is stamped again (`let_go`), so neither a save that is not whole nor a restore takes the file's older
-stamp of it back, which would refuse the drawing made again as a hand edit.
+stamp of it back, which would refuse the drawing made again as a hand edit. A graph.json whose stamps record is not one
+is refused, as one whose manifest is not (*SavedGraphUnusable*); a save that reads such a file for its practices writes
+over it, since what it kept is read again from the working copy, but logs a warning naming the file and why first (card
+3eef3c04272b).
 
 A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
 the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*

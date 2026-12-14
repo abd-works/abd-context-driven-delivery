@@ -18,6 +18,7 @@ from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestU
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable, SavedPractice
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
+import harness.graph.saved_graph as saved_graph_module
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
@@ -64,6 +65,25 @@ def _violations(graph: Graph) -> list[tuple]:
     found = [violation for node in practice.reading.in_graph.nodes() for violation in node.rules.violations]
     return sorted((violation.rule, violation.node_id, violation.subject, violation.location, violation.line, violation.message) for violation in found)
 
+
+
+class _TakesNothing:
+    """What takes a saved graph's records a record at a time, taking no practice, so each record is read past."""
+
+    def overlays(self, overlays):
+        pass
+
+    def practice(self, key, source_root, root_facts):
+        return False
+
+    def node(self, record):
+        pass
+
+    def edge(self, record):
+        pass
+
+    def violation(self, record):
+        pass
 
 with description("a saved graph"):
     with before.all:
@@ -489,6 +509,30 @@ with description("a saved graph"):
             saved.parent.mkdir(parents=True)
             saved.write_text(json.dumps(self.broken), encoding="utf-8")
             expect(SavedGraphFile(self.root / "broken", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("the saved graph's manifest cannot be read")))
+
+    # Review of card 24d58cf0409a (card 3eef3c04272b): the refusal of a render stamps record that is not one was proven only
+    # on SavedStamps, and a save over such a file wrote over it without a word.
+    with context("with a render stamps record that cannot be read"):
+        with before.each:
+            self.unreadable = self.root / "unreadable"
+            saved = self.unreadable / ".context" / "graph.json"
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            saved.write_text(json.dumps({**json.loads(self.text), "rendered": {"project": self.unreadable.as_posix(), "drawings": {"ux/cart.drawio": {"by": "ab"}}}}), encoding="utf-8")
+
+        with after.each:
+            shutil.rmtree(self.unreadable, ignore_errors=True)
+
+        with it("should refuse its file with the reason when read whole"):
+            expect(SavedGraphFile(self.unreadable, lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("the saved graph's render stamps cannot be read")))
+
+        with it("should refuse its file with the reason when read a record at a time"):
+            expect(lambda: SavedGraphFile(self.unreadable, lambda message: None).restored_into(_TakesNothing())).to(raise_error(SavedGraphUnusable, contain("the saved graph's render stamps cannot be read")))
+
+        with it("should warn, naming the file and why, before a save writes over it"):
+            file = SavedGraphFile(self.unreadable, lambda message: None)
+            with patch.object(saved_graph_module._LOG, "warning") as warned:
+                file.save(SavedGraph.from_graph(self.graph))
+            expect(warned.call_args and " ".join(str(each) for each in warned.call_args.args)).to(contain(str(file.path), "the saved graph's render stamps cannot be read"))
 
     with context("in the shape saved before it kept its manifest"):
         with before.all:

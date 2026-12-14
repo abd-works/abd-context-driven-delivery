@@ -992,10 +992,15 @@ class SavedGraphFile:
         return saved.merged_over(older).keeping_rendered(rendered)
 
     def _older(self) -> SavedGraph | None:
-        """What the file holds, read while this holder has it; none when it cannot be used."""
+        """What the file holds, read while this holder has it; none when it is not there or cannot be used. A file that is
+        there and cannot be used is logged, naming it and why, before the save writes over it: what it kept is read again
+        from the working copy, its render stamps from the drawings on disk, but never lost without a word (card
+        3eef3c04272b)."""
         try:
             return self._parsed(self._copied()[0])
-        except SavedGraphUnusable:
+        except SavedGraphUnusable as unusable:
+            if self._file.exists():
+                _LOG.warning("the saved graph %s cannot be read, so this save writes over it: %s", self.path, unusable)
             return None
 
     def _holds_every_practice_kept(self, saved: SavedGraph) -> bool:
