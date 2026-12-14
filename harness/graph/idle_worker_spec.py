@@ -23,6 +23,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkers, IdleWorkerStop
 from harness.graph.saved_graph import file_stamp
 from harness.graph.spec_support import KeptWorkerSaving, kept_worker_saving
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # The moment, on the fake clock, the worker's last order ended.
@@ -494,6 +495,27 @@ def _noted_meanwhile(graph: Graph, edit: Callable[[Node, Node], object]) -> list
     return [file.name for file in meanwhile.files]
 
 
+def _noted_beside_a_drawing(graph: Graph, edit: Callable[[Node, Node], object]) -> list[str]:
+    """The files a build whose worker runs meanwhile is told edit changed, while another thread draws a drawing, its hold
+    of the graph let go of while it renders (*WritesAfterAnswer* ``graph_let_go``)."""
+    rendering, rendered = threading.Event(), threading.Event()
+
+    def draw() -> None:
+        reads = graph.reads
+        with reads.unchanging(["clean_engineering"]), WritesAfterAnswer.graph_let_go(graph):
+            rendering.set()
+            rendered.wait(5)
+
+    drawings = WRITES_AFTER_ANSWER.of(graph.changes)
+    drawings.add_drawings([draw])
+    rendering.wait(5)
+    try:
+        return _noted_meanwhile(graph, edit)
+    finally:
+        rendered.set()
+        drawings.write_waiting()
+
+
 with describe("a graph whose kept worker is about to be stopped for having no order") as self:
     with after.each:
         shutil.rmtree(self.graph.scope.folder, ignore_errors=True)
@@ -539,6 +561,11 @@ with describe("a graph whose kept worker is about to be stopped for having no or
 
         with it("notes the file for a build whose worker runs meanwhile, which reads it again once its answer is taken"):
             expect(_noted_meanwhile(self.graph, lambda cart, till: cart.set_fact("description", "Holds the books."))).to(equal(["cart.py"]))
+
+        # GitHub #237: the mark that an edit is being made was the graph's, not its thread's, so an edit made while a
+        # drawing rendered went unnoted, and the next refresh sent the worker the whole graph, holding the graph 8 s.
+        with it("notes the file of an edit made while another edit's drawing renders"):
+            expect(_noted_beside_a_drawing(self.graph, lambda cart, till: cart.set_fact("description", "Holds the books."))).to(equal(["cart.py"]))
 
     with context("whose worker's save wrote nothing, as a full disk leaves the file"):
         with it("keeps its worker, to be saved at the next look"):

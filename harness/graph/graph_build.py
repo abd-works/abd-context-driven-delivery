@@ -870,6 +870,8 @@ class WorkerBuild:
         # How many nodes the answer taken replaced, when the worker answered only its changes; none when it answered the
         # whole graph, which every node is made again from.
         self.replaced: int | None = None
+        # What the worker answered its step changed, decoded; none when it answered the whole graph.
+        self._changes: GraphChanges | None = None
         # What the worker's save of the graph wrote, when its order saved it (*GraphFileWritten*).
         self.saved_to: GraphFileWritten | None = None
 
@@ -883,7 +885,8 @@ class WorkerBuild:
 
         A build that lets the graph's reads go lets them go while the worker runs, so every other call may read and
         change the graph meanwhile, which it notes (*ChangedMeanwhile*), and takes them back before it takes the
-        answer, and lets them go while it waits for another build's worker too (``_turn_taken``). It lets go of the worker
+        answer, already decoded (``_decoded``), and lets them go while it waits for another build's worker too
+        (``_turn_taken``). It lets go of the worker
         before it waits for the reads, and a build holding the reads that waits for the worker never holds it, so
         neither ever waits on the other."""
         with GRAPH_TEMP_FOLDERS.build_folder() as folder:
@@ -901,7 +904,7 @@ class WorkerBuild:
             # everything made since the heap was last settled, held the cdd server's interpreter for 0.1 to 0.3 s each,
             # ten of them for one file's answer of 20,000 members, while chats' calls waited (#219).
             with SERVER_TURN, SETTLED_HEAP.paused():
-                self._take_answer(answer, changes_file)
+                self._take_answer(answer)
             self.saved_to = GraphFileWritten.from_note(saved_note)
             # The graph and the kept worker each hold what the answer says now, so its file, 120 to 250 MB on this
             # repository, is removed at once: kept, one per graph, it filled a disk nearly full (card e16432afb63d).
@@ -933,9 +936,21 @@ class WorkerBuild:
         if self._meanwhile is not None:
             return self._run_with_reads_let_go(files, self._meanwhile, answer)
         try:
-            return self._noted(self._worker.run(files), answer)
+            exit_code = self._noted(self._worker.run(files), answer)
         finally:
             self._worker_turn.release()
+        self._changes = self._decoded(exit_code, files)
+        return exit_code
+
+    def _decoded(self, exit_code: int, files: list[str]) -> GraphChanges | None:
+        """The changes the worker answered in the changes file of files, when it answered them. They are decoded before
+        a build that lets the graph's reads go takes them back, since decoding reads nothing of the graph: it gives way
+        to every other call as it goes, so decoded with the reads held, the answer that fills a worker after a restart
+        kept every refresh, check and edit of the graph waiting over 40 s on this repository (GitHub #237)."""
+        changes_file = Path(files[2])
+        if exit_code != 0 or not changes_file.is_file():
+            return None
+        return GraphChanges.from_text(changes_file.read_text(encoding="utf-8"))
 
     def _order_written(self, order: BuildOrder, file: str) -> None:
         """Write order to file; *BuildOrderNotWritten*, with the disk's error, when the disk refuses it."""
@@ -965,12 +980,14 @@ class WorkerBuild:
 
     def _run_with_reads_let_go(self, files: list[str], meanwhile: ChangedMeanwhile, answer: Path) -> int:
         """Run the worker with the graph's reads let go of, noting what other calls change meanwhile, let go of the
-        worker's turn once it answers, then take the reads back."""
+        worker's turn once it answers, decode what it answered (``_decoded``), then take the reads back."""
         with self._graph.build.watched(meanwhile), self._graph.reads.changing.let_go():
             try:
-                return self._noted(self._worker.run(files), answer)
+                exit_code = self._noted(self._worker.run(files), answer)
             finally:
                 self._worker_turn.release()
+            self._changes = self._decoded(exit_code, files)
+            return exit_code
 
     def _noted(self, exit_code: int, answer: Path) -> int:
         """exit_code, with the graph's answers told what the worker holds now: the graph at answer, or none after a
@@ -979,17 +996,16 @@ class WorkerBuild:
             self._held.worker_gave(answer if exit_code == 0 else None)
         return exit_code
 
-    def _take_answer(self, answer: Path, changes_file: Path) -> None:
+    def _take_answer(self, answer: Path) -> None:
         """Have the graph take the changes the worker answered, when it answered them and the graph takes them in place,
         else hold the graph it built. A refresh the server sent the whole graph for, as the first after it opened its
         saved graph, read back the whole answer, 128 MB on this repository (card b9cd2b3b9702); a node a practice
         parsed in this process keeps facts on fields of its own, so a graph holding one among those changed holds the
         whole answer, when the worker wrote it, instead (``GraphPractices.takes_in_place``)."""
-        if changes_file.is_file():
-            changes = GraphChanges.from_text(changes_file.read_text(encoding="utf-8"))
-            if not answer.is_file() or self._graph.practices.takes_in_place(changes):
-                self._take(changes)
-                return
+        changes, self._changes = self._changes, None
+        if changes is not None and (not answer.is_file() or self._graph.practices.takes_in_place(changes)):
+            self._take(changes)
+            return
         self._graph.practices.hold_file(answer)
 
     def _take(self, changes: GraphChanges) -> None:
@@ -1020,8 +1036,8 @@ class GraphBuild:
         # changed, read again once its answer is taken, since it was made from the graph before (``read_again_after_build``).
         self._watching: list[ChangedMeanwhile] = []
         self._read_again_after_build: list[Path] = []
-        # Whether an edit is being made in place now, whose changes are noted once it ends (``editing_in_place``).
-        self._is_editing_in_place = False
+        # The threads making an edit in place now, each one's changes noted once it ends (``editing_in_place``).
+        self._editing_in_place: set[int] = set()
         self._answer = HeldAnswer(self._worker, self._root_facts_now)
         # How many builds a worker carries out for this graph now, or waits to: each while the call that asked for it
         # waits.
@@ -1193,16 +1209,20 @@ class GraphBuild:
         """Note every change the block makes to the graph as made by the files of the nodes it touched (*FilesTouched*,
         ``changed_by``), however many edits it makes, each inside this again: an edit changes the nodes it touches and
         writes them in their files, so the worker's last answer stands for the graph once the worker takes the nodes of
-        those files. A block that failed changed what it changed all the same, so it is noted too."""
-        if self._is_editing_in_place:
+        those files. A block that failed changed what it changed all the same, so it is noted too. Each thread's edit is
+        noted on its own: a drawing written after an edit's answer lets the graph go while it renders, and the edits
+        made meanwhile, left for its block to note, had the next refresh send the worker the whole graph, which held the
+        graph for 8 s on this repository (GitHub #237)."""
+        thread = threading.get_ident()
+        if thread in self._editing_in_place:
             yield
             return
-        self._is_editing_in_place = True
+        self._editing_in_place.add(thread)
         since, touched = self.revision, FilesTouched(self.graph)
         try:
             yield
         finally:
-            self._is_editing_in_place = False
+            self._editing_in_place.discard(thread)
             files = touched.taken()
             if files is not None and self.revision != since:
                 self.changed_by(files, since)

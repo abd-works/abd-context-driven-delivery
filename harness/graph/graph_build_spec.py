@@ -251,7 +251,7 @@ def _answered_another(answer: HeldAnswer, exit_code: int) -> None:
     take: as a build that let the graph's reads go waits for them before it takes its worker's answer."""
     graph = Graph()
     build = WorkerBuild(graph, _AnsweringWorker(exit_code), threading.Lock(), None, answer)
-    build._take_answer = lambda answer_file, changes_file: None
+    build._take_answer = lambda answer_file: None
     folder = Path(SPEC_FOLDERS.made())
     try:
         build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), folder / "answer-2.json")
@@ -985,11 +985,34 @@ class _ReadsTaken:
             graph.reads.changing.release()
 
 
+class _AnsweringChanges(_HeldWorker):
+    """A kept worker that answers at once that its step changed nothing, as changes, written where the order says."""
+
+    def run(self, files: list[str]) -> int:
+        Path(files[2]).write_text('{"practices": {}}', encoding="utf-8")
+        return 0
+
+
+def _reads_free_while_decoded(graph: Graph) -> bool:
+    """Whether another call could take graph's reads while a build that lets them go decodes its worker's answer, the
+    decoding held until that call took them or gave up."""
+    free: list[bool] = []
+    decode = GraphChanges.from_text
+
+    def held_back(text: str) -> GraphChanges:
+        free.append(_ReadsTaken(graph).taken.wait(0.05))
+        return decode(text)
+
+    with patch.object(GraphChanges, "from_text", held_back):
+        _carried_out(graph, WorkerBuild(graph, _AnsweringChanges(), graph.build._worker_turn, ChangedMeanwhile())).join(10)
+    return free == [True]
+
+
 def _worker_build(graph: Graph, worker: _HeldWorker, lets_reads_go: bool) -> WorkerBuild:
     """A build of graph carried out by worker, whose answer is taken as nothing, noting what other calls change
     meanwhile when it lets the reads go (``meanwhile``)."""
     build = WorkerBuild(graph, worker, graph.build._worker_turn, ChangedMeanwhile() if lets_reads_go else None)
-    build._take_answer = lambda answer, changes_file: None
+    build._take_answer = lambda answer: None
     return build
 
 
@@ -1029,6 +1052,12 @@ with describe("a worker build of a graph"):
 
         with it("ends once the worker answers"):
             expect(self.thread.is_alive()).to(equal(False))
+
+    # GitHub #237: as the worker was filled after a restart, the server took the reads back before it decoded the worker's
+    # answer, giving way to every other call as it did, and a check of five files waited over 40 s for the graph.
+    with context("whose worker has answered, while the answer is decoded"):
+        with it("lets another call take the reads, since decoding it reads nothing of the graph"):
+            expect(_reads_free_while_decoded(self.graph)).to(be_true)
 
     with context("that keeps the graph's reads while its worker runs"):
         with before.each:
@@ -1123,7 +1152,7 @@ with describe("a worker's build whose order starts from an answer removed before
         held.keep(removed)
         self.worker = _WorkerFindingItsAnswerGone()
         build = WorkerBuild(graph, self.worker, threading.Lock(), None, held)
-        build._take_answer = lambda answer_file, changes_file: None
+        build._take_answer = lambda answer_file: None
         state = lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), held.file or SavedGraph.from_graph(graph))
         build.carry_out(state, self.folder / "answer-12.json")
 
