@@ -256,6 +256,7 @@ with description("Render"):
             format="markdown",
             paths=[],
             content=_PYTHON,
+            source="python",
         )
         expect(str(results[0].content)).to(contain("Cart"))
 
