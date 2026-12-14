@@ -11,6 +11,7 @@ from harness.graph.node_lines import NodeLines
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+    from harness.graph.location import Location
 
 # A markdown heading: its marks, then its words.
 _HEADING = re.compile(r"^(?P<marks>#{1,6})\s+\S")
@@ -145,21 +146,32 @@ class HeadingNodeLines(NodeLines):
         heading on the file's first line has nothing above it."""
         return target > 1 and bool(lines[target - 2].strip())
 
-    def moved_under(self, parent: Node) -> bool:
+    def moved_under(self, parent: Node, before: Node | None = None) -> bool:
         """Move its heading, the lines under it and every epic or story under it to be the last lines of parent and the
-        nodes under parent, each heading one level below parent's; whether it moved, which it does not under a node of
-        its own, when either is written as indented lines with no heading marks, or when its lines or parent's end the
-        file without a blank line."""
+        nodes under parent, or, with before, a node headed under parent, to just before its heading (``moved_before``),
+        each heading one level below parent's; whether it moved, which it does not under a node of its own, when either
+        is written as indented lines with no heading marks, when a heading would stand below the last level of marks, or
+        when no blank line parts its lines from those beside them."""
         lines = self._stripped
         start, end = self._span_with_under
-        holder = type(self)(parent, self._texts)
-        held_start, held_end = holder._span_with_under
+        held_start, held_end = type(self)(parent, self._texts, self._place_of(parent))._span_with_under
         heads = [self.level_of(lines[start - 1]), self.level_of(lines[held_start - 1])]
-        ends_file = end == len(lines) and start > 1 and not lines[start - 2].strip()
-        if start <= held_start <= end or max(heads) > MARKED_LEVELS or (lines[end - 1].strip() and not ends_file) or lines[held_end - 1].strip():
+        if start <= held_start <= end or max(heads) > MARKED_LEVELS or self._deepest_level(lines[start - 1:end]) + heads[1] + 1 - heads[0] > MARKED_LEVELS:
             return False
+        if before is not None:
+            return self.moved_before(before)
+        follows_blank = start > 1 and not lines[start - 2].strip()
         ending = self._texts.new_line(self._path)
         block = [f"{self._shifted(line, heads[1] + 1 - heads[0])}{ending}" for line in lines[start - 1:end]]
+        if lines[held_end - 1].strip():
+            # Parent's lines end the file with no blank line after them: its lines go after them with the blank line
+            # above them, the blank lines after them left to part what stood around them, so the file ends as it did.
+            own = len(without_blank_end(lines[start - 1:end]))
+            if follows_blank:
+                self._move_block(start - 1, start + own - 1, held_end + 1, [ending, *block[:own]])
+            return follows_blank
+        if lines[end - 1].strip() and not (end == len(lines) and follows_blank):
+            return False
         if lines[end - 1].strip():
             # Its lines end the file with no blank line after them: they move with the blank line above them, put in
             # before the blank line that ends parent's lines, so the file ends as it did, on the lines above them.
@@ -167,6 +179,16 @@ class HeadingNodeLines(NodeLines):
             return True
         self._move_block(start, end, held_end + 1, block)
         return True
+
+    def _deepest_level(self, lines: list[str]) -> int:
+        """The lowest level a heading of marks among lines stands at."""
+        return max(level for line in lines if self.heads_next(line) and (level := self.level_of(line)) <= MARKED_LEVELS)
+
+    def _place_of(self, other: Node) -> Location | None:
+        """other's place in this file when it is read from another; none when it is read from this one."""
+        if other.source is not None and other.source.file == self._file:
+            return None
+        return next(place for place in other.places.values() if place.file == self._file)
 
     @property
     def _start(self) -> int:
@@ -176,9 +198,8 @@ class HeadingNodeLines(NodeLines):
 
     def start_of(self, other: Node) -> int:
         """The line of other's heading in this file: where other is read from, or its place in this file."""
-        if other.source is not None and other.source.file == self._file:
-            return other.source.start_line
-        return next(place.line for place in other.places.values() if place.file == self._file)
+        place = self._place_of(other)
+        return other.source.start_line if place is None else place.line
 
     @property
     def level(self) -> int:

@@ -32,6 +32,7 @@ from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_move import NodeMove
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
@@ -110,6 +111,9 @@ _NEITHER_DRAWN_NOR_CODED = ("move_before", "edit_description")
 # The edits only a heading's lines write: a markdown file besides the node's own writes them on its card's heading,
 # while code writes no line of a move or a description, and takes out a node it declares as a format of its own.
 _HEADING_EDITS = ("move_before", "edit_description", "remove")
+# The edit that moves a node under another parent, which its heading's lines write in markdown and each drawing draws
+# again; code declares a node in the file of its parent, so a move there is its own kind's to write.
+_MOVE_UNDER = "move_under"
 # The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.
 _FACT_EDITED = {"edit_description": "description", "move_before": "order"}
 # The edit every kind of node writes any of its ``editable_fields`` by.
@@ -450,6 +454,29 @@ class PersistentNode(ModelNode):
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made(node.path, before.path)
         return self
 
+    def moved_under(self, parent: PersistentNode, before: str = "") -> PersistentNode:
+        """Move this node, with every node under it, under parent, a node of its file its practice's schema puts one of
+        its kind under, which may be the parent it has and need hold no node yet: just before the child of parent at the
+        path before, or last when before is empty. Its own lines are moved there (``lines_moved_under``) and the
+        knowledge graph takes the move as a read of them gives it (*MovedInGraph* ``made_under``), each node the one it
+        was, so every link to it is kept and its path follows its place; answer the node. A move the graph cannot hold
+        is refused before any line is written (*NodeNotMovable*, *NodeMove*), and so is one its format cannot write
+        (*OwnLinesNotWritten*). A practice's node class declares the tool, ``move_under``, naming the kinds parent is."""
+        move = NodeMove(self, parent, before).checked()
+        if move.changes_nothing:
+            return self
+        node = self._graph_node
+        if not self.lines_moved_under(move):
+            raise OwnLinesNotWritten(self, _MOVE_UNDER)
+        MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
+        return self
+
+    def lines_moved_under(self, move: NodeMove) -> bool:
+        """Move its own lines, and those of every node under it, where move puts them in its file; whether its format
+        could. A markdown file moves its heading with every node headed under it (*HeadingNodeLines* ``moved_under``);
+        a format that writes a node otherwise, such as a record of a JSON document, says how."""
+        return self._own_heading_lines(_MOVE_UNDER).moved_under(move.parent, move.sibling)
+
     def removed(self) -> PersistentNode:
         """Take this node and every node headed under it out of its file (*HeadingNodeLines*) and off the knowledge
         graph (*MovedInGraph*); answer the node taken out. What each drawing draws it and the nodes under it by, and the
@@ -549,7 +576,8 @@ class PersistentNode(ModelNode):
         file its tools named it by takes the edit on its own lines as it is made, but for code, which writes nothing of
         a move or a description and takes a removal out as a format of its own; a removal is taken out of code and
         drawings; code and drawings write nothing of a move or a description, nor code of an addition, which a drawing
-        draws again; a markdown file besides its own writes a move, a description or a removal on its card's heading
+        draws again; a move under another parent is drawn again in each drawing, and code writes none until its kind
+        says how; a markdown file besides its own writes a move, a description or a removal on its card's heading
         lines; a rename is written where each format writes the name; a field its kind declares (``editable_fields``) is
         rendered through each format's adapter (``_renders_in``). A kind that renders an edit, or whose code holds
         its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
@@ -562,9 +590,11 @@ class PersistentNode(ModelNode):
             return EditWrite.REMOVAL
         if (code or drawn) and edit in _NEITHER_DRAWN_NOR_CODED:
             return EditWrite.NOTHING
+        if edit == _MOVE_UNDER and drawn:
+            return EditWrite.DRAWN_AGAIN
         if edit.startswith("new_") and (code or drawn):
             return EditWrite.DRAWN_AGAIN if drawn else EditWrite.NOTHING
-        if format == "markdown" and edit in _HEADING_EDITS:
+        if format == "markdown" and edit in (*_HEADING_EDITS, _MOVE_UNDER):
             return EditWrite.CARD
         return EditWrite.RENAMED if edit == "rename" else EditWrite.NOT_YET
 
@@ -1035,8 +1065,15 @@ class PersistentNode(ModelNode):
         if change.operation == "remove":
             lines.taken_out_with_under()
             return True
-        before = next((each for each in node.practice.reading.in_graph.nodes_at_path(change.arguments["other"]) if _written_in(each, place.file)), None)
+        if change.operation == _MOVE_UNDER:
+            parent, before = (self._carded_at(change.arguments.get(name, ""), place.file) for name in ("parent", "before"))
+            return parent is not None and (before is not None or not change.arguments.get("before")) and lines.moved_under(parent, before)
+        before = self._carded_at(change.arguments["other"], place.file)
         return before is not None and lines.moved_before(before)
+
+    def _carded_at(self, path: str, file: str) -> Node | None:
+        """The node of its practice at path written in file; none when file writes none there."""
+        return next((each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if _written_in(each, file)), None)
 
     def _nothing_to_write_in(self, format: str) -> bool:
         """Whether a node with no place in format has nothing to write there: format is on only for fidelities other
