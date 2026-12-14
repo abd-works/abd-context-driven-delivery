@@ -1,11 +1,11 @@
 # Graph rule validation
 
-**Generated:** 2026-12-14 02:48:29 UTC
+**Generated:** 2026-12-14 03:17:56 UTC
 **Project:** abd-context-driven-delivery
 **Action:** validate (graph JSON + AI rules)
 
 **Graph sources:**
-- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T024829\graph.json`
+- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T031756\graph.json`
 
 **The session's graph also held, and practice-wide rules compared against:**
 - `.`

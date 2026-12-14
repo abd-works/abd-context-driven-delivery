@@ -36752,3 +36752,44 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
     raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
 tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in bdd-development; bdd-development has: python, typescript, javascript.
+2026-12-14T03:01:15Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code and bdd-development; clean-engineering-code and bdd-development has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code and bdd-development; clean-engineering-code and bdd-development has: python, typescript, javascript.
