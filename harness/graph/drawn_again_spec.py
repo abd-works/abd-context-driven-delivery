@@ -2,6 +2,7 @@
 with the change, a rename's cells given their new ids where a person placed them, and a removal's cells taken off,
 every other cell as it was (cards b14c61cd51d9, 7d52fe62717c, 6c070de9e1fc, b3e79d76700a)."""
 
+import os
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -479,12 +480,17 @@ class _EditsOfADrawing:
         self.writes.write_waiting()
 
     def moved(self, cell: str, x: int) -> None:
-        """Move cell to x, as a person does, and draw the drawing again over it, so it stands as a render wrote it."""
+        """Move cell to x, as a person does, and draw the drawing again over it, so it stands as a render wrote it. The
+        drawing keeps the modification time it had, as a save within the clock tick of the last write leaves it: a move
+        that kept the drawing's size, 240 to 900, was missed in the runs whose save fell in that tick (card
+        2dcfb41d162f), so every run makes it there."""
         text = self.text
         at = text.index(f'id="{cell}"')
         geometry = text.index(_ACROSS, at) + len(_ACROSS)
         end = text.index('"', geometry)
+        stamp = os.stat(self.drawing).st_mtime_ns
         self.drawing.write_text(text[:geometry] + str(x) + text[end:], encoding="utf-8")
+        os.utime(self.drawing, ns=(stamp, stamp))
         self._again().drawn_from_graph(self.formats, self.graph, [self.file])
 
     def x_of(self, cell: str) -> str:

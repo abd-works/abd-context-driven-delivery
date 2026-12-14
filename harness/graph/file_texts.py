@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -14,6 +15,10 @@ from harness.process.file_swap import FileSwap
 
 # The line ending a file that ends no line yet is written with.
 _NEW_LINE = "\n"
+# How long after a file's modification time a save may still leave the file that same time: the file system dates a save
+# by a clock that moves on in ticks, about 16 ms on Windows and a few ms on Linux, so a save within the tick of the last
+# one leaves the same time. A stamp taken sooner after the file's time than this is not trusted alone (*FileTexts*).
+_CLOCK_TICK_NS = 100_000_000
 
 
 class FileChangedOutside(Exception):
@@ -34,12 +39,20 @@ class FileTexts:
     compared by its text, so one written again with the same text has not changed. A file changed since is read again
     only once the graph has read it again (as_read); until then it is a hand edit, refused when asked for, and a write
     refuses a file that changed since its text was kept (*FileChangedOutside*), so a hand edit is never written over
-    in silence."""
+    in silence.
+
+    A stamp taken within a clock tick of the file's modification time is unsure (``_CLOCK_TICK_NS``): a save made in
+    that tick that keeps the file's size, such as a cell moved from 240 to 900, leaves the time and size as they were
+    kept, so the file is compared by its text until a stamp is taken once the tick is past. A drawing's move made so was
+    missed in about half the runs, and the drawing drawn after it put the cell back (card 2dcfb41d162f); git calls such
+    an entry of its index racily clean and checks it the same way."""
 
     def __init__(self, as_read: Callable[[Path], bool] = lambda path: True, written: Callable[[Path], None] = lambda path: None) -> None:
         # Each file's lines with their line endings, and its modification time and size, by its resolved path.
         self._lines: dict[Path, list[str]] = {}
         self._stamps: dict[Path, tuple[int, int] | None] = {}
+        # The files whose stamp was taken within a clock tick of their modification time, so another save may share it.
+        self._unsure: set[Path] = set()
         # Whether the graph's read of a file still holds it as it is.
         self._as_read = as_read
         # Told each file written, which the graph then holds as it is.
@@ -55,15 +68,16 @@ class FileTexts:
         if self._held is not None and resolved in self._held.before:
             return list(self._lines[resolved])
         stamp = _stamp(resolved)
-        if resolved in self._lines and self._stamps[resolved] == stamp:
+        if resolved in self._lines and self._is_kept_stamp(resolved, stamp):
             return list(self._lines[resolved])
         lines = _read(resolved) if stamp is not None else []
         if stamp is not None and lines == self._lines.get(resolved):
-            self._stamps[resolved] = stamp
+            self._kept_stamp(resolved, stamp)
             return list(lines)
         if stamp is not None and not self._as_read(resolved):
             raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), lines)
-        self._lines[resolved], self._stamps[resolved] = lines, stamp
+        self._lines[resolved] = lines
+        self._kept_stamp(resolved, stamp)
         return list(lines)
 
     def new_line(self, path: Path) -> str:
@@ -139,7 +153,7 @@ class FileTexts:
         self._refused_if_changed(resolved)
         FileSwap(long_path(resolved)).write_text("".join(lines), newline="")
         self._lines[resolved] = list(lines)
-        self._stamps[resolved] = _stamp(resolved)
+        self._kept_stamp(resolved, _stamp(resolved))
         self._written(resolved)
 
     def changed_since_kept(self, path: Path) -> bool:
@@ -150,13 +164,26 @@ class FileTexts:
         if resolved not in self._stamps:
             return False
         stamp = _stamp(resolved)
-        if self._stamps[resolved] == stamp:
+        if self._is_kept_stamp(resolved, stamp):
             return False
         if stamp is None or _read(resolved) != self._lines[resolved]:
             return True
         # Written again with the text kept, as a format writing the same text does: not a hand edit.
-        self._stamps[resolved] = stamp
+        self._kept_stamp(resolved, stamp)
         return False
+
+    def _is_kept_stamp(self, resolved: Path, stamp: tuple[int, int] | None) -> bool:
+        """Whether stamp, the file's time and size now, is the one kept for it, and that one was taken once the clock
+        tick of the file's time was past, so no save since could have left it the same."""
+        return self._stamps[resolved] == stamp and resolved not in self._unsure
+
+    def _kept_stamp(self, resolved: Path, stamp: tuple[int, int] | None) -> None:
+        """Keep stamp as the file's time and size, unsure while the file's time is within a clock tick of now."""
+        self._stamps[resolved] = stamp
+        if stamp is not None and time.time_ns() - stamp[0] < _CLOCK_TICK_NS:
+            self._unsure.add(resolved)
+        else:
+            self._unsure.discard(resolved)
 
     def _refused_if_changed(self, resolved: Path) -> None:
         """Refuse a write of the file at resolved that changed since its text was kept, or since the graph read it

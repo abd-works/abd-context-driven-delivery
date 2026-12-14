@@ -19,6 +19,14 @@ def _touch_later(path: Path, text: str) -> None:
     os.utime(path, ns=(stamp + 1_000_000_000, stamp + 1_000_000_000))
 
 
+def _changed_in_the_same_tick(path: Path, text: str) -> None:
+    """Write text, the size the file had, to path with the modification time it had, as a save made within the clock
+    tick of the last one leaves it, the file system's clock having not moved on (card 2dcfb41d162f)."""
+    stamp = os.stat(path).st_mtime_ns
+    path.write_bytes(text.encode("utf-8"))
+    os.utime(path, ns=(stamp, stamp))
+
+
 with description("the text a graph keeps of a file its nodes are written in"):
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
@@ -157,6 +165,22 @@ with description("the text a graph keeps of a file its nodes are written in"):
         with it("should leave the other hand's change in the file"):
             _refused(lambda: self.texts.write(self.file, ["# Map\n"]))
             expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n\n## Changed\n"))
+
+    # Card 2dcfb41d162f: a hand edit of the same size, saved within the clock tick the text was kept in, left the file's
+    # time and size as they were kept, and its old text was answered as the file's.
+    with context("that another hand changes, keeping its size, within the clock tick it was kept in"):
+        with before.each:
+            read_again = [True]
+            self.texts = FileTexts(lambda path: read_again[0])
+            self.texts.of(self.file)
+            read_again[0] = False
+            _changed_in_the_same_tick(self.file, "# Map\r\n\r\n## Two\r\n")
+
+        with it("should refuse to answer the old text as the file's"):
+            expect(lambda: self.texts.of(self.file)).to(raise_error(FileChangedOutside))
+
+        with it("should say the file changed since it kept its text"):
+            expect(self.texts.changed_since_kept(self.file)).to(equal(True))
 
     with context("that another hand writes again with the text it holds"):
         with before.each:

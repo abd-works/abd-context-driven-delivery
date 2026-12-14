@@ -360,7 +360,10 @@ node of the file by as many lines as it added or took out, so the graph names th
 
 The text of each file the graph's nodes are written in, kept once (`file_texts.py`), so a node edits its lines without
 reading or rendering its whole file. Before a write it compares the file's modification time and size with what it
-kept, and reads that one file again when another hand changed it; it never reads the files related to it.
+kept, and reads that one file again when another hand changed it; it never reads the files related to it. A stamp
+taken within a clock tick of the file's modification time is unsure, since a save of the same size in that tick leaves
+the time and size as they were: such a file is compared by its text until a stamp is taken once the tick is past, as
+git checks a racily clean entry (card 2dcfb41d162f).
 
 + FileTexts()
 ------
