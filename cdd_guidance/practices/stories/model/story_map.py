@@ -6,6 +6,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 from __future__ import annotations
 
 import copy
+import operator
 from contextlib import nullcontext
 import os
 import re
@@ -2926,6 +2927,8 @@ class StoryTestScenarios:
 
     def __init__(self, story_map: "StoryMap") -> None:
         self._story_map = story_map
+        # The map's stories by path, with the stories it was made from (``_stories_by_path``).
+        self._by_path: tuple[List["Story"], Dict[str, List["Story"]]] | None = None
 
     def take(self, stories: List["Story"], file: str) -> None:
         """Merge the scenarios of each of stories, read from the story test file, into every Story of the same name,
@@ -2961,31 +2964,33 @@ class StoryTestScenarios:
         return held
 
     def _same_stories(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map at its path (``same_story``); its scenarios placed in file at
+        """Each read story beside each Story of the map at its path (``story_path_in``); its scenarios placed in file at
         the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
-        by_path: Dict[str, List["Story"]] = {}
-        for story in self._story_map.descendants.stories():
-            by_path.setdefault(story.path_by(None), []).append(story)
-        # Each read story is at one path, so it is looked up there rather than compared with every story of the map
-        # (``same_story``), which a whole read did once for each story of each story test.
+        # Each read story is at one path, so it is looked up there rather than compared with every story of the map.
+        by_path = self._stories_by_path()
         return [(read, story) for read in stories if (path := story_path_in(file, read.name)) for story in by_path.get(path, [])]
+
+    def _stories_by_path(self) -> Dict[str, List["Story"]]:
+        """The map's stories by their path, worked out again only when the map holds other stories than when it was last
+        worked out: a whole read takes every story test's scenarios onto one map, and working out every story's path for
+        each story test was 143 walks of about 800 stories on this repository (card f872a04f3ef5)."""
+        stories = self._story_map.descendants.stories()
+        if self._by_path is not None and len(self._by_path[0]) == len(stories) and all(map(operator.is_, self._by_path[0], stories)):
+            return self._by_path[1]
+        by_path: Dict[str, List["Story"]] = {}
+        for story in stories:
+            by_path.setdefault(story.path_by(None), []).append(story)
+        self._by_path = (stories, by_path)
+        return by_path
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:
     """Whether scenario was read from a markdown file: a story map or a scenarios file, not a story file in code."""
     return scenario.source is not None and Path(scenario.source.file or "").suffix.lower() in MARKDOWN_SUFFIXES
-
-
-def same_story(own: "Story", written_again: "Story", file: str) -> bool:
-    """Whether written_again, a story read from the story file in code file, writes own again: it is at own's path,
-    which the file's folders under ``story_tests`` and the story's name give (``story_path_in``), since the file writes
-    none of the epics above it. A story file outside ``story_tests`` names no path, and writes no story of the map."""
-    path = story_path_in(file, written_again.name)
-    return bool(path) and path == own.path_by(None)
 
 
 def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:

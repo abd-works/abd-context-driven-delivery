@@ -30,6 +30,25 @@ _SAMPLE_MARKDOWN = """\
 """
 
 
+def _paths_worked_out(read) -> int:
+    """How many times a story node's path is worked out while read runs."""
+    from cdd_guidance.practices.stories.model.story_map import StoryNode
+
+    worked_out = StoryNode.path_by
+    calls = [0]
+
+    def counting(node, *args, **kwargs):
+        calls[0] += 1
+        return worked_out(node, *args, **kwargs)
+
+    StoryNode.path_by = counting
+    try:
+        read()
+    finally:
+        StoryNode.path_by = worked_out
+    return calls[0]
+
+
 def _expanded(stories, action_name):
     func = getattr(type(stories), action_name)
     body = AgentInstructions.for_callable(func, stories)
@@ -181,6 +200,32 @@ with description("Stories"):
 
             with it("should link each story to its entry in that project's map"):
                 expect([story.node_links.entry.path.resolve() for story in self.model.descendants.stories()]).to(equal([(self.root / "tests" / "story-map.md").resolve()]))
+
+        # Card f872a04f3ef5: each story test's stories were looked for by comparing every story of the map with them, the
+        # map's paths worked out again for each story test, 6 s and more of a whole read of this repository's story tests.
+        with context("with several story tests under story_tests read with the story map their stories are on"):
+            with before.all:
+                self.root = Path(SPEC_FOLDERS.made(prefix="story-paths-"))
+                names = ["Open Board", "Close Board", "Move Card", "Drop Card", "Pin Card", "Find Card"]
+                story_map = self.root / ".context" / "story-map.md"
+                story_map.parent.mkdir(parents=True)
+                story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n" + "".join(f"### (S) Person --> {name}\n" for name in names), encoding="utf-8")
+                tests = []
+                for name in names:
+                    slug = name.lower().replace(" ", "-")
+                    test = self.root / "story_tests" / "move-work-on-board" / "display-board" / slug / f"{slug.replace('-', '_')}_story.test.py"
+                    test.parent.mkdir(parents=True)
+                    test.write_text(f'with story("{name}"):\n    with scenario("Do it"):\n        with given("a board"):\n            pass\n', encoding="utf-8")
+                    tests.append(test)
+                self.paths_worked_out = [_paths_worked_out(lambda: Stories().story_files(self.root).story_map_of(tests[:count])) for count in (1, len(tests))]
+
+            with after.all:
+                import shutil
+
+                shutil.rmtree(self.root, ignore_errors=True)
+
+            with it("should work out the paths of the map's stories no more often for six story tests than for one"):
+                expect(self.paths_worked_out[1]).to(equal(self.paths_worked_out[0]))
 
     # A module imported under two names loads twice, and an object made by one copy fails isinstance against the other.
     with context("that renders through a format adapter"):
