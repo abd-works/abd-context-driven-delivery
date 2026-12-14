@@ -216,6 +216,15 @@ Your context window is {percent}% full, past half, so do not take the next card.
 - If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with item.wait_on_person(chat="{chat}", item="{card}") and ask the person; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait.
 - Otherwise resume it with SendMessage to {agent}, telling it to finish card [{card}] in its own turn and report.
 
+## Check on a stalled robot
+
+{robot}'s sub-agent {agent} has worked {minutes} minutes on card [{card}] without changing its steps: none marked done, edited or added. A card is about an hour of work, so the robot has drifted from its plan or is stuck, and the band no longer shows the person what it does.
+
+Ask {robot} with SendMessage to {agent} where it stands, and tell it to:
+- write what it has found so far into the step it is on with item-step.edit(chat="{chat}", item="{card}", step=N, text=...);
+- re-plan card [{card}] with item.set_steps(chat="{chat}", item="{card}", steps=...) when its steps no longer match the work it is doing, and split the card with bot.new when the work has grown well past an hour;
+- stop and report anything it is waiting on that may never answer, such as a command or a tool call that hangs.
+
 ## Robots gone after a restart
 
 This chat started again, and a restart ends every sub-agent the chat started: these robots can no longer be reached, so do not wait on them or say they are still working.

@@ -5317,6 +5317,8 @@ async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT
   on('turn.start', (_, e) => e)
   on('turn.complete', () => ({ text: 'Done.' }))
   await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId } as never)
+  // The turn's progress check, which its end makes stale: these examples are about the waits set once it stopped.
+  waits.splice(0, waits.length)
   await $.turn.complete({ ...FINISHED_TURN, agentId } as never)
   await unawaitedWorkSettled()
   return { asked, waits, seeded }
@@ -5502,6 +5504,109 @@ test('a robot whose sub-agent started again before the check is not checked on',
   await unawaitedWorkSettled()
 
   expect(asked).toEqual([])
+})
+
+// Card 0b97ea5540f5 (the stall check of .sessions/main/task-steps-sync.md): a robot that works on and on with its card's
+// steps unchanged has drifted from its plan, or is stuck, and the person reads a band that no longer says what it does.
+const STALL_MS = 1_200_000
+const SPARKY_PLANNED = ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, steps: [{ text: 'Read the stories', state: 'in_progress' }, { text: 'Write the scenarios', state: 'pending' }] } : card)) as Prompt[]
+
+/** A robot's sub-agent starts a turn on its card while this chat plays in sub-agent mode, and is still working. */
+async function robotWorking($: TestEngine, on: TestOn, prompts: Prompt[] = SPARKY_PLANNED) {
+  const seeded = seedQueue(on, true, '', prompts)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.isPlaying = { value: true, version: 1 }
+  seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1', Bolt: 's2' }, version: 1 }
+  const waits = heldClock(on)
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.start', (_, e) => e)
+  on('turn.complete', () => ({ text: 'Done.' }))
+  await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+  return { asked, waits, seeded }
+}
+
+test("a robot's sub-agent that starts a turn on its card is checked for progress twenty minutes later", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  expect([asked, waits.map(wait => wait.ms)]).toEqual([[], [STALL_MS]])
+})
+
+test("a robot working twenty minutes with its card's steps unchanged has this chat ask it where it stands and to re-plan its card", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.length, asked[0]?.includes('Sparky'), asked[0]?.includes('[a]'), asked[0]?.includes('SendMessage to s1'), asked[0]?.includes('item.set_steps')]).toEqual([1, true, true, true, true])
+})
+
+test("a robot that marked, edited or added a step of its card in the twenty minutes is not asked about", async ($, on) => {
+  const { asked, waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.steps![0]!.state = 'done'
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test('a robot still working is checked for progress again every twenty minutes', async ($, on) => {
+  const { waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.steps![0]!.text = 'Read the stories: found three to change'
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(waits.map(wait => wait.ms)).toEqual([STALL_MS, STALL_MS])
+})
+
+test("a robot whose steps stay unchanged after it was asked about is asked about again at the next check", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+  waits[1]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked.length).toEqual(2)
+})
+
+test('a robot whose turn ended before its progress check falls due is not asked about as working', async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  await $.turn.complete({ ...FINISHED_TURN, agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked.filter(text => text.includes('item.set_steps'))).toEqual([])
+})
+
+test("a robot whose card is done before its progress check falls due is not asked about", async ($, on) => {
+  const { asked, waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.is_done = true
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test("a working robot's unchanged card is not asked about while the lead is in a turn, and is checked again later", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  await $.turn.start({ text: 'Plan the next card', turnId: 'l1' })
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.filter(text => text.includes('SendMessage to s1')), waits.map(wait => wait.ms)]).toEqual([[], [STALL_MS, STALL_MS]])
 })
 
 // Reported 2026-12-07 (#154): the graph-fixes lead chat restarted and its robot Sparky died partway through its cards,
