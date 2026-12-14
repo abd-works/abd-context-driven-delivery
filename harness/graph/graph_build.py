@@ -25,7 +25,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedTurn
@@ -33,6 +33,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
+from harness.graph.edited_nodes import EditedNodes, EditedNodesDocument
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_manifest import GraphManifest
@@ -267,6 +268,9 @@ class AnswerGone(FileNotFoundError):
 _ORDER_DEPTH = 5
 # How deep an order that names its graph's file, and holds no graph, is written a part at a time: the order alone.
 _NAMED_ORDER_DEPTH = 1
+# How deep an order that carries edited nodes is written a part at a time: the order, the edited nodes, the graph they
+# make, a practice of it, and its nodes, edges and violations, each of which is then encoded on its own.
+_EDITED_ORDER_DEPTH = 6
 
 
 class BuildOrderDocument(TypedDict):
@@ -291,6 +295,7 @@ class BuildOrderDocument(TypedDict):
     modules: list[str]
     held: list[str]
     manifest: dict[str, object] | None
+    edited: NotRequired[EditedNodesDocument | None]
 
 
 class BuildOrder:
@@ -302,7 +307,9 @@ class BuildOrder:
     The graph before the step is written into the order (a *SavedGraph*), or named by the file of the worker's last
     answer, or by the graph's own saved file with its time and size, when the graph holds exactly what that file says
     (its path): the server then writes no graph of its own, and the worker answers a refresh with what it changed
-    (``GraphChanges``), which is all the server reads back."""
+    (``GraphChanges``), which is all the server reads back. An order that names a file the graph changed since by edits
+    that wrote files carries the nodes the graph holds of those files (*EditedNodes*), which the worker takes before the
+    step in place of reading those files again."""
 
     def __init__(self, document: BuildOrderDocument) -> None:
         self._document = document
@@ -310,10 +317,10 @@ class BuildOrder:
         self._state_document: GraphDocument | None = None
 
     @classmethod
-    def from_graph(cls, graph: Graph, task: BuildTask, before: SavedGraph | Path, saved_stamp: tuple[int, int] | None = None) -> BuildOrder:
+    def from_graph(cls, graph: Graph, task: BuildTask, before: SavedGraph | Path, saved_stamp: tuple[int, int] | None = None, edited: EditedNodes | None = None) -> BuildOrder:
         """task as a worker carries it out on what graph is set to now, from before: the graph written in, or the file
         that holds it, which is the graph's own saved file when saved_stamp names its time and size as it held the
-        graph."""
+        graph; with edited, the nodes graph holds of the files edits wrote since before, which the worker takes first."""
         scope = graph.scope
         return cls({
             "task": task.document,
@@ -331,6 +338,7 @@ class BuildOrder:
             "modules": sorted({type(item).__module__ for item in [*graph.practices.held.values(), *graph.applied_patterns.patterns]}),
             "held": sorted(graph.practices.held),
             "manifest": None if graph.manifest is None else graph.manifest.record,
+            "edited": None if edited is None else edited.document,
         })
 
     @classmethod
@@ -439,6 +447,13 @@ class BuildOrder:
         return "" if self._document.get("state") is not None else str(self._document.get("state_file") or "")
 
     @property
+    def edited_nodes(self) -> EditedNodes | None:
+        """The nodes the graph holds of the files edits wrote since the graph the order starts from, which the worker
+        takes before the step (*EditedNodes*); none when the order carries none."""
+        document = self._document.get("edited")
+        return None if document is None else EditedNodes.from_document(document)
+
+    @property
     def answers_changes(self) -> bool:
         """Whether the worker answers what the step changed: for every refresh, whether the order names the worker's
         last answer or holds the whole graph. The server takes the changes in place when every node they change is a
@@ -460,7 +475,7 @@ class BuildOrder:
         order that names its graph's file holds no graph, so each of its parts is encoded whole: its manifest, half a
         megabyte on this repository, encoded a file at a time took 0.03 s of each batch of the rules a catch-up runs,
         where encoded whole it holds the interpreter a few milliseconds (card 0a45fcb26c4c)."""
-        depth = _ORDER_DEPTH if self._document["state"] is not None else _NAMED_ORDER_DEPTH
+        depth = _ORDER_DEPTH if self._document["state"] is not None else _EDITED_ORDER_DEPTH if self._document.get("edited") else _NAMED_ORDER_DEPTH
         return JsonParts(self._document, depth).written_at(file)
 
 
@@ -481,8 +496,8 @@ class HeldAnswer:
     """The file of the last answer a worker gave one graph, or the graph's own saved file, while the graph holds exactly
     what it says. It counts every change to what the graph holds: the count when the graph took the answer, or was
     opened from or saved to its file, names the graph as it was then, and any change since makes the file stale. A
-    change an edit made in place by writing files leaves the file standing for the graph once those files are read again
-    (``file_with_edits``), so the next refresh starts from it rather than from the whole graph. A worker writes its
+    change an edit made in place by writing files leaves the file standing for the graph once the worker takes the nodes
+    the graph holds of those files (``file_with_edits``, *EditedNodes*), so the next refresh starts from it rather than from the whole graph. A worker writes its
     answers in a folder of the graph's own, removed with it, and each answer's file is removed once the graph has taken
     it (*WorkerBuild*), so an answer stands only while the kept worker that gave it holds it in memory; once that worker
     is stopped, the graph's saved file stands when it holds what the graph holds, else the next order holds the graph
@@ -538,7 +553,7 @@ class HeldAnswer:
     @_one_at_a_time
     def changed_by(self, files: list[Path], since: int) -> None:
         """Note that the changes counted after since came from an edit that wrote files, as an edit made in place does,
-        so the answer stands for the graph again once they are read again; when an earlier change since the answer was
+        so the answer stands for the graph again once the worker takes the graph's nodes of them; when an earlier change since the answer was
         taken came from nothing so noted, it stays stale."""
         if self._edited_at != since:
             return
@@ -673,7 +688,7 @@ class HeldAnswer:
     @_one_at_a_time
     def file_with_edits(self) -> tuple[Path, list[Path]] | None:
         """The answer and the files edits wrote since the graph took it, when those edits are every change since: the
-        graph holds what the answer says once those files are read again."""
+        worker holds what the graph holds once it takes the graph's nodes of those files (*EditedNodes*)."""
         if self._edited_at != self._revision or self._kept_file is None:
             return None
         return self._kept_file, sorted(self._edited)
@@ -967,9 +982,10 @@ class GraphBuild:
             reads.changing.release()
 
     def _saved_by_worker(self) -> bool:
-        """Have the kept worker read again the files the edits since its last answer wrote, which holds the graph then,
-        and save it to the graph's saved file, without running the rules; whether the file now holds what the graph
-        holds: written by that save, with nothing changed meanwhile, which the worker's read could not have held."""
+        """Have the kept worker take the nodes of the files the edits since its last answer wrote (*EditedNodes*), which
+        holds the graph then, and save it to the graph's saved file, without running the rules; whether the file now
+        holds what the graph holds: written by that save, with nothing changed meanwhile, which the worker's order could
+        not have held."""
         if self._answer.file_with_edits is None or self._read_again_after_build:
             return False
         self.graph.scope = self.graph.scope.refreshing([])
@@ -1230,6 +1246,9 @@ class GraphBuild:
         """Carry order out on the graph, from the graph the order sent, as a worker process does for a graph the cdd
         server holds, and answer the graph as it is then."""
         self.hold_sent(order)
+        edited = order.edited_nodes
+        if edited is not None:
+            edited.left_to_check(self.graph, edited.taken_into(self.graph))
         self.carry_out_held(order)
         return SavedGraph.from_graph(self.graph)
 
@@ -1320,16 +1339,17 @@ class GraphBuild:
         edited = self._answer.file_with_edits if task.step is BuildStep.REFRESH else None
         if edited is None or any(graph.file_texts.changed_since_kept(file) for file in edited[1]):
             # A file the edits wrote that another hand changed since, such as a story map written back by hand, no
-            # longer holds the edits, so the worker reading it would not hold what the graph holds, and would answer no
-            # change where the graph needs one: it starts from the whole graph instead.
+            # longer holds the edits, so the nodes the graph holds of it are not what it says, and the worker would
+            # answer no change where the graph needs one: it starts from the whole graph instead.
             if task.step is BuildStep.REFRESH:
                 _LOG.warning("sending the worker the whole graph for a refresh: %s", self._answer.why_whole())
             return BuildOrder.from_graph(graph, task, SavedGraph.from_graph(graph))
-        # The worker reads the files edits wrote again, so it holds what the graph holds and answers only the changes:
-        # writing the whole graph into the order and taking the whole graph back held the server's turn for a minute.
+        # The worker takes the nodes the graph holds of the files edits wrote, which the edits changed in place, so it
+        # holds what the graph holds and answers only the changes, reading none of those files again: writing the whole
+        # graph into the order held the server's turn for a minute, and reading a story map again after a story's
+        # rename took the worker 16 s (card 0ac705f75cda).
         answer, files = edited
-        graph.scope = graph.scope.also_naming(files)
-        return BuildOrder.from_graph(graph, task, answer, self._answer.saved_stamp)
+        return BuildOrder.from_graph(graph, task, answer, self._answer.saved_stamp, EditedNodes.of_paths(graph, files))
 
     def _carry_out(self, step: BuildStep, checks: bool = True, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;

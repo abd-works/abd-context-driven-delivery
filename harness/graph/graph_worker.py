@@ -12,7 +12,8 @@ lack of space ends the order with ``NO_SPACE_EXIT``. It keeps the graph it built
 order that starts from its own last answer builds on that graph in memory, never reading the answer back from its file,
 and a refresh then writes only CHANGES, never the whole graph (#129). A refresh whose order holds the whole graph is
 carried out on the graph it holds too, once it has taken what changed since its last answer, so its caches stay as they
-were and it still writes only CHANGES (#197)."""
+were and it still writes only CHANGES (#197). An order that carries the nodes the server's edits changed since the last
+answer has them taken first, in place of reading the files those edits wrote (card 0ac705f75cda)."""
 
 from __future__ import annotations
 
@@ -79,6 +80,8 @@ def _registered(order: BuildOrder) -> None:
 
 # What a kept worker reports as it takes a graph the server sent whole as the changes since its last answer.
 TAKING_CHANGES = "Taking the graph's changes since the worker's last answer"
+# What a kept worker reports as it takes the nodes of the files the server's edits wrote since its last answer.
+TAKING_EDITS = "Taking the nodes the graph's edits changed since the worker's last answer"
 
 
 class KeptGraph:
@@ -100,6 +103,7 @@ class KeptGraph:
         _registered(order)
         self.kept_its_graph = self._holds(order)
         if self.kept_its_graph:
+            self._edits_taken(order)
             self._carried_out_held(order, result, changes_file)
         elif (sent := self._changes_since_answer(order)) is not None:
             self.kept_its_graph = True
@@ -146,9 +150,22 @@ class KeptGraph:
         # facts the refresh changes.
         self._graph.build.hold_sent(order)
         self._answered = AnsweredGraph(self._graph, order.state)
+        self._edits_taken(order)
         self._carried_out_held(order, result, changes_file)
         if Path(changes_file).is_file():
             self._answered.saved.written_at(result)
+
+    def _edits_taken(self, order: BuildOrder) -> None:
+        """Take the nodes the server's graph holds of the files its edits wrote since this worker's last answer, which
+        the order carries (*EditedNodes*), in place of reading those files again; the server holds them already, so they
+        count as answered, and the rules of the nodes they changed are left to the catch-up, answered with the refresh."""
+        edited = order.edited_nodes
+        if edited is None:
+            return
+        report_progress(TAKING_EDITS)
+        changes = edited.taken_into(self._graph)
+        self._answered.changes()
+        edited.left_to_check(self._graph, changes)
 
     def _holds(self, order: BuildOrder) -> bool:
         """Whether the order starts from the answer this worker gave last, whose graph it still holds."""

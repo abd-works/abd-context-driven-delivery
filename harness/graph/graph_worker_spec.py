@@ -14,7 +14,9 @@ import weakref
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
+
+from harness.agent_tools.tool_call import ToolCall
 
 from harness.graph.graph import Graph
 from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, BuildOrder, BuildStep, BuildTask
@@ -22,12 +24,14 @@ from harness.graph import graph_worker
 from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, FROZEN_GROWTH_BEFORE_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.load_scope import LoadScope
-from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, file_stamp
+from harness.graph.saved_graph import GRAPH_FILE_NAME, GraphChanges, SavedGraph, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.project_guidelines import PACKAGE_PREFIX
 import cdd_guidance.practices  # noqa: F401 - registers the practices a kept worker makes a graph of its own of
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
+from space.session.spec_support.throwaway_project import ThrowawayProject
+from cdd_guidance.practices.stories.model.story_map import StoryMap
 
 GONE_OVERLAY = f"{PACKAGE_PREFIX}74bbc24bd904.pml_lern_domain_driven"
 
@@ -468,3 +472,84 @@ with description("a kept graph worker's order that saves the graph"):
     with context("that does not save it"):
         with it("should note no save"):
             expect(_kept_worker_note_of_its_order(saves=False)[0]).to(equal(None))
+
+
+_STORY_MAP_FILE = ".context/story-map.md"
+_STORY_MAP = "# (E) Sell Books\n\n## (E) Take Orders\n\n### (S) Customer --> Gift Order\n\n### (S) Customer --> Pay Order\n"
+
+
+class _StoryRenamedSinceTheAnswer:
+    """A throwaway project's session graph, saved, so its saved file stands for it as a worker's last answer does, then a
+    story of its story map renamed through the story's node tool, which writes the story map and changes the graph in
+    place; and the order of the graph's next refresh in a kept worker, which reads no file of its own."""
+
+    def __init__(self) -> None:
+        self.project = ThrowawayProject()
+        root = self.project.root
+        (root / ".git").mkdir()
+        (root / ".sessions" / "orders").mkdir(parents=True)
+        (root / ".sessions" / "orders" / "session.json").write_text(json.dumps({"name": "orders"}), encoding="utf-8")
+        (root / ".context").mkdir()
+        (root / _STORY_MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
+        call = ToolCall({}, root)
+        story_map = StoryMap.load(_STORY_MAP_FILE, call=call)
+        self.graph = call.session.session_graph.graph
+        self.graph.save_json()
+        self.answered = SavedGraph.from_graph(self.graph)
+        self.graph.scope = self.graph.scope.refreshing([])
+        self.first = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.REFRESH, checks=False), Path("answer-0.json"))
+        story_map.epics[0].epics[0].stories[1].rename("Settle Order")
+        self.graph.scope = self.graph.scope.refreshing([])
+        self.order = self.graph.build._order(BuildTask(BuildStep.REFRESH, checks=False), None)
+
+    def carried_out_by_a_kept_worker(self) -> tuple[KeptGraph, GraphChanges]:
+        """A kept worker that answered the graph as saved carrying out the order; it and what it answered."""
+        folder = Path(SPEC_FOLDERS.made())
+        try:
+            answered = folder / "answer-0.json"
+            answered.write_text(self.answered.text, encoding="utf-8")
+            kept = KeptGraph()
+            (folder / "first.json").write_text(_starting_from(self.first, answered).text, encoding="utf-8")
+            kept.carry_out(str(folder / "first.json"), str(answered), str(folder / "changes-0.json"))
+            (folder / "order.json").write_text(_starting_from(self.order, answered).text, encoding="utf-8")
+            kept.carry_out(str(folder / "order.json"), str(folder / "answer-1.json"), str(folder / "changes-1.json"))
+            return kept, GraphChanges.from_text((folder / "changes-1.json").read_text(encoding="utf-8"))
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def removed(self) -> None:
+        self.project.close()
+
+
+def _starting_from(order: BuildOrder, answered: Path) -> BuildOrder:
+    """order as it starts from the worker's last answer at answered, which the kept worker holds once it answered it."""
+    document = json.loads(order.text)
+    document["state_file"], document["state_stamp"] = str(answered), None
+    return BuildOrder(document)
+
+
+def _story_names(saved: SavedGraph) -> list[str]:
+    return sorted(node.name for node in saved.practices["stories"].nodes if node.type == "Story")
+
+
+# Card 0ac705f75cda: each story.rename wrote the story map, and the next check's order told the kept worker to read the
+# story map again, which read the Stories and UX practices again for it: about 16 s of a 20-25 s check of one code file.
+with description("a refresh in a kept worker after a story's rename wrote the story map"):
+    with before.all:
+        self.renamed = _StoryRenamedSinceTheAnswer()
+        self.kept, self.answer = self.renamed.carried_out_by_a_kept_worker()
+
+    with after.all:
+        self.renamed.removed()
+
+    with it("should name none of the files the rename wrote for the worker to read again"):
+        expect([Path(file).name for file in self.renamed.order.scope.named or []]).to(equal([]))
+
+    with it("should send the worker the story map's nodes as the graph holds them, the story renamed"):
+        expect(_story_names(self.renamed.order.edited_nodes.state)).to(equal(["Gift Order", "Settle Order"]))
+
+    with it("should leave the worker holding the story renamed"):
+        expect(sorted(node.name for node in self.kept._graph.practices.named("stories").reading.in_graph.nodes("Story"))).to(equal(["Gift Order", "Settle Order"]))
+
+    with it("should answer the server no story it sent the worker"):
+        expect([node.name for node in self.answer.practices["stories"].nodes if node.type == "Story"]).to(equal([]))
