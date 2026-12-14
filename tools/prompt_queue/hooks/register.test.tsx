@@ -60,6 +60,13 @@ const BRIEF_LEVELS = [
 ]
 const JOINED_BRIEF = 'C:/Users/me/.claude/cdd-chats/chat-1/robot-brief.md'
 
+// As tools/prompt_queue's SEGMENT_CHARACTERS, and the longest answer of a tool Claude Code passes on whole.
+const SEGMENT_CHARACTERS = 40_000
+const LONGEST_ANSWER = 100_000
+
+/** A short name for the text a segment was cut from, another for any other text, as the cdd server's hash of it is. */
+const versionOf = (whole: string) => [...whole].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) | 0, 0).toString(16)
+
 type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; title?: string; direction?: StepDirection }
 type Prompt = { id: string; text: string; title?: string; is_open?: boolean; open_decisions?: number[]; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
@@ -163,6 +170,12 @@ function promptQueueTools(prompts: Prompt[]) {
   }
   const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
     'queue.show_whole': () => answer(),
+    // As Queue.show_segment: one part of the whole queue's JSON text, cut by size, with the version it was cut from.
+    'queue.show_segment': args => {
+      const whole = JSON.stringify(answer())
+      const start = (Number(args.number) - 1) * SEGMENT_CHARACTERS
+      return { number: args.number, count: Math.ceil(whole.length / SEGMENT_CHARACTERS), version: versionOf(whole), text: whole.slice(start, start + SEGMENT_CHARACTERS) }
+    },
     // As RobotBrief: the instructions at each level and the brief joined for the hand-out.
     'robot-brief.show_whole': () => ({ levels: brief.map(level => ({ ...level })) }),
     'robot-brief.join': () => ({ path: JOINED_BRIEF }),
@@ -441,6 +454,8 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
   const refused = new Set<string>()
   // The tools that answer something other than a queue, as a test sets them.
   const garbled = new Set<string>()
+  // What a test has happen just after the server answered a tool, such as another chat changing the queue.
+  const onAnswered: ((tool: string, args: Record<string, unknown>) => void)[] = []
   on('mcp.call', (_, e) => {
     const { server: called, tool, args } = e as { server: string; tool: string; args: Record<string, unknown> }
     if (!servers.includes(called)) {
@@ -453,7 +468,10 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     if (garbled.has(tool)) {
       return { value: { content: [{ type: 'text', text: '{"error": "no queue"}' }], isError: false } }
     }
-    return { value: { content: [{ type: 'text', text: JSON.stringify(server.call(tool, args)) }], isError: false } }
+    // As Claude Code does: an answer longer than a tool's may be comes back as words about its length, not the answer.
+    const text = JSON.stringify(server.call(tool, args))
+    onAnswered.forEach(act => act(tool, args))
+    return { value: { content: [{ type: 'text', text: text.length > LONGEST_ANSWER ? `Error: result (${text.length} characters) exceeds maximum allowed tokens` : text }], isError: false } }
   })
   const stored: Record<string, { value: unknown; version: number }> = {
     queue: { value: server.call('queue.show_whole', {}), version: 1 },
@@ -507,7 +525,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
   }
 
-  return { switchSessionPerRobotOn, get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
+  return { onAnswered, switchSessionPerRobotOn, get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -614,6 +632,45 @@ test("the chat's start shows the failure once the cdd server has not answered on
   await unawaitedWorkSettled()
 
   expect((seeded.stored.failure?.value as { failure?: string } | null)?.failure).toContain('The queue did not change')
+})
+
+// Card 637f5cd9a177 (2026-12-14): a queue of 53 cards answered 166,341 characters, which Claude Code cut off, so the band
+// never turned on. The band reads it in segments cut by size.
+const LONG_QUEUE = Array.from({ length: 53 }, (_, place) => ({ id: `long-${place}`, text: `Card ${place}: "quoted" ${'words '.repeat(500)}`, title: `Card ${place}` }))
+
+/** The band drawn over a chat whose queue was never read, the cdd server holding queued and, after each answer, acting. */
+async function bandReads($: TestEngine, on: TestOn, queued: Prompt[], acting?: (seeded: ReturnType<typeof seedQueue>, tool: string, args: Record<string, unknown>) => void) {
+  const seeded = seedQueue(on, false, '', queued)
+  seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  if (acting) seeded.onAnswered.push((tool, args) => acting(seeded, tool, args))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  await unawaitedWorkSettled()
+  await ui.unmount()
+  return { seeded, queue: seeded.stored.queue!.value as { is_on?: boolean; prompts: { id: string; text: string }[] } }
+}
+
+test('a queue longer than one answer may be is read whole, in segments, and drawn on', async ($, on) => {
+  const { queue } = await bandReads($, on, LONG_QUEUE)
+
+  expect([queue.is_on, queue.prompts.map(prompt => prompt.text)]).toEqual([true, LONG_QUEUE.map(card => card.text)])
+})
+
+test('a queue changed between two of its segments is read again, never joined from two queues', async ($, on) => {
+  let isChanged = false
+  const { queue } = await bandReads($, on, LONG_QUEUE, (seeded, tool) => {
+    if (tool !== 'queue.show_segment' || isChanged) return
+    isChanged = true
+    seeded.prompts.splice(0, 1)
+  })
+
+  expect(queue.prompts.map(prompt => prompt.id)).toEqual(LONG_QUEUE.slice(1).map(card => card.id))
+})
+
+test('a short queue is read with one call', async ($, on) => {
+  const { seeded } = await bandReads($, on, QUEUED)
+
+  expect(seeded.calls.filter(call => call.tool.startsWith('queue.show')).map(call => [call.tool, call.args.number])).toEqual([['queue.show_segment', 1]])
 })
 
 // A reload that drew the band with its queue never read in this chat, and raised no session.start, left it drawing Start.
@@ -739,7 +796,7 @@ test('flush answers only success, so the mod draws the queue queue.show answers'
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)]).toEqual([['queue.flush', 'queue.show_whole'], ['b']])
+  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)]).toEqual([['queue.flush', 'queue.show_segment'], ['b']])
   await ui.unmount()
 })
 
@@ -1432,7 +1489,7 @@ test('/queue creates each card with its steps in one queue.new_item call', async
 
   await $.command.run({ command: 'queue', args: 'run the heavy tier', origin: { kind: 'composer' }, presentation: TERMINAL })
 
-  expect(seeded.calls.filter(call => call.tool !== 'queue.show_whole').map(call => [call.tool, call.args.text, call.args.title, call.args.steps])).toEqual([
+  expect(seeded.calls.filter(call => call.tool !== 'queue.show_segment').map(call => [call.tool, call.args.text, call.args.title, call.args.steps])).toEqual([
     ['queue.new_item', 'Run the heavy tier', 'Run the heavy tier', ['Run the specs', 'Fix what fails']],
   ])
 })
@@ -3357,7 +3414,7 @@ test('a message carries no note while the queue holds no card', async ($, on) =>
 })
 
 test('a message carries no note from the queue the mod last read when the cdd server cannot answer for it now', async ($, on) => {
-  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => seeded.refuse('queue.show_whole'))
+  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => seeded.refuse('queue.show_segment'))
 
   expect(carried.join()).not.toContain('on no card')
 })
@@ -6030,7 +6087,7 @@ test('↓ on a card moves it below the next card on the server', async ($, on) =
 test('↑ on a card moves it on screen before the cdd server answers', async ($, on) => {
   const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
   // The server's answer of the queue never comes back readable, so what the band shows is its own move alone.
-  seeded.garble('queue.show_whole')
+  seeded.garble('queue.show_segment')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'up-c' })

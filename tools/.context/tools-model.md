@@ -186,7 +186,9 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + show(): str
 	// the queue in brief, to check it: one line for each open item, steps only for an item being worked, done items counted
 + show_whole(): Queue
-	// the only call that answers the whole queue; the band draws from it
+	// the whole queue in one answer, which Claude Code cuts off once the queue is long
++ show_segment(number: int): QueueSegment
+	// one part of the whole queue's JSON text, cut by size so its answer always arrives whole; the band reads every segment of one version, joins them and draws the queue
 + new_item(text: str, steps: list[str | NewStep] | None = None): dict
 	// each step its words, or its words with its direction (NewStep); a direction naming guidance CDD does not have raises CddGuidanceUnknown and nothing is queued
 	// {"ok": true, "id": ...}; text that is only spaces raises ItemTextEmpty

@@ -74,9 +74,32 @@ async function answerOf($: EngineInterface, tool: string, args: Record<string, u
   }
 }
 
-/** The whole queue, every card with its steps, for the band to draw: the only call that answers it. */
+/** One segment of the whole queue, cut by size, as queue.show_segment answers it (QueueSegment). */
+type QueueSegment = { number: number; count: number; version: string; text: string }
+
+// How many times the band reads the segments again when the queue changes while it reads them.
+const SEGMENT_READS = 5
+
+/** The whole queue, every card with its steps, for the band to draw. It is read in segments, because Claude Code cuts
+ * off an answer longer than about 100,000 characters, and a long queue is longer. Segments of two versions are never
+ * joined: a queue changed between them is read again from the first. */
 export async function queueShowWhole($: EngineInterface): Promise<QueueJson> {
-  return callTool<QueueJson>($, 'queue.show_whole')
+  for (let reading = 0; reading < SEGMENT_READS; reading++) {
+    const first = await queueSegment($, 1)
+    const rest = await Promise.all(Array.from({ length: first.count - 1 }, (_, place) => queueSegment($, place + 2)))
+    if (rest.every(segment => segment.version === first.version)) {
+      return JSON.parse([first, ...rest].map(segment => segment.text).join('')) as QueueJson
+    }
+  }
+  throw new QueueCallFailed('queue.show_segment', `the queue changed during each of ${SEGMENT_READS} reads of its segments`)
+}
+
+async function queueSegment($: EngineInterface, number: number): Promise<QueueSegment> {
+  const segment = await callTool<Partial<QueueSegment>>($, 'queue.show_segment', { number })
+  if (typeof segment?.text !== 'string' || typeof segment.count !== 'number') {
+    throw new QueueCallFailed('queue.show_segment', `queue.show_segment answered something that is not a segment: ${JSON.stringify(segment).slice(0, 200)}`)
+  }
+  return segment as QueueSegment
 }
 
 /** Queue the words the person typed as a new card, titled by its words (titleCutFrom), with its steps when it has any. */

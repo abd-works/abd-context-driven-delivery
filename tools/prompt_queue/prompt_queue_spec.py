@@ -302,6 +302,37 @@ with describe(Queue):
         with it("answers the whole queue, every card with its steps, to queue.show_whole"):
             expect([prompt.id for prompt in self.queue.show_whole().prompts]).to(equal([prompt.id for prompt in self.queue.prompts]))
 
+    # Card 637f5cd9a177: Claude Code cuts a tool's answer off past about 100,000 characters, so a long queue reached the
+    # band as text it could not read, and the queue never turned on. The band reads it in segments cut by size.
+    with context("that the queue is longer than one tool's answer may be"):
+        with before.each:
+            for number in range(4):
+                self.queue.new_item(f'Card {number}: "a\\b" … ' * 3000, title=f"Card {number}")
+            self.first = self.queue.show_segment(1)
+            self.segments = [self.queue.show_segment(number) for number in range(1, self.first["count"] + 1)]
+
+        with it("answers it in several segments"):
+            expect(self.first["count"] > 1).to(equal(True))
+
+        with it("answers segments whose texts, joined in order, are the whole queue"):
+            expect(json.loads("".join(segment["text"] for segment in self.segments))).to(equal(data_of(self.queue.show_whole())))
+
+        with it("answers every segment short enough for Claude Code to pass on whole, its quotes escaped"):
+            expect(max(len(json.dumps(segment)) for segment in self.segments) < 100_000).to(equal(True))
+
+        with it("gives the segments of one queue one version"):
+            expect(len({segment["version"] for segment in self.segments})).to(equal(1))
+
+        with it("gives a queue changed since another version, so segments of two queues are never joined"):
+            self.queue.prompts[0].done()
+            expect(self.queue.show_segment(1)["version"]).not_to(equal(self.first["version"]))
+
+        with it("answers a segment past the last with no text, as when the queue grew shorter between two reads"):
+            expect(self.queue.show_segment(self.first["count"] + 1)["text"]).to(equal(""))
+
+    with it("answers a short queue in one segment"):
+        expect(self.queue.show_segment(1)["count"]).to(equal(1))
+
     with it("answers only that it worked when an item is changed"):
         expect(self.queue.prompts[0].done()).to(equal({"ok": True}))
 

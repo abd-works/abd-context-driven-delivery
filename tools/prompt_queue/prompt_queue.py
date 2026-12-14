@@ -1,11 +1,13 @@
 """Queue - the items one chat has queued to do next, in order, its own and its bots', kept behind the cdd server so
 the chat's prompt-queue mod, the agent working in the chat, and a session starting in it all add to the same queue.
 One toolset for each object of it: queue, bot, item and item-step. A call that creates an object creates it whole, a
-call that changes one answers only that it worked, queue.show answers the queue in brief, and queue.show_whole alone answers the whole queue, for the band."""
+call that changes one answers only that it worked, queue.show answers the queue in brief, queue.show_whole answers the whole queue, and
+queue.show_segment answers it in segments cut by size, for the band."""
 
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 from datetime import datetime, timezone
 import mimetypes
@@ -80,6 +82,11 @@ ASKS_IN_RANK = (ASKS_DECISION, ASKS_REVIEW)
 # How many done prompts the queue's answer brings, the latest in the queue's order, each in brief: a long history of
 # done prompts, each with its steps and files, made the answer too long for the chat's tool result limit.
 DONE_PROMPTS_ANSWERED = 10
+# How many characters of the whole queue one segment brings. Claude Code passes on a tool's answer of 97,000 characters and
+# cuts off one of 105,000; a segment's text is JSON inside JSON, which can double it, so 40,000 always fits.
+SEGMENT_CHARACTERS = 40_000
+# How many hex characters of its hash name the version of the queue a segment was cut from.
+_SEGMENT_VERSION_LENGTH = 12
 # How much of a card's text queue.show's brief line keeps: enough to tell the cards apart.
 BRIEF_TEXT_COLUMNS = 100
 # How queue.show's brief answer marks a step by its state.
@@ -398,6 +405,16 @@ class NewItem(TypedDict):
     text: str
     title: str
     steps: NotRequired[list[str | NewStep]]
+
+
+class QueueSegment(TypedDict):
+    """One segment of the whole queue, cut by size: which it is, from 1, of how many, the version of the queue it was cut
+    from, and its part of the queue's JSON text."""
+
+    number: int
+    count: int
+    version: str
+    text: str
 
 
 class RobotSession(TypedDict):
@@ -2025,8 +2042,21 @@ class Queue:
     @mcp
     @agent_tool
     def show_whole(self) -> Queue:
-        """Answer this chat's whole prompt queue: every item, first to be done first, each with its bot and steps, the bots' themes, whether the queue and sub-agent mode are on, and the item to do next. The queue band draws from it; to check the queue, call queue.show."""
+        """Answer this chat's whole prompt queue: every item, first to be done first, each with its bot and steps, the bots' themes, whether the queue and sub-agent mode are on, and the item to do next. To check the queue, call queue.show."""
         return self
+
+    @mcp
+    @agent_tool
+    def show_segment(self, number: int) -> QueueSegment:
+        """Answer segment number, from 1, of this chat's whole prompt queue as queue.show_whole answers it, cut by size, for the queue band: Claude Code does not pass on a longer answer whole. The texts of segments 1 to count of one version, joined in order, are the queue as JSON; a segment of another version is of a queue changed since, so read again from segment 1. To check the queue, call queue.show."""
+        whole = json.dumps(data_of(self))
+        start = (number - 1) * SEGMENT_CHARACTERS
+        return {
+            "number": number,
+            "count": -(-len(whole) // SEGMENT_CHARACTERS),
+            "version": hashlib.sha256(whole.encode()).hexdigest()[:_SEGMENT_VERSION_LENGTH],
+            "text": whole[start:start + SEGMENT_CHARACTERS],
+        }
 
     @mcp
     @command(name="display-queue")

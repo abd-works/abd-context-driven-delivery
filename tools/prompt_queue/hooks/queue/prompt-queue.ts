@@ -450,7 +450,7 @@ function isQueue(value: unknown): value is QueueJson {
   return typeof held?.chat === 'string' && Array.isArray(held.prompts)
 }
 
-/** Run change, one call of the queue's tools that answers only that it worked, then draw the queue queue.show_whole
+/** Run change, one call of the queue's tools that answers only that it worked, then draw the queue queue.show_segment
  * answers; a failure shows in CDD's failure line, and the queue stays as the server last showed it. Answers what change
  * answered, such as the id of an item it created; nothing when it failed. */
 async function changeQueue<T extends Answered>($: EngineInterface, change: () => Promise<T>): Promise<T | undefined> {
@@ -464,11 +464,11 @@ async function changeQueue<T extends Answered>($: EngineInterface, change: () =>
   }
 }
 
-/** Store the whole queue queue.show_whole answers, for the band to draw; an answer that is not a queue is a QueueCallFailed. */
+/** Store the whole queue queue.show_segment answers, for the band to draw; an answer that is not a queue is a QueueCallFailed. */
 async function drawQueue($: EngineInterface): Promise<void> {
   const shown = await queueShowWhole($)
   if (!isQueue(shown)) {
-    throw new QueueCallFailed('queue.show_whole', `queue.show_whole answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
+    throw new QueueCallFailed('queue.show_segment', `queue.show_segment answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
   }
   await keepQueue($, shown)
   if ((await read($, notice)) !== '') await update($, notice, () => '')

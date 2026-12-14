@@ -63,7 +63,7 @@ function seedLongQueue(on: TestOn) {
     const { tool } = e as { tool: string }
     calls.push(tool)
     await new Promise<void>(resolve => held.push(resolve))
-    return { value: { content: [{ type: 'text', text: JSON.stringify(tool === 'queue.show_whole' ? stored.queue!.value : { ok: true }) }], isError: false } }
+    return { value: { content: [{ type: 'text', text: JSON.stringify(tool === 'queue.show_segment' ? { number: 1, count: 1, version: 'one', text: JSON.stringify(stored.queue!.value) } : { ok: true }) }], isError: false } }
   })
   const release = async () => {
     while (held.length > 0) held.shift()!()
