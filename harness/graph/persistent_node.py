@@ -602,18 +602,22 @@ class PersistentNode(ModelNode):
         self.span_taken(MovedInGraph(node.practice.reading.in_graph, node.source.file), operation, arguments)
         return self
 
-    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
         """Write operation's edit in format: this node's own span in format's file, its place there or the lines it is
         read from (``span_lines``), read by format's adapter into the one node it writes there (``span_read``), rendered
         by the adapter (``span_render``) before and after the edit is made on that node (``span_edited``), and only the
         lines the edit changed written over the span (*NodeLines* ``rendered_over``), every other line of the file as it
         was; whether format's kind of node has a span there that writes each line the edit changed. A node at no line
-        has no span, and refuses the edit (``span_lines_edited``)."""
+        has no span, and refuses the edit (``span_lines_edited``). An edit the change log keeps (logged), taken already
+        in another file, counts as written where the span holds its outcome (``span_holds_edit``); one being made is
+        refused there by its kind, as a wrong name is."""
         written = self._written_by(format)
         lines = written.span_lines_edited(self.persisted_on.file_texts, place, operation)
         read = written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
         if read is None:
             return False
+        if logged and self.span_holds_edit(read, operation, arguments):
+            return True
         before = written.span_render(read)
         self.span_edited(read, operation, arguments)
         return lines.rendered_over(before, written.span_render(read))
@@ -665,6 +669,14 @@ class PersistentNode(ModelNode):
         if operation != _FIELD_EDIT:
             raise OwnLinesNotWritten(self, operation)
         self._field_written_on(read, arguments)
+
+    def span_holds_edit(self, read: PersistentNode, operation: str, arguments: dict[str, Any]) -> bool:
+        """Whether read, this node as a format's adapter read it from its span, is already as operation's edit leaves
+        it, though the edit finds nothing there to change, such as a class whose code no longer declares the member the
+        edit takes off: an edit the change log keeps counts as written there, rather than failing and holding every later
+        change back (issue #230). A kind whose edits name a part of the node says so; none of any other edit, which is
+        made again."""
+        return False
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take operation's edit, just rendered: the field a field edit names, else each
@@ -973,11 +985,11 @@ class PersistentNode(ModelNode):
         its arguments name by path (``named_before``), since the graph has taken the edit by then."""
         arguments = {**self._arguments_of(change), "named_before": change.named_before}
         if format == self.lines_format:
-            return self._span_rendered(format, self._own_place, change.operation, arguments)
+            return self._span_rendered(format, self._own_place, change.operation, arguments, logged=True)
         place = self._other_place_in(format)
         if place is None:
             return Format(format).is_code or self._nothing_to_write_in(format)
-        if not self._span_rendered(format, place, change.operation, arguments):
+        if not self._span_rendered(format, place, change.operation, arguments, logged=True):
             return False
         self.rendered_at(place, change.operation, arguments)
         return True
@@ -1420,7 +1432,25 @@ class PersistentNode(ModelNode):
 
     def replay(self, change: NodeChange) -> Any:
         """Make change again on this node from the log, without appending it again."""
-        return self.persist(change, self._made_by(change), replaying=True)
+        return self.persist(change, self._made_again_by(change), replaying=True)
+
+    def _made_again_by(self, change: NodeChange) -> Callable[[], Any]:
+        """Making change's edit again on this node as the log replays it: nothing to make when its own file holds it
+        already (``_own_span_holds``), so the replay goes on to each other format."""
+        made = self._made_by(change)
+        return lambda: self if self._own_span_holds(change) else made()
+
+    def _own_span_holds(self, change: NodeChange) -> bool:
+        """Whether this node's own span in its own file is already as change leaves it (``span_holds_edit``), for an
+        edit that names a part of the node by its path, whose name before the edit the change keeps
+        (``NodeChange.named_before``)."""
+        if not change.named_before:
+            return False
+        format = self.lines_format
+        written = self._written_by(format)
+        lines = written.span_lines_read(self.persisted_on.file_texts, self._own_place)
+        read = written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
+        return read is not None and self.span_holds_edit(read, change.operation, {**self._arguments_of(change), "named_before": change.named_before})
 
     def _made_by(self, change: NodeChange) -> Callable[[], Any]:
         """Making change's edit on this node, as the log keeps it, without persisting it."""
@@ -1447,7 +1477,7 @@ class PersistentNode(ModelNode):
         except FileChangedOutside as refused:
             taken = None if hand_edit_read else self._after_hand_edit(refused, logged)
             if taken is not None:
-                return taken._made_in_own_format(logged, taken._made_by(logged), replaying, hand_edit_read=True)
+                return taken._made_in_own_format(logged, taken._made_again_by(logged) if replaying else taken._made_by(logged), replaying, hand_edit_read=True)
             edit = HandEdit.of(logged, refused, format)
             self._told_hand_edit(edit, log)
             return self._waiting(logged, edit.said, replaying)

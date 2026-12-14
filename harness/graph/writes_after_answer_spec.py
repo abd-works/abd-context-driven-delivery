@@ -38,6 +38,10 @@ def _failed_drawing(edit: str) -> None:
     raise OSError(f"the drawing of {edit} could not be written")
 
 
+def _failed_write(edit: str) -> None:
+    raise LookupError(f"python could not write {edit}")
+
+
 class _LogsKept(logging.Handler):
     """The messages logged while it is attached, each with its error."""
 
@@ -69,6 +73,10 @@ class _EditsOfAGraph:
     def answered_failing(self, edit: str) -> None:
         """Answer edit, whose drawing's write fails, as a drawing whose file cannot be written does."""
         self.writes.add(lambda: self.done.append(f"{edit} written"), lambda: _failed_drawing(edit))
+
+    def answered_unwritten(self, edit: str) -> None:
+        """Answer edit, whose write in a format besides its drawings fails, as one its code refuses does."""
+        self.writes.add(lambda: _failed_write(edit), lambda: self._drawn(edit, False))
 
     def _drawn(self, edit: str, slowly: bool) -> None:
         """Draw edit's drawing, rendering it with the graph let go, until told it rendered when drawn slowly."""
@@ -161,6 +169,31 @@ with description("the writes of node edits made after each edit's answer") as se
 
         with it("should draw the next edit's drawing"):
             expect(self.edits.done).to(contain("second drawn"))
+
+    # Issue #230: a write that raised left its edit's drawing undrawn, and raised in the next edit's own call, which was
+    # refused for a change not its own.
+    with context("with an edit whose write in another format fails"):
+        with before.each:
+            self.logs = _LogsKept()
+            logging.getLogger("harness.graph.writes_after_answer").addHandler(self.logs)
+            # The turn is held while both edits are answered, so both writes wait for the next edit, which makes them.
+            with _holding(self.edits.graph):
+                self.edits.answered_unwritten("first")
+                self.edits.answered("second")
+                self.edits.edited_meanwhile("third")
+            self.edits.writes.write_waiting()
+
+        with after.each:
+            logging.getLogger("harness.graph.writes_after_answer").removeHandler(self.logs)
+
+        with it("should make the write behind it, then the next edit"):
+            expect([done for done in self.edits.done if not done.endswith("drawn")]).to(equal(["second written", "third made"]))
+
+        with it("should draw the edit's own drawing"):
+            expect(self.edits.done).to(contain("first drawn"))
+
+        with it("should log the failure, naming its error"):
+            expect([message for message in self.logs.messages if "python could not write first" in message]).to(have_len(1))
 
     # Card 6c9326c23bcb: a session lets go of its graph as its root or work folder moves (GraphReads.let_go), and a
     # drawing still rendering with the graph let go of took its reads back after and wrote on a graph no practice holds,

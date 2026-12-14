@@ -56,8 +56,8 @@ class WritesAfterAnswer:
     edits were. A class diagram 44 arrows behind its model routed every one of them, 65 s, and the next edit waited for it
     (card 31d9b81ec20e).
 
-    A drawing's write that fails is logged and the drawings after it are still drawn (``_drawn``), so ``write_waiting``
-    does not raise it: the chat hears of it through the graph's *WriteFailuresTold*, which the node's write after the
+    A write that fails is logged and the writes after it are still made (``_made``), so neither ``write_waiting`` nor the
+    next edit raises it: the chat hears of it through the graph's *WriteFailuresTold*, which the node's write after the
     answer tells before the failure reaches this log (``PersistentNode._written_unchanging``), its change waiting in the
     change log for ``graph.synch`` (card 875265a2c6b8)."""
 
@@ -78,16 +78,17 @@ class WritesAfterAnswer:
 
     def write_waiting_before_an_edit(self) -> None:
         """Make every write still waiting but the drawings', in the order they were added, while holding the change
-        log's turn: what an edit makes before it is made."""
+        log's turn: what an edit makes before it is made. One that fails is not raised here, where it would refuse the
+        next edit for a change not its own: it is told to the chat and logged (``_made``)."""
         with self._log.taking_turns:
             while self._waiting:
-                self._waiting.popleft()()
+                self._made(self._waiting.popleft())
 
     def write_waiting(self) -> None:
         """Make every write still waiting, the drawings' too, in the order they were added; a drawing another thread is
         drawing is waited for. Refused for a thread that holds the change log's turn (*DrawingsAwaitedInsideATurn*), since
-        the thread drawing takes the turn and the graph's reads back to write. A drawing that fails is not raised here: it
-        is told to the chat and logged (``_drawn``)."""
+        the thread drawing takes the turn and the graph's reads back to write. A write that fails is not raised here: it
+        is told to the chat and logged (``_made``)."""
         if self._log.holds_turn:
             raise DrawingsAwaitedInsideATurn(self._log.file)
         self.write_waiting_before_an_edit()
@@ -137,20 +138,21 @@ class WritesAfterAnswer:
                 with self._log.taking_turns:
                     if not self._drawings:
                         return
-                    self._drawn(self._drawings.popleft())
+                    self._made(self._drawings.popleft())
 
-    def _drawn(self, drawing: Callable[[], None]) -> None:
-        """Make drawing's write, logging a write that fails, with its error, so the drawings after it are still drawn:
-        this thread is the last that could catch it, and one failure ended it with every later drawing left waiting
-        (card 5503fe95fede). The node's write has told the chat of it already (*WriteFailuresTold*,
-        ``PersistentNode._written_unchanging``). A drawing of a graph its holder let go of meanwhile stops with
+    def _made(self, write: Callable[[], None]) -> None:
+        """Make write, logging one that fails, with its error, so the writes after it are still made: this thread is the
+        last that could catch it, and one failure ended it with every later drawing left waiting (card 5503fe95fede),
+        or, in a format besides the drawings, left its own edit's drawing undrawn and refused the next edit (issue
+        #230). The node's write has told the chat of it already (*WriteFailuresTold*,
+        ``PersistentNode._written_unchanging``). A write of a graph its holder let go of meanwhile stops with
         *GraphLetGo*, logged naming the graph: its change waits in the log for the graph the holder makes next."""
         try:
-            drawing()
+            write()
         except GraphLetGo as let_go:
-            _LOG.warning("A drawing's write after an edit's answer stopped: %s", let_go)
-        except Exception:  # noqa: BLE001 - the thread drawing after edits' answers logs what no caller is left to catch.
-            _LOG.exception("A drawing's write after an edit's answer failed; the drawings after it are still drawn")
+            _LOG.warning("A write after an edit's answer stopped: %s", let_go)
+        except Exception:  # noqa: BLE001 - the thread writing after edits' answers logs what no caller is left to catch.
+            _LOG.exception("A write after an edit's answer failed; the writes after it are still made")
 
 
 class WritesAfterAnswerOfLogs:
