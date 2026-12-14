@@ -332,6 +332,29 @@ class _CallBeside:
         self.ended = time.perf_counter()
 
 
+class _CallWaitingBeside:
+    """A call answered on another thread that only waits, until the block ends: no sleep, so a spec counting a run's
+    pauses in place of sleeping them counts none of the call's."""
+
+    def __init__(self) -> None:
+        self._began, self._done = threading.Event(), threading.Event()
+        self._thread = threading.Thread(target=self._answer)
+
+    def __enter__(self) -> "_CallWaitingBeside":
+        self._thread.start()
+        self._began.wait(1)
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self._done.set()
+        self._thread.join(1)
+
+    def _answer(self) -> None:
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(tool="ooad-class.new_class_after"))), THREAD_WAITS.waiting():
+            self._began.set()
+            self._done.wait(1)
+
+
 def _gone_through_in_the_background() -> float:
     """When this thread, running in the background, went through one batch of items and its pause."""
     with BACKGROUND_RUNS.running("warm-up"):
@@ -510,6 +533,24 @@ with description("a long run of Python in the background"):
                 took: list[float] = []
                 _turn_held_beside(waited_for)
                 expect(took[0]).to(be_below(0.05))
+
+    # 64dc09dd646f: a class diagram drawn after an edit's answer, made to give way, stretched the next edit's answer to
+    # 1.9 s no longer, but pausing beside no call it caught up in 80 s rather than 40 s.
+    with context("that this thread runs giving way to calls alone"):
+
+        with context("while no call is answered on another thread"):
+
+            with it("should go through its items without a pause"):
+                with BACKGROUND_RUNS.running("drawing", gives_way_to_calls_alone=True), Paused() as paused:
+                    list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 3 + 1)))
+                expect(paused.count).to(equal(0))
+
+        with context("while a call is answered on another thread"):
+
+            with it("should give way once after each batch of items"):
+                with _CallWaitingBeside(), BACKGROUND_RUNS.running("drawing", gives_way_to_calls_alone=True), Paused() as paused:
+                    list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 3 + 1)))
+                expect(paused.count).to(equal(3))
 
     with context("on a thread that answers a call or makes an edit"):
 

@@ -12,12 +12,16 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.graph_reads import GraphLetGo
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
 
 _LOG = logging.getLogger(__name__)
+
+# The run in the background a thread drawing after edits' answers is while it has let go of the graph (``graph_let_go``).
+_DRAWING_RUN = "drawing a drawing after an edit's answer, the graph let go"
 
 # Whether this thread is drawing the drawings waiting after edits' answers, so it may let go of the graph while it renders.
 _DRAWING_AFTER_ANSWERS: ContextVar[bool] = ContextVar("drawing_after_answers", default=False)
@@ -102,11 +106,18 @@ class WritesAfterAnswer:
         waiting after edits' answers (``draws_after_answers``), then take them back, in the order an edit takes them;
         nothing for another thread. Stopped with *GraphLetGo* when the graph's holder let go of it meanwhile
         (``GraphReads.let_go``), as a session does when its root or work folder moves: the practices hold none of its
-        nodes then, and the drawing written after failed on in_graph None (card 6c9326c23bcb)."""
+        nodes then, and the drawing written after failed on in_graph None (card 6c9326c23bcb).
+
+        While the graph is let go the thread is a run in the background that gives way to calls alone (*BackgroundRuns*),
+        so a render that goes through its work given way (``BACKGROUND_RUNS.through``), as a class diagram's arrow search
+        does, pauses for the calls answered beside it, and beside none goes on unpaused: a render holding the
+        interpreter made each system call of the next edit's answer wait for it back, and an edit made while a class
+        diagram caught up answered in 1.9 s rather than 0.07 s (card 64dc09dd646f). Only while the graph is let go, since a call waiting for the turn or the reads the thread holds
+        otherwise is not marked waiting, and the render would give way to the call waiting for it."""
         if not _DRAWING_AFTER_ANSWERS.get():
             yield
             return
-        with graph.reads.changing.let_go(), graph.changes.turn_let_go():
+        with graph.reads.changing.let_go(), graph.changes.turn_let_go(), BACKGROUND_RUNS.running(_DRAWING_RUN, gives_way_to_calls_alone=True):
             yield
         graph.reads.refused_once_let_go()
 
