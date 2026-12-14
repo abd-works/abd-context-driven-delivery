@@ -1,4 +1,4 @@
-"""ThreadWaits: the seconds each thread has spent waiting, rather than running Python, so the cdd server's slow-call watch
+"""ThreadWaits: the seconds each thread has spent waiting, rather than running Python, so the cdd server's server watch
 tells a call that holds the interpreter every chat shares from one that only waits.
 
 A call that answers a chat runs a graph build in a worker process (*WorkerProcess*) and waits for it, or waits for the
@@ -89,7 +89,7 @@ def _processor_seconds(thread: int) -> float | None:
 
 class ThreadWaits:
     """The seconds each thread has waited, over its whole life, and the wait it is in now. The process keeps one
-    (``THREAD_WAITS``): the code that waits marks the wait (``waiting``), and the slow-call watch reads how long the
+    (``THREAD_WAITS``): the code that waits marks the wait (``waiting``), and the server watch reads how long the
     thread running a call has waited (``seconds_waited``). A wait inside another is counted once."""
 
     def __init__(self) -> None:
@@ -161,7 +161,7 @@ class BackgroundRun:
 class BackgroundRuns:
     """The long runs of Python the process makes in the background, on threads that answer no call. Every thread shares
     the one interpreter, so such a run slows every call beside it: it gives way to them between batches of what it
-    goes through (``through``), and the slow-call watch names it beside the calls running when it tells a chat its
+    goes through (``through``), and the server watch names it beside the calls running when it tells a chat its
     call was slow, since the run, not the call, may be what held the interpreter (#207); at each pause it also waits
     while a call begun less than a second ago runs Python (#211), and gives most of the interpreter to an older one still
 running Python (#213). Runs that restore a saved graph take turns
@@ -338,7 +338,7 @@ class LockWaiters:
 class WaitedTurn:
     """A lock taken in turn, never twice by one thread, whose wait counts as the thread waiting: a call that waits its
     turn for a graph's worker, or for the server's turn another call holds while it writes an order or takes an answer,
-    holds no interpreter, so the slow-call watch counts the wait as waiting, not as the call running Python. A plain lock
+    holds no interpreter, so the server watch counts the wait as waiting, not as the call running Python. A plain lock
     there made calls that waited a minute for another call's worker read as holding every chat up (#197). It names the
     threads waiting for it (``waiters``)."""
 

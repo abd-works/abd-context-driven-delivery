@@ -9,6 +9,7 @@ if str(_REPO) not in sys.path:
 
 import logging
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -20,7 +21,11 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
-from harness.mcp.tool_calls import SLOW_CALL_SECONDS, ThrottledReporter, _StillRunning, _ToolCalls, failed_line
+from harness.mcp.server_watch import ServerWatch
+from harness.mcp.tool_calls import ThrottledReporter, _StillRunning, _ToolCalls, failed_line
+from harness.metrics.measure_types import SPEED
+from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
+from harness.metrics.target import Target
 
 # Short enough that a held call outlives it; long enough that a released call finishes inside it.
 SHORT_SECONDS = 0.02
@@ -41,25 +46,6 @@ class HeldWork:
     def __call__(self, _call: ToolCall, _reporter) -> object:
         self.starts += 1
         self.released.wait(LONG_SECONDS)
-        self.finished.set()
-        return self._value
-
-
-class WaitingWork(HeldWork):
-    """A tool's work that only waits until the spec lets it finish, as a call waits on a worker process's build or on a
-    lock another call's build holds; then, when told to, runs Python for a while."""
-
-    def __init__(self, runs_for: float = 0.0) -> None:
-        super().__init__()
-        self._runs_for = runs_for
-
-    def __call__(self, _call: ToolCall, _reporter) -> object:
-        self.starts += 1
-        with THREAD_WAITS.waiting():
-            self.released.wait(LONG_SECONDS)
-        ran_until = time.perf_counter() + self._runs_for
-        while time.perf_counter() < ran_until:
-            pass
         self.finished.set()
         return self._value
 
@@ -376,174 +362,78 @@ with description("a tool's progress reports passed on to its caller"):
             expect(self.heard).to(equal(["reading stories", "checking rules"]))
 
 
-
-# The budget a run may hold its thread for before the chat that asked is told; a held run outlives it.
-BUDGET_SECONDS = 0.004
-
-
-def _chat_call() -> ToolCall:
-    return ToolCall.sent({"paths": ["src"]}, Path("project"), ToolRequest(tool="validate.validate", answers_a_chat=True))
+def _chat_call(tool: str = "validate.validate") -> ToolCall:
+    return ToolCall.sent({"paths": ["src"]}, Path("project"), ToolRequest(tool=tool, answers_a_chat=True))
 
 
-class Told:
-    """The slow calls the server tells their chats about, kept for the spec to read, in place of the chat module's
-    message."""
-
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, float]] = []
-        self.running_beside: list[list[str]] = []
-        self._replaced = None
-
-    def __enter__(self) -> "Told":
-        self._replaced = tool_calls.SLOW_CALLS.tell_with(self._told)
-        return self
-
-    def _told(self, call: ToolCall, seconds: float, others: list) -> None:
-        self.calls.append((call.request.tool, seconds))
-        self.running_beside.append([other.tool for other in others])
-
-    def __exit__(self, *_exc) -> None:
-        tool_calls.SLOW_CALLS.tell_with(self._replaced)
-
-
-class CountedRunning:
-    """The time each thread runs, as these examples set it in place of the system's count, which Windows updates only
-    every 16 ms: all the time that passes but the waits marked, or none, as for a thread that only queues for the
-    interpreter another call holds."""
-
-    def __init__(self) -> None:
-        self.is_queueing = False
-
-    def seconds_running(self, thread: int) -> float:
-        return 0.0 if self.is_queueing else time.perf_counter() - THREAD_WAITS.seconds_waited(thread)
-
-
-def _held_past_budget(calls: _ToolCalls, work: HeldWork, call: ToolCall) -> None:
-    """Run call until it has held its thread past the budget, then let it finish. The budget is counted from when the
-    work starts on its thread, which a loaded machine may start late, so the spec waits for that first."""
-    async def hold():
-        await calls.run(call, BUDGET_SECONDS, None)
-        with anyio.fail_after(LONG_SECONDS):
-            while not work.starts:
-                await anyio.sleep(0.001)
-        await anyio.sleep(BUDGET_SECONDS * 3)
-        work.released.set()
-        await _until_every_run_ended(calls)
-
-    anyio.run(hold)
-
-
-# Defect #113: one call held a cdd server thread for minutes and every chat's calls timed out, with nobody told why.
-with description("a call that holds its server thread past the budget"):
+# Defect #113: one call held a cdd server thread for minutes and every chat's calls timed out, with nobody told why. What
+# is told of a call is the server watch's spec; here, what the watch is given of the run. The clock is the spec's own and
+# so is the time each thread runs, since Windows counts it only every 16 ms.
+with description("a call a chat asked for, watched while it runs") as self:
     with before.each:
-        self.work = HeldWork()
-        self.calls = _ToolCalls(self.work, budget=BUDGET_SECONDS)
-        self.running = CountedRunning()
-        self.counted = patch.object(THREAD_WAITS, "seconds_running", self.running.seconds_running)
+        self.ran = 0.0
+        self.counted = patch.object(THREAD_WAITS, "seconds_running", lambda thread: self.ran)
         self.counted.start()
+        self.clock, self.told = FakeWatchClock(), []
+        self.watch = ServerWatch(self.clock)
+        self.watch.tell_with(self.told.append)
+        self.watch.hold_to([Target(self.watch.thread_held(_chat_call()).node_path, SPEED, 10, "one-chat-call")])
+        self.work = HeldWork()
+        self.calls = _ToolCalls(self.work, self.watch)
+
+        def watched(call: ToolCall, while_it_runs: Callable[[], None], beside: ToolCall | None = None) -> None:
+            """Run call until while_it_runs has been done, its caller asking once more for its outcome after."""
+            async def outlive():
+                calls = [each for each in (beside, call) if each is not None]
+                for each in calls:
+                    await self.calls.run(each, STARTED_SECONDS, None)
+                with anyio.fail_after(LONG_SECONDS):
+                    while self.work.starts < len(calls):
+                        await anyio.sleep(0.001)
+                while_it_runs()
+                await self.calls.run(call, STARTED_SECONDS, None)
+                self.work.released.set()
+                await _until_every_run_ended(self.calls)
+
+            anyio.run(outlive)
+
+        self.watched = watched
+
+        def runs_python(seconds: float) -> None:
+            self.ran += seconds
+            self.clock.pass_seconds(seconds)
+
+        self.runs_python = runs_python
 
     with after.each:
         self.counted.stop()
 
-    with context("that a chat asked for"):
-        with it("should tell that chat which tool held the thread, and for how long, so it diagnoses and fixes the cause"):
-            with Told() as told:
-                _held_past_budget(self.calls, self.work, _chat_call())
-            expect(told.calls).to(equal([("validate.validate", BUDGET_SECONDS)]))
-
-    with context("that a chat asked for again, after it was told once"):
-        with it("should not tell it again for the same tool"):
-            with Told() as told:
-                _held_past_budget(self.calls, self.work, _chat_call())
-                self.work.released.clear()
-                _held_past_budget(self.calls, self.work, ToolCall.sent({"paths": ["other"]}, Path("project"), ToolRequest(tool="validate.validate", answers_a_chat=True)))
-            expect(len(told.calls)).to(equal(1))
-
-    # The person, 2026-12-11: a CDD tool call should warn at 10 seconds, or even 5 (card b9cd2b3b9702).
-    with context("with no budget of its own"):
-        with it("should be told once it has held the thread past 10 seconds"):
-            expect(SLOW_CALL_SECONDS).to(equal(10.0))
-
-    with context("that was made in process, answering no chat"):
-        with it("should tell no one"):
-            with Told() as told:
-                _held_past_budget(self.calls, self.work, _call())
-            expect(told.calls).to(equal([]))
-
-    with context("that finishes within the budget"):
-        with it("should tell no one"):
-            async def quick():
-                self.work.released.set()
-                await self.calls.run(_chat_call(), LONG_SECONDS, None)
-                await anyio.sleep(BUDGET_SECONDS * 2)
-
-            with Told() as told:
-                anyio.run(quick)
-            expect(told.calls).to(equal([]))
+    with it("should be told once the seconds it ran Python on its thread reach the limit"):
+        self.watched(_chat_call(), lambda: self.runs_python(11))
+        expect([(each.action, each.figure) for each in self.told]).to(equal([("validate.validate running Python on a cdd server thread", 11)]))
 
     # Defect #125: a validate whose thread only waited on a graph build in a worker process was reported as holding
     # the interpreter, and its chat was sent a fix for nothing.
-    with context("that only waits past the budget, on a worker process or on another call's build"):
-        with it("should tell no one, since a waiting thread slows no other chat"):
-            work = WaitingWork()
-            with Told() as told:
-                _held_past_budget(_ToolCalls(work, budget=BUDGET_SECONDS), work, _chat_call())
-            expect(told.calls).to(equal([]))
+    with it("should stay untold while its thread only waits, however long"):
+        self.watched(_chat_call(), lambda: self.clock.pass_seconds(600))
+        expect(self.told).to(equal([]))
 
-    # server-health.report was told as holding a thread while graph.batch and board.overview held the interpreter, and its
-    # chat was sent a fix for a call that had done nothing.
-    with context("that only queues past the budget for the interpreter another call holds"):
-        with it("should tell no one, since the other call is the one to fix"):
-            self.running.is_queueing = True
-            with Told() as told:
-                _held_past_budget(self.calls, self.work, _chat_call())
-            expect(told.calls).to(equal([]))
+    with it("should be watched no more once it is over"):
+        self.watched(_chat_call(), lambda: None)
+        self.ran = 600
+        self.clock.pass_seconds(600)
+        expect(self.told).to(equal([]))
 
-    # #136: validate was reported as holding the interpreter while it was slowed by another call, a board reading that
-    # listed every validation report; the chat told about validate had no word of the board reading.
-    with context("that runs while another call is running"):
-        with it("should name the other call to the chat it tells, since that call may be what held the interpreter"):
-            async def both():
-                await self.calls.run(ToolCall.sent({}, Path("project"), ToolRequest(tool="board.show")), STARTED_SECONDS, None)
-                await self.calls.run(_chat_call(), BUDGET_SECONDS, None)
-                # The budget is counted from when the chat's call starts on its thread, which a loaded machine may
-                # start late, so the spec waits for both calls to start first.
-                with anyio.fail_after(LONG_SECONDS):
-                    while self.work.starts < 2:
-                        await anyio.sleep(0.001)
-                await anyio.sleep(BUDGET_SECONDS * 3)
-                self.work.released.set()
-                await _until_every_run_ended(self.calls)
+    # #136: validate was reported as holding the interpreter while it was slowed by another call.
+    with it("should be told with the calls running beside it"):
+        self.watched(_chat_call(), lambda: self.runs_python(11), beside=ToolCall.sent({}, Path("project"), ToolRequest(tool="board.show")))
+        expect(self.told[0].detail).to(contain("Running beside it: board.show"))
 
-            with Told() as told:
-                anyio.run(both)
-            expect(told.running_beside).to(equal([["board.show"]]))
+    # #207: a call was reported holding the interpreter while the server's warm-up restored a saved graph beside it.
+    with it("should be told with the runs in the background beside it"):
+        def beside_the_warm_up():
+            with BACKGROUND_RUNS.running("warm-open-sessions"):
+                self.runs_python(11)
 
-    # #207: chat.check_in and board.overview were reported holding the interpreter while the server's warm-up restored
-    # a saved graph of 396 000 edges on a thread of its own; the report named only the calls, never the warm-up.
-    with context("that runs while a run in the background, such as the server's warm-up, runs Python"):
-        with it("should name that run to the chat it tells, since it may be what held the interpreter"):
-            running, done = threading.Event(), threading.Event()
-
-            def warm_up():
-                with BACKGROUND_RUNS.running("warm-open-sessions"):
-                    running.set()
-                    done.wait(LONG_SECONDS)
-
-            warming = threading.Thread(target=warm_up, name="warm-open-sessions")
-            warming.start()
-            running.wait(LONG_SECONDS)
-            try:
-                with Told() as told:
-                    _held_past_budget(self.calls, self.work, _chat_call())
-            finally:
-                done.set()
-                warming.join(LONG_SECONDS)
-            expect(told.running_beside).to(equal([["warm-open-sessions"]]))
-
-    with context("that waits, then runs Python past the budget"):
-        with it("should tell that chat, counting only the time it ran Python"):
-            work = WaitingWork(runs_for=BUDGET_SECONDS * 3)
-            with Told() as told:
-                _held_past_budget(_ToolCalls(work, budget=BUDGET_SECONDS), work, _chat_call())
-            expect(told.calls).to(equal([("validate.validate", BUDGET_SECONDS)]))
+        self.watched(_chat_call(), beside_the_warm_up)
+        expect(self.told[0].detail).to(contain("warm-open-sessions"))

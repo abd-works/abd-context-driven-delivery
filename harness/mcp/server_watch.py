@@ -1,0 +1,213 @@
+"""ServerWatch: holds the cdd server's own calls and memory to the targets CDD writes for them, and has somebody told of
+a limit passed. It is the one way the server tells of work that is too slow or too large."""
+from __future__ import annotations
+
+import logging
+import os
+import sys
+import threading
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
+from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.worker_process import WORKER_PROCESSES
+from harness.metrics.limit_break import Break, FoundCause, WatchedWork
+from harness.metrics.measure_types import MEMORY
+from harness.metrics.target import Target
+from harness.metrics.watch import Teller, Watch, WatchedAction
+from harness.metrics.watch_clock import WatchClock
+from harness.process.process_memory import own_private_megabytes, private_megabytes
+
+logger = logging.getLogger(__name__)
+
+# What a call does that a target of its own holds, such as an edit of one node; none for any other call.
+WorkNamer = Callable[[ToolCall], WatchedWork | None]
+_CHECKOUT = Path(__file__).resolve().parents[2]
+_NODE = "harness/mcp/server-watch"
+# A call that ran Python for at least this share of its time was slow by its own work; one that ran for less waited.
+_OWN_WORK_SHARE = 0.5
+# Another run counts as what a call waited beside once it ran Python for this share of the call's time.
+_BESIDE_SHARE = 0.1
+# How many of the places its thread stood in, the innermost first, are told with a break.
+_PLACES_TOLD = 8
+# The file whose operations only mark that a thread waits: the place that waits is the one that called them.
+_MARKS_WAITS = "harness/agent_tools/thread_waits.py"
+
+
+@dataclass(frozen=True)
+class RunBeside:
+    """Another call running on the server as one passes its limit, or a run in the background, such as the server's
+    warm-up, named by what it does; the seconds it has held its thread running Python, since it may be what held the
+    interpreter (#136, #207); and whether a target holds its own work, as one that edits or reads the graph again, which
+    the calls behind it wait for."""
+
+    name: str
+    seconds_held: float
+    is_held_to_target: bool = False
+
+
+class RunOnServer(Protocol):
+    """One run of a tool on a worker thread of the server, which every call waiting for it shares: however often a chat
+    calls again for its outcome, it is one action."""
+
+    call: ToolCall
+
+    @property
+    def thread(self) -> int | None:
+        """The worker thread the run is on; none before it starts and once it is over."""
+
+    @property
+    def seconds_held(self) -> float:
+        """The seconds it has held that thread running Python, the waits left out."""
+
+    @property
+    def beside(self) -> list[RunBeside]:
+        """Everything else running on the server now."""
+
+
+class ServerWatch:
+    """The server's one *Watch*. Each run of a chat's call is one action. A run whose work has a target of its own, such
+    as an edit of one node, is held to that target by the time that passes; any other is held to the seconds it may run
+    Python, since every chat shares the server's one interpreter and a run that only waits slows nobody (#113, #125). The
+    modules above name a run's work (``names_work_with``), read the targets (``reads_targets_with``) and say who is told
+    (``tell_with``), so the server imports none of them. The process keeps one (``SERVER_WATCH``); until its targets are
+    read it watches nothing."""
+
+    def __init__(self, clock: WatchClock | None = None) -> None:
+        self._watch = Watch(clock=clock)
+        self._named: WorkNamer = lambda call: None
+        self._read_targets: Callable[[], Iterable[Target]] = tuple
+        self._memories: set[str] = set()
+
+    def names_work_with(self, named: WorkNamer) -> None:
+        """Have named(call) say what work a call does that has a target of its own."""
+        self._named = named
+
+    def reads_targets_with(self, read: Callable[[], Iterable[Target]]) -> None:
+        """Have read() answer the targets CDD writes for its server, as the server starts."""
+        self._read_targets = read
+
+    def tell_with(self, tell: Teller | None) -> Teller | None:
+        """Have tell(a break) tell somebody of each limit passed; answers the teller it replaces."""
+        return self._watch.tell_with(tell)
+
+    @property
+    def breaks(self) -> list[Break]:
+        return self._watch.breaks
+
+    def start(self) -> threading.Thread:
+        """Read the targets on a thread of its own, as the server starts, and hold its work to them from then on.
+        Answers that thread."""
+        reading = threading.Thread(target=self._started, name="read-server-targets", daemon=True)
+        reading.start()
+        return reading
+
+    def hold_to(self, targets: Iterable[Target]) -> None:
+        """Hold each run that starts from now on to targets, and the memory of the server and of its graph workers."""
+        self._watch.hold_to(targets)
+        for work, read in ((self.server_memory(), own_private_megabytes), (self.worker_memory(), _largest_worker_megabytes)):
+            if work.node_path not in self._memories and self._watch.holds(work, MEMORY):
+                self._memories.add(work.node_path)
+                self._watch.memory(work, read)
+
+    def began(self, run: RunOnServer) -> WatchedAction | None:
+        """Start watching run, a tool's run that just began; none for a call made in process, which answers no chat."""
+        if not run.call.request.answers_a_chat:
+            return None
+        work = self._named(run.call)
+        if work is not None and self._watch.holds(work):
+            return self._watch.action(work, found=lambda seconds: self._found(run, seconds))
+        work = self.long_thread_held(run.call) if self._is_long(run.call) else self.thread_held(run.call)
+        return self._watch.action(work, seconds=lambda: run.seconds_held, found=lambda seconds: self._found(run, seconds))
+
+    def is_held_to_target(self, call: ToolCall) -> bool:
+        """Whether a target holds call's own work, such as an edit's."""
+        work = self._named(call)
+        return work is not None and self._watch.holds(work)
+
+    def thread_held(self, call: ToolCall) -> WatchedWork:
+        """The work of running Python for call on a thread of the server.
+
+        Target: speed at most 10 s on dataset one-chat-call"""
+        return self._holding(call, "thread-held", "one-chat-call")
+
+    def long_thread_held(self, call: ToolCall) -> WatchedWork:
+        """The work of running Python for call, whose operation says it may take minutes (``@long_call``).
+
+        Target: speed at most 600 s on dataset one-long-chat-call"""
+        return self._holding(call, "long-thread-held", "one-long-chat-call")
+
+    def server_memory(self) -> WatchedWork:
+        """The work of keeping every open session's graph in the server's own process, for as long as it runs. Its limit
+        is one line here, ``Target`` and a colon, then ``memory at most <MB> MB on dataset one-working-day``."""
+        return WatchedWork(f"{_NODE}/server-memory", "one-working-day", "the cdd server's memory")
+
+    def worker_memory(self) -> WatchedWork:
+        """The work of keeping one session's graph in a worker process, the largest of those running. Its limit is
+        written as the server's is, on dataset ``one-graph-worker-day``."""
+        return WatchedWork(f"{_NODE}/worker-memory", "one-graph-worker-day", "the memory of the cdd server's largest graph worker")
+
+    def _holding(self, call: ToolCall, operation: str, dataset: str) -> WatchedWork:
+        tool = call.request.tool
+        return WatchedWork(f"{_NODE}/{operation}", dataset, "the cdd server's threads", action=f"{tool} running Python on a cdd server thread", asked_by=call.chat_id)
+
+    def _is_long(self, call: ToolCall) -> bool:
+        host = call.request.mcp_host
+        return host is not None and host.checkout_toolsets.is_long_call(call.request.tool)
+
+    def _started(self) -> None:
+        with BACKGROUND_RUNS.running("read-server-targets, reading the limits the cdd server is held to"):
+            try:
+                self.hold_to(self._read_targets())
+            except Exception:  # the server goes on without its watch, and its log says so
+                logger.exception("the cdd server's targets could not be read, so nothing of it is watched")
+
+    def _found(self, run: RunOnServer, seconds: float) -> FoundCause:
+        """What made run slow as it stands now, seconds in: its own work, when it ran Python most of that time; else
+        what it waited beside; else the place in the code it waits in."""
+        held, beside, places = run.seconds_held, run.beside, _places_of(run.thread)
+        running = ", ".join(f"{other.name} (ran Python for {other.seconds_held:.1f} s)" for other in beside) or "nothing else"
+        stood = " < ".join(f"{place.operation} ({place.file}:{place.line})" for place in places) or "no operation of CDD, or it was over by then"
+        detail = f"It ran Python for {held:.1f} s of {seconds:.1f} s. Running beside it: {running}. Its thread stood in: {stood}. Server process {os.getpid()}."
+        return FoundCause(self._cause(run, seconds, held, beside, places), detail)
+
+    def _cause(self, run: RunOnServer, seconds: float, held: float, beside: list[RunBeside], places: list[_Place]) -> str:
+        if held >= seconds * _OWN_WORK_SHARE:
+            return f"the work of {run.call.request.tool} itself"
+        waited_beside = [other for other in beside if other.is_held_to_target or other.seconds_held >= seconds * _BESIDE_SHARE]
+        if waited_beside:
+            return f"it waited beside {max(waited_beside, key=lambda other: other.seconds_held).name}"
+        waits_in = next((place for place in places if place.file != _MARKS_WAITS), None)
+        return f"it waited in {waits_in.operation}" if waits_in is not None else "it waited, with nothing else running"
+
+
+@dataclass(frozen=True)
+class _Place:
+    """One operation of CDD a thread stands in: its name with its class, its file from the checkout, and the line."""
+
+    operation: str
+    file: str
+    line: int
+
+
+def _places_of(thread: int | None) -> list[_Place]:
+    """The operations of CDD thread stands in now, the innermost first; none for a thread that has not started."""
+    frame = sys._current_frames().get(thread) if thread is not None else None
+    places: list[_Place] = []
+    while frame is not None and len(places) < _PLACES_TOLD:
+        file = Path(frame.f_code.co_filename)
+        if file.is_relative_to(_CHECKOUT) and "site-packages" not in file.parts:
+            places.append(_Place(frame.f_code.co_qualname, file.relative_to(_CHECKOUT).as_posix(), frame.f_lineno or 0))
+        frame = frame.f_back
+    return places
+
+
+def _largest_worker_megabytes() -> float:
+    """The MB the largest of the server's worker processes keeps; 0 while none runs."""
+    return max((private_megabytes(process) or 0.0 for process in WORKER_PROCESSES.now), default=0.0)
+
+
+SERVER_WATCH = ServerWatch()

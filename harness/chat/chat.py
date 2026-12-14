@@ -17,7 +17,6 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import idempotent, mcp
-from harness.mcp.tool_calls import SLOW_CALLS, HeldCall
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall
@@ -738,41 +737,3 @@ class CheckInLocks:
 
 
 CHECK_IN_LOCKS = CheckInLocks()
-
-
-# What a chat is sent when one of its calls has held a cdd server thread past its budget: run the debug session's fix
-# on that call, which logs the defect, finds the cause in a sub-agent, and pushes the fix or opens a pull request.
-SLOW_CALL_REQUEST = (
-    '/space-session-debug-session choice=fix details="The cdd server says {tool}, called from this chat, has held one '
-    "of its threads for over {seconds:g} seconds. Every chat shares the server's one interpreter, so while it runs, "
-    "other chats' calls can time out (as in defect #113). Find what it is doing: py-spy dump --pid {pid} (in the CDD "
-    "checkout's .venv) shows the thread that holds the interpreter (active+gil) and its stack. Fix the cause, most "
-    "likely work that should run in a worker process (harness/agent_tools WorkerProcess) or a read that should be "
-    "smaller, with a failing spec first; push it to main where you may, else open a pull request. {beside}\""
-)
-# Said of the other calls running on the server when the call was reported: any of them may be what held the
-# interpreter, the reported call's thread only kept from running by it (#136).
-RUNNING_BESIDE = (
-    "Running on the server at the same time, with the seconds each had held its thread running Python: {calls}. One of "
-    "them may be what held the interpreter, and {tool} only slowed by it: check the active thread's stack before "
-    "changing {tool}."
-)
-NOTHING_BESIDE = "No other call was running on the server at the time."
-
-
-class SlowCallRequest:
-    """The request a chat is sent when one of its calls held a cdd server thread past its budget: a submit of the debug
-    session's fix, naming the tool, the seconds and the server's process, so the chat finds and fixes the cause."""
-
-    def send(self, call: ToolCall, seconds: float, others: list[HeldCall]) -> None:
-        """Send it to call's chat, naming the other calls running then; a call from no chat has no one to send it to."""
-        if not call.chat_id:
-            return
-        tool = call.request.tool
-        listed = ", ".join(f"{other.tool} ({other.seconds:.0f} s)" for other in others)
-        beside = RUNNING_BESIDE.format(calls=listed, tool=tool) if others else NOTHING_BESIDE
-        text = SLOW_CALL_REQUEST.format(tool=tool, seconds=seconds, pid=os.getpid(), beside=beside)
-        Chat(CHATS_FOLDER.path / call.chat_id).send("submit", text)
-
-
-SLOW_CALLS.tell_with(SlowCallRequest().send)

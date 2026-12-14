@@ -1,0 +1,110 @@
+"""What a call the cdd server answers does that one of CDD's own targets holds, by its size."""
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+_REPO = Path(__file__).resolve().parents[3]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from expects import be_none, contain, equal, expect
+from mamba import after, before, context, description, it
+
+from cdd_guidance.practices.performance.watched_work import CallsWork
+from harness.agent_tools.chat_pointer import ChatPointer
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+STORY_MAP = ".context/story-map.md"
+MAP_TEXT = "# (E) Sell Books\n\n## (E) Check Out\n\n### (S) Customer --> Pay By Card\n\n### (S) Customer --> Pay By Voucher\n"
+
+
+class _Server:
+    """The host answering the calls, which knows the node tools of one practice class and one tool of no practice."""
+
+    def __init__(self) -> None:
+        node, other = (SimpleNamespace(toolset=SimpleNamespace(practice_class=each)) for each in (object, None))
+        tools = {"story.rename": node, "story-map.show": node, "board.show": other}
+        self.checkout_toolsets = SimpleNamespace(enrolled=tools.get)
+
+
+with description("the work of a call the cdd server answers") as self:
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+        self.project = Path(SPEC_FOLDERS.made(prefix="watched-"))
+        self.works = CallsWork()
+
+        def work(tool: str, **arguments: object):
+            return self.works.of(ToolCall(arguments, self.project, ToolRequest(tool=tool, chat=ChatPointer("ada"), mcp_host=_Server(), answers_a_chat=True)))
+
+        def scenario(tool: str, **arguments: object) -> str | None:
+            """The scenario whose Then step writes the target of the call; none when no target holds it."""
+            named = work(tool, **arguments)
+            return named.node_path.split("/")[-2] if named is not None else None
+
+        self.work, self.scenario = work, scenario
+
+    with after.each:
+        self.made.remove()
+
+    with context("that edits nodes"):
+        with it("should be held to the target of one edit for a node tool"):
+            expect(self.scenario("story.rename", read_path="sell-books/pay")).to(equal("a-single-node-edit-answers-the-person-before-the-formats-files-are-written"))
+
+        with it("should name the tool, the node and the chat that asked"):
+            named = self.work("story.rename", read_path="sell-books/pay")
+            expect([named.action, named.asked_by, named.area]).to(equal(["story.rename of sell-books/pay", "ada", "node edits"]))
+
+        with it("should be held to the target of the smallest batch that holds its edits"):
+            expect([(self.scenario("graph.batch", edits=[{}] * edits) or "none").split("-node")[0] for edits in (1, 5, 6, 20, 21, 50, 51)]).to(
+                equal(["a-batch-of-5", "a-batch-of-5", "a-batch-of-20", "a-batch-of-20", "a-batch-of-50", "a-batch-of-50", "none"]))
+
+    with context("that refreshes written files"):
+        with it("should be held to the target of as many files"):
+            expect([self.scenario("graph.refresh", paths=["cart.py"] * files) for files in (1, 2, 5, 6)]).to(
+                equal(["one-written-python-story-test-is-refreshed", "five-written-files-are-refreshed-together", "five-written-files-are-refreshed-together", None]))
+
+        with it("should be held to none for a folder, which holds any number of files"):
+            expect(self.work("graph.refresh", paths=["src"])).to(be_none)
+
+    with context("that refreshes the story map"):
+        with before.each:
+            self.map = self.project / STORY_MAP
+            self.map.parent.mkdir()
+            self.map.write_text(MAP_TEXT, encoding="utf-8")
+            self.first = self.scenario("graph.refresh", paths=[STORY_MAP])
+
+            def written(text: str) -> str | None:
+                self.map.write_text(text, encoding="utf-8")
+                return self.scenario("graph.refresh", paths=[STORY_MAP])
+
+            self.written = written
+
+        with it("should be held the first time to the target of a map with a story renamed, since nothing says none was"):
+            expect(self.first).to(equal("the-story-map-with-one-story-renamed-by-hand-is-refreshed"))
+
+        with it("should be held to the story map's own target once a story is added to it"):
+            expect(self.written(MAP_TEXT + "\n### (S) Customer --> Pay By Phone\n")).to(equal("the-written-story-map-is-refreshed"))
+
+        with it("should be held to the target of a story renamed once one is"):
+            expect(self.written(MAP_TEXT.replace("Pay By Card", "Pay With Card"))).to(equal("the-story-map-with-one-story-renamed-by-hand-is-refreshed"))
+
+        with it("should be held to that target once a story is moved under another epic"):
+            moved = MAP_TEXT.replace("\n### (S) Customer --> Pay By Voucher\n", "\n## (E) Give Books\n\n### (S) Customer --> Pay By Voucher\n")
+            expect(self.written(moved)).to(equal("the-story-map-with-one-story-renamed-by-hand-is-refreshed"))
+
+    with context("that checks written files"):
+        with it("should be held to the target of as many files"):
+            expect([self.scenario("validate.validate", guidance="stories-scenarios", paths=["cart.md"] * files) for files in (1, 3)]).to(
+                equal(["one-written-python-story-test-is-checked", "five-written-files-are-checked-together"]))
+
+        with it("should be held to the target of one file for the check after an edit"):
+            expect(self.work("session.check_changed_artifact", path="cart.md").action).to(contain("1 file (cart.md)"))
+
+        with it("should be held to none for a check that reads more than those files"):
+            wider = ({"paths": None}, {"paths": ["cart.md"], "judge_all": True}, {"paths": ["cart.md"], "graph": True}, {"paths": ["cart.md"], "guidance": ["stories", "ddd"]})
+            expect([self.work("validate.validate", **{"guidance": "stories-scenarios", **each}) for each in wider]).to(equal([None] * 4))
+
+    with context("that edits, refreshes and checks nothing"):
+        with it("should be held to no target of its own"):
+            expect([self.work(tool) for tool in ("board.show", "story-map.show", "graph.inventory")]).to(equal([None] * 3))

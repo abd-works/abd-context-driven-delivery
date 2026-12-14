@@ -1,5 +1,5 @@
 """Specs for the time a thread spends waiting rather than running Python: on a worker process, or for a lock another
-call's build holds, so the slow-call watch tells a call that holds the interpreter from one that only waits (#125)."""
+call's build holds, so the server watch tells a call that holds the interpreter from one that only waits (#125)."""
 
 import threading
 import time
@@ -251,7 +251,7 @@ with description("a lock whose taking counts as waiting"):
             expect(self.taken).to(equal(["the waiting thread", "this thread"]))
 
 
-# Issue #197: after-edit checks and a graph.batch waited a minute for a graph's worker, at a plain lock, and the slow-call
+# Issue #197: after-edit checks and a graph.batch waited a minute for a graph's worker, at a plain lock, and the server
 # watch counted the whole wait as their thread running Python.
 with description("a turn whose wait counts as waiting"):
 

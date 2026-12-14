@@ -50,6 +50,7 @@ from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
 from harness.mcp.stop_gate import _StopGate
+from harness.mcp.server_watch import SERVER_WATCH
 from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls, failed_line
 
 logger = logging.getLogger(__name__)
@@ -537,8 +538,12 @@ class ProjectToolsets:
         ``@long_call``, and for a restart."""
         if name == BUILTIN_RESTART_TOOL:
             return LONG_CALL_SECONDS
+        return LONG_CALL_SECONDS if self.is_long_call(name) else CALL_SECONDS
+
+    def is_long_call(self, name: str) -> bool:
+        """Whether the tool published as name says it may take minutes (``@long_call``)."""
         tool = self.enrolled(name)
-        return LONG_CALL_SECONDS if tool is not None and LongCall.annotates(tool.callable) else CALL_SECONDS
+        return tool is not None and LongCall.annotates(tool.callable)
 
     def waits_for_news(self, name: str) -> bool:
         """Whether the tool published as name only waits for news (``@waits_for_news``), so a restart need not wait for
@@ -834,7 +839,7 @@ class McpHost:
         """Start making the graph of every session open in the checkout this host serves current, in a worker process,
         as the server starts: after a restart the first view a chat opens there, and its first edit, find the whole
         read under way, or done, instead of starting it. It is a run in the background (``BACKGROUND_RUNS``): a saved
-        graph it restores gives way to the calls beside it, and the slow-call watch names it (#207)."""
+        graph it restores gives way to the calls beside it, and the server watch names it (#207)."""
         with BACKGROUND_RUNS.running("warm-open-sessions, restoring the open sessions' saved graphs as the server starts"):
             SESSION_OPENING.warm_open_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))
 
@@ -1284,6 +1289,7 @@ class HttpEndpoints:
         if not daemon.this_process.belongs_to_a_run:
             # On a thread of its own, so finding the session never holds up the server answering.
             threading.Thread(target=self._host.warm_open_sessions, name="warm-open-sessions", daemon=True).start()
+            SERVER_WATCH.start()
             # A spec run's server leaves the person's folders alone, so only a lane's own server clears them.
             daemon.this_process.clear_left_behind_later()
         ended = "it stopped listening"

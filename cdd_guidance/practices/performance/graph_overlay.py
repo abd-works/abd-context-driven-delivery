@@ -95,7 +95,7 @@ class PerformanceOverlay(GraphOverlay):
         if not graph.folder:
             return
         measurements = Measurements(graph.folder)
-        targets = self._targets(graph)
+        targets = self.targets_in(graph)
         for node, target in targets:
             missed = self._record(node, target, measurements)
             node.set_fact(PROFILE_FACT, self._operations_behind(node, graph) if missed else [])
@@ -130,7 +130,8 @@ class PerformanceOverlay(GraphOverlay):
                 for node in in_graph.nodes_at_path(path):
                     node.set_fact(MEASURED_FACTS, figures)
 
-    def _targets(self, graph: Graph) -> list[tuple[Node, Target]]:
+    @classmethod
+    def targets_in(cls, graph: Graph) -> list[tuple[Node, Target]]:
         """Each target a Then step or an operation writes, with its node. An operation's is read from its doc comment as the
         graph holds it (its ``description``): reading its file instead read every operation's file again on each refresh
         of one."""
@@ -138,14 +139,15 @@ class PerformanceOverlay(GraphOverlay):
         stories = graph.practices.loaded(Stories)
         if stories is not None and stories.reading.in_graph is not None:
             for step in stories.reading.in_graph.nodes("Then"):
-                found.extend(self._target_of(step, str(step.get_fact("text") or step.name), WrittenTarget.in_step))
+                found.extend(cls._target_of(step, str(step.get_fact("text") or step.name), WrittenTarget.in_step))
         clean = graph.practices.loaded(CleanEngineering)
         if clean is not None and clean.reading.in_graph is not None:
             for operation in clean.reading.in_graph.nodes("Operation"):
-                found.extend(self._target_of(operation, str(operation.get_fact("description") or ""), WrittenTarget.in_docstring))
+                found.extend(cls._target_of(operation, str(operation.get_fact("description") or ""), WrittenTarget.in_docstring))
         return found
 
-    def _target_of(self, node: Node, text: str, written_in: Callable[[str], WrittenTarget | None]) -> list[tuple[Node, Target]]:
+    @staticmethod
+    def _target_of(node: Node, text: str, written_in: Callable[[str], WrittenTarget | None]) -> list[tuple[Node, Target]]:
         written = written_in(text)
         target = written.on(node.path, _file_of(node)) if written is not None else None
         return [] if target is None else [(node, target)]

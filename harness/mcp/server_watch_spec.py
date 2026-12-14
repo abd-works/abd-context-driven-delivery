@@ -1,0 +1,158 @@
+"""The server watch: what the cdd server holds each chat's call to, and what is told of one that passes its limit."""
+import logging
+import os
+import sys
+import threading
+from pathlib import Path
+
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from expects import be_none, contain, equal, expect
+from mamba import after, before, context, description, it
+
+from harness.agent_tools.chat_pointer import ChatPointer
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.mcp.server_watch import RunBeside, ServerWatch
+from harness.mcp.tool_calls import ThrottledReporter
+from harness.metrics.limit_break import WatchedWork
+from harness.metrics.measure_types import MEMORY, SPEED
+from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
+from harness.metrics.target import Target
+
+BOOK_RENAMED = "sell-books/keep-catalogue/rename-book/step-3"
+
+
+class FakeRun:
+    """A run of a tool on the server, with the seconds it ran Python and what ran beside it as the spec sets them."""
+
+    def __init__(self, tool: str, held: float = 0.0, beside: tuple[RunBeside, ...] = (), thread: int | None = None, answers_a_chat: bool = True) -> None:
+        self.call = ToolCall.sent({}, Path("project"), ToolRequest(tool=tool, chat=ChatPointer("ada"), answers_a_chat=answers_a_chat))
+        self.seconds_held = held
+        self.beside = list(beside)
+        self.thread = thread
+
+
+def _renames_books(call: ToolCall) -> WatchedWork | None:
+    return WatchedWork(BOOK_RENAMED, "one-book", "node edits", action="book.rename of 1 book", asked_by=call.chat_id) if call.request.tool == "book.rename" else None
+
+
+with description("the server watch") as self:
+    with before.each:
+        self.clock, self.told = FakeWatchClock(), []
+        self.watch = ServerWatch(self.clock)
+        self.watch.tell_with(self.told.append)
+        self.watch.names_work_with(_renames_books)
+        call = FakeRun("board.show").call
+        self.targets = [
+            Target(BOOK_RENAMED, SPEED, 1, "one-book"),
+            Target(self.watch.thread_held(call).node_path, SPEED, 10, "one-chat-call"),
+        ]
+
+    with context("before its targets are read"):
+        with it("should tell nobody of any call"):
+            self.watch.began(FakeRun("book.rename", held=60))
+            self.clock.pass_seconds(60)
+            expect(self.told).to(equal([]))
+
+    with context("holding an edit to its own target"):
+        with before.each:
+            self.watch.hold_to(self.targets)
+
+            def told_of(run: FakeRun):
+                self.watch.began(run)
+                self.clock.pass_seconds(2)
+                return self.told[0]
+
+            self.told_of = told_of
+
+        with it("should tell of the time that passes, with the edit, its size and the chat that asked"):
+            told = self.told_of(FakeRun("book.rename"))
+            expect([told.action, told.asked_by, told.figure, told.target.limit]).to(equal(["book.rename of 1 book", "ada", 1, 1]))
+
+        with it("should name the edit's own work as the cause when it ran Python most of that time"):
+            expect(self.told_of(FakeRun("book.rename", held=0.9, beside=(RunBeside("board.show", 0.8),))).cause).to(equal("the work of book.rename itself"))
+
+        with it("should name the call beside it that ran Python longest when the edit itself waited"):
+            beside = (RunBeside("board.show", 0.2), RunBeside("graph.synch", 0.6), RunBeside("chat.show", 0.01))
+            expect(self.told_of(FakeRun("book.rename", held=0.1, beside=beside)).cause).to(equal("it waited beside graph.synch"))
+
+        with it("should name another edit beside it, which holds the turn it waits for, however little Python that ran"):
+            beside = (RunBeside("chat.show", 0.01), RunBeside("shelf.rename", 0.02, is_held_to_target=True))
+            expect(self.told_of(FakeRun("book.rename", beside=beside)).cause).to(equal("it waited beside shelf.rename"))
+
+        with context("that waits with nothing else running"):
+            with before.each:
+                self.released, self.waits = threading.Event(), threading.Event()
+
+                def waits(_message: str) -> None:
+                    self.waits.set()
+                    self.released.wait(5)
+
+                self.thread = threading.Thread(target=ThrottledReporter(waits), args=("the book is found",))
+                self.thread.start()
+                self.waits.wait(5)
+
+            with after.each:
+                self.released.set()
+                self.thread.join(5)
+
+            with it("should name the place in the code it waits in, and say where its thread stood"):
+                told = self.told_of(FakeRun("book.rename", thread=self.thread.ident))
+                expect(told.cause).to(equal("it waited in ThrottledReporter.__call__"))
+                expect(told.detail).to(contain("harness/mcp/tool_calls.py:", f"Server process {os.getpid()}", "It ran Python for 0.0 s of 1.0 s"))
+
+    with context("holding a call with no target of its own to the seconds it may run Python"):
+        with before.each:
+            self.watch.hold_to(self.targets)
+
+        with it("should tell nobody while it only waits"):
+            self.watch.began(FakeRun("board.show", held=9.5))
+            self.clock.pass_seconds(600)
+            expect(self.told).to(equal([]))
+
+        with it("should tell of it once it ran Python for the limit"):
+            self.watch.began(FakeRun("board.show", held=12))
+            self.clock.pass_seconds(1)
+            expect([(each.action, each.figure, each.cause) for each in self.told]).to(equal([("board.show running Python on a cdd server thread", 12, "the work of board.show itself")]))
+
+        with it("should tell once of a tool that does it twice"):
+            for _ in range(2):
+                self.watch.began(FakeRun("board.show", held=12)).end()
+                self.clock.pass_seconds(1)
+            expect([len(self.told), self.watch.breaks[0].count]).to(equal([1, 2]))
+
+    with context("given a call made in process, answering no chat"):
+        with it("should not watch it"):
+            self.watch.hold_to(self.targets)
+            expect(self.watch.began(FakeRun("book.rename", answers_a_chat=False))).to(be_none)
+
+    with context("with a memory target for the server"):
+        with it("should tell of the server's own memory once it stays over it"):
+            self.watch.hold_to([*self.targets, Target(self.watch.server_memory().node_path, MEMORY, 1, "one-working-day")])
+            self.clock.pass_seconds(30)
+            expect([each.action or each.area for each in self.told]).to(equal(["the cdd server's memory"]))
+
+    with context("with no memory target written yet"):
+        with it("should sample no memory"):
+            self.watch.hold_to(self.targets)
+            self.clock.pass_seconds(600)
+            expect(self.told).to(equal([]))
+
+    with context("whose targets cannot be read"):
+        with before.each:
+            logging.getLogger("harness.mcp.server_watch").disabled = True
+
+        with after.each:
+            logging.getLogger("harness.mcp.server_watch").disabled = False
+
+        with it("should watch nothing and leave the server running"):
+            def unreadable():
+                raise OSError("the scenarios file is gone")
+
+            self.watch.reads_targets_with(unreadable)
+            self.watch.start().join(5)
+            self.watch.began(FakeRun("book.rename"))
+            self.clock.pass_seconds(60)
+            expect(self.told).to(equal([]))

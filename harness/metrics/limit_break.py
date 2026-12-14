@@ -14,7 +14,8 @@ _ROUNDING = 1e-6
 @dataclass(frozen=True)
 class Break:
     """What somebody is told of a limit passed: the area it is in and its cause, as the caller names them, the target
-    with its limit, the latest figure, the worst one, how many times it broke, and whether the action still runs."""
+    with its limit, the latest figure, the worst one, how many times it broke, and whether the action still runs; with
+    the action itself, who asked for it, and what the caller saw of it as it passed its limit."""
 
     area: str
     cause: str
@@ -23,6 +24,9 @@ class Break:
     worst: float
     count: int = 1
     is_running: bool = False
+    action: str = ""
+    asked_by: str = ""
+    detail: str = ""
 
     @property
     def said(self) -> str:
@@ -32,7 +36,7 @@ class Break:
         on = f" on dataset {self.target.dataset}" if self.target.dataset else ""
         often = f"; broken {self.count} times, at worst {self._short(self.worst)} {unit}" if self.count > 1 else ""
         cause = f"; cause: {self.cause}" if self.cause else ""
-        return f"{self.area}: {self._short(self.figure)} {unit}{still}, past its limit of {self.target.limit:g} {unit}{on}{often}{cause}"
+        return f"{self.action or self.area}: {self._short(self.figure)} {unit}{still}, past its limit of {self.target.limit:g} {unit}{on}{often}{cause}"
 
     def _short(self, figure: float) -> str:
         return f"{round(figure, 3):g}"
@@ -41,12 +45,25 @@ class Break:
 @dataclass(frozen=True)
 class WatchedWork:
     """The work a caller has watched: the node that does it and the dataset it works on, which name its target, the area
-    of the product a break of it is in, and what makes it slow or large when the caller knows."""
+    of the product a break of it is in, and what makes it slow or large when the caller knows. The action is this one
+    piece of work as a person names it, with its size, and asked_by whoever asked for it, such as a chat's id: they are
+    told with a break, and two that differ in them alone are still the same break."""
 
     node_path: str
     dataset: str
     area: str
     cause: str = ""
+    action: str = ""
+    asked_by: str = ""
+
+
+@dataclass(frozen=True)
+class FoundCause:
+    """What made an action slow, found as it passed its limit: the cause, named the same way each time, and what the
+    caller saw that tells more, such as where its thread stood."""
+
+    cause: str
+    detail: str = ""
 
 
 class Watched:
@@ -60,6 +77,9 @@ class Watched:
         self.area = work.area
         # A caller that learns what made it slow while it runs names it here.
         self.cause = work.cause
+        self.action = work.action
+        self.asked_by = work.asked_by
+        self.detail = ""
         self.is_counted = False
         self.is_told = False
 
@@ -67,6 +87,9 @@ class Watched:
     def key(self) -> tuple[str, str, str]:
         """What its breaks are kept as one by: its area, its cause and what its target measures."""
         return self.area, self.cause, self.target.type.name
+
+    def find_cause(self, figure: float) -> None:
+        """Name what made it reach figure, past its limit, when whoever had it watched can find that."""
 
 
 class KeptBreaks:
@@ -87,7 +110,8 @@ class KeptBreaks:
         kept = self._kept.get(key)
         count = (kept.count if kept else 0) + (0 if watched.is_counted and kept else 1)
         watched.is_counted = True
-        noted = Break(watched.area, watched.cause, watched.target, figure, max(figure, kept.worst if kept else figure), count, is_running)
+        noted = Break(watched.area, watched.cause, watched.target, figure, max(figure, kept.worst if kept else figure), count, is_running,
+                      watched.action, watched.asked_by, watched.detail)
         self._kept[key] = noted
         return noted if self._is_to_be_told(watched, figure / watched.target.limit) else None
 

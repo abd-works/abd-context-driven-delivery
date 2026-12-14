@@ -19,6 +19,8 @@ import anyio
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import SentValue
+from harness.mcp.server_watch import SERVER_WATCH, RunBeside, ServerWatch
+from harness.metrics.watch import WatchedAction
 
 logger = logging.getLogger(__name__)
 
@@ -35,59 +37,7 @@ Reporter = Callable[[str], None]
 ToolWork = Callable[[ToolCall, Reporter], SentValue]
 # The fewest seconds between two progress reports a caller hears; the reports in between are dropped.
 _REPORT_SECONDS = 0.25
-# How long a chat's call may hold its server thread before that chat is told: every chat shares the server's one
-# interpreter, so a call still running Python ten seconds in is holding up every other chat's calls (defect #113; the
-# person, 2026-12-11: warn at 10 seconds, or even 5). The time its thread only waits, on a worker process, on another
-# call's build or for the interpreter, is not counted (defect #125). A call whose time limit is longer, such as one annotated ``@long_call``,
-# is given its own limit.
-SLOW_CALL_SECONDS = 10.0
-# The least of its budget the watch waits before it looks at a run again: one that stands still just under its budget
-# would otherwise be looked at without pause.
-_LOOK_AGAIN_SHARE = 0.05
 
-
-@dataclass(frozen=True)
-class HeldCall:
-    """Another call running on the server when one is reported slow, or a run in the background, such as the server's
-    warm-up, named by what it does, and the seconds it has held its thread running Python: the one that held the
-    interpreter may be this one, and the call reported only slowed by it (#136, #207)."""
-
-    tool: str
-    seconds: float
-
-
-Teller = Callable[[ToolCall, float, list[HeldCall]], None]
-
-
-class SlowCalls:
-    """How the server tells a chat that one of its calls has held a server thread past its budget, so the chat finds
-    the cause and fixes it: the one teller the module that reaches chats registers when it is imported
-    (``SLOW_CALLS.tell_with(tell)``, harness/chat), so the server tells a chat without importing it. The process keeps
-    one (``SLOW_CALLS``); with no teller registered, nobody is told."""
-
-    def __init__(self) -> None:
-        self._tell: Teller | None = None
-
-    def tell_with(self, tell: Teller | None) -> Teller | None:
-        """Have tell(call, seconds, others) tell call's chat that call held its thread past seconds while others ran
-        beside it. Answers the teller it replaces, so a caller that registers its own for a while can put that one
-        back."""
-        replaced, self._tell = self._tell, tell
-        return replaced
-
-    def tell(self, call: ToolCall, seconds: float, others: list[HeldCall]) -> None:
-        """Tell call's chat, when a teller is registered. A teller that cannot reach the chat, because the chat has gone
-        or its folder cannot be written, is logged, since the server's event loop runs this and must go on answering
-        every chat."""
-        if self._tell is None:
-            return
-        try:
-            self._tell(call, seconds, others)
-        except (OSError, LookupError):
-            logger.exception("could not tell chat %s that %s held a server thread past %g seconds", call.chat_id, call.request.tool, seconds)
-
-
-SLOW_CALLS = SlowCalls()
 
 class ThrottledReporter:
     """Passes a tool's progress reports on to reporter, at most one each quarter second; the reports in between are
@@ -148,17 +98,20 @@ class _RunningCall:
     raised, which a waiting caller hears raised as it was. A run the server stopped before it ended failed with
     *ToolCallStopped*."""
 
-    def __init__(self, call: ToolCall, reporter: Reporter | None) -> None:
+    def __init__(self, call: ToolCall, reporter: Reporter | None, beside: Callable[[_RunningCall], list[RunBeside]]) -> None:
         self.call = call
+        self._beside = beside
         self.callers_waiting = 0
         self._ended = anyio.Event()
         self._reporter = reporter
         self._task: asyncio.Task | None = None
-        self._watch: asyncio.TimerHandle | None = None
+        self._watched: WatchedAction | None = None
         self._is_cut_off = False
-        # The worker thread running the work, once it starts, and how long it had run by then.
-        self._thread: int | None = None
+        # The worker thread running the work, while it does, how long that thread had run before, and how long the work
+        # ran on it once over: the thread takes another call then.
+        self.thread: int | None = None
         self._ran_before = 0.0
+        self._ran_for = 0.0
 
     def report(self, message: str) -> None:
         """Pass a progress report to the caller who started the run, while that caller still waits for it."""
@@ -166,40 +119,43 @@ class _RunningCall:
         if reporter is not None:
             reporter(message)
 
-    def start(self, work: ToolWork, on_end: Callable[[_RunningCall], None], on_slow: Callable[[_RunningCall, float], None], budget: float) -> None:
-        """Run work on a worker thread; on_end hears when the run is over, and on_slow once it has held its thread for
-        budget seconds (``seconds_held``). The run is its own task, so a caller that stops waiting does not cancel it."""
+    def start(self, work: ToolWork, on_end: Callable[[_RunningCall], None], watch: ServerWatch) -> None:
+        """Run work on a worker thread, held by watch to its limit until it ends; on_end hears when the run is over. The
+        run is its own task, so a caller that stops waiting does not cancel it."""
         loop = asyncio.get_running_loop()
+        self._watched = watch.began(self)
         self._task = loop.create_task(anyio.to_thread.run_sync(self._run, work))
-        self._watch = loop.call_later(budget, self._check_held, loop, on_slow, budget)
-        self._task.add_done_callback(lambda _: (self._watch.cancel(), on_end(self)))
+        self._task.add_done_callback(lambda _: self._is_over(on_end))
+
+    def _is_over(self, on_end: Callable[[_RunningCall], None]) -> None:
+        if self._watched is not None:
+            self._watched.end()
+        on_end(self)
 
     def _run(self, work: ToolWork) -> SentValue:
         """Run work on this worker thread, noting the thread and how long it had run when the work began."""
         thread = threading.get_ident()
         self._ran_before = THREAD_WAITS.seconds_running(thread)
         # Named last: the watch reads the time before once it sees the thread.
-        self._thread = thread
-        return work(self.call, self.report)
+        self.thread = thread
+        try:
+            return work(self.call, self.report)
+        finally:
+            self._ran_for = self.seconds_held
+            self.thread = None
 
     @property
     def seconds_held(self) -> float:
         """The seconds the run has held its thread running Python. The time its thread only waited, on a worker process,
         on another call's build (defect #125) or for the interpreter another call holds, slows no other chat and is not
         counted."""
-        if self._thread is None:
-            return 0.0
-        return THREAD_WAITS.seconds_running(self._thread) - self._ran_before
+        thread = self.thread
+        return self._ran_for if thread is None else THREAD_WAITS.seconds_running(thread) - self._ran_before
 
-    def _check_held(self, loop: asyncio.AbstractEventLoop, on_slow: Callable[[_RunningCall, float], None], budget: float) -> None:
-        """Tell on_slow when the run has held its thread for budget seconds; otherwise look again once it could have."""
-        if self.has_ended:
-            return
-        held = self.seconds_held
-        if held >= budget:
-            on_slow(self, budget)
-            return
-        self._watch = loop.call_later(max(budget - held, budget * _LOOK_AGAIN_SHARE), self._check_held, loop, on_slow, budget)
+    @property
+    def beside(self) -> list[RunBeside]:
+        """Everything else running on the server now."""
+        return self._beside(self)
 
     def end(self) -> None:
         """The run is over, with whatever outcome it had; every caller waiting for it hears it now."""
@@ -249,13 +205,11 @@ class _ToolCalls:
     """Every tool call whose caller was told it is still running, by call identity, whether its run is still going or
     has ended and keeps its outcome for that caller to collect."""
 
-    def __init__(self, work: ToolWork, budget: float = SLOW_CALL_SECONDS) -> None:
+    def __init__(self, work: ToolWork, watch: ServerWatch = SERVER_WATCH) -> None:
         # What answers a call on its worker thread, with a reporter for its progress.
         self._work = work
-        # How long a chat's call may hold its thread before its chat is told, and the tools a chat was told about:
-        # each once while the server runs, so one slow tool sends one request, not one per call.
-        self._budget = budget
-        self._told: set[str] = set()
+        # What holds each run to its limit.
+        self._watch = watch
         # The run each caller told its call is still running will ask for again, kept until that caller hears its
         # outcome: an outcome dropped before then is a run started again, which answers "still running" once more.
         self._promised: dict[str, _RunningCall] = {}
@@ -269,7 +223,7 @@ class _ToolCalls:
         ended, instead of starting the work again; an identical call still within its time limit does not, because it
         began before whatever changed since, so a read made after a change answers from that change."""
         identity = call.identity
-        running = self._promised.get(identity) or self._start(call, reporter, max(self._budget, seconds))
+        running = self._promised.get(identity) or self._start(call, reporter)
         try:
             outcome = await running.answer(seconds)
         finally:
@@ -279,10 +233,10 @@ class _ToolCalls:
             self._promised[identity] = running
         return outcome
 
-    def _start(self, call: ToolCall, reporter: Reporter | None, budget: float) -> _RunningCall:
-        running = _RunningCall(call, reporter)
+    def _start(self, call: ToolCall, reporter: Reporter | None) -> _RunningCall:
+        running = _RunningCall(call, reporter, self._running_beside)
         self._running.add(running)
-        running.start(self._work, self._end, self._held_too_long, budget)
+        running.start(self._work, self._end, self._watch)
         return running
 
     def cut_off(self) -> None:
@@ -293,17 +247,16 @@ class _ToolCalls:
         for run in running:
             run.cut_off()
 
-    def _held_too_long(self, running: _RunningCall, budget: float) -> None:
-        """Tell the chat that asked that its call has held its thread running Python past budget, once for each tool,
-        naming the other calls and the runs in the background going on then; a call made in process answers no chat, so
-        there is no one to tell."""
-        call = running.call
-        if not call.request.answers_a_chat or call.request.tool in self._told:
-            return
-        self._told.add(call.request.tool)
-        others = [HeldCall(other.call.request.tool, other.seconds_held) for other in list(self._running) if other is not running and not other.has_ended]
-        background = [HeldCall(run.name, run.seconds_held) for run in BACKGROUND_RUNS.now]
-        SLOW_CALLS.tell(call, budget, others + background)
+    def _running_beside(self, running: _RunningCall) -> list[RunBeside]:
+        """The other calls running now, and the runs in the background: any of them may be what running waits for, or
+        what holds the interpreter it needs. A call that only waits for news runs all the time and is no cause."""
+        others = [other for other in list(self._running) if other is not running and not other.has_ended and not self._waits_for_news(other.call)]
+        calls = [RunBeside(other.call.request.tool, other.seconds_held, self._watch.is_held_to_target(other.call)) for other in others]
+        return calls + [RunBeside(run.name, run.seconds_held) for run in BACKGROUND_RUNS.now]
+
+    def _waits_for_news(self, call: ToolCall) -> bool:
+        host = call.request.mcp_host
+        return host is not None and host.checkout_toolsets.waits_for_news(call.request.tool)
 
     def _end(self, running: _RunningCall) -> None:
         self._running.discard(running)

@@ -75,6 +75,16 @@ Change code for speed or memory only when a target is missed, and only where a p
 
 Never give operations a default target: a target on an operation nobody measured is a guess that fails for reasons nobody can act on.
 
+### Watch every target while the product runs
+
+A budget test runs on a small dataset, when somebody runs it. The product runs on the person's own data, all day. Hold each target there too, through the *Watch* of `harness/metrics` or the project's own monitoring:
+- Name each action as it starts by the node that holds its target and by its dataset, and time it over every call it takes, its waiting for other work included. Leave out only the time somebody else takes, such as a person answering.
+- Read each limit from its target. A limit written again in code is wrong as soon as the person changes the target.
+- Tell the person each limit passed, once for each cause: the action, its size, the figure, the limit, and what it waited on. Send the diagnosis to whoever fixes it.
+- Find the cause from a profile taken while it is slow, before changing anything. A retry, a longer wait or a looser limit hides it.
+
+The cdd server watches its own work this way: each node edit, refresh and check against the Then step that shows its size, and its memory.
+
 ### Raise a budget only on the person's word
 
 A target is the person's, and only the person raises it. When they do, record their words as `raised_by` with the next fact measured against the looser target. A budget raised to make a test pass hides the slowdown the target was set to catch.
@@ -99,6 +109,7 @@ Whenever you set, measure or change a speed or memory target, or change code to 
 
 - **`every-combination-measured`** — Before measuring anything, write the table of every combination to `.context/performance/combinations.md`, worked out from the solution's domain model, operations and entry points. A combination is each thing the solution keeps × each operation on it × each way in × each dataset size × each set of parts the operation touches together. Measure each cell against the target the person sets, and call the work done only when the count above the table is zero. A combination nobody listed is never measured, and its slowdown is found by the first person who waits on it. Judged: a judge or a person reads the table's count and its unmeasured cells to decide.
 - **`budget-raised-only-by-person`** — Loosen a target only on the person's word, recorded as `raised_by` with the next fact measured against it. The graph reports a target looser than the limit its latest fact was measured against when that fact records no person's word. A budget raised to make a test pass hides the slowdown it was set to catch. Checked: the graph decides this rule, and what it finds is a violation.
+- **`targets-watched-while-running`** — Hold every target while the product runs, not only in its budget test: measure each action whole, over every call it takes, against the limit its target writes; tell the person each limit passed, once for each cause; and find that cause from a profile before anything is changed. A slowdown on the person's own data is never seen by a test on a small dataset, and a fix made without a profile leaves its cause in place. Judged: a judge or a person reads what the product watches, and each fix of a limit passed, to decide.
 - **`optimisation-cites-profile`** — Make a change for speed or memory only against a missed target, and name in its commit the profile that showed where the time or memory went. A change made without a profile speeds up what nobody measured and often leaves the real bottleneck as it was. Judged: a judge or a person reads each change to decide.
 
 ## stories-story-map, clean-engineering-modules

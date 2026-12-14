@@ -4,7 +4,7 @@ import logging
 from expects import be_none, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.metrics.limit_break import WatchedWork
+from harness.metrics.limit_break import FoundCause, WatchedWork
 from harness.metrics.measure_types import MEMORY, SPEED
 from harness.metrics.spec_support.fake_watch_clock import FakeWatchClock
 from harness.metrics.target import Target
@@ -86,6 +86,50 @@ with description("a watch over a bookshop whose search may take 2 seconds and wh
             self.action.waits()
             self.clock.pass_seconds(600)
             expect(self.told).to(equal([]))
+
+    with context("a search whose own seconds the server counts, as it only waits for its turn at first"):
+        with before.each:
+            self.worked = 0.0
+            self.action = self.watch.action(WatchedWork(SEARCH, CATALOGUE, "catalogue search"), seconds=lambda: self.worked)
+            self.clock.pass_seconds(60)
+
+        with it("should tell nobody while it waits, however long"):
+            expect(self.told).to(equal([]))
+
+        with it("should be told once the seconds it worked reach its limit"):
+            self.worked = 2.5
+            self.clock.pass_seconds(2)
+            expect([each.figure for each in self.told]).to(equal([2.5]))
+
+    with context("a search whose cause is found as it passes its limit"):
+        with before.each:
+            self.asked = []
+
+            def found(seconds: float) -> FoundCause:
+                self.asked.append(seconds)
+                return FoundCause("the index is read whole", "it stood in Index.read")
+
+            work = WatchedWork(SEARCH, CATALOGUE, "catalogue search", action="search for 'Dune'", asked_by="Ada")
+            self.watched = lambda: self.watch.action(work, found=found)
+
+        with it("should be told with the cause found, what was seen, the search itself and who asked for it"):
+            self.watched()
+            self.clock.pass_seconds(3)
+            told = self.told[0]
+            expect([told.cause, told.detail, told.action, told.asked_by]).to(equal(["the index is read whole", "it stood in Index.read", "search for 'Dune'", "Ada"]))
+            expect(told.said).to(equal("search for 'Dune': 2 s and still running, past its limit of 2 s on dataset fifty-thousand-books; cause: the index is read whole"))
+
+        with it("should ask for it once"):
+            self.watched()
+            self.clock.pass_seconds(60)
+            expect(self.asked).to(equal([2.0]))
+
+        with it("should count a second search of that cause with the first"):
+            for _ in range(2):
+                action = self.watched()
+                self.clock.pass_seconds(3)
+                action.end()
+            expect([len(self.told), self.watch.breaks[0].count]).to(equal([1, 2]))
 
     with context("an action of a node that holds no target for its dataset"):
         with it("should tell nobody, however long it runs"):

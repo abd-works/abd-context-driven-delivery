@@ -5,7 +5,7 @@ import logging
 import threading
 from collections.abc import Callable, Iterable
 
-from harness.metrics.limit_break import Break, KeptBreaks, Watched, WatchedWork, reaches
+from harness.metrics.limit_break import Break, FoundCause, KeptBreaks, Watched, WatchedWork, reaches
 from harness.metrics.measure_types import MEMORY, SPEED, MeasureType
 from harness.metrics.target import Target
 from harness.metrics.watch_clock import WatchClock
@@ -17,6 +17,9 @@ Teller = Callable[[Break], None]
 # How many samples in a row over its limit make memory a break: one alone is a passing high.
 _SAMPLES_OVER = 3
 _SAMPLED_EVERY_SECONDS = 10
+# The least of its limit the watch waits before it looks again at an action whose seconds the product counts itself: one
+# that stands still just under its limit would otherwise be looked at without pause.
+_LOOK_AGAIN_SHARE = 0.05
 
 
 class Watch:
@@ -49,11 +52,15 @@ class Watch:
         replaced, self._tell = self._tell, tell
         return replaced
 
-    def action(self, work: WatchedWork) -> WatchedAction:
-        """Start watching work, one thing somebody asked for, until its ``end``, however many calls it takes. It is told while it still runs, once it reaches its limit.
+    def holds(self, work: WatchedWork, type: MeasureType = SPEED) -> bool:
+        """Whether a target of type holds work, so a caller can have it watched some other way when none does."""
+        return self._target(work, type) is not None
+
+    def action(self, work: WatchedWork, seconds: Callable[[], float] | None = None, found: Callable[[float], FoundCause] | None = None) -> WatchedAction:
+        """Start watching work, one thing somebody asked for, until its ``end``, however many calls it takes. It is told while it still runs, once it reaches its limit. seconds answers how long it has worked so far when the product counts that itself, such as the processor time of its thread; else the time that passes is counted. found answers what made it slow, asked once, with the seconds it has taken, as it passes its limit.
 
         Target: speed at most 0.05 s on dataset ten-thousand-watched-actions"""
-        action = WatchedAction(self, self._target(work, SPEED), work)
+        action = WatchedAction(self, self._target(work, SPEED), work, seconds, found)
         action.goes_on()
         return action
 
@@ -145,6 +152,8 @@ class Watch:
 
     def _note(self, watched: Watched, figure: float, is_running: bool) -> bool:
         """Keep the break, and whether it is to be told."""
+        if not watched.is_counted:
+            watched.find_cause(figure)
         noted = self._kept.note(watched, figure, is_running)
         if noted is not None:
             self._to_tell.append(noted)
@@ -153,7 +162,10 @@ class Watch:
     def _due(self, action: WatchedAction, now: float) -> float | None:
         """When action, running at now, reaches the figure it is told at; none when it is told no more."""
         figure = self._kept.told_again_at(action) if action.is_counted else action.target.limit
-        return None if figure is None else now + max(0.0, figure - action.seconds_at(now))
+        if figure is None:
+            return None
+        soonest = figure * _LOOK_AGAIN_SHARE if action.counts_its_own_seconds else 0.0
+        return now + max(soonest, figure - action.seconds_at(now))
 
     def _tell_of(self, told: Break) -> None:
         """Tell the registered teller. One that fails is logged and stops nothing, and the next break of that cause is
@@ -173,16 +185,37 @@ class WatchedAction(Watched):
     ``waits`` when it waits on somebody else, such as an agent thinking or a person answering, and ``goes_on`` when the
     product works on it again."""
 
-    def __init__(self, watch: Watch, target: Target | None, work: WatchedWork) -> None:
+    def __init__(self, watch: Watch, target: Target | None, work: WatchedWork, seconds: Callable[[], float] | None = None,
+                 found: Callable[[float], FoundCause] | None = None) -> None:
         super().__init__(target, work)
         self._watch = watch
+        self._seconds = seconds
+        self._found = found
         self.counted_seconds = 0.0
         self.since: float | None = None
         self.has_ended = False
 
     def seconds_at(self, now: float) -> float:
-        """The seconds the product has worked on it by now, as the watch's clock counts."""
+        """The seconds the product has worked on it by now, as it counts them itself or as the watch's clock does."""
+        if self._seconds is not None:
+            return self._seconds()
         return self.counted_seconds + (now - self.since if self.since is not None else 0.0)
+
+    @property
+    def counts_its_own_seconds(self) -> bool:
+        return self._seconds is not None
+
+    def find_cause(self, figure: float) -> None:
+        """Name what made it slow, as whoever had it watched finds it; a finder that fails is logged, and the break is
+        told without a cause."""
+        if self._found is None:
+            return
+        try:
+            found = self._found(figure)
+        except Exception:  # what a finder from outside raises must not end the watch
+            logger.exception("could not find what made %s slow", self.area)
+            return
+        self.cause, self.detail = found.cause, found.detail
 
     def waits(self) -> None:
         """It waits on somebody else from now: count no time until it ``goes_on``."""

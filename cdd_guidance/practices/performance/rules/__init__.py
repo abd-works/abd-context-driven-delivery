@@ -1,6 +1,6 @@
 """The Performance overlay's graph rules: each binds to the Then steps of Stories and the operations of Clean
 Engineering, and reads one fact the overlay recorded on the node (``graph_overlay.py``). The rules a graph cannot
-decide, optimisation-cites-profile, measure-says-what-it-times, target-only-where-risk-is-real and
+decide, optimisation-cites-profile, targets-watched-while-running, measure-says-what-it-times, target-only-where-risk-is-real and
 profile-a-throwaway-copy, stay rules validate judges."""
 from __future__ import annotations
 

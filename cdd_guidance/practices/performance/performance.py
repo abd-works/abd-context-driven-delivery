@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import functools
 
+from cdd_guidance.practices.performance.breaks_told import BreaksTold
 from cdd_guidance.practices.performance.graph_overlay import PerformanceOverlay
+from cdd_guidance.practices.performance.watched_work import CallsWork, written_targets
 from harness.agent_tools.agent_tools import agent_toolset
 from harness.guidance.practice_supplement import PracticeSupplement
+from harness.mcp.server_watch import SERVER_WATCH
 
 
 @agent_toolset
@@ -21,3 +24,9 @@ class Performance(PracticeSupplement):
     def graph_overlay(self) -> PerformanceOverlay:
         """Its facts and graph rules on the practices it supplements, read from its own folder."""
         return PerformanceOverlay(self)
+
+
+# CDD's own server holds its work to the targets CDD writes for it, and has their breaks told.
+SERVER_WATCH.names_work_with(CallsWork().of)
+SERVER_WATCH.reads_targets_with(written_targets)
+SERVER_WATCH.tell_with(BreaksTold().tell)

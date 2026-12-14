@@ -4,7 +4,7 @@ Every chat shares the cdd server's one interpreter, so work a chat's call starts
 such as a graph build or the routing of a large class diagram's arrows, runs in a worker process
 (``call.request.answers_a_chat``). The worker reports its progress one line at a time on its stdout, which goes on to
 ``report_progress`` for the call that started it. The thread that started it only waits while it runs
-(``THREAD_WAITS``), so the slow-call watch does not count that time as holding the interpreter."""
+(``THREAD_WAITS``), so the server watch does not count that time as holding the interpreter."""
 
 from __future__ import annotations
 
@@ -54,6 +54,12 @@ class WorkerProcesses:
         with self._lock:
             self._running.discard(process)
 
+    @property
+    def now(self) -> list[int]:
+        """The process id of each worker process still running."""
+        with self._lock:
+            return [process.pid for process in self._running]
+
     def stop_every(self) -> None:
         """Stop every worker process still running."""
         with self._lock:
@@ -94,7 +100,7 @@ class WorkerProcess:
         ))
         assert process.stdout is not None
         try:
-            # The thread only waits on the worker, holding no interpreter, so the slow-call watch does not count it.
+            # The thread only waits on the worker, holding no interpreter, so the server watch does not count it.
             with THREAD_WAITS.waiting():
                 for line in process.stdout:
                     message = line.rstrip("\n")
