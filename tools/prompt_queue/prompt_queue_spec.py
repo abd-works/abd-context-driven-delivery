@@ -678,17 +678,17 @@ with describe(Queue):
                 self.queue.item(self.lead_card).done()
                 expect(self.queue.hand_out({})["lead"]).to(equal(None))
 
-        with context("with six bots each holding a card that waits"):
+        with context("with eight bots each holding a card that waits"):
             with before.each:
-                for name in ["Cog", "Zap", "Gizmo", "Pixel", "Rivet"]:
+                for name in ["Cog", "Zap", "Gizmo", "Pixel", "Rivet", "Sparky", "Gears"]:
                     self.queue.new_bot(name, "", [{"text": f"{name}'s card", "title": f"{name}'s card"}])
 
-            with it("starts at most four bots at once, the first on the queue first"):
-                expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog", "Zap", "Gizmo"]))
+            with it("starts at most six bots at once, the first on the queue first"):
+                expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog", "Zap", "Gizmo", "Pixel", "Rivet"]))
 
-            with it("counts the bots already working against the four"):
+            with it("counts the bots already working against the six"):
                 working = {"Bolt": self.queue.prompts[0].id, "Cog": self.queue.bot("Cog").items[0].id}
-                expect([card["bot"] for card in self.queue.hand_out(working)["cards"]]).to(equal(["Zap", "Gizmo"]))
+                expect([card["bot"] for card in self.queue.hand_out(working)["cards"]]).to(equal(["Zap", "Gizmo", "Pixel", "Rivet"]))
 
         with context("with an open card on no bot"):
             with before.each:

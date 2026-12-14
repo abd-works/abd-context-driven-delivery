@@ -167,7 +167,7 @@ export type HandedCard = Required<HandOutCard> & Partial<RobotSessionJson>
 
 /** What queue.hand_out answers: the open cards on no bot, which stop every hand-out until each is given a bot; the bots
  * still working the card they were handed, the lead among them while it holds its own card; the cards to hand out, at
- * most four robots running at once; and the lead's own small card, which no robot is handed, none while the lead holds
+ * most six robots running at once; and the lead's own small card, which no robot is handed, none while the lead holds
  * the card it was handed. */
 export type HandOut = { unassigned: HandOutCard[]; working: string[]; cards: HandedCard[]; lead: HandOutCard | null }
 

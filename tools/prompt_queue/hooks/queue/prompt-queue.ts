@@ -2172,7 +2172,7 @@ export function agentNameOf(task: SubAgentTask, place: number): string {
  * Sub-agent mode, playing: this chat is the orchestrator, and the cdd server's queue decides what it hands out
  * (queue.hand_out), from the card each robot was last handed. While an open card is on no bot, nothing is handed out:
  * this chat is told once to give each such card a bot by its code area. Otherwise each bot the queue names is handed its
- * card to work, at most four robots running at once; this chat is asked to send the robot the card's words exactly, and
+ * card to work, at most six robots running at once; this chat is asked to send the robot the card's words exactly, and
  * to mark the card done when the robot reports it finished. With nothing to hand out, this chat is asked nothing.
  */
 export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
@@ -2453,7 +2453,7 @@ async function queueAll($: EngineInterface, texts: string[]): Promise<void> {
 
 /** How many robots run at once: each runs specs, builds and a browser on one machine beside one cdd server, and past
  * this they slow each other down more than they add. */
-export const MOST_ROBOTS_AT_ONCE = 4
+export const MOST_ROBOTS_AT_ONCE = 6
 
 /** Keeps the queue's latest failure, what failed with the reason it gave and what the queue was doing, for CDD's shared
  * failure line above the chat bar to show with its Fix and ✕. Only a value's owner writes it, so the board reads it from

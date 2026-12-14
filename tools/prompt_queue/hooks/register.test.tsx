@@ -186,8 +186,8 @@ function promptQueueTools(prompts: Prompt[]) {
     // As Queue.show: the queue in brief, one line for each open card.
     'queue.show': () => prompts.filter(prompt => !prompt.is_done).map(prompt => `[${prompt.id}] ${prompt.text}`).join('\n'),
     // As Queue.hand_out decides: no card while an open card is on no bot; else each bot's first card that waits, at
-    // most four robots running, a bot still working the card it was handed counted and passed over; the lead's own
-    // card handed once, as a robot's is, the lead still holding it named working and counted against none of the four.
+    // most six robots running, a bot still working the card it was handed counted and passed over; the lead's own
+    // card handed once, as a robot's is, the lead still holding it named working and counted against none of the six.
     'queue.hand_out': args => {
       const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
       const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
@@ -196,7 +196,7 @@ function promptQueueTools(prompts: Prompt[]) {
       const lead = next('lead')
       const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
-      const room = unassigned.length ? 0 : Math.max(0, 4 - working.length)
+      const room = unassigned.length ? 0 : Math.max(0, 6 - working.length)
       const isLeadWorking = lead !== undefined && lead.id === handed.lead
       const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text, ...(sessionPerRobot.isOn ? sessionPerRobot.sessions[bot] ?? {} : {}) }))
       return { unassigned, working: isLeadWorking ? [...working, 'lead'] : working, cards, lead: lead && !isLeadWorking ? { id: lead.id, text: lead.text } : null }
@@ -3980,19 +3980,19 @@ test('starts no bot whose cards all wait on the person', async ($, on) => {
   expect([asked[0]?.includes('Sparky'), asked[0]?.includes('Bolt')]).toEqual([false, true])
 })
 
-/** Six robots, each with one card that waits. */
-const SIX_ROBOTS = ['Sparky', 'Bolt', 'Gizmo', 'Rivet', 'Pixel', 'Cog'].map(robot => ({ id: robot.toLowerCase(), text: `${robot}'s card`, robot })) as Prompt[]
+/** Eight robots, two more than run at once, each with one card that waits. */
+const EIGHT_ROBOTS = ['Sparky', 'Bolt', 'Gizmo', 'Rivet', 'Pixel', 'Cog', 'Zap', 'Gears'].map(robot => ({ id: robot.toLowerCase(), text: `${robot}'s card`, robot })) as Prompt[]
 
-test('starts at most four bots at once, the first on the queue first', async ($, on) => {
-  const { asked } = await handOut($, on, SIX_ROBOTS)
+test('starts at most six bots at once, the first on the queue first', async ($, on) => {
+  const { asked } = await handOut($, on, EIGHT_ROBOTS)
 
-  expect(SIX_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([true, true, true, true, false, false])
+  expect(EIGHT_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([true, true, true, true, true, true, false, false])
 })
 
-test('counts the bots already working against the four', async ($, on) => {
-  const { asked } = await handOut($, on, SIX_ROBOTS, { Sparky: 'sparky', Bolt: 'bolt' })
+test('counts the bots already working against the six', async ($, on) => {
+  const { asked } = await handOut($, on, EIGHT_ROBOTS, { Sparky: 'sparky', Bolt: 'bolt' })
 
-  expect(SIX_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([false, false, true, true, false, false])
+  expect(EIGHT_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([false, false, true, true, true, true, false, false])
 })
 
 test('with an open card on no bot the hand-out hands out no card', async ($, on) => {
@@ -4973,7 +4973,7 @@ test("in sub-agent mode the note gives each code area one robot, keeps ordered w
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   const note = carried.join()
-  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 4 robots at once', 'one robot at a time use each thing', 'with its theme and all its cards in one bot.new call', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
+  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 6 robots at once', 'one robot at a time use each thing', 'with its theme and all its cards in one bot.new call', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
     .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
 })
 
