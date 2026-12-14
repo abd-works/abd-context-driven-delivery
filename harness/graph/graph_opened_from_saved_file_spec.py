@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import equal, expect
+from expects import be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.edge import Edge, EdgeType
@@ -41,7 +41,7 @@ def _saved(folder: Path) -> SavedGraph:
         Edge(_REALIZED, _STORY, _ORDER),
     ], [])
     hit = Violation.from_data({"rule": "hide-inner-details", "practice": "clean_engineering", "node_id": _CART, "subject": "Cart", "location": "src/shop.py", "line": 3, "end_line": 9, "message": "Cart shows its insides.", "severity": "error", "scope": "paths", "source": []})
-    engineering = SavedPractice.from_fields("clean_engineering", str(folder), {}, [_node(_CART, "OoadClass", "clean_engineering"), _node(_ORDER, "OoadClass", "clean_engineering"), _node(_TOTAL, "Operation", "clean_engineering")], [Edge(_OWNS, _CART, _TOTAL)], [hit])
+    engineering = SavedPractice.from_fields("clean_engineering", str(folder), {}, [_node(_CART, "OoadClass", "clean_engineering", {"owner": "shop"}), _node(_ORDER, "OoadClass", "clean_engineering", {"owner": "shop"}), _node(_TOTAL, "Operation", "clean_engineering")], [Edge(_OWNS, _CART, _TOTAL)], [hit])
     return SavedGraph([], {"stories": stories, "clean_engineering": engineering})
 
 
@@ -102,6 +102,14 @@ with description("a graph opened from the graph saved for its folder"):
 
         with it("should hold the violations the file keeps on each node"):
             expect([violation.message for violation in self.graph.node(_CART).violations]).to(equal(["Cart shows its insides."]))
+
+        with it("should hold one copy of the file two nodes are read from"):
+            cart, order = self.graph.node(_CART), self.graph.node(_ORDER)
+            expect(cart.source.file is order.source.file).to(be_true)
+
+        with it("should hold one copy of a fact two nodes keep, its name and its value"):
+            (cart_name, cart_value), (order_name, order_value) = (next(iter(self.graph.node(node_id).data.items())) for node_id in (_CART, _ORDER))
+            expect((cart_name is order_name, cart_value is order_value)).to(equal((True, True)))
 
         with it("should make each node straight from its record, never a saved node beside it"):
             expect(self.nodes_made).to(equal(0))

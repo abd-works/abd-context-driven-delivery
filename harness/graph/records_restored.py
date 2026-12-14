@@ -26,6 +26,46 @@ _EDGES_AT_ONCE = 10_000
 _Joined = tuple[EdgeType, "Node", "Node", "EdgeFacts | None"]
 # An edge whose node at one end or both was not made yet when its record was read, that end named by its id.
 _Waiting = tuple[EdgeType, "Node | str", "Node | str", "EdgeFacts | None"]
+# The longest word a restore keeps one copy of: a name, a type, a file or a short fact. A longer text, such as an
+# operation's body, is seldom written twice.
+_SHARED_AT_MOST = 200
+
+
+class SharedWords:
+    """One copy of each short word the records of a saved graph name, kept while its file is read: each record is
+    decoded on its own, so every node held its own copy of each fact's name, its type, its file and each short value,
+    such as ``str`` or ``__init__``; main's graph held 70 MB of second copies of words it held already (card
+    aef258b862b9)."""
+
+    def __init__(self) -> None:
+        self._held: dict[str, str] = {}
+
+    def word(self, text: str) -> str:
+        """The copy kept of text, the first one read; a text longer than a word is its own copy."""
+        if len(text) > _SHARED_AT_MOST:
+            return text
+        return self._held.setdefault(text, text)
+
+    def facts(self, facts: dict) -> dict:
+        """facts with each name, and each word of its values, the copy kept: a list's words changed in place, a
+        mapping made again with its names the kept copies."""
+        word = self.word
+        return {word(name): self._value(value) for name, value in facts.items()}
+
+    def _value(self, value: object) -> object:
+        kind = type(value)
+        if kind is str:
+            return self.word(value)
+        if kind is list:
+            for at, item in enumerate(value):
+                if type(item) is str:
+                    value[at] = self.word(item)
+                elif type(item) in (list, dict):
+                    value[at] = self._value(item)
+            return value
+        if kind is dict:
+            return self.facts(value)
+        return value
 
 
 class RecordsRestored:
@@ -50,6 +90,7 @@ class RecordsRestored:
         # The parents, each by its node's ``id`` or the id no node was made of yet, and kinds of the edges waiting.
         self._waiting_groups: set[tuple[int | str, str]] = set()
         self._violations: list[Violation] = []
+        self._words = SharedWords()
 
     def practice(self, key: str, source_root: str, root_facts: NodeFacts) -> bool:
         """Open the practice called key on the root it was saved with, or folder when it was saved with none, holding the
@@ -77,10 +118,14 @@ class RecordsRestored:
         part = self._part
         if part.holds(record["node_id"]):
             return
-        node = Node(part.practice, record, Source.from_root(part.source_root, Location(str(record.get("file") or ""), int(record.get("line") or 0), int(record.get("end_line") or 0))))
+        words = self._words
+        record["type"] = words.word(record["type"])
+        record["name"] = words.word(record["name"])
+        node = Node(part.practice, record, Source.from_root(part.source_root, Location(words.word(str(record.get("file") or "")), int(record.get("line") or 0), int(record.get("end_line") or 0))))
         part.hold(node, counted=False)
-        node.stage = str(record.get("stage") or "")
-        node.data = record.get("facts") or {}
+        node.stage = words.word(str(record.get("stage") or ""))
+        facts = record.get("facts")
+        node.data = words.facts(facts) if facts else {}
         part.files_changed(node)
 
     def edge(self, record: EdgeRecord) -> None:
@@ -91,14 +136,23 @@ class RecordsRestored:
         group = (record["parent"] if parent is None else id(parent), edge_type.kind)
         if parent is None or child is None or group in self._waiting_groups:
             self._waiting_groups.add(group)
-            self._waiting.append((edge_type, parent or record["parent"], child or record["child"], record.get("facts")))
+            self._waiting.append((edge_type, parent or record["parent"], child or record["child"], self._edge_facts(record)))
             return
-        self._joined.append((edge_type, parent, child, record.get("facts")))
+        self._joined.append((edge_type, parent, child, self._edge_facts(record)))
         if len(self._joined) >= _EDGES_AT_ONCE:
             self._record_joined()
 
+    def _edge_facts(self, record: EdgeRecord) -> EdgeFacts | None:
+        facts = record.get("facts")
+        return self._words.facts(facts) if facts else None
+
     def violation(self, record: ViolationData) -> None:
-        """Keep the violation record names, for its node once every node is made."""
+        """Keep the violation record names, for its node once every node is made, its file, rule and practice the copies
+        kept."""
+        words = self._words
+        for name in ("location", "rule", "practice", "subject", "scope", "severity"):
+            if type(record.get(name)) is str:
+                record[name] = words.word(record[name])
         self._violations.append(Violation.from_data(record))
 
     def finished(self) -> None:
