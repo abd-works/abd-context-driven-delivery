@@ -39,9 +39,15 @@ _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
 # The kinds of node a class holds its members as.
 _MEMBER_KINDS = ("Property", "Operation")
 # The edits of a class's members its code is read again for.
-_MEMBER_EDITS = ("remove_member", "rename_member", "new_member")
+_MEMBER_EDITS = ("remove_member", "rename_member", "new_member", "edit_member", "move_member_before", "move_member_to")
+# The edits that name, by its path, a member the class holds before the edit.
+_HELD_MEMBER_EDITS = tuple(edit for edit in _MEMBER_EDITS if edit != "new_member")
+# The edits that keep a member as it stands but for what they declare, made on a card as *MemberEdits* makes them.
+_KEPT_MEMBER_EDITS = ("edit_member", "move_member_before", "move_member_to")
+# The steps a member is handed to another class's card in: read off the one, written on the other, then taken off.
+_HANDED_OVER = ("member_read", "member_taken_in", "member_handed_over")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
-_CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "remove_member", "rename_member", "edit_description", "new_member")
+_CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "edit_description", *_MEMBER_EDITS)
 
 
 # The class a parser puts a file's module functions in, which no rule judges as a class of its own.
@@ -239,7 +245,7 @@ class OoadClass(OoadNode):
         """Take the property or operation at member, its path as the knowledge graph holds it, off this class: its card
         and its declaration rendered again without it by each format's adapter, and answer the class
         (``PersistentNode.rendered``)."""
-        return self.rendered("remove_member", member=member, named_before=self.names_before_edit("remove_member", {"member": member}))
+        return self._member_rendered("remove_member", member=member)
 
     @mcp
     @agent_tool
@@ -248,14 +254,103 @@ class OoadClass(OoadNode):
         """Call the property or operation at member, its path as the knowledge graph holds it, name: its card and its
         declaration rendered again with the member's new name by each format's adapter, and answer the class
         (``PersistentNode.rendered``)."""
-        return self.rendered("rename_member", member=member, name=name, named_before=self.names_before_edit("rename_member", {"member": member}))
+        return self._member_rendered("rename_member", member=member, name=name)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_member(self, member: str, declaration: str, description: str = "") -> OoadClass:
+        """Declare the property or operation at member, its path as the knowledge graph holds it, again as declaration
+        writes it, such as `append(change: NodeChange, at: int = 0): NodeChange` or `position: int = 0`, its body, its
+        notes and its decorators kept, on the class's card and in the code that declares it. What declaration leaves out
+        stays as the member has it: its type, a parameter's type or default, its access (`+` or `-` before the name),
+        and its kind, one of `{static}`, `{classmethod}`, `{property}`, `{setter}`, or `{instance}` for none of them; a
+        parameter it leaves out is taken off, and so is a default written with nothing after its `=`. A parameter given
+        another name is not renamed in the body. description, when given, is written as its doc comment in code. Answer the class; a
+        member the class does not hold (*MemberNotOnClass*), and a field declared as an operation or the other way
+        (*MemberNotRedeclarable*), are refused before any line is written."""
+        from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
+
+        self.member_edits.redeclared(self._member_at(member), MemberDeclaration.read(declaration, description))
+        return self._member_rendered("edit_member", member=member, declaration=declaration, description=description)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_member_before(self, member: str, other: str) -> OoadClass:
+        """Write the property or operation at member just before the one at other, each named by its path as the
+        knowledge graph holds it, on the class's card, in the concept other serves, and in the code that declares it,
+        its body and the comments above it as they stand; answer the class. A property is moved only before a property
+        and an operation only before an operation (*MemberNotMovable*)."""
+        self.member_edits.moved_before(self._member_at(member), self._member_at(other))
+        return self._member_rendered("move_member_before", member=member, other=other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_member_to(self, member: str, to: str) -> OoadClass:
+        """Move the property or operation at member to the class at the path to, as the knowledge graph holds it, after
+        that class's last member of its kind: off this class's card and code and onto the other's, its body and the
+        comments above it as they stand, and answer this class. What the body reads of this class through `self` or
+        `this`, and the calls other code makes of it, are written by hand. A class that already holds a member of its
+        name, or that no code of the member's language declares, is refused before any line is written
+        (*MemberNotMovable*)."""
+        self.member_edits.moved_to(self._member_at(member), to)
+        return self._member_rendered("move_member_to", member=member, to=to)
+
+    @mcp
+    @agent_tool
+    def new_parameter(self, member: str, declaration: str, before: str = "") -> OoadClass:
+        """Add the parameter declaration writes, such as `at: int = 0`, to the operation at member, its path as the
+        knowledge graph holds it, just before the parameter called before, else last, by declaring the operation again
+        (``edit_member``), and answer the class."""
+        return self.edit_member(member, self.member_edits.with_parameter(self._member_at(member), declaration, before))
+
+    @mcp
+    @agent_tool
+    def remove_parameter(self, member: str, parameter: str) -> OoadClass:
+        """Take the parameter called parameter off the operation at member, its path as the knowledge graph holds it, by
+        declaring the operation again without it (``edit_member``), and answer the class. The body is written by hand."""
+        return self.edit_member(member, self.member_edits.without_parameter(self._member_at(member), parameter))
+
+    def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
+        """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
+        member it names kept by the name it has before the edit."""
+        return self.rendered(operation, named_before=self.names_before_edit(operation, arguments), **arguments)
+
+    @property
+    def member_edits(self) -> Any:
+        """The edits of its members that keep the member (*MemberEdits*)."""
+        from cdd_guidance.practices.clean_engineering.model.member_edits import MemberEdits
+
+        return MemberEdits(self)
+
+    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
+        """Write operation's edit in format, as the base node does; an edit of a member is written in
+        code on the member's own lines, every other line as a person wrote it, and a member moved to another class on
+        both classes (*MemberEdits*)."""
+        if operation == "move_member_to":
+            return self.member_edits.handed_over(format, place, arguments, logged)
+        if operation in _MEMBER_EDITS and Format(format).is_code:
+            return self.member_edits.written_in_code(format, place, operation, arguments, logged)
+        return super()._span_rendered(format, place, operation, arguments, logged)
 
     def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
-        """The name of the member a member edit names by its path, as this class holds it before the edit; refused when
+        """The name of each member a member edit names by its path, as this class holds it before the edit; refused when
         the class holds no member at that path (*MemberNotOnClass*)."""
-        if operation not in ("remove_member", "rename_member"):
+        if operation not in _HELD_MEMBER_EDITS:
             return {}
-        return {"member": self._member_at(arguments["member"]).name}
+        return {name: self._member_at(arguments[name]).name for name in ("member", "other") if name in arguments}
+
+    @staticmethod
+    def _renamed_to(arguments: dict[str, Any]) -> str:
+        """The name a member edit gives the member it names: a rename's, or the one a declaration writes; empty for an
+        edit that names it no other, which leaves it on the class under the name it has, or takes it off."""
+        if "declaration" not in arguments or "member" not in arguments:
+            return arguments.get("name", "")
+        from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration
+
+        return MemberDeclaration.read(arguments["declaration"]).name
 
     def _member_at(self, path: str) -> Any:
         """The graph's node of the property or operation of this class at path; refused when it holds none there
@@ -292,11 +387,13 @@ class OoadClass(OoadNode):
                 constructor.name = arguments["name"]
             read.name = arguments["name"]
         elif operation == "new_member":
-            self._member_put_on(read, read.member_of(arguments["declaration"]))
+            read.member_put_on(read.member_of(arguments["declaration"]))
         elif operation == "set_bases":
             read.bases = list(arguments["bases"])
         elif operation in ("remove_member", "rename_member"):
             self._member_edited(read, operation, arguments)
+        elif operation in (*_KEPT_MEMBER_EDITS, *_HANDED_OVER):
+            self.member_edits.made_on(read, operation, arguments)
         else:
             super().span_edited(read, operation, arguments)
 
@@ -321,18 +418,20 @@ class OoadClass(OoadNode):
         constructor = {self.name, *CONSTRUCTOR_NAMES} if any(read.is_constructor(each) for each in read.operations) else set()
         return {each.name for each in read.operations} | set(read.held_fields) | constructor
 
-    def _member_put_on(self, read: PersistentNode, member: "Property | Operation") -> None:
-        """Add member to read, this class as a format read it, unless read already declares a member at member's path
+    def member_put_on(self, member: "Property | Operation") -> None:
+        """Add member to this class, as a format reads it, unless it already declares a constructor, when member is one
+        by any name, or a member at member's path
         under the class, as the code of a class declares an operation its card is only now given: then read is left as
         it was, so its format writes no line of it a second time. The member goes after the last member of its own kind,
         public before private (``_after_its_kind``), so a public operation is never written among the private ones, nor
         under a private operation's interaction lines (card 38c6fe1265d7)."""
-        if any(each.local_name == member.local_name for each in [*read.properties, *read.operations]):
+        holds_constructor = self.is_constructor(member) and any(self.is_constructor(each) for each in self.operations)
+        if holds_constructor or any(each.local_name == member.local_name for each in [*self.properties, *self.operations]):
             return
         if isinstance(member, Property):
-            read.properties = _after_its_kind(read.properties, member)
+            self.properties = _after_its_kind(self.properties, member)
         else:
-            read.operations = _after_its_kind(read.operations, member)
+            self.operations = _after_its_kind(self.operations, member)
 
     def _member_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Take off read, this class as a format read it, or rename the member the edit named by its path: the one read
@@ -348,12 +447,23 @@ class OoadClass(OoadNode):
             read.member_renamed(named, arguments["name"])
 
     def member_taken_off(self, name: str) -> None:
-        """Take the property or operation called name off this class as a format reads it."""
+        """Take the property or operation called name off this class as a format reads it, and the constructor's
+        parameter of a property's name with it, which sets it."""
+        for constructor in self._constructors_setting(name):
+            constructor.parameters = [each for each in constructor.parameters if each.name != name]
         self.properties = [each for each in self.properties if each.name != name]
         self.operations = [each for each in self.operations if each.name != name]
 
+    def _constructors_setting(self, name: str) -> list["Operation"]:
+        """The constructor, when a parameter of it sets the property called name; none for an operation's name."""
+        is_property = any(each.name == name for each in self.properties)
+        return [each for each in self.operations if is_property and self.is_constructor(each) and any(parameter.name == name for parameter in each.parameters)]
+
     def member_renamed(self, name: str, renamed: str) -> None:
-        """Call the property or operation called name renamed, on this class as a format reads it."""
+        """Call the property or operation called name renamed, on this class as a format reads it, and the
+        constructor's parameter that sets a property by that name too."""
+        for parameter in [each for constructor in self._constructors_setting(name) for each in constructor.parameters]:
+            parameter.name = renamed if parameter.name == name else parameter.name
         for each in [*self.properties, *self.operations]:
             if each.name == name:
                 each.name = renamed
@@ -369,7 +479,7 @@ class OoadClass(OoadNode):
         longer, which no read of the code takes off the graph (issue #230). Any other edit gives its node the fact a read
         of the span gives it."""
         node = self._graph_node
-        if operation not in ("remove_member", "rename_member", "new_member"):
+        if operation not in _MEMBER_EDITS:
             super().span_taken(moved, operation, arguments)
         elif node.source.file == self.change_file and self.span_is_card:
             self.read_again_from_span(moved)
@@ -378,7 +488,9 @@ class OoadClass(OoadNode):
         elif operation == "new_member":
             self._member_added(self.member_of(arguments["declaration"]).name)
         elif not self._code_active or arguments["named_before"]["member"] not in {each.name for each in self._code_members()}:
-            self._card_member_edited(arguments)
+            self._card_member_edited(operation, arguments)
+        if operation == "move_member_to":
+            self.member_edits.target_taken(arguments, self.lines_format)
         if self.span_is_card and node.source.file != self.change_file and operation in _MEMBER_EDITS and not self._code_active:
             self._card_compared_with_code(operation, arguments)
 
@@ -389,13 +501,16 @@ class OoadClass(OoadNode):
         format = Format.from_extension(Path(self._graph_node.source.file).suffix)
         return not format.is_code or format.name in self.formats_active
 
-    def _card_member_edited(self, arguments: dict) -> None:
+    def _card_member_edited(self, operation: str, arguments: dict) -> None:
         """Have the graph take a member taken off or renamed on the card of a class code declares, the code's format
         not active or the code declaring no such member, as a read of both files holds them: a member the code declares keeps no line on the card, and one
         the card alone declared is taken off the graph; a member renamed to a name the code declares is given its line
         on the card (``_member_carded``), and to any other name is a member the card alone declares, at its line there
         (``_member_added``)."""
         node, named = self._graph_node, arguments["named_before"]["member"]
+        if operation == "move_member_before":
+            MovedInGraph(node.practice.reading.in_graph, self.change_file).made(arguments["member"], arguments["other"])
+            return
         coded = {each.name: each for each in self._code_members()}
         if named in coded:
             coded[named].not_written_in(self.change_file)
@@ -403,7 +518,7 @@ class OoadClass(OoadNode):
             carded = [edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in _MEMBER_KINDS and edge.child.name == named and edge.child.source.file == self.change_file]
             for member in carded:
                 MovedInGraph(node.practice.reading.in_graph, self.change_file).removed(member.path)
-        renamed = arguments.get("name")
+        renamed = self._renamed_to(arguments)
         if renamed in coded:
             self._member_carded(self.change_file, renamed)
         elif renamed:
@@ -413,7 +528,7 @@ class OoadClass(OoadNode):
         """Warn that the code that declares this class differs from its card in the member the edit named, the card
         declaring it and the code not, or the other way, until the code is generated again (*FidelitiesDisagree*
         ``code``); clear the warning once the two declare it alike."""
-        names = {self.member_of(arguments["declaration"]).name} if operation == "new_member" else {arguments["named_before"]["member"], arguments.get("name", "")} - {""}
+        names = {self.member_of(arguments["declaration"]).name} if operation == "new_member" else {arguments["named_before"]["member"], self._renamed_to(arguments)} - {""}
         node = self._graph_node
         members = [edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in _MEMBER_KINDS]
         carded = {each.name for each in members if any(place.file == self.change_file for place in each.places.values())}
@@ -427,14 +542,21 @@ class OoadClass(OoadNode):
         """Have the graph take a member edit rendered at place once the graph took it: from the code that declares this
         class, the members read again from it after a member taken off or renamed on the class's card
         (``_members_read_again``), and a member added on the card taken from the code with its line on the card
-        (``_card_member_coded``); from the class's card, the line of a member its code took (``_member_carded``)."""
+        (``_card_member_coded``); from the class's card, the line of a member its code took, or one moved there
+        (``_member_carded``); and from either, the class a member moved to (``MemberEdits.target_taken``)."""
         node = self._graph_node
-        if place.file == node.source.file and operation in ("remove_member", "rename_member"):
+        is_code = place.file == node.source.file
+        if is_code and operation in _HELD_MEMBER_EDITS:
             self._members_read_again(MovedInGraph(node.practice.reading.in_graph, node.source.file), arguments)
-        elif place.file == node.source.file and operation == "new_member" and self.change_file != node.source.file:
+        elif is_code and operation == "new_member" and self.change_file != node.source.file:
             self._card_member_coded(self.member_of(arguments["declaration"]).name, arguments)
-        elif place.file != node.source.file and operation == "new_member":
+        elif not is_code and operation == "new_member":
             self._member_carded(place.file, self.member_of(arguments["declaration"]).name)
+        if operation == "move_member_before":
+            self._member_carded(self.change_file if is_code else place.file, arguments["named_before"]["member"])
+        elif operation == "move_member_to":
+            for format in dict.fromkeys((Format.from_extension(Path(place.file).suffix).name, self.lines_format)):
+                self.member_edits.target_taken(arguments, format)
 
     def _card_member_coded(self, name: str, arguments: dict) -> None:
         """Have the graph take the member called name, added on this class's card and just rendered in the code that
@@ -451,9 +573,10 @@ class OoadClass(OoadNode):
     def _member_carded(self, card_file: str, name: str) -> None:
         """Give the member called name, which this class's code declares and the graph read from it, its line on the
         class's card in card_file, as a read of the card places it (*CardLines* ``member_line``), when the card's file
-        is a markdown model document that writes it."""
+        is a markdown model document that writes it; a card calls the constructor by the class's name."""
         line = CardLines("".join(self.persisted_on.file_texts.of(self._source_root / card_file))).member_line(self.name, name)
-        member = next((each for each in self._code_members() if each.name == name), None)
+        constructor = CONSTRUCTOR_NAMES if name == self.name else ()
+        member = next((each for each in self._code_members() if each.name == name or each.name in constructor), None)
         if line is not None and member is not None:
             member.written_at(Location(card_file, line))
 
@@ -475,7 +598,7 @@ class OoadClass(OoadNode):
         as its line on the class's card, under the name the edit gives it (``NodeChange.named_before``), so the class
         code declares a block of another practice as takes the edit too."""
         node = self._graph_node
-        renamed = {arguments["named_before"]["member"]: arguments["name"]} if "name" in arguments else {}
+        renamed = {arguments["named_before"]["member"]: self._renamed_to(arguments)} if self._renamed_to(arguments) else {}
         elsewhere = {renamed.get(member.name, member.name): member.other_places for member in self._code_members()}
         if not moved.parts_read_again(node, _MEMBER_KINDS):
             raise OwnLinesNotWritten(self, "read_again")
@@ -483,6 +606,18 @@ class OoadClass(OoadNode):
             for place in elsewhere.get(member.name, []):
                 member.written_at(place)
         self._other_members_joined()
+        self._members_taken()
+
+    def _members_taken(self) -> None:
+        """Have this class's node hold the members its code, just read again, declares, which the fields it holds are
+        read from (``held_fields``), as the links from the calls other code makes find them."""
+        node, members = self._graph_node, self._code_members()
+        if isinstance(node, OoadClass):
+            # The graph holds each already, by the edges the read of the code gave it, so the lists alone are filled.
+            list.__setitem__(node.properties, slice(None), [each for each in members if isinstance(each, Property)])
+            list.__setitem__(node.operations, slice(None), [each for each in members if isinstance(each, Operation)])
+        else:
+            node.set_fact("held_fields", {each.name: each.get_fact("value_type") or "" for each in members if each.type == "Property"})
 
     def _other_members_joined(self) -> None:
         """Join each member another file alone gives this class to the member its code now declares in its place, as a
@@ -539,6 +674,8 @@ class OoadClass(OoadNode):
     fact_tools = {
         "baseClass": "set_bases", "participants": "new_member",
         "operation.name": "rename_member", "property.name": "rename_member",
+        "operation.returnType": "edit_member", "property.type": "edit_member", "property.value": "edit_member",
+        "operation.parameters": "new_parameter", "parameter.name": "edit_member", "parameter.type": "edit_member",
     }
     facts_not_edited = {
         "demonstratedThrough": "derived: read from the story tests and specs that link the class",
@@ -547,6 +684,7 @@ class OoadClass(OoadNode):
         "operation.invokedBy": "derived: read from the calls other bodies make",
         "property.invokes": "derived: read from the calls its value makes",
         "property.hasType": "derived: read from the class its type names",
+        "parameter.belongsTo": "a parameter is one operation's alone: it is taken off that one and added to another",
     }
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:

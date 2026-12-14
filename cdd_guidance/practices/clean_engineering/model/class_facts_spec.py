@@ -1,0 +1,93 @@
+"""Every fact a class's and a module's node tools edit, one line of a table each, made on one example written as cards,
+Python and TypeScript: an edit named by a class's card, or by the code that declares it, is written in both, every other
+line as a person wrote it, and leaves the knowledge graph holding what a read of the files then gives."""
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of
+
+_LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
+_TILL, _DRAWER = "till/till", "till/drawer"
+
+# Each member declared again, moved, handed over, added, renamed and removed, in the order they are made.
+MEMBERS = (
+    Fact("an operation declared again", _LEDGER, "edit_member", {"member": f"{_LEDGER}/record", "declaration": "record(entry: str, loud: bool, at: int = 0): int", "description": "Keep entry at at."},
+         {SHOP_CARD: "+ record(entry: str, loud: bool, at: int): int\n\tappend(entry)\n\t// an entry is kept once\n",
+          LEDGER: '    # Kept once.\n    @logged\n    async def record(self, entry: str, *, loud: bool = False, at: int = 0, **rest: int) -> int:\n        """Keep entry at at."""\n        # an entry is kept once\n        self.entries.append(entry)\n\n        return entry\n'}),
+    Fact("a property declared again under another name", _LEDGER, "edit_member", {"member": "total", "declaration": "sum: float"},
+         {SHOP_CARD: "+ sum: float\n", LEDGER: "    # << composition >>\n    # 1\n    sum: float = 0\n"}),
+    Fact("a default taken off and a doc comment written", _LEDGER, "edit_member", {"member": "sum", "declaration": "sum: float =", "description": "What was taken."},
+         {LEDGER: "    # << composition >>\n    # 1\n    # What was taken.\n    sum: float\n"}),
+    Fact("a property its constructor sets", _LEDGER, "edit_member", {"member": "entries", "declaration": "lines: list[Line]"},
+         {SHOP_CARD: "+ lines: list[Line]\n", LEDGER: "    def __init__(self, lines: list[Line]) -> None:\n        self.lines = lines\n"}),
+    Fact("a static operation made a class method", _LEDGER, "edit_member", {"member": f"{_LEDGER}/empty", "declaration": "{classmethod} empty(at: int): Ledger"},
+         {SHOP_CARD: "+ {static} empty(at: int): Ledger\n", LEDGER: '    @classmethod\n    def empty(cls, at: int) -> "Ledger":\n        return Ledger([])\n'}),
+    Fact("an operation made a property", _LEDGER, "edit_member", {"member": f"{_LEDGER}/close", "declaration": "{property} is_open: bool"},
+         {SHOP_CARD: "+ is_open(): bool\n", LEDGER: "    @property\n    def is_open(\n        self,\n    ) -> bool:\n        self.entries = []\n"}),
+    Fact("an operation moved before another", _LEDGER, "move_member_before", {"member": f"{_LEDGER}/empty", "other": f"{_LEDGER}/reopen"},
+         {SHOP_CARD: "+ {static} empty(at: int): Ledger\n+ reopen(): None\n", LEDGER: "        return Ledger([])\n\n    def reopen(self) -> None: ...\n\n\nclass Journal"}),
+    Fact("a property moved before another", _LEDGER, "move_member_before", {"member": "sum", "other": "lines"},
+         {SHOP_CARD: "------\n+ sum: float\n+ lines: list[Line]\n----\n", LEDGER: "    sum: float\n    lines: list[Line]\n\n    def __init__"}),
+    Fact("an operation renamed", _LEDGER, "rename_member", {"member": f"{_LEDGER}/reopen", "name": "open_again"},
+         {SHOP_CARD: "+ open_again(): None\n", LEDGER: "    def open_again(self) -> None: ...\n"}),
+    Fact("an operation handed to a class with none", _LEDGER, "move_member_to", {"member": f"{_LEDGER}/open-again", "to": _SHELF},
+         {SHOP_CARD: "## Shelf\n\n------\n----\n+ open_again(): None\n", LEDGER: "class Shelf:\n    def open_again(self) -> None: ...\n\n\ndef audit"}),
+    Fact("a constructor added to a card with none", _JOURNAL, "new_member", {"declaration": "Journal(pages: int)"},
+         {SHOP_CARD: "## Journal\n\n+ Journal(pages: int)\n------\n+ pages: int\n----\n+ turn(): None\n\n## Shelf", LEDGER: "    def __init__(self, pages: int) -> None:\n        self.pages = pages\n"}),
+    Fact("an operation removed", _JOURNAL, "remove_member", {"member": f"{_JOURNAL}/turn"}, {}, {SHOP_CARD: "+ turn", LEDGER: "def turn"}),
+    Fact("a property its constructor sets removed", _JOURNAL, "remove_member", {"member": "pages"},
+         {LEDGER: "class Journal:\n    def __init__(self) -> None:\n        pass\n\n\nclass Shelf"}, {SHOP_CARD: "pages", LEDGER: "pages"}),
+    Fact("a TypeScript operation declared again", _TILL, "edit_member", {"member": f"{_TILL}/sell", "declaration": "sell(item: string, at: Date): Sale", "description": "Sell item at at."},
+         {TILL_CARD: "+ sell(item: string, at: Date): Sale\n", TILL: "  /** Sell item at at. */\n  @logged()\n  async sell(item: string, at: Date): Promise<Sale> {\n    this.count += price;\n\n    return price;\n"}),
+    Fact("a TypeScript parameter added before another", _TILL, "new_parameter", {"member": f"{_TILL}/sell", "declaration": "price?: number", "before": "at"},
+         {TILL_CARD: "+ sell(item: string, price?: number, at: Date): Sale\n", TILL: "  async sell(item: string, price?: number, at: Date): Promise<Sale> {\n"}),
+    Fact("a TypeScript parameter removed", _TILL, "remove_parameter", {"member": f"{_TILL}/sell", "parameter": "at"},
+         {TILL_CARD: "+ sell(item: string, price?: number): Sale\n", TILL: "  async sell(item: string, price?: number): Promise<Sale> {\n"}),
+    Fact("a TypeScript operation made static and private", _TILL, "edit_member", {"member": f"{_TILL}/close", "declaration": "- {static} close(loud?: boolean, now: boolean = true): void"},
+         {TILL_CARD: "+ {static} close(loud?: boolean, now: boolean): void\n", TILL: "  private static close(\n    loud?: boolean,\n    now: boolean = true,\n  ): void {\n    this.count = 0;\n"}),
+    Fact("a TypeScript field its constructor sets", _TILL, "edit_member", {"member": "owner", "declaration": "keeper: Person"},
+         {TILL_CARD: "+ keeper: Person\n", TILL: "  private readonly keeper: Person;\n  count: number = 0;\n\n  constructor(keeper: Person) {\n    this.keeper = keeper;\n  }\n"}),
+    Fact("a TypeScript operation moved before another", _TILL, "move_member_before", {"member": f"{_TILL}/close", "other": f"{_TILL}/sell"},
+         {TILL_CARD: "----\n+ {static} close(loud?: boolean, now: boolean): void\n+ sell(", TILL: "    this.count = 0;\n  }\n\n  /** Sell item at at. */\n"}),
+    Fact("a TypeScript field handed to another class", _TILL, "move_member_to", {"member": "count", "to": _DRAWER},
+         {TILL_CARD: "+ notes: number\n+ count: number\n----\n", TILL: "  notes = 0;\n  count: number = 0;\n\n  open"}),
+    Fact("a TypeScript field its constructor sets removed", _TILL, "remove_member", {"member": "keeper"}, {TILL: "  constructor() {\n  }\n"}, {TILL_CARD: "keeper", TILL: "keeper"}),
+)
+
+FACTS = MEMBERS
+
+with description("the facts of a class's card and its code"):
+    with context("each edited by its tool, named by the class's card"):
+        with before.all:
+            self.edited = FactsEdited(FACTS, {"shop": SHOP_CARD, "till": TILL_CARD})
+
+        with it("should each be written on the card and in the code"):
+            expect(self.edited.unwritten).to(equal({}))
+
+        with it("should leave the graph holding what a read of the files gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+    with context("each edited by its tool, named by the code that declares the class"):
+        with before.all:
+            self.edited = FactsEdited(FACTS, {"shop": LEDGER, "till": TILL})
+
+        with it("should each be written in the code and on the card"):
+            expect(self.edited.unwritten).to(equal({}))
+
+        with it("should leave the graph holding what a read of the files gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+with description("an edit of a member a class cannot take"):
+    with before.all:
+        self.refused = {
+            "a field declared as an operation": refusal_of("edit_member", _LEDGER, LEDGER, member="total", declaration="total(): int"),
+            "a member declared under another's name": refusal_of("edit_member", _LEDGER, LEDGER, member=f"{_LEDGER}/close", declaration="reopen(): None"),
+            "a property moved before an operation": refusal_of("move_member_before", _LEDGER, LEDGER, member="total", other=f"{_LEDGER}/close"),
+            "a member handed to no class": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/close", to="shop/nothing"),
+            "a member handed to a class of another language": refusal_of("move_member_to", _LEDGER, SHOP_CARD, member=f"{_LEDGER}/empty", to=_TILL),
+        }
+
+    with it("should be refused by name, with every file as it was"):
+        redeclared, moved = ("MemberNotRedeclarable", True), ("MemberNotMovable", True)
+        expect(list(self.refused.values())).to(equal([redeclared, redeclared, moved, moved, moved]))

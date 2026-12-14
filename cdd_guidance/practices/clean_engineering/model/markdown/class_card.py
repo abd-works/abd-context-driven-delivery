@@ -305,7 +305,7 @@ class ClassCard:
 
 def _operation_lines(operation: Operation) -> List[str]:
     """An operation's line, with the calls and invariants under it."""
-    return [public_line(operation.save()), *lines_under(operation.callees, operation.invariant_lines())]
+    return [operation_line(operation), *lines_under(operation.callees, operation.invariant_lines())]
 
 
 def _paragraphs(lines: List[str]) -> str:
@@ -320,6 +320,15 @@ def property_line(prop: Property) -> str:
     kind = (prop.stereotype or "").lower()
     mark = f"<< {kind} >> " if kind in _RELATIONSHIP_KINDS else ""
     return public_line(f"{mark}{prop.save()}")
+
+
+def operation_line(operation: Operation) -> str:
+    """An operation as a card writes it, with `{static}` before the name of one its class answers rather than its
+    instances."""
+    written = operation.save()
+    if not operation.is_static:
+        return public_line(written)
+    return f"- {{static}} {written[2:]}" if written.startswith("- ") else f"+ {{static}} {written}"
 
 
 def _builds(oclass: OoadClass, operation: Operation) -> bool:

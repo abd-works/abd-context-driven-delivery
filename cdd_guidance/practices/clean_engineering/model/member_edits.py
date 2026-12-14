@@ -1,0 +1,313 @@
+"""MemberEdits. A member of a class declared again, moved before another, or handed to another class, checked before any
+line is written and written in each format that holds it: the card from the class the markdown format reads, the code on
+the member's own lines, its body as a person wrote it."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Optional
+
+from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration, default_apart
+from cdd_guidance.practices.clean_engineering.model.member_head import MemberNotRedeclarable
+from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines, MemberNotMovable, members_called
+from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
+from cdd_guidance.practices.clean_engineering.model.property import Property
+from harness.annotations.name import Name
+from harness.graph.moved_in_graph import MovedInGraph
+from harness.markdown.format import Format
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+    from harness.graph.graph import Node
+    from harness.graph.location import Location
+
+# The kinds that make a property an operation of its own, rather than a value the class's instances show.
+_CALLED = ("static", "classmethod", "instance")
+
+
+class MemberEdits:
+    """*MemberEdits* are the edits of the members of oclass, a class standing on its node of the knowledge graph, that
+    keep the member: each edit its tools make is first checked against the graph, then written in each format."""
+
+    def __init__(self, oclass: "OoadClass") -> None:
+        self._class = oclass
+        self._node = oclass._graph_node
+
+    ## checked against the graph
+
+    def redeclared(self, member: "Node", declared: MemberDeclaration) -> MemberDeclaration:
+        """declared, refused when member cannot be declared so with its body kept (*MemberNotRedeclarable*)."""
+        why = self._not_redeclared(member, declared)
+        if why:
+            raise MemberNotRedeclarable(member.path, declared.line, why)
+        return declared
+
+    def _not_redeclared(self, member: "Node", declared: MemberDeclaration) -> str:
+        is_getter = member.has_fact("is_property") and bool(member.get_fact("is_property"))
+        if member.type == "Property" and declared.is_operation and not is_getter:
+            return "it is a field, so take it off and add the operation"
+        if member.type == "Operation" and not declared.is_operation and declared.kind != "property":
+            return "it is an operation, so write its parameters in brackets, or {property} to make it one"
+        if declared.description is not None and not Format.from_extension(_suffix(member.source.file)).is_code:
+            return "no code declares it, and its card writes no doc comment: a `//` line under a member is one of its invariants"
+        if Name(declared.name).kebab != member.local_name and any(each.local_name == Name(declared.name).kebab for each in self._members_of(self._node)):
+            return f"{self._class.name} already holds a member of that name"
+        return ""
+
+    def with_parameter(self, member: "Node", written: str, before: str) -> str:
+        """The declaration of the operation member with the parameter written, just before the one called before, else
+        last; every other parameter is named alone, so it stays as the operation has it."""
+        names = self._parameters_of(member)
+        at = self._parameter_place(member, names, before) if before else len(names)
+        return f"{member.name}({', '.join([*names[:at], written.strip(), *names[at:]])})"
+
+    def without_parameter(self, member: "Node", name: str) -> str:
+        """The declaration of the operation member without the parameter called name."""
+        names = self._parameters_of(member)
+        at = self._parameter_place(member, names, name)
+        return f"{member.name}({', '.join([*names[:at], *names[at + 1:]])})"
+
+    def _parameters_of(self, member: "Node") -> list[str]:
+        """Each parameter of member as a declaration names it, `loud?` for one a caller may leave out."""
+        line = str(member.get_fact("card_line") or "") if member.has_fact("card_line") else ""
+        declared = MemberDeclaration.read(line) if line else MemberDeclaration("", True)
+        return [f"{each.name}{'?' if each.optional else ''}" for each in declared.parameters]
+
+    def _parameter_place(self, member: "Node", names: list[str], name: str) -> int:
+        """Where the parameter called name stands; refused when member has none (*MemberNotRedeclarable*)."""
+        bare = [each.rstrip("?") for each in names]
+        if name not in bare:
+            raise MemberNotRedeclarable(member.path, f"{member.name}({', '.join(names)})", f"it has no parameter {name!r}")
+        return bare.index(name)
+
+    def moved_before(self, member: "Node", other: "Node") -> None:
+        """Refuse a move of member before one of another kind (*MemberNotMovable*)."""
+        if member.type != other.type:
+            raise MemberNotMovable(member.path, f"it is a {member.type.lower()}, and {other.path} is a {other.type.lower()}: a class writes each kind together")
+
+    def moved_to(self, member: "Node", path: str) -> None:
+        """Refuse a move of member to the class at path when it cannot hold it (*MemberNotMovable*)."""
+        target = self._class_node(path)
+        if target is None:
+            raise MemberNotMovable(member.path, f"no class is at {path!r}")
+        if target is self._node or any(each.local_name == member.local_name for each in self._members_of(target)):
+            raise MemberNotMovable(member.path, f"{path} already holds a member of that name")
+        declared_in = [format for format in member.places if Format(format).is_code]
+        missing = [format for format in declared_in if format not in target.places]
+        if missing:
+            raise MemberNotMovable(member.path, f"no {missing[0]} declares {path}, so its body would be lost")
+
+    def _members_of(self, node: "Node") -> list:
+        edges = node.practice.reading.in_graph.edge_index.leaving(node)
+        return [edge.child for edge in edges if edge.child.type in ("Property", "Operation")]
+
+    def _class_node(self, path: str) -> Optional["Node"]:
+        nodes = self._node.practice.reading.in_graph.nodes_at_path(path)
+        return next((node for node in nodes if type(self._class).loads_type(node.type)), None)
+
+    def class_at(self, path: str, format: str) -> Optional["OoadClass"]:
+        """The class at path, its tools naming it by its file in format; none when no file of format writes it."""
+        node = self._class_node(path)
+        place = node.places.get(format) if node is not None else None
+        return type(self._class).from_graph_node(node, node.practice, place.file) if place is not None else None
+
+    ## written in code
+
+    def written_in_code(self, format: str, place: Optional["Location"], operation: str, arguments: dict[str, Any], logged: bool) -> bool:
+        """Write operation, a member added, renamed, taken off, declared again or moved before another, on the lines of the
+        class's declaration in format, every line of every body as it was; whether the declaration is there. An edit the
+        change log keeps (logged) counts as written where the code is already as it leaves it (``span_holds_edit``)."""
+        held = self._lines_in(format, place, operation)
+        if held is None:
+            return False
+        lines, members = held
+        if logged and self._class.span_holds_edit(members.read, operation, arguments):
+            return True
+        if operation == "new_member":
+            written = members.added(self._class.member_of(arguments["declaration"]))
+        elif operation == "remove_member":
+            written = members.removed(self._held_as(members, arguments))
+        elif operation == "rename_member":
+            written = members.renamed(self._held_as(members, arguments), arguments["name"])
+        elif operation == "edit_member":
+            declared = MemberDeclaration.read(arguments["declaration"], arguments.get("description", ""))
+            written = members.redeclared(self._held_as(members, arguments, declared.name), declared)
+        else:
+            return self._moved_before_in_code(format, place, members, lines, arguments)
+        return lines.rendered_over(lines.text, written)
+
+    def _moved_before_in_code(self, format: str, place: Optional["Location"], members: MemberLines, lines: Any, arguments: dict[str, Any]) -> bool:
+        """Write the member just before the other: taken out first, then put in, each written by itself, so the place
+        of every node below either follows it."""
+        name, other = self._held_as(members, arguments), self._held_as(members, arguments, argument="other")
+        if members.stands_before(name, other):
+            return True
+        block = members.block(name)
+        if not lines.rendered_over(lines.text, members.taken_out(name)):
+            return False
+        lines, members = self._lines_in(format, place, "move_member_before")
+        return lines.rendered_over(lines.text, members.put_before(block, other))
+
+    def _lines_in(self, format: str, place: Optional["Location"], operation: str) -> Optional[tuple]:
+        """The lines of the class's declaration in format, and each member's among them; none where none declares it."""
+        written = self._class._written_by(format)
+        lines = written.span_lines_edited(self._class.persisted_on.file_texts, place, operation)
+        read = written.span_read(lines.text, self._class._formats_writing(format).adapter_class(format)) if lines is not None else None
+        return (lines, MemberLines(read, lines.text)) if read is not None else None
+
+    def _held_as(self, members: MemberLines, arguments: dict[str, Any], renamed: str = "", argument: str = "member") -> str:
+        """The name the declaration holds the member argument names by: the one it had before the edit, else the one the
+        edit gives it, as when the edit is written a second time; refused when it holds neither."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass
+
+        named = arguments["named_before"][argument]
+        found = next((name for name in (named, renamed) if name and members.holds(name)), None)
+        if found is None:
+            raise MemberNotOnClass(self._class, arguments[argument])
+        return found
+
+    ## handed to another class
+
+    def handed_over(self, format: str, place: Optional["Location"], arguments: dict[str, Any], logged: bool) -> bool:
+        """Write the member on the class at the path to, then take it off this one, in format; whether both were there.
+        Written on the other class first, so a member no line of it can be written for is not lost."""
+        target = self.class_at(arguments["to"], format)
+        if Format(format).is_code:
+            return self._handed_over_in_code(format, place, target, arguments, logged)
+        carried = {**arguments, "carried": []}
+        if not self._class._span_rendered(format, place, "member_read", carried):
+            return False
+        if target is not None and carried["carried"]:
+            target._span_rendered(format, target._own_place, "member_taken_in", carried)
+        return self._class._span_rendered(format, self._place_again(format, place), "member_handed_over", carried)
+
+    def _handed_over_in_code(self, format: str, place: Optional["Location"], target: Optional["OoadClass"], arguments: dict[str, Any], logged: bool) -> bool:
+        held = self._lines_in(format, place, "move_member_to")
+        taking = target.member_edits._lines_in(format, target._own_place, "move_member_to") if target is not None else None
+        if held is None or taking is None:
+            return False
+        named = arguments["named_before"]["member"]
+        if logged and not held[1].holds(named) and taking[1].holds(named):
+            return True
+        name = self._held_as(held[1], arguments)
+        if not taking[0].rendered_over(taking[0].text, taking[1].put_in(held[1].block(name), held[1].member(name))):
+            return False
+        lines, members = self._lines_in(format, self._place_again(format, place), "move_member_to")
+        return lines.rendered_over(lines.text, members.taken_out(name))
+
+    def _place_again(self, format: str, place: Optional["Location"]) -> Optional["Location"]:
+        """The class's place in format now that lines were written above it; none for the file it was read from."""
+        return self._node.places.get(format) if place is not None else None
+
+    ## written on a card
+
+    def made_on(self, read: "OoadClass", operation: str, arguments: dict[str, Any]) -> None:
+        """Make operation on read, the class as its card was read; a member the card does not list, such as a private
+        one, changes nothing there."""
+        if operation == "member_taken_in":
+            read.member_put_on(arguments["carried"][0])
+            return
+        held = members_called(read, arguments["named_before"]["member"])
+        if operation == "edit_member":
+            declared = MemberDeclaration.read(arguments["declaration"])
+            for member in (held or members_called(read, declared.name))[:1]:
+                CardMember(read, member).declared(declared)
+        elif operation == "move_member_before":
+            others = members_called(read, arguments["named_before"]["other"])
+            if held and others and isinstance(held[0], Property) == isinstance(others[0], Property):
+                CardMember(read, held[0]).moved_before(others[0])
+        elif operation == "member_read":
+            arguments["carried"] += [each.clone() for each in held[:1]]
+        elif held:
+            read.member_taken_off(held[0].name)
+
+    ## taken by the graph
+
+    def target_taken(self, arguments: dict[str, Any], format: str) -> None:
+        """Have the graph take the member just written on the class at the path to in format, as a read of that file
+        gives it: with the class read again from its card, or its members from its code, and the card's line for it."""
+        target = self.class_at(arguments["to"], format)
+        if target is None:
+            return
+        node, name = target._graph_node, arguments["named_before"]["member"]
+        moved = MovedInGraph(node.practice.reading.in_graph, node.source.file)
+        if node.source.file == target.change_file and target.span_is_card:
+            target.read_again_from_span(moved)
+        elif not target.span_is_card:
+            target._members_read_again(moved, {"named_before": {"member": name}})
+        elif any(each.name == name for each in target._code_members()):
+            target._member_carded(target.change_file, name)
+        elif not target._code_active:
+            target._member_added(name)
+
+
+class CardMember:
+    """*CardMember* is member as oclass, a class read from its card, holds it, declared again or moved in its place: its
+    notes, its calls and its concept stay its own."""
+
+    def __init__(self, oclass: "OoadClass", member: "Property | Operation") -> None:
+        self._class = oclass
+        self._member = member
+
+    def declared(self, declared: MemberDeclaration) -> None:
+        """Have the card write the member as declared says."""
+        member, name = self._member, self._member.name
+        if isinstance(member, Operation):
+            self._operation_declared(member, declared)
+        elif declared.kind in _CALLED:
+            self._called_for(declared)
+        else:
+            self._property_declared(member, declared)
+        if isinstance(member, Property):
+            self._constructor_follows(name, declared)
+
+    def _operation_declared(self, member: Operation, declared: MemberDeclaration) -> None:
+        held = {each.name.rstrip("?"): each.type_hint for each in member.parameters}
+        if not self._class.is_constructor(member):
+            member.name = declared.member().name
+            member.return_type = declared.type_hint or member.return_type
+        member.is_static = declared.kind in ("static", "classmethod") if declared.kind else member.is_static
+        member.parameters = [Parameter(f"{each.name}{'?' if each.optional else ''}", order, each.type_hint or held.get(each.name, "")) for order, each in enumerate(declared.parameters, start=1)]
+
+    def _property_declared(self, member: Property, declared: MemberDeclaration) -> None:
+        hint, default = default_apart(member.type_hint)
+        default = default if declared.default is None else declared.default
+        member.name = declared.name
+        member.type_hint = f"{declared.type_hint or hint}{f' = {default}' if default else ''}"
+        written = declared.member()
+        if isinstance(written, Property) and written.stereotype:
+            member.stereotype = written.stereotype
+        member.arrow.derive()
+
+    def _called_for(self, declared: MemberDeclaration) -> None:
+        """Write a property the code now has callers call, a getter made an operation, as the operation it is."""
+        operation = Operation(declared.name, return_type=declared.type_hint or self._member.type_hint)
+        operation.callees, operation.invariants = list(self._member.callees), list(self._member.invariants)
+        self._operation_declared(operation, declared)
+        self._class.member_taken_off(self._member.name)
+        self._class.member_put_on(operation)
+
+    def _constructor_follows(self, name: str, declared: MemberDeclaration) -> None:
+        """Give the constructor's parameter that sets the property called name the name and type declared gives it."""
+        for constructor in (each for each in self._class.operations if self._class.is_constructor(each)):
+            for parameter in (each for each in constructor.parameters if each.name == name):
+                parameter.name, parameter.type_hint = declared.name, declared.type_hint or parameter.type_hint
+
+    def moved_before(self, other: "Property | Operation") -> None:
+        """Write the member just before other, in the concept other serves."""
+        members = self._class.properties if isinstance(self._member, Property) else self._class.operations
+        left = [each for each in members if each is not self._member]
+        at = next(index for index, each in enumerate(left) if each is other)
+        ordered = [*left[:at], self._member, *left[at:]]
+        if isinstance(self._member, Property):
+            self._class.properties = ordered
+        else:
+            self._class.operations = ordered
+        if other.concept is not None:
+            other.concept.group(self._member)
+        elif self._member.concept is not None:
+            self._member.concept.release(self._member)
+        self._member.outside_groups = other.outside_groups
+
+
+def _suffix(file: str) -> str:
+    return "." + file.rsplit(".", 1)[-1]

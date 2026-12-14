@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # The name a heading gives: its first word once its stereotypes and bold or code marks are gone.
 _HEADING_NAME = re.compile(r"[A-Za-z_$][\w$]*")
-# A member line: its visibility, any stereotypes, then the member's name.
-_MEMBER_LINE = r"^\s*[+\-#~]\s*(?:<<[^>]*>>\s*)*{name}\b"
+# A member line: its visibility, its `{static}` mark, any stereotypes, then the member's name.
+_MEMBER_LINE = r"^\s*[+\-#~]\s*(?:\{{\w+\}}\s*)?(?:<<[^>]*>>\s*)*{name}\b"
 
 
 class CardLines:

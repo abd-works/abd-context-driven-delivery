@@ -20,6 +20,7 @@ from cdd_guidance.practices.clean_engineering.model.c_family_parse import CFamil
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import DocComment
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.source_code import BodyTranslation, CodeBody, CodeLanguage, TranslatedBody
+from cdd_guidance.practices.clean_engineering.model.member_head import BraceMemberHead, MemberHead
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.source_code import SourceText
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -168,6 +169,8 @@ class CodeClass(OoadClass):
     language: CodeLanguage
     property_type: type = CodeProperty
     operation_type: type = CodeOperation
+    # How its language writes a member's declaration over its own lines.
+    member_head_type: type[MemberHead] = BraceMemberHead
     # The measures the reader keeps of a file a read names, each kept only once a tool has supplied it: its total complexity, the
     # classes it depends on, and the groups of its methods that share no data with one another.
     total_complexity: int
@@ -220,6 +223,10 @@ class CodeClass(OoadClass):
         class's language (*member_declared*)."""
         member = member_declared(declaration)
         return self.load_property(member) if isinstance(member, Property) else self.load_operation(member)
+
+    def member_head(self, member: "Property | Operation", lines: List[str], at: int) -> MemberHead:
+        """The declaration of member, one of this class's, in lines, its own lines, where it starts at line at."""
+        return self.member_head_type(member, lines, at)
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["CodeClass"]:
         """The class its declaration, lines, declares, read by a model of adapter, its language's, made for it alone;

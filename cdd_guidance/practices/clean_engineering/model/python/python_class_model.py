@@ -34,6 +34,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeOperation,
     CodeProperty,
 )
+from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
 from cdd_guidance.practices.clean_engineering.model.type_refs import name_with_type
@@ -99,6 +100,8 @@ class PythonProperty(CodeProperty):
 
 class PythonOperation(CodeOperation):
     language = PYTHON
+    # The line its first decorator is written on; none for one with no decorator, or read from no file.
+    decorated_from: int | None = None
 
     @classmethod
     def from_function(cls, node: Function, lines: list[str], owner: OwnClass | None) -> "PythonOperation":
@@ -139,6 +142,7 @@ class PythonOperation(CodeOperation):
     def take_place(self, node: Function) -> None:
         """Keep where its function sits in its file: its first and last line, and how many lines it spans."""
         self.line = node.lineno
+        self.decorated_from = min((decorator.lineno for decorator in node.decorator_list), default=None)
         self.end_line = getattr(node, "end_lineno", None) or node.lineno
         self.line_count = self.end_line - node.lineno + 1
 
@@ -185,6 +189,7 @@ class PythonClass(CodeClass):
     language = PYTHON
     property_type = PythonProperty
     operation_type = PythonOperation
+    member_head_type = PythonMemberHead
 
     def opening(self, known_names: List[str]) -> List[str]:
         bases = ", ".join(self.language.type_name(base) for base in self.declared_bases(known_names) or (["ABC"] if self.is_contract else []))

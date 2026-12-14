@@ -38,7 +38,7 @@ with description("a member of a class code declares, edited on the class's card 
     with description("that took off a member the code declares"):
         with before.all:
             self.card, self.node = _ledger_by_its_card()
-            self.card._card_member_edited({"named_before": {"member": "record"}})
+            self.card._card_member_edited("remove_member", {"named_before": {"member": "record"}})
             self.card._card_compared_with_code("remove_member", {"named_before": {"member": "record"}})
 
         with it("should keep the member on the class, read from its code"):

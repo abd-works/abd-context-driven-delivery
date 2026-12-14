@@ -1,0 +1,265 @@
+"""Spec support for the tools of a class and a module: *ShopOnGraph*, one small example read into a knowledge graph of
+its own, written as module cards, model documents, Python and TypeScript, which holds every fact those tools edit, and
+*Fact*, one line of a table of edits made on it. A new fact is one more line of the table, not an example of its own."""
+
+from __future__ import annotations
+
+import inspect
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from cdd_guidance.practices.clean_engineering.model.base_class_model import Module, OoadClass
+from harness.graph.declared_kinds_spec_support import FileOnGraph
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
+from harness.markdown.format import Format
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+SHOP_CARD = "shop/.context/shop-model.md"
+TILL_CARD = "till/.context/till-model.md"
+LEDGER = "shop/ledger.py"
+TILL = "till/till.ts"
+
+FILES = {
+    "shop/.context/module-context.md": "# shop\n\n- **Purpose:** Keep what was sold.\n- **Seam (terms):** Ledger\n- **Dependencies (one-way):** none\n\n## Constraint\n\nOne ledger for a shop.\n",
+    "till/.context/module-context.md": "# till\n\n- **Purpose:** Take the money.\n- **Seam (terms):** Till\n- **Dependencies (one-way):** `shop`\n\n## Constraint\n\nOne sale at a time.\n",
+    SHOP_CARD: """# shop
+
+## Ledger
+
+Keeps what was sold.
+
+------
++ entries: list[str]
++ total: int
+----
++ record(entry: str): str
+\tappend(entry)
+\t// an entry is kept once
++ close(): None
++ reopen(): None
++ {static} empty(): Ledger
+
+## Journal
+
+------
++ pages: int
+----
++ turn(): None
+
+## Shelf
+
+------
+----
+""",
+    LEDGER: '''"""The shop's ledger."""
+
+from dataclasses import dataclass
+
+
+class Ledger:
+    """Keeps what was sold."""
+
+    entries: list[str]
+    # << composition >>
+    # 1
+    total: int = 0
+
+    def __init__(self, entries: list[str]) -> None:
+        self.entries = entries
+
+    # Kept once.
+    @logged
+    async def record(self, entry: str, *, loud: bool = False, **rest: int) -> str:
+        """Keep entry."""
+        # an entry is kept once
+        self.entries.append(entry)
+
+        return entry
+
+    def close(
+        self,
+    ) -> None:
+        self.entries = []
+
+    def reopen(self) -> None: ...
+
+    @staticmethod
+    def empty() -> "Ledger":
+        return Ledger([])
+
+
+class Journal:
+    pages: int = 0
+
+    def turn(self) -> None:
+        self.pages += 1
+
+
+class Shelf:
+    pass
+
+
+def audit(ledger: Ledger) -> int:
+    return len(ledger.entries)
+''',
+    TILL_CARD: """# till
+
+## Till
+
+------
++ owner: string
++ count: number
+----
++ sell(item: string, price: number): number
++ close(): void
+
+## Drawer
+
+------
++ notes: number
+----
++ open(): void
+""",
+    TILL: """/** Takes the money. */
+export class Till {
+  // << composition >>
+  private readonly owner: string;
+  count: number = 0;
+
+  constructor(owner: string) {
+    this.owner = owner;
+  }
+
+  /** Sell one item. */
+  @logged()
+  async sell(item: string, price: number = 1): Promise<number> {
+    this.count += price;
+
+    return price;
+  }
+
+  public close(
+    loud?: boolean,
+  ): void {
+    this.count = 0;
+  }
+}
+
+export class Drawer {
+  notes = 0;
+
+  open(): void {
+    this.notes = 1;
+  }
+}
+""",
+}
+
+
+class ShopOnGraph(FileOnGraph):
+    """The example's files, read into a knowledge graph of their own, with an edit made by a class's or a module's tool
+    in the file that names it and then written in each other format that holds it, as the change log has it written."""
+
+    def __init__(self, files: dict[str, str] = FILES) -> None:
+        self.root = Path(SPEC_FOLDERS.made())
+        self._key = "clean_engineering"
+        for relative, text in files.items():
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_text(text, encoding="utf-8", newline="\n")
+        self.practice = self._read()
+
+    def _read(self) -> Any:
+        from harness.graph.graph import Graph
+
+        graph = Graph()
+        files = sorted(path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file())
+        graph.load_files(str(self.root), [self._key], files)
+        return graph.practices.named(self._key)
+
+    def read(self) -> Any:
+        """The practice of a graph that reads the files as they are now."""
+        return self._read()
+
+    def text_of(self, file: str) -> str:
+        return (self.root / file).read_text(encoding="utf-8") if (self.root / file).is_file() else ""
+
+    def edited(self, kind: type[PersistentNode], path: str, file: str, tool: str, arguments: dict[str, Any]) -> Any:
+        """Make tool's edit, named by file, of the node at path, then write it in each other format holding the node."""
+        node = kind.from_graph_node(self.node(path), self.practice, file)
+        if not hasattr(getattr(kind, tool), "__wrapped__"):
+            # The tool only says what another of the node's tools is to write, the one the change log keeps.
+            node.edit_member = lambda member, declaration: self.edited(kind, path, file, "edit_member", {"member": member, "declaration": declaration})
+            return getattr(node, tool)(**arguments)
+        change = node.change(tool, arguments)
+        change.named_before.update(node.names_before_edit(tool, arguments) if hasattr(node, "names_before_edit") else {})
+        answered = inspect.unwrap(getattr(kind, tool))(node, **arguments)
+        others = [format for format, place in node._graph_node.places.items() if format != node.lines_format]
+        for format in [*([node.lines_format] if Format(node.lines_format).is_code else []), *others]:
+            assert node.lines_written_in(format, change), f"{format} was not written"
+        return answered
+
+
+def _held_of(practice: Any) -> list[tuple]:
+    """What the graph holds of each class, member and module: its path, its lines, where else it is written, what its
+    card says of it, and the fields a class holds."""
+    nodes = [node for node in practice.reading.in_graph.nodes() if node.type != "File" and node.source is not None]
+    return sorted((node.path, node.type, node.source.file, node.source.start_line, node.source.end_line, *_said_of(node)) for node in nodes)
+
+
+def _said_of(node: Any) -> tuple[str, ...]:
+    facts = ("held_fields", "stereotypes", "bases", "card_purpose", "card_seam_terms", "card_dependencies", "names_constraint") if node.type in ("OoadClass", "Module") else ("card_line", "card_notes", "concept")
+    places = sorted((format, place.file, place.line) for format, place in node.places.items())
+    held = [node.get_fact(fact) if node.has_fact(fact) else "" for fact in facts]
+    return (str(places), *(str(sorted(each.items()) if isinstance(each, dict) else each) for each in held))
+
+
+@dataclass(frozen=True)
+class Fact:
+    """One edit of one fact of the example: what it is, the tool that makes it with its arguments, on the node at path,
+    and the lines each file then writes, or writes no more."""
+
+    says: str
+    path: str
+    tool: str
+    arguments: dict[str, Any]
+    writes: dict[str, str]
+    writes_no_more: dict[str, str] = field(default_factory=dict)
+    kind: type[PersistentNode] = OoadClass
+
+    def unwritten(self, shop: ShopOnGraph) -> list[str]:
+        """What each file should write once the edit is made and does not, or still writes and should not."""
+        missing = [f"{file} lacks {text!r}" for file, text in self.writes.items() if text not in shop.text_of(file)]
+        return [*missing, *(f"{file} still writes {text!r}" for file, text in self.writes_no_more.items() if text in shop.text_of(file))]
+
+
+class FactsEdited:
+    """Each edit of a table made in turn on one example, named by the files of one kind, the classes' cards or their
+    code: ``unwritten``, by each edit a file did not write, what it lacks, or why the edit was refused; and what the
+    graph held at the end (``held``) beside what a read of the files then gives (``read_afresh``)."""
+
+    def __init__(self, facts: tuple[Fact, ...], named_by: dict[str, str]) -> None:
+        self.unwritten: dict[str, list[str]] = {}
+        shop = ShopOnGraph()
+        for fact in facts:
+            try:
+                shop.edited(fact.kind, fact.path, named_by[fact.path.split("/")[0]], fact.tool, fact.arguments)
+                lacks = fact.unwritten(shop)
+            except (ValueError, AssertionError, OwnLinesNotWritten) as refused:
+                lacks = [f"{type(refused).__name__}: {refused}"]
+            if lacks:
+                self.unwritten[fact.says] = lacks
+        self.held, self.read_afresh = _held_of(shop.practice), _held_of(shop.read())
+        shop.removed()
+
+
+def refusal_of(tool: str, path: str, file: str, **arguments: Any) -> tuple[str, bool]:
+    """The name of the failure tool refuses arguments with, on the class at path, and whether each file is as it was."""
+    shop = ShopOnGraph()
+    try:
+        shop.edited(OoadClass, path, file, tool, arguments)
+    except Exception as refused:  # noqa: BLE001 - the spec asks which failure it is
+        return type(refused).__name__, all(shop.text_of(file) == text for file, text in FILES.items())
+    finally:
+        shop.removed()
+    return "", False

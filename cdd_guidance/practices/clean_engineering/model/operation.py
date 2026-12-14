@@ -354,9 +354,9 @@ class Operation(InvariantHolder, OoadNode):
     @property
     def card_line(self) -> str:
         """Its line as its class card writes it, the line a class box shows for it."""
-        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import public_line
+        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import operation_line
 
-        return public_line(self.save())
+        return operation_line(self)
 
     @property
     def card_notes(self) -> List[str]:

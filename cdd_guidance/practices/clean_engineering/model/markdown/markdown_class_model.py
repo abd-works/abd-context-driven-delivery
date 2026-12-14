@@ -47,7 +47,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, REPOSITORY_IN_ROOT, ClassCard, member_declared
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, PROPERTIES, REPOSITORY_IN_ROOT, ClassCard, member_declared
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
@@ -149,6 +149,8 @@ class MarkdownOoadClass(OoadClass):
         # Whether its card writes the operations' rule with no operation under it: a card read writes it only when it
         # wrote it, so a card given its first property writes no rule for operations it has none of.
         self._divides_no_operations = True
+        # Whether its card was read with the ``------`` that opens its members, which a card of none may write.
+        self._divides_no_members = False
         # Whether its card is a `**Name** «Repository»` block inside its root's card rather than under its own heading.
         self._in_root = False
         # The level of the heading its card was read under, which a card rendered again keeps.
@@ -158,7 +160,7 @@ class MarkdownOoadClass(OoadClass):
         lines: List[str] = [f"## {self.heading(known_names or []).text()}", ""]
         if self.intent:
             lines.extend([self.intent, ""])
-        if self.properties or self.operations or self.dependencies:
+        if self.properties or self.operations or self.dependencies or self._divides_no_members:
             lines.extend(ClassCard([], writes_constructor=self._writes_constructor, divides_no_operations=self._divides_no_operations).lines_of(self))
         lines.append("")
         return "\n".join(lines)
@@ -192,14 +194,24 @@ class MarkdownOoadClass(OoadClass):
             return None
         read = type(self).read_card(heading, "\n".join(lines[1:]), 1)
         read._card_heading = heading
+        read._divides_no_members = any(line.strip() == PROPERTIES for line in lines)
+        # A card that divides nothing yet gets both its dividers with its first member, as the template writes them.
+        read._divides_no_operations = read._divides_no_operations or not read._divides_no_members
         read.card_level = len(lines[0]) - len(lines[0].lstrip("#"))
         # A card renders a constructor line only when it was written with one, as a card read whole keeps it.
         read._writes_constructor = any(read.is_constructor(operation) for operation in read.operations)
         return read
 
+    def member_put_on(self, member: "Property | Operation") -> None:
+        """Add member to this class; a constructor is written on the card's constructor line, which the card then has."""
+        super().member_put_on(member)
+        self._writes_constructor = self._writes_constructor or any(self.is_constructor(each) for each in self.operations)
+
     def span_render(self, read: "MarkdownOoadClass") -> List[str]:
-        """read's card as the markdown format writes it from the model (``card_rendered``), at the level it was read."""
-        return read.card_rendered(read.card_level).splitlines()
+        """read's card as the markdown format writes it from the model (``card_rendered``), at the level it was read, up
+        to its last written line: the blank lines that part it from the next heading are the document's, so a member
+        added last is written above them."""
+        return read.card_rendered(read.card_level).rstrip().splitlines()
 
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""
