@@ -64,6 +64,15 @@ class NodesByPath:
             if len(self._changed) > self._most_changed:
                 self.forget()
 
+    def put_in_order(self, nodes: list[Node]) -> None:
+        """Look at nodes again when a path is next asked for, each at the path it is at: the practice put them in
+        another place in its order, so each takes its place among the nodes at its path. Working out every node's path
+        again after a refresh placed the nodes it read took about 0.1 s of a story test edited by hand on this
+        repository (card a9d45fb6a011)."""
+        for node in nodes:
+            if node.type != FILE_NODE_TYPE and self._in_graph.holds_this(node):
+                self.changed(node, node.path)
+
     def forget(self) -> None:
         """Gather every node again when a path is next asked for."""
         with self._taking_turns:

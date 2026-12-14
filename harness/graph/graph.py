@@ -1723,12 +1723,13 @@ class PracticeNodes:
         if placed is None:
             for kind, group in self._by_type.items():
                 self._by_type[kind] = sorted(group, key=self._where_it_sits)
+            self._by_path.forget()
         elif placed:
             for kind in {node.type for node in placed.values()} & self._by_type.keys():
                 self._by_type[kind] = self._in_source_order(self._by_type[kind], placed)
+            self._by_path.put_in_order(list(placed.values()))
         else:
             return
-        self._by_path.forget()
         self.graph.paths.held()
 
     def _in_source_order(self, group: list[Node], placed: dict[int, Node]) -> list[Node]:

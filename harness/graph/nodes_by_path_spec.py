@@ -139,3 +139,19 @@ with description("the nodes of a practice holding thousands by path"):
 
         with it("should find each"):
             expect(len(self.practice.by_path.at("step-299"))).to(equal(1))
+
+    # Card a9d45fb6a011: a refresh puts the nodes it read again in source order among the others, and every node's path
+    # was worked out again after it, about 0.1 s of a story test edited by hand on this repository.
+    with context("once a few nodes are put in another place in the practice's order"):
+        with before.each:
+            held = self.practice.held
+            held.remove(self.practice.on_map)
+            held.insert(2, self.practice.on_map)
+            self.practice.by_path.put_in_order([self.practice.on_map])
+
+        with it("should find them at their paths in the practice's order"):
+            expect(self.practice.is_at("place-order", self.practice.in_scenarios, self.practice.on_map)).to(equal(True))
+
+        with it("should look at only those nodes again"):
+            self.practice.by_path.at("place-order")
+            expect(self.practice.times_read).to(equal(1))
