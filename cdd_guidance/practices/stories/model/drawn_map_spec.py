@@ -89,7 +89,8 @@ class _PartsOfMaps(_WholeMaps):
 
 
 def _drawn_twice(formats: _WholeMaps, format: str, sliced: bool, node: str) -> tuple[list[str], object]:
-    """The drawing after node is renamed, and after it is renamed back, and what the drawing is keyed by then."""
+    """The drawing after node is renamed, and after it is renamed back, and the cells the next edit of node keeps of it
+    then (*DrawnBefore* ``of_its_edit``)."""
     was, name, now = _RENAMES[node]
     wrapped = ThinSlicedMap if sliced else lambda story_map: story_map
     root = Path(SPEC_FOLDERS.made())
@@ -103,7 +104,7 @@ def _drawn_twice(formats: _WholeMaps, format: str, sliced: bool, node: str) -> t
         graph.model = wrapped(renamed)
         again.renamed(formats, graph, [file], before_edit, to)
         drawn.append(drawing.read_text(encoding="utf-8"))
-    return drawn, again.before(formats, graph, file, root, was).drawn
+    return drawn, again.before(formats, graph, file, root, was).of_its_edit().drawn
 
 
 with description("a rename of a story, a sub-epic and an epic, in each drawing of a story map") as self:
@@ -117,7 +118,7 @@ with description("a rename of a story, a sub-epic and an epic, in each drawing o
     with it("should write the drawing a render of the whole map writes, renamed and renamed back"):
         expect([what for what, (whole, alone) in self.drawn.items() if alone[0] != whole[0]]).to(equal([]))
 
-    with it("should key the drawing's cells as a render of the whole map does, for the next edit"):
+    with it("should key the cells the next edit keeps as a render of the whole map does"):
         expect([what for what, (whole, alone) in self.drawn.items() if alone[1] != whole[1]]).to(equal([]))
 
 

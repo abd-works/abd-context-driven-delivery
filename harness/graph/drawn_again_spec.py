@@ -105,6 +105,11 @@ with description("a drawing whose formats say the parts it draws") as self:
             self.again.drawn_from_graph(self.formats, self.graph, [self.file])
             expect(self.drawing.read_text(encoding="utf-8")).to(contain('id="n--gift"'))
 
+    with context("drawn again with the graph changed in nothing it shows"):
+        with it("should render nothing, the drawing standing as a render writes it"):
+            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+            expect(self.formats.renders).to(equal(1))
+
     with context("changed by hand, then drawn again by a graph that never wrote it"):
         with it("should render the model over it"):
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('value="Line"', 'value="Row"'), encoding="utf-8")
@@ -348,11 +353,14 @@ with description("a drawing of a practice that says the parts its drawings show"
         # Drawn again over the note, so the drawing is as a render writes it.
         again.drawn_from_graph(formats, graph, [self.file])
         kept = again.before(formats, graph, self.file, self.root, "m/order")
+        counted = formats.nodes_drawn
         if moved:
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('x="440"', 'x="700"'), encoding="utf-8")
             stamps.taken_as_they_are()
         graph.model = after
         again.renamed(formats, graph, [self.file], kept, now)
+        # How many nodes the renders of the rename drew, once the drawing was found as it stood before it.
+        self.drawn_by_rename = formats.nodes_drawn - counted
         return self.drawing.read_text(encoding="utf-8")
 
     with context("that renames a node with a node under it"):
@@ -363,6 +371,9 @@ with description("a drawing of a practice that says the parts its drawings show"
 
         with it("should write the drawing a render of the whole model writes"):
             expect(self.alone).to(equal(self.whole))
+
+        with it("should render only the renamed node and the node under it after the rename"):
+            expect(self.drawn_by_rename).to(equal(2))
 
     with context("that renames a node a person moved the cells beside"):
         with before.each:
@@ -390,6 +401,9 @@ with description("a drawing of a practice that says the parts its drawings show"
 
         with it("should write the drawing a render of the whole model writes"):
             expect(self.alone).to(equal(self.whole))
+
+        with it("should render the whole model, which draws the other change too"):
+            expect(self.drawn_by_rename).to(equal(3))
 
 
 class _EditsOfADrawing:

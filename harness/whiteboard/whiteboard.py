@@ -461,15 +461,32 @@ class Whiteboard:
         published it, first in the file, and everything else it holds as it was; with no board, the text keeps no
         address at all. Text that is no whiteboard file is refused as an *UnreadableBoard*, since no board is
         published from it."""
+        return cls._published(cls._saved(text), board)
+
+    @classmethod
+    def titled_and_published_to(cls, text: str, file: Path, board: str) -> str:
+        """The ``.whiteboard`` file text titled for file (``titled_for``) and kept as published to board
+        (``published_to``), read and written once: each write of a board of this repository's story map took 30 ms."""
+        saved = cls._saved(text)
+        saved["title"] = cls.title_of(file)
+        return cls._published(saved, board)
+
+    @classmethod
+    def _published(cls, saved: Dict[str, object], board: str) -> str:
+        rest = {key: value for key, value in saved.items() if key not in (cls.BOARD, cls.PUBLISHED_BY, cls.PUBLISHED_FROM)}
+        published = {cls.BOARD: board, cls.PUBLISHED_BY: cls._home().as_posix()} if board else {}
+        return json.dumps({**published, **rest}, indent=1, ensure_ascii=False)
+
+    @classmethod
+    def _saved(cls, text: str) -> Dict[str, object]:
+        """What the ``.whiteboard`` file text holds; refused as an *UnreadableBoard* when it is no whiteboard file."""
         try:
             saved = json.loads(text)
         except (TypeError, ValueError) as error:
             raise UnreadableBoard(f"Not a whiteboard file: {error}") from error
         if not isinstance(saved, dict) or not isinstance(saved.get("elements"), dict):
             raise UnreadableBoard("Not a whiteboard file: it holds no elements")
-        rest = {key: value for key, value in saved.items() if key not in (cls.BOARD, cls.PUBLISHED_BY, cls.PUBLISHED_FROM)}
-        published = {cls.BOARD: board, cls.PUBLISHED_BY: cls._home().as_posix()} if board else {}
-        return json.dumps({**published, **rest}, indent=1, ensure_ascii=False)
+        return saved
 
     @classmethod
     def _home(cls) -> Path:
@@ -488,12 +505,7 @@ class Whiteboard:
     def titled_for(cls, text: str, file: Path) -> str:
         """The ``.whiteboard`` file text titled for file (``title_of``), with everything else it holds as it was. This is
         the one place a board gets its title. Text that is no whiteboard file is refused as an *UnreadableBoard*."""
-        try:
-            saved = json.loads(text)
-        except (TypeError, ValueError) as error:
-            raise UnreadableBoard(f"Not a whiteboard file: {error}") from error
-        if not isinstance(saved, dict) or not isinstance(saved.get("elements"), dict):
-            raise UnreadableBoard("Not a whiteboard file: it holds no elements")
+        saved = cls._saved(text)
         saved["title"] = cls.title_of(file)
         return json.dumps(saved, indent=1, ensure_ascii=False)
 

@@ -1245,9 +1245,14 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def shown_with_hand_edits(self) -> StoryMap:
         """The map as shown, its file and the drawings and thin slice beside it first read again when a hand changed them
         since the graph read them (``GraphReads.read_changed_by_hand``), so a person who edits the map by hand sees the
-        edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes."""
+        edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes.
+        A map an edit saved, taken by this call to be shown, is kept again for the next call while the graph has changed
+        in nothing since (*MapsKeptAfterEdits*), since showing it edits nothing: the Story editor shows the map before
+        each edit, and the edit then made the map from the graph again, 0.1 s of a story's rename (card 1c8992500983)."""
         if self.graph.reads.read_changed_by_hand([self._path, *map_files_beside(self._path)]):
             return self._made_from_graph()
+        if self._still_as_saved:
+            MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
         return self._model
 
     def keep_held_still(self) -> None:

@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
+from harness.graph.parts_drawn import PartsDrawn, parts_drawn
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import DrawnPart, RenderRequest
@@ -43,7 +44,9 @@ class DrawnBefore:
     practice's adapter gave its cells then, each keyed by the paths of the nodes it draws (``DrawnAgain.ids``), the
     path the edited node had on the knowledge graph then, which a rename finds its cells' keys under, and the last
     change of the graph's Change Log then, whose paths the keys hold (at; none for a graph that keeps no Change Log, or
-    a change kept before drawings kept it).
+    a change kept before drawings kept it), and the name the drawing showed the edited node by then, which a rename
+    drawn over the renamed node's cells alone undoes on the parts the model shows now to tell they are the parts the
+    drawing drew (name; empty when it was not found so, *DrawnAgain* ``renamed``).
 
     The drawing is drawn after the edit's answer, on a thread that may take the Change Log's turn only once the next
     edit is taken, so the graph it draws may hold later edits too. The keys are brought to the graph's now through every
@@ -55,6 +58,7 @@ class DrawnBefore:
     drawn: DrawnKeys
     path: str = ""
     at: int | None = None
+    name: str = ""
 
     @property
     def ids(self) -> tuple[str, ...]:
@@ -70,13 +74,14 @@ class DrawnBefore:
     def said(self) -> dict[str, Any]:
         """This as a change keeps it."""
         at = {"at": self.at} if self.at is not None else {}
-        return {"drawing": self.drawing, "file": self.file, "path": self.path, **at, **self.drawn.said()}
+        name = {"name": self.name} if self.name else {}
+        return {"drawing": self.drawing, "file": self.file, "path": self.path, **at, **name, **self.drawn.said()}
 
     @classmethod
     def from_said(cls, said: dict[str, Any]) -> DrawnBefore:
         """What a change keeps (``said``)."""
         at = said.get("at")
-        return cls(str(said["drawing"]), str(said["file"]), DrawnKeys.from_said(said), str(said.get("path", "")), int(at) if at is not None else None)
+        return cls(str(said["drawing"]), str(said["file"]), DrawnKeys.from_said(said), str(said.get("path", "")), int(at) if at is not None else None, str(said.get("name", "")))
 
     def drawn_now(self, log: Any, now: str) -> DrawnKeys:
         """The keys a render of the graph now gives the cells drawn before the edit: each path where every change log
@@ -125,11 +130,16 @@ class DrawnAgain:
 
     def drawn(self, formats: Any, drawn: object, graph: Any) -> None:
         """Draw drawn, a model graph holds, over the drawing through formats, the practice's, keeping what only the
-        drawing held."""
+        drawing held. Nothing is rendered when the drawing is as the graph last wrote it and drew the parts drawn shows
+        (*PartsDrawn*), since a render would write it as it is: a story added to the story map, which no increment
+        delivers, changes nothing the thin slice shows (card 1c8992500983)."""
         held = self._held
+        parts = formats.drawn_parts(drawn)
+        if parts is not None and self._parts.draws(self._drawing, held, parts):
+            return
         apart = self._rendered_apart(formats, drawn, graph, held, held)
         rendered = apart[0] if apart is not None else formats.render(RenderRequest(self._format, previous=held, drawn=drawn))
-        self._kept_onto(held, rendered, held)
+        self._kept_onto(held, rendered, held, parts)
 
     def _rendered_apart(self, formats: Any, drawn: object, graph: Any, onto: str, held: str) -> tuple[Any, dict[str, Any]] | None:
         """drawn rendered onto onto, with the keys of the cells it said, while this thread lets go of the graph, when it
@@ -145,17 +155,19 @@ class DrawnAgain:
                 rendered = apart.render(RenderRequest(self._format, previous=onto, drawn=drawn))
         return (rendered, said) if self._held == held else None
 
-    def _kept_onto(self, before: str, rendered: Any, held: str) -> None:
+    def _kept_onto(self, before: str, rendered: Any, held: str, parts: tuple[DrawnPart, ...] | None = None) -> None:
         """Write rendered, a render of the model, onto before, the drawing as it is to be drawn over, keeping each cell
         a person placed where they placed it and what only the drawing held (*KeptDocument*); held is the drawing as it
-        was read for this draw."""
-        self._written(self._merged(before, rendered), held)
+        was read for this draw, and parts the parts of the model rendered, kept beside its stamp (*PartsDrawn*)."""
+        text = self._merged(before, rendered)
+        self._written(text, held)
+        self._parts.keep(self._drawing, text, parts)
 
     def _merged(self, before: str, rendered: Any) -> str:
         """rendered, a render of the model, as it is written onto before."""
         kept = KeptDocument(self._format, rendered.layout_kept, self._drawing, rewritten=rendered.rewritten).onto(before, str(rendered.content)).text
         if Path(self._drawing).suffix == Whiteboard.SUFFIX:
-            kept = Whiteboard.published_to(Whiteboard.titled_for(kept, self._drawing), Whiteboard.board_in(before, self._drawing))
+            kept = Whiteboard.titled_and_published_to(kept, self._drawing, Whiteboard.board_in(before, self._drawing))
         return kept
 
     def drawn_from_graph(self, formats: Any, graph: Any, files: list[Path]) -> bool:
@@ -169,34 +181,41 @@ class DrawnAgain:
 
     def before(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
         """What the drawing draws of file, the file it is beside, before an edit the graph has yet to take of the node
-        at path, each file's path from root, the project's folder (*DrawnBefore*)."""
-        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), self.ids(formats, graph, [file]), path, graph.changes.last_position)
+        at path, each file's path from root, the project's folder (*DrawnBefore*): the cells of the part of the model
+        that holds the node, rendered alone, with the name the drawing shows the node by (``_drawn_alone``), else of the
+        whole model (``ids``). The whole story map and thin slice rendered before a story's rename, for their four
+        drawings, took a third of the rename (card 1c8992500983)."""
+        alone = self._drawn_alone(formats, graph, [file], path)
+        keys, name = alone if alone is not None else (self.ids(formats, graph, [file]), "")
+        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path, graph.changes.last_position, name)
 
     def before_removal(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
         """What the drawing draws of file before a removal the graph has yet to take of the node at path: only the cells
         drawn for that node and the nodes under it, all a removal takes off (*DrawnBefore* ``of_its_node``), found by
-        rendering the part of the model that holds them alone (``_ids_alone``); as before any other edit (``before``) when
+        rendering the part of the model that holds them alone (``_drawn_alone``); every cell of the whole model when
         they cannot be told so."""
-        keys = self._ids_alone(formats, graph, [file], path)
-        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path, graph.changes.last_position) if keys is not None else self.before(formats, graph, file, root, path)
+        alone = self._drawn_alone(formats, graph, [file], path)
+        keys = alone[0].under(path) if alone is not None else self.ids(formats, graph, [file])
+        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path, graph.changes.last_position)
 
-    def _ids_alone(self, formats: Any, graph: Any, files: list[Path], path: str) -> DrawnKeys | None:
-        """The ids a render of the model graph holds of files gives the cells of the node at path and of the nodes under
-        it, with only the part that holds them rendered; none when the practice draws no part alone, or another part has
-        the name or the last part of the path of one of them, which the render may tell apart by their order. The render
-        of the whole map before a story's removal, for its four drawings, was half of the removal (card 2f5349326f11)."""
+    def _drawn_alone(self, formats: Any, graph: Any, files: list[Path], path: str) -> tuple[DrawnKeys, str] | None:
+        """The ids a render of the part of the model graph holds of files that holds the node at path gives its cells,
+        with the name a drawing shows the node by (empty, with no cells, when it shows no part at path or under it);
+        none when the practice draws no part alone, or another part has the name or the last part of the path of the
+        node or one under it, which the render may tell apart by their order. The render of the whole map before a
+        story's removal, for its four drawings, was half of the removal (card 2f5349326f11)."""
         drawn = formats.drawn_for(self._format, graph, files)
         parts = formats.drawn_parts(drawn) if drawn is not None else None
         if parts is None:
             return None
-        own = [part for part in parts if part.path == path or part.path.startswith(f"{path}/")]
+        own = [part for part in parts if _at_or_under(part.path, path)]
         if not own:
-            return DrawnKeys()
+            return DrawnKeys(), ""
         named = {said for part in own for said in (part.name, part.path.rsplit("/", 1)[-1])}
-        ours = {part.path for part in own}
-        if any(part.path not in ours and (part.name in named or part.path.rsplit("/", 1)[-1] in named) for part in parts):
+        if any(not _at_or_under(part.path, path) and (part.name in named or part.path.rsplit("/", 1)[-1] in named) for part in parts):
             return None
-        return self._rendered_alone(formats, formats.part_drawn(drawn, path))[0].under(path)
+        name = next((part.name for part in own if part.path == path), "")
+        return self._rendered_alone(formats, formats.part_drawn(drawn, path))[0], name
 
     def ids(self, formats: Any, graph: Any, files: list[Path]) -> DrawnKeys:
         """The ids the practice's adapter gives the cells of the model graph holds of files, the file the drawing is
@@ -237,14 +256,44 @@ class DrawnAgain:
         if drawn is None:
             return False
         on_disk, ids, drawn_before = self._held, DrawnIds(self._format), before.drawn_now(graph.changes, now)
-        over = _over_drawing(formats, formats.drawn_parts(drawn))
+        parts = formats.drawn_parts(drawn)
+        if parts is not None and self._renamed_alone(formats, drawn, parts, on_disk, before, drawn_before, now):
+            return True
+        over = _over_drawing(formats, parts)
         with DrawnPaths.held(drawn_before), _saying_ids_only(over):
             after, rendered = self._rendered_alone(formats, drawn, onto=on_disk if over else "")
         held = ids.taken_out(on_disk, [*ids.unpaired(drawn_before, after), *before.gone_now(graph.changes)])
         held = ids.rekeyed(held, ids.paired(drawn_before, after))
         if over:
             after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
-        self._kept_onto(held, rendered, on_disk)
+        self._kept_onto(held, rendered, on_disk, parts)
+        return True
+
+    def _renamed_alone(self, formats: Any, drawn: object, parts: tuple[DrawnPart, ...], on_disk: str, before: DrawnBefore, drawn_before: DrawnKeys, now: str) -> bool:
+        """Draw a rename of the node at before's path to now over the cells of that node and of the nodes under it
+        alone, rendering only the part of drawn that holds it, when the drawing, read once from disk (on_disk), is as the
+        graph last wrote it and drew parts with the rename undone (*PartsDrawn*): the cells drawn before (drawn_before,
+        keyed by the paths now) given the ids the part's render gives the cells drawn for the same nodes, and the renamed
+        node's own cells its words, every other character as it was (*DrawnIds* ``cells_renamed``); a drawing that
+        shows the node nowhere is left as it is. Whether it could: anything else the model changed since, a name
+        another part has too, or a cell the part draws that the drawing did not, and the whole model is drawn. Drawn
+        whole, a story's rename on this repository's story map and thin slice took 1 s (card 1c8992500983)."""
+        if not any(part.path == now for part in parts):
+            return not before.name and self._parts.draws(self._drawing, on_disk, parts)
+        if not before.name or _named_alike(parts, before.path, now, before.name):
+            return False
+        if not self._parts.draws(self._drawing, on_disk, _parts_before_rename(parts, before.path, now, before.name)):
+            return False
+        part, rendered = self._rendered_alone(formats, formats.part_drawn(drawn, now))
+        renamed = _ids_renamed(drawn_before, part, now, on_disk)
+        if renamed is None:
+            return False
+        ids = DrawnIds(self._format)
+        text = ids.cells_renamed(on_disk, renamed, ids.words_on(str(rendered.content), [cell for cell, key in part.keys.items() if now in key[:-1]]))
+        if text is None:
+            return False
+        self._written(text, on_disk)
+        self._parts.keep(self._drawing, text, parts)
         return True
 
     def removed(self, formats: Any, graph: Any, files: list[Path], before: DrawnBefore) -> bool:
@@ -263,7 +312,12 @@ class DrawnAgain:
         (removed, *DrawnBefore* ``of_its_node``), each cell drawn inside one and each arrow that joins one, every other
         line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths."""
         held = self._held
-        self._written(DrawnIds(self._format).taken_out(held, removed.of_its_node().ids), held)
+        text = DrawnIds(self._format).taken_out(held, removed.of_its_node().ids)
+        self._written(text, held)
+        if text != held:
+            # The parts the drawing draws now are known to no one; a drawing that drew none of the removal's cells
+            # still draws what it drew.
+            self._parts.keep(self._drawing, text, None)
 
     def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its
@@ -276,6 +330,11 @@ class DrawnAgain:
             with DrawnPaths.gathering() as keys:
                 rendered = formats.render(RenderRequest(self._format, previous=onto, drawn=drawn))
         return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
+
+    @property
+    def _parts(self) -> PartsDrawn:
+        """What the graph keeps of the parts each drawing it wrote draws, beside its stamps (*PartsDrawn*)."""
+        return parts_drawn(self._stamps)
 
     @property
     def _held(self) -> str:
@@ -296,6 +355,43 @@ class DrawnAgain:
             self._stamps.write(self._drawing, text, self._by)
         elif text:
             self._stamps.stamp(self._drawing, text, self._by)
+
+
+def _at_or_under(path: str, node: str) -> bool:
+    """Whether path is node's path or the path of a node under it."""
+    return path == node or path.startswith(f"{node}/")
+
+
+def _parts_before_rename(parts: tuple[DrawnPart, ...], was: str, now: str, name: str) -> tuple[DrawnPart, ...]:
+    """parts, a model's as a drawing shows them once the node at was is renamed to now, as they were before: each path
+    at now or under it written under was, and the node itself showing name."""
+    def undone(part: DrawnPart) -> DrawnPart:
+        if not _at_or_under(part.path, now):
+            return part
+        return part._replace(path=was + part.path[len(now):], name=name if part.path == now else part.name)
+    return tuple(undone(part) for part in parts)
+
+
+def _named_alike(parts: tuple[DrawnPart, ...], was: str, now: str, name: str) -> bool:
+    """Whether a part of parts other than the one at now has the renamed node's old or new name, or a path ending as was
+    or now does, which a drawing may tell apart from it by their order alone."""
+    names = {name, *(part.name for part in parts if part.path == now)}
+    ends = {was.rsplit("/", 1)[-1], now.rsplit("/", 1)[-1]}
+    return any(part.path != now and (part.name in names or part.path.rsplit("/", 1)[-1] in ends) for part in parts)
+
+
+def _ids_renamed(before: DrawnKeys, part: DrawnKeys, now: str, on_disk: str) -> dict[str, str] | None:
+    """Each id the render before the rename gave a cell drawn for the renamed node or a node under it (before, keyed by
+    the paths now), with the id part, a render of the part that holds them after the rename, gives the cell drawn for
+    the same nodes; none when one draws a cell for them the other does not, part draws a cell for no node that before
+    did not draw, or a new id is one the drawing (on_disk) names already."""
+    held = {key: cell for cell, key in before.under(now).keys.items()}
+    drawn = {key: cell for cell, key in part.under(now).keys.items()}
+    known = set(before.ids)
+    if not held or held.keys() != drawn.keys() or any(cell not in part.keys and cell not in known for cell in part.ids):
+        return None
+    renamed = {cell: drawn[key] for key, cell in held.items() if drawn[key] != cell}
+    return None if any(f'"{cell}"' in on_disk for cell in renamed.values()) else renamed
 
 
 def _over_drawing(formats: Any, parts: tuple[DrawnPart, ...] | None) -> bool:
