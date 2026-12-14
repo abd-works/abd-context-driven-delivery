@@ -1018,3 +1018,34 @@ the checks (0.09-0.13 s). Of the model document's 1.3-1.5 s, Clean Engineering's
 checked files' saved texts after the build (`GraphBuild._finish`, `SavedGraph.from_read`, harness/graph) 0.23-0.28 s.
 Without the server's collector settings the same validates vary by 0.3-0.5 s, a full collection of the graph landing
 in a different read each time.
+
+## Graph 0ac705f75cda: a check of one code file after a story's rename (2026-12-13)
+
+Measured on a clone of this repository at its commit, with main's saved graph copied in, through a throwaway cdd server
+(`drive_server.py`): a check of `harness/graph/node_lines.py` with one line added, a `story.rename` before each check.
+The first rename on the clone and the check after it (88-99 s, 93-100 s) read 819 story files whose hash differs
+between main's saved graph and the clone, a clone artifact, and are left out. Colours: <span style="color:green">green
+is better</span>.
+
+| What was timed | Before (7ad3eb299) | After (5e8e980f2) | Change |
+|---|---|---|---|
+| The check after a later story.rename | 19.8-19.9 s | 0.86-0.88 s, 1.98 s once | <span style="color:green">better</span> |
+| The story.rename itself | 0.53-0.55 s | 0.45-0.55 s | <span style="color:grey">about the same</span> |
+| The check with nothing changed | 0.27-0.28 s | 0.05-0.06 s | <span style="color:green">better</span> (c88c19d2c, 14489b43a) |
+| Files the worker reads again for the check after a rename | node_lines.py, story-map.md, thin-slice.md | node_lines.py | <span style="color:green">better</span> |
+
+- c88c19d2c: the check decides the edited file's fidelity from the nodes naming its lines, no *PracticeFiles* walk
+  (0.46 s a check).
+- 14489b43a: the check's checked graph holds the edited files' violations alone, not 4,045 nodes and 6,314 violations of
+  other files (14.4 MB written and read back a check).
+- 5e8e980f2: a refresh after node edits sends the kept worker the nodes the server's graph holds of the files those
+  edits wrote, with every edge touching them (*EditedNodes*), not those files to read again; the worker takes the change
+  between its own nodes of them and the sent ones, and leaves their rules to the catch-up. Reading the story map and
+  thin slice again took the worker about 16 s (Stories' `read_working_copy` 11 s, Clean Engineering's 3.3 s, its
+  compared facts 1.9 s, since a refresh naming a markdown file runs every compared fact).
+
+What is left: once, with py-spy attached, the check after a rename took 18.6 s. A rename made while another build's
+worker runs with the reads let go (here a put-off read of the clone's changed story files) is noted as changed meanwhile
+(*ChangedMeanwhile*), and its files, story-map.md and thin-slice.md, are read again in a worker after that build
+(`GraphBuild.read_again_after_build`), which still reads the Stories practice again. Of the worker's 1.1 s for a plain
+check, Clean Engineering's compared facts (`ComparedFacts.record`) take about 0.36 s.
