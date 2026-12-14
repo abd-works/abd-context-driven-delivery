@@ -74,21 +74,77 @@ $runFolderPrefix = "cdd-run-"
 $staleRunHours = 24
 $script:batchCount = 0
 
+# How long the run keeps removing its folder while another process removes folders in it too: each spec process's
+# folder reaper (space/session/spec_support/folder_reaper.py) removes that process's folders once it ends, retrying for
+# up to a minute while the process's children let go of them, so the run's own removal meets files and folders that
+# vanish under it ("Could not find file", "The system cannot find the file specified") and has to look again.
+$runFolderRemovalSeconds = 30
+$runFolderRetryMilliseconds = 500
+
 function Remove-RunFolder {
     # Windows PowerShell 5.1 cannot remove a path past 260 characters ("Could not find a part of the path"), as the specs
-    # of long story test paths make; the \\?\ prefix lets it. A folder a spec copied from this repository's folders
-    # carries Windows' read-only mark, and one marked hidden or system is refused as well ("Access to the path is denied"),
-    # so every mark is cleared before the removal. A folder that stays is named with the error, so nobody finds it later.
+    # of long story test paths make; the \\?\ prefix lets it. Each pass removes what it can and the run looks again until
+    # the folder is gone, since a folder reaper may be removing the same files. A folder that stays is named with the
+    # error, so nobody finds it later.
     param([string]$Folder)
     $long = "\\?\$Folder"
-    if (-not (Test-Path -LiteralPath $long)) { return }
-    (@(Get-Item -LiteralPath $long -Force) + @(Get-ChildItem -LiteralPath $long -Recurse -Force -ErrorAction SilentlyContinue)) |
-        ForEach-Object { try { $_.Attributes = [IO.FileAttributes]::Normal } catch { } }
-    $removeError = $null
-    Remove-Item -LiteralPath $long -Recurse -Force -ErrorAction SilentlyContinue -ErrorVariable removeError
+    $deadline = (Get-Date).AddSeconds($runFolderRemovalSeconds)
+    $reason = ""
+    while (Test-Path -LiteralPath $long) {
+        $reason = Remove-FolderTree ([IO.DirectoryInfo]::new($long))
+        if (-not (Test-Path -LiteralPath $long) -or (Get-Date) -gt $deadline) { break }
+        Start-Sleep -Milliseconds $runFolderRetryMilliseconds
+    }
     if (Test-Path -LiteralPath $long) {
-        $reason = if ($removeError) { ($removeError | Select-Object -First 1).ToString() } else { "it is still there" }
-        Write-Host "COULD NOT REMOVE the run folder $Folder : $reason"
+        if (-not $reason) { $reason = "it is still there" }
+        Write-Host -ForegroundColor Red "COULD NOT REMOVE the run folder $Folder : $reason"
+    }
+}
+
+function Remove-FolderTree {
+    # Remove folder and all it holds, answering the first error that left something, or nothing once all is gone. A file
+    # or folder gone before it is reached was removed by another process and is no error. A folder a spec copied from this
+    # repository's folders carries Windows' read-only mark, and one marked hidden or system is refused as well ("Access
+    # to the path is denied"), so each mark is cleared before the removal. A link to a folder (a junction, as a spec makes
+    # to a virtual environment or another checkout's .sessions) is removed as a link and never walked into, since the
+    # folder it leads to is not the run's.
+    param([IO.DirectoryInfo]$Folder)
+    $reason = ""
+    try {
+        $entries = @($Folder.GetFileSystemInfos())
+    } catch [IO.DirectoryNotFoundException] {
+        return ""
+    } catch {
+        return $_.Exception.Message
+    }
+    foreach ($entry in $entries) {
+        if ($entry -is [IO.DirectoryInfo] -and -not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            $inner = Remove-FolderTree $entry
+            if ($inner -and -not $reason) { $reason = $inner }
+            continue
+        }
+        $removed = Remove-FileSystemEntry $entry
+        if ($removed -and -not $reason) { $reason = $removed }
+    }
+    $removed = Remove-FileSystemEntry $Folder
+    if ($removed -and -not $reason) { $reason = $removed }
+    return $reason
+}
+
+function Remove-FileSystemEntry {
+    # Remove one file, link or emptied folder with its marks cleared, answering the error that kept it, or nothing.
+    param([IO.FileSystemInfo]$Entry)
+    try {
+        $Entry.Attributes = [IO.FileAttributes]::Normal
+        $Entry.Delete()
+        return ""
+    } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+        return ""
+    } catch {
+        $inner = $_.Exception
+        while ($inner.InnerException) { $inner = $inner.InnerException }
+        if ($inner -is [IO.FileNotFoundException] -or $inner -is [IO.DirectoryNotFoundException]) { return "" }
+        return "$($Entry.FullName): $($inner.Message)"
     }
 }
 

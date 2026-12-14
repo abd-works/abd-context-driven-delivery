@@ -233,6 +233,57 @@ with description("the run folder of a run whose spec left read-only folders") as
         expect(sorted(entry.name for entry in self.temp.iterdir())).to(equal([]))
 
 
+# A spec that leaves a process making folders in its temporary folder and then removing them one by one after the spec
+# has ended, as each spec process's folder reaper removes that process's folders while the run removes its own folder:
+# files and folders vanished under the run's removal, which stopped on "The system cannot find the file specified",
+# "Could not find file" or "The directory is not empty" and left the run folder with 166 folders in it (card 4e9a794fde8c).
+REAPED_SPEC = ('import subprocess\nimport sys\nimport tempfile\nfrom mamba import description, it\n\n'
+               'REAPER = ("import os, shutil, sys, time\\n"\n'
+               '          "root = os.path.join(sys.argv[1], \'cdd-s-reaped\')\\n"\n'
+               '          "for number in range(200):\\n"\n'
+               '          "    folder = os.path.join(root, f\'folder-{number:03}\', \'inner\')\\n"\n'
+               '          "    os.makedirs(folder)\\n"\n'
+               '          "    open(os.path.join(folder, \'scenarios.md\'), \'w\').write(\'held\')\\n"\n'
+               '          "for name in sorted(os.listdir(root)):\\n"\n'
+               '          "    shutil.rmtree(os.path.join(root, name), ignore_errors=True)\\n"\n'
+               '          "    time.sleep(0.01)\\n")\n\n'
+               'with description("a spec whose folders another process removes after it ends"):\n'
+               '    with it("should pass"):\n'
+               '        subprocess.Popen([sys.executable, "-c", REAPER, tempfile.gettempdir()],\n'
+               '                         creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)\n')
+
+
+with description("the run folder of a run whose spec's folders another process removes as the run ends") as self:
+    with before.all:
+        self.root = Path(SPEC_FOLDERS.made(prefix="test-ps1-reaped-"))
+        planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
+                   "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
+                   "reaped/reaped_spec.py": REAPED_SPEC}
+        for name, text in planted.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        self.temp = self.root / "temp"
+        self.temp.mkdir()
+        environment = {**UNRECORDED, "TEMP": str(self.temp), "TMP": str(self.temp),
+                       "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"),
+                   "-Path", "reaped/reaped_spec.py"]
+        self.run = subprocess.run(command, cwd=self.root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=RUN_SECONDS, check=False)
+
+    with after.all:
+        shutil.rmtree(f"\\\\?\\{self.root}", ignore_errors=True)
+
+    with it("should run the spec that left the process"):
+        expect(self.run.stdout).to(contain("1/1 files passed"))
+
+    with it("should remove the run folder and all it holds"):
+        expect(sorted(entry.name for entry in self.temp.iterdir())).to(equal([]))
+
+    with it("should name no run folder it could not remove"):
+        expect(self.run.stdout).not_to(contain("COULD NOT REMOVE"))
+
+
 # A spec whose process leaves another one running in its temporary folder, which Windows will not remove while it runs.
 HELD_SPEC = ('import os\nimport subprocess\nimport sys\nimport tempfile\nfrom mamba import description, it\n\nwith description("a spec that leaves a process in its folder"):\n'
              '    with it("should pass"):\n        folder = os.path.join(tempfile.gettempdir(), "held")\n        os.makedirs(folder)\n'
