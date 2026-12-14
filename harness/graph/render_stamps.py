@@ -140,6 +140,23 @@ class SavedStamps:
         """The stamps as JSON keeps them with a saved graph: the project, and each stamp by its drawing's path from it."""
         return {"project": self.project.as_posix(), "drawings": {self._name_of(file): stamp.record for file, stamp in sorted(self.stamps.items())}}
 
+    def rooted_at(self, project: Path) -> SavedStamps:
+        """These stamps under project, the folder whose saved graph file read them: each drawing named in the record from
+        the project the record names is taken at the same name under project, so a graph.json copied to another checkout
+        says nothing of the old checkout's drawings (card 8ccf373dd0e5); a drawing outside the project keeps its whole
+        path."""
+        rooted = Path(project).resolve()
+        if rooted == self.project:
+            return self
+        return SavedStamps(rooted, {self._under(rooted, file): stamp for file, stamp in self.stamps.items()}, self.whole)
+
+    def _under(self, project: Path, file: Path) -> Path:
+        """file at the same name under project, as the record names it; a file outside this project as it is."""
+        try:
+            return (project / file.relative_to(self.project)).resolve()
+        except ValueError:
+            return file
+
     def over(self, kept: SavedStamps | None) -> SavedStamps:
         """These stamps as a save writes them over kept, those its file holds: as they are when they are whole or the file
         holds none; else with the file's stamp of each drawing these do not stamp. What is written is whole."""

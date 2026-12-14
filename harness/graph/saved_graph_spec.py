@@ -318,21 +318,22 @@ with description("a saved graph"):
     with context("saved with the render stamps of a drawing"):
         with before.all:
             self.key = GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, [])
-            self.drawing = (self.root / "ux" / "book-details.drawio").resolve()
-            self.other = (self.root / "ux" / "cart.drawio").resolve()
+            self.project = (self.root / "stamped").resolve()
+            self.drawing = self.project / "ux" / "book-details.drawio"
+            self.other = self.project / "ux" / "cart.drawio"
             self.stamp = RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"))
             self.newer = RenderStamp(43, 1_700_000_000_000_000_001, b"\x02" * 16, False, RenderedBy("ux", "mockup"))
-            self.stamps = SavedStamps(self.root.resolve(), {self.drawing: self.stamp})
+            self.stamps = SavedStamps(self.project, {self.drawing: self.stamp})
 
         with before.each:
-            self.server = SavedGraphFile(self.root / "stamped", lambda message: None)
+            self.server = SavedGraphFile(self.project, lambda message: None)
             self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])).with_rendered(self.stamps))
 
         with it("should keep them beside its manifest in its document"):
             expect(json.loads(self.server.path.read_text(encoding="utf-8"))["rendered"]).to(equal(self.stamps.record))
 
         with it("should keep the stamps the file holds when a worker's file, which never read it, saves"):
-            SavedGraphFile(self.root / "stamped", lambda message: None).save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
+            SavedGraphFile(self.project, lambda message: None).save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
             expect(self.server.read().rendered).to(equal(self.stamps))
 
         with it("should keep the stamps the file holds when the file that last wrote it saves again"):
@@ -344,16 +345,34 @@ with description("a saved graph"):
             expect(self.server.read().rendered).to(equal(self.stamps))
 
         with it("should put the stamps a graph took before it restored any over those the file holds"):
-            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.root.resolve(), {self.other: self.newer}, whole=False)))
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {self.other: self.newer}, whole=False)))
             expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
 
         with it("should put them over those the file holds when a file that never read it saves them"):
-            SavedGraphFile(self.root / "stamped", lambda message: None).save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.root.resolve(), {self.other: self.newer}, whole=False)))
+            SavedGraphFile(self.project, lambda message: None).save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {self.other: self.newer}, whole=False)))
             expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
 
         with it("should write no stamps once a graph that holds every stamp it keeps has none"):
-            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.root.resolve(), {})))
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {})))
             expect(self.server.read().rendered.stamps).to(equal({}))
+
+        # Card 8ccf373dd0e5: the stamps were read under the project the record names, so a graph.json copied to another
+        # checkout restored the old checkout's drawings, which match no file of the checkout reading it.
+        with context("copied to another checkout"):
+            with before.each:
+                self.copy = (self.root / "copied").resolve()
+                (self.copy / ".context").mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(self.server.path, self.copy / ".context" / "graph.json")
+
+            with it("should read its stamps back under the checkout reading it"):
+                expect(SavedGraphFile(self.copy, lambda message: None).read().rendered.stamps).to(equal({self.copy / "ux" / "book-details.drawio": self.stamp}))
+
+            with it("should carry its stamps under the checkout reading it when it refuses the copy as made under another key"):
+                try:
+                    SavedGraphFile(self.copy, lambda message: None).kept_for(GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.copy.as_posix()}, []))
+                except SavedGraphUnusable as unusable:
+                    self.refused = unusable
+                expect(self.refused.rendered.stamps).to(equal({self.copy / "ux" / "book-details.drawio": self.stamp}))
 
     with context("saved again by the same file, holding every practice it saved before"):
         with before.all:

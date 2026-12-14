@@ -894,7 +894,10 @@ every other takes its saved one (card 24d58cf0409a). A graph read whole again be
 saved graph cannot be used, its graph key differing or its shape older, as after an upgrade, still keeps the stamps the
 file holds whose drawing still matches (`restored_still_matching`, card 9fc3aeeed014), since stamps say what is on disk,
 not what the graph was made under: *SavedGraphUnusable* carries them (`rendered`) from the read that refused the file,
-so graph.json is read no extra time, and a drawing changed since keeps no stamp.
+so graph.json is read no extra time, and a drawing changed since keeps no stamp. *SavedGraphFile* reads the stamps
+under its own folder (`SavedStamps.rooted_at`), whatever project the record names, so a graph.json copied to another
+checkout, which its graph key already refuses, carries no stamp of the old checkout's drawings into the new one (card
+8ccf373dd0e5).
 
 A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
 the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
@@ -943,6 +946,8 @@ the graph keeps, so a save writes them as they are; not whole when the graph sta
 	// RenderStampsUnreadable naming what is wrong when record is not one
 + record: dict
 	// the project, and each stamp by its drawing's path from it
++ rooted_at(project: Path): SavedStamps
+	// each drawing at the same name under project, the folder whose saved graph file read them; one outside the project whole
 + over(kept: SavedStamps | None): SavedStamps
 	// as they are when whole or the file keeps none; else the file's stamp of each drawing these do not stamp, and these
 ---<<keeps>>--> RenderStamp

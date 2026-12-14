@@ -833,6 +833,8 @@ class SavedGraphFile:
 
     def __init__(self, folder: Path, report_progress: Callable[[str], None], path: Path | None = None) -> None:
         self.path = path if path is not None else folder / ".context" / GRAPH_FILE_NAME
+        # The folder whose graph the file keeps, which the render stamps it holds are read under (``_rooted``).
+        self._folder = folder
         self._report_progress = report_progress
         # Held by one holder at a time, in any process, while it is read or written (``save``).
         self._file = JsonFile(self.path)
@@ -899,7 +901,7 @@ class SavedGraphFile:
         """The saved graph the copy at reading holds, its records handed to taker; ``SavedGraphUnusable`` naming why
         when it cannot be used."""
         try:
-            return SavedGraphRecords(reading).restored_into(taker)
+            return self._rooted(SavedGraphRecords(reading).restored_into(taker))
         except GraphManifestUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
         except RenderStampsUnreadable as unreadable:
@@ -940,7 +942,12 @@ class SavedGraphFile:
         except RenderStampsUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's render stamps cannot be read: {unreadable}")) from unreadable
         _let_go(document)
-        return saved
+        return self._rooted(saved)
+
+    def _rooted(self, saved: SavedGraph) -> SavedGraph:
+        """saved with the render stamps it keeps under this file's folder (``SavedStamps.rooted_at``): a graph.json
+        copied from another checkout names that checkout's drawings, none of them a file here (card 8ccf373dd0e5)."""
+        return saved if saved.rendered is None else saved.with_rendered(saved.rendered.rooted_at(self._folder))
 
     def _rendered_of_outdated(self, document: GraphDocument) -> SavedStamps | None:
         """The render stamps document, a saved graph of another shape, keeps, as this shape writes them, such as a graph
@@ -950,7 +957,7 @@ class SavedGraphFile:
         if not isinstance(rendered, dict):
             return None
         try:
-            return SavedStamps.from_record(rendered)
+            return SavedStamps.from_record(rendered).rooted_at(self._folder)
         except RenderStampsUnreadable as unreadable:
             _LOG.warning("the render stamps the saved graph %s keeps in another shape cannot be read, so none are kept: %s", self.path, unreadable)
             return None
