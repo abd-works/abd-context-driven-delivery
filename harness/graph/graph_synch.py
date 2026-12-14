@@ -134,13 +134,8 @@ class GraphSynch:
     def _made_current(self) -> list[str]:
         """Read again, in one read of each practice, the files the changes waiting were made in, where they changed since
         the graph read them; the practices the graph then holds checked, so writing their changes reads no file."""
-        waiting: dict[str, dict[Path, None]] = {}
-        for each in self._graph.active_fidelity_formats:
-            if each.key in self.failed:
-                continue
-            for change in self._graph.changes.waiting_for(each):
-                waiting.setdefault(change.practice or each.practice, {})[self._graph.file_on_disk(change)] = None
+        waiting = self._graph.files_behind_on_log(self.failed)
         reads = self._graph.reads
         for practice, files in waiting.items():
-            reads.made_current_waiting(answers_a_chat(), [practice], list(files))
+            reads.made_current_waiting(answers_a_chat(), [practice], files)
         return [practice for practice in waiting if reads.holds_checked([practice])]

@@ -1123,7 +1123,7 @@ class ReplayedLog:
         self.builds_while_replaying = 0
         self.found: set[str] = set()
         build = counted(graph)
-        graph.practices_behind_on_log = lambda: ["clean_engineering"]
+        graph.files_behind_on_log = lambda: {"clean_engineering": [Path(graph.scope.folder) / FIRST]}
 
         def replayed() -> None:
             before = build.runs
@@ -1154,6 +1154,31 @@ with description("a graph opened again from the graph saved for its folder, repl
 
     with it("should replay against the files of the practice its changes wait on as they are now"):
         expect(self.replay.found).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
+
+
+# Card 9eb5fa46b8a1: the first edit after a restart read every changed file of each practice with a change waiting on the
+# log before it replayed the log, over a minute in the graph's worker on this repository.
+with description("a graph opened again by a chat's call, two of its files changed since it was saved, a change waiting on the log in one") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="replayed-for-chat-"))
+        saved_shop(self.folder)
+        for path, name in ((FIRST, "Trolley"), (WAITING[0], "Register")):
+            (self.folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+        graph = opened_again(self.folder)
+        self.put_off: list[str] = []
+        graph.reads.put_off.add = lambda paths, **options: self.put_off.extend(Path(path).name for path in paths)
+        self.replay = ReplayedLog(graph)
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+            graph.reads.current(False, ["ux"])
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should replay against the file the change was made in as it is now, the other as it was saved"):
+        expect(self.replay.found).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
+
+    with it("should read the other file after the call is answered"):
+        expect(self.put_off).to(equal(["till.py"]))
 
 
 class NestedBuilds:
