@@ -190,3 +190,79 @@ Each was queued for the robot whose theme owns the code (see the report to the l
 The measurements ran from the chat's scratchpad (`mem/measure.py`: the worker's start steps, a practice restored alone
 or the whole graph by node type and format; `mem/forms.py`: the nodes read in more than one form), removed when the
 card ended.
+
+# What makes a kept graph worker grow past 1.1 GB, measured on a copy — 2026-12-13
+
+Card d2e570a6f3d4, robot Graph. Code changed: `harness/graph/graph_worker.py` (commit 143f83f00).
+
+**Short answer.** A restored worker holds 1.1 GB; three things take it past 2 GB, and one of them kept growing. (1) A
+refresh that reads files parses them in the worker into model nodes, which hold far more than the plain nodes a restore
+makes: the first refresh of the 363 files the catch-up had left took the worker from 1.7 to 2.25 GB in one order. (2)
+Every check of a code file froze about 600,000 objects, 40 to 55 MB, much of it the nodes and rule objects it replaced,
+and nothing freed them until a walk of everything the worker keeps, due only every 20 orders: after eight checks a walk
+freed 2.15 million objects and 383 MB. With robots checking code all day, that is up to a gigabyte of garbage held
+between walks. (3) Python's allocator keeps the memory it once used: after that walk, 519 MB sat free inside its arenas,
+which Windows still counts as the process's. The fix: the worker now walks everything once its collections froze a
+million objects since the last walk, so growth over edits stopped.
+
+## How it was measured
+
+- A `git clone --shared` of main at 47e49daa6 in the chat's scratchpad, with the main session's saved graph copied in
+  (its folder paths rewritten to the clone's), and a CDD home and temp folder of its own.
+- A driver script started the cdd server's toolsets in its own process, on the clone, and called them as a chat does:
+  it opened the main session, warmed its kept worker as a chat's session warms it (`GraphReads.warm_worker`), caught up
+  (`GraphReads.catch_up`, stopped after 240 s with 363 of 594 files left, then read by the first edit's refresh), then
+  for 150 s renamed a story and back (`story.rename`), and checked a code file (`harness/graph/node_lines.py`, a line
+  added) and a scenarios file (a comment added) as the chat bar does after each edit (`session.check_changed_artifact`).
+- A probe loaded into the kept worker (`sitecustomize` on its path, nothing attached) answered between orders: private
+  bytes, objects frozen, Python's allocator (`sys._debugmallocstats`), every object by type, and each string the objects
+  hold, with the distinct ones. It also logged each order: its task, seconds, and private bytes before and after.
+- Two runs of the same steps, before and after the fix. Each figure is one run; runs vary by about 5 %.
+
+## Before and after
+
+Private bytes of the main session's kept worker (MB). The memory a walk of everything frees is the garbage frozen.
+
+| When | Before | After | Change |
+|---|---|---|---|
+| Worker warmed | 1,613 | 1,608 | <span style="color:gray">about the same</span> |
+| Catch-up stopped at 240 s | 1,710 | 1,673 | <span style="color:gray">about the same</span> |
+| First edit (its refresh read the 363 files left, 55 s) | 2,301 | 2,275 | <span style="color:gray">about the same</span> |
+| After 12 edits | 2,338 | 2,276 | <span style="color:green">better</span> |
+| After 20 edits | 2,385 | 2,281 | <span style="color:green">better</span> |
+| Grown over the edits after the first | 84 | 6 | <span style="color:green">better</span> |
+| Objects frozen after 20 edits | 7.47 million | 5.63 million | <span style="color:green">better</span> |
+| Garbage a walk of everything then freed | 2.15 million objects, 383 MB of blocks | 314,000 objects | <span style="color:green">better</span> |
+| Memory in use inside Python's allocator after 20 edits | 1,601 MB | 1,260 MB | <span style="color:green">better</span> |
+| Free memory Python's allocator keeps inside its arenas | 206 MB | 456 MB | <span style="color:red">worse</span>: the walks free garbage the allocator keeps for reuse, not hand back |
+| A check of the code file | 22.6-23.1 s | 22.7-23.1 s | <span style="color:gray">about the same</span> |
+| A check of the scenarios file | 1.6 s | 1.6 s | <span style="color:gray">about the same</span> |
+
+## What the worker holds, by object type (before the fix, after 20 edits)
+
+| Kind | After warm and catch-up | After 20 edits | What it is |
+|---|---|---|---|
+| dict | 688,000, 232 MB | 929,000, 416 MB | node facts, and the parsed nodes' fields |
+| list | 1.51 million, 134 MB | 2.32 million, 184 MB | |
+| Edge | 898,000 | 1.18 million | the graph's 446,000 edges, and again each edge the worker's last answer keeps (*AnsweredGraph*) |
+| Code bodies, call graphs, model children, typed members | 31,000 | 314,000 | Clean Engineering's parsed code (`CodeBody`, `CallGraph`, `ModelChildren`, `Typed`) |
+| Story links, steps, examples | 0 | 125,000 | Stories' parsed scenarios files (`NodeLinks`, `MarkdownStep`, `Examples`) |
+| Code lines kept for the copied-blocks measure | 162,000 | 162,000 | `CodeLine`, one a line of every code file |
+| Strings | 3.31 million, 369 MB (873,000 distinct, 162 MB) | 3.91 million, 525 MB (942,000 distinct, 249 MB) | |
+| Strings that are node ids | 727,000 for 106,000 ids, 105 MB | 398,000, 57 MB | the copies are the ends of the edges the last answer keeps, decoded from the saved file; a whole answer remakes them from the nodes' own ids |
+
+**The node ids the lead asked about.** A worker restored from the saved file keeps each edge of its last answer
+(*AnsweredGraph*, so a refresh answers only what changed) with the two ends' ids as decoded from the file: about 620,000
+copies of 106,000 ids, about 48 MB, until its first whole answer, which makes those edges again from the nodes and their
+own id strings. The graph's own edges hold their end nodes. Restoring practice by practice (card b9425cd866d9) can hand
+the answer's edges the nodes' ids as it restores them.
+
+## What stays, and what is left to do
+
+| What stays | Size | Needed? |
+|---|---|---|
+| Garbage frozen between walks of everything | 40-55 MB a code check, up to 20 orders | No: fixed, walked once a million objects were frozen |
+| Parsed nodes after a refresh reads files | about 520 MB once the catch-up's files are read | The worker parses what it reads; a node kept parsed holds its code bodies, call graphs and members. Turning a parsed node back into a plain node once the refresh answered would give most of it back: queued for the lead |
+| Free memory Python's allocator keeps | 200-520 MB | Python keeps an arena while any block in it is used; only a worker started again gives it back. The idle stop (card c890c6a84557) does that after 10 minutes with no order |
+| The last answer's edges, ids decoded from the file | about 48 MB until the first whole answer | With card b9425cd866d9 |
+| A check of one code file | 22-25 s in the worker | A defect of its own: `harness/graph/node_lines.py` with one line added; queued for the lead |
