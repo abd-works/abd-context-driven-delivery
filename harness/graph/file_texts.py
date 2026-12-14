@@ -59,7 +59,9 @@ class FileTexts:
     missed in about half the runs, and the drawing drawn after it put the cell back (card 2dcfb41d162f); git calls such
     an entry of its index racily clean and checks it the same way."""
 
-    def __init__(self, as_read: Callable[[Path], bool] = lambda path: True, written: Callable[[Path], None] = lambda path: None) -> None:
+    def __init__(self, as_read: Callable[[Path], bool] = lambda path: True, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns) -> None:
+        # The time now in nanoseconds, which a stamp is judged against; a spec fixes it.
+        self._clock = clock
         # Each file's lines with their line endings, and its modification time and size, by its resolved path.
         self._lines: dict[Path, list[str]] = {}
         self._stamps: dict[Path, _KeptStamp | None] = {}
@@ -191,12 +193,13 @@ class FileTexts:
         return (kept.modified_ns, kept.size) == stamp and not kept.unsure
 
     def _kept_stamp(self, resolved: Path, stamp: tuple[int, int] | None) -> None:
-        """Keep stamp as the file's time and size, unsure when the file's time is within a clock tick before now. A time
-        after now is sure: a save is dated by the clock, so one made since carries a time other than it."""
+        """Keep stamp as the file's time and size, unsure when the file's time is within a clock tick before now. A file
+        dated after now is trusted: an ordinary save is dated by the clock, so one made since carries another time. A
+        same-size save that sets the file's time back to that same future value goes unseen."""
         if stamp is None:
             self._stamps[resolved] = None
             return
-        self._stamps[resolved] = _KeptStamp(stamp[0], stamp[1], 0 <= time.time_ns() - stamp[0] < _CLOCK_TICK_NS)
+        self._stamps[resolved] = _KeptStamp(stamp[0], stamp[1], 0 <= self._clock() - stamp[0] < _CLOCK_TICK_NS)
 
     def _refused_if_changed(self, resolved: Path) -> None:
         """Refuse a write of the file at resolved that changed since its text was kept, or since the graph read it

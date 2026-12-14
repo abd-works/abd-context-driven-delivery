@@ -3,8 +3,6 @@ once the graph has read it again, and refused, as a hand edit, while it has not.
 
 import os
 import shutil
-import time
-from unittest import mock
 from pathlib import Path
 
 from expects import equal, expect, raise_error
@@ -173,9 +171,9 @@ with description("the text a graph keeps of a file its nodes are written in"):
     with context("that another hand changes, keeping its size, within the clock tick it was kept in"):
         with before.each:
             read_again = [True]
-            self.texts = FileTexts(lambda path: read_again[0])
-            now = time.time_ns()
-            os.utime(self.file, ns=(now, now))
+            saved = 1_700_000_000_000_000_000
+            self.texts = FileTexts(lambda path: read_again[0], clock=lambda: saved + 1_000_000)
+            os.utime(self.file, ns=(saved, saved))
             self.texts.of(self.file)
             read_again[0] = False
             _changed_in_the_same_tick(self.file, "# Map\r\n\r\n## Two\r\n")
@@ -186,17 +184,18 @@ with description("the text a graph keeps of a file its nodes are written in"):
         with it("should say the file changed since it kept its text"):
             expect(self.texts.changed_since_kept(self.file)).to(equal(True))
 
-    # A file dated after the clock cannot share a time with a save made since, so it is not read again on every call.
+    # An ordinary save is dated by the clock, so a file dated after it is trusted and not read again on every call.
     with context("that is dated after the clock"):
         with before.each:
-            later = time.time_ns() + 3_600_000_000_000
+            later = 1_800_000_000_000_000_000
+            self.texts = FileTexts(clock=lambda: later - 3_600_000_000_000)
             os.utime(self.file, ns=(later, later))
             self.texts.of(self.file)
+            self.file.write_bytes(b"# Map\r\n\r\n## Two\r\n")
+            os.utime(self.file, ns=(later, later))
 
-        with it("should answer the text it kept without reading the file again"):
-            with mock.patch("harness.graph.file_texts._read") as read:
-                self.texts.of(self.file)
-            expect(read.call_count).to(equal(0))
+        with it("should answer the text it kept, trusting the file's time"):
+            expect(self.texts.of(self.file)).to(equal(["# Map\r\n", "\r\n", "## One\r\n"]))
 
     with context("that another hand writes again with the text it holds"):
         with before.each:
