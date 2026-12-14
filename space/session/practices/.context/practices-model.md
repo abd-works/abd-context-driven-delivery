@@ -3,12 +3,12 @@
 What each practice and fidelity has in a session, and the guidance selection a page shows: the session's core makes these and holds them.
 
 - **Purpose:** Keep what each practice and each of its fidelities has in one session, where it writes, which files it declares and holds there, and the guidance selection a page shows and acts on.
-- **Seam (terms):** PracticeSessionOutput, FidelitySessionOutput, WrittenFiles, ProposedRoots, SessionPractices, GuidanceSelection, FileListing, OutputRootRefused, LastFormatLeftOut
+- **Seam (terms):** PracticeSessionOutput, FidelitySessionOutput, WrittenFiles, SessionPractices, GuidanceSelection, FileListing, LastFormatLeftOut
 - **Dependencies (one-way):** space/session/files, space/session/validation, harness/process, harness/guidance, harness/agent_tools, harness/installation, harness/mcp, harness/markdown, harness/design_canvas, harness/whiteboard
 
 ## PracticeSessionOutput
 
-What one practice has in one session: the session's one instance of the practice, whether it is on, and the folder it writes under.
+What one practice has in one session: the session's one instance of the practice, whether it is on, and the folder it writes under, the one the project's `.context/config.json` names for it under `practice_folders`, else its own default folder.
 
 + PracticeSessionOutput(guidance: PracticeGuidance, session: Session)
 ------
@@ -24,8 +24,6 @@ What one practice has in one session: the session's one instance of the practice
 + << composition >> fidelity_outputs: list[FidelitySessionOutput]
 + folder: Path
 + output_root: Path
-+ root: str
-+ is_root_chosen: bool
 ----
 + load(session: str, practice: str, call: ToolCall): PracticeSessionOutput
 	-> ToolCall.session_named
@@ -34,15 +32,9 @@ What one practice has in one session: the session's one instance of the practice
 + change(change: Callable[[PracticeFields], object], said: str): None
 + enable(is_enabled: bool): PracticeSessionOutput
 	// called by Pane.turn_on when the pane turned on shows this practice
-+ choose_root(path: str): PracticeSessionOutput
-+ root_named(path: str): Path
-	// an empty path, a path to a file, and a folder outside the project raise OutputRootRefused; a folder that is not there yet is a root the practice writes into
-+ keep_root(root: Path): None
-+ use_default_root(): PracticeSessionOutput
 ---<<creates>>--> FidelitySessionOutput
 ---<<reads the configured folder from>>--> ContextConfig
 ---<<saves fields>>--> Session
----<<raises>>--> OutputRootRefused
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 ---<<annotated with>>--> AgentToolSetAnnotation
@@ -61,7 +53,6 @@ Where one fidelity writes in one session: its output paths by format, the files 
 	// the fidelity's own rules, as its guidance holds them
 + reports_folder: Path
 + root: Path
-+ root_paths: list[str]
 + chosen_formats: list[str]
 + fields: FidelityFields
 + << composition >> formats: FidelityFormats
@@ -72,9 +63,6 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + select(is_selected: bool): FidelitySessionOutput
 	// an MCP tool, fidelity-session-output.select: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too
 	-> GuidanceSelection.changed
-+ choose_root(path: str): FidelitySessionOutput
-+ add_root(path: str): FidelitySessionOutput
-+ keep_roots(roots: list[Path]): None
 + choose_format(format: str, is_chosen: bool): FidelitySessionOutput
 + choose_formats(names: list[str], is_chosen: bool): FidelitySessionOutput
 	// refused when leaving names out would leave no format chosen; a practice switched off takes the choice too
@@ -177,13 +165,4 @@ Every format chosen for a fidelity was left out, so it would write in no format.
 ------
 + fidelity: FidelityGuidance
 + formats: list[str]
-----
-
-## OutputRootRefused : ValueError
-
-A path was chosen as the root a practice or a fidelity writes under that names no folder of the project: an empty path, a file, or a folder outside the project.
-
-+ OutputRootRefused(path: str, reason: str)
-------
-+ path: str
 ----

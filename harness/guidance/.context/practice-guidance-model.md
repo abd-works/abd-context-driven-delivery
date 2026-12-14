@@ -129,7 +129,7 @@ answers_to(slug: str): PracticeGuidance | FidelityGuidance | None
 work_in(session_output: PracticeSessionOutput): None
 	// the practice works in that output's session; each fidelity is given its FidelitySessionOutput through FidelityGuidance.work_in
 session_roots: list[Path]
-	// the folders its session names for it: its own folder, then each folder added to one of its fidelities; none outside a session
+	// the folders it writes and is read under in its session: its own folder, the one the project's .context/config.json names for it, else its default, then the folder its fidelities declare their outputs under; none outside a session
 generate_output(): str
 	// instruction-only by default; a practice that owns generation overrides it
 render(format: str, content: RenderContent, source: str | None, previous: str): Rendered
