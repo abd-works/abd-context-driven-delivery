@@ -300,6 +300,26 @@ class OoadClass(OoadNode):
         else:
             super().span_edited(read, operation, arguments)
 
+    def span_holds_edit(self, read: PersistentNode, operation: str, arguments: dict) -> bool:
+        """Whether read, this class as a format read it, is already as a member edit leaves it: it writes the member
+        taken off no longer, or the member renamed by its new name alone (``_names_written``). A member is found by the
+        local name the graph gives it, so one its format spells otherwise, `lastEntry` for `last_entry`, is still
+        written; a rename whose old and new names read both lacks is not held."""
+        if operation not in ("remove_member", "rename_member"):
+            return super().span_holds_edit(read, operation, arguments)
+        named, renamed = arguments["named_before"]["member"], arguments.get("name")
+        written = self._names_written(read)
+        if Name(named).kebab in {Name(name).kebab for name in written if name != renamed}:
+            return False
+        return renamed is None or renamed in written
+
+    def _names_written(self, read: PersistentNode) -> set[str]:
+        """Each name read, this class as a format read it, writes a member by: its operations, the fields it declares or
+        its constructor assigns (``held_fields``), and, once it writes a constructor, the class's name too, which a card
+        calls the constructor by."""
+        constructor = {self.name, *CONSTRUCTOR_NAMES} if any(read.is_constructor(each) for each in read.operations) else set()
+        return {each.name for each in read.operations} | set(read.held_fields) | constructor
+
     def _member_put_on(self, read: PersistentNode, member: "Property | Operation") -> None:
         """Add member to read, this class as a format read it, unless read already declares a member at member's path
         under the class, as the code of a class declares an operation its card is only now given: then read is left as
@@ -344,8 +364,9 @@ class OoadClass(OoadNode):
         rendered (``_members_read_again``), and named by its card, a member added on the card is taken from the card
         (``_member_added``), while a member taken off or renamed is taken from the code once its format renders it there
         (``rendered_at``), or, with the code's format not active, from the card alone (``_card_member_edited``), the
-        class warning that its code then differs (``_card_compared_with_code``). Any other edit gives its node the fact a
-        read of the span gives it."""
+        class warning that its code then differs (``_card_compared_with_code``); so is a member the code declares no
+        longer, which no read of the code takes off the graph (issue #230). Any other edit gives its node the fact a read
+        of the span gives it."""
         node = self._graph_node
         if operation not in ("remove_member", "rename_member", "new_member"):
             super().span_taken(moved, operation, arguments)
@@ -355,7 +376,7 @@ class OoadClass(OoadNode):
             self._members_read_again(moved, arguments)
         elif operation == "new_member":
             self._member_added(self.member_of(arguments["declaration"]).name)
-        elif not self._code_active:
+        elif not self._code_active or arguments["named_before"]["member"] not in {each.name for each in self._code_members()}:
             self._card_member_edited(arguments)
         if self.span_is_card and node.source.file != self.change_file and operation in _MEMBER_EDITS and not self._code_active:
             self._card_compared_with_code(operation, arguments)
@@ -369,7 +390,7 @@ class OoadClass(OoadNode):
 
     def _card_member_edited(self, arguments: dict) -> None:
         """Have the graph take a member taken off or renamed on the card of a class code declares, the code's format
-        not active, as a read of both files holds them: a member the code declares keeps no line on the card, and one
+        not active or the code declaring no such member, as a read of both files holds them: a member the code declares keeps no line on the card, and one
         the card alone declared is taken off the graph; a member renamed to a name the code declares is given its line
         on the card (``_member_carded``), and to any other name is a member the card alone declares, at its line there
         (``_member_added``)."""

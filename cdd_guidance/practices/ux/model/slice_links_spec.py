@@ -1,20 +1,17 @@
-"""A UX map kept as the knowledge graph's slice, in a project whose scenarios are read from another folder than the
-Stories practice's root, as pml-web keeps them: Stories' root is ``tests/.context`` and its scenarios fidelity reads
-``tests``, while the session's graph names each node's file from the project's root. A link the map wrote naming its
-step's file from the scenarios' folder is the node's own id with its file named from another folder Stories reads: it is
-re-linked to the node with that id once its file is named from the project's root, never matched by its words or its
-place, and no link to a file that is there is dropped. Writing the slice back keeps every link it read but those whose
-story file is gone, and says so before the write.
+"""A UX map kept as the knowledge graph's slice, in a project that reads a practice from another folder than its top, as
+pml-web reads Stories from ``tests`` and its domain model from ``src/.context``. The session's graph names each node's
+file from the project's root, ``src/.context/domain-model.md``; a graph reading DDD at ``src/.context``, as pml-web's
+canvas render does, names it ``domain-model.md``.
 
-The same holds for a link into any other practice, such as a Story Demo control's ``boundField`` edge to the domain
-model's property, whose id names the domain model's file from the folder the graph that wrote it read DDD from: the
-session's graph names it ``src/.context/domain-model.md``, a graph reading DDD at ``src/.context``, as pml-web's canvas
-render does, names it ``domain-model.md``. A link written by one of them is re-linked to the same node when the other
-reads the slice, so writing the slice back keeps one link, never a second copy under the other root's id.
+A project whose ``.context/config.json`` names a practice's folder has its links kept in one form: each names its node's
+file from that folder, whichever graph writes the slice. A link in that form reaches its node with nothing to re-link,
+and a link in the other form is read by its path and written back in that one, so the slice keeps one link, never a
+second copy under the other root's id.
 
-A project whose ``.context/config.json`` names a practice's folder, as pml-web names ``tests`` for Stories, has its
-links kept in one form: each names its node's file from that folder, whichever graph writes the slice, and a link in
-the other form is read by its path and written back in that one."""
+In a project whose config names no folder, a link another graph wrote is the node's own id with its file named from
+another folder the practice may be read from: it is re-linked to the node with that id once its file is named as this
+graph names it, never matched by its words or its place. No link to a file that is there is dropped: writing the slice
+back keeps every link it read but those whose story file is gone, and says so before the write."""
 
 import json
 import shutil
@@ -183,7 +180,7 @@ with description("a UX map kept as the graph's slice") as self:
             self.old_then = self.then.replace(f":{_SCENARIOS_ROOT}/{_STORY_FILE}:", f":{_STORY_FILE}:")
             self.old_story = self.story.replace(":tests/.context/story-map.md:", ":.context/story-map.md:")
             self.gone = self.old_when.replace(_STORY_FILE, _GONE_FILE)
-            # The When's id with another checksum: the words of a step the file no longer holds, which no re-rooting matches.
+            # The When's id with another checksum: the words of a step the file no longer holds, which no node has.
             self.reworded = self.old_when.rsplit(":", 1)[0] + ":1"
             _write(self.project, _UX_FILE, json.dumps(_slice(self.old_story, [self.old_when, self.gone, self.reworded], [self.old_then]), indent=2))
             self.graph = _read_again(session)
@@ -199,24 +196,21 @@ with description("a UX map kept as the graph's slice") as self:
         with it("should drop no link to a step whose file is there"):
             expect(self.links.dropped).to(equal([self.gone]))
 
-        with it("should re-link each step the interaction pairs to the node with its own id, its file named from the project's root"):
+        with it("should link the interaction to each step of its pair, the node this graph names from the project's root"):
             expect((_children(self.graph, "whenStep", _INTERACTION_ID), _children(self.graph, "thenSteps", _INTERACTION_ID))).to(
                 equal(([self.when], [self.then])))
 
-        with it("should re-link the story the map shows, its file named from the Stories root"):
+        with it("should link the screen to the story the map shows, the node this graph names from the project's root"):
             expect(_children(self.graph, "shows")).to(equal([self.story]))
 
-        with it("should record each re-linked node from its old id to its new one"):
-            expect(sorted(self.links.relinked)).to(equal(sorted([(self.old_story, self.story), (self.old_when, self.when), (self.old_then, self.then)])))
+        with it("should re-link none of them, since each is in the form the slice keeps"):
+            expect(self.links.relinked).to(equal([]))
 
-        with it("should name the old and the new id in a warning"):
-            expect(" ".join(self.links.warnings)).to(contain(self.old_when, self.when))
-
-        with it("should keep stale a link whose re-rooted id names no node, never matched by its words or its place"):
+        with it("should keep stale a link whose id names no node, never matched by its words or its place"):
             expect(self.links.stale).to(equal([self.reworded]))
 
         with it("should write back every link it read but the one whose story file is gone"):
-            expect(_paired_steps(self.again)).to(equal(sorted([self.when, self.then, self.reworded])))
+            expect(_paired_steps(self.again)).to(equal(sorted([self.old_when, self.old_then, self.reworded])))
 
         with it("should say, before the map is written, how many links the write drops and the file of each"):
             expect(self.lost).to(equal([f"Writing {_UX_FILE} keeps 6 of the 7 links it holds: 1 dropped, its story's file deleted: {_GONE_FILE}."]))
@@ -228,7 +222,8 @@ with description("a UX map kept as the graph's slice") as self:
                 self.project = _domain_project(_DDD_SESSION)
                 session = Sessions(self.project).current()
                 self.title = _title_of(_read_again(session))
-                # The id a graph reading DDD at its own folder gave the property, as pml-web's canvas render wrote it.
+                # The id a graph reading DDD at its own folder gave the property, as pml-web's canvas render wrote it: the
+                # form the slice keeps, since the project's config names that folder.
                 self.other = self.title.replace(f":{_DOMAIN_ROOT}/{_DOMAIN_FILE}:", f":{_DOMAIN_FILE}:")
                 _write(self.project, _UX_FILE, json.dumps(_bound_slice(self.other), indent=2))
                 self.graph = _read_again(session)
@@ -244,11 +239,11 @@ with description("a UX map kept as the graph's slice") as self:
             with it("should link the control to the property once, under the id this graph gives it"):
                 expect(_children(self.graph, "boundField", _CONTROL_ID)).to(equal([self.title]))
 
-            with it("should record the link re-linked from the other graph's id, keeping none stale"):
-                expect((self.links.relinked, self.links.stale)).to(equal(([(self.other, self.title)], [])))
+            with it("should settle nothing, since the link is in the form the slice keeps"):
+                expect((self.links.relinked, self.links.stale)).to(equal(([], [])))
 
-            with it("should write back one link to the property"):
-                expect(_bound_ids(UxGraphSlice(self.graph).of_file(_UX_FILE))).to(equal([self.title]))
+            with it("should write back one link to the property, its file named from the domain model's folder"):
+                expect(_bound_ids(UxGraphSlice(self.graph).of_file(_UX_FILE))).to(equal([self.other]))
 
         with context("read by a graph that reads the domain model at its own folder, as a canvas render script does"):
             with before.all:
@@ -337,6 +332,9 @@ with description("a UX map kept as the graph's slice") as self:
 
                 with it("should re-link each to the node with its own id, its file named from the Stories practice's folder"):
                     expect(sorted(new for _, new in self.links.relinked)).to(equal(sorted(self.kept)))
+
+                with it("should name the old and the new id of each in a warning"):
+                    expect(" ".join(self.links.warnings)).to(contain(self.story, self.when, self.then, *self.kept))
 
                 with it("should write each link back with its file named from the Stories practice's folder"):
                     expect(_story_links(self.written)).to(equal(sorted(self.kept)))
