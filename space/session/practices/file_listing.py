@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from space.session.files.file_manager import FileEntry
 
 if TYPE_CHECKING:
-    from space.session.practices.guidance_selection import GuidanceSelection
+    from harness.guidance.selection import GuidanceSelection
     from space.session.session_paths import SessionPaths
 
 

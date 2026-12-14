@@ -9,7 +9,7 @@ from expects import be_above, be_below, equal, expect
 from mamba import before, context, description, it
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
-from space.session.practices.guidance_selection import GuidanceSelection
+from harness.guidance.selection import GuidanceSelection
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
 WAIT_SECONDS = 0.01

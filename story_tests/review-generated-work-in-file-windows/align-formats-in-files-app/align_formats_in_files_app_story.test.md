@@ -11,7 +11,7 @@ Map: [story-map.md](../../../.context/story-map.md#e-align-formats-in-files-app)
 
 ### Domain terms
 
-- guidance selection: the stages and practices a session has selected and the formats chosen for each fidelity they cover (`space/session/practices/guidance_selection.py` *GuidanceSelection*).
+- guidance selection: the stages and practices a session has selected and the formats chosen for each fidelity they cover (`harness/guidance/selection.py` *GuidanceSelection*).
 - chosen format: a format a person or an action chose for a fidelity in the session, such as the story map's markdown, drawio and whiteboard (`FidelitySessionOutput.chosen_formats`).
 - document: one piece of a fidelity's work as the file each chosen format writes it to, such as `.context/story-map.md`, `.context/story-map.drawio` and `.context/story-map.whiteboard`, which the fidelity declares beside one another.
 - graph reading: the nodes and edges the knowledge graph reads from one file, each node by its type and name, each edge by its kind and the two nodes it joins (`cdd_guidance/align/format_alignment.py` *GraphReading*). A format the graph does not read itself is first rendered into the fidelity's leading format.

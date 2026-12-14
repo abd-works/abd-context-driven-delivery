@@ -34,7 +34,7 @@ from space.repo.mock_repo import MockGit, MockGitFacts
 from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, WHOLE_FILE_COPY, Queue
 from space.repo.repo import Repo
 from space.session import Session, Sessions
-from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
+from harness.guidance.selection import UnknownSelectionName, UnknownSelectionPart
 from harness.agent_tools.chat_pointer import ChatPointer
 from space.session.session_log import LogLine, LoopNotFoundError
 from space.session.open_sessions import SessionNameRequiredError
@@ -2021,7 +2021,7 @@ with description("a session's guidance selection") as self:
     # session it was made in; the example that presses again runs last.
     with context("that has Discovery and Stories selected, with the fidelities' formats failing to change"):
         with before.all:
-            from space.session.practices.guidance_selection import GuidanceSelection
+            from harness.guidance.selection import GuidanceSelection
             self.pressed_project = _GuidanceProject()
             self.pressed = self.pressed_project.session
             self.failing = patch.object(GuidanceSelection, "_format_fields", side_effect=RuntimeError("the formats did not change"))

@@ -24,7 +24,7 @@ from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from harness.installation.json_file import JsonFileUnreadable  # noqa: E402
 from space.kanban.format_choice import FormatChoice
-from space.session.practices.guidance_selection import FormatGroup
+from harness.guidance.selection import FormatGroup
 from space.kanban.backlog_item import BacklogItem  # noqa: E402
 from space.kanban.board import Stage  # noqa: E402
 from space.kanban.card_name import NAME_LENGTH_LIMIT, BacklogItemTakenError, TicketNameTakenError, TitleNamesNothingError, TitleTooLongError  # noqa: E402
