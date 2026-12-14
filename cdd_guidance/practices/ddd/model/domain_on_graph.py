@@ -1,9 +1,9 @@
 """Spec support for the edits of a domain model: one small bookshop that holds every fact DDD's node tools edit, read
-into a knowledge graph of its own, and the case an edit is one line of, so a new fact is one more case."""
+into a knowledge graph of its own."""
 
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import Any
 
 from harness.graph.declared_kinds_spec_support import FileOnGraph
 
@@ -174,14 +174,3 @@ class DomainOnGraph(FileOnGraph):
     def edited(self, path: str, tool: str, *arguments: Any, **named: Any) -> None:
         getattr(self.tools_of(path), tool)(*arguments, **named)
 
-
-class Case(NamedTuple):
-    """One edit of the bookshop: what it does, the tool on the node at path with its arguments, the lines the document
-    then writes and those it writes no more."""
-
-    says: str
-    path: str
-    tool: str
-    arguments: tuple
-    writes: tuple[str, ...] = ()
-    writes_no_more: tuple[str, ...] = ()
