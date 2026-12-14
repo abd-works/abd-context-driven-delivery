@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from expects import contain, equal, expect, have_key
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -41,8 +41,12 @@ def _violations(files):
 
 
 with description("the cdd_architecture pattern's web access rules"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with an application that breaks them"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.found = _violations({
                 "src/kanban/ticket/ticket-routes.ts": _FAULTY_ROUTE,
                 "src/kanban/ticket/ticket-node.ts": _FAULTY_NODE,
@@ -52,6 +56,11 @@ with description("the cdd_architecture pattern's web access rules"):
                 "tests/kanban/x/x.spec.shared.ts": _FAULTY_SHARED,
                 "tests/kanban/x/x.behavior.e2e.ts": _FAULTY_E2E,
             })
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should flag a route and a node that call a tool themselves"):
             expect(len(self.found["one-class-per-object"])).to(equal(2))
@@ -111,3 +120,8 @@ with description("the cdd_architecture pattern's web access rules"):
         with it("should find no access rule broken"):
             broken = {"one-class-per-object", "adapter-is-generated", "state-lives-behind-the-tool"}
             expect(broken & set(self.found)).to(equal(set()))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

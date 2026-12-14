@@ -16,6 +16,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with description("a story map saved as story-graph.json") as self:
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.story_map = round_trip_story_map()
         self.story_map.examples["open account"] = {"balance": "120"}
         self.story_map.epics[0].examples["due bill"] = {"amount": "40"}
@@ -69,3 +70,8 @@ with description("a story map saved as story-graph.json") as self:
     with context("that a folder does not hold"):
         with it("should read as no story map"):
             expect(StoryMapFiles(Path(SPEC_FOLDERS.made())).story_graph()).to(equal(None))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()

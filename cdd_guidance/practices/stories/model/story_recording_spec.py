@@ -31,6 +31,7 @@ def _scenario_of_three_steps(name: str) -> Scenario:
 
 with description("a story map recorded on a graph"):
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.tmp = SPEC_FOLDERS.temporary()
         self.root = Path(self.tmp.name)
         story = Story("Submit Order")
@@ -70,6 +71,11 @@ with description("a story map recorded on a graph"):
         ]
         expect(len(steps)).to(equal(3))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
 
 class _FieldsAsked:
     """Each schema field asked whether a node records it while a story map is recorded, with the node it was asked of."""
@@ -94,6 +100,7 @@ class _FieldsAsked:
 
 with description("a story map whose story holds many scenarios, recorded on a graph"):
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.tmp = SPEC_FOLDERS.temporary()
         story = Story("Submit Order")
         story.scenarios = [_scenario_of_three_steps(f"Order {number}") for number in range(40)]
@@ -111,6 +118,9 @@ with description("a story map whose story holds many scenarios, recorded on a gr
 
     with after.each:
         self.tmp.cleanup()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with it("should ask each schema field about each node at most once"):
         nodes = len(self.practice.reading.in_graph.nodes())
@@ -122,6 +132,7 @@ with description("a story map whose story holds many scenarios, recorded on a gr
 
 with description("a merged story map whose two maps each hold a story a story test specifies"):
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.tmp = SPEC_FOLDERS.temporary()
         model = StoryMap()
         for order, file in enumerate(["story-map.md", "story-map.drawio"], start=1):
@@ -141,6 +152,9 @@ with description("a merged story map whose two maps each hold a story a story te
 
     with after.each:
         self.tmp.cleanup()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with it("should record the story test's scenario under both stories"):
         scenario = self.practice.reading.in_graph.nodes("Scenario")[0]
@@ -150,6 +164,7 @@ with description("a merged story map whose two maps each hold a story a story te
 
 with description("a sub-epic a story map writes, holding only a story its story test alone holds"):
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.tmp = SPEC_FOLDERS.temporary()
         root = Path(self.tmp.name)
         (root / ".context").mkdir()
@@ -172,6 +187,9 @@ with description("a sub-epic a story map writes, holding only a story its story 
 
     with after.each:
         self.tmp.cleanup()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with it("should record the sub-epic on the story map's heading"):
         sub_epic = self.practice.reading.in_graph.nodes("SubEpic")[0]
@@ -196,11 +214,15 @@ def _imports_of(root: Path, file: str, text: str) -> dict:
 
 with description("a story read from a story test that imports its examples"):
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.tmp = SPEC_FOLDERS.temporary()
         self.root = Path(self.tmp.name)
 
     with after.each:
         self.tmp.cleanup()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with context("that is TypeScript"):
         with it("should map each imported name to the module the import names"):

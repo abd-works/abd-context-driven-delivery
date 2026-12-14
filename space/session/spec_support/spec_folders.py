@@ -9,6 +9,7 @@ changes; *FoldersMadeAlone* names each spec file that still calls tempfile itsel
 
 from __future__ import annotations
 
+import functools
 import subprocess
 import tempfile
 import threading
@@ -58,6 +59,18 @@ class SpecFolders:
         leaves a folder for each example until the process ends, and a run killed first leaves them all."""
         with self._lock:
             return FoldersMadeSince(self, len(self._made), threading.current_thread())
+
+    def cleaned(self, helper):
+        """A helper function that removes each folder it made once it answers, as ``@SPEC_FOLDERS.cleaned``: a spec's
+        helper that makes a project for every call leaves one folder for each call until the process ends otherwise."""
+        @functools.wraps(helper)
+        def removing(*arguments, **named):
+            since = self.since()
+            try:
+                return helper(*arguments, **named)
+            finally:
+                since.remove()
+        return removing
 
     def remove_from(self, start: int, thread: threading.Thread) -> None:
         """Remove each folder the thread made from the start'th folder on, with all it holds, and let go of them. A folder

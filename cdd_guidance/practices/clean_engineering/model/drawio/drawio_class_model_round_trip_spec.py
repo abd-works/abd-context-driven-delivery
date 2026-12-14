@@ -59,6 +59,9 @@ def _entry_anchor(edge) -> str:
 
 
 with description("a class model drawn as a Draw.io class diagram"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("that is read back"):
         with before.each:
             channel = DrawIOCleanEngineeringModel()
@@ -104,8 +107,16 @@ with description("a class model drawn as a Draw.io class diagram"):
         with it("should read the classes the file shows"):
             expect([oclass.name for oclass in self.loaded.modules[0].classes]).to(equal(["Order", "OrderLine"]))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a class model where several classes derive from one base"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("that is drawn"):
         with before.each:
             self.made = SPEC_FOLDERS.since()
@@ -143,6 +154,11 @@ with description("a class model where several classes derive from one base"):
 
         with it("should give the base no base of its own"):
             expect(_class(self.parsed, "Payment").bases).to(equal([]))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
 
 _ORDERS_MODEL = """# Orders
@@ -237,6 +253,9 @@ def _linked_by_name(text: str) -> dict:
 
 
 with description("a class diagram drawn from the knowledge graph in the folder that holds its model document") as self:
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with before.all:
         from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
         from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
@@ -257,6 +276,11 @@ with description("a class diagram drawn from the knowledge graph in the folder t
     with it("should read a linked card back as its class"):
         read = DrawIOCleanEngineeringModel().parse(self.text)
         expect([oclass.name for module in read.modules for oclass in module.classes]).to(equal(["Order", "OrderLine"]))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
 
 # The shop's model with an order holding its lines, so its diagram draws an arrow between the two classes.

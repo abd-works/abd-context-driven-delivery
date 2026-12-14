@@ -53,11 +53,15 @@ def _generate_line(project):
 
 with description("a generate action on practice guidance") as self:
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.throwaway = ThrowawayProject()
         self.action = Generate()
 
     with after.each:
         self.throwaway.close()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     # Satisfy names this step after asking for validate; a step that expands to nothing leaves the agent no fixes to apply.
     with context("whose fixes step is expanded"):

@@ -29,9 +29,18 @@ def _project(config: dict | None) -> Path:
 
 
 with description("the test code of a project") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("whose config names its spec support as test code"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.test_code = ProjectTestCode.from_project(_project(_CONFIG))
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should read the file the config names as test code"):
             expect(self.test_code.is_test_code(_SUPPORT)).to(be_true)
@@ -116,3 +125,8 @@ with description("the test code of a project") as self:
 
         with it("should parse the file's name only while answering the first ask"):
             expect(len(self.parsed)).to(be_below(10))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

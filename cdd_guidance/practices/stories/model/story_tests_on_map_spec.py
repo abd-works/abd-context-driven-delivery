@@ -4,7 +4,7 @@ story test uses is in the graph."""
 
 
 from expects import contain, equal, expect, have_key
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
@@ -23,9 +23,15 @@ _VIEW_CONFIRMATION = "story_tests/check-out/confirm-order/view-order-confirmatio
 
 with description("a story map read into the graph with the story tests in code of its stories") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = BookshopProject()
         self.tree = StoryTree(self.project.graph.practices.named("stories").reading)
         self.map_story = lambda name: self.project.node_named("Story", name, ".context/story-map.md")[0]
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("with a Python story test whose When calls the operation it tests"):
         with it("should link the When to the operation its body calls"):
@@ -84,9 +90,15 @@ def _without_submit_order() -> BookshopProject:
 
 with description("a story test in code whose story the story map does not hold") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = _without_submit_order()
         self.tree = StoryTree(self.project.graph.practices.named("stories").reading)
         self.off_map = self.project.node_named("Story", "Submit Order")
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep the story, read from its story test"):
         expect([story.source.file for story in self.off_map]).to(equal([_SUBMIT_ORDER]))
@@ -121,9 +133,15 @@ def _whole_working_copy() -> tuple[BookshopProject, Graph]:
 
 with description("the whole working copy of a project with a story map, scenarios in markdown, and story tests in code") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project, self.graph = _whole_working_copy()
         self.files_load = BookshopProject()
         self.stories = self.graph.practices.named("stories").reading.in_graph
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should hold the scenarios the load of the same files holds, those written in code among them"):
         expect(sorted(node.node_id for node in self.stories.nodes("Scenario"))).to(
@@ -139,7 +157,13 @@ _ADD_BOOK = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
 
 with description("where the graph places the nodes of a story map's story files") as self:
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.project = BookshopProject()
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("with a step whose text a Python story test writes with escaped quotes"):
         with it("should place the step on the line that writes it"):

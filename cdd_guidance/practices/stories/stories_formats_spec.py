@@ -6,7 +6,7 @@ story map of its own."""
 from pathlib import Path
 
 from expects import be_a, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.pack_orders_project import PACK_ORDERS_FILES, PACK_ORDERS_STORY_MAP
 from cdd_guidance.practices.stories.stories import Stories
@@ -89,10 +89,19 @@ def _lanes(story_map) -> list:
 
 
 with description("a render of Stories files in a session") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("of a scenarios file of one sub-epic, to Python"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             project = _project({".context/story-map.md": _STORY_MAP, "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS})
             self.request = RenderRequest.from_files(_fidelity_in(project, "scenarios"), "python", ["story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"], "markdown")
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should draw the story the graph holds of the file under every epic the map puts it in, and no other story"):
             expect(_paths(self.request.drawn)).to(equal([["Fill Cart", "Add Books", "Add Book To Cart"]]))
@@ -147,15 +156,29 @@ with description("a render of Stories files in a session") as self:
         with it("should draw no thin slice"):
             expect(isinstance(self.request.drawn, ThinSlicedMap)).to(equal(False))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a story map drawing read back in a session") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         project = _project({".context/story-map.md": _STORY_MAP})
         self.fidelity = _fidelity_in(project, "story_map")
         drawn = self.fidelity.render_files("drawio", [".context/story-map.md"], "markdown").content
         (project / ".context" / "story-map.drawio").write_text(drawn, encoding="utf-8")
         self.request = RenderRequest.from_files(self.fidelity, "markdown", [".context/story-map.drawio"], "drawio")
         self.markdown = self.request.render().content
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     # Exploratory testing, Prism-3 (card fff549acdb7c): the graph reads a map from its markdown when its drawing sits
     # beside it, so a drawing drawn from the graph lost every card a person renamed or dragged in it.
@@ -168,3 +191,8 @@ with description("a story map drawing read back in a session") as self:
 
     with it("should write the map back as the markdown the drawing keeps"):
         expect(self.markdown).to(contain("# Story Map — Bookshop"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

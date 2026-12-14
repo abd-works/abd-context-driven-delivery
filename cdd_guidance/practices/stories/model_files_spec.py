@@ -10,7 +10,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from expects import be_empty, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.stories.stories import Stories
@@ -40,7 +40,16 @@ def _edit_of(path: str, tool: str = "Edit", project: str = REFUSING) -> HookPayl
 
 with description("Stories model files"):
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.stories = Stories()
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with context("with the story map fidelity"):
         with before.all:
@@ -114,13 +123,32 @@ with description("Stories model files"):
         with it("should tell the agent to send more than one edit in one batch"):
             expect(self.stories.fidelities["story_map"].instructions).to(contain("one call of `graph.batch`"))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("A practice with no node toolsets"):
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.practice = CleanEngineering()
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should name no node tools for its code fidelity"):
         expect(self.practice.node_tools.of_fidelity("code")).to(be_empty)
 
     with it("should refuse no hand edit of its code"):
         expect(self.practice.hand_edit_refusal("harness/guidance/guidance.py")).to(equal(""))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

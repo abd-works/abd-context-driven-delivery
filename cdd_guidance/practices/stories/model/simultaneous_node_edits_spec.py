@@ -13,7 +13,8 @@ import threading
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -24,7 +25,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -161,11 +162,20 @@ def _said(read_path: str, text: str) -> tuple[str, dict]:
 
 
 with description("Two node edits that reach one scenarios file at once") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with two Ands of one Then given new text"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = OrdersProject()
             self.failures = self.project.at_once(_said(FIRST_AND, "the cart holds nothing"), _said(SECOND_AND, "the stock goes down by two"))
             self.written = self.project.text()
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should save both"):
             expect(self.failures).to(equal([]))
@@ -329,3 +339,9 @@ with description("Two node edits that reach one scenarios file at once") as self
 
         with it("should end the file as it ended before the block"):
             expect(self.project.text()).to(equal(SCENARIOS))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

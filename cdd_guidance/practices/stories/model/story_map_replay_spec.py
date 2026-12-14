@@ -7,7 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.installation.data_class import data_of
@@ -20,7 +21,7 @@ from harness.graph.change_log import CHANGE_LOG_FILE_NAME, NodeChange  # noqa: E
 from harness.graph.persistent_node import PersistentNode  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.session_graph import SessionGraph  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
 SESSION = "replay-new-story"
 STORY_MAP = ".context/story-map.md"
@@ -63,9 +64,18 @@ def stories_shown(shown: dict) -> list[str]:
 
 
 with description("a story map whose Change Log keeps a new story when the server starts") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that the story map's file already holds, markdown having passed it"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.root, self.shown = started(WITH_GIFT_CARD, 5)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should show the story once"):
             expect(stories_shown(self.shown)).to(equal(["Add Book", "Add Gift Card"]))
@@ -95,6 +105,12 @@ with description("a story map whose Change Log keeps a new story when the server
         with it("should write the edit after the replayed story, each story once"):
             expect([line for line in self.text.splitlines() if line.startswith("### ")]).to(equal(["### (S) Shopper --> Add Book", "### (S) Shopper --> Add Gift Card", "### (S) Shopper --> Add Voucher"]))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 class GraphTakeFailed(Exception):
     """A failure the graph meets as it takes an edit, as a UX link it could not make again failed (NoStepPair)."""
@@ -108,8 +124,12 @@ def _failing_take(session_graph, files, change):
 # Card ed516792316e (issue #181): the graph failed as it took a step's new And after the scenarios file was written, so
 # the file held the And though markdown never passed it, and each restart's replay of the change log wrote it again.
 with description("a story map whose Change Log keeps a new story the graph fails on as the replay makes it") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that graph.synch writes again"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.root, server = started_server(STORY_MAP_TEXT, 4)
             # A synch tells a write that raises as its format's failed write and goes on (card de297ab137fd).
             with patch.object(SessionGraph, "changed_in_place", _failing_take):
@@ -118,11 +138,22 @@ with description("a story map whose Change Log keeps a new story the graph fails
             server.invoke("graph.synch", {})
             self.synched = (self.root / STORY_MAP).read_text(encoding="utf-8")
 
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
+
         with it("should leave the file as it was once the replay failed"):
             expect(self.after_failure).to(equal(STORY_MAP_TEXT))
 
         with it("should write the story once when synched"):
             expect(self.synched.count("Add Gift Card")).to(equal(1))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
 
 
 # Card c04b9da1bfe9: a synch stopped by a restart had written an epic's move under another epic into the story map but
@@ -134,11 +165,20 @@ MOVE_UNDER = NodeChange("cdd_guidance.practices.stories.model.story_map.Epic", "
 GONE_EPIC = NodeChange("cdd_guidance.practices.stories.model.story_map.Epic", "sell-books/pack-books", STORY_MAP, "move_under", {"parent": "ship-books"}, position=5, node_name="Pack Books")
 
 with description("a story map whose Change Log keeps an epic's move under another epic when the server starts") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that the story map's file already holds, though markdown has not passed it"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.root, server = started_server(FILL_CART_MOVED, 4, MOVE_UNDER)
             server.invoke("story-map.show", {"file": STORY_MAP})
             self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should leave the file as it holds the move"):
             expect((self.root / STORY_MAP).read_text(encoding="utf-8")).to(equal(FILL_CART_MOVED))
@@ -154,6 +194,12 @@ with description("a story map whose Change Log keeps an epic's move under anothe
         with it("should name the change markdown waits at and why, when synched"):
             waiting = self.synched["waiting"][0]
             expect([waiting["format"], waiting["position"], "pack-books" in waiting["failure"]]).to(equal(["stories/story_map/markdown", 5, True]))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
 
 
 EPIC = "cdd_guidance.practices.stories.model.story_map.Epic"
@@ -171,11 +217,20 @@ MOVED_AWAY = (
 # renamed and moved, failed for ever in every format as the server replayed it, found at neither the path it moved from
 # nor any path the renames alone gave it.
 with description("a story map whose Change Log keeps a story's move into another epic, that epic then renamed and moved, when the server starts") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that the story map's file already holds, though markdown has not passed it"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.root, server = started_server(FILL_BASKET, 4, *MOVED_AWAY)
             server.invoke("story-map.show", {"file": STORY_MAP})
             self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should leave the file as it holds every change"):
             expect((self.root / STORY_MAP).read_text(encoding="utf-8")).to(equal(FILL_BASKET))
@@ -196,6 +251,12 @@ with description("a story map whose Change Log keeps a story's move into another
         with it("should leave no format waiting"):
             expect(self.synched["waiting"]).to(equal([]))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
 
 def _drawn_raising(node, format, change):
     """A drawing's write that raises, as the drawio adapter raised replaying a rename it could not pair."""
@@ -208,12 +269,21 @@ _WRITE_IN = PersistentNode.write_in
 
 # Card de297ab137fd: a drawing's write that raised during graph.synch ended the synch, so no format wrote anything.
 with description("a story map whose Change Log keeps a new story when the server starts, its drawing's write raising") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that graph.synch writes"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.root, server = started_server(STORY_MAP_TEXT, 4, drawn_passed=4)
             with patch.object(PersistentNode, "write_in", _drawn_raising):
                 server.invoke("story-map.show", {"file": STORY_MAP})
                 self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should write the story in the story map's own file"):
             expect((self.root / STORY_MAP).read_text(encoding="utf-8")).to(equal(WITH_GIFT_CARD))
@@ -221,3 +291,9 @@ with description("a story map whose Change Log keeps a new story when the server
         with it("should name the change the drawing waits at and what it raised"):
             waiting = self.synched["waiting"][0]
             expect([waiting["format"], waiting["position"], "ValueError: the drawing cannot be paired" in waiting["failure"]]).to(equal(["stories/story_map/drawio", 5, True]))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

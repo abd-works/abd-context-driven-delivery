@@ -44,6 +44,12 @@ with story("Add Book To Cart"):
 
 with description("the maps as read the Stories reading keeps") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
+    with before.all:
         self.fixture = RuleFixture(Stories, {
             ".context/story-map.md": _STORY_MAP,
             "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS,
@@ -92,3 +98,13 @@ with description("the maps as read the Stories reading keeps") as self:
 
         with it("should hold the epics the whiteboard draws"):
             expect([epic.name for epic in self.read.epics]).to(equal(["Move Work On Board"]))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

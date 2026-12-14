@@ -7,7 +7,8 @@ import re
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -18,7 +19,7 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from harness.agent_tools.tool_call import ToolCall  # noqa: E402
 from harness.graph.graph_reads import GraphReads  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -129,12 +130,21 @@ class LinkedProject:
         return shown.opened._practice.reading.in_graph.node_at_path(path).get_fact("text")
 
 with description("a link from a UX map to a story map's node") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("that a Stories tool renames the story it names on the story map"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = LinkedProject()
             self.project.call("story-map.show", file=MAP_FILE)
             self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
             self.renamed = "sell-books/browse-books/list-books"
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should name the story's new path"):
             expect(self.project.links[0]).to(equal(self.renamed))
@@ -264,3 +274,9 @@ with description("a link from a UX map to a story map's node") as self:
 
         with it("should mark the graph's interaction broken, which interaction-carries-a-whole-pair reports"):
             expect([bool(node.get_fact("step_pair_broken")) for node in self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")]).to(equal([True]))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

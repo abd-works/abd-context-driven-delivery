@@ -106,6 +106,17 @@ with description("the temporary folders a spec makes for itself") as self:
             finally:
                 remove_folder(made[0])
 
+    with description("a helper function that makes folders and is cleaned"):
+        with it("should remove them once it answers, and answer what it answered"):
+            folders = SpecFolders(_HeldFolders())
+
+            @folders.cleaned
+            def helper() -> Path:
+                return Path(folders.made("helped-"))
+
+            folder = helper()
+            expect(folder.exists()).to(be_false)
+
     with description("a folder another thread makes while this thread's folders are removed"):
         with it("should not be dropped from the list, so the next removal still finds it"):
             folders = SpecFolders(_HeldFolders())

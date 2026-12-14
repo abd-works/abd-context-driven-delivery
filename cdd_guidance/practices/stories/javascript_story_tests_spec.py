@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.stories.stories import Stories
@@ -67,9 +67,18 @@ def _steps_read(folder: tempfile.TemporaryDirectory) -> list[str]:
 
 
 with description("the languages Stories writes story tests in") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that its fidelities offer"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.fidelities = list(Stories().fidelities)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should be Python, TypeScript and JavaScript, and no other"):
             offered = {label for fidelity in self.fidelities for label in fidelity.outputs}
@@ -96,3 +105,8 @@ with description("the languages Stories writes story tests in") as self:
 
         with it("should read the same steps a TypeScript story test gives"):
             expect(_steps_read(self.javascript)).to(equal(_steps_read(self.typescript)))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

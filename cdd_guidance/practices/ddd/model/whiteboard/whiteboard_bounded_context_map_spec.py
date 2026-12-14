@@ -4,7 +4,7 @@ as the drawio channel draws them: contexts as sections holding their aggregates,
 from pathlib import Path
 
 from expects import be_above, be_true, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.whiteboard.whiteboard import Arrow, Section, Shape, Whiteboard
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
@@ -26,14 +26,23 @@ def _map_summary(drawn):
 
 
 with description("WhiteboardBoundedContextMap"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that draws a bounded context map"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.source = MarkdownBoundedContextMap().parse(_MAP)
             self.text = WhiteboardBoundedContextMap().render(self.source)
             self.board = Whiteboard.from_text(self.text)
             self.contexts = {element.text: element for element in self.board.elements if isinstance(element, Section) and element.role == "context"}
             self.aggregates = {element.text.split("**")[1]: element for element in self.board.elements
                                if isinstance(element, Shape) and element.role == "aggregate"}
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should draw each context as a section"):
             expect(sorted(self.contexts)).to(equal(["Catalog | bespoke", "Sales | custom"]))
@@ -142,6 +151,11 @@ with description("WhiteboardBoundedContextMap"):
         with it("should lay the contexts out left to right"):
             expect(self.by_text["Revenue"].box.x + self.by_text["Revenue"].box.w < self.by_text["Inventory"].box.x).to(be_true)
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 _INSET = 24
 _TITLE_ROOM = 28
@@ -209,6 +223,9 @@ def _saved_as(name: str, text: str) -> Whiteboard:
 
 
 with description("a DDD board saved as its file"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with it("should title the bounded context map with its file's name, bounded-context-map"):
         text = WhiteboardBoundedContextMap().render(MarkdownBoundedContextMap().parse(_MAP))
         expect(_saved_as("bounded-context-map.whiteboard", text).title).to(equal("bounded-context-map"))
@@ -222,9 +239,18 @@ with description("a DDD board saved as its file"):
         saved = _saved_as("bounded-context-map.whiteboard", WhiteboardBoundedContextMap().render(source))
         expect(WhiteboardBoundedContextMap().parse(saved.save()).title).to(equal(source.title))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("an aggregate view drawn from the knowledge graph on a Claude whiteboard in a folder of a git checkout that holds its domain model"):
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         import subprocess
 
         from cdd_guidance.practices.ddd.ddd import Ddd
@@ -240,6 +266,16 @@ with description("an aggregate view drawn from the knowledge graph on a Claude w
         board = Whiteboard.from_text(WhiteboardBoundedContextMap().render(drawn, Written(folder=root / ".context")))
         self.cards = {element.text.split("**")[1]: element.text for element in board.elements if isinstance(element, Shape) and element.role == "class"}
 
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
+
     with it("should end each class card with a link to its class's heading in the domain model, where the checkout's origin shows it"):
         expect(self.cards["CustomerProfile"].splitlines()[-1]).to(equal(
             "[domain-model.md](https://github.com/org/shop/blob/main/.context/domain-model.md#customerprofile-aggregate-root-entity)"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

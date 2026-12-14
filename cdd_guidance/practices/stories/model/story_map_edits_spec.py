@@ -19,6 +19,7 @@ from pathlib import Path
 
 from expects import be_false, contain, equal, expect, have_key, have_length, match, raise_error
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -40,7 +41,7 @@ from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
@@ -722,7 +723,16 @@ def _again(failure: Exception | None) -> None:
 # Each context makes its project and runs its tool calls once, in before.all; its examples read what came of them.
 with description("a story map edited through its tools") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         self.read_only = ReadOnlyProject()
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     # (S) Deploy Story UI App With Board State: the editor follows the session open in the project.
     with context("opened on the session open in the project"):
@@ -3389,3 +3399,9 @@ with description("a story map edited through its tools") as self:
 
         with it("should keep none of the graph, so a collection frees it"):
             expect(self.let_go()).to(equal(None))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

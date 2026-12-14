@@ -28,6 +28,7 @@ _STORY_MAP = """# (E) Manage Customer Orders
 
 with description("Document asked to scan paths, in a session") as self:
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.project = ThrowawayProject()
         folder = self.project.root / ".context"
         folder.mkdir()
@@ -38,6 +39,9 @@ with description("Document asked to scan paths, in a session") as self:
 
     with after.each:
         self.project.close()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with context("that are files under the session's root"):
         with it("should name each file to scan, from the session's root"):
