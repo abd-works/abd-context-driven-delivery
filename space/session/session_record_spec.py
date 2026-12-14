@@ -76,6 +76,25 @@ with description("a session's record") as self:
             with it("should keep the board's stage and mark where they were"):
                 expect((self.saved["stage"], self.saved["stage_mark"])).to(equal(("Specification", "done")))
 
+    # CDR 0006 (card 28183cbcaed7): a Claude Whiteboard board and a Claude Design canvas are both one format,
+    # claude_artifact, and the canvas group went with them.
+    with context("keeping the formats a Claude artifact replaced"):
+        with before.each:
+            self.file.write_text(json.dumps({"name": "refund-order", "practices": {
+                "stories": {"fidelities": {"story_map": {"formats": ["markdown", "drawio", "whiteboard"]}}},
+                "ux": {"fidelities": {"mockup": {"formats": ["html", "claude_design", "canvas"]}}},
+            }, "guidance": {"chips": {"diagram": True, "canvas": False}}}), encoding="utf-8")
+            self.session = Sessions(self.project.root).named("refund-order")
+
+        with it("should read a whiteboard as a Claude artifact"):
+            expect(self.session.record.fields.practice("stories").fidelity("story_map").formats).to(equal(["markdown", "drawio", "claude_artifact"]))
+
+        with it("should read a design canvas and the canvas group as one Claude artifact"):
+            expect(self.session.record.fields.practice("ux").fidelity("mockup").formats).to(equal(["html", "claude_artifact"]))
+
+        with it("should keep no chip of the canvas group"):
+            expect(self.session.record.fields.guidance.chips).to(equal({"diagram": True}))
+
     with context("whose board fields the board changes"):
         with before.each:
             self.session.record.extra("ticket").save(stage="Discovery", stage_mark="")

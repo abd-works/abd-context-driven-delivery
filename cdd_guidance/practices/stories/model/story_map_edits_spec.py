@@ -969,7 +969,7 @@ with description("a story map edited through its tools") as self:
             expect(self.shown["file"]).to(equal(MAP_FILE))
 
         with it("should show the formats its fidelity offers and the ones chosen"):
-            expect((self.shown["formats"]["offered_formats"], self.shown["formats"]["chosen_formats"])).to(equal((["markdown", "drawio", "whiteboard"], ["markdown"])))
+            expect((self.shown["formats"]["offered_formats"], self.shown["formats"]["chosen_formats"])).to(equal((["markdown", "drawio", "claude_artifact"], ["markdown"])))
 
         with it("should take edits"):
             expect(self.shown["refusal"]).to(equal(""))
@@ -1033,7 +1033,7 @@ with description("a story map edited through its tools") as self:
     with context("whose story in an increment is renamed, with the whiteboard chosen and the thin slice drawn"):
         with before.all:
             self.project = _sliced_project()
-            self.project.choose("whiteboard", True)
+            self.project.choose("claude_artifact", True)
             for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
                 self.project.write(drawing, '{"elements": {}}')
             # The shared project's log holds the edits of the contexts before, which the whiteboard, chosen just now,
@@ -1042,7 +1042,7 @@ with description("a story map edited through its tools") as self:
             # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
             # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
             graph.render_stamps.taken_as_they_are()
-            for chosen in (each for each in graph.active_fidelity_formats if each.format == "whiteboard"):
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
             self.drawn = json.loads(self.project.text(".context/thin-slice.whiteboard"))
@@ -1064,14 +1064,14 @@ with description("a story map edited through its tools") as self:
     with context("whose story in an increment is removed, with the whiteboard chosen and the thin slice drawn"):
         with before.all:
             self.project = _sliced_project()
-            self.project.choose("whiteboard", True)
+            self.project.choose("claude_artifact", True)
             for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
                 self.project.write(drawing, '{"elements": {}}')
             graph = ToolCall({}, self.project.root).session.graph
             # The boards a context before drew, written over by hand just now, are taken as they are, as graph.synch
             # takes a hand edit, so the graph draws on them rather than refuse them (CDR 0006).
             graph.render_stamps.taken_as_they_are()
-            for chosen in (each for each in graph.active_fidelity_formats if each.format == "whiteboard"):
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
                 graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
             self.drawn = json.loads(self.project.text(".context/thin-slice.whiteboard"))

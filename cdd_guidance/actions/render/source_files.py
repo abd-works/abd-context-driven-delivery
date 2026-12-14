@@ -102,10 +102,10 @@ class SourceFiles:
         fidelity, which says nothing about what it reads."""
         if not isinstance(self._worked, FidelityGuidance):
             return None
-        formats = self._worked.practice_guidance.formats
+        formats = self._worked.formats
         companion = self._worked.clean_engineering
         if not len(formats) and companion is not None:
-            formats = companion.practice_guidance.formats
+            formats = companion.formats
         return formats if len(formats) else None
 
     def _files_of(self, source: Path) -> list[Path]:

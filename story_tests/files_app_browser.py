@@ -134,7 +134,7 @@ DIAGRAM_TEXT = (
 # design-review's story map chosen as a diagram (draw.io and whiteboard) beside markdown, as a person chooses it once
 # they draw it: a fidelity's files are listed in the formats it chose, and the story map chooses markdown alone until
 # someone chooses more.
-DRAWN_STORY_MAP = {"practices": {"stories": {"fidelities": {"story_map": {"formats": ["markdown", "drawio", "whiteboard"]}}}}}
+DRAWN_STORY_MAP = {"practices": {"stories": {"fidelities": {"story_map": {"formats": ["markdown", "drawio", "claude_artifact"]}}}}}
 # draw.io loads from embed.diagrams.net before it draws the diagram it is sent.
 DRAWIO_LOADS_MILLISECONDS = 60_000
 _DRAWIO_VIEWER = _REPO_ROOT / "tools" / "drawio_viewer" / "drawio_viewer.py"

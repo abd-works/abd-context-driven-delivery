@@ -162,14 +162,14 @@ class JsonRecordNode:
         texts = self.persisted_on.file_texts
         holder = self._map_holding(node)
         lines = [each.rstrip("\r\n") for each in texts.of(Path(node.practice.reading.in_graph.source_root) / file)]
-        for first, last, drawn in reversed(node.practice.formats.adapter_class(format)().parts_drawn(lines)):
+        for first, last, drawn in reversed(self._formats_writing(format).adapter_class(format)().parts_drawn(lines)):
             if lines[first - 1:last] != drawn and not NodeLines(holder, texts, Location(file, first, last)).rendered_over(lines[first - 1:last], drawn):
                 return False
         return True
 
     def _adapter_of(self, file: str) -> type:
         """The class of the adapter of the format file is written in."""
-        return self._graph_node.practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
+        return self._graph_node.practice.formats.writing(file).adapter_class(Format.from_extension(Path(file).suffix).name)
 
     def span_read(self, lines: list[str], adapter: type) -> Any:
         """What lines write, read by adapter, the class of its format's adapter (``record_read``): this node's record

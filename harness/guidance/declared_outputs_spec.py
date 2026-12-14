@@ -10,7 +10,7 @@ from harness.markdown.format import Format
 _STORY_MAP = {
     "markdown": ".context/story-map.md",
     "drawio": ".context/story-map.drawio",
-    "whiteboard": ".context/story-map.whiteboard",
+    "claude_artifact": ".context/story-map.whiteboard",
     "thin_slice": [".context/thin-slice.md", ".context/thin-slice.drawio", ".context/thin-slice.whiteboard"],
 }
 _SCENARIOS = {
@@ -46,7 +46,7 @@ with description("the file a fidelity declares for a render of one of its files"
             expect(self.declared.file_name_beside(".context/thin-slice.md", "drawio")).to(equal("thin-slice.drawio"))
 
         with it("should name the second output's own whiteboard for the second output's markdown"):
-            expect(self.declared.file_name_beside(".context/thin-slice.md", "whiteboard")).to(equal("thin-slice.whiteboard"))
+            expect(self.declared.file_name_beside(".context/thin-slice.md", "claude_artifact")).to(equal("thin-slice.whiteboard"))
 
         with it("should name the second output's own markdown for the second output's drawing"):
             expect(self.declared.file_name_beside(".context/thin-slice.drawio", "markdown")).to(equal("thin-slice.md"))

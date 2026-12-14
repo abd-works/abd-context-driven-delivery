@@ -466,7 +466,7 @@ def _saved_as(name: str, text: str) -> Whiteboard:
     folder = Path(SPEC_FOLDERS.made(prefix="board-title-"))
     try:
         file = folder / name
-        RenderedFile(file, Format("whiteboard")).save(Rendered(Format("whiteboard"), text))
+        RenderedFile(file, Format("claude_artifact")).save(Rendered(Format("claude_artifact"), text))
         return Whiteboard.from_text(file.read_text(encoding="utf-8"))
     finally:
         shutil.rmtree(folder, ignore_errors=True)

@@ -70,14 +70,14 @@ with description("a render saved onto a file already there") as self:
     with context("that is a file of the canvas version being prepared"):
         with before.each:
             self.canvas = RenderedCanvas(CanvasVersions.in_practice_root(self.root), _CanvasAdapter())
-            self.file = Path(self.canvas.save(Rendered("canvas", {"project/canvas.json": CANVAS})).paths[0])
+            self.file = Path(self.canvas.save(Rendered("claude_artifact", {"project/canvas.json": CANVAS})).paths[0])
 
         with it("should keep a file written with LF endings in LF"):
             self.file.write_bytes(b'{\n  "screens": [1]\n}\n')
-            self.canvas.save(Rendered("canvas", {"project/canvas.json": CANVAS}))
+            self.canvas.save(Rendered("claude_artifact", {"project/canvas.json": CANVAS}))
             expect(self.file.read_bytes()).not_to(contain(b"\r\n"))
 
         with it("should keep a file written with CRLF endings in CRLF"):
             self.file.write_bytes(b'{\r\n  "screens": [1]\r\n}\r\n')
-            self.canvas.save(Rendered("canvas", {"project/canvas.json": CANVAS}))
+            self.canvas.save(Rendered("claude_artifact", {"project/canvas.json": CANVAS}))
             expect(_crlf_only(self.file.read_bytes())).to(equal(True))

@@ -35,9 +35,6 @@ from harness.whiteboard import Whiteboard
 if TYPE_CHECKING:
     from harness.graph.render_stamps import RenderStamps
 
-_WHITEBOARD = "whiteboard"
-
-
 @dataclass(frozen=True)
 class DrawnBefore:
     """What a drawing drew before an edit, as the edit's change keeps it (``NodeChange.written_at``), read before the
@@ -154,7 +151,7 @@ class DrawnAgain:
     def _merged(self, before: str, rendered: Any) -> str:
         """rendered, a render of the model, as it is written onto before."""
         kept = KeptDocument(self._format, rendered.layout_kept, self._drawing, rewritten=rendered.rewritten).onto(before, str(rendered.content)).text
-        if self._format.name == _WHITEBOARD:
+        if Path(self._drawing).suffix == Whiteboard.SUFFIX:
             kept = Whiteboard.published_to(Whiteboard.titled_for(kept, self._drawing), Whiteboard.board_in(before, self._drawing))
         return kept
 

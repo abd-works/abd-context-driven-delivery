@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from functools import cached_property
 from dataclasses import replace
+import inspect
 from pathlib import Path, PurePosixPath
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -706,15 +707,17 @@ class PracticeGuidance(Guidance):
     def examples(self) -> str:
         """Examples folder content — not part of instructions."""
 
-    def format_guidance(self, format: Format) -> str:
-        """The documents the practice keeps beside format's adapter, ``model/{format}/*.md``, such as UX's
-        ``claude_design.md`` and ``story_canvas.md``: the rules and steps for writing in that format, which a fidelity
-        working in it gives the agent in full, because an agent handed only a document's path misses every rule in it.
-        The document named for the format comes first, then the rest by name; empty when the format keeps none."""
-        folder = self.module_dir / "model" / format.name
-        if not format.name or not folder.is_dir():
+    def format_guidance(self, format: Format, adapter: Any) -> str:
+        """The documents the practice keeps beside adapter, the adapter a fidelity draws format with, in its folder of
+        ``model/``, such as UX's ``claude_design.md`` and ``story_canvas.md`` beside the design canvas the mockup draws
+        its Claude artifact as: the rules and steps for writing in that format, which a fidelity working in it gives the
+        agent in full, because an agent handed only a document's path misses every rule in it. The document named for
+        the folder comes first, then the rest by name; empty when the adapter keeps none there."""
+        made_as = adapter if inspect.isclass(adapter) else type(adapter)
+        folder = Path(inspect.getfile(made_as)).parent
+        if not format.name or folder.parent != self.module_dir / "model":
             return ""
-        documents = sorted(folder.glob("*.md"), key=lambda path: (path.stem != format.name, path.name))
+        documents = sorted(folder.glob("*.md"), key=lambda path: (path.stem != folder.name, path.name))
         filled = self.markdown_scope.filled
         return "\n\n".join(f"### {format.name} guidance: {path.name}\n\n{filled(path.read_text(encoding='utf-8')).strip()}" for path in documents)
 
@@ -724,7 +727,9 @@ class PracticeGuidance(Guidance):
         format this practice works in when none is named; with no content, the practice renders its own model.
         previous is the target file as it is now. It renders through its formats at the fidelity the practice was made
         at, whose Clean Engineering companion writes its code; a practice with no fidelity renders at none."""
-        return self.formats.render(RenderRequest(Format(format), content, Format(source), previous, fidelity=self.fidelities.current))
+        fidelity = self.fidelities.current
+        formats = fidelity.formats if fidelity is not None else self.formats
+        return formats.render(RenderRequest(Format(format), content, Format(source), previous, fidelity=fidelity))
 
     @property
     def scoped_markdown(self) -> str:
@@ -917,6 +922,16 @@ class FidelityGuidance(Guidance):
             parent = getattr(parent, "parent", None)
         return parent
 
+    @property
+    def formats(self) -> PracticeFormats:
+        """Its practice's formats as this fidelity draws them (``PracticeFormats.at``), so a format each fidelity draws
+        with an adapter of its own, such as UX's ``claude_artifact``, is drawn by this fidelity's. Raises ValueError for
+        a fidelity of no practice, which has no formats."""
+        practice = self.practice_guidance
+        if practice is None:
+            raise ValueError(f"the fidelity {self.name} belongs to no practice, so it has no formats")
+        return practice.formats.at(self.name)
+
     _format: Format = Format()
     # The format group its nodes are read from and written to, as its practice markdown names it (CDR 0006).
     current: str = ""
@@ -968,10 +983,9 @@ class FidelityGuidance(Guidance):
         """Each format it declares in its outputs that nothing reads and writes, named (``PracticeFormats.lacking``):
         asked of its practice's formats, or, for a practice with no adapters of its own, of the formats of its Clean
         Engineering companion, which renders for it. None for a fidelity whose practice has neither."""
-        practice = self.practice_guidance
-        formats = practice.formats if practice is not None else None
+        formats = self.formats if self.practice_guidance is not None else None
         if formats is not None and not len(formats) and self.clean_engineering is not None:
-            formats = self.clean_engineering.practice_guidance.formats
+            formats = self.clean_engineering.formats
         return formats.lacking(self.declared) if formats is not None else []
 
     @property
@@ -1226,7 +1240,9 @@ class FidelityGuidance(Guidance):
         """Its practice's documents for format (``PracticeGuidance.format_guidance``); none when it belongs to no
         practice."""
         practice = self.practice_guidance
-        return practice.format_guidance(format) if practice is not None else ""
+        if practice is None or format not in self.formats:
+            return ""
+        return practice.format_guidance(format, self.formats.adapter_class(format))
 
     def _practice_parts(self) -> tuple[str, ...]:
         """What its practice says before its own words: the practice's overview, guidance, and shared rules; none when

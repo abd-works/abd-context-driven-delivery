@@ -7,7 +7,7 @@ import inspect
 import json
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, Self
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
@@ -33,6 +33,17 @@ class DrawnPart(NamedTuple):
     path: str
     name: str
     shown: tuple[str, ...] = ()
+
+
+class AdapterChosenByFidelity(ValueError):
+    """The adapter of a format each fidelity of a practice names its own of, such as UX's ``claude_artifact``, a
+    whiteboard at the information architecture and a design canvas at the mockup, was asked for with no fidelity: only
+    the practice's formats at a fidelity (``PracticeFormats.at``) say which adapter draws it."""
+
+    def __init__(self, format: str, fidelities: Iterable[str]) -> None:
+        self.format = format
+        self.fidelities = tuple(fidelities)
+        super().__init__(f"{format} is drawn by the adapter of each fidelity ({', '.join(self.fidelities)}); ask the formats at the fidelity")
 
 
 class ObjectModel(Protocol):
@@ -389,7 +400,7 @@ class RenderRequest:
         graph reads a model from is kept by that model (``graph_drawn``)."""
         folder = _folder_holding(paths, fidelity.practice_guidance.session)
         request = cls(Format(format), source=Format(source), previous=previous, folder=folder, fidelity=fidelity, written_over=str(written_over or ""))
-        formats = fidelity.practice_guidance.formats
+        formats = fidelity.formats
         drawn = formats.graph_drawn(paths, request)
         return replace(drawn, content=formats.read(paths, drawn))
 
@@ -397,7 +408,7 @@ class RenderRequest:
         """What this request renders to, through the formats of its fidelity's practice."""
         if self.fidelity is None:
             raise ValueError("a render request renders at a fidelity, and this one names none")
-        return self.fidelity.practice_guidance.formats.render(self)
+        return self.fidelity.formats.render(self)
 
     def _keeping_sketch_wording(self) -> RenderRequest:
         """This request, keeping a sketch's own wording when it renders a sketch to a document format: the sketch is the
@@ -419,10 +430,61 @@ class PracticeFormats:
 
     def __init__(self, practice: PracticeGuidance, adapters: dict[str, Any]) -> None:
         self._practice = practice
-        # Each adapter as the practice names it: its class, or the module and class name it is imported from on first use.
+        # Each adapter as the practice names it: its class, or the module and class name it is imported from on first
+        # use; for a format each fidelity draws with an adapter of its own, the adapter of each fidelity by its name.
         self._named = {Format(name): adapter for name, adapter in adapters.items()}
-        self._classes: dict[Format, Any] = {}
-        self._made: dict[Format, Any] = {}
+        self._chosen_by_fidelity = frozenset(name for name, adapter in self._named.items() if isinstance(adapter, dict))
+        # The fidelity these formats are drawn at (``at``); none for the practice's own formats.
+        self._fidelity = ""
+        # Each adapter imported and each made, by its format and, for a format chosen by fidelity, the fidelity: the
+        # formats at each fidelity share them with the practice's own, so an adapter every fidelity shares is made once.
+        self._classes: dict[tuple[Format, str], Any] = {}
+        self._made: dict[tuple[Format, str], Any] = {}
+        self._at: dict[str, PracticeFormats] = {}
+
+    def at(self, fidelity: str) -> Self:
+        """These formats as the fidelity named fidelity draws them: each format whose adapter each fidelity names drawn
+        by that fidelity's, and left out where it names none, every other adapter the practice's own. The same formats
+        each time; the practice's own formats when no format is chosen by fidelity."""
+        if not self._chosen_by_fidelity or self._fidelity == fidelity:
+            return self
+        if fidelity not in self._at:
+            drawn = copy.copy(self)
+            drawn._fidelity = fidelity
+            drawn._named = {name: adapter.get(fidelity) if name in self._chosen_by_fidelity else adapter for name, adapter in self._named.items()
+                            if name not in self._chosen_by_fidelity or fidelity in adapter}
+            self._at[fidelity] = drawn
+        return self._at[fidelity]
+
+    def chosen_by_fidelity(self, format: str) -> bool:
+        """Whether each fidelity names its own adapter of format, such as UX's Claude artifact, drawn as the whiteboard
+        at the information architecture and as the design canvas at the mockup."""
+        return Format(format) in self._chosen_by_fidelity
+
+    def writing(self, file: str) -> Self:
+        """These formats as the fidelity that declares file, a path from the project's root, draws them (``at``), so a
+        .whiteboard file of UX's information architecture is drawn by its whiteboard; the practice's own formats when no
+        format is chosen by fidelity or no fidelity writes a file like it. A file no fidelity declares, such as a board
+        saved beside its map under the map's own name, is drawn by the fidelity that declares a file of its kind, a
+        .whiteboard for the IA's whiteboard."""
+        if not self._chosen_by_fidelity or self._fidelity:
+            return self
+        fidelities = list(self._practice.fidelities)
+        declaring = next((fidelity for fidelity in fidelities if fidelity.declared.includes(file)), None)
+        suffix = PurePosixPath(file).suffix
+        alike = declaring or next((fidelity for fidelity in fidelities for format in self._chosen_by_fidelity
+                                   if any(path.endswith(suffix) for path in fidelity.declared.paths_in(format.name))), None)
+        return self.at(alike.name) if alike is not None else self
+
+    def _key(self, format: Format) -> tuple[Format, str]:
+        return (format, self._fidelity if format in self._chosen_by_fidelity else "")
+
+    def _classes_of(self, format: Format) -> list[Any]:
+        """Every adapter class format is drawn by: its own, or, for the practice's formats of a format chosen by
+        fidelity, each fidelity's."""
+        if self._fidelity or format not in self._chosen_by_fidelity:
+            return [self.adapter_class(format)]
+        return [self.at(fidelity).adapter_class(format) for fidelity in self._named[format]]
 
     def __contains__(self, format: str) -> bool:
         return Format(str(format)) in self._named
@@ -468,18 +530,22 @@ class PracticeFormats:
         format = Format(format)
         if format not in self._named:
             raise ValueError(f"Unsupported format {str(format)!r}. Choose from: {sorted(self._named)}")
-        if format not in self._classes:
+        if format in self._chosen_by_fidelity and not self._fidelity:
+            raise AdapterChosenByFidelity(format, self._named[format])
+        key = self._key(format)
+        if key not in self._classes:
             named = self._named[format]
-            self._classes[format] = getattr(importlib.import_module(named[0]), named[1]) if isinstance(named, tuple) else named
-        return self._classes[format]
+            self._classes[key] = getattr(importlib.import_module(named[0]), named[1]) if isinstance(named, tuple) else named
+        return self._classes[key]
 
     def adapter(self, format: str) -> FormatAdapter:
         """The adapter of format, made once on first use and kept: every render and every read through it uses the
         same one."""
         format = Format(format)
-        if format not in self._made:
-            self._made[format] = self._made_adapter(format)
-        return self._made[format]
+        key = self._key(format)
+        if key not in self._made:
+            self._made[key] = self._made_adapter(format)
+        return self._made[key]
 
     @property
     def adapter_settings(self) -> dict[str, Any]:
@@ -490,7 +556,7 @@ class PracticeFormats:
         """The format whose adapter reads the file's extension, such as ``python`` for ``cart_spec.py``; none when none
         does. A format whose adapter names no ``suffixes`` reads no file by its extension."""
         suffix = file.suffix.lower()
-        return next((name for name in self._named if suffix in getattr(self.adapter_class(name), "suffixes", ())), None)
+        return next((name for name in self._named if any(suffix in getattr(adapter, "suffixes", ()) for adapter in self._classes_of(name))), None)
 
     def written_with(self, file: Path) -> Format | None:
         """The format whose documents are written with the file's extension: the one that reads it by its extension
@@ -498,7 +564,7 @@ class PracticeFormats:
         files a practice finds by their path rather than by scanning for every file with that ending, as UX finds its
         map at ux.json rather than reading every .json file; none when no format does."""
         suffix = file.suffix.lower()
-        return self.reading(file) or next((name for name in self._named if suffix in getattr(self.adapter_class(name), "document_suffixes", ())), None)
+        return self.reading(file) or next((name for name in self._named if any(suffix in getattr(adapter, "document_suffixes", ()) for adapter in self._classes_of(name))), None)
 
     def reading_with(self, file: Path, others: Iterable[PracticeGuidance]) -> Format | None:
         """The format these formats write the file with (``written_with``), else the one among the formats of others, in
@@ -519,7 +585,7 @@ class PracticeFormats:
     def suffixes(self) -> frozenset[str]:
         """Every file extension one of these formats reads, such as ``.py`` and ``.ts``: the files the practice's graph
         reading reads, the same table ``for_file`` picks a format from."""
-        return frozenset(suffix for name in self._named for suffix in getattr(self.adapter_class(name), "suffixes", ()))
+        return frozenset(suffix for name in self._named for adapter in self._classes_of(name) for suffix in getattr(adapter, "suffixes", ()))
 
     # Whether a render written over a file whose whole model the graph's reading holds keeps what the file holds by that
     # model (``Written.held``) rather than by reading the file again, as UX's map does. The graph holds the model of a
@@ -633,7 +699,7 @@ class PracticeFormats:
     def read_from_drawing(self, model: ObjectModel) -> bool:
         """Whether model was read from a drawing: it is the model of one of these formats a person draws, such as a
         drawio or a whiteboard."""
-        return any(isinstance(model, self.adapter_class(name)) for name in self._named if name.group == _DIAGRAMS)
+        return any(isinstance(model, adapter) for name in self._named if name.group == _DIAGRAMS for adapter in self._classes_of(name))
 
     def read(self, paths: NamedPaths, request: RenderRequest) -> RenderContent:
         """What request converts from the files at paths: their text, one after another, read from the project of the

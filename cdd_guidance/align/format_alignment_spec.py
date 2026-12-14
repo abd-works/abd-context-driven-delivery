@@ -108,7 +108,7 @@ with description("a diagnosis of a session's formats") as self:
 with description("a file an alignment rendered") as self:
     with context("that is a whiteboard"):
         with it("should say it still goes on its board in Claude"):
-            expect(AlignedFile(".context/story-map.whiteboard", "whiteboard", STORY_MAP).follow_up).to(contain("render.publish_board"))
+            expect(AlignedFile(".context/story-map.whiteboard", "claude_artifact", STORY_MAP).follow_up).to(contain("render.publish_board"))
 
     with context("that is code keeping a member its model no longer holds"):
         with it("should say which member waits to be migrated, and that it is deleted only after"):

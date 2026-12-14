@@ -45,7 +45,7 @@ stage: discovery
 outputs:
   markdown: "{module}/.context/module-context.md"
   drawio: ".context/modules.drawio"
-  whiteboard: ".context/modules.whiteboard"
+  claude_artifact: ".context/modules.whiteboard"
 example: "model/fixtures/bookshop/ordering-module-context.md"
 ```
 
@@ -176,7 +176,7 @@ outputs:
   javascript: ["{module}/", "{module}/{module}.js"]
   markdown: "{module}/.context/{module}-model.md"
   drawio: "{module}/.context/{module}-model.drawio"
-  whiteboard: "{module}/.context/{module}-model.whiteboard"
+  claude_artifact: "{module}/.context/{module}-model.whiteboard"
 example: "model/fixtures/bookshop/ordering-model.md"
 leaves_out:
   python: "the document's front matter, title and Module line, the module's description, and the groups its classes are filed under with their descriptions. They stay in the model's markdown file"

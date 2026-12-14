@@ -19,7 +19,7 @@
   "formats": {
     "*": { "switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"] },
     "ux": { "switched_on": ["current"] },
-    "ux.mockup": { "switched_on": ["current", "canvas"] }
+    "ux.mockup": { "switched_on": ["current", "diagram"], "diagram": ["claude_artifact"] }
   },
   "code_measures": {
     "tools": {

@@ -41,7 +41,7 @@ class _DrawnMap:
 
     def drawn(self, node, change: NodeChange) -> bool:
         """Whether change, already made in the JSON document, was drawn on the board."""
-        return node.lines_written_in("whiteboard", change)
+        return node.lines_written_in("claude_artifact", change)
 
     @property
     def board(self) -> Whiteboard:
@@ -112,7 +112,7 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
             control = self.map.node("Control", "Browse")
             change = control._with_places_kept(NodeChange("ux", control.path, _MAP_FILE, "remove", {}, node_name=control.name))
             control.removed()
-            self.written = control.lines_written_in("whiteboard", change)
+            self.written = control.lines_written_in("claude_artifact", change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)

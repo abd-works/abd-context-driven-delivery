@@ -1538,18 +1538,18 @@ with description("a practice"):
             with before.each:
                 from harness.installation.context_config import ContextConfig
 
-                ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "whiteboard"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
+                ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "claude_artifact"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.stories = self.home.sessions(self.called).current().practice("stories")
 
             with it("should choose a fidelity's current group and the diagram formats it writes until the session chooses"):
-                expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "whiteboard"]))
+                expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "claude_artifact"]))
 
             with it("should choose what the project switches on for that one fidelity over what it switches on for every fidelity"):
                 expect(self.stories.fidelities["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
             with it("should keep what the session chooses over what the project switches on"):
-                chosen = self.stories.fidelities["story_map"].session_output.choose_format("whiteboard", False)
+                chosen = self.stories.fidelities["story_map"].session_output.choose_format("claude_artifact", False)
                 expect(chosen.chosen_formats).to(equal(["markdown", "drawio"]))
 
         with context("with a root a person chose for the practice"):
@@ -1840,7 +1840,7 @@ with description("a session whose UX work has an information architecture, a pub
 
     # The canvas is kept in the UX practice's root (``ux`` under the workpath by default), as story_canvas.md says.
     with it("should review the design canvas at the link it is published at"):
-        expect([(entry.path, entry.link) for entry in self.reviewed["claude_design"]]).to(
+        expect([(entry.path, entry.link) for entry in self.reviewed["claude_artifact"]]).to(
             equal([("work/ux/design-canvas/version-1/project/canvas.json", "https://claude.ai/artifact/checkout-canvas")])
         )
 
@@ -1879,13 +1879,13 @@ with description("a session whose story map is drawn on a whiteboard") as self:
             _publish(self.work / ".context" / "story-map.whiteboard", "https://claude.ai/artifact/story-board")
 
         with it("should list the whiteboard file at its board's address"):
-            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["whiteboard"]]).to(
+            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["claude_artifact"]]).to(
                 equal([("work/.context/story-map.whiteboard", "https://claude.ai/artifact/story-board")])
             )
 
     with context("that was never published"):
         with it("should list the whiteboard file at no address"):
-            expect([entry.link for entry in self.story_map.session_output.written.files()["whiteboard"]]).to(equal([""]))
+            expect([entry.link for entry in self.story_map.session_output.written.files()["claude_artifact"]]).to(equal([""]))
 
     # A board regenerated after people edited the first one is published as a new version beside it
     # (story-map.version-2.whiteboard), so their edits survive; requested 2026-11-18: "no whiteboard link there for
@@ -1898,7 +1898,7 @@ with description("a session whose story map is drawn on a whiteboard") as self:
             _publish(second, "https://claude.ai/artifact/story-board-2")
 
         with it("should list the latest version at its board's address"):
-            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["whiteboard"]]).to(
+            expect([(entry.path, entry.link) for entry in self.story_map.session_output.written.files()["claude_artifact"]]).to(
                 equal([("work/.context/story-map.version-2.whiteboard", "https://claude.ai/artifact/story-board-2")])
             )
 
@@ -1955,12 +1955,13 @@ with description("a session's guidance selection") as self:
         with it("should have every practice selected, as the session works on each until one is turned off"):
             expect(all(practice.is_selected for practice in self.session.guidance_selection().practices)).to(equal(True))
 
-    # Requested 2026-11-16: "make sure design canvas is a filter option for UX".
+    # Requested 2026-11-16: "make sure design canvas is a filter option for UX". Since CDR 0006 the design canvas is the
+    # Claude artifact the UX mockup draws, filtered as a diagram.
     with context("that has Specification and UX selected"):
-        with it("should offer the canvas format, the design canvas the UX mockup writes"):
+        with it("should offer the design canvas the UX mockup writes under the diagram filter"):
             self.session.guidance.select(["specification"], ["ux"], None)
             selected = self.session.guidance
-            expect([(format.label, format.formats) for format in selected.formats if format.label == "canvas"]).to(equal([("canvas", ["claude_design"])]))
+            expect(next(format.formats for format in selected.formats if format.label == "diagram")).to(contain("claude_artifact"))
 
     # Reported 2026-12-06 (issue #144): pressing code on the chat bar was refused as a whole because scenarios held python
     # as its only format. The chip is a filter, so the press flips it whatever that check finds.

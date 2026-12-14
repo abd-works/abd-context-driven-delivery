@@ -125,11 +125,11 @@ with description("a generate action on practice guidance") as self:
 
         # A Claude Design canvas is made by the rules of story_canvas.md and claude_design.md: an agent handed only their
         # path in a step misses every one of them, and the greybox shell's template teaches the wrong artifact.
-        with context("that generates the UX mockup in the claude_design format"):
+        with context("that generates the UX mockup in the claude_artifact format, drawn as the design canvas"):
             with before.each:
                 ux = Sessions(self.project).current().practice("ux")
                 mockup = ux.of_fidelity(ux.fidelities.called("mockup"))
-                mockup.choose_formats(["claude_design"], True)
+                mockup.choose_formats(["claude_artifact"], True)
                 mockup.choose_formats(["html"], False)
                 self.prose = _expanded_generate(_made_for(self.project), {"guidance": ["ux-mockup"]}).instructions
 
@@ -144,7 +144,7 @@ with description("a generate action on practice guidance") as self:
                 expect(self.prose).not_to(contain("AI mockup template (Story Demo shell)"))
 
             with it("should save the canvas in the UX practice's root"):
-                expect(self.prose).to(contain(f"claude_design: {self.project.resolve().as_posix()}/ux/design-canvas/{{version}}/project/canvas.json"))
+                expect(self.prose).to(contain(f"claude_artifact: {self.project.resolve().as_posix()}/ux/design-canvas/{{version}}/project/canvas.json"))
 
         with context("that generates the UX mockup in the html format"):
             with it("should give the greybox shell's template"):

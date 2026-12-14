@@ -20,8 +20,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _SELL, _FILL = "Sell Books", "Fill Cart"
 _RENDERS = {
-    "the story map in draw.io": ("drawio", False), "the story map on a whiteboard": ("whiteboard", False),
-    "the thin slice in draw.io": ("drawio", True), "the thin slice on a whiteboard": ("whiteboard", True),
+    "the story map in draw.io": ("drawio", False), "the story map on a whiteboard": ("claude_artifact", False),
+    "the thin slice in draw.io": ("drawio", True), "the thin slice on a whiteboard": ("claude_artifact", True),
 }
 # Each rename: the node's path, its new name and its new path.
 _RENAMES = {

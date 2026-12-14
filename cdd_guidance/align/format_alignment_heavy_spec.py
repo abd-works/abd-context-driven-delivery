@@ -108,7 +108,7 @@ def _session(project: Path):
         practice.enable(practice.name == "stories")
     story_map = session.practice("stories").guidance.fidelities.called("story_map").session_output
     story_map.choose_format("drawio", True)
-    story_map.choose_format("whiteboard", True)
+    story_map.choose_format("claude_artifact", True)
     return session
 
 
@@ -416,7 +416,7 @@ with description("a session's formats diagnosed and aligned through the cdd serv
         self.chat = SpecChat(self.server, self.project)
         self.chat.answer("sessions.switch", name="fill-cart", create=True)
         self.session_file = ".sessions/fill-cart/session.json"
-        for format in ("drawio", "whiteboard"):
+        for format in ("drawio", "claude_artifact"):
             self.chat.answer("fidelity-session-output.choose_format", session=self.session_file, practice="stories", fidelity="story_map", format=format, is_chosen=True)
 
     with after.all:

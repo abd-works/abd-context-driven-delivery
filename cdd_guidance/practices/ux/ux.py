@@ -178,13 +178,17 @@ class Ux(PracticeGuidance):
     default_workspace_folder = "ux"
     # The folder default_folder found under each root the session worked in, held on this instance once searched.
     _default_folders: dict[Path, str] | None = None
+    # A Claude artifact is drawn as a Claude Whiteboard board at the information architecture and as the Claude Design
+    # canvas at the mockup (CDR 0006), so each fidelity names its own adapter of it (``PracticeFormats.at``).
     format_adapters = {
         "drawio": ("cdd_guidance.practices.ux.model.drawio.nodes", "DrawioUxMap"),
-        "whiteboard": ("cdd_guidance.practices.ux.model.whiteboard.nodes", "WhiteboardUxMap"),
+        "claude_artifact": {
+            "ia": ("cdd_guidance.practices.ux.model.whiteboard.nodes", "WhiteboardUxMap"),
+            "mockup": ("cdd_guidance.practices.ux.model.claude_design.nodes", "ClaudeDesignUxMap"),
+        },
         "html": ("cdd_guidance.practices.ux.model.html.nodes", "HtmlUxMap"),
         "markdown": ("cdd_guidance.practices.ux.model.markdown.nodes", "MarkdownUxMap"),
         "json": ("cdd_guidance.practices.ux.model.json.nodes", "JsonUxMap"),
-        "claude_design": ("cdd_guidance.practices.ux.model.claude_design.nodes", "ClaudeDesignUxMap"),
         "typescript": ("cdd_guidance.practices.ux.model.view.view_formats", "TypeScriptView"),
         "javascript": ("cdd_guidance.practices.ux.model.view.view_formats", "JavaScriptView"),
     }
@@ -239,7 +243,7 @@ class Ux(PracticeGuidance):
     @mcp
     @agent_tool
     def render_story_canvas(self, new_version: bool = False, call: ToolCall | None = None) -> str:
-        """Render the project's story canvas in the claude_design format: the story map of the session's knowledge graph,
+        """Render the project's story canvas in the claude_artifact format, as the design canvas: the story map of the session's knowledge graph,
         made current first, with the screens each story is shown on and the classes and examples its steps name, the UX
         map (ux.json) in the UX practice's root as the graph reads it, the fixtures bundle the session's stack pattern
         builds, the screens the UX map names (its theme, prototype screen and production views, and the view each screen

@@ -29,7 +29,7 @@ with description("a fidelity's declared outputs") as self:
         with it("should name the file for each format"):
             expect(self.outputs).to(equal({
                 "markdown": ".context/story-map.md", "drawio": ".context/story-map.drawio",
-                "whiteboard": ".context/story-map.whiteboard",
+                "claude_artifact": ".context/story-map.whiteboard",
                 "thin_slice": [".context/thin-slice.md", ".context/thin-slice.drawio", ".context/thin-slice.whiteboard"],
             }))
 
@@ -75,23 +75,24 @@ with description("a fidelity's declared outputs") as self:
             expect(rooted).to(be_empty)
 
         with it("should keep every markdown, drawio and whiteboard output in a .context folder or a scenario file in story_tests"):
+            # A Claude artifact drawn as the Claude Design canvas is kept in its own versions, under design-canvas.
             outside = [
                 f"{type(practice).__name__}.{name}.{label}"
                 for practice in self.practices
                 for name, fidelity in practice.fidelities.entries.items()
                 for label, paths in fidelity.outputs.items()
                 for path in ([paths] if isinstance(paths, str) else paths)
-                if label in ("markdown", "drawio", "whiteboard", "realization") and ".context/" not in path and not path.startswith("story_tests/")
+                if (label in ("markdown", "drawio", "realization") or path.endswith(".whiteboard")) and ".context/" not in path and not path.startswith("story_tests/")
             ]
             expect(outside).to(be_empty)
 
         # The person, 2026-11-20: "yes diagram is both drawio and whiteboard".
-        with it("should write a whiteboard beside the drawing in every fidelity that writes a drawing, so the diagram chip chooses both"):
+        with it("should write a Claude artifact beside the drawing in every fidelity that writes a drawing, so the diagram chip chooses both"):
             alone = [
                 f"{type(practice).__name__}.{name}"
                 for practice in self.practices
                 for name, fidelity in practice.fidelities.entries.items()
-                if ("drawio" in fidelity.outputs) != ("whiteboard" in fidelity.outputs)
+                if ("drawio" in fidelity.outputs) != ("claude_artifact" in fidelity.outputs)
             ]
             expect(alone).to(be_empty)
 
@@ -111,7 +112,7 @@ with description("a fidelity's declared outputs") as self:
                 f"{type(practice).__name__}.{name}: {gap}"
                 for practice in self.practices
                 for name, fidelity in practice.fidelities.entries.items()
-                for gap in practice.formats.lacking(fidelity.declared)
+                for gap in fidelity.formats.lacking(fidelity.declared)
             ]
             expect(lacking).to(be_empty)
 
@@ -132,16 +133,14 @@ with description("a fidelity's declared outputs") as self:
         with it("should write mockups as html beside the front end's code"):
             expect(self.ux.fidelities["mockup"].outputs["html"]).to(equal("{epic}/{screen}.html"))
 
-        with it("should draw the mockup's drawing and its board beside each other in the epic's .context"):
-            outputs = self.ux.fidelities["mockup"].outputs
-            expect((outputs["drawio"], outputs["whiteboard"])).to(equal(("{epic}/.context/{screen}.drawio", "{epic}/.context/{screen}.whiteboard")))
+        with it("should draw the mockup's drawing in the epic's .context"):
+            expect(self.ux.fidelities["mockup"].outputs["drawio"]).to(equal("{epic}/.context/{screen}.drawio"))
 
         # Card 1e68931ade02: the drawing paths named their file {name} while the page's named it {screen}, so no part of
         # a page's path filled the drawing's, and a render of the page saved its drawing beside the page instead.
         with it("should place the drawing of a mockup page in its epic's .context, under the page's name"):
             declared = self.ux.fidelities["mockup"].declared
-            expect((declared.file_beside("bookshop/buy-a-book.html", "drawio"), declared.file_beside("bookshop/buy-a-book.html", "whiteboard"))).to(
-                equal(("bookshop/.context/buy-a-book.drawio", "bookshop/.context/buy-a-book.whiteboard")))
+            expect(declared.file_beside("bookshop/buy-a-book.html", "drawio")).to(equal("bookshop/.context/buy-a-book.drawio"))
 
-        with it("should also offer the mockup as a Claude Design canvas, each version's canvas.json in its root"):
-            expect(self.ux.fidelities["mockup"].outputs["claude_design"]).to(equal("design-canvas/{version}/project/canvas.json"))
+        with it("should also offer the mockup as a Claude artifact, the Claude Design canvas, each version's canvas.json in its root"):
+            expect(self.ux.fidelities["mockup"].outputs["claude_artifact"]).to(equal("design-canvas/{version}/project/canvas.json"))

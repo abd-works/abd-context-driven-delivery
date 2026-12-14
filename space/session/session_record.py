@@ -23,6 +23,12 @@ _SHOWN_CHARACTERS = 40
 _RETIRED_KEYS = ("outputs", "repo_path")
 _PRACTICES = "practices"
 _FIDELITIES = "fidelities"
+# The format a Claude Whiteboard board and a Claude Design canvas are both drawn in, and the formats and the group an
+# older file chose them by (CDR 0006).
+_CLAUDE_ARTIFACT = "claude_artifact"
+_CANVAS_GROUP = "canvas"
+_REPLACED_BY_CLAUDE_ARTIFACT = frozenset({"whiteboard", "claude_design", _CANVAS_GROUP})
+_GUIDANCE = "guidance"
 _TEST_TIERS = "test_tiers"
 # The tiers a module's tests can use: unit for every module, server for one that publishes operations through a server,
 # web for one that shows a page.
@@ -238,24 +244,48 @@ def _kept(practice: dict) -> dict:
 def _upgraded(raw: dict) -> dict:
     """raw in today's shape: a practice's chosen root and each fidelity's roots and file names, kept apart under
     ``outputs`` by older files, and its formats, kept under the practice's ``formats``, are merged into one entry per
-    fidelity under the practice. A file already in today's shape is answered as it is."""
+    fidelity under the practice; the whiteboard, the design canvas and the canvas group a fidelity chose are its Claude
+    artifact (CDR 0006). A file already in today's shape is answered as it is."""
     held = dict(raw)
     practices = {key: dict(value) for key, value in dict(held.get(_PRACTICES) or {}).items()}
     outputs = dict(held.pop("outputs", None) or {})
     for practice in practices.values():
         _merge_formats(practice)
+        _claude_artifacts_chosen(practice)
     for key, chosen in outputs.items():
         _merge_outputs(practices.setdefault(key, {}), dict(chosen))
     if practices:
         held[_PRACTICES] = practices
     held.pop("repo_path", None)
+    _canvas_chip_dropped(held)
     return held
+
+
+def _canvas_chip_dropped(held: dict) -> None:
+    """Drop the canvas group's chip an older file kept among the format groups pressed: the canvas group went, its
+    design canvas drawn as a Claude artifact in the diagram group (CDR 0006)."""
+    selection = held.get(_GUIDANCE)
+    chips = selection.get("chips") if isinstance(selection, dict) else None
+    if isinstance(chips, dict) and _CANVAS_GROUP in chips:
+        held[_GUIDANCE] = {**selection, "chips": {label: pressed for label, pressed in chips.items() if label != _CANVAS_GROUP}}
 
 
 def _merge_formats(practice: dict) -> None:
     """Move the formats an older file kept under the practice's ``formats`` onto each fidelity's entry."""
     for name, chosen in dict(practice.pop("formats", None) or {}).items():
         _fidelity_of(practice, name)["formats"] = [chosen] if isinstance(chosen, str) else list(chosen)
+
+
+def _claude_artifacts_chosen(practice: dict) -> None:
+    """Read each fidelity's chosen whiteboard, design canvas and canvas group, the formats an older file kept before a
+    Claude Whiteboard board and a Claude Design canvas were one format, as its one Claude artifact, in the place the
+    first held."""
+    for name, fidelity in dict(practice.get(_FIDELITIES) or {}).items():
+        chosen = fidelity.get("formats") if isinstance(fidelity, dict) else None
+        if not chosen or not _REPLACED_BY_CLAUDE_ARTIFACT.intersection(chosen):
+            continue
+        renamed = [_CLAUDE_ARTIFACT if format in _REPLACED_BY_CLAUDE_ARTIFACT else format for format in chosen]
+        practice[_FIDELITIES] = {**practice[_FIDELITIES], name: {**fidelity, "formats": list(dict.fromkeys(renamed))}}
 
 
 def _merge_outputs(practice: dict, chosen: dict) -> None:

@@ -37,7 +37,7 @@ stage: discovery
 outputs:
   markdown: ".context/story-map.md"
   drawio: ".context/story-map.drawio"
-  whiteboard: ".context/story-map.whiteboard"
+  claude_artifact: ".context/story-map.whiteboard"
   thin_slice: [".context/thin-slice.md", ".context/thin-slice.drawio", ".context/thin-slice.whiteboard"]
 example: "_examples/manage-customer-orders/md/story-map.md"
 ```

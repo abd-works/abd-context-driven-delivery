@@ -135,14 +135,14 @@ with description("the ids a render gives a drawing's cells"):
 
     with context("of a whiteboard"):
         with it("should read each element's key in the board's order"):
-            expect(DrawnIds(Format("whiteboard")).of(_BOARD)).to(equal(["card.order", "card.line", "arrow.order-line", "note"]))
+            expect(DrawnIds(Format("claude_artifact")).of(_BOARD)).to(equal(["card.order", "card.line", "arrow.order-line", "note"]))
 
         with it("should give the board's elements their new keys, with each arrow's ends, its order and its versions"):
-            rekeyed = json.loads(DrawnIds(Format("whiteboard")).rekeyed(_BOARD, {"card.order": "card.purchase"}))
+            rekeyed = json.loads(DrawnIds(Format("claude_artifact")).rekeyed(_BOARD, {"card.order": "card.purchase"}))
             expect((rekeyed["order"], rekeyed["elements"]["arrow.order-line"]["from"], sorted(rekeyed["versions"]), rekeyed["elements"]["card.purchase"]["x"])).to(equal((
                 ["card.purchase", "card.line", "arrow.order-line", "note"], "card.purchase", ["arrow.order-line", "card.line", "card.purchase", "note"], 40,
             )))
 
         with it("should take off a node's elements and each arrow that joins one, every other element as it was"):
-            left = json.loads(DrawnIds(Format("whiteboard")).taken_out(_BOARD, {"card.order"}))
+            left = json.loads(DrawnIds(Format("claude_artifact")).taken_out(_BOARD, {"card.order"}))
             expect((list(left["elements"]), left["order"])).to(equal((["card.line", "note"], ["card.line", "note"])))

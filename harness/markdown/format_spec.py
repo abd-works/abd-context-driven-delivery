@@ -56,28 +56,37 @@ with description("a format") as self:
         with it("should be picked in the diagram group, which comes first"):
             expect((Format("drawio").group, Format("drawio").group_order)).to(equal(("diagram", 0)))
 
-    with description("that is a Claude Whiteboard board"):
+    # CDR 0006, the person on 2026-12-13: a diagram is drawn in drawio, Miro or a Claude artifact, and a Claude
+    # Whiteboard board and a Claude Design canvas are both Claude artifacts.
+    with description("that is a Claude artifact"):
         with it("should be picked in the diagram group, beside drawio"):
-            expect((Format("whiteboard").group, Format("whiteboard").is_code)).to(equal(("diagram", False)))
+            expect((Format("claude_artifact").group, Format("claude_artifact").is_code)).to(equal(("diagram", False)))
 
-        with it("should name its file extension"):
-            expect(Format("whiteboard").extension).to(equal(".whiteboard"))
+        with it("should name the extension of a Claude Whiteboard board's file"):
+            expect(Format("claude_artifact").extension).to(equal(".whiteboard"))
 
-    with description("that is a Claude Design canvas"):
-        with it("should be picked in the canvas group, after the code"):
-            expect((Format("claude_design").group, Format("claude_design").group_order)).to(equal(("canvas", 3)))
+        with it("should be the format of a Claude Whiteboard board's file"):
+            expect(Format.from_extension(".whiteboard").name).to(equal("claude_artifact"))
+
+    with description("that is a Miro board"):
+        with it("should be picked in the diagram group"):
+            expect(Format("miro").group).to(equal("diagram"))
+
+    with description("named as the formats a Claude artifact replaced"):
+        with it("should be in no group, so no fidelity offers it"):
+            expect([Format(name).is_offered for name in ("whiteboard", "claude_design", "canvas")]).to(equal([False] * 3))
 
     with description("among a fidelity's files"):
-        with it("should show markdown, then code, then diagrams, then the canvas"):
-            names = sorted(["claude_design", "drawio", "python", "markdown"], key=lambda name: Format(name).file_order)
-            expect(names).to(equal(["markdown", "python", "drawio", "claude_design"]))
+        with it("should show markdown, then code, then diagrams"):
+            names = sorted(["claude_artifact", "drawio", "python", "markdown"], key=lambda name: Format(name).file_order)
+            expect(names).to(equal(["markdown", "python", "claude_artifact", "drawio"]))
 
         with it("should show a format in no group after them"):
-            expect(Format("sub").file_order).to(equal(4))
+            expect(Format("sub").file_order).to(equal(3))
 
     with description("that is in no group"):
         with it("should be a group of its own, after the others"):
-            expect((Format("sub").group, Format("sub").group_order)).to(equal(("sub", 4)))
+            expect((Format("sub").group, Format("sub").group_order)).to(equal(("sub", 3)))
 
     # Requested 2026-11-16: thin_slice and realization are files a fidelity writes, not formats a person picks.
     with description("that is a fidelity output named for what it holds, such as thin_slice"):
@@ -86,7 +95,7 @@ with description("a format") as self:
 
     with description("that is in a group a person picks by"):
         with it("should be offered for a person to pick"):
-            expect([Format(name).is_offered for name in ("markdown", "drawio", "whiteboard", "python", "html", "claude_design")]).to(equal([True] * 6))
+            expect([Format(name).is_offered for name in ("markdown", "drawio", "miro", "claude_artifact", "python", "html")]).to(equal([True] * 6))
 
     with description("that was not given"):
         with it("should have no name"):

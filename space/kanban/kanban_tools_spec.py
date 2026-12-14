@@ -905,7 +905,7 @@ with description("the board tools") as self:
             # (S) Person --> View Fidelity Files: the page opens tabs in the order Python sends the formats.
             with it("should send the formats in the order files are shown, markdown before code, and the diagram last"):
                 files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="clean-engineering-model")
-                expect(list(files)).to(equal(["markdown", "python", "typescript", "javascript", "drawio", "whiteboard"]))
+                expect(list(files)).to(equal(["markdown", "python", "typescript", "javascript", "drawio", "claude_artifact"]))
 
             # One fidelity object per session: the progress's fidelity is the one an action on the ticket's session works with.
             with it("should give each progress the fidelity its ticket's session holds"):
@@ -1127,7 +1127,7 @@ with description("the board tools") as self:
 
                 # Requested 2026-11-20: "whiteboard isn't a separate format, there's only a button for 'diagram'".
                 with it("should keep markdown and both diagram formats chosen for the story map in the session, in the order chosen"):
-                    expect(self.markdown_kept["chosen_formats"]).to(equal(["markdown", "drawio", "whiteboard"]))
+                    expect(self.markdown_kept["chosen_formats"]).to(equal(["markdown", "drawio", "claude_artifact"]))
 
             with context("whose session kept only drawio of its diagram"):
                 with before.all:
@@ -1146,7 +1146,7 @@ with description("the board tools") as self:
 
                 with context("that turns the diagram chip on"):
                     with it("should choose the whiteboard as well"):
-                        expect(self.drawio_turned_on["chosen_formats"]).to(equal(["markdown", "drawio", "whiteboard"]))
+                        expect(self.drawio_turned_on["chosen_formats"]).to(equal(["markdown", "drawio", "claude_artifact"]))
 
             with context("in a project whose defaults draw every diagram in drawio and whiteboard"):
                 with before.all:
@@ -1154,7 +1154,7 @@ with description("the board tools") as self:
                         from harness.installation.context_config import ContextConfig
 
                         sign_up(project)
-                        ContextConfig(project.root).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "whiteboard"]}})
+                        ContextConfig(project.root).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "claude_artifact"]}})
                         shown = project.call("ticket.format_choices", ticket="sign-up", fidelities=["stories-story-map"])
                         off = project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=False)
                         on = project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=True)
@@ -1164,7 +1164,7 @@ with description("the board tools") as self:
 
                 with it("should show the diagram chip chosen, standing for both formats"):
                     diagram = next(chip for chip in self.both_shown if chip["label"] == "diagram")
-                    expect((diagram["is_chosen"], diagram["formats"])).to(equal((True, ["drawio", "whiteboard"])))
+                    expect((diagram["is_chosen"], diagram["formats"])).to(equal((True, ["drawio", "claude_artifact"])))
 
                 with context("that turns the diagram chip off"):
                     with it("should leave out both of its formats, keeping only markdown chosen"):
@@ -1173,7 +1173,7 @@ with description("the board tools") as self:
                     with context("and on again"):
                         with it("should choose both of its formats again"):
                             diagram = next(chip for chip in self.both_on if chip["label"] == "diagram")
-                            expect((diagram["is_chosen"], diagram["formats"])).to(equal((True, ["drawio", "whiteboard"])))
+                            expect((diagram["is_chosen"], diagram["formats"])).to(equal((True, ["drawio", "claude_artifact"])))
 
             with context("that turns the markdown chip off"):
                 with before.all:
@@ -1207,16 +1207,14 @@ with description("the board tools") as self:
             with before.each:
                 self.chips = self.project.call("ticket.format_choices", ticket="sign-up", fidelities=["ux-mockup"])
 
-            with it("should offer the diagram, the code, and the design canvas as a chip of its own after the code"):
-                expect([chip["label"] for chip in self.chips]).to(equal(["diagram", "code", "canvas"]))
+            # CDR 0006: the design canvas is the Claude artifact the mockup draws, a diagram beside its drawing.
+            with it("should offer the diagram and the code"):
+                expect([chip["label"] for chip in self.chips]).to(equal(["diagram", "code"]))
 
-            with it("should send the drawing and the whiteboard for the diagram chip"):
-                expect(sorted(next(chip["formats"] for chip in self.chips if chip["label"] == "diagram"))).to(equal(["drawio", "whiteboard"]))
+            with it("should send the drawing and the design canvas for the diagram chip"):
+                expect(sorted(next(chip["formats"] for chip in self.chips if chip["label"] == "diagram"))).to(equal(["claude_artifact", "drawio"]))
 
-            with it("should send the claude_design format for the canvas chip"):
-                expect(next(chip["formats"] for chip in self.chips if chip["label"] == "canvas")).to(equal(["claude_design"]))
-
-            with it("should show the canvas unchosen, since the mockup defaults to html"):
+            with it("should show the diagram unchosen, since the mockup defaults to html"):
                 expect([chip["label"] for chip in self.chips if chip["is_chosen"]]).to(equal(["code"]))
 
         with context("with an action bar opened on its UX mockup, a canvas written in the UX root"):
@@ -1231,9 +1229,9 @@ with description("the board tools") as self:
                 canvas.parent.mkdir(parents=True)
                 canvas.write_text("{}", encoding="utf-8")
                 chips = self.project.call("ticket.format_choices", ticket="sign-up", fidelities=["ux-mockup"])
-                self.canvas = next(chip for chip in chips if chip["label"] == "canvas")
+                self.canvas = next(chip for chip in chips if chip["label"] == "diagram")
 
-            with it("should count the canvas as made"):
+            with it("should count the canvas as a diagram made"):
                 expect(self.canvas["made"]).to(equal(1))
 
         # r3-gizmo-05: with six views on disk the front-end code's code chip said none was made, since it counted the

@@ -94,7 +94,7 @@ with description("a mockup rendered to its diagram through a cdd server") as sel
         (self.project.root / _MOCKUP).write_text(mockup_page(), encoding="utf-8")
         self.saved = self.project.root / "bookshop" / ".context"
         self.drawn = asyncio.run(_render(self.server, self.project.root, "drawio"))
-        self.boarded = asyncio.run(_render(self.server, self.project.root, "whiteboard"))
+        self.boarded = asyncio.run(_render(self.server, self.project.root, "claude_artifact"))
 
     with after.all:
         OPEN_PROJECTS.close_all()

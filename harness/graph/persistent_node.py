@@ -101,7 +101,7 @@ def _written_in(node: Node, file: str) -> bool:
     return node.source is not None and (node.source.file == file or any(place.file == file for place in node.places.values()))
 
 # The formats that draw a node: a draw.io file's cells, a board's elements, each drawn again from the graph's model.
-DRAWN_FORMATS = ("drawio", "whiteboard")
+DRAWN_FORMATS = ("drawio", "claude_artifact")
 # The edits neither a drawing nor code writes anything of: neither keeps an order of a model's nodes, each where a
 # person or a render put it, nor a description.
 _NEITHER_DRAWN_NOR_CODED = ("move_before", "edit_description")
@@ -382,7 +382,7 @@ class PersistentNode(ModelNode):
         knowledge graph written in file, by default the file it was read from; its edits are made on node, and its own
         lines are its lines in file."""
         named = file or node.source.file
-        adapter = practice.formats.adapter_class(Format.from_extension(Path(named).suffix).name)
+        adapter = practice.formats.writing(named).adapter_class(Format.from_extension(Path(named).suffix).name)
         loaded = cls.kind_written_by(adapter).named(node.name).standing_on(node)
         loaded._loaded_from = named
         return loaded
@@ -583,7 +583,7 @@ class PersistentNode(ModelNode):
         has no span, and refuses the edit (``span_lines_edited``)."""
         written = self._written_by(format)
         lines = written.span_lines_edited(self.persisted_on.file_texts, place, operation)
-        read = written.span_read(lines.text, self._graph_node.practice.formats.adapter_class(format)) if lines is not None else None
+        read = written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
         if read is None:
             return False
         before = written.span_render(read)
@@ -783,7 +783,7 @@ class PersistentNode(ModelNode):
         place = node.places.get(format)
         if place is None:
             return self._nothing_to_write_in(format)
-        kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
+        kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
         kind.named(change.node_name).standing_on(node).renamed_on_own_lines(self.plain_lines_edited(node, place, "rename"), self.name)
         return True
 
@@ -889,7 +889,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).removed(self._practice.formats, self.persisted_on, [file], before)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).removed(self._formats_drawing(drawing), self.persisted_on, [file], before)
 
     def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
         """What the drawing in format beside a file this node is written in draws before operation, an edit the graph has
@@ -900,7 +900,7 @@ class PersistentNode(ModelNode):
         drawing, file = drawn
         again = DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format))
         kept = again.before_removal if operation == "remove" else again.before
-        return kept(self._practice.formats, self.persisted_on, file, root, self.graph_path)
+        return kept(self._formats_drawing(drawing), self.persisted_on, file, root, self.graph_path)
 
     def _drawn_renamed(self, format: str, change: NodeChange) -> bool:
         """Draw change, a rename, in the drawing in format beside a file this node is written in, from the model the
@@ -916,7 +916,7 @@ class PersistentNode(ModelNode):
         if kept is None:
             return False
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).renamed(self._practice.formats, self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).renamed(self._formats_drawing(drawing), self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of
@@ -927,7 +927,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).drawn_from_graph(self._practice.formats, self.persisted_on, [file])
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).drawn_from_graph(self._formats_drawing(drawing), self.persisted_on, [file])
 
     def _rendered_in(self, format: str, change: NodeChange) -> bool:
         """Write change, an edit this kind renders, in format, a format the node is written in besides its own file's,
@@ -1097,6 +1097,23 @@ class PersistentNode(ModelNode):
         documents = [other for other in beside if (kind := Format.from_extension(other.suffix)).is_offered and not kind.is_code and kind.group != drawn]
         return documents[0] if documents and file not in documents else file
 
+    def _formats_writing(self, format: str) -> Any:
+        """The practice's formats as the fidelity writing this node in format draws them (``fidelities_writing_in``),
+        so a format each fidelity draws with an adapter of its own, such as UX's Claude artifact, is drawn by that
+        fidelity's: the first such fidelity that writes format, else the practice's own formats."""
+        formats = (self._practice or self._graph_node.practice).formats
+        if not formats.chosen_by_fidelity(format):
+            return formats
+        return next((fidelity.formats for fidelity in self.fidelities_writing_in(format) if format in fidelity.formats), formats)
+
+    def _formats_drawing(self, drawing: Path) -> Any:
+        """The practice's formats as the fidelity whose file drawing is draws them (``PracticeFormats.writing``), so a
+        format each fidelity draws with an adapter of its own, such as UX's Claude artifact, is drawn by that
+        fidelity's."""
+        root = self._source_root.resolve()
+        relative = drawing.resolve().relative_to(root).as_posix() if drawing.resolve().is_relative_to(root) else str(drawing)
+        return self._practice.formats.writing(relative)
+
     def _drawing_beside(self, file: Path, format: str) -> Path | None:
         """The drawing in format beside file, where a render of it saves it: the file a fidelity format is chosen for
         places for it (``saved_beside``), else, for a file no fidelity declares, beside it under its own name in format;
@@ -1109,7 +1126,7 @@ class PersistentNode(ModelNode):
         """This node, called as it is now, as format's own node class writes it, standing on the same graph node: itself
         when its own class writes format."""
         node = self._graph_node
-        kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
+        kind = type(self).kind_written_by(self._formats_writing(format).adapter_class(format))
         return self if isinstance(self, kind) else kind.named(self.name).standing_on(node)
 
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
@@ -1306,8 +1323,7 @@ class PersistentNode(ModelNode):
         names the facts it leaves out (``facts_left_out``), such as the interactions a drawing never draws: format holds
         nothing the edit changes, so it passes it, every format deciding so alike."""
         fact = self.fact_edited(change)
-        practice = self._practice
-        return bool(fact) and practice is not None and fact in getattr(practice.formats.adapter_class(format), "facts_left_out", ())
+        return bool(fact) and self._practice is not None and fact in getattr(self._formats_writing(format).adapter_class(format), "facts_left_out", ())
 
     def fact_edited(self, change: NodeChange) -> str:
         """The one fact of this node change edits, named as format adapters name the facts they leave out: the field an

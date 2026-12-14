@@ -110,7 +110,7 @@ with story("Switch Format On And Synch It"):
                 self.project.call("story.rename", file=STORY_MAP, read_path=path, name=name)
         with when("the Person opens the story map in the Story UI"):
             # Person -> story-map.show -> StoryMap.format_states -> ChangeLog.state_of(stories/story_map/whiteboard, active)
-            self.badge = self.project.badge("whiteboard")
+            self.badge = self.project.badge("claude_artifact")
         with then("the whiteboard badge is grey and shows 3"):
             expect((self.badge["active"], self.badge["behind"])).to(equal((False, 3)))
 

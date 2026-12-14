@@ -108,11 +108,11 @@ with description("Ux fidelity and format defaults"):
         with it("should hold the mockup's drawing in the epic's .context as the mockup's file"):
             expect(Ux().fidelities["mockup"].declared.includes("bookshop/.context/buy-a-book.drawio", "drawio")).to(equal(True))
 
-        with it("should hold the mockup's board beside its drawing as the mockup's file"):
-            expect(Ux().fidelities["mockup"].declared.includes("bookshop/.context/buy-a-book.whiteboard", "whiteboard")).to(equal(True))
+        with it("should hold the mockup's design canvas as the mockup's Claude artifact"):
+            expect(Ux().fidelities["mockup"].declared.includes("design-canvas/version-1/project/canvas.json", "claude_artifact")).to(equal(True))
 
         with it("should hold the information architecture's board beside its drawing"):
-            expect(Ux().fidelities["ia"].outputs["whiteboard"]).to(equal("{epic}/.context/information-architecture.whiteboard"))
+            expect(Ux().fidelities["ia"].outputs["claude_artifact"]).to(equal("{epic}/.context/information-architecture.whiteboard"))
 
         with it("should hold the UX map's ux-map.json in an epic's folder as the information architecture's file"):
             expect(Ux().fidelities["ia"].declared.includes("bookshop/ux-map.json", "json")).to(equal(True))
@@ -120,9 +120,9 @@ with description("Ux fidelity and format defaults"):
         with it("should hold the UX map's ux/ux.json as the information architecture's file"):
             expect(Ux().fidelities["ia"].declared.includes("ux/ux.json", "json")).to(equal(True))
 
-        with it("should offer the drawing and the board as formats a person picks for the mockup"):
+        with it("should offer the drawing and the design canvas as formats a person picks for the mockup"):
             outputs = Ux().fidelities["mockup"].outputs
-            expect(("drawio" in outputs, "whiteboard" in outputs)).to(equal((True, True)))
+            expect(("drawio" in outputs, "claude_artifact" in outputs)).to(equal((True, True)))
 
         with it("should hold a view written in TypeScript as the front end code's file"):
             expect(Ux().fidelities["front_end_code"].declared.includes("bookshop/src/CartView.tsx", "typescript")).to(equal(True))
@@ -177,8 +177,8 @@ with description("a mockup rendered to its board and back"):
         screen.append_region(region)
         ux_map.append_screen(screen)
         self.ux = Ux(fidelity="mockup")
-        board = self.ux.render("whiteboard", JsonUxMap.create().render(ux_map), source="json").content
-        self.back = JsonUxMap.create().parse(self.ux.render("json", board, source="whiteboard").content)
+        board = self.ux.render("claude_artifact", JsonUxMap.create().render(ux_map), source="json").content
+        self.back = JsonUxMap.create().parse(self.ux.render("json", board, source="claude_artifact").content)
 
     with it("should keep the scenario a control serves, with the place it is written at"):
         expect(self.back.screens[0].regions[0].controls[0].scenario_keys).to(equal([self.link]))

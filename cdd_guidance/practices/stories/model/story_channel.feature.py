@@ -28,7 +28,7 @@ from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStor
 EXPECTED = Path(__file__).resolve().parent / "_examples" / "expected"
 ACTUAL = Path(__file__).resolve().parent / "_examples" / "actual"
 
-_DIAGRAM = ("drawio", "miro", "whiteboard")
+_DIAGRAM = ("drawio", "miro", "claude_artifact")
 _CODE = ("typescript", "python", "javascript")
 _FLUENT = ("typescript", "javascript")
 
@@ -211,7 +211,7 @@ def _write_markdown(source: StoryMap, folder: Path) -> None:
 
 
 _SOURCES = ("markdown", "drawio", "typescript")
-_CHANNELS = ("markdown", "json", "drawio", "miro", "whiteboard", "typescript", "python", "javascript")
+_CHANNELS = ("markdown", "json", "drawio", "miro", "claude_artifact", "typescript", "python", "javascript")
 
 
 def _expected_typescript() -> dict:
@@ -256,7 +256,7 @@ def _write_channel(folder: Path, target: str, source: StoryMap) -> None:
         _write(folder / "story-map.drawio", DrawIOStoryMap().copy_of(source).save())
     elif target == "miro":
         _write(folder / "story-map.svg", MiroStoryMap().copy_of(source).save())
-    elif target == "whiteboard":
+    elif target == "claude_artifact":
         _write(folder / "story-map.whiteboard", WhiteboardStoryMap().copy_of(source).save())
     else:
         _write_tree(folder, _CODE_MAPS[target](source).save())
@@ -271,7 +271,7 @@ def _read_channel(folder: Path, target: str) -> StoryMap:
         return DrawIOStoryMap().parse((folder / "story-map.drawio").read_text(encoding="utf-8"))
     if target == "miro":
         return MiroStoryMap().parse((folder / "story-map.svg").read_text(encoding="utf-8"))
-    if target == "whiteboard":
+    if target == "claude_artifact":
         return WhiteboardStoryMap().parse((folder / "story-map.whiteboard").read_text(encoding="utf-8"))
     return _CODE_MAPS[target]().load(_read_tree(folder))
 
@@ -414,7 +414,7 @@ with describe("a story map"):
                     expect("story" in kinds and "scenario" not in kinds).to(equal(True))
         with describe("to whiteboard"):
             with before.all:
-                _open(self, "markdown", "whiteboard")
+                _open(self, "markdown", "claude_artifact")
             with included_context("a story map saved through a channel"):
                 pass
             with context("with scenarios left out of the file"):
@@ -472,7 +472,7 @@ with describe("a story map"):
                 pass
         with describe("to whiteboard"):
             with before.all:
-                _open(self, "drawio", "whiteboard")
+                _open(self, "drawio", "claude_artifact")
             with included_context("a story map saved through a channel"):
                 pass
         with describe("to typescript"):
@@ -514,7 +514,7 @@ with describe("a story map"):
                 pass
         with describe("to whiteboard"):
             with before.all:
-                _open(self, "typescript", "whiteboard")
+                _open(self, "typescript", "claude_artifact")
             with included_context("a story map saved through a channel"):
                 pass
         with describe("to typescript"):

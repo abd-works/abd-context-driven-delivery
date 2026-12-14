@@ -41,7 +41,7 @@ def listing_of(selection, linked: list[str] | None = None, *, is_repository: boo
 
 def board(path: str) -> FileEntry:
     """A whiteboard file published to its board's address."""
-    return FileEntry(path, True).linked(Publication("https://claude.ai/artifact/board", "whiteboard"))
+    return FileEntry(path, True).linked(Publication("https://claude.ai/artifact/board", "claude_artifact"))
 
 
 with description("a listing of a session's files") as self:
@@ -71,8 +71,8 @@ with description("a listing of a session's files") as self:
     # too; requested 2026-11-20: "whiteboard isn't a separate format, there's only a button for 'diagram'".
     with context("with the diagram group selected"):
         with it("should list the whiteboard beside the draw.io file, and not the markdown"):
-            listing = listing_of(selection([STORY_MAP], [["drawio", "whiteboard"]]), is_repository=True)
-            shown = [listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio", "whiteboard")]
+            listing = listing_of(selection([STORY_MAP], [["drawio", "claude_artifact"]]), is_repository=True)
+            shown = [listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio", "claude_artifact")]
             expect(shown).to(equal([False, True, True]))
 
     # The Files app says why it lists nothing when the formats chosen leave out every file of the fidelities listed;
@@ -100,7 +100,7 @@ with description("a listing of a session's files") as self:
     # card b3baca601096).
     with context("with the story map choosing markdown and the diagram, and another fidelity of the stage only code"):
         with before.each:
-            self.listing = listing_of(selection([STORY_MAP, "ux-ia"], chosen_by={STORY_MAP: [["markdown"], ["drawio", "whiteboard"]], "ux-ia": [["typescript"]]}), is_repository=True)
+            self.listing = listing_of(selection([STORY_MAP, "ux-ia"], chosen_by={STORY_MAP: [["markdown"], ["drawio", "claude_artifact"]], "ux-ia": [["typescript"]]}), is_repository=True)
 
         with it("should list the story map's markdown and draw.io files"):
             shown = [self.listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio")]

@@ -129,7 +129,7 @@ class FakeFilesServer implements CddApi {
       practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key) })),
       formats: [
         { label: 'markdown', formats: ['markdown'], offered: fidelities.length, is_chosen: this.formats.includes('markdown') },
-        { label: 'diagram', formats: ['drawio', 'whiteboard'], offered: fidelities.length, is_chosen: this.formats.includes('diagram') },
+        { label: 'diagram', formats: ['drawio', 'claude_artifact'], offered: fidelities.length, is_chosen: this.formats.includes('diagram') },
       ],
       fidelities,
     } as GuidanceSelectionData
@@ -682,7 +682,7 @@ describe('Open Whiteboard In Files App', () => {
   const opened = async (link: string): Promise<{ server: FakeFilesServer; page: FilesPage }> => {
     const server = new FakeFilesServer()
     server.practices = []
-    server.rootFiles = [{ path: WHITEBOARD, exists: true, is_changed: false, link, published_kind: 'whiteboard', format: 'whiteboard', fidelities: [] }]
+    server.rootFiles = [{ path: WHITEBOARD, exists: true, is_changed: false, link, published_kind: 'whiteboard', format: 'claude_artifact', fidelities: [] }]
     const page = new FilesPage(server, new FilesLink(`${STAGE_LINK}&file=${encodeURIComponent(WHITEBOARD)}`))
     await started(page)
     return { server, page }
@@ -710,7 +710,7 @@ describe('Open Whiteboard In Files App', () => {
 // A whiteboard opens in Claude Desktop's artifact panel, beside the chat, not in a browser: the page asks the chat that
 // opened it to open the board; requested 2026-11-18: "im in claude desktop i want it open in desktop".
 describe('Open Whiteboard In Claude Desktop', () => {
-  const board = { path: '.context/story-map.version-2.whiteboard', exists: true, is_changed: true, link: 'https://claude.ai/artifact/board-2', published_kind: 'whiteboard', format: 'whiteboard', fidelities: [] } as never
+  const board = { path: '.context/story-map.version-2.whiteboard', exists: true, is_changed: true, link: 'https://claude.ai/artifact/board-2', published_kind: 'whiteboard', format: 'claude_artifact', fidelities: [] } as never
 
   it('should ask the chat that opened the page to open the board in its artifact panel', async () => {
     const server = new FakeFilesServer()

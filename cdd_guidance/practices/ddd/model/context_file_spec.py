@@ -106,7 +106,7 @@ with description("a bounded context's file") as self:
 
     with context("written from a domain model taken through a whiteboard and back"):
         with before.all:
-            self.model = _through("whiteboard")
+            self.model = _through("claude_artifact")
             self.file = _ordering(self.model).context_file(_MODEL_LINKED)
 
         with included_context("the file of the Ordering context"):

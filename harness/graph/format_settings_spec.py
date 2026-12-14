@@ -13,12 +13,12 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.context_config import ContextConfig
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
-# This project's formats section, as the person set it, with UX mockup's design canvas switched on as the canvas group
-# until the claude_artifact rename makes it a diagram tool.
+# This project's formats section, as the person set it: UX mockup's diagram is the Claude artifact its adapter draws,
+# the design canvas.
 _PROJECT_FORMATS = {
     "*": {"switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"]},
     "ux": {"switched_on": ["current"]},
-    "ux.mockup": {"switched_on": ["current", "canvas"]},
+    "ux.mockup": {"switched_on": ["current", "diagram"], "diagram": ["claude_artifact"]},
 }
 
 
@@ -56,10 +56,10 @@ with description("the formats a fidelity is read and written in"):
             expect(_names(self.settings.switched_on_of(_fidelity("stories", "story_map")))).to(equal(["markdown", "drawio"]))
 
         with it("should switch on the design canvas beside the UX map for UX mockup"):
-            expect(_names(self.settings.switched_on_of(_fidelity("ux", "mockup")))).to(equal(["json", "claude_design"]))
+            expect(_names(self.settings.switched_on_of(_fidelity("ux", "mockup")))).to(equal(["json", "claude_artifact"]))
 
         with it("should make every switched-on format outside the current group a render format"):
-            expect(_names(self.settings.render_formats_of(_fidelity("stories", "story_map"), ["markdown", "drawio", "whiteboard"]))).to(equal(["drawio", "whiteboard"]))
+            expect(_names(self.settings.render_formats_of(_fidelity("stories", "story_map"), ["markdown", "drawio", "claude_artifact"]))).to(equal(["drawio", "claude_artifact"]))
 
     with context("in a project whose config names a fidelity's current group"):
         with before.each:

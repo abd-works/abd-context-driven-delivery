@@ -145,11 +145,11 @@ with description("a document rendered onto one that is already there") as self:
     with context("as a whiteboard whose file holds only a note a person wrote, and none of the render's elements"):
         with it("should keep the note"):
             only_note = json.dumps({"v": 1, "title": "Model", "order": ["note"], "elements": {"note": NOTE_ELEMENT}})
-            expect(KeptDocument(Format("whiteboard")).onto(only_note, _board(20)).kept).to(equal([f"note '{NOTE}'"]))
+            expect(KeptDocument(Format("claude_artifact")).onto(only_note, _board(20)).kept).to(equal([f"note '{NOTE}'"]))
 
     with context("as a whiteboard, whose file holds a note a person added and a card they moved"):
         with before.each:
-            self.kept = KeptDocument(Format("whiteboard")).onto(_board(7777, note=NOTE_ELEMENT), _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60}))
+            self.kept = KeptDocument(Format("claude_artifact")).onto(_board(7777, note=NOTE_ELEMENT), _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60}))
             self.board = json.loads(self.kept.text)
 
         with it("should keep the note on the board, drawn after what the render drew"):
@@ -166,7 +166,7 @@ with description("a document rendered onto one that is already there") as self:
 
     with context("as a whiteboard whose render placed the file's elements itself, and moved the card the person moved"):
         with before.each:
-            kept = KeptDocument(Format("whiteboard"), layout_kept=True).onto(_board(7777, note=NOTE_ELEMENT), _board(20))
+            kept = KeptDocument(Format("claude_artifact"), layout_kept=True).onto(_board(7777, note=NOTE_ELEMENT), _board(20))
             self.board = json.loads(kept.text)
 
         with it("should leave the card where the render put it"):
@@ -178,4 +178,4 @@ with description("a document rendered onto one that is already there") as self:
     with context("as a whiteboard, whose file holds nothing the render does not draw, where the render drew it"):
         with it("should write the board exactly as rendered"):
             rendered = _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60})
-            expect(KeptDocument(Format("whiteboard")).onto(_board(20), rendered).text).to(equal(rendered))
+            expect(KeptDocument(Format("claude_artifact")).onto(_board(20), rendered).text).to(equal(rendered))

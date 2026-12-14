@@ -46,6 +46,7 @@ from harness.graph.saved_graph import SavedNode, SavedPractice
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.markdown.format import Format
+from harness.whiteboard import Whiteboard
 from harness.mcp.mcp_annotations import long_call, mcp
 from cdd_guidance.align.callout_alignment import CalloutAlignment
 from space.session.session_graph import DocumentGraph
@@ -214,7 +215,7 @@ class AlignedFile:
         and a code file's members no longer in the model are migrated."""
         if self._migrate:
             return f"Migrate in {self._file}: {', '.join(self._migrate)} is kept there, though the source no longer holds it. {_DECIDE_LEFTOVER}"
-        return f"Publish {self._file} to its board in Claude (render.publish_board)." if self._format == "whiteboard" else ""
+        return f"Publish {self._file} to its board in Claude (render.publish_board)." if Path(self._file).suffix == Whiteboard.SUFFIX else ""
 
 
 class AlignmentDiagnosis:

@@ -57,7 +57,7 @@ _ANSWER_BUDGET_SECONDS = 1.0
 _SESSION = "size"
 _STORY_MAP = ".context/story-map.md"
 # The story map's drawings, written after a Story editor edit is answered.
-_STORY_MAP_DRAWINGS = {format: FidelityFormat("stories", "story_map", format) for format in ("drawio", "whiteboard")}
+_STORY_MAP_DRAWINGS = {format: FidelityFormat("stories", "story_map", format) for format in ("drawio", "claude_artifact")}
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 # The domain model with a second aggregate, Payment, after Book in the Catalog context: both are read from the model
 # alone, so a move puts Payment before Book and a removal takes it out.
@@ -84,11 +84,11 @@ _TOOLSETS = (
 )
 # Every format each practice offers its fidelities, chosen in the session.
 _CHOSEN = {
-    "stories": {"story_map": ("markdown", "drawio", "whiteboard"), "scenarios": ("markdown",), "acceptance_tests": ("python",)},
-    "clean_engineering": {"model": ("markdown", "drawio", "whiteboard"), "code": ("python",)},
-    "ddd": {"model": ("markdown", "drawio", "whiteboard"), "tactics": ("python",)},
+    "stories": {"story_map": ("markdown", "drawio", "claude_artifact"), "scenarios": ("markdown",), "acceptance_tests": ("python",)},
+    "clean_engineering": {"model": ("markdown", "drawio", "claude_artifact"), "code": ("python",)},
+    "ddd": {"model": ("markdown", "drawio", "claude_artifact"), "tactics": ("python",)},
     "bdd": {"realization": ("markdown",), "development": ("python",)},
-    "ux": {"ia": ("drawio", "whiteboard"), "front_end_code": ("typescript",)},
+    "ux": {"ia": ("drawio", "claude_artifact"), "front_end_code": ("typescript",)},
 }
 
 
@@ -114,11 +114,11 @@ class _SizedProject:
             AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n", _LEDGER_MODEL: _LEDGER_MODEL_TEXT, BDD_REALIZATION: BDD_REALIZATION_TEXT,
             BDD_SPEC_CODE: BDD_SPEC_CODE_TEXT, UX_MAP: UX_MAP_TEXT, SCREEN_AGGREGATE: SCREEN_AGGREGATE_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT,
             CLASS_MODEL.replace(".md", ".drawio"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "drawio"),
-            CLASS_MODEL.replace(".md", ".whiteboard"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "whiteboard"),
+            CLASS_MODEL.replace(".md", ".whiteboard"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "claude_artifact"),
             DOMAIN_MODEL.replace(".md", ".drawio"): _drawn(Ddd, DOMAIN_MODEL_TEXT, "drawio"),
-            DOMAIN_MODEL.replace(".md", ".whiteboard"): _drawn(Ddd, DOMAIN_MODEL_TEXT, "whiteboard"),
+            DOMAIN_MODEL.replace(".md", ".whiteboard"): _drawn(Ddd, DOMAIN_MODEL_TEXT, "claude_artifact"),
             "ux/ux.drawio": _drawn(Ux, UX_MAP_TEXT, "drawio", "json"),
-            "ux/ux.whiteboard": _drawn(Ux, UX_MAP_TEXT, "whiteboard", "json"),
+            "ux/ux.whiteboard": _drawn(Ux, UX_MAP_TEXT, "claude_artifact", "json"),
             **{_STORY_MAP.replace(".md", f".{format}"): _drawn(Stories, (_REPO / _STORY_MAP).read_text(encoding="utf-8"), format) for format in _STORY_MAP_DRAWINGS},
         }
         for path, text in files.items():
@@ -459,10 +459,10 @@ with description("a single node edit, made from the Story editor on a project th
             expect(_story_renamed().answered.logged).to(equal(["rename"]))
 
         with it("answers before the story map's drawings hold the rename, each badge yellow"):
-            expect(_story_renamed().behind).to(equal({"drawio": 1, "whiteboard": 1}))
+            expect(_story_renamed().behind).to(equal({"drawio": 1, "claude_artifact": 1}))
 
         with it("writes the rename in the story map's drawings after the answer"):
-            expect(_story_renamed().caught_up).to(equal({"drawio": 0, "whiteboard": 0}))
+            expect(_story_renamed().caught_up).to(equal({"drawio": 0, "claude_artifact": 0}))
 
     with context("a step's text edited"):
         with it("answers within a second"):

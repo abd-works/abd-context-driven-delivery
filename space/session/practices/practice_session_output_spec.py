@@ -229,18 +229,18 @@ with description("a fidelity's chosen formats in a session") as self:
     with context("with only the diagram formats chosen, the diagram group left out"):
         with before.each:
             self.story_map.choose_format("drawio", True)
-            self.story_map.choose_format("whiteboard", True)
+            self.story_map.choose_format("claude_artifact", True)
             self.story_map.choose_format("markdown", False)
 
         with it("should be refused, naming the formats"):
-            expect(lambda: self.story_map.formats.choose_from(["drawio", "whiteboard"], False)).to(raise_error(LastFormatLeftOut, contain("drawio, whiteboard")))
+            expect(lambda: self.story_map.formats.choose_from(["drawio", "claude_artifact"], False)).to(raise_error(LastFormatLeftOut, contain("drawio, claude_artifact")))
 
         with it("should keep every format of the group chosen"):
             try:
-                self.story_map.formats.choose_from(["drawio", "whiteboard"], False)
+                self.story_map.formats.choose_from(["drawio", "claude_artifact"], False)
             except LastFormatLeftOut:
                 pass
-            expect(self.refund.output("stories", "story_map").chosen_formats).to(equal(["drawio", "whiteboard"]))
+            expect(self.refund.output("stories", "story_map").chosen_formats).to(equal(["drawio", "claude_artifact"]))
 
     # Reported 2026-11-25: switching a practice off changes only what the board and chat show; an action sent to the
     # agent still works on it, in the format it names, so the format is chosen for it as for any practice.

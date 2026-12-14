@@ -115,7 +115,7 @@ class UxNode(PersistentNode):
 
     def holds_screens_in(self, format: str) -> bool:
         """Whether format's file holds the map's screens and their parts, as every format but the UX context does."""
-        return getattr(self._practice.formats.adapter_class(format), "holds_screens", True)
+        return getattr(self._formats_writing(format).adapter_class(format), "holds_screens", True)
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and

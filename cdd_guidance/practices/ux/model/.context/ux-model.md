@@ -2,7 +2,7 @@
 
 *UxMap* is one information architecture: screens, then each screen's regions, controls, and interactions, then the transitions between screens, the content types and nav components the screens share, and one context of notes and invariants. Every node is a graph node (*ModelNode*), so a map is also the UX practice's part of the knowledge graph.
 
-Each format is a *UxMap* subclass, listed by `Ux` under `formats`: drawio, html, markdown, json, claude_design. A format names the node types that write it its own way, and reads with `parse(content)` into a new map of its class and writes with `render(canonical)`. The UX practice registers itself on *UxNode*, so the model never imports its practice. JSON and HTML carry the whole map. Draw.io carries screens, their regions, and transitions. Markdown carries the scope and the context. Claude Design writes a prototype page per screen and the canvas.json that places them, and reads the whole map back from them.
+Each format is a *UxMap* subclass, listed by `Ux` under `formats`: drawio, html, markdown, json, claude_artifact. The Claude artifact is the one format whose adapter each fidelity names (CDR 0006, `PracticeFormats.at`): the information architecture draws it as a Claude Whiteboard board (*WhiteboardUxMap*), the mockup as the Claude Design canvas (*ClaudeDesignUxMap*, `draws_design_canvas`), so a caller asks the formats at its fidelity (`FidelityGuidance.formats`), or at the fidelity that declares a file (`PracticeFormats.writing`). A format names the node types that write it its own way, and reads with `parse(content)` into a new map of its class and writes with `render(canonical)`. The UX practice registers itself on *UxNode*, so the model never imports its practice. JSON and HTML carry the whole map. Draw.io carries screens, their regions, and transitions. Markdown carries the scope and the context. Claude Design writes a prototype page per screen and the canvas.json that places them, and reads the whole map back from them.
 
 ```
 ux_map = JsonUxMap.create().parse(text)         # the text of ux-map.json or ux.json
@@ -449,7 +449,7 @@ The `markdown` format: the scope, then the invariants and notes as bullet lists 
 
 ## ClaudeDesignUxMap : UxMap
 
-The `claude_design` format: one prototype page per screen (`screens/<slug>.dc.html`, the HTML mockup of that screen, opening on it, with every other screen by name so its links read back), and `canvas.json` placing one board per page, each on its own canvas page. Read back, it joins each page's screen into one map, so a mockup goes to the canvas and back whole.
+The `claude_artifact` format at the mockup, the design canvas: one prototype page per screen (`screens/<slug>.dc.html`, the HTML mockup of that screen, opening on it, with every other screen by name so its links read back), and `canvas.json` placing one board per page, each on its own canvas page. Read back, it joins each page's screen into one map, so a mockup goes to the canvas and back whole.
 
 ------
 + folder: str

@@ -54,6 +54,9 @@ class ClaudeDesignUxMap(UxMap):
     editor stays around it. A board takes its screen's own size when the screen states one, such as a story screen's
     phone size; otherwise a desktop size (*width* by *height*). The story explorer keeps the ``screens`` page."""
 
+    # The Claude artifact it draws is a Claude Design canvas, which a render saves into the version of the canvas being
+    # prepared (*RenderedCanvas*), not a file beside its source.
+    draws_design_canvas = True
     folder = "screens"
     page = "screens"
     width = 1600

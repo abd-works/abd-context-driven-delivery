@@ -80,7 +80,7 @@ class _Fidelity:
 
 MARKDOWN = FidelityFormat("cart", "model", "markdown")
 DRAWIO = FidelityFormat("cart", "model", "drawio")
-WHITEBOARD = FidelityFormat("cart", "model", "whiteboard")
+WHITEBOARD = FidelityFormat("cart", "model", "claude_artifact")
 
 
 class _Reads:
@@ -432,42 +432,42 @@ with shared_context("a persistent node of a practice"):
     # write names, was told twice, its own failure replaced by the other's.
     with context("that is renamed from a view, into two drawings"):
         with before.each:
-            self.node.fidelities_writing[0].session_output.chosen_formats.extend(["drawio", "whiteboard"])
-            self.graph.active_formats.append("whiteboard")
+            self.node.fidelities_writing[0].session_output.chosen_formats.extend(["drawio", "claude_artifact"])
+            self.graph.active_formats.append("claude_artifact")
 
         with context("the first of which cannot be opened and the second raises an error no write names"):
             with before.each:
-                self.outcome["draws"] = {"drawio": OSError, "whiteboard": KeyError}
+                self.outcome["draws"] = {"drawio": OSError, "claude_artifact": KeyError}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
             with it("should tell the chat each drawing's failure once"):
-                expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "the drawing is open in another program"), ("whiteboard", "KeyError: 'cell cart-1 is drawn twice'")]))
+                expect([(each.format, each.error) for each in self.graph.failures_told.told]).to(equal([("drawio", "the drawing is open in another program"), ("claude_artifact", "KeyError: 'cell cart-1 is drawn twice'")]))
 
             with it("should keep the change waiting for the first drawing, saying its own failure"):
                 expect((self.graph.changes.behind(DRAWIO), self.graph.changes.failure_of("drawio"))).to(equal((1, "drawio could not write change 1 (rename on cart) to cart.md: the drawing is open in another program")))
 
         with context("the first of which draws it and the second raises an error no write names"):
             with before.each:
-                self.outcome["draws"] = {"drawio": True, "whiteboard": KeyError}
+                self.outcome["draws"] = {"drawio": True, "claude_artifact": KeyError}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
             with it("should tell the chat only the second drawing failed"):
-                expect([each.format for each in self.graph.failures_told.told]).to(equal(["whiteboard"]))
+                expect([each.format for each in self.graph.failures_told.told]).to(equal(["claude_artifact"]))
 
         with context("the first of which was changed by hand and the second raises an error no write names"):
             with before.each:
-                self.outcome["draws"] = {"drawio": FileChangedOutside, "whiteboard": KeyError}
+                self.outcome["draws"] = {"drawio": FileChangedOutside, "claude_artifact": KeyError}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
             with it("should tell the first drawing as a hand edit only, and the second as a failed write"):
-                expect([(type(each).__name__, each.format) for each in self.graph.failures_told.told]).to(equal([("HandEdit", "drawio"), ("FailedWrite", "whiteboard")]))
+                expect([(type(each).__name__, each.format) for each in self.graph.failures_told.told]).to(equal([("HandEdit", "drawio"), ("FailedWrite", "claude_artifact")]))
 
         with context("the first of which cannot be opened and the second finds the graph let go of"):
             with before.each:
-                self.outcome["draws"] = {"drawio": OSError, "whiteboard": GraphLetGo}
+                self.outcome["draws"] = {"drawio": OSError, "claude_artifact": GraphLetGo}
                 _renamed_in_a_call(self.node, "Basket", lambda: None, from_a_view=True)
                 WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
 
@@ -848,7 +848,7 @@ def _card_renamed_at(line: int, refused: bool = False) -> object:
         "renamed_on_own_lines": renamed_on_own_lines,
     })
     node = kind("Basket", 1)
-    node.practice = SimpleNamespace(formats=SimpleNamespace(adapter_class=lambda format: object))
+    node.practice = SimpleNamespace(formats=SimpleNamespace(adapter_class=lambda format: object, chosen_by_fidelity=lambda format: False))
     node.data[WRITTEN_IN_FACT] = {"markdown": ["model.md", line, line]}
     node.renamed = renamed
     return node

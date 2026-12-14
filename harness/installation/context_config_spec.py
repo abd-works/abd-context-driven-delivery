@@ -56,11 +56,11 @@ with description("a project's context configuration"):
             self.config.save({"formats": {
                 "*": {"switched_on": ["current", "diagram"], "diagram": ["drawio"]},
                 "ux": {"switched_on": ["current"]},
-                "ux.mockup": {"diagram": ["claude_design"]},
+                "ux.mockup": {"diagram": ["claude_artifact"]},
             }})
 
         with it("should take a fidelity's own setting over its practice's and every practice's"):
-            expect(self.config.formats_of("ux", "mockup")["diagram"]).to(equal(["claude_design"]))
+            expect(self.config.formats_of("ux", "mockup")["diagram"]).to(equal(["claude_artifact"]))
 
         with it("should take its practice's setting where the fidelity names none"):
             expect(self.config.formats_of("ux", "mockup")["switched_on"]).to(equal(["current"]))

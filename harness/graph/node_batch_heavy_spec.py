@@ -19,7 +19,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 
 _STORIES = 50
 _STORY_MAP = ".context/story-map.md"
-_FORMATS = ("drawio", "whiteboard")
+_FORMATS = ("drawio", "claude_artifact")
 _DRAWING = ".context/story-map.drawio"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
@@ -144,7 +144,7 @@ with description("graph.batch") as self:
         with it("writes each file once, in the format that keeps it"):
             _, answer = _batched()
             expect((answer["files_written"], answer["formats_written"])).to(equal((
-                [_STORY_MAP, _SCENARIOS, ".context/story-map.drawio", ".context/story-map.whiteboard"], ["markdown", "drawio", "whiteboard"],
+                [_STORY_MAP, _SCENARIOS, ".context/story-map.drawio", ".context/story-map.whiteboard"], ["markdown", "drawio", "claude_artifact"],
             )))
 
         with it("answers the change-log position each edit kept its change at"):

@@ -85,8 +85,8 @@ with description("UX's formats") as self:
     with context("rendering a mockup onto a board a person worked on"):
         with before.all:
             previous = (self.fixture.root / _BOARD).read_text(encoding="utf-8")
-            request = RenderRequest(Format("whiteboard"), bookshop(), previous=previous)
-            self.rendered = WhiteboardUxMap.create().parse(self.formats.render(request).content)
+            request = RenderRequest(Format("claude_artifact"), bookshop(), previous=previous)
+            self.rendered = WhiteboardUxMap.create().parse(self.formats.at("ia").render(request).content)
 
         with it("should keep the story the person wrote on a card, read from the board"):
             expect(self.rendered.find_screen("Book Details").regions[0].controls[0].story_keys).to(equal([_PERSONS_LINK]))
@@ -98,7 +98,7 @@ with description("UX's formats") as self:
 
     with context("rendering onto a file the graph holds no map of"):
         with it("should hand the adapter no map"):
-            expect(RenderRequest(Format("whiteboard"), previous="{}").written.held).to(be_none)
+            expect(RenderRequest(Format("claude_artifact"), previous="{}").written.held).to(be_none)
 
 
 # The property Quantity shows, as a mockup links it: the term its name, the link its class's heading.
@@ -152,10 +152,10 @@ def _control_facts(ux_map: UxMap) -> tuple:
 
 with description("UX's formats rendering a drawn map back over its ux.json") as self:
     with before.all:
-        formats = Ux(fidelity="mockup").formats
+        formats = Ux(fidelity="mockup").formats.at("ia")  # the Claude artifact the IA draws: its whiteboard
         self.json = canvas_map()
         self.back = {}
-        for drawn_in in ("drawio", "whiteboard"):
+        for drawn_in in ("drawio", "claude_artifact"):
             drawn = formats.render(RenderRequest(Format(drawn_in), self.json, Format("json"))).content
             self.back[drawn_in] = JsonUxMap.create().parse(formats.render(RenderRequest(Format("json"), drawn, Format(drawn_in))).content)
         context_file = formats.render(RenderRequest(Format("markdown"), self.json, Format("json"))).content
@@ -177,16 +177,16 @@ with description("UX's formats rendering a drawn map back over its ux.json") as 
 
     with context("drawn in whiteboard"):
         with it("should keep the map's theme, prototype screen and production views"):
-            expect(_canvas_facts(self.back["whiteboard"])).to(equal(_CANVAS_FACTS))
+            expect(_canvas_facts(self.back["claude_artifact"])).to(equal(_CANVAS_FACTS))
 
         with it("should keep the map's name and scope"):
-            expect((self.back["whiteboard"].name, self.back["whiteboard"].scope)).to(equal(("Shop", "Buy Books")))
+            expect((self.back["claude_artifact"].name, self.back["claude_artifact"].scope)).to(equal(("Shop", "Buy Books")))
 
         with it("should keep each screen's view, state, prototype, image and description"):
-            expect(_screen_facts(self.back["whiteboard"])).to(equal(_SCREEN_FACTS))
+            expect(_screen_facts(self.back["claude_artifact"])).to(equal(_SCREEN_FACTS))
 
         with it("should keep each control's states, the field it is bound to and the property it shows"):
-            expect(_control_facts(self.back["whiteboard"])).to(equal((["empty", "full"], "line.quantity", _QUANTITY_PROPERTY)))
+            expect(_control_facts(self.back["claude_artifact"])).to(equal((["empty", "full"], "line.quantity", _QUANTITY_PROPERTY)))
 
     with context("drawn in markdown"):
         with it("should keep the map's theme, prototype screen and production views"):
@@ -222,11 +222,11 @@ def _whiteboard_renamed(drawn: str) -> str:
 # none of the facts ux.json holds for the screen at its old path; nothing matches a UX node by its words.
 with description("UX's formats rendering back over its ux.json a screen and a control renamed in a drawing") as self:
     with before.all:
-        formats = Ux(fidelity="mockup").formats
+        formats = Ux(fidelity="mockup").formats.at("ia")  # the Claude artifact the IA draws: its whiteboard
         json_text = canvas_map()
         self.back = {
             "drawio": _renamed_and_back(formats, "drawio", json_text, _drawio_renamed),
-            "whiteboard": _renamed_and_back(formats, "whiteboard", json_text, _whiteboard_renamed),
+            "claude_artifact": _renamed_and_back(formats, "claude_artifact", json_text, _whiteboard_renamed),
         }
 
     with context("drawn in drawio"):
@@ -235,16 +235,16 @@ with description("UX's formats rendering back over its ux.json a screen and a co
 
     with context("drawn in whiteboard"):
         with it("should make the renamed screen a new screen, holding none of the facts of the screen at its old path"):
-            expect(_screen_facts_of(self.back["whiteboard"], "Basket")).to(equal(("", {}, "", "", "")))
+            expect(_screen_facts_of(self.back["claude_artifact"], "Basket")).to(equal(("", {}, "", "", "")))
 
 
 with description("UX's formats rendering back over its ux.json a drawing whose screens keep their names") as self:
     with before.all:
-        formats = Ux(fidelity="mockup").formats
+        formats = Ux(fidelity="mockup").formats.at("ia")  # the Claude artifact the IA draws: its whiteboard
         json_text = canvas_map()
         self.json = JsonUxMap.create().parse(json_text)
         self.back = {}
-        for drawn_in in ("drawio", "whiteboard"):
+        for drawn_in in ("drawio", "claude_artifact"):
             drawn = formats.render(RenderRequest(Format(drawn_in), json_text, Format("json"))).content
             again = formats.render(RenderRequest(Format(drawn_in), json_text, Format("json"), previous=drawn)).content
             self.back[drawn_in] = JsonUxMap.create().parse(
@@ -259,7 +259,7 @@ with description("UX's formats rendering back over its ux.json a drawing whose s
 
     with context("drawn in whiteboard"):
         with it("should draw each screen once"):
-            expect([screen.name for screen in self.back["whiteboard"].screens]).to(equal([screen.name for screen in self.json.screens]))
+            expect([screen.name for screen in self.back["claude_artifact"].screens]).to(equal([screen.name for screen in self.json.screens]))
 
         with it("should keep each screen's view, state, prototype, image and description, found at its path"):
-            expect(_screen_facts_of(self.back["whiteboard"], "Cart")).to(equal(_SCREEN_FACTS))
+            expect(_screen_facts_of(self.back["claude_artifact"], "Cart")).to(equal(_SCREEN_FACTS))

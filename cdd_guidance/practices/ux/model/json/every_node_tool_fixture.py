@@ -35,7 +35,7 @@ TOOLSETS = (
     "harness.graph.graph:Graph",
 )
 # Every format a session offers the UX practice's fidelities beside the map's own JSON document.
-FORMATS = ["drawio", "whiteboard", "markdown", "html"]
+FORMATS = ["drawio", "claude_artifact", "markdown", "html"]
 MAP_FILE = "ux/ux.json"
 BROWSE = "sell-books/browse-books/browse-book-list"
 SCENARIO = f"{BROWSE}/pick-a-book"

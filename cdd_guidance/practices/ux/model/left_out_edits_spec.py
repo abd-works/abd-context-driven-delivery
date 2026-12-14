@@ -64,7 +64,7 @@ with description("an edit of a UX map's node, made in its JSON document"):
             expect(self.screen.edit_left_out_by("drawio", self.edit)).to(be_true)
 
         with it("should be passed by the board, which draws no interaction"):
-            expect(self.screen.edit_left_out_by("whiteboard", self.edit)).to(be_true)
+            expect(self.screen.edit_left_out_by("claude_artifact", self.edit)).to(be_true)
 
         with it("should not be passed by the mockup's page, which holds the map's interactions"):
             expect(self.screen.edit_left_out_by("html", self.edit)).to(be_false)
@@ -76,7 +76,7 @@ with description("an edit of a UX map's node, made in its JSON document"):
             self.edit = self.map.change(self.control, "edit_field", field="label", text="Browse all")
 
         with it("should be passed by the board, which draws no control's label"):
-            expect(self.control.edit_left_out_by("whiteboard", self.edit)).to(be_true)
+            expect(self.control.edit_left_out_by("claude_artifact", self.edit)).to(be_true)
 
         with it("should not be passed by the drawing, which draws the label"):
             expect(self.control.edit_left_out_by("drawio", self.edit)).to(be_false)
@@ -88,7 +88,7 @@ with description("an edit of a UX map's node, made in its JSON document"):
             self.edit = self.map.change(self.control, "move_before", other=self.map.node("Control", "Browse").path)
 
         with it("should be passed by the board, which keeps each card where it was placed"):
-            expect(self.control.edit_left_out_by("whiteboard", self.edit)).to(be_true)
+            expect(self.control.edit_left_out_by("claude_artifact", self.edit)).to(be_true)
 
         with it("should not be passed by the drawing, whose region lists its controls in their order"):
             expect(self.control.edit_left_out_by("drawio", self.edit)).to(be_false)
@@ -103,7 +103,7 @@ with description("an edit of a UX map's node, made in its JSON document"):
             self.edit = self.map.change(self.screen, "rename", name="Shop")
 
         with it("should be passed by no format, a rename changing more than one fact"):
-            expect([self.screen.edit_left_out_by(format, self.edit) for format in ("drawio", "whiteboard", "html")]).to(equal([False, False, False]))
+            expect([self.screen.edit_left_out_by(format, self.edit) for format in ("drawio", "claude_artifact", "html")]).to(equal([False, False, False]))
 
 
 with description("an edit made in a UX map's JSON document, beside a mockup's page that carries a map of its own"):

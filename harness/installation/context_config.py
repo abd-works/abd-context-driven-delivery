@@ -100,7 +100,7 @@ class ContextConfig:
         """The format settings the ``formats`` section gives a fidelity, its layers merged from the widest to the
         nearest, each nearer one overriding the wider for what it names: ``"*"`` for every practice, ``"practice"``,
         then ``"practice.fidelity"``, such as ``{"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio"]},
-        "ux.mockup": {"diagram": ["claude_design"]}}``. Each setting is the fidelity's ``current`` group, its
+        "ux.mockup": {"diagram": ["claude_artifact"]}}``. Each setting is the fidelity's ``current`` group, its
         ``switched_on`` groups (``current`` standing for its current group), or a group's formats, such as the
         languages under ``code``. Empty when the project names none for it."""
         section = self.load().get("formats")
