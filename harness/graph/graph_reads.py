@@ -27,7 +27,8 @@ from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
 from harness.graph.rules_not_run import RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesNotRun
-from harness.graph.saved_graph import SavedGraph, SavedGraphUnusable, SavedPractice
+from harness.graph.saved_graph import SavedGraph, SavedGraphFile, SavedGraphUnusable, SavedPractice
+from harness.graph.seed_graph import CheckoutMove, SeedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.views_first import ViewsFirst
 
@@ -266,7 +267,7 @@ class GraphReads:
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
 
-    def open_saved(self, folder: Path) -> None:
+    def open_saved(self, folder: Path, seed: SeedGraph | None = None) -> None:
         """Open the graph on folder, then read back the graph saved in its ``.context`` when there is one, each saved
         practice on the source root it was read from, with the violations it was saved with: a session opened again
         shows what was loaded in it before. Its rules run again on the next load or refresh, which a call makes and
@@ -278,8 +279,14 @@ class GraphReads:
 
         For a chat's call, whose builds go to a worker, the bytes read are kept in a file of the graph's own as well
         (``GraphBuild.copy_for_open``), which the first build in a worker names: the cdd server a restart replaces saves
-        the shared file again as it stops, after this one opened it (#217)."""
+        the shared file again as it stops, after this one opened it (#217).
+
+        A graph with no saved file of its own starts from seed, the repository's saved graph, when one is named and
+        there (``_open_seeded``, CDR 0007), so a new ticket worktree or a new session never reads the whole repository."""
         graph = self._graph
+        if seed is not None and self._starts_from(seed):
+            self._open_seeded(folder, seed)
+            return
         held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.open(folder)
         with self.taken(), SETTLED_HEAP.paused():
@@ -299,6 +306,52 @@ class GraphReads:
                 self._stand_on_opened(copy)
             elif copy is not None:
                 graph.build.let_go(copy)
+
+    def _starts_from(self, seed: SeedGraph) -> bool:
+        """Whether the graph starts from seed: it keeps no saved file of its own, and seed is another file, there."""
+        own = self._graph.saved_file.path
+        return not long_path(own).is_file() and seed.is_there() and seed.path.resolve() != own.resolve()
+
+    def _open_seeded(self, folder: Path, seed: SeedGraph) -> None:
+        """Open the graph on folder holding seed's graph moved under folder (*CheckoutMove*), its manifest with it, then
+        save it as the graph's own file, which the first build in a worker names and the next open reads; the next
+        ``current`` hashes every file and reads again only those whose content differs from what seed was read from.
+        A seed that cannot be used, was saved by another checkout than it names, or holds other practices, roots or
+        overlays, leaves the graph open holding no node, as a folder with nothing saved opens, and says why."""
+        graph = self._graph
+        held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
+        self.open(folder)
+        move = seed.move_to(folder)
+        report_progress(f"Starting from the repository's saved graph {seed.path}, then reading only the files that differ")
+        with self.taken(), SETTLED_HEAP.paused():
+            try:
+                kept = graph.practices.reopen_from(SavedGraphFile(folder, report_progress, seed.path), move=move)
+            except SavedGraphUnusable as unusable:
+                _LOG.warning("the repository's saved graph %s cannot be started from: %s", seed.path, unusable.rebuilt.reason)
+                return
+            saved = move.saved(kept)
+            graph.overlays = list(saved.overlays)
+            graph.build.heap_settled_unwalked(held_before)
+            unusable_because = self._seed_differences(kept, saved, move)
+            if not unusable_because:
+                graph.scope = LoadScope(folder)
+                self._take_manifest_of(saved)
+                self._unchecked = set(graph.practices.roots_by_key)
+        if unusable_because:
+            _LOG.warning("the repository's saved graph %s cannot be started from: %s", seed.path, "; ".join(unusable_because))
+            self.open(folder)
+            return
+        self.save_whole()
+
+    def _seed_differences(self, kept: SavedGraph, saved: SavedGraph, move: CheckoutMove) -> list[str]:
+        """Each reason a seed's graph, kept as the file keeps it and saved as move moved it, is not the graph this one
+        would read: no manifest, a manifest of another checkout than the one move moves from, or other practices, roots
+        or overlays; none when it can be started from."""
+        if kept.manifest is None:
+            return ["it keeps no manifest of the files it was read from"]
+        if kept.manifest.project != move.made_in:
+            return [f"it was saved by {kept.manifest.project}, not {move.made_in}"]
+        return saved.differences_from(self._graph.practices.roots_by_key, self._graph.overlays)
 
     def _take_manifest_of(self, saved: SavedGraph) -> None:
         """Hold the manifest saved keeps as the graph's, the graph now holding what it says, and the render stamps it

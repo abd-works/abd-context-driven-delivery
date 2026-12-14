@@ -22,12 +22,16 @@ from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLog
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
+from harness.graph.seed_graph import SeedGraph
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
 # runs, and each graph held keeps its nodes in the server and a copy in its worker process.
 IDLE_GRAPH_SECONDS = 30 * 60
+# The session of the main clone whose saved graph is the repository's: every other session starts from it.
+REPOSITORY_GRAPH_SESSION = "main"
 # The turn the sessions' graphs warm their kept workers in, one session at a time: each warmed worker holds a whole graph
 # in a process of its own, and several made at once as a server starts filled a nearly full disk's page file.
 _WORKER_WARMS = WaitedTurn()
@@ -214,10 +218,22 @@ class SessionGraph(WriteFailuresTold):
         graph.kept_in = session.work_folder
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
-        graph.reads.open_saved(session.work_root)
+        graph.reads.open_saved(session.work_root, self._repository_graph())
         if session.overlays:
             graph.overlays = session.overlays
         return graph
+
+    def _repository_graph(self) -> SeedGraph | None:
+        """The repository's saved graph, the main clone's main session's, which the session's graph starts from when it
+        has none of its own (CDR 0007): a new ticket worktree or a new session then reads again only the files that
+        differ from it, never the whole repository. None for a session working on a folder of its checkout, whose graph
+        is read from that folder alone, so a graph of the whole checkout cannot be moved onto it."""
+        session = self._session
+        checkout = Path(session.checkout.root)
+        if Path(session.work_root).resolve() != checkout.resolve():
+            return None
+        main_clone = Path(session.repo.main_clone.root)
+        return SeedGraph(main_clone / SESSIONS_FOLDER / REPOSITORY_GRAPH_SESSION / GRAPH_FILE_NAME, main_clone)
 
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
