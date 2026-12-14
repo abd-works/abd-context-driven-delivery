@@ -1,10 +1,15 @@
 import os
 from pathlib import Path
 
-from expects import be_above_or_equal, equal, expect
+from unittest.mock import patch
+
+from expects import be_above_or_equal, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.graph.file_lines import WINDOWS_PATH_LIMIT, BuildReads, FileLines, extended_length_form, plain_form
+from harness.graph import file_lines
+from harness.graph.file_lines import (
+    WINDOWS_PATH_LIMIT, BuildReads, FileLines, LongPathsSetting, LongPathsSwitchedOff, PathKind, extended_length_form, plain_form,
+)
 from harness.graph.graph import Source
 from harness.graph.location import Location
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -105,47 +110,50 @@ with description("a path short enough for Windows to open plainly") as self:
 
 # The longest path Windows opens plainly while its long paths are switched off, its terminating null included (MAX_PATH).
 MAX_PATH = 260
+# The command the person runs, as administrator, to switch Windows' long paths on.
+_SWITCH_ON = 'Set-ItemProperty -Path "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem" -Name LongPathsEnabled -Value 1'
 
 
-# Card b32499681082: a story's scenarios file at 262 characters, on a machine with Windows' long paths switched off, was
-# written by the node tools yet read as gone by validate, a refresh and the graph, each of which looked at it by its
-# plain path. Every read in a process that reads the working copy reaches it by that plain path, whoever makes the read.
-with description("a file whose whole path is longer than Windows opens plainly, named by its plain path") as self:
+# Card 1007893c108e: CDD reads a file of any path length by its plain path on a machine with Windows' long paths switched
+# on (LongPathsEnabled 1); a machine with them off answers that a story test at 262 characters is not there, and a read
+# that took that answer read the file as gone (card b32499681082). Each read on such a machine is told how to switch them
+# on instead. The setting is faked here: this machine has it on, so its own answer would never be "not there".
+with description("a file whose whole path is longer than Windows opens plainly") as self:
     with before.each:
-        import shutil
-
-        self.shutil = shutil
+        self.made = SPEC_FOLDERS.since()
         self.top = Path(SPEC_FOLDERS.made(prefix="long-"))
-        self.folder = Path(os.path.join(self.top, *["a-folder-deep-in-the-story-tests"] * 8))
-        self.file = self.folder / "show_only_chosen_stages_story.test.md"
-        os.makedirs(extended_length_form(str(self.folder), limit=0))
-        with open(extended_length_form(str(self.file), limit=0), "w", encoding="utf-8") as written:
-            written.write("# Show only chosen stages\n")
+        self.file = Path(os.path.join(self.top, *["a-folder-deep-in-the-story-tests"] * 8, "show_only_chosen_stages_story.test.md"))
 
     with after.each:
-        self.shutil.rmtree(extended_length_form(str(self.top), limit=0), ignore_errors=True)
+        self.made.remove()
 
     with it("should be longer than Windows opens plainly"):
         expect(len(str(self.file))).to(be_above_or_equal(MAX_PATH))
 
-    with it("should be there"):
-        expect(os.path.exists(self.file)).to(equal(True))
+    with context("that Windows answers is not there, on a machine whose long paths are switched off"):
+        with before.each:
+            self.switched_off = patch.object(file_lines, "LONG_PATHS", LongPathsSetting(lambda: False))
+            self.switched_off.start()
 
-    with it("should be a file"):
-        expect(self.file.is_file()).to(equal(True))
+        with after.each:
+            self.switched_off.stop()
 
-    with it("should be read"):
-        expect(self.file.read_text(encoding="utf-8")).to(equal("# Show only chosen stages\n"))
+        with it("should refuse the read, naming the file"):
+            expect(lambda: FileLines(self.file).lines).to(raise_error(LongPathsSwitchedOff, contain(str(self.file))))
 
-    with it("should be listed in its folder"):
-        expect(os.listdir(self.folder)).to(equal([self.file.name]))
+        with it("should give the command that switches them on"):
+            expect(lambda: FileLines(self.file).lines).to(raise_error(LongPathsSwitchedOff, contain(_SWITCH_ON)))
 
-    with it("should be found by a walk of the folders above it"):
-        expect([name for _found, _folders, names in os.walk(self.top) for name in names]).to(equal([self.file.name]))
+        with it("should say Windows reads the setting only once restarted"):
+            expect(lambda: FileLines(self.file).lines).to(raise_error(LongPathsSwitchedOff, contain("then restart Windows")))
 
-    with it("should be written again"):
-        self.file.write_text("# Show only chosen stages and fidelities\n", encoding="utf-8")
-        expect(self.file.read_text(encoding="utf-8")).to(equal("# Show only chosen stages and fidelities\n"))
+        with it("should read a missing file whose path is short enough as missing"):
+            expect(FileLines(self.top / "story.md").kind).to(equal(PathKind.MISSING))
+
+    with context("that is not there, on a machine whose long paths are switched on"):
+        with it("should be read as missing"):
+            with patch.object(file_lines, "LONG_PATHS", LongPathsSetting(lambda: True)):
+                expect(FileLines(self.file).kind).to(equal(PathKind.MISSING))
 
 
 # Card 2f5349326f11: a refresh of one file walks the working copy several times, once for each practice and overlay that
