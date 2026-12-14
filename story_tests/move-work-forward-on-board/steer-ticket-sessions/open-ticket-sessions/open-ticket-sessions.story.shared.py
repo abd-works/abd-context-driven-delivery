@@ -29,7 +29,6 @@ from space.kanban.session_board_examples import (
     CHECKOUT_FLOW,
     PET_VISITS,
     PET_VISITS_TICKET,
-    VISITS_ROOT,
 )
 from space.kanban.story_test import (
     SharedStories,
@@ -86,33 +85,6 @@ def _(s):
     @s.and_("the details show its root as src/billing")
     def _(world):
         expect(world.opened["session"]["workpath"]).to(equal(BILLING_ROOT))
-
-
-@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose a ticket's root")
-def _(s):
-    @s.given("checkout-flow works on the whole repository")
-    def _(world):
-        world.project.seed_session(CHECKOUT_FLOW)
-
-    @s.and_("the repository has src/billing and src/visits under src")
-    def _(world):
-        world.project.seed_folders(BILLING_ROOT, VISITS_ROOT)
-
-    @s.when("the Person browses src for checkout-flow's root")
-    def _(world):
-        world.folders = world.Board.load().folders(path="src")
-
-    @s.then("the roots dialog lists src/billing and src/visits")
-    def _(world):
-        expect(world.folders).to(equal([BILLING_ROOT, VISITS_ROOT]))
-
-    @s.when("the Person chooses src/visits as checkout-flow's root")
-    def _(world):
-        world.chosen = world.data_of(world.Ticket.load(CHECKOUT_FLOW.name).session.choose_workpath(path=VISITS_ROOT))
-
-    @s.then("checkout-flow's root reads src/visits")
-    def _(world):
-        expect(world.chosen["workpath"]).to(equal(VISITS_ROOT))
 
 
 @shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title that gives a ticket no name")

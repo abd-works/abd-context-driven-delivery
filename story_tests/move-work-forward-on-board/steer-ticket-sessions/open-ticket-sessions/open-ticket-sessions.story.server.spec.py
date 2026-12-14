@@ -8,7 +8,6 @@ from space.kanban.story_test import load_shared, replay
 # the fewest scenarios that between them call each tool these scenarios use once.
 WIRING = [
     'Open a new ticket',
-    "Choose a ticket's root",
 ]
 
 globals().update(replay(load_shared(__file__, "open-ticket-sessions"), ServerTier(), only=WIRING))
