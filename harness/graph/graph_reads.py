@@ -1318,11 +1318,31 @@ class GraphReads:
         """Read again the files at paths, as ``_refreshed_once`` does, then the files other calls changed while its worker
         built (``GraphBuild.read_again_after_build``), each time in a build of their own, as task builds (``BuildTask.reading_again``),
         until none was changed meanwhile: one after another, never one refresh inside another, and for a chat's call
-        never on a server thread (card b1069f11a6e8)."""
-        loaded = self._refreshed_once(paths, task, manifest, keeps_stale)
+        never on a server thread (card b1069f11a6e8). The files a practice reads faster alone (``reads_apart``) are read
+        first, in a build of their own as the files changed meanwhile are: a story map read with a few story tests read
+        every story test again, 25 s of a refresh of 50 files (card f872a04f3ef5)."""
+        first, rest = self._read_apart_first(paths)
+        if first:
+            self._refreshed_once(first, task.reading_again(), keeps_stale=keeps_stale)
+        loaded = self._refreshed_once(rest, task, manifest, keeps_stale)
         while again := sorted(str(file) for file in self._graph.build.read_again_after_build()):
             self._refreshed_once(again, task.reading_again(), keeps_stale=keeps_stale)
         return loaded
+
+    def _read_apart_first(self, paths: list[str]) -> tuple[list[str], list[str]]:
+        """Those of paths a chosen practice reads faster alone (``PracticeReading.reads_apart``), and the rest; none
+        first when they are all of paths, or the graph is stale or holds no practice, as its refresh reads them all as
+        one then."""
+        graph = self._graph
+        if self._stale_because is not None or graph.scope.folder is None or not graph.practices.chosen:
+            return [], paths
+        folder = Path(graph.scope.folder)
+        absolute = {path: (folder / path).resolve() for path in paths}
+        apart = {found for practice in graph.practices.chosen for found in practice.reading.reads_apart(sorted(set(absolute.values())))}
+        first = [path for path, full in absolute.items() if full in apart]
+        if not first or len(first) == len(paths):
+            return [], paths
+        return first, [path for path in paths if absolute[path] not in apart]
 
     def _refreshed_once(self, paths: list[str], task: BuildTask, manifest: GraphManifest | None = None, keeps_stale: bool = False) -> GraphLoaded:
         """Read again the files at paths in the graph's folder, and the files a practice reads together with them; when

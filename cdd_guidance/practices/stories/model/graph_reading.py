@@ -279,6 +279,18 @@ class StoriesReading(PracticeReading):
         loaded = self.graph.practices.loaded(Ddd) if self.graph is not None else None
         return loaded.reading if loaded is not None else None
 
+    def reads_apart(self, files: list[Path]) -> list[Path]:
+        """The story maps and thin slices among files, when the rest of files hold a story file too and the graph holds
+        what the maps hold, so a refresh reads the maps alone first (*StoriesReadAgain*) and then the story files alone:
+        read together, a story map has every story file read again with it, 25 s of a refresh of 50 files on this
+        repository (card f872a04f3ef5). None when files hold no map, or nothing but maps, or the maps alone would read
+        every story file again anyway."""
+        maps = [path for path in files if is_story_map_file(path) or path.name in THIN_SLICING_FILES]
+        rest = [path for path in files if path not in maps]
+        if not maps or not rest or not any(self._is_story_file(path) for path in rest):
+            return []
+        return maps if StoriesReadAgain(self).files_with(maps) is not None else []
+
     def reads_whole_for(self, files: list[Path]) -> bool:
         """Whether a refresh of files reads every story again: it does when a story map is among them, since a story
         takes its place from the map and the whole map is read again with every story file to place them."""

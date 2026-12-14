@@ -99,3 +99,54 @@ with description("a Bookshop working copy whose place-order story tests take the
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
+
+
+_STORY_MAP = ".context/story-map.md"
+
+
+class _StoryFilesRead:
+    """The story tests and scenarios files each read of Stories reads, from the project's root, while the count runs."""
+
+    def __init__(self, project: BookshopWorkingCopy) -> None:
+        self.files: set[str] = set()
+        self._project = project
+        self._reading = project.graph.practices.named("stories").reading
+        self._original = type(self._reading).read_working_copy
+
+    def __enter__(self) -> "_StoryFilesRead":
+        files, root, original = self.files, self._project.root, self._original
+
+        def counting(reading) -> None:
+            named = reading.scope.named
+            # A read that names no files reads them all.
+            files.update(Path(path).resolve().relative_to(root).as_posix() for path in (named if named is not None else []) if "story_tests" in Path(path).parts)
+            files.update(["every story file"] if named is None else [])
+            return original(reading)
+
+        type(self._reading).read_working_copy = counting
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        type(self._reading).read_working_copy = self._original
+
+
+# Card f872a04f3ef5: a story map refreshed with a story test had Stories read every story file again with it, 25 s of a
+# refresh of 50 files on this repository; the map is read alone first, then the story test alone.
+with description("a Bookshop working copy whose story map and one story test change together") as self:
+    with before.all:
+        self.project = BookshopWorkingCopy(written=_WRITTEN)
+        story_map, authorize = self.project.root / _STORY_MAP, self.project.root / _AUTHORIZE
+        heading = "### (S:system) Payment Provider --> Authorize Payment\n"
+        story_map.write_text(story_map.read_text(encoding="utf-8").replace(heading, heading + "\nThe Payment Provider holds the money until the Order ships.\n", 1), encoding="utf-8")
+        step = 'with then("the Payment Provider answers authorized")'
+        authorize.write_text(authorize.read_text(encoding="utf-8").replace(step, 'with then("the Payment Provider answers that it authorized it")', 1), encoding="utf-8")
+        with _StoryFilesRead(self.project) as read:
+            self.project.graph.refresh([_STORY_MAP, _AUTHORIZE])
+        self.read = sorted(read.files)
+        self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+    with it("should read again that story test alone of the story files"):
+        expect(self.read).to(equal([_AUTHORIZE]))
+
+    with it("should hold what a whole read of the same files holds"):
+        expect(self.differences).to(equal({}))
