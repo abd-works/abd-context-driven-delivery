@@ -280,8 +280,9 @@ class ValidationReports:
         Called once the session's violation history has recorded saved's run, which folds in the judgment of the run
         before it, so the history keeps what each report found and judged; only saved and the one before it are read
         again, as the board answers the latest report, or the one before while the latest has no result yet. A report
-        newer than saved, claimed by a validate still running, is left in place."""
-        earlier = [report for report in self.listed() if saved.is_newer_than(report)]
+        newer than saved, and a report no validate has finished, which one still running holds, is left in place and not
+        counted as the one before saved, so the finished report kept for comparison is never one removed."""
+        earlier = [report for report in self.listed() if saved.is_newer_than(report) and report.is_finished]
         for report in earlier[:-1]:
             report.remove()
 

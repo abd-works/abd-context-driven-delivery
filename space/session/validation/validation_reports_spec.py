@@ -275,6 +275,31 @@ with description("a session's validation reports folder holding many reports") a
                 self.logged.during(self.dropping)
                 expect(any(self.locked in message for message in self.logged.messages)).to(equal(True))
 
+        with context("with two older reports validates still running have claimed, beside finished ones"):
+            with before.each:
+                self.running = [f"ddd-model-20261204T{number:06d}_2.md" for number in (REPORTS_PER_FIDELITY - 3, REPORTS_PER_FIDELITY - 1)]
+                for name in self.running:
+                    (self.folder / name).write_bytes(_claimed_as_long_as(40))
+                self.ddd.session_output.validation_reports.drop_older(self.saved)
+
+            with it("should keep each report still running"):
+                expect(all((self.folder / name).is_file() for name in self.running)).to(equal(True))
+
+            with it("should keep the finished report before the saved one, not count a running one as it"):
+                expect((self.folder / self.kept[0]).is_file()).to(equal(True))
+
+            with it("should remove every other finished report older than that one"):
+                finished = [report.name for report in self.ddd.session_output.validation_reports.listed() if report.is_finished]
+                expect(finished).to(equal(self.kept))
+
+        with context("with reports of a fidelity whose slug begins with this fidelity's"):
+            with it("should leave them alone while dropping this fidelity's older reports"):
+                longer = _fidelity(self.folder, "ddd-model-something")
+                for number in range(1, 6):
+                    _report(self.folder, "ddd-model-something", number)
+                self.ddd.session_output.validation_reports.drop_older(self.saved)
+                expect(len(longer.session_output.validation_reports.listed())).to(equal(5))
+
         with context("with a newer report a validate still running has claimed"):
             with it("should keep the newer report"):
                 claimed = self.ddd.session_output.validation_reports.new()
