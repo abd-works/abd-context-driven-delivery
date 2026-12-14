@@ -5,7 +5,7 @@ changes only what the edit changes. The Story UI asks the reading for it; no vie
 from pathlib import Path
 
 from expects import be_none, be_true, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryMap
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
@@ -78,11 +78,17 @@ with description("the maps as read the Stories reading keeps") as self:
 
     with context("of a story map saved as a whiteboard file"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             story_map = StoryMap()
             story_map.epics.append(Epic("Move Work On Board", 1))
             board = Path(SPEC_FOLDERS.made()) / "story-map.whiteboard"
             board.write_text(WhiteboardStoryMap().render(story_map), encoding="utf-8")
             self.read = self.maps.of(board, board.parent)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should hold the epics the whiteboard draws"):
             expect([epic.name for epic in self.read.epics]).to(equal(["Move Work On Board"]))

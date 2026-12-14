@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from expects import equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
 from cdd_guidance.practices.stories.model.json.nodes import JsonParseError, JsonStoryMap
@@ -54,8 +54,14 @@ with description("a story map saved as story-graph.json") as self:
 
     with context("that is corrupt on disk"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.folder = Path(SPEC_FOLDERS.made())
             (self.folder / "story-graph.json").write_text("{not json", encoding="utf-8")
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should fail naming the file rather than read as no story map"):
             expect(lambda: JsonStoryMap().read_file(self.folder / "story-graph.json", self.folder)).to(raise_error(JsonParseError))

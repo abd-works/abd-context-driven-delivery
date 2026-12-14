@@ -22,8 +22,14 @@ _OTHER_CHAT = "chat-73d09a40"
 with description("a chat's request to the cdd server") as self:
     with context("that names its project"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.project = Path(SPEC_FOLDERS.made(prefix="chat-request-"))
             self.request = ChatRequest({PROJECT_HEADER: str(self.project)}, None, _SETTINGS, ChatProjects())
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should work on that project"):
             expect(self.request.project_for("session.show")).to(equal(self.project))
@@ -36,7 +42,13 @@ with description("a chat's request to the cdd server") as self:
 
     with context("that a view sends, such as the Story editor through the board server"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.request = ChatRequest({PROJECT_HEADER: str(Path(SPEC_FOLDERS.made(prefix="chat-request-"))), VIEW_HEADER: "true"}, None, _SETTINGS, ChatProjects())
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should make calls a view sent, so an edit it makes is a person's on the view"):
             expect(self.request.tool_request("story.rename", None).from_a_view).to(equal(True))
@@ -72,9 +84,15 @@ with description("a chat's request to the cdd server") as self:
 
     with context("that names the folder its chat works in, as the chat bar does when its session opens"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.worktree = Path(SPEC_FOLDERS.made(prefix="chat-worktree-"))
             self.held = ChatProjects()
             self.opening = {"chat_folder": str(self.worktree), "conversation_id": _CHAT}
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should work on that folder though nothing else names the chat's project"):
             request = ChatRequest({}, None, _SETTINGS, self.held)

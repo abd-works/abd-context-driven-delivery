@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from expects import be, be_empty, contain, equal, expect, raise_error
-from mamba import before, context, description, included_context, it, shared_context
+from mamba import after, before, context, description, included_context, it, shared_context
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.edit_write import EditWrite
@@ -683,11 +683,17 @@ with shared_context("a persistent node of a practice"):
 
     with context("drawn in a drawing beside its file, that the graph places in no drawing, with drawio switched on for it"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             folder = Path(SPEC_FOLDERS.made(prefix="drawn-beside-"))
             (folder / "cart.md").write_text("# Cart\n", encoding="utf-8")
             (folder / "cart.drawio").write_text("<mxfile/>\n", encoding="utf-8")
             type(self.node).written_file = property(lambda node: folder / "cart.md")
             self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should name the drawing as the file a write in drawio fails on"):
             expect(self.node.file_in("drawio")).to(equal("cart.drawio"))
@@ -824,10 +830,16 @@ def _loaded(file: str, call: SimpleNamespace) -> Exception | None:
 with description("a node a tool loads from a file") as self:
     with context("outside the project the call's session graph reads"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = Path(SPEC_FOLDERS.made(prefix="own-project-"))
             self.outside = Path(SPEC_FOLDERS.made(prefix="other-project-")) / "cart.py"
             self.outside.write_text("class Cart:\n    pass\n", encoding="utf-8")
             self.failure = _loaded(str(self.outside), _session_reading(self.project))
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should be refused, naming the file, the session's project and that a chat in the file's project calls it"):
             expect(str(self.failure)).to(contain(str(self.outside.resolve()), str(self.project.resolve()), "repos.open"))

@@ -7,7 +7,7 @@ _HERE = Path(__file__).resolve().parent
 from expects import contain, equal, expect, have_key
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.graph.spec_support import node_sent
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -25,10 +25,16 @@ def direct_counts(graph: Graph, practice: str) -> dict[str, int]:
 with description("an example graph"):
     with context("that the app has loaded"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.graph = Graph()
             roots = {name: str(_SAMPLE) for name in _PRACTICES}
             data_of(self.graph.load_working_copy(str(_HERE), roots, database=SPEC_FOLDERS.made(prefix="graph-spec-")))
             self.inventory = data_of(self.graph.inventory())["practices"]
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with context("with clean engineering"):
             with it("should count the same nodes as the graph"):

@@ -12,7 +12,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 from expects import contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.location import Location
 from harness.graph.violation import FoundBy, FoundOn, Violation
@@ -46,6 +46,7 @@ class _CheckedGraph:
 with description("a validation report"):
     with context("with a session report folder under the workspace"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.temp = SPEC_FOLDERS.temporary()
             self.root = Path(self.temp.name)
             self.session_dir = self.root / ".sessions" / "LERN alignment"
@@ -60,6 +61,11 @@ with description("a validation report"):
                     Location("src/customer/account/account.ts", 287),
                 )
             ]
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should link each finding to its file by absolute path and line"):
             session = Sessions(self.root).named("main")

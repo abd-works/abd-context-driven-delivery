@@ -15,7 +15,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 from expects import be, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.render import Render
 from harness.agent_tools.agent_tools import AgentInstructions
@@ -214,6 +214,7 @@ with description("a practice"):
         # content.
         with context("with a tool whose context lives in the code layer"):
             with before.all:
+                self.made_all = SPEC_FOLDERS.since()
                 self.root = Path(SPEC_FOLDERS.made(prefix="story-code-"))
                 leaf = (
                     self.root
@@ -239,6 +240,11 @@ with description("a practice"):
                 self.tool = Stories(fidelity="story_map", format="python")
                 self.tool.work_in(Sessions(self.root).named("main").practice("stories"))
                 self.result = self.tool.render("markdown", self.tool)
+
+            with after.all:
+                made = getattr(self, "made_all", None)
+                if made is not None:
+                    made.remove()
 
             with it("should instantiate the object model from that code"):
                 expect(str(self.result.content)).to(contain("Browse Product Catalog"))

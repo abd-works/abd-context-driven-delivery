@@ -4,7 +4,7 @@ is stood in for here, at the one place the practice asks a tool; code_measures_h
 from pathlib import Path
 
 from expects import be_false, be_none, be_true, contain, equal, expect, have_len, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     AVERAGE_CLASS_COMPLEXITY,
@@ -360,10 +360,16 @@ with description("the tools a project chooses for its code measures") as self:
 
     with context("read from a project's top folder"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = Path(SPEC_FOLDERS.made(prefix="chosen-tools-"))
             (self.project / ".context").mkdir()
             (self.project / ".context" / "config.json").write_text('{"code_measures": {"limits": {"code_lines": 80}}}', encoding="utf-8")
             (self.project / "src" / "shop").mkdir(parents=True)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should be the choices of that folder's config"):
             expect(ChosenTools.of_project(self.project).limit(CODE_LINES)).to(equal(80))
@@ -524,11 +530,17 @@ with description("the code measures the reader keeps of the files a read names")
 
     with context("by the refresh of the files a validate names"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.fixture = practice_from_files({**MEASURES_CHOSEN, "shop/cart.py": _CART})
             reading = self.fixture.practice.reading
             reading.measuring_tools.update(_STAND_INS)
             self.checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
             reading.graph.reads.refreshed(["shop/cart.py"], self.checked)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should keep each function's measures on the node the refresh read"):
             expect(_kept(self.fixture, "Operation", "total", ["paths_through"])).to(equal({"paths_through": 14}))
@@ -601,6 +613,7 @@ with description("the methods one call into a class can set off") as self:
     # whole read, once a subclass that overrode one of its methods was taken out).
     with context("with a class whose method calls a method of another file, refreshed after that method is renamed"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             files = {
                 **MEASURES_CHOSEN,
                 "shop/tax.py": "class Tax:\n    def rate(self) -> int:\n        return 2\n",
@@ -615,6 +628,11 @@ with description("the methods one call into a class can set off") as self:
             tax.write_text(files["shop/tax.py"].replace("rate", "levy"), encoding="utf-8")
             checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
             self.fixture.practice.reading.graph.reads.refreshed([str(tax)], checked)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should have counted the method of the other file"):
             expect(self.before).to(equal({"methods_set_off": 3}))
