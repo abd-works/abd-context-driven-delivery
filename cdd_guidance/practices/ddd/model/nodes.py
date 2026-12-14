@@ -15,6 +15,7 @@ from typing import Any, NamedTuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.edit_write import EditWrite
+from harness.graph.node_add import NodeAdd
 from harness.graph.persistent_node import PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
@@ -681,6 +682,8 @@ class BoundedContext(SectionNode, Module):
     """The aggregates this context opens: each format's context names its own format's aggregate."""
     # The graph keeps who owns the context, which its label writes after its name, so a drawing's ids are known.
     graph_facts = (*Module.graph_facts, "owner")
+    child_kinds = {"Aggregate": {"description": str}}
+    tool_details = {"new_aggregate": "Its description is what the aggregate keeps true."}
 
     def __init__(self, name: str = "", sequential_order: int = 0, graph: Graph | None = None, **kwargs) -> None:
         if isinstance(name, Graph):
@@ -702,19 +705,15 @@ class BoundedContext(SectionNode, Module):
         # The notes under each heading that groups aggregates, by that heading.
         self.group_notes: dict[str, list[str]] = {}
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_aggregate(self, name: str, description: str = "") -> Aggregate:
-        """Add an aggregate called name, keeping description true, after this context's aggregates and every context
-        under it in its markdown domain model, its `###` heading and description as the markdown format writes an
-        aggregate (*AggregateSection*), and answer it (``PersistentNode.put_under``)."""
+    def child_lines(self, add: NodeAdd, level: int) -> list[str]:
+        """The lines of a new aggregate, its `###` heading and the description it keeps true, as the markdown format
+        writes an aggregate (*AggregateSection*)."""
         # The markdown format's module imports this one.
         from cdd_guidance.practices.ddd.model.markdown.nodes import AggregateSection
 
-        added = Aggregate(name, 1)
-        added.description = description.strip()
-        return self.put_under(AggregateSection(added).lines())
+        added = Aggregate(add.name, 1)
+        added.description = add.fields.get("description", "").strip()
+        return AggregateSection(added).lines()
 
     @property
     def label(self) -> str:

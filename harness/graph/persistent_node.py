@@ -20,6 +20,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
+from harness.graph.declared_tools import DeclaredTools
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
 from harness.graph.file_texts import FileChangedOutside, FileTexts
@@ -32,6 +33,7 @@ from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_add import NodeAdd
 from harness.graph.node_move import NodeMove
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
@@ -211,6 +213,15 @@ class PersistentNode(ModelNode):
     # The relations its kind's link, unlink and relink tools edit, each with how its formats write the relation's links
     # (``linked``, *WrittenLinks*); none for a kind with no such tools.
     editable_links: Mapping[str, WrittenLinks] = {}
+    # The types of node its kind's ``new_<type>`` tools add under it, each as its practice's schema names it, with the
+    # fields an add of one takes beside its name and the type each holds, such as ``{"Region": {"area": str}}``
+    # (``added``, *NodeAdd*); none for a kind with no such tools.
+    child_kinds: Mapping[str, Mapping[str, type]] = {}
+    # The types of node its kind's move_under tool moves it under (``moved_under``); none for a kind with no such tool.
+    movable_under: tuple[str, ...] = ()
+    # What the description of each tool made from the declarations above (*DeclaredTools*) says besides what they tell,
+    # by the tool's name, such as how a screen's state is written; none for a tool they tell whole.
+    tool_details: Mapping[str, str] = {}
     # The tool that edits each schema fact the naming convention gives no tool, and why no tool edits each other one
     # (*NodeToolCoverage*), which a field edit of the fact is refused with.
     fact_tools: Mapping[str, str] = {}
@@ -219,6 +230,9 @@ class PersistentNode(ModelNode):
     def __init_subclass__(cls, **named: Any) -> None:
         super().__init_subclass__(**named)
         PersistentNode.kinds[f"{cls.__module__}.{cls.__qualname__}"] = cls
+        for tool in DeclaredTools(cls, PersistentNode).made():
+            if tool.__name__ not in vars(cls):
+                setattr(cls, tool.__name__, mcp(agent_tool(persisted(tool))))
 
     @property
     @data_field(key="practice")
@@ -474,6 +488,16 @@ class PersistentNode(ModelNode):
             raise OwnLinesNotWritten(self, _MOVE_UNDER)
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
         return self
+
+    def parent_at(self, path: str) -> PersistentNode:
+        """The node at path in its file its ``move_under`` tool moves it under; a path no node of its file is at is
+        refused, naming those its kind can go under (*PersistentNodeNotFound*)."""
+        try:
+            return self.part_at(path)
+        except NodeNotReplayable:
+            nodes = self._graph_node.practice.reading.in_graph.nodes()
+            held_at = sorted({node.path for node in nodes if node.type in self.movable_under and _written_in(node, self.change_file)})
+            raise PersistentNodeNotFound(self.change_file, path, PersistentNode, held_at) from None
 
     def lines_moved_under(self, move: NodeMove) -> bool:
         """Move its own lines, and those of every node under it, where move puts them in its file; whether its format
@@ -775,14 +799,36 @@ class PersistentNode(ModelNode):
             MovedInGraph(node.practice.reading.in_graph, node.source.file).fact_given(node, self.description_fact, " ".join(description.split()))
         return self
 
-    def put_under(self, lines: list[str]) -> Node:
-        """Put lines, the own lines of a new node as its format renders them, after this node's heading, the lines under
-        it and every node headed under it (*HeadingNodeLines* ``put_after_with_under``), and have the knowledge graph
-        take the node the file now begins there under this one (``_taken_in``); answer the graph's new node. A
-        practice's node class declares the tool, such as a bounded context's new aggregate, and renders its lines."""
-        node = self._graph_node
+    def added(self, kind: str, name: str, before: str = "", fields: Mapping[str, Any] | None = None) -> PersistentNode:
+        """Add a new node of kind, a type its practice's schema puts under this one and its kind declares
+        (``child_kinds``), called name and with fields, under this node, which need hold no node yet: just before the
+        child at the path before, or last when before is empty. Its lines are written in this node's file and the
+        knowledge graph takes it as a read of them gives it (``child_written``); answer this node. An add the graph
+        cannot hold is refused before any line is written (*NodeNotAddable*, *NodeAdd*). A kind that declares the type
+        gets the tool, ``new_<type>`` (*DeclaredTools*)."""
+        self._added = self.child_written(NodeAdd(self, kind, name, before, fields).checked())
+        return self
+
+    def child_written(self, add: NodeAdd) -> Node:
+        """Write the new node add puts under this one in this node's file and have the knowledge graph take it; answer
+        the graph's new node. A markdown file writes its own lines (``child_lines``) after every node headed under this
+        one, or just before the heading of the node it goes before (*HeadingNodeLines*); a format that writes a node
+        otherwise, such as a record of a JSON document, says how."""
         heading = self._own_heading_lines("add")
-        return self._taken_in(heading, lambda: heading.put_after_with_under(lines), node)
+        lines = self.child_lines(add, heading.level + 1)
+        if add.sibling is None:
+            return self._taken_in(heading, lambda: heading.put_after_with_under(lines), self._graph_node)
+        beside = heading.of(add.sibling)
+        return self._taken_in(beside, lambda: beside.put_before(lines), self._graph_node)
+
+    def child_lines(self, add: NodeAdd, level: int) -> list[str]:
+        """The own lines of the new node add puts under this one, its heading at level, as the markdown format renders
+        them: its heading and its description. A kind whose children are written otherwise, or with other fields, says
+        how; any other field, or a heading below the last level of marks, is refused (*OwnLinesNotWritten*)."""
+        if level > MARKED_LEVELS or set(add.fields) - {"description"}:
+            raise OwnLinesNotWritten(self, "add")
+        description = str(add.fields.get("description", "")).strip()
+        return [f"{'#' * level} {add.name}", *(["", *description.splitlines()] if description else [])]
 
     def put_after(self, lines: list[str]) -> Node:
         """Put lines, the own lines of a new node as its format renders them, after this node's lines and every node
