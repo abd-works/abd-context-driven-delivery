@@ -530,7 +530,7 @@ const STAGE_ICONS: Record<string, string> = { Discovery: '⌕', Specification: '
 // A button for each stage, before the practices, as the chat bar's stage buttons: filled orange while selected. A press
 // selects the stage beside those selected, or no longer, here and on the chat bar.
 // Which files the page lists, first of the filters along the top and orange while selected, as the stages are: every
-// file under the session's root, or the ones this session's branch changed, with how many.
+// file under the session's workpath, or the ones this session's branch changed, with how many.
 function ScopeTogglesView({ page }: { page: FilesPage }) {
   const { scope } = useFilesState(page)
   return (

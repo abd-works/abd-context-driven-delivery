@@ -3,16 +3,17 @@ practice the work touches, kept in its session.json and edited as the work goes 
 one class the filter asks whether a path is a node's (*GraphNodePaths*), since a unit example reads no graph; the real
 graph answers it in session_filter_heavy_spec.py."""
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a published session tool makes its session with
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.guidance.practice_catalogue import UnknownPractice
 from space.session import Session, Sessions
-from space.session.session_filter import AREAS, GraphNodePaths, MisshapenFilterError, NotANodePathError, UnknownAreaError
+from space.session.session_filter import AREAS, AreaNode, GraphNodePaths, MisshapenFilterError, NotANodePathError, UnknownAreaError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 # The node paths the faked graph holds, by practice: a sub-epic and a story of the story map, and a package of the code.
@@ -220,3 +221,80 @@ with description("the three areas a session filters its graph by") as self:
             self.session.filter.set("primary_area_of_change", "stories", [FILL_CART])
             answered = self.tools["areas"].invoke(self.named, project=self.project.root)
             expect(answered["primary_area_of_change"]).to(equal({"stories": [FILL_CART]}))
+
+
+class HeldNodes:
+    """Fake: the nodes one practice of a session's graph holds, asked for all of them or for those at a path."""
+
+    def __init__(self, *nodes: SimpleNamespace) -> None:
+        self._nodes = list(nodes)
+
+    def nodes(self) -> list[SimpleNamespace]:
+        return list(self._nodes)
+
+    def nodes_at_path(self, path: str) -> list[SimpleNamespace]:
+        return [node for node in self._nodes if node.path == path and node.type != "File"]
+
+
+def node_of(name: str, path: str, type_label: str, type: str = "") -> SimpleNamespace:
+    return SimpleNamespace(name=name, path=path, type_label=type_label, type=type or type_label, is_group=False)
+
+
+def session_on(**nodes_by_practice: HeldNodes) -> SimpleNamespace:
+    """Fake: a session whose graph holds these practices' nodes."""
+    opened = {key: SimpleNamespace(key=key, reading=SimpleNamespace(in_graph=held)) for key, held in nodes_by_practice.items()}
+    return SimpleNamespace(graph=SimpleNamespace(practices=SimpleNamespace(opened=opened)))
+
+
+with description("the nodes a person sees in a session's areas, and those found to add to one") as self:
+    with before.each:
+        # Pay is held twice, as the story map and its scenarios file each read it.
+        self.node_paths = GraphNodePaths(session_on(
+            stories=HeldNodes(
+                node_of("Sell Books", "sell-books", "Epic"),
+                node_of("Fill Cart", FILL_CART, "Epic"),
+                node_of("Pay", PAY, "Story"),
+                node_of("Pay", PAY, "Story"),
+                node_of("Pay by card", f"{PAY}/pay-by-card", "Scenario"),
+                node_of("Prepay an order", "sell-books/prepay-an-order", "Story"),
+                node_of("payments.md", "sell-books/payments.md", "File"),
+            ),
+            clean_engineering=HeldNodes(node_of("payment", "shop/payment", "Package")),
+        ))
+
+    with context("for an area holding nodes of two practices"):
+        with it("should name each node with its practice, path and kind, in the order the area holds them"):
+            expect(self.node_paths.nodes_of({"stories": [PAY], "clean_engineering": ["shop/payment"]})).to(equal([
+                AreaNode("stories", PAY, "Pay", "Story"),
+                AreaNode("clean_engineering", "shop/payment", "payment", "Package"),
+            ]))
+
+    with context("for an area holding a path no node is at any more, such as a story renamed since"):
+        with it("should answer the path with no name, so a person can take it out"):
+            expect(self.node_paths.nodes_of({"stories": ["sell-books/pay-now"]})).to(equal([AreaNode("stories", "sell-books/pay-now", "", "")]))
+
+    with context("for an area holding nodes of a practice the graph does not hold"):
+        with it("should answer each path with no name"):
+            expect(self.node_paths.nodes_of({"ux": ["cart-screen"]})).to(equal([AreaNode("ux", "cart-screen", "", "")]))
+
+    with context("found by a word, whatever its letters' case"):
+        with it("should answer the node of that name first, then those whose name starts with it, then those holding it, each once and no file"):
+            expect([(node.name, node.path) for node in self.node_paths.matching("pay")]).to(equal([
+                ("Pay", PAY),
+                ("payment", "shop/payment"),
+                ("Pay by card", f"{PAY}/pay-by-card"),
+                ("Prepay an order", "sell-books/prepay-an-order"),
+            ]))
+
+    with context("found by a node's whole path"):
+        with it("should answer that node"):
+            expect(self.node_paths.matching(FILL_CART)).to(equal([AreaNode("stories", FILL_CART, "Fill Cart", "Epic")]))
+
+    with context("found by no word"):
+        with it("should answer none"):
+            expect(self.node_paths.matching("  ")).to(equal([]))
+
+    with context("found by a word many nodes hold"):
+        with it("should answer only the first twenty"):
+            held = HeldNodes(*(node_of(f"Pay {number}", f"sell-books/pay-{number}", "Story") for number in range(30)))
+            expect(GraphNodePaths(session_on(stories=held)).matching("pay")).to(have_len(20))

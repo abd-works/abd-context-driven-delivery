@@ -3,12 +3,15 @@ areas, each the node paths of every practice the work touches, kept in its sessi
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Iterable
 
+from harness.graph.file_node import FILE_NODE_TYPE
+from harness.installation.data_class import data_fields
 from space.session.session_record import SessionFields
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node
+    from harness.graph.graph import Node, PracticeNodes
     from space.session.session import Session
 
 # The three areas, in the person's words (2026-12-14): the primary area of change is the new code, or the packages,
@@ -21,6 +24,9 @@ AREAS = (PRIMARY_AREA_OF_CHANGE, AREAS_IMPACTED, AREAS_DEPENDED_ON)
 
 # An area as session.json keeps it: each practice's key with the node paths of that practice it holds, in order.
 Area = dict[str, list[str]]
+
+# How many nodes a search for one to put in an area answers: more than a person reads through says to write more of it.
+_MOST_MATCHING = 20
 
 
 class UnknownAreaError(ValueError):
@@ -51,6 +57,19 @@ class MisshapenFilterError(ValueError):
     def __init__(self, found: object) -> None:
         super().__init__(f"session.json's filter must hold, for each area, a list of node paths for each practice: found {found!r}")
         self.found = found
+
+
+@data_fields
+@dataclass(frozen=True)
+class AreaNode:
+    """A node one of a session's areas holds, or one found to put in an area, as a person reads it: the practice it is of,
+    its path, its name and its kind, such as Story. Its name and kind are empty when no node of the graph is at the path
+    now, such as a story renamed or removed since."""
+
+    practice: str
+    path: str
+    name: str
+    kind: str
 
 
 class GraphNodePaths:
@@ -92,6 +111,40 @@ class GraphNodePaths:
         refused (*UnknownPractice*)."""
         in_graph = self._session.graph.practices.named(practice).reading.in_graph
         return [path for path in paths if not in_graph.nodes_at_path(path)]
+
+    def nodes_of(self, area: Area) -> list[AreaNode]:
+        """The node at each path area holds, by practice, in its order."""
+        return [self._node_at(practice, path) for practice, paths in area.items() for path in paths]
+
+    def _node_at(self, practice: str, path: str) -> AreaNode:
+        opened = self._session.graph.practices.opened.get(practice)
+        held = opened.reading.in_graph.nodes_at_path(path) if opened is not None else []
+        return AreaNode(practice, path, held[0].name, held[0].type_label) if held else AreaNode(practice, path, "", "")
+
+    def matching(self, text: str) -> list[AreaNode]:
+        """The first nodes a person means by text, whatever its letters' case: the node at that path, else each node whose
+        name holds it, the node of that very name first, then those whose name starts with it, and of those alike the one
+        highest in its tree, so an epic comes before its steps. A file is no node of the model, so none is answered."""
+        wanted = text.strip().casefold()
+        if not wanted:
+            return []
+        found = {
+            (practice, node.path): AreaNode(practice, node.path, node.name, node.type_label)
+            for practice, opened in self._session.graph.practices.opened.items()
+            for node in self._meant_by(wanted, opened.reading.in_graph)
+        }
+        return sorted(found.values(), key=lambda node: self._place_of(node, wanted))[:_MOST_MATCHING]
+
+    def _meant_by(self, wanted: str, in_graph: PracticeNodes) -> list[Node]:
+        """The nodes of one practice at the path wanted, else those of the model whose name holds it."""
+        return in_graph.nodes_at_path(wanted) or [
+            node for node in in_graph.nodes()
+            if wanted in node.name.casefold() and node.type != FILE_NODE_TYPE and not node.is_group and node.path
+        ]
+
+    def _place_of(self, node: AreaNode, wanted: str) -> tuple[bool, bool, bool, int, str]:
+        name = node.name.casefold()
+        return node.path != wanted, name != wanted, not name.startswith(wanted), node.path.count("/"), node.path
 
 
 # The edge displays that hang a node under its parent in the tree, which say what is under what, never what uses what.
@@ -165,6 +218,11 @@ class SessionFilter:
                 shown[practice] = list(dict.fromkeys([*shown.get(practice, []), *paths]))
         return shown
 
+    @property
+    def nodes(self) -> dict[str, list[AreaNode]]:
+        """Every area, primary area of change first, each with its nodes as a person reads them."""
+        return {area: self._node_paths.nodes_of(held) for area, held in self.areas.items()}
+
     def of(self, area: str) -> Area:
         """The node paths, by practice, area holds."""
         return self.areas[self._known(area)]
@@ -195,6 +253,10 @@ class SessionFilter:
     def remove(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
         """Take paths out of the nodes of practice that area holds, and answer every area."""
         return self._changed(self._known(area), practice, list(paths), lambda held, given: [path for path in held if path not in given], "remove")
+
+    def matching(self, text: str) -> list[AreaNode]:
+        """The nodes of the whole graph a person means by text, for one to be put in an area."""
+        return self._node_paths.matching(text)
 
     def _changed(self, area: str, practice: str, paths: list[str], change: Callable[[list[str], list[str]], list[str]], said: str) -> dict[str, Area]:
         def kept(fields: SessionFields) -> None:

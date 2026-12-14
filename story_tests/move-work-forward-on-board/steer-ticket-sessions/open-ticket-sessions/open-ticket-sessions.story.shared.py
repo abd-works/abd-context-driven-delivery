@@ -82,7 +82,7 @@ def _(s):
         saved = json.loads((world.project.sessions / "billing-report" / "session.json").read_text(encoding="utf-8"))
         expect(saved["workpath"]).to(equal(BILLING_ROOT))
 
-    @s.and_("the details show its root as src/billing")
+    @s.and_("the details show its workpath as src/billing")
     def _(world):
         expect(world.opened["session"]["workpath"]).to(equal(BILLING_ROOT))
 

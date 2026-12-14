@@ -44,11 +44,11 @@ export class BacklogItemsPageDriver implements BacklogItemsDriver {
   // A person starts an item by dragging it into Discovery's In progress, then chooses the folder its session works in.
   async start(title: string): Promise<void> {
     await dragCard(this.page, this.item(title), this.page.locator('[data-column="Discovery"] .card-list').first())
-    const roots = this.page.getByRole('dialog')
-    await roots.getByRole('button', { name: 'Use whole repository' }).click()
+    const areas = this.page.getByRole('dialog')
+    await areas.getByRole('button', { name: 'Use whole repository' }).click()
     // Starting opens the ticket's worktree and its chat in the background; the next scenario's reset must wait for it.
     await expect(toast(this.page, /^Confirm the folder and send in the Claude app/)).toBeVisible({ timeout: 15_000 })
-    await roots.getByRole('button', { name: 'Done' }).click()
+    await areas.getByRole('button', { name: 'Done' }).click()
     await expect(this.ticketTitled(title)).toBeVisible()
   }
 

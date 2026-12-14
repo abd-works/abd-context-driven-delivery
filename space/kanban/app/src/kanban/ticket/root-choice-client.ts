@@ -3,13 +3,10 @@ import type { BoardPage } from '../board/board-page'
 import type { RootChoice } from '../shared/board-store'
 import type { TicketClient } from './ticket-client'
 
-// Browsing for the ticket's own workpath.
-export const TICKET_ROOT = 'ticket'
-
 const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/')
 
-// The roots dialog: where a ticket's session works. The choice goes to the ticket's tools, and the dialog reads the
-// workpath back from the board.
+// The areas dialog, open on a ticket or on a backlog item being started, and the folder its session works in, chosen
+// there. The choice goes to the ticket's tools, and the dialog reads the workpath back from the board.
 export class RootChoiceClient {
   constructor(private readonly page: BoardPage) {}
 
@@ -33,24 +30,25 @@ export class RootChoiceClient {
     return everyTicket.find(ticket => ticket.name === opened.name) ?? opened
   }
 
-  openFor(ticket: TicketClient): void {
-    this.page.store.change({ rootChoice: { ticket, startingItem: null, browsing: null } })
+  openFor(ticket: TicketClient): Promise<void> {
+    this.page.store.change({ rootChoice: { ticket, startingItem: null, browsing: null, areas: null } })
+    return this.page.areas.read()
   }
 
   // An item starts once a person has chosen the folder its session works in.
   async openToStart(backlogItem: BacklogItemClient): Promise<void> {
-    this.page.store.change({ rootChoice: { ticket: null, startingItem: backlogItem.toJSON(), browsing: null } })
-    await this.browse(TICKET_ROOT, '')
+    this.page.store.change({ rootChoice: { ticket: null, startingItem: backlogItem.toJSON(), browsing: null, areas: null } })
+    await this.browse('')
   }
 
-  async browse(target: string, path: string): Promise<void> {
+  async browse(path: string): Promise<void> {
     const folders = await this.page.board.folders(path)
-    if (folders) this.change({ browsing: { target, path, folders } })
+    if (folders) this.change({ browsing: { path, folders } })
   }
 
   up(): Promise<void> {
     const browsing = this.choice?.browsing
-    return browsing ? this.browse(browsing.target, parentOf(browsing.path)) : Promise.resolve()
+    return browsing ? this.browse(parentOf(browsing.path)) : Promise.resolve()
   }
 
   stopBrowsing(): void {
@@ -81,7 +79,7 @@ export class RootChoiceClient {
     })
     if (!started) return
     const ticket = this.page.ticket(started)
-    this.page.store.change({ rootChoice: { ticket, startingItem: null, browsing: null } })
+    await this.openFor(ticket)
     await this.page.activation.activate(ticket)
   }
 

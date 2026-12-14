@@ -39,7 +39,7 @@ function TicketBarView({ ticket }: { ticket: TicketClient }) {
   )
 }
 
-// Where the ticket works: its session folder, the folder its session works in, its roots, and its stage's files.
+// Where the ticket works: its session folder, the folder its session works in, its areas, and its stage's files.
 function TicketPlaceView({ ticket }: { ticket: TicketClient }) {
   const { page } = useBoard()
   const stage = page.board.stageOf(ticket)
@@ -48,9 +48,9 @@ function TicketPlaceView({ ticket }: { ticket: TicketClient }) {
     <span className="details-place">
       <PlaceLinkView label={ticket.name} hint="Browse the session folder" onPress={() => page.editorApp.openFilesOn(ticket, { folder: 'session' })} />
       {ticket.face.origin ? ` · ${ticket.face.origin}` : ''}
-      {' · root '}
+      {' · works in '}
       <PlaceLinkView label={ticket.session.workpath || 'whole repository'} hint="Browse the folder the session works in" onPress={() => page.editorApp.openFilesOn(ticket, { folder: 'workpath' })} />{' '}
-      <PlaceLinkView label="roots" hint="Choose the session's workpath and each practice's practice root" onPress={() => page.roots.openFor(ticket)} />
+      <PlaceLinkView label="areas" hint="See and change the folder this ticket works in and the three areas it narrows the graph to" onPress={() => void page.roots.openFor(ticket)} />
       {' · '}
       <PlaceLinkView label={ticket.face.stagePlace} hint={`Browse the files of ${stage?.name ?? 'this stage'}`} isOff={!stageProgress.length} onPress={() => page.editorApp.openFilesOn(ticket, { fidelities: stageProgress.map(progress => progress.fidelity.slug) })} />
     </span>

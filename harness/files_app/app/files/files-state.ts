@@ -46,18 +46,18 @@ export type FilesScope = 'everything' | 'all' | 'session'
 export type FilesState = {
   // The session's guidance selection as last drawn: its stages, practices and formats, the chat bar's buttons' too.
   guidance: GuidanceSelectionData | null
-  // Where the files are, as the header shows it: the repository, the branch, and the session's root.
+  // Where the files are, as the header shows it: the repository, the branch, and the session's folder.
   place: string
   // What the page lists: All files, every file in the session's folders whatever is selected; or of the files its
   // stages, practices and formats select: This session, those the session's branch changed against main; or All session
-  // files, every one under the session's root, older work included.
+  // files, every one under the session's workpath, older work included.
   scope: FilesScope
   // Every file in the session's folders, as the session answers them for All files; none until read.
   everyFile: FileEntryData[] | null
   // The rules the reports find broken in the file or folder the file menu displayed the violations of; none while none
   // is displayed.
   violations: { path: string; report: ReportData } | null
-  // Every file under the session's root, each with its format and the fidelities it belongs to; none until read.
+  // Every file under the session's workpath, each with its format and the fidelities it belongs to; none until read.
   rootFiles: FileEntryData[] | null
   // What the open file is read with: its own rules, read on its own, and the rules across the whole working copy. Both
   // off by default, so browsing never reads a graph.

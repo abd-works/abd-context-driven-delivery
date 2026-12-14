@@ -398,16 +398,17 @@ test.describe('Display Connected Status', () => {
   })
 })
 
-test.describe('Choose Session Root', () => {
-  // Choosing a root changes the shared fixture's session, so this only browses and cancels.
-  test("should open the roots from the details bar and browse the repository's folders for the session root", async ({ page }) => {
-    await page.locator('.details-bar').getByRole('button', { name: 'roots', exact: true }).click()
-    const roots = page.getByRole('dialog')
-    await expect(roots.getByRole('heading', { name: 'Roots of Checkout flow' })).toBeVisible()
-    await roots.getByRole('button', { name: 'Change the root of Session' }).click()
-    await expect(roots.getByRole('listitem').filter({ hasText: 'app/' })).toBeVisible()
-    await roots.getByRole('button', { name: 'Cancel' }).click()
-    await expect(roots.getByRole('button', { name: 'Change the root of Session' })).toBeVisible()
+test.describe('Choose Ticket Workpath And Areas', () => {
+  // Choosing a workpath changes the shared fixture's session, so this only browses and cancels.
+  test("should open the ticket's areas from the details bar, in their order, and browse the repository's folders for its workpath", async ({ page }) => {
+    await page.locator('.details-bar').getByRole('button', { name: 'areas', exact: true }).click()
+    const areas = page.getByRole('dialog')
+    await expect(areas.getByRole('heading', { name: 'Areas of Checkout flow' })).toBeVisible()
+    await expect(areas.locator('.area-name')).toHaveText(['Primary area of change', 'Areas impacted', 'Areas depended on'])
+    await areas.getByRole('button', { name: 'Change the workpath' }).click()
+    await expect(areas.getByRole('listitem').filter({ hasText: 'app/' })).toBeVisible()
+    await areas.getByRole('button', { name: 'Cancel' }).click()
+    await expect(areas.getByRole('button', { name: 'Change the workpath' })).toBeVisible()
   })
 })
 

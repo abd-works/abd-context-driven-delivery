@@ -14,7 +14,7 @@ import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
 import { FilesPageView } from './files-page-view'
 
-// Seed: the files under the session's root, as ticket.root_files answers them: two the selection lists, one it does not.
+// Seed: the files under the session's workpath, as ticket.root_files answers them: two the selection lists, one it does not.
 const fileOf = (path: string, is_listed = true) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed, is_session_work: false, hidden_by_formats: [] })
 const ROOT_FILES = [fileOf('.context/story-map.md'), fileOf('docs/notes.md'), fileOf('docs/plain.txt', false)]
 // Seed: every file in the session's folders, as session.all_files answers them.

@@ -314,12 +314,15 @@ Mixed into *Session*: the published tools that read and edit the three areas the
 	-> SessionFilter.add
 + remove_from_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 	-> SessionFilter.remove
++ area_nodes(call: ToolCall | None): dict[str, list[AreaNode]]
++ matching_nodes(text: str, call: ToolCall | None): list[AreaNode]
 
 ## SessionFilter
 
 The three areas one session narrows its checkout's one knowledge graph to, in the person's words: the primary area of change (the new code, or the packages, epics, sub-epics, stories, scenarios and model nodes the work changes), the areas impacted (the nodes that use it, which may change a little and are tested again) and the areas depended on (the nodes it uses). Each area holds, by practice key, the paths of its nodes, kept in session.json as `filter`, such as `{"primary_area_of_change": {"stories": ["sell-books/fill-cart"]}}`; an empty area is left out of the file. A path put in an area must be a node's of the graph now, so a name is refused; a path taken out need not be, since the node may have been renamed or removed. The graph stays whole: rules and links still run on every node.
 ------
 + SessionFilter(session: Session)
++ nodes: dict[str, list[AreaNode]]
 ----
 + areas: dict[str, dict[str, list[str]]]
 	// every area, primary area of change first; one nothing was put in holds none
@@ -333,6 +336,7 @@ The three areas one session narrows its checkout's one knowledge graph to, in th
 	// sets the primary area as given and the other two from the graph's links, in place of what they held
 + remove(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 + << composition >> node_paths: GraphNodePaths
++ matching(text: str): list[AreaNode]
 
 ## GraphNodePaths
 
@@ -347,7 +351,18 @@ The session's knowledge graph asked whether a path is a node's: the one place th
 	-> EdgeIndex.leaving
 	// the nodes outside primary and its tree whose links reach it (impacted) and those its links reach (depended on); a tree edge (direct, gathered) is no link, a container of the primary area is not reached, and a node under another reached node is said by that node
 	// a practice the graph does not hold is refused (UnknownPractice)
++ nodes_of(area: Area): list[AreaNode]
++ matching(text: str): list[AreaNode]
 
+## AreaNode
+
+A node one of a session's areas holds, or one found to put in an area, as a person reads it: the practice it is of, its path, its name and its kind, such as Story. Its name and kind are empty when no node of the graph is at the path now, such as a story renamed or removed since.
+
+------
++ practice: str
++ path: str
++ name: str
++ kind: str
 ## SessionLogTools
 
 Mixed into *Session*: the published tools that mark and read its log's loops, add notes to it, and hand its work on, each asking its *SessionLog* or its *Handoffs*.

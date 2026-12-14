@@ -151,7 +151,7 @@ function entry(path: string) {
   return { path, exists: true, is_changed: false, link: '', format: '', fidelities: [] } as never
 }
 
-// The files under the session's root, as ticket.root_files answers them: two of the story map, a scenario of
+// The files under the session's workpath, as ticket.root_files answers them: two of the story map, a scenario of
 // Specification, and two files no fidelity declares, the branch having changed story-flow.md and order.py.
 const rootFile = (path: string, format: string, fidelities: string[], is_changed = false) => ({ path, exists: true, is_changed, link: '', format, fidelities })
 const ROOT_FILES = [
@@ -337,7 +337,7 @@ describe('Select Guidance In Files App', () => {
 })
 
 describe('Head The Files App With Where The Files Are', () => {
-  it('should name the repository, the branch, and the session root', async () => {
+  it('should name the repository, the branch, and the folder the session is in', async () => {
     const { page, stop } = await following(new FakeFilesServer())
     stop()
     expect(page.heading).toBe('abd-cdd · release-2 · C:/dev/abd-cdd-2')

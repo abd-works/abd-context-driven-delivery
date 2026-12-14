@@ -67,6 +67,8 @@ section: body
 
 #### Scenario: Show a ticket's three areas
 
+Test: `space/kanban/app/src/kanban/ticket/areas-client.spec.ts`.
+
 *Given* checkout-flow's [session](../../../../space/kanban/.context/kanban-model.md#session) holds the sub-epic Fill Cart as its primary area of change, the story Pay as an area impacted and the payment package as an area depended on  
 *When* the Person opens checkout-flow's [areas](../../../../space/session/.context/session-model.md#sessionfilter)  
 *Then* the areas dialog shows checkout-flow's workpath, then its primary area of change, its areas impacted and its areas depended on, in that order  
@@ -86,6 +88,8 @@ section: body
 
 #### Scenario: Add a node to an area
 
+Test: `space/kanban/app/src/kanban/ticket/areas-client.spec.ts`.
+
 *Given* checkout-flow's areas impacted hold the story Pay  
 *When* the Person adds the story Show Receipt, at sell-books/show-receipt, to checkout-flow's areas impacted  
 *Then* the areas impacted show Pay, then Show Receipt at sell-books/show-receipt
@@ -93,6 +97,8 @@ section: body
 > Requested 2026-12-14, not built yet on the board: `session.add_to_area` does this for an agent today.
 
 #### Scenario: Take a node out of an area
+
+Test: `space/kanban/app/src/kanban/ticket/areas-client.spec.ts`.
 
 *Given* checkout-flow's areas impacted hold the stories Pay and Show Receipt  
 *When* the Person takes Show Receipt out of checkout-flow's areas impacted  

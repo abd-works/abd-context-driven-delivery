@@ -38,7 +38,7 @@ from space.session.session_hierarchy import SessionHierarchy
 from space.session.session_log import SessionLog
 from space.session.session_paths import SessionPaths
 from space.session.session_record import SESSION_FILE, SessionFields, SessionRecord
-from space.session.session_filter import Area, SessionFilter
+from space.session.session_filter import Area, AreaNode, SessionFilter
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
@@ -244,6 +244,7 @@ class SessionFilterTools:
     (*SessionFilter*)."""
 
     filter: SessionFilter
+    session_graph: SessionGraph
 
     @mcp
     @agent_tool
@@ -275,6 +276,25 @@ class SessionFilterTools:
     def remove_from_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
         """Take paths, node paths of practice, out of area, such as a story the work no longer touches or a node renamed or removed since; keep it in session.json and return every area."""
         return self.filter.remove(area, practice, paths)
+
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def area_nodes(self, call: ToolCall | None = None) -> dict[str, list[AreaNode]]:
+        """Return the three areas this session narrows its checkout's knowledge graph to, as areas does, each with its nodes as a person reads them: every node's practice, path, name and kind, such as Story. A path no node is at any more, such as a story renamed since, comes with no name, so it can be taken out with remove_from_area. The graph is made current first, unless every area is empty."""
+        if self.filter.shown_areas:
+            self.session_graph.current(call)
+        return self.filter.nodes
+
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def matching_nodes(self, text: str, call: ToolCall | None = None) -> list[AreaNode]:
+        """Find nodes to put in an area: at most 20 nodes of the whole graph, whatever the areas hold now, each with its practice, path, name and kind. text is a node's whole path, or part of its name in any case; the node of that very name comes first, then names starting with text, then names holding it, the highest in its tree first. Put one in an area with add_to_area, by its practice and path."""
+        self.session_graph.current(call)
+        return self.filter.matching(text)
 
 
 @hosted_only

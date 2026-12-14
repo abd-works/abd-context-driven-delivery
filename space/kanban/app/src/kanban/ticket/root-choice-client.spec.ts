@@ -3,7 +3,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { BoardOnProject, ticketOn } from 'test-utils/board-page-support'
 
 import type { BoardPage } from '../board/board-page'
-import { TICKET_ROOT } from './root-choice-client'
 
 // checkout-flow is the fixture's active ticket, working on the whole repository.
 const TICKET = 'checkout-flow'
@@ -28,16 +27,16 @@ const browsing = (page: BoardPage) => page.store.state.rootChoice?.browsing
 
 async function openedFor(ticket: string) {
   const { page } = await board.page()
-  page.roots.openFor(ticketOn(page, ticket))
+  await page.roots.openFor(ticketOn(page, ticket))
   return page
 }
 
-describe('Choose Session Root', () => {
-  describe('with the roots of a ticket open', () => {
+describe('Choose Ticket Workpath And Areas', () => {
+  describe("with a ticket's areas open", () => {
     describe('that a person browses into a folder for the session workpath', () => {
       async function browsed() {
         const page = await openedFor(TICKET)
-        await page.roots.browse(TICKET_ROOT, 'src')
+        await page.roots.browse('src')
         return page
       }
 
@@ -54,7 +53,7 @@ describe('Choose Session Root', () => {
       describe('and uses it', () => {
         async function used() {
           const page = await browsed()
-          await page.roots.browse(TICKET_ROOT, 'src/visits')
+          await page.roots.browse('src/visits')
           await page.roots.use()
           return page
         }
@@ -63,11 +62,11 @@ describe('Choose Session Root', () => {
           expect(ticketOn(await used(), TICKET).session.workpath).toBe('src/visits')
         })
 
-        it('should go back to the list of roots', async () => {
+        it('should go back to the areas', async () => {
           expect(browsing(await used())).toBeNull()
         })
 
-        it('should show the new workpath in the list of roots', async () => {
+        it('should show the new workpath above the areas', async () => {
           expect((await used()).roots.ticket?.session.workpath).toBe('src/visits')
         })
       })
@@ -93,7 +92,7 @@ describe('Choose Session Root', () => {
     describe('that a person has started in a folder', () => {
       async function started() {
         const page = await asked()
-        await page.roots.browse(TICKET_ROOT, 'src/visits')
+        await page.roots.browse('src/visits')
         await page.roots.use()
         return page
       }

@@ -199,7 +199,7 @@ export class FilesPage {
     this.store.change(() => ({ moreFiles: read.filter((file): file is SessionFileData => file !== null) }))
   }
 
-  // The header: the repository, the branch, and the session's root; the link's subject until the session answers.
+  // The header: the repository, the branch, and the session's folder; the link's subject until the session answers.
   get heading(): string {
     return this.state.place || this.link.subject
   }
@@ -235,7 +235,7 @@ export class FilesPage {
   }
 
   // The files shown from state, each one the session says the page lists: the files of the fidelities asked for first,
-  // among them those not generated yet and a design canvas at its link; then every other file under the session's root.
+  // among them those not generated yet and a design canvas at its link; then every other file under the session's workpath.
   // The file bar keeps the session's own work for This session.
   private shownFrom(state: FilesPage['state']): FileEntryData[] {
     const listed = (entries: FileEntryData[]) => entries.filter(entry => entry.is_listed)
@@ -243,14 +243,14 @@ export class FilesPage {
     return this.link.isFolder ? eachOnce(ofFidelities) : eachOnce([...ofFidelities, ...listed(state.rootFiles ?? [])])
   }
 
-  // Every file under the session's root, read once as the page opens: what All session files lists, and This session
+  // Every file under the session's workpath, read once as the page opens: what All session files lists, and This session
   // the changed ones of.
   private async readRootFiles(): Promise<void> {
     try {
       const rootFiles = (await this.ticket.rootFiles(this.link.fidelities)) ?? []
       this.store.change(state => ({ rootFiles, entries: this.shownFrom({ ...state, rootFiles }) }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files under the session's root: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.root_files', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.root_files', { kind: 'session_roots' })
     }
   }
 
@@ -264,7 +264,7 @@ export class FilesPage {
   }
 
   // A selection changed, here or anywhere: the session says again which files the page lists for it, so the list is
-  // read again, the fidelities it asks for and every file under the session's root.
+  // read again, the fidelities it asks for and every file under the session's workpath.
   // A change made elsewhere, such as a chat bar chip, says the page is filtering until the list is read again.
   async showSelected(): Promise<void> {
     if (this.state.isListing) return
@@ -334,7 +334,7 @@ export class FilesPage {
     await this.showNodes(selected)
   }
 
-  // The files of the fidelities the page asks for and every file under the session's root, read again and shown.
+  // The files of the fidelities the page asks for and every file under the session's workpath, read again and shown.
   private async listAgain(): Promise<void> {
     try {
       const byFidelity = await this.filesByFidelity(this.link.isFolder ? [] : this.asked)

@@ -8,7 +8,7 @@ from mamba import after, before, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices the session's graph reads with
 from space.session import Sessions
-from space.session.session_filter import NotANodePathError
+from space.session.session_filter import AreaNode, NotANodePathError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 _STORY_MAP = """\
@@ -54,3 +54,12 @@ with description("the areas of a session whose graph holds a story map") as self
     with it("should work out, from the code's calls, the class that uses the primary area and the class it uses"):
         worked_out = self.session.filter.work_out({"clean_engineering": ["shop/cart"]})
         expect((worked_out["areas_impacted"], worked_out["areas_depended_on"])).to(equal(({"clean_engineering": ["shop/checkout"]}, {"clean_engineering": ["shop/payment"]})))
+
+    with it("should name the nodes of each area as the graph holds them, for the board to show"):
+        self.session.filter.set("primary_area_of_change", "stories", [_TAKE_ORDERS])
+        expect(self.session.area_nodes()["primary_area_of_change"]).to(equal([AreaNode("stories", _TAKE_ORDERS, "Take Orders", "Epic")]))
+
+    with it("should find a story by a word of its name, in the whole graph and not only the session's areas"):
+        self.session.filter.set("primary_area_of_change", "stories", [])
+        self.session.filter.set("areas_depended_on", "clean_engineering", ["shop/payment"])
+        expect(self.session.matching_nodes("place")).to(contain(AreaNode("stories", "sell-books/take-orders/place-order", "Place Order", "Story")))
