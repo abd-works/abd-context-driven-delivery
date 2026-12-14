@@ -49,3 +49,5 @@
 2026-12-13T23:27:49Z tool session.close 675abeb0-44f6-4741-a14b-1c2fc4eb4354 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\675abeb0-44f6-4741-a14b-1c2fc4eb4354.jsonl 1-13116
 2026-12-13T23:43:13Z error session graph warm C:\dev\abd-context-driven-delivery\.sessions\comment-on-violations-and-tickets-from-the-board\session.err 83 53fed799-044f-47c6-b6d0-2e04a31d6c16
 2026-12-14T00:07:05Z graph rebuilt the whole graph: no graph is saved yet 53fed799-044f-47c6-b6d0-2e04a31d6c16
+2026-12-14T21:34:30Z tool queue.show_whole 3db3cf61-6df5-4565-b339-ee61f8b359e1 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\3db3cf61-6df5-4565-b339-ee61f8b359e1.jsonl 1-189
+2026-12-14T21:34:30Z tool queue.show_whole 3db3cf61-6df5-4565-b339-ee61f8b359e1 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\3db3cf61-6df5-4565-b339-ee61f8b359e1.jsonl 1-189

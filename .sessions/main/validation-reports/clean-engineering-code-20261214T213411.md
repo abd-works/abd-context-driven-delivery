@@ -1,11 +1,11 @@
 # Graph rule validation
 
-**Generated:** 2026-12-14 20:30:54 UTC
+**Generated:** 2026-12-14 21:34:25 UTC
 **Project:** abd-context-driven-delivery
 **Action:** validate (graph JSON + AI rules)
 
 **Graph sources:**
-- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T203032_7\graph.json`
+- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T213411\graph.json`
 
 **The session's graph also held, and practice-wide rules compared against:**
 - `.`
@@ -42,6 +42,7 @@
 - `harness/installation`
 - `harness/markdown`
 - `harness/mcp`
+- `harness/metrics`
 - `harness/panes`
 - `harness/process`
 - `harness/release`
@@ -89,8 +90,9 @@
 
 ## Summary
 
-**No graph rule violations.** All scanned graph rules passed.
-**AI rules in scope:** 41
+**Total graph violations:** 2
+**Rules with graph hits:** 2
+**AI rules in scope:** 45
 
 ## Rules
 
@@ -212,9 +214,17 @@ Rule text: [clean_engineering/clean_engineering.md:426](C:\dev\abd-context-drive
 
 Rule text: [clean_engineering/clean_engineering.md:427](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\clean_engineering.md#L427)
 
+**Graph violations:** 1
+
+- [X] **ERROR** **[graph rule]** - [harness/graph/graph_synch.py](C:\dev\abd-context-driven-delivery\harness\graph\graph_synch.py#L22): OoadClass `GraphSynch`: Class 'GraphSynch' has 2 groups of methods that share no data with one another (lack of cohesion), over the limit of 1. Each group uses none of the fields the others use, so it is a second class kept inside this one: move it out.
+
 ### `limit-class-coupling`
 
 Rule text: [clean_engineering/clean_engineering.md:428](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\clean_engineering.md#L428)
+
+**Graph violations:** 1
+
+- [X] **ERROR** **[graph rule]** - [harness/graph/graph_synch.py](C:\dev\abd-context-driven-delivery\harness\graph\graph_synch.py#L22): OoadClass `GraphSynch`: Class 'GraphSynch' has 15 classes it depends on (coupling between objects), over the limit of 14. Find the classes it only passes values between and let them talk to each other, or split the class by the collaborators each part needs.
 
 ### `limit-class-response`
 
@@ -259,3 +269,19 @@ Rule text: [tdd/tdd.md:233](C:\dev\abd-context-driven-delivery\cdd_guidance\prac
 ### `every-branch-taken-by-a-test`
 
 Rule text: [tdd/tdd.md:234](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\tdd\tdd.md#L234)
+
+### `target-has-budget-test`
+
+Rule text: [performance/performance.md:126](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L126)
+
+### `latest-measurement-meets-target`
+
+Rule text: [performance/performance.md:127](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L127)
+
+### `measurement-is-current`
+
+Rule text: [performance/performance.md:128](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L128)
+
+### `measure-says-what-it-times`
+
+Rule text: [performance/performance.md:129](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L129)

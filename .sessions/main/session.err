@@ -38345,3 +38345,88 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 363, in _held_at
     raise PersistentNodeNotFound(file, read_path, cls, held_at)
 harness.graph.persistent_node.PersistentNodeNotFound: no Description at 'the temporary folders a spec makes for itself' in space/session/spec_support/spec_folders_spec.py, as the knowledge graph reads it; the Description nodes written in space/session/spec_support/spec_folders_spec.py are at: spec-folders-spec/the-spec-files-of-a-repository-that-make-temporary-folders, spec-folders-spec/the-spec-files-of-this-repository, spec-folders-spec/the-temporary-folders-a-spec-makes-for-itself
+2026-12-14T21:35:50Z ooad-class.new_class_after EditWaitsInChangeLog: markdown has not written an earlier change of harness/graph/.context/graph-model.md, which waits in the change log, so change 2104 (new_class_after on harness/graph/graph-reads) waits behind it; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 83, in logged
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1321, in persist
+    writes.write_waiting_before_an_edit()
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1568, in _made_in_own_format
+    # written, so it holds no edit back.
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1630, in _waiting
+    for the Story UI, whose badges show the wait; refused for a chat, whose agent reads only the answer of its call
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+harness.graph.write_failures.EditWaitsInChangeLog: markdown has not written an earlier change of harness/graph/.context/graph-model.md, which waits in the change log, so change 2104 (new_class_after on harness/graph/graph-reads) waits behind it; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it
+2026-12-14T21:39:50Z item-step.done HumanStepIsThePersons: step '[human review] Is a story map edit fast enough now? Timed before and after on the same slice' of item '6a49c46a2354' is a human step: stop, tell the person what to look at or decide, and wait for their answer; the person ticks it done in the queue band
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1366, in done
+    return self._changing(lambda steps: steps.done(self._number))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1405, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2343, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1405, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1366, in <lambda>
+    return self._changing(lambda steps: steps.done(self._number))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 646, in done
+    self._refuse_human_step(place + 1)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 765, in _refuse_human_step
+    raise HumanStepIsThePersons(self._prompt, step["text"])
+tools.prompt_queue.prompt_queue.HumanStepIsThePersons: step '[human review] Is a story map edit fast enough now? Timed before and after on the same slice' of item '6a49c46a2354' is a human step: stop, tell the person what to look at or decide, and wait for their answer; the person ticks it done in the queue band
+2026-12-14T21:40:09Z item.answer DecisionNotWaiting: no decision waits on the person at step 5 of item '6a49c46a2354': answer a decision the queue lists as waiting
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1084, in answer
+    return self._held_queue.answer_item(self._id, step, words, datetime.now().date().isoformat())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2376, in answer_item
+    decision = found.decision_at(step)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1213, in decision_at
+    raise DecisionNotWaiting(self._id, step)
+tools.prompt_queue.prompt_queue.DecisionNotWaiting: no decision waits on the person at step 5 of item '6a49c46a2354': answer a decision the queue lists as waiting

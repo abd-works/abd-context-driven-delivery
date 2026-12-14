@@ -1,11 +1,11 @@
 # Graph rule validation
 
-**Generated:** 2026-12-14 20:30:54 UTC
+**Generated:** 2026-12-14 21:27:13 UTC
 **Project:** abd-context-driven-delivery
 **Action:** validate (graph JSON + AI rules)
 
 **Graph sources:**
-- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T203032_6\graph.json`
+- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T212705\graph.json`
 
 **The session's graph also held, and practice-wide rules compared against:**
 - `.`
@@ -42,6 +42,7 @@
 - `harness/installation`
 - `harness/markdown`
 - `harness/mcp`
+- `harness/metrics`
 - `harness/panes`
 - `harness/process`
 - `harness/release`
@@ -90,7 +91,7 @@
 ## Summary
 
 **No graph rule violations.** All scanned graph rules passed.
-**AI rules in scope:** 41
+**AI rules in scope:** 45
 
 ## Rules
 
@@ -259,3 +260,19 @@ Rule text: [tdd/tdd.md:233](C:\dev\abd-context-driven-delivery\cdd_guidance\prac
 ### `every-branch-taken-by-a-test`
 
 Rule text: [tdd/tdd.md:234](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\tdd\tdd.md#L234)
+
+### `target-has-budget-test`
+
+Rule text: [performance/performance.md:126](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L126)
+
+### `latest-measurement-meets-target`
+
+Rule text: [performance/performance.md:127](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L127)
+
+### `measurement-is-current`
+
+Rule text: [performance/performance.md:128](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L128)
+
+### `measure-says-what-it-times`
+
+Rule text: [performance/performance.md:129](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\performance\performance.md#L129)
