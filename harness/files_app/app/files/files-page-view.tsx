@@ -168,8 +168,8 @@ const menuOn = (page: FilesPage, path: string) => (event: React.MouseEvent) => {
 }
 
 // The menu a right-click shows, where the person clicked: add the file to the chat's context, show it in the system's
-// file browser, named for this system, delete it once confirmed, validate it, display the rules broken in it, or add it to
-// a practice as a root. A press anywhere else closes it.
+// file browser, named for this system, delete it once confirmed, validate it, or display the rules broken in it. A press
+// anywhere else closes it.
 function FileMenuView({ page }: { page: FilesPage }) {
   const { menu } = useFilesState(page)
   if (!menu) return null

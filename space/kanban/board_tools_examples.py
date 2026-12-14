@@ -314,8 +314,8 @@ def sign_up(project: ProjectTools, *log_lines: str) -> None:
     project.ticket("sign-up", *log_lines, title="Sign up")
 
 
-def root_files_listed(modules: int, parts_per_module: int) -> tuple[int, float, float, int]:
-    """ticket.root_files asked twice from sign-up's chat, on a root holding modules folders of code, each with
+def files_listed_under_workpath(modules: int, parts_per_module: int) -> tuple[int, float, float, int]:
+    """ticket.files_under_workpath asked twice from sign-up's chat, on a workpath holding modules folders of code, each with
     parts_per_module parts, each part with its spec, and a module card: how many files the second listing named, the
     seconds each listing took, and how many reads of code the graph put off."""
     def listed(project: ProjectTools) -> tuple[int, float, float, int]:
@@ -331,10 +331,10 @@ def root_files_listed(modules: int, parts_per_module: int) -> tuple[int, float, 
         # stood in for, so only the listings are timed and no process starts.
         with patch.object(PutOffReads, "_start", lambda reads: None):
             started = time.perf_counter()
-            project.call_from_chat("ticket.root_files", ticket="sign-up")
+            project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
             first = time.perf_counter() - started
             started = time.perf_counter()
-            entries = project.call_from_chat("ticket.root_files", ticket="sign-up")
+            entries = project.call_from_chat("ticket.files_under_workpath", ticket="sign-up")
             again = time.perf_counter() - started
             put_off = len(project.put_off_reads("sign-up").waiting)
         return len(entries), first, again, put_off

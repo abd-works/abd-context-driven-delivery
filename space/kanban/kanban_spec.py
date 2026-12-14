@@ -712,7 +712,7 @@ with description("a ticket") as self:
             with it("should ask that chat to switch to its session before anything else"):
                 expect(parse_qs(self.link.query)["q"][0]).to(contain("First call sessions.switch with name pet-visits"))
 
-            # Requested 2026-11-17: activating a ticket sets up its session's roots before any work starts.
+            # Requested 2026-11-17: activating a ticket sets up its session's areas before any work starts (roots, when requested).
             with it("should ask that chat to set up the session's areas with session.set_up_areas when the switch says it has no primary area of change"):
                 expect(parse_qs(self.link.query)["q"][0]).to(contain("areas with session.set_up_areas before generating anything"))
 

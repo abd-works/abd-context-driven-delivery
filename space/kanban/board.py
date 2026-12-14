@@ -307,7 +307,7 @@ class Board:
     @agent_tool
     @noSessionLog
     def folders(self, path: str = "") -> list[str]:
-        """List the folders inside path, a folder in the repository (its top when empty), as paths from the project, for a person choosing a workpath or a practice root. Installed packages, caches, and hidden folders hold no one's work, so they are left out, apart from .context, which holds a module's models and maps and can be a practice root."""
+        """List the folders inside path, a folder in the repository (its top when empty), as paths from the project, for a person choosing a workpath. Installed packages, caches, and hidden folders hold no one's work, so they are left out, apart from .context, which holds a module's models and maps and can be a practice root."""
         return self.sessions.file_manager.list(path).folder_paths
 
     @mcp

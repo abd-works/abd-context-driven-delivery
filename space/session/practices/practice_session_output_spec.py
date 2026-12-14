@@ -118,7 +118,7 @@ class _WatchedPath(Path):
 
 
 # Reported 2026-11-30: the Files app sat on "Filtering by the new selection" for minutes on pml-web, whose 2,748 files
-# root_files asks each of 17 fidelities about; a fidelity writing code asked the file system for every file's real path
+# files_under_workpath asks each of 17 fidelities about; a fidelity writing code asked the file system for every file's real path
 # before looking at its extension, so a markdown or JSON file under .sessions cost a call for each fidelity.
 with description("a file a fidelity that writes a folder of code for each module holds") as self:
     with before.each:

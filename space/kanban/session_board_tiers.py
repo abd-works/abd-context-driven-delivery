@@ -180,7 +180,7 @@ class CddTools:
             "ticket.format_choices",
             "ticket.overlay_choices",
             "ticket.fidelity_files",
-            "ticket.root_files",
+            "ticket.files_under_workpath",
             *(
                 f"session.{read}"
                 for read in (

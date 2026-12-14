@@ -29,7 +29,7 @@ class FakeFilesServer implements CddApi {
   stages: string[] | null = null
   practices = ['stories', 'ddd']
   formats: string[] = []
-  rootFiles: object[] = []
+  workpathFiles: object[] = []
   private readonly waiting: (() => void)[] = []
 
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
@@ -39,9 +39,9 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/toggle-guidance')) return this.toggle(String(body.part), String(body.name)) as Result
     if (path.endsWith('/guidance-selection-after')) return (await this.after(Number(body.version))) as Result
     if (path.endsWith('/fidelity-files')) return this.fidelityFiles(body.fidelities as string[], (body.linked as string[] | null) ?? (body.fidelities as string[])) as Result
-    if (path.endsWith('/root-files')) return this.rootFilesFor((body.linked as string[] | null) ?? []) as Result
+    if (path.endsWith('/files-under-workpath')) return this.workpathFilesFor((body.linked as string[] | null) ?? []) as Result
     // session.all_files answers the files under the root by the same rule, for every fidelity of the practices selected.
-    if (path.endsWith('/all-files')) return this.rootFilesFor(this.listed()) as Result
+    if (path.endsWith('/all-files')) return this.workpathFilesFor(this.listed()) as Result
     return null
   }
 
@@ -61,13 +61,13 @@ class FakeFilesServer implements CddApi {
     return Object.fromEntries(slugs.map(slug => [slug, { markdown: [answered(slug, 'markdown', `.context/${slug}.md`)], drawio: [answered(slug, 'drawio', `.context/${slug}.drawio`)] }]))
   }
 
-  // The files under the root, as ticket.root_files answers them: listed while in a format selected, or none is, and of a
+  // The files under the workpath, as ticket.files_under_workpath answers them: listed while in a format selected, or none is, and of a
   // fidelity listed; a file of no fidelity only while no practice is selected. The session's own work is what the
   // branch changed.
-  private rootFilesFor(linked: string[]) {
+  private workpathFilesFor(linked: string[]) {
     const listed = this.listedFor(linked)
     const formats = this.formatsSelected()
-    return (this.rootFiles as { format: string; fidelities: string[]; is_changed: boolean }[]).map(file => {
+    return (this.workpathFiles as { format: string; fidelities: string[]; is_changed: boolean }[]).map(file => {
       const inFormats = !formats.length || formats.includes(file.format)
       const belongs = file.fidelities.length ? file.fidelities.some(slug => listed.includes(slug)) : !this.practices.length
       return { ...file, is_listed: inFormats && belongs, is_session_work: file.is_changed, hidden_by_formats: belongs && !inFormats ? this.labelsSelected() : [] }
@@ -151,10 +151,10 @@ function entry(path: string) {
   return { path, exists: true, is_changed: false, link: '', format: '', fidelities: [] } as never
 }
 
-// The files under the session's workpath, as ticket.root_files answers them: two of the story map, a scenario of
+// The files under the session's workpath, as ticket.files_under_workpath answers them: two of the story map, a scenario of
 // Specification, and two files no fidelity declares, the branch having changed story-flow.md and order.py.
 const rootFile = (path: string, format: string, fidelities: string[], is_changed = false) => ({ path, exists: true, is_changed, link: '', format, fidelities })
-const ROOT_FILES = [
+const WORKPATH_FILES = [
   rootFile('.context/stories-story-map.md', 'markdown', ['stories-story-map']),
   rootFile('.context/story-flow.md', 'markdown', ['stories-story-map'], true),
   rootFile('specs/checkout.md', 'markdown', ['stories-scenarios']),
@@ -382,7 +382,7 @@ describe('Review All Session Files Or This Session', () => {
     server.stages = ['discovery']
     server.formats = formats
     server.practices = practices
-    server.rootFiles = ROOT_FILES
+    server.workpathFiles = WORKPATH_FILES
     const { page, stop } = await following(server)
     stop()
     return page
@@ -400,7 +400,7 @@ describe('Review All Session Files Or This Session', () => {
     it('should list the files again for the selection once a practice is turned off', async () => {
       const server = new FakeFilesServer()
       server.stages = ['discovery']
-      server.rootFiles = ROOT_FILES
+      server.workpathFiles = WORKPATH_FILES
       const { page, stop } = await following(server)
       page.showScope('everything')
       await settled()
@@ -457,10 +457,10 @@ describe('Review All Session Files Or This Session', () => {
     async function renamed(): Promise<FilesPage> {
       const server = new FakeFilesServer()
       server.practices = []
-      server.rootFiles = ROOT_FILES
+      server.workpathFiles = WORKPATH_FILES
       const { page, stop } = await following(server)
       stop()
-      server.rootFiles = ROOT_FILES.map(file => (file.path === 'src/order.py' ? { ...file, path: 'src/basket.py' } : file))
+      server.workpathFiles = WORKPATH_FILES.map(file => (file.path === 'src/order.py' ? { ...file, path: 'src/basket.py' } : file))
       return page
     }
 
@@ -682,7 +682,7 @@ describe('Open Whiteboard In Files App', () => {
   const opened = async (link: string): Promise<{ server: FakeFilesServer; page: FilesPage }> => {
     const server = new FakeFilesServer()
     server.practices = []
-    server.rootFiles = [{ path: WHITEBOARD, exists: true, is_changed: false, link, published_kind: 'whiteboard', format: 'claude_artifact', fidelities: [] }]
+    server.workpathFiles = [{ path: WHITEBOARD, exists: true, is_changed: false, link, published_kind: 'whiteboard', format: 'claude_artifact', fidelities: [] }]
     const page = new FilesPage(server, new FilesLink(`${STAGE_LINK}&file=${encodeURIComponent(WHITEBOARD)}`))
     await started(page)
     return { server, page }
@@ -973,7 +973,7 @@ describe("Show The Callouts The File View's Filters Select", () => {
 
   async function opened(): Promise<{ page: FilesPage; server: FakeFilesServer; stop: () => void }> {
     const server = new FakeFilesServer()
-    server.rootFiles = ROOT_FILES
+    server.workpathFiles = WORKPATH_FILES
     const page = new FilesPage(server, new FilesLink(`${STAGE_LINK}&file=.context/stories-story-map.md`))
     const stop = page.start()
     await settled()

@@ -21,8 +21,8 @@ export class FileCallouts {
 
   // The filters sent with a read: the files the page lists and the node filter the person chose in the graph view.
   get filters(): FileViewFilters {
-    const { entries, rootFiles, graph } = this.store.state
-    return { paths: rootFiles ? entries.map(entry => entry.path) : null, nodeFilter: nodeFilter(graph.filter) }
+    const { entries, workpathFiles, graph } = this.store.state
+    return { paths: workpathFiles ? entries.map(entry => entry.path) : null, nodeFilter: nodeFilter(graph.filter) }
   }
 
   // What a file was read for: the same text until a filter changes, so the page reads its open files again only then.

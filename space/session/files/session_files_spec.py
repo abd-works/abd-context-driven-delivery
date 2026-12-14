@@ -637,7 +637,7 @@ with description("session.all_files") as self:
             expect(self.listed).not_to(contain("board/.sessions/old/session.json.lock"))
 
     # The person (2026-12-05): All files is every file under the session's roots with no other filter; the practice,
-    # fidelity and format filters apply from Session files onwards (ticket.root_files), never to All files.
+    # fidelity and format filters apply from Session files onwards (ticket.files_under_workpath), never to All files.
     with context("with a practice selected"):
         with before.all:
             entries = _board_session().all_files()
