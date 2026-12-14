@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from mamba import before, context, describe, it
+from mamba import after, before, context, describe, it
 from expects import equal, expect, raise_error
 
 from harness.installation.data_class import data_of
@@ -10,10 +10,14 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with describe("a robot's kind, strategic or tactical"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.new_bot("Sparky", "Graph and practice models", [{"text": "Write the hand-out rule", "title": "Write the hand-out rule"}], kind="strategic")
         self.queue.new_bot("Scout", "The session board", [{"text": "Compare agent pools", "title": "Compare agent pools"}])
+
+    with after.each:
+        self.made.remove()
 
     with it("keeps the kind the lead gave the robot as it created it, beside its theme"):
         expect(self.queue.kinds).to(equal({"Sparky": "strategic"}))

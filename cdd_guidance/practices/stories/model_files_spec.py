@@ -30,24 +30,19 @@ def _project(refuses: bool) -> str:
     return str(root)
 
 
-REFUSING = _project(refuses=True)
-ALLOWING = _project(refuses=False)
-
-
-def _edit_of(path: str, tool: str = "Edit", project: str = REFUSING) -> HookPayload:
+def _edit_of(path: str, project: str, tool: str = "Edit") -> HookPayload:
     return HookPayload({"hook_event_name": "preToolUse", "tool_name": tool, "cwd": project, "tool_input": {"file_path": path, "old_string": "a", "new_string": "b"}})
 
 
 with description("Stories model files"):
     with before.all:
-        self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
+        self.made = SPEC_FOLDERS.since()
+        self.refusing = _project(refuses=True)
+        self.allowing = _project(refuses=False)
         self.stories = Stories()
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        made = getattr(self, "made", None)
         if made is not None:
             made.remove()
 
@@ -98,20 +93,20 @@ with description("Stories model files"):
 
     with context("that hears the agent's edit before it runs, in a project that says nothing of hand edits"):
         with it("should let an Edit of the story map run, since hand edits are refused only when the project asks"):
-            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, project=ALLOWING))).to(equal({}))
+            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, self.allowing))).to(equal({}))
 
     with context("that hears the agent's edit before it runs, in a project that refuses hand edits"):
         with it("should deny an Edit of the story map"):
-            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP))["permission"]).to(equal("deny"))
+            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, self.refusing))["permission"]).to(equal("deny"))
 
         with it("should tell the agent the node tools to use"):
-            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, "Write"))["agent_message"]).to(contain("epic.new_story"))
+            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, self.refusing, "Write"))["agent_message"]).to(contain("epic.new_story"))
 
         with it("should let an Edit of a file no practice declares run"):
-            expect(self.stories.refuse_hand_edit(_edit_of("README.md"))).to(equal({}))
+            expect(self.stories.refuse_hand_edit(_edit_of("README.md", self.refusing))).to(equal({}))
 
         with it("should let a Read of the story map run"):
-            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, "Read"))).to(equal({}))
+            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, self.refusing, "Read"))).to(equal({}))
 
     with context("with the instructions of its fidelities"):
         with it("should list the story map's node tools in the story map fidelity's instructions"):
@@ -123,32 +118,13 @@ with description("Stories model files"):
         with it("should tell the agent to send more than one edit in one batch"):
             expect(self.stories.fidelities["story_map"].instructions).to(contain("one call of `graph.batch`"))
 
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-
 
 with description("A practice with no node toolsets"):
     with before.all:
-        self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.practice = CleanEngineering()
-
-    with after.all:
-        made = getattr(self, "made_all", None)
-        if made is not None:
-            made.remove()
 
     with it("should name no node tools for its code fidelity"):
         expect(self.practice.node_tools.of_fidelity("code")).to(be_empty)
 
     with it("should refuse no hand edit of its code"):
         expect(self.practice.hand_edit_refusal("harness/guidance/guidance.py")).to(equal(""))
-
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()

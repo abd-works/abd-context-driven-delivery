@@ -112,10 +112,10 @@ with description("a cart"):
         pass
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 """
 _FINISHED_SPEC = """from expects import equal, expect
 from mamba import description, it
@@ -131,10 +131,10 @@ with description("a cart"):
         expect(Cart().total).to(equal(0))
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 """
 _CART_SPEC_IN_TYPESCRIPT = """describe('a cart', () => {
   it('should total its lines', () => {
@@ -357,10 +357,10 @@ with description("Render"):
             made.remove()
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 
 
 with description("Render publishing a whiteboard file to its board in Claude") as self:
@@ -486,10 +486,10 @@ with description("Render publishing a whiteboard file to its board in Claude") a
             made.remove()
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 
 
 def _card_holding(drawio: str, name: str) -> ET.Element:
@@ -790,10 +790,10 @@ with description("Render saving what it makes beside its source") as self:
             made.remove()
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 
 
 with description("A render whose worker process failed"):
@@ -808,10 +808,10 @@ with description("A render whose worker process failed"):
         expect(RenderFailed(1, _WORKER_TRACEBACK).errors).to(equal(_WORKER_TRACEBACK))
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 
 
 def _render_mockup(project: ThrowawayProject) -> list:
@@ -857,18 +857,16 @@ class _SessionProject:
 with description("Render asked for a path, in a session") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    # The first story map a process renders to a drawing imports the drawing's format adapter and every practice's
-    # graph reading, which each later render uses as it is; rendered once here, so no example pays for that first import.
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
+        # The first story map a process renders to a drawing imports the drawing's format adapter and every practice's
+        # graph reading, which each later render uses as it is; rendered once here, so no example pays for that first import.
         warmed = ThrowawayProject()
         (warmed.root / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         Render().for_call(ToolCall({}, warmed.root)).render("stories-story-map", format="drawio", paths=["story-map.md"], source="markdown")
         warmed.close()
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -1628,12 +1626,6 @@ with description("Render asked for a path, in a session") as self:
             render = lambda: self.action.render("bdd-development", format="markdown", paths=["src/cart_spec.py"])
             expect(render).to(raise_error(FormatNotDeclared, contain("bdd-development", "markdown")))
 
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()
-
 
 def _project_with_whiteboard() -> _SessionProject:
     """A project whose story map has a whiteboard file beside it, not published yet."""
@@ -1708,10 +1700,10 @@ with description("A comment a person left on a board in Claude") as self:
             expect(str(self.refusal)).to(contain(BoardNotKept.__name__, "keeps the board https://claude.ai/artifact/Elsewhere"))
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 
 
 _CANVAS_LINK = "https://claude.ai/artifact/StoryCanvas"
@@ -1791,9 +1783,6 @@ def _canvas_project() -> ThrowawayProject:
 with description("A comment a person left on a published design canvas") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -1801,7 +1790,8 @@ with description("A comment a person left on a published design canvas") as self
 
     with after.all:
         self.project.close()
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -1938,12 +1928,6 @@ with description("A comment a person left on a published design canvas") as self
             expect(self.refusal).to(be_a(RecipeLineFailed))
             expect(str(self.refusal)).to(contain("CanvasCommentNeedsAnchor", "pass anchor"))
 
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()
-
 
 # Exploratory testing, wren-06: a comment answered once, then answered again after the scenarios file changed on disk,
 # was answered from the graph as it was first read: it named a line that no longer held the step, and refused the step's
@@ -1951,9 +1935,6 @@ with description("A comment a person left on a published design canvas") as self
 with description("A comment on a published design canvas, after the scenarios file it names changed on disk") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -1968,7 +1949,8 @@ with description("A comment on a published design canvas, after the scenarios fi
 
     with after.all:
         self.project.close()
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -1978,12 +1960,6 @@ with description("A comment on a published design canvas, after the scenarios fi
     with it("should name a step added above it at its own line"):
         expect(self.added).to(contain(f"change {_CANVAS_STORY_FILE}#L5"))
 
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()
-
 
 # Exploratory testing, wren-06b: the published canvas shows a step in the words it was published with, so a comment's
 # anchor carries them; once the step was reworded and the graph read the file again, those words named nothing and the
@@ -1991,9 +1967,6 @@ with description("A comment on a published design canvas, after the scenarios fi
 with description("A comment on a published design canvas quoting a step reworded since it was published") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -2011,7 +1984,8 @@ with description("A comment on a published design canvas quoting a step reworded
 
     with after.all:
         self.project.close()
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -2026,12 +2000,6 @@ with description("A comment on a published design canvas quoting a step reworded
     with it("should still refuse a path neither the canvas nor the story map holds"):
         expect((type(self.refusal), "AnchorNamesNoStory" in str(self.refusal))).to(equal((RecipeLineFailed, True)))
 
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()
-
 
 # Card 3c459f46946b: a published canvas version keeps the graph it was drawn with, in the shape of the code that drew it.
 # A newer shape makes the working copy's graph.json be read again; a version already published is never drawn again, so
@@ -2039,9 +2007,6 @@ with description("A comment on a published design canvas quoting a step reworded
 with description("A comment on a published design canvas whose graph was saved in an older shape") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -2058,7 +2023,8 @@ with description("A comment on a published design canvas whose graph was saved i
 
     with after.all:
         self.project.close()
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -2067,9 +2033,3 @@ with description("A comment on a published design canvas whose graph was saved i
 
     with it("should still say the step was reworded since the canvas was published, matched by its path"):
         expect(self.text).to(contain("The canvas shows 'When the Customer opens the book list'", "the step is reworded since"))
-
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()

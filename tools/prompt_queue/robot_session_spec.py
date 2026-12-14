@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from mamba import before, context, describe, it
+from mamba import after, before, context, describe, it
 from expects import be_none, equal, expect, raise_error
 
 from harness.installation.data_class import data_of
@@ -22,9 +22,13 @@ class NoSessionCall:
 
 with describe("a robot's session"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.new_bot("Bolt", "Robot controls", [{"text": "Add the pause button", "title": "Add the pause button", "steps": ["Write the code", "[human review] Look at the pause button"]}])
+
+    with after.each:
+        self.made.remove()
 
     with it("is off for a chat that never chose session per robot"):
         expect(self.queue.is_session_per_robot).to(equal(False))

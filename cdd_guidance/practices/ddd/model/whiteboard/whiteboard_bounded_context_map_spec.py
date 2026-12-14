@@ -248,9 +248,6 @@ with description("a DDD board saved as its file"):
 with description("an aggregate view drawn from the knowledge graph on a Claude whiteboard in a folder of a git checkout that holds its domain model"):
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         import subprocess
 
         from cdd_guidance.practices.ddd.ddd import Ddd
@@ -267,15 +264,10 @@ with description("an aggregate view drawn from the knowledge graph on a Claude w
         self.cards = {element.text.split("**")[1]: element.text for element in board.elements if isinstance(element, Shape) and element.role == "class"}
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
     with it("should end each class card with a link to its class's heading in the domain model, where the checkout's origin shows it"):
         expect(self.cards["CustomerProfile"].splitlines()[-1]).to(equal(
             "[domain-model.md](https://github.com/org/shop/blob/main/.context/domain-model.md#customerprofile-aggregate-root-entity)"))
-
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()

@@ -1405,10 +1405,6 @@ with description("toolsets installed for Claude Code") as self:
         self.machine = ThrowawayMachine()
         self.machine.enter()
 
-    with after.all:
-        self.machine.leave()
-
-    with before.all:
         self._branch_tmp = SPEC_FOLDERS.made()
         self.project = Path(self._branch_tmp)
         self.tree = self.project / ".claude"
@@ -1425,6 +1421,8 @@ with description("toolsets installed for Claude Code") as self:
         self.settings = json.loads((self.tree / "settings.json").read_text(encoding="utf-8"))
 
     with after.all:
+        self.machine.leave()
+
         shutil.rmtree(self._branch_tmp, ignore_errors=True)
 
     with it("should place every skill one folder under skills, named by its whole path"):
@@ -1599,10 +1597,6 @@ with description("Repo branch commands installed into Cursor") as self:
         self.machine = ThrowawayMachine()
         self.machine.enter()
 
-    with after.all:
-        self.machine.leave()
-
-    with before.all:
         self._tmp = SPEC_FOLDERS.made()
         self.tree = Path(self._tmp)
         self.mcp = Installer.create(ide="Cursor", path=self.tree, repo=_REPO_ROOT).install(
@@ -1610,6 +1604,8 @@ with description("Repo branch commands installed into Cursor") as self:
         ).of(McpInstallation)
 
     with after.all:
+        self.machine.leave()
+
         shutil.rmtree(self._tmp, ignore_errors=True)
 
     with it("should write push naming repo.push_commit"):

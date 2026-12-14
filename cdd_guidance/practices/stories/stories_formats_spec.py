@@ -164,10 +164,7 @@ with description("a render of Stories files in a session") as self:
 
 with description("a story map drawing read back in a session") as self:
     with before.all:
-        self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
+        self.made = SPEC_FOLDERS.since()
         project = _project({".context/story-map.md": _STORY_MAP})
         self.fidelity = _fidelity_in(project, "story_map")
         drawn = self.fidelity.render_files("drawio", [".context/story-map.md"], "markdown").content
@@ -176,7 +173,7 @@ with description("a story map drawing read back in a session") as self:
         self.markdown = self.request.render().content
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        made = getattr(self, "made", None)
         if made is not None:
             made.remove()
 
@@ -191,8 +188,3 @@ with description("a story map drawing read back in a session") as self:
 
     with it("should write the map back as the markdown the drawing keeps"):
         expect(self.markdown).to(contain("# Story Map — Bookshop"))
-
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()

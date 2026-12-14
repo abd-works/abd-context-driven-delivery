@@ -46,10 +46,6 @@ with description("the maps as read the Stories reading keeps") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
 
-    with before.each:
-        self.made_in_example = SPEC_FOLDERS.since()
-
-    with before.all:
         self.fixture = RuleFixture(Stories, {
             ".context/story-map.md": _STORY_MAP,
             "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS,
@@ -57,6 +53,9 @@ with description("the maps as read the Stories reading keeps") as self:
         })
         self.maps = self.fixture.practice.reading.maps_as_read
         self.root = self.fixture.root
+
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
 
     with context("of a markdown story map"):
         with before.all:

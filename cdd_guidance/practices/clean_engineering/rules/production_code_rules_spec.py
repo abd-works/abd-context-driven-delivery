@@ -135,8 +135,6 @@ _PRODUCTION_FILES = (
 )
 
 
-# A project's test code, read by name for files that are not there: a project with no config, in an empty folder.
-_NAMED = ProjectTestCode(Path(SPEC_FOLDERS.made()), [])
 # A pytest file outside a folder of tests, which holds a test function, and a helper there that takes six parameters.
 _PYTEST_FILE = (
     "def helper(first, second, third, fourth, fifth, sixth):\n    return first\n\n\n"
@@ -147,19 +145,21 @@ _PYTEST_FILE = (
 with description("test code"):
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
+        # A project's test code, read by name for files that are not there: a project with no config, in an empty folder.
+        self.named = ProjectTestCode(Path(SPEC_FOLDERS.made()), [])
 
     with context("named by the conventions specs and their support follow"):
         with it("should read every one as test code"):
-            expect([file for file in _TEST_FILES if not _NAMED.is_test_code(file)]).to(equal([]))
+            expect([file for file in _TEST_FILES if not self.named.is_test_code(file)]).to(equal([]))
 
         with it("should read production files whose names only contain a test word as production code"):
-            expect([file for file in _PRODUCTION_FILES if _NAMED.is_test_code(file)]).to(equal([]))
+            expect([file for file in _PRODUCTION_FILES if self.named.is_test_code(file)]).to(equal([]))
 
         with it("should read a Python feature spec as a spec"):
-            expect(_NAMED.is_spec("class_channel.feature.py")).to(be_true)
+            expect(self.named.is_spec("class_channel.feature.py")).to(be_true)
 
         with it("should not read a story test's shared examples as a spec"):
-            expect(_NAMED.is_spec("session_board_examples.py")).to(be_false)
+            expect(self.named.is_spec("session_board_examples.py")).to(be_false)
 
     # pytest collects test_*.py wherever it is, so the production rules leave one that holds tests alone.
     with context("named test_ outside a folder of tests, holding a test function"):

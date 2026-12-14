@@ -122,9 +122,6 @@ def _checkout_of(root: Path) -> Path:
 with description("a story map drawn from the knowledge graph on a Claude whiteboard in a folder of a git checkout") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         checkout = _GraphCheckout({
             "story-map.md": _LINKED_MAP,
             "story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
@@ -133,7 +130,7 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
         self.cards = {line.splitlines()[-1]: line for line in (element.text for element in Whiteboard.from_text(self.text).elements if element.role == "story")}
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -179,11 +176,6 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
         with it("should read the board back without the screen cards"):
             stories = WhiteboardStoryMap().parse(self.shown).epics[0].epics[0].stories
             expect([story.name for story in stories]).to(equal(["Select Sim", "Activate Sim"]))
-
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
 
 
 with description("a story map's thin slice drawn on a Claude whiteboard") as self:

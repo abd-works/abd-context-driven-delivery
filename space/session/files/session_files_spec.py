@@ -79,8 +79,7 @@ with description("SessionFiles") as self:
         _reading(_cart_project())()
         OPEN_PROJECTS.close_all()
 
-    # The examples only name paths, and the two contexts that write make their own folders, so one project serves them all.
-    with before.all:
+        # The examples only name paths, and the two contexts that write make their own folders, so one project serves them all.
         self.tmp = SPEC_FOLDERS.temporary()
         self.project = Path(self.tmp.name).resolve()
         (self.project / "board" / ".context").mkdir(parents=True)

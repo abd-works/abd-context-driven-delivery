@@ -108,13 +108,11 @@ class _ToolsProject:
 with description("a class of a module's model markdown that code declares too, named by its card"):
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.project = _ToolsProject()
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -137,25 +135,17 @@ with description("a class of a module's model markdown that code declares too, n
         with it("should write the member on the class's card"):
             expect(self.project.text(_MODEL)).to(contain("+ accept_reviews(): dict"))
 
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()
-
 
 with description("a member the code of a class already declares, added on the class's card with its code and drawing active"):
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
         self.project = _ToolsProject(("markdown", "python", "drawio"))
         self.project.drawn()
         self.project.call("ooad-class.new_member", file=_MODEL, read_path=_QUEUE, declaration="accept_reviews(): dict")
 
     with after.all:
-        made = getattr(self, "made_all", None)
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
 
@@ -185,12 +175,6 @@ with description("a member the code of a class already declares, added on the cl
 
         with it("should write it in every format within a second, as one node edit does"):
             expect(self.seconds < 1.0).to(equal(True))
-
-    with after.all:
-        made = getattr(self, "made_describe", None)
-        if made is not None:
-            made.remove()
-        OPEN_PROJECTS.close_all()
 
 
 with description("a class added just after a class card of a module's model markdown"):
@@ -272,7 +256,7 @@ with description("a class added just after a class card of a module's model mark
             expect(self.project.text(_MODEL)).to(equal(self.before))
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()

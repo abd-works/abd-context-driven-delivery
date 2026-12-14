@@ -889,25 +889,16 @@ with description("a validate action on practice guidance") as self:
                 expect([report.with_suffix(".json").is_file() for report in self.same_second_reports]).to(equal([True, True]))
 
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
 
 
 with description("two validate calls running at once on one cdd server") as self:
     with before.all:
         self.made_describe = SPEC_FOLDERS.since()
-
-    with after.all:
-        OPEN_PROJECTS.close_all()
-        made = getattr(self, "made_all", None)
-        if made is not None:
-            made.remove()
-
-    # Actions log to the open session, so the calls work on a project of their own rather than this repository's.
-    with before.all:
-        self.made_all = SPEC_FOLDERS.since()
+        # Actions log to the open session, so the calls work on a project of their own rather than this repository's.
         project = ThrowawayProject().root
         served = Validate()
         self.wrong = []
@@ -927,11 +918,11 @@ with description("two validate calls running at once on one cdd server") as self
         for call in calls:
             call.join()
 
-    with it("should check each call against the rules of its own guidance"):
-        expect(self.wrong).to(equal([]))
-
     with after.all:
+        OPEN_PROJECTS.close_all()
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
-        OPEN_PROJECTS.close_all()
+
+    with it("should check each call against the rules of its own guidance"):
+        expect(self.wrong).to(equal([]))
