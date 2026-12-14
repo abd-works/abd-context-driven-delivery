@@ -1,0 +1,117 @@
+"""The Performance overlay's graph rules on a real graph of a throwaway git repository: a Then step holding a target,
+read through the working-copy build with the overlay recording the target and the measured facts the repository keeps
+for it, as a live load does. Heavy, because the overlay asks real git which commits the facts belong to."""
+import json
+import shutil
+from pathlib import Path
+
+from expects import contain, equal, expect
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices and the Performance overlay
+from cdd_guidance.practices.performance.rules import BY_SLUG
+from cdd_guidance.practices.stories.stories import Stories
+from harness.git.git import Git
+from harness.graph.rule_fixture import RuleFixture
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+_MAP = """---
+fidelity: [discovery]
+artifact: [story-map]
+format: md
+---
+
+# Story Map — CDD
+
+# (E) Edit Story Map
+
+## (E) Change Stories
+
+### (S) Agent --> [Rename Story](../story_tests/edit-story-map/change-stories/change_stories_story.test.md)
+"""
+
+_SCENARIOS = """---
+fidelity: [scenarios]
+artifact: [story-scenarios]
+format: md
+---
+
+## Story: Rename Story
+
+#### Scenario: Rename a story
+
+*Given* the story map holds the story Rename Story
+*When* the agent renames the story
+*Then* the story is renamed on the map {target}
+"""
+
+_SCENARIOS_FILE = "story_tests/edit-story-map/change-stories/change_stories_story.test.md"
+
+
+def _repository() -> tuple[Path, str]:
+    """A throwaway git repository with one commit, and that commit."""
+    folder = Path(SPEC_FOLDERS.made(prefix="performance-graph-"))
+    git = Git(folder)
+    git.run("init", "-q")
+    (folder / "README.md").write_text("throwaway\n", encoding="utf-8")
+    git.run("add", "README.md")
+    git.run("-c", "user.name=spec", "-c", "user.email=spec@example.invalid", "commit", "-q", "-m", "one")
+    return folder, git.run("rev-parse", "--short", "HEAD")
+
+
+def _graph(folder: Path, target: str, facts: list[dict] | None = None, commit: str = "") -> RuleFixture:
+    files = {".context/story-map.md": _MAP, _SCENARIOS_FILE: _SCENARIOS.format(target=target)}
+    if facts:
+        files[f".context/measured-facts/{commit}.jsonl"] = "".join(json.dumps(fact) + "\n" for fact in facts)
+    return RuleFixture(Stories, files, within=folder)
+
+
+def _fact(path: str, commit: str, figure: float, limit: float, raised_by: str | None = None) -> dict:
+    return {"node": path, "type": "speed", "figure": figure, "unit": "s", "commit": commit, "target_limit": limit,
+            "raised_by": raised_by, "machine": "jeff-laptop", "dataset": "cdd-story-map"}
+
+
+def _then(fixture: RuleFixture):
+    return next(iter(fixture.practice.reading.in_graph.nodes("Then")))
+
+
+TARGET = "(target: speed at most 0.3 s on dataset cdd-story-map)"
+
+with description("a Then step holding a speed target") as self:
+    with before.each:
+        self.folder, self.commit = _repository()
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should hold the target the step writes"):
+        fixture = _graph(self.folder, TARGET)
+        expect(_then(fixture).get_fact("performance_target")["wording"]).to(equal("speed at most 0.3 s on dataset cdd-story-map"))
+
+    with it("should be reported when it names no dataset"):
+        fixture = _graph(self.folder, "(target: speed at most 0.3 s)")
+        expect(fixture.hits(BY_SLUG["target-names-its-dataset"])).to(equal(
+            ["Its speed target names no dataset to measure on: write `(target: speed at most 0.3 s on dataset <name>)`."]))
+
+    with it("should be reported when no budget test recorded it"):
+        fixture = _graph(self.folder, TARGET)
+        expect(fixture.hits(BY_SLUG["target-has-budget-test"])[0]).to(contain("No budget test has recorded its target"))
+
+    with context("whose fact on the head commit is past it"):
+        with it("should be reported naming the figure, the limit and the commit"):
+            path = _then(_graph(self.folder, TARGET)).path
+            fixture = _graph(self.folder, TARGET, [_fact(path, self.commit, 2.8, 0.3)], self.commit)
+            expect(fixture.hits(BY_SLUG["latest-measurement-meets-target"])[0]).to(contain(f"2.8 s on {self.commit} misses by 2.5 s"))
+
+    with context("whose fact on the head commit is within it"):
+        with it("should not be reported"):
+            path = _then(_graph(self.folder, TARGET)).path
+            fixture = _graph(self.folder, TARGET, [_fact(path, self.commit, 0.17, 0.3)], self.commit)
+            expect(fixture.hits(BY_SLUG["latest-measurement-meets-target"]) + fixture.hits(BY_SLUG["target-has-budget-test"])).to(equal([]))
+
+    with context("raised past the limit its fact was measured against"):
+        with it("should be reported when no person's word is recorded"):
+            raised = "(target: speed at most 0.5 s on dataset cdd-story-map)"
+            path = _then(_graph(self.folder, raised)).path
+            fixture = _graph(self.folder, raised, [_fact(path, self.commit, 0.17, 0.3)], self.commit)
+            expect(fixture.hits(BY_SLUG["budget-raised-only-by-person"])[0]).to(contain("its limit went from 0.3 s to 0.5 s"))

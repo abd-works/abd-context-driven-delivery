@@ -1,0 +1,38 @@
+"""The examples the metrics specs and story tests share: the rename step, its target, and its facts on c1 and c2, as
+the scenarios of Hold Nodes To Measured Targets name them."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from harness.metrics.measure_types import MAINTAINABILITY, SPEED
+from harness.metrics.measured_fact import MaintainabilityMeasurement, PerformanceMeasurement
+from harness.metrics.measured_fact_log import FACTS_FOLDER, MeasuredFactLog
+from harness.metrics.spec_support.fake_commit_history import FakeCommitHistory
+from harness.metrics.target import Target
+
+# The path identity of the Then step of the scenario Rename a story.
+RENAME_STEP = "edit-story-map/change-stories/rename-story/rename-a-story/then-the-story-is-renamed-on-the-map"
+RENAME_STEP_FILES = ["harness/graph/story_node.py"]
+MODULE = "harness/metrics"
+
+RENAME_TARGET = Target.from_type(RENAME_STEP, SPEED, 0.3, "cdd-story-map")
+MAINTAINABILITY_TARGET = Target.from_type(MODULE, MAINTAINABILITY, 20)
+
+
+def rename_speed(figure: float, commit: str, dataset: str = "cdd-story-map") -> PerformanceMeasurement:
+    """A speed fact of the rename step, taken on jeff-laptop against the 0.3 s target."""
+    return PerformanceMeasurement(RENAME_STEP, SPEED, figure, commit, 0.3, machine="jeff-laptop", dataset=dataset)
+
+
+def module_maintainability(figure: float, commit: str) -> MaintainabilityMeasurement:
+    return MaintainabilityMeasurement(MODULE, MAINTAINABILITY, figure, commit, 20)
+
+
+def seed_fact_log(project: Path, *facts: PerformanceMeasurement | MaintainabilityMeasurement,
+                  commits: tuple[str, ...] = ("c1", "c2")) -> tuple[MeasuredFactLog, FakeCommitHistory]:
+    """The project's measured fact log over the commits given, holding facts."""
+    history = FakeCommitHistory(*commits)
+    log = MeasuredFactLog(project / FACTS_FOLDER, history)
+    for fact in facts:
+        log.record(fact)
+    return log, history
