@@ -45,7 +45,7 @@ class SameBodies:
     the operations it changed and the groups they were and are in."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
-    reads = FactReads((SAME_BODY_ELSEWHERE,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner", "duplicate_of", "near_copy_of"}), edges=frozenset({"hasParameter"}))
+    reads = FactReads((SAME_BODY_ELSEWHERE,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner", "duplicate_of", "near_copy_of"}), edges=frozenset({"hasParameter"}), for_rules=True)
 
     def __init__(self, in_graph: "PracticeNodes", kept: "KeptOperations", whole: bool) -> None:
         self._in_graph = in_graph

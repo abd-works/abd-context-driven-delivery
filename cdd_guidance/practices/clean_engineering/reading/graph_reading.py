@@ -34,7 +34,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import MODE
 from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURES_TAKEN_FACT, CheckedCodeMeasures
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, MODULE, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools, NotMeasuredYet
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
-from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks, MemberNames
+from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawnDocuments, is_drawing
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
@@ -119,8 +119,6 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         # The attributes each class's own body assigns, by the class's id with the class and the text they were read
         # from, from the last read: a refresh works out only the classes read again or written since (``ClassLinks``).
         self.class_attributes: dict[int, tuple[Node, str, set[str]]] = {}
-        # The names of the members each class declares, kept from one read to the next.
-        self.member_names = MemberNames()
         # What the parts that compare the operations with each other keep of them, by the part (*KeptOperations*).
         self.kept_operations: dict[type, KeptOperations] = {}
         # The collections each code file assigned when *SecondRegistries* last compared them, by the file.
@@ -292,12 +290,13 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         ``.context``, it reads none of (#127)."""
         return any(self._may_read_file(Path(file)) for file in files)
 
-    def code_files_read_again(self, change: "ChangeSoFar") -> list[str] | None:
+    def code_files_read_again(self, change: "ChangeSoFar", with_cards: bool = False) -> list[str] | None:
         """The files the refresh under way names that the practice reads, each from its source root, when each is a
         code file or a class model document still there whose nodes the refresh dropped to read again, or one that gave
         no node before or now, as a module of values alone, or a document whose every card its code declares, does;
         none when the refresh names none, or names a module card, the project's config, or a file gone or read for the
-        first time, whose change a reading may read past what its nodes hold. What a document says of a class is facts
+        first time, whose change a reading may read past what its nodes hold; a module card counts with_cards, for a
+        reading that reads its words only as facts of its module. What a document says of a class is facts
         of the class's node, which a reading that reads them is asked about. A file the practice reads nothing of, such
         as a scenarios file Stories reads with its story tests, is left out: a step reworded in one worked out every
         compared fact and every test's reach again, and a card reworded by hand in a model document every compared
@@ -310,7 +309,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
             return None
         suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
         read_now = {node.source.file for node in self.in_graph.nodes_read_now()}
-        if any(not (Path(file).suffix in suffixes or self._is_model_document(file) or self.keeps_drawing(Path(file))) or (file not in change.dropped_files and file in read_now) for file in held):
+        if any(not (Path(file).suffix in suffixes or self._is_model_document(file) or self.keeps_drawing(Path(file)) or (with_cards and PurePosixPath(file).name == CARD_NAME)) or (file not in change.dropped_files and file in read_now) for file in held):
             return None
         return sorted(held)
 

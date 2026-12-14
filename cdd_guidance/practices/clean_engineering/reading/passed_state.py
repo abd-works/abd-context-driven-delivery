@@ -53,7 +53,7 @@ class HandedDownParameters:
     did, and follows the chains again only when one of them hands on another value (card 2f5349326f11)."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
-    reads = FactReads((HANDS_DOWN,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner"}), edges=frozenset({"hasParameter", "invokes"}))
+    reads = FactReads((HANDS_DOWN,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner"}), edges=frozenset({"hasParameter", "invokes"}), for_rules=True)
 
     def __init__(self, in_graph: "PracticeNodes", kept: "KeptOperations", whole: bool) -> None:
         self._in_graph = in_graph

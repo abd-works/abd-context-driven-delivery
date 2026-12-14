@@ -2,6 +2,7 @@
 recorded again over the whole practice when a refresh reads only some files, each by the part that works it out only when
 the refresh changed what that part reads."""
 
+import json
 from pathlib import Path
 import sys
 
@@ -20,6 +21,7 @@ from harness.graph.saved_graph import SavedGraph
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading import call_arguments, compared_facts, near_copies, operation_facts, same_bodies, second_registries
+from cdd_guidance.practices.clean_engineering.reading.card_drift import SEAM_TERM_MISSING
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 
@@ -184,10 +186,10 @@ with description("compared facts"):
             expect(_unchanged(self.read["calls"])).to(equal([]))
 
 
-def _parts_run_by_refresh(fixture, file: str, warming: bool = False, beside: tuple[str, ...] = ()) -> list[str]:
+def _parts_run_by_refresh(fixture, file: str, warming: bool = False, beside: tuple[str, ...] = (), checks: bool = True) -> list[str]:
     """The names of the parts of the compared facts a refresh of file ran, in the order it ran them, with the files
     beside named to it too; one that warms the caches a later check reads with when warming, as a start's warm of the
-    kept worker does."""
+    kept worker does, and one that runs no rules when checks is false, as a body changed by hand does."""
     run: list[str] = []
     held_warming = GraphBuild.warming
     if warming:
@@ -197,7 +199,7 @@ def _parts_run_by_refresh(fixture, file: str, warming: bool = False, beside: tup
     for part, record in recorders.items():
         part.record = lambda self, _record=record: (run.append(type(self).__name__), _record(self))[1]
     try:
-        fixture.practice.reading.graph.refresh([str(fixture.root / named) for named in (file, *beside)])
+        fixture.practice.reading.graph.reads.refresh([str(fixture.root / named) for named in (file, *beside)], apart=False, checks=checks)
     finally:
         GraphBuild.warming = held_warming
         for part, record in recorders.items():
@@ -279,6 +281,55 @@ with description("a refresh of one code file"):
 
         with it("should leave every compared fact as a fresh read finds it"):
             expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    # Card 5dcbb392c0a9: a module card edited by hand ran every part over the whole practice, 0.2 s for harness/graph
+    # alone, though its words are facts of its module that one part reads.
+    with context("of a module card, whose seam term it changes"):
+        with before.all:
+            files = {**_COPIED, "shop/.context/module-context.md": "# shop\n\n- **Seam (terms):** Till\n"}
+            changed = files["shop/.context/module-context.md"].replace("Till", "Ledger")
+            self.fixture = practice_from_files(files)
+            (self.fixture.root / "shop/.context/module-context.md").write_text(changed, encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/.context/module-context.md")
+            self.fresh = practice_from_files({**files, "shop/.context/module-context.md": changed})
+
+        with it("should run only the part that reads the card's words"):
+            expect(self.run).to(equal(["CardDrift"]))
+
+        with it("should find the term the code does not declare"):
+            expect(_module(self.fixture, "shop").get_fact("card_drift")).to(equal([[SEAM_TERM_MISSING, "Ledger"]]))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    # Card 5dcbb392c0a9: the first body changed by hand after a start compared it with every body of the practice, though
+    # only a rule reads what that finds and the refresh runs none.
+    with context("that copies a body into the file and runs no rules"):
+        with before.all:
+            self.fixture = practice_from_files({**_COPIED, "shop/till.py": "class Till:\n    def pay(self, cart) -> int:\n        return cart.run(1)\n"})
+            (self.fixture.root / "shop/till.py").write_text(_COPIED["shop/till.py"], encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py", checks=False)
+
+        with it("should leave each part only a rule reads to the next check"):
+            expect([part for part in self.run if part in ("BodyCopies", "SameBodies", "HandedDownParameters", "SecondRegistries")]).to(be_empty)
+
+        with context("in a graph then held from its saved file, whose next refresh runs the rules on another file"):
+            with before.all:
+                graph = self.fixture.practice.reading.graph
+                graph.practices.hold(SavedGraph.from_document(json.loads(json.dumps(SavedGraph.from_graph(graph).document))))
+                (self.fixture.root / "shop/cart.py").write_text(_COPIED["shop/cart.py"] + "\n# paid in cents\n", encoding="utf-8")
+                self.run = _parts_run_by_refresh(self.fixture, "shop/cart.py")
+                self.fresh = practice_from_files({**_COPIED, "shop/cart.py": _COPIED["shop/cart.py"] + "\n# paid in cents\n"})
+
+            with it("should run the parts left, though that refresh changed nothing they read"):
+                expect(self.run).to(contain("BodyCopies", "SameBodies", "HandedDownParameters", "SecondRegistries"))
+
+            with it("should leave every compared fact as a fresh read finds it"):
+                expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+            with it("should have nothing left for the check after it"):
+                (self.fixture.root / "shop/cart.py").write_text(_COPIED["shop/cart.py"], encoding="utf-8")
+                expect(_parts_run_by_refresh(self.fixture, "shop/cart.py")).to(be_empty)
 
     with context("that assigns a collection of values outside any class"):
         with before.all:

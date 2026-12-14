@@ -24,7 +24,9 @@ class FactReads:
     edges it follows, and of those the kinds whose facts it reads too (``edge_facts``); whether it reads the code files'
     text; and the facts it writes. A part given the production classes (``with_classes``) reads what *ProductionClasses*
     reads too. Of the facts it reads, ``own_facts`` are those it reads of a class only on the class's own members, so a
-    change of them alone changes what it writes on that class alone."""
+    change of them alone changes what it writes on that class alone. ``for_rules`` says only the rules read the facts it
+    writes, and working them out compares the whole practice, so a refresh that runs no rules leaves it to the next
+    read that does."""
 
     def __init__(
         self,
@@ -36,6 +38,7 @@ class FactReads:
         texts: bool = False,
         with_classes: bool = False,
         own_facts: frozenset[str] = frozenset(),
+        for_rules: bool = False,
     ) -> None:
         self.writes = frozenset(writes)
         self.types = types | (CLASS_TYPES if with_classes else frozenset())
@@ -44,6 +47,7 @@ class FactReads:
         self.edge_facts = edge_facts
         self.texts = texts
         self.own_facts = own_facts
+        self.for_rules = for_rules
 
     def reached_by(self, change: "ChangeSoFar", written: set[str]) -> bool:
         """Whether the part has to run again, but for what it reads of the code files' text: it reads a fact a part run

@@ -41,6 +41,12 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
 
 
+# The fact the practice's root keeps of the parts left to the next read that runs the rules, by name, saved with the
+# graph so a check after a restart runs them: only a rule reads what they find, and the first body changed by hand after
+# a start compared it with every body of the practice, 0.24 s of 0.62 s for 2,200 operations (card 5dcbb392c0a9).
+PARTS_WAITING = "compared_facts_waiting"
+
+
 class ComparedFacts:
     """One recording of the compared facts over the practice the reading holds: its folders', its classes', and its
     operations'. After a refresh that read code files again, each part runs again only when what it reads changed
@@ -57,38 +63,87 @@ class ComparedFacts:
     def record(self) -> None:
         report_progress("clean_engineering · compared facts")
         in_graph = self._reading.in_graph
-        parts: list[tuple[FactReads, Callable[[], object]]] = [
-            (FolderImportCycles.reads, lambda: FolderImportCycles(in_graph)),
-            (ModuleImports.reads, lambda: ModuleImports(in_graph)),
-            (SiblingFanOut.reads, lambda: SiblingFanOut(in_graph)),
-            (ModuleExposure.reads, lambda: ModuleExposure(in_graph, self.classes, PublicRoutes(registered_in_this_process()))),
-            (ServicesTakingDataBags.reads, lambda: ServicesTakingDataBags(self.classes)),
-            (CopiedModels.reads, lambda: CopiedModels(self.classes)),
-            (PassThroughClasses.reads, lambda: PassThroughClasses(self.classes)),
-            (DomainExtensions.reads, lambda: DomainExtensions(self.classes)),
-            (BuiltCollaborators.reads, lambda: BuiltCollaborators(self.classes)),
-            (BodyCopies.reads, lambda: BodyCopies(in_graph, self._kept_operations(BodyCopies), change is None)),
-            (FailureMessages.reads, lambda: FailureMessages(in_graph, self.classes)),
-            (DependenciesToOwn.reads, lambda: DependenciesToOwn(self.classes)),
-            (SameBodies.reads, lambda: SameBodies(in_graph, self._kept_operations(SameBodies), change is None)),
-            (HandedDownParameters.reads, lambda: HandedDownParameters(in_graph, self._kept_operations(HandedDownParameters, HANDS_DOWN), change is None)),
-            (ParameterEveryOperationTakes.reads, lambda: ParameterEveryOperationTakes(self.classes)),
-            (SecondRegistries.reads, lambda: SecondRegistries(in_graph, self.classes)),
-            (VerbsForOneTarget.reads, lambda: VerbsForOneTarget(self.operations)),
-            (CardDrift.reads, lambda: CardDrift(in_graph)),
+        parts: list[tuple[type, Callable[[], object]]] = [
+            (FolderImportCycles, lambda: FolderImportCycles(in_graph)),
+            (ModuleImports, lambda: ModuleImports(in_graph)),
+            (SiblingFanOut, lambda: SiblingFanOut(in_graph)),
+            (ModuleExposure, lambda: ModuleExposure(in_graph, self.classes, PublicRoutes(registered_in_this_process()))),
+            (ServicesTakingDataBags, lambda: ServicesTakingDataBags(self.classes)),
+            (CopiedModels, lambda: CopiedModels(self.classes)),
+            (PassThroughClasses, lambda: PassThroughClasses(self.classes)),
+            (DomainExtensions, lambda: DomainExtensions(self.classes)),
+            (BuiltCollaborators, lambda: BuiltCollaborators(self.classes)),
+            (BodyCopies, lambda: BodyCopies(in_graph, self._kept_operations(BodyCopies), change is None)),
+            (FailureMessages, lambda: FailureMessages(in_graph, self.classes)),
+            (DependenciesToOwn, lambda: DependenciesToOwn(self.classes)),
+            (SameBodies, lambda: SameBodies(in_graph, self._kept_operations(SameBodies), change is None)),
+            (HandedDownParameters, lambda: HandedDownParameters(in_graph, self._kept_operations(HandedDownParameters, HANDS_DOWN), change is None)),
+            (ParameterEveryOperationTakes, lambda: ParameterEveryOperationTakes(self.classes)),
+            (SecondRegistries, lambda: SecondRegistries(in_graph, self.classes)),
+            (VerbsForOneTarget, lambda: VerbsForOneTarget(self.operations)),
+            (CardDrift, lambda: CardDrift(in_graph)),
         ]
-        change = self._change({fact for reads, _made in parts for fact in reads.writes})
+        refreshed = self._reading.graph.build.change_so_far(self._reading.practice)
+        change = self._change({fact for part, _made in parts for fact in part.reads.writes})
+        waiting = self._waiting()
         written: set[str] = set()
-        for reads, made in parts:
-            if change is not None and reads.reached_by_own_alone(change, written, self._set_in_place):
-                reads.carry(change.pairs)
-                made().record_on([now for _before, now in change.pairs if now.type == "OoadClass"])
-                written |= self._changed(reads.writes, change)
-            elif change is None or reads.reached_by(change, written) or (reads.texts and not self._reads_text_as_before()):
-                made().record()
-                written |= reads.writes if change is None else self._changed(reads.writes, change)
-            else:
-                self._carry(reads, change)
+        for part, made in parts:
+            if refreshed is not None and part.reads.for_rules and self._leaves_to_next_check:
+                if part.__name__ in waiting or self._runs(part.reads, change, written):
+                    self._leave(part, refreshed, change)
+                    waiting.add(part.__name__)
+                else:
+                    self._carry(part.reads, change)
+                continue
+            written |= self._recorded(part, made, change, written, part.__name__ in waiting)
+            waiting.discard(part.__name__)
+        self._keep_waiting(waiting)
+
+    def _recorded(self, part: type, made: "Callable[[], object]", change: "ChangeSoFar | None", written: set[str], waited: bool) -> frozenset[str]:
+        """Run part, on the classes read again alone when nothing else it reads changed, when what it reads changed or
+        it waited for this read; else give the nodes read again what it wrote on those they replace. Answers the facts
+        it wrote that may differ from before."""
+        reads = part.reads
+        if not waited and change is not None and reads.reached_by_own_alone(change, written, self._set_in_place):
+            reads.carry(change.pairs)
+            made().record_on([now for _before, now in change.pairs if now.type == "OoadClass"])
+            return self._changed(reads.writes, change)
+        if waited or self._runs(reads, change, written):
+            made().record()
+            return reads.writes if change is None else self._changed(reads.writes, change)
+        self._carry(reads, change)
+        return frozenset()
+
+    def _runs(self, reads: FactReads, change: "ChangeSoFar | None", written: set[str]) -> bool:
+        """Whether a part that reads this has to run again over the whole practice."""
+        return change is None or reads.reached_by(change, written) or (reads.texts and not self._reads_text_as_before())
+
+    @property
+    def _leaves_to_next_check(self) -> bool:
+        """Whether a part whose facts only the rules read (``FactReads.for_rules``) is left to the next read that runs
+        them: the refresh under way runs none, as one after a body changed by hand, and warms no cache for a check."""
+        build = self._reading.graph.build
+        return not build.checking and not build.warming
+
+    def _leave(self, part: type, refreshed: "ChangeSoFar", change: "ChangeSoFar | None") -> None:
+        """Leave part to the next check: the nodes read again keep what it wrote on those they replace, and the
+        operations it keeps note what changed since. When every part would run, as after a file went, it keeps none of
+        them, so it compares every operation again then."""
+        part.reads.carry(refreshed.pairs)
+        if change is None:
+            self._reading.kept_operations.pop(part, None)
+
+    def _waiting(self) -> set[str]:
+        """The names of the parts left to this read, or to a later one (``PARTS_WAITING``)."""
+        root = self._reading.in_graph.root
+        return set(root.get_fact(PARTS_WAITING)) if root.has_fact(PARTS_WAITING) else set()
+
+    def _keep_waiting(self, waiting: set[str]) -> None:
+        root = self._reading.in_graph.root
+        if waiting:
+            root.set_fact(PARTS_WAITING, sorted(waiting))
+        else:
+            root.forget_fact(PARTS_WAITING)
 
     def _carry(self, reads: FactReads, change: "ChangeSoFar") -> None:
         """Give each node read again the facts the part reads describes wrote on the node it replaces, and have a part
@@ -143,8 +198,8 @@ class ComparedFacts:
     def _change(self, written: set[str]) -> "ChangeSoFar | None":
         """What the refresh under way changed in the practice, the facts the parts write left out, since each part's own
         facts on a node read again are found again or carried; none when every part runs: on a whole read, or a
-        refresh that names a file that is not a code file the graph held nodes of and is still there, such as a model
-        document, a module card or the project's config, whose change a part may read past what its nodes hold; and a
+        refresh that names a file that is not a code file, a model document or a module card the graph held nodes of and is
+        document, or the project's config, whose change a part may read past what its nodes hold; and a
         refresh that warms the caches a later check reads with (``GraphBuild.warming``), as a start's warm reads a file
         again unchanged: with every part carried, the first body edit after a start compared every operation with each
         part's kept answers empty, 1.8 s against 0.45 s for the one after (card 2f5349326f11). The files the refresh
@@ -154,7 +209,7 @@ class ComparedFacts:
         change = build.change_so_far(reading.practice)
         if change is None or build.warming:
             return None
-        if reading.code_files_read_again(change) is None:
+        if reading.code_files_read_again(change, with_cards=True) is None:
             return None
         change.facts -= written
         return change

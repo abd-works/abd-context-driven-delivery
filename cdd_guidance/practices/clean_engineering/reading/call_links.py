@@ -24,7 +24,6 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     REACHED_FACT,
     THROUGH_FACT,
 )
-from cdd_guidance.practices.clean_engineering.reading.kept_bodies import Groups
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
@@ -85,11 +84,10 @@ class ClassLinks:
         if not protocols:
             return
         protocol_ids = {id(protocol) for protocol in protocols}
+        coded = self._compared(coded, protocols, protocol_ids)
         # Each class's members and fields, its class attributes among them, by the class.
         attributes = self._attributes_of(coded)
-        declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *attributes[id(node)][2]} for node in coded}
-        self._reading.member_names.take_in(self._in_graph)
-        self._reading.member_names.add_to(declared, coded, self._index)
+        declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *attributes[id(node)][2], *self._member_names(node)} for node in coded}
         # The classes declaring each member a protocol asks for, so each protocol is compared only with those declaring
         # the one fewest declare, not with each of some four thousand classes (card 2f5349326f11).
         declaring: dict[str, list[Node]] = {name: [] for protocol in protocols for name in declared[id(protocol)]}
@@ -105,6 +103,24 @@ class ClassLinks:
             for node in min((declaring[name] for name in wanted), key=len):
                 if wanted <= declared[id(node)]:
                     self._graph.edges.relate("realizes", node, protocol)
+
+    def _compared(self, coded: "list[Node]", protocols: "list[Node]", protocol_ids: set[int]) -> "list[Node]":
+        """The classes of coded compared with the protocols: every one on a whole read, and on a refresh that links the
+        file of a protocol again; else the protocols and the classes of the files the refresh links, since a class of any
+        other file declares what it did and keeps its edges to the protocols, which declare what they did. Comparing
+        every class took 0.14 s of the first body changed by hand after a start, for 98 files (card 5dcbb392c0a9)."""
+        relinked = self._reading.relinked_files
+        if relinked.declarations is None or any(relinked.links(protocol.source.file) for protocol in protocols):
+            return coded
+        return [node for node in coded if id(node) in protocol_ids or relinked.links(node.source.file)]
+
+    def _member_names(self, node: "Node") -> set[str]:
+        """The names of the operations and properties the class declares, the dunder members left out; none for the
+        holder of a file's own functions, which no protocol is satisfied by."""
+        if node.name == MODULE_FUNCTION_HOLDER:
+            return set()
+        edges = self._graph.edges
+        return {edge.child.name for kind in ("owns", "properties") for edge in edges.from_parent(kind, node) if not edge.child.name.startswith("__")}
 
     def _attributes_of(self, coded: "list[Node]") -> "dict[int, tuple[Node, str, set[str]]]":
         """The attributes each of coded assigns in its own body (``_class_attributes``), with the class and the text they
@@ -132,39 +148,6 @@ def _class_attributes(node: "Node") -> set[str]:
     top = min(indents)
     found = (_CLASS_ATTRIBUTE.match(line) for line in lines if len(line) - len(line.lstrip()) == top)
     return {match.group(1) for match in found if match is not None and not keyword.iskeyword(match.group(1))}
-
-
-class MemberNames:
-    """*MemberNames* are the names of the operations and properties each class declares, its file's functions and the
-    dunder members left out, by the file and the class's name. They are kept from one read to the next, and a refresh
-    names again only the members touched since (``PracticeNodes.touched``): finding the class of each of this
-    repository's 41,000 members took a twentieth of a second of a one-file refresh (card 2f5349326f11)."""
-
-    def __init__(self) -> None:
-        self._under = Groups()
-
-    def add_to(self, declared: dict[int, set[str]], classes: "list[Node]", index: "CodeIndex") -> None:
-        """Add to the names declared keeps of each of classes, by its ``id``, those of the members it declares."""
-        for node in classes:
-            members = self._under.under((node.source.file, node.name))
-            if members and index.class_declaring(next(iter(members.values()))) is node:
-                declared[id(node)].update(member.name for member in members.values())
-
-    def take_in(self, in_graph: "PracticeNodes") -> None:
-        """Name again the members in_graph touched since this was last asked, or every one when nothing tells which."""
-        members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
-        touched = in_graph.touched.take(type(self).__name__)
-        if touched is None:
-            self._under = Groups()
-        else:
-            held = set(map(id, members))
-            for node in touched.values():
-                self._under.take_out(node)
-            members = [node for node in touched.values() if id(node) in held]
-        for member in members:
-            owner = member.get_fact("owner")
-            if owner and owner != MODULE_FUNCTION_HOLDER and not member.name.startswith("__"):
-                self._under.put(member, [(member.source.file, owner)])
 
 
 class FieldLinks:
