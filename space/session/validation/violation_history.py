@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import re
 import threading
 from dataclasses import dataclass
@@ -31,6 +32,12 @@ JUDGED_NODE = re.compile(r"^`(?P<name>[^`]+)`")
 # The name of the node a judged finding is on, as its subject names it: ``Operation `stock```.
 SUBJECT_NAME = re.compile(r"`(?P<name>[^`]+)`$")
 STANDS, NOISE = "stands", "noise"
+# How big the history may grow before a record writes it again with only the runs it keeps: past it, a session that
+# validates on every edit reached 116 MB, which GitHub refuses to take (card 2661a62a720f).
+HISTORY_LIMIT_BYTES = 8 * 1024 * 1024
+# How many of each fidelity's latest runs the history keeps: as many as the reports each fidelity keeps
+# (ValidationReports.drop_older), the latest and the one before it, which a record compares and folds in.
+KEPT_RUNS = 2
 # Held while a run is recorded: two validates of one session, from two chats, each read the history and then append to it.
 RECORDING = threading.Lock()
 
@@ -268,6 +275,10 @@ class HistoryTails:
     def appended(self, file: Path, lines: list[HistoryLine], before: int) -> None:
         self._tail(file).appended(file, lines, before)
 
+    def forget(self, file: Path) -> None:
+        """Read file from its start next time, as it was written again."""
+        self._tails.pop(Path(file).resolve(), None)
+
     def _tail(self, file: Path) -> HistoryTail:
         return self._tails.setdefault(Path(file).resolve(), HistoryTail())
 
@@ -277,12 +288,14 @@ HISTORY_TAILS = HistoryTails()
 
 class ViolationHistory:
     """A session's ``violation-history.jsonl``: one JSON line for each validate run, each graph hit it found, each
-    finding its judge wrote or hit it called noise, and each hit a later run of the same fidelity no longer finds. It
-    is only appended to, and it reads the commit each run measured from the checkout the session works in."""
+    finding its judge wrote or hit it called noise, and each hit a later run of the same fidelity no longer finds. A
+    record appends to it, and once it has grown past its limit writes it again with only each fidelity's latest runs;
+    it reads the commit each run measured from the checkout the session works in."""
 
-    def __init__(self, file: Path, checkout: Repo | None = None) -> None:
+    def __init__(self, file: Path, checkout: Repo | None = None, limit_bytes: int = HISTORY_LIMIT_BYTES) -> None:
         self._file = file
         self._checkout = checkout
+        self._limit_bytes = limit_bytes
 
     @property
     def file(self) -> Path:
@@ -327,6 +340,28 @@ class ViolationHistory:
             found = [FoundLine(run.stamp, HistoryHit.of(hit), hit.message) for hit in hits]
             fixed = self._fixed(run, found, previous, self._found_in(lines, previous)) if previous is not None else []
             self._append([*self._judged(lines, previous, report), run, *found, *fixed])
+            self._keep_within_limit()
+
+    def _keep_within_limit(self) -> None:
+        """Once the history has grown past its limit, write it again with only the lines of each fidelity's latest runs,
+        as many as the reports a fidelity keeps, each line as it was written; nothing reads an older run."""
+        if self._file.stat().st_size <= self._limit_bytes:
+            return
+        written = [text for text in self._file.read_text(encoding="utf-8").splitlines() if text.strip()]
+        records = [json.loads(text) for text in written]
+        kept = self._kept_runs(records)
+        rewriting = self._file.with_name(f"{self._file.name}.tmp")
+        rewriting.write_text("".join(f"{text}\n" for text, record in zip(written, records) if record.get("run") in kept), encoding="utf-8")
+        os.replace(rewriting, self._file)
+        HISTORY_TAILS.forget(self._file)
+
+    def _kept_runs(self, records: list[dict[str, Any]]) -> set[str]:
+        """The runs the history keeps: the latest KEPT_RUNS runs of each fidelity."""
+        runs: dict[str, list[str]] = {}
+        for record in records:
+            if record.get("event") == RunLine.event:
+                runs.setdefault(record.get("fidelity", ""), []).append(record.get("run", ""))
+        return {run for fidelity_runs in runs.values() for run in fidelity_runs[-KEPT_RUNS:]}
 
     def _fixed(self, run: RunLine, found: list[FoundLine], previous: RunLine, earlier: list[FoundLine]) -> list[FixedLine]:
         """Each hit previous found (earlier), in a file run checked, that run no longer finds, matched by rule, file,

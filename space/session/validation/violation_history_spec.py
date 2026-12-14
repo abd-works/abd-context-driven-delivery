@@ -89,6 +89,10 @@ class _Session:
         self.reports.mkdir(parents=True)
         self.history = ViolationHistory(self.folder / "violation-history.jsonl", self.checkout)
 
+    def limited_to(self, limit_bytes: int) -> None:
+        """Keep the history to limit_bytes from now on."""
+        self.history = ViolationHistory(self.history.file, self.checkout, limit_bytes)
+
     def recorded(self, name: str, hits: list[Violation], scope: list[str] | None = None) -> Path:
         report = self.reports / name
         report.write_text("# Graph rule validation\n", encoding="utf-8")
@@ -229,6 +233,29 @@ with description("a session's violation history") as self:
 
             with it("should fold the earlier run's judgment in only once"):
                 expect([line for line in self.session.events("judged") if line["run"] == _FIRST]).to(have_len(3))
+
+    # Card 2661a62a720f: main's history, appended to on every validate, reached 116 MB, and a commit of it was refused by
+    # GitHub, holding back every push of main; nothing reads more than each fidelity's latest runs.
+    with context("that has grown past its limit"):
+        with before.each:
+            self.session.limited_to(1)
+            self.session.recorded(_FIRST, [_hit("keep-classes-single-responsibility", (_GRAPH, 40), "Graph")])
+            self.session.recorded("clean-engineering-model-20261116T163159.md", [])
+            self.session.recorded(_SECOND, [_hit("keep-classes-single-responsibility", (_GRAPH, 40), "Graph")])
+            self.session.recorded(_THIRD, [_hit("keep-classes-single-responsibility", (_GRAPH, 40), "Graph")])
+
+        with it("should keep only the runs of each fidelity's two latest reports"):
+            expect([line["run"] for line in self.session.events("run")]).to(equal(["clean-engineering-model-20261116T163159.md", _SECOND, _THIRD]))
+
+        with it("should keep the hits those runs found"):
+            expect([line["run"] for line in self.session.events("found")]).to(equal([_SECOND, _THIRD]))
+
+        with context("with a later run of the fidelity that no longer finds the hit"):
+            with before.each:
+                self.session.recorded("clean-engineering-code-20261116T190000.md", [])
+
+            with it("should record the hit fixed against the latest run it kept"):
+                expect([(line["node"], line["last_found_in"]) for line in self.session.events("fixed")]).to(equal([("Graph", _THIRD)]))
 
     with context("that is rebuilt from its saved reports alone"):
         with before.each:
