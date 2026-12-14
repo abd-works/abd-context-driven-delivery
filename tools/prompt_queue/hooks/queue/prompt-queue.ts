@@ -11,6 +11,7 @@ import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
+import { askOverConversation } from './ask-over-conversation'
 import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
@@ -668,7 +669,7 @@ type QueueCommandResult = { isPlaced: boolean; said: string }
  * it is about, or a card of its own. It gives no card a robot; the agents button groups the work into robots. */
 async function placeDraft($: EngineInterface, draft: string): Promise<QueueCommandResult> {
   const goals = (await heldQueue($)).prompts
-  const reply = await $.model.fork({ prompt: placingPrompt(draft, goals) })
+  const reply = await askOverConversation($, placingPrompt(draft, goals))
   if (!reply.isAnswered) {
     await showFailure($, `The draft was not placed on the queue: ${reply.reason}`, 'Running /queue on a draft, asking the model where it belongs')
     return { isPlaced: false, said: `Placed nothing: ${reply.reason}` }
@@ -2337,7 +2338,7 @@ async function runQueueCommand($: EngineInterface, args: string): Promise<QueueC
 }
 
 async function planFromConversation($: EngineInterface): Promise<string> {
-  const reply = await $.model.fork({ prompt: (await queueInstructions($)).of('Plan the conversation into prompts') })
+  const reply = await askOverConversation($, (await queueInstructions($)).of('Plan the conversation into prompts'))
   if (!reply.isAnswered) {
     await showFailure($, `/queue could not read the conversation: ${reply.reason}`, 'Running /queue, asking the model to plan prompts from this conversation')
     return `Queued 0 prompt(s): the conversation could not be read. ${reply.reason}`
