@@ -43,8 +43,9 @@ class RenderedBy:
 class RenderStamp:
     """What is left in memory of one write of a render-format file: enough to tell the graph's own write from a
     person's, the practice and fidelity whose render wrote it (by; none when the writer did not say), and the hash of
-    the parts of the model the text draws (parts_hash; none when the render did not say them), about a hundred bytes for
-    each file. Unsure when it was taken within a clock tick of the file's time."""
+    the parts of the model the text draws (parts_hash; none when the render did not say them), with the hash of those
+    under each part at the top of the model, by its path (top_hashes), about a hundred bytes for each file and twenty
+    more for each part at the top. Unsure when it was taken within a clock tick of the file's time."""
 
     size: int
     modified: int
@@ -52,6 +53,7 @@ class RenderStamp:
     unsure: bool = False
     by: RenderedBy | None = None
     parts_hash: bytes | None = None
+    top_hashes: tuple[tuple[str, bytes], ...] | None = None
 
     @classmethod
     def from_written(cls, file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int] = time.time_ns) -> RenderStamp:
@@ -143,7 +145,8 @@ class RenderStamps:
         with self._guard:
             held = self._stamps.get(resolved)
             if held is not None:
-                self._stamps[resolved] = dataclasses.replace(held, parts_hash=None if parts is None else _hash_of(repr(tuple(parts))))
+                said = (None, None) if parts is None else (_hash_of(repr(tuple(parts))), _top_hashes(parts))
+                self._stamps[resolved] = dataclasses.replace(held, parts_hash=said[0], top_hashes=said[1])
 
     def draws(self, drawing: Path, text: str, parts: Sequence[Any]) -> bool:
         """Whether text, the drawing as it is on disk, is what the graph last wrote there, and that text draws parts:
@@ -152,6 +155,22 @@ class RenderStamps:
         with self._guard:
             held = self._stamps.get(Path(drawing).resolve())
         return held is not None and held.parts_hash is not None and (held.written_hash, held.parts_hash) == (_hash_of(text), _hash_of(repr(tuple(parts))))
+
+    def top_changed(self, drawing: Path, text: str, parts: Sequence[Any]) -> str:
+        """The path of the one part at the top of the model whose parts differ from those the drawing's stamp keeps,
+        when text, the drawing as it is on disk, is what the graph last wrote there, every other part at the top the same
+        and in the same order: the part an edit inside it changed, such as the epic a story was added to, drawn alone
+        over its own cells (*DrawnAgain*). Empty when the text is not what was written, the stamp keeps no parts, no part
+        differs, more than one does, or a part at the top is added, taken off or moved."""
+        with self._guard:
+            held = self._stamps.get(Path(drawing).resolve())
+        if held is None or held.top_hashes is None or held.written_hash != _hash_of(text):
+            return ""
+        now = _top_hashes(parts)
+        if [top for top, _ in held.top_hashes] != [top for top, _ in now] or len({top for top, _ in now}) != len(now):
+            return ""
+        changed = [top for (top, kept), (_, shown) in zip(held.top_hashes, now) if kept != shown]
+        return changed[0] if len(changed) == 1 else ""
 
     def rendered_by(self, practice: str) -> dict[Path, str]:
         """Each file still there that a render of the practice keyed practice wrote, with the fidelity whose render it
@@ -184,6 +203,18 @@ class RenderStamps:
                     self._stamps.pop(file, None)
                     self._revision += 1
         return taken
+
+
+def _top_hashes(parts: Sequence[Any]) -> tuple[tuple[str, bytes], ...]:
+    """parts, each a part of a model at its path, gathered in order by the part at the top of the model each is at or
+    under, each gathering's hash with that top part's path."""
+    gathered: list[tuple[str, list[Any]]] = []
+    for part in parts:
+        top = part.path.split("/", 1)[0]
+        if not gathered or gathered[-1][0] != top:
+            gathered.append((top, []))
+        gathered[-1][1].append(part)
+    return tuple((top, _hash_of(repr(tuple(held)))) for top, held in gathered)
 
 
 def _hash_of(text: str) -> bytes:

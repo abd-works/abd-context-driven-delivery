@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps import RenderedBy, RenderStamps
+from harness.guidance.practice_formats import DrawnPart
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A clock a full second after any file's time, so no stamp a spec takes is unsure.
@@ -144,14 +145,26 @@ with description("a render-format file a practice's render wrote"):
     # so an edit that changes one part draws only that part.
     with context("that drew a model showing some parts"):
         with before.each:
-            self.parts = ("Sell Books", "Fill Cart")
+            self.parts = (DrawnPart("sell-books", "Sell Books"), DrawnPart("sell-books/fill-cart", "Fill Cart"), DrawnPart("ship", "Ship"))
             self.stamps.keep_parts(self.drawing, self.parts)
 
         with it("should say it draws those parts while it holds what was written"):
             expect(self.stamps.draws(self.drawing, _DRAWN, self.parts)).to(be_true)
 
         with it("should say it draws no other parts"):
-            expect(self.stamps.draws(self.drawing, _DRAWN, ("Sell Books",))).to(be_false)
+            expect(self.stamps.draws(self.drawing, _DRAWN, self.parts[:1])).to(be_false)
+
+        with it("should say which one part at the top of the model differs, a story added under it"):
+            expect(self.stamps.top_changed(self.drawing, _DRAWN, (*self.parts[:2], DrawnPart("sell-books/pay", "Pay"), self.parts[2]))).to(equal("sell-books"))
+
+        with it("should say no part at the top differs when two do"):
+            expect(self.stamps.top_changed(self.drawing, _DRAWN, (self.parts[0], DrawnPart("ship", "Ship It")))).to(equal(""))
+
+        with it("should say no part at the top differs once a part at the top is added"):
+            expect(self.stamps.top_changed(self.drawing, _DRAWN, (*self.parts, DrawnPart("learn", "Learn")))).to(equal(""))
+
+        with it("should say no part at the top differs once its text is not what was written"):
+            expect(self.stamps.top_changed(self.drawing, _DRAWN.replace('id="0"', 'id="1"'), (*self.parts[:2], DrawnPart("sell-books/pay", "Pay"), self.parts[2]))).to(equal(""))
 
         with it("should say it draws none once its text is not what was written"):
             expect(self.stamps.draws(self.drawing, _DRAWN.replace('id="0"', 'id="1"'), self.parts)).to(be_false)
