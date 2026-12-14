@@ -42,6 +42,8 @@ class RelinkedSteps:
         # what the step looked up (``ChangedDeclarations.changes_reach``).
         self._names = self._declared.names_found_by_word if self._declared is not None else set()
         self._documents = set(stories.graph.scope.named or [])
+        # Whether the refresh read again each document a link names, by the document's whole path.
+        self._refreshed_documents: dict[Path, bool] = {}
 
     def _declarations(self, clean: "PracticeReading | None") -> "ChangedDeclarations | None":
         """What Clean Engineering's read changed that a step's code can reach by: each class and member name it now
@@ -104,5 +106,9 @@ class RelinkedSteps:
         return self.is_whole or id(node) in self._read_now or (node.source is not None and node.source.file in self._unlinked)
 
     def _refreshed(self, document: Path) -> bool:
-        """Whether the refresh read again the document at document, or a folder it sits in."""
-        return document in self._documents or not self._documents.isdisjoint(document.parents)
+        """Whether the refresh read again the document at document, or a folder it sits in: worked out once for each
+        document, since every link of every step asks, about 0.1 s of a story test edited by hand on this repository
+        (card a9d45fb6a011)."""
+        if document not in self._refreshed_documents:
+            self._refreshed_documents[document] = document in self._documents or not self._documents.isdisjoint(document.parents)
+        return self._refreshed_documents[document]

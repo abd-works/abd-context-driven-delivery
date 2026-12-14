@@ -3,6 +3,9 @@ those whose code names what Clean Engineering read again or dropped, and those w
 document it read again. A refresh of one code file in the Bookshop project links a handful of steps, not all 70, and
 leaves the graph a whole read of the same files leaves: the same nodes, edges, and rule results."""
 
+import sys
+from pathlib import PurePath
+
 from expects import be_above, be_below, equal, expect
 from mamba import after, before, context, description, it
 
@@ -64,6 +67,30 @@ def _edited(project: BookshopWorkingCopy, file: str, old: str, new: str) -> _Cou
     finally:
         counted.stop()
     return counted
+
+
+class _FoldersAsked:
+    """How many times a refresh's choice of the steps to link again (*RelinkedSteps*) asks the folders of the domain model,
+    the document the steps' term links lead to, while it is counted."""
+
+    def __init__(self, project: BookshopWorkingCopy) -> None:
+        self.asked = 0
+        self._document = (project.root / _DOMAIN_MODEL).resolve()
+        self._kept = PurePath.parents
+
+    def __enter__(self) -> "_FoldersAsked":
+        counted, kept = self, self._kept
+
+        def counting(path):
+            if path == counted._document and sys._getframe(1).f_code.co_filename.endswith("relinked_steps.py"):
+                counted.asked += 1
+            return kept.fget(path)
+
+        PurePath.parents = property(counting)
+        return self
+
+    def __exit__(self, *_failure) -> None:
+        PurePath.parents = self._kept
 
 
 class _CodeBefore:
@@ -248,12 +275,17 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
     # and about a second of a story test edited by hand, though a kept step observes what it observed.
     with context("that rewords a Then of one story test"):
         with before.all:
-            with _ObservationsLinked() as self.observing:
+            with _ObservationsLinked() as self.observing, _FoldersAsked(self.project) as self.folders:
                 self.counted = _edited(self.project, _SUBMIT_ORDER, 'with then("the Bookshop refuses with \\"the cart is empty\\"")', 'with then("the Bookshop refuses, saying \\"the cart is empty\\"")')
             self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
 
         with it("should link only that story test's steps to the examples they observe"):
             expect(sorted(set(self.observing))).to(equal([_SUBMIT_ORDER]))
+
+        # Card a9d45fb6a011: whether the refresh read a step's model document again was worked out from the document's
+        # folders for every link of every step, about 0.1 s of a story test edited by hand on this repository.
+        with it("should ask the folders of the domain model its steps link to once"):
+            expect(self.folders.asked).to(be_below(2))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
