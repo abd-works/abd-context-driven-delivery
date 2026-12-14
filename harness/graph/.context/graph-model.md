@@ -3,7 +3,7 @@
 A *Graph* holds the practices it is given and, for each, a *PracticeNodes*: that practice's part of the graph, a tree of *Node* objects read from source, with its edges and the run of its graph rules; *PracticeGraphRule* checks report *Violation* records, and *SavedGraph* is the graph as `.context/graph.json` keeps it. What a practice gives the graph is its *PracticeReading* (harness/guidance), not a class of this module, and the graph's own jobs sit in parts of their own files: `graph_practices.py` (*GraphPractices*), `load_scope.py` (*LoadScope*), `graph_build.py` (*GraphBuild*, the worker build), `explorer.py` (the explorer's answers), `saved_graph.py`, `model_node.py`, `pattern_overlays.py`. The whole model of this module, internals included, is `harness/graph/.context/graph-populate-model.md`; that document is canonical, and this section shows only the classes other modules use.
 
 - **Purpose:** Turn a working copy into a graph of its practices that rules can check and a person can explore.
-- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)` and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
+- **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, FormatSettings, CurrentFormat (proposed, CDR 0006), Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)` and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/mcp, harness/guidance
 
 ## Graph
@@ -22,6 +22,8 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + folder: str
 + overlays: list[str]
 + saved_file: SavedGraphFile
++ << composition >> format_settings: FormatSettings
+	// proposed, CDR 0006
 ----
 + for_call(call: ToolCall): Graph
 + node(node_id: str): Node | None
@@ -362,6 +364,31 @@ Source text Monaco displays: file, start and end line, and text with each call m
 + widen_to_call_close(): None
 + align_to_example_export(root: str, name: str, files: Iterable[Path]): None
 ---<<keeps>>--> Call
+
+## FormatSettings
+
+**Proposed (card b9bffb4035aa, CDR 0006).** For each fidelity of each practice, the one current format group the graph reads its nodes from and writes their edits to, and the formats each group is written in, settled from CDD's own defaults, the fidelity's guidance and the project's `.context/config.json` `formats` section (every practice, one practice, one practice at one fidelity). The session's format choices and the Render action ask it which formats a group writes; every format outside the current group is rendered from the graph and never read into it. The whole design is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*.
+
++ FormatSettings(config: ContextConfig)
+------
+----
++ current_of(fidelity: FidelityGuidance): CurrentFormat
++ formats_of(fidelity: FidelityGuidance, group: str): list[Format]
++ render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
+---<<reads>>--> ContextConfig
+---<<creates>>--> CurrentFormat
+---<<creates>>--> RenderFormat
+
+## CurrentFormat
+
+**Proposed (CDR 0006).** The one format group a fidelity's nodes are read from and written to, with the formats of it the project writes; only the code group names several, one for each language, since each is its own files.
+
++ CurrentFormat(fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...])
+------
++ group: str
++ formats: tuple[Format, ...]
+----
++ reads(file: Path): bool
 
 ## GraphOverlay
 

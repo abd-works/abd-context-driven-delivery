@@ -28,6 +28,10 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 	// the loaded folder; graph.json lives in its .context
 + << composition >> file_texts: FileTexts
 	// the text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines)
++ << composition >> format_settings: FormatSettings
+	// (proposed, CDR 0006) the current format each fidelity is read from, and the formats each group is written in
++ << composition >> render_stamps: RenderStamps
+	// (proposed, CDR 0006) all it keeps of each render-format file it wrote
 ----
 + Graph(practices=None)
 	// holds practices, each of which then holds this graph and its PracticeNodes; with none, a set of its own from PRACTICE_CATALOGUE.create_all(fidelity=None)
@@ -682,6 +686,174 @@ The graph names no practice, so each practice's `PracticeGuidance` class says wh
 A pattern's `GraphOverlay` declares `direct_kinds`, the relationship kinds of its schema the explorer shows as children.
 
 ---
+
+# Formats: one current format read, every other format rendered
+
+**Status: proposed (card b9bffb4035aa), for the person's review before any code changes.** The decision is
+`cdr/0006-the-graph-reads-one-current-format.md`.
+
+Every fidelity of every practice has one **current format**: the one format group the knowledge graph reads that
+fidelity's nodes from and writes their edits to. A **format group** is the kind of format a person picks, as
+`Format.GROUPS` names it: markdown, diagram, code (and a group of its own for a format in none, such as `json`). The
+group is the format; which language or tool it is written in (python or typescript for code, drawio, whiteboard or a
+Claude Design canvas for a diagram) is a setting of the project, not a format of its own. Every other format a session
+switches on for the fidelity is a **render format**: written from the graph by the Render action, or by the Generate
+action when the content has to be moved with judgement, opened only while that write runs and let go of at once. The
+graph never reads a render format into nodes and keeps nothing of one after it is written but its *RenderStamp*.
+
+Code is the one current group that names several formats at once: a fidelity whose current group is code reads every
+language the project writes it in (python, typescript and javascript files), because each language is its own files and
+gives its own nodes, never a second form of a node another file gave. Every other current group names one format.
+
+Each format keeps its own editable file and its paths from the fidelity's `outputs`; nodes in every format are joined by
+their identity (`graph-identity.md`). This section changes only which file the graph reads and what it keeps.
+
+The settings come in layers, each later one overriding the one before for what it names:
+
+1. CDD's own, for every practice: a diagram is drawn in `drawio`, code is written in `python`.
+2. The fidelity's guidance: its `current` group in its practice markdown's YAML block, and the groups its `outputs` offer.
+3. The project's `.context/config.json` `formats` section: under `"*"` for every practice, `"<practice>"` for one
+   practice, `"<practice>.<fidelity>"` for one practice at one stage (a practice has one fidelity at each stage).
+4. The session's switched-on formats (`ticket.choose_formats`), which say which render formats are written at all.
+
+This project's `formats` section, as the person set it:
+
+```json
+"formats": {
+  "*":         { "switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"] },
+  "ux":        { "switched_on": ["current"] },
+  "ux.mockup": { "switched_on": ["current", "diagram"], "diagram": ["whiteboard", "claude_design"] }
+}
+```
+
+It replaces `default_formats`, whose `default` entry stood for the current format without naming it.
+
+The current group of each fidelity, as the graph reads it today and as each fidelity's YAML will name it:
+
+| Practice | Discovery | Specification | Implementation |
+|---|---|---|---|
+| Stories | story map: markdown | scenarios: markdown | acceptance tests: code |
+| Clean Engineering | modules: markdown | model: markdown | code: code |
+| DDD | bounded context: markdown | model: markdown | tactics: code |
+| BDD | behavior: code | realization: markdown | development: code |
+| UX | ia: json (the UX map) | mockup: json (the UX map) | front-end code: code |
+
+What goes, since each kept or read a second form:
+
+- `PracticeFormats.graph_reads_drawings` and the readings of drawings it allowed: Clean Engineering's and DDD's
+  *DrawingsRead*, which kept a parsed model of every drawing beside a model document; the Stories reading of a story map
+  drawn in draw.io; UX's reading of its map from `.drawio`, `.whiteboard`, `.md` and `.html` files beside `ux.json`.
+- *RendersKept*, the last render of each drawing; a render that needs the drawing reads it from disk.
+- *DrawnBefore* outlives no edit: it is made before the graph takes an edit and let go once the drawings are drawn again.
+- *FileTexts* keeps the text of current-format files only.
+- Each fidelity's `default_format`, replaced by `current`; `ContextConfig.default_formats` and
+  `FidelityFormats.default_formats`, replaced by *FormatSettings*.
+
+## FormatSettings
+
+The *FormatSettings* say, for each fidelity of each practice, which format group is its current one and which
+formats each group is written in. The graph makes them once from the project's configuration and keeps them
+(`graph.format_settings`); the practice readings ask them which files to read, and the Render action and the session's
+format choices ask them which formats a group writes.
+
+The FormatSettings read the layers in order, CDD's own first and the project's most specific last, so a project changes
+one practice at one stage without restating the rest.
+
+- **Current Format.** The FormatSettings give each fidelity its *CurrentFormat*: the group the nearest layer names, with
+  the formats the nearest layer names for that group.
+- **Formats of a Group.** The FormatSettings say which formats a group is written in for a fidelity: this project's
+  diagrams are drawio, its code python, typescript and javascript, and UX mockup's diagrams whiteboard and the Claude
+  Design canvas.
+- **Render Formats.** The FormatSettings make a *RenderFormat* for each format the session switched on for a fidelity
+  outside its current group.
+
+**Invariants**
+- A fidelity's current format is one group, and only the code group names more than one format in it.
+- A fidelity none of the layers gives a current group is refused (*CurrentFormatNotSet*), naming the practice and the
+  fidelity, never read in every format it declares.
+
++ FormatSettings(config: ContextConfig)
+------
+
+// Current Format
++ current_of(fidelity: FidelityGuidance): CurrentFormat
+	// -> ContextConfig.formats_of(practice, fidelity)
+
+// Formats of a Group
++ formats_of(fidelity: FidelityGuidance, group: str): list[Format]
+
+// Render Formats
++ render_formats_of(fidelity: FidelityGuidance, switched_on: list[Format]): list[RenderFormat]
+	// every switched-on format outside the fidelity's current group, each once
+---<<reads>>--> ContextConfig
+---<<creates>>--> CurrentFormat
+---<<creates>>--> RenderFormat
+
+## CurrentFormat
+
+The *CurrentFormat* is the one format group a fidelity's nodes are read from and written to, with the formats of that
+group the project writes. A practice's reading reads a file into nodes only when one of its fidelities' CurrentFormats
+reads it, and a node tool writes a node's own lines into its current-format file, every render format after.
+
++ CurrentFormat(fidelity: FidelityGuidance, group: str, formats: tuple[Format, ...])
+------
++ group: str
++ formats: tuple[Format, ...]
++ suffixes: frozenset[str]
+	// the extensions of formats; a drawing's extension is never among them unless the diagram group is current
+----
++ reads(file: Path): bool
+	// whether file is one of the fidelity's outputs in one of formats; a drawing beside a model document is not
+	// -> FidelityGuidance.outputs
+
+## RenderFormat
+
+A *RenderFormat* is a format a session switched on for a fidelity outside its current group. The RenderFormat writes
+its file from the model the graph holds, opening the file only while the write runs, so a person's layout and the cells
+only the drawing holds are kept, and then lets the file and its model go. A change a person made in a render format is
+brought into the current format by the Render action when every change joins a node by its identity, else by the
+Generate action, and only then does the graph read it.
+
++ RenderFormat(fidelity: FidelityGuidance, format: Format, stamps: RenderStamps)
+------
++ format: Format
+----
++ write(drawn: ObjectModel): RenderStamp
+	// the file is read from disk, written over, stamped, and let go; nothing of its text or model stays in memory
+	// refused (FileChangedOutside) when stamps.changed_by_hand(file), so a person's edit is never written over
+	// -> PracticeFormats.render
+	// -> RenderStamps.stamp
+---<<asks>>--> RenderStamps
+
+## RenderStamps
+
+The *RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*: its size, its
+modification time and a hash of what was written, never its text or a model of it. A stamp that no longer matches the
+file says a person changed it since the last write.
+
++ RenderStamps()
+------
+----
++ stamp(file: Path, written: str): RenderStamp
++ changed_by_hand(file: Path): bool
+	// a file with no stamp has not been written by the graph, so it is read over as it is
+---<<keeps>>--> RenderStamp
+
+## RenderStamp
+
+A *RenderStamp* is what is left in memory of one write of a render-format file: enough to tell the graph's own write
+from a person's, about a hundred bytes for each file.
+
+------
++ file: Path
++ size: int
++ modified: int
++ written_hash: str
+----
++ {static} from_written(file: Path, written: str): RenderStamp
+	// the file's size and modification time as it stands after the write, and the hash of written
++ matches(file: Path): bool
+	// size and modified compared first; the hash only when either differs, as GraphManifest does
 
 # Clean Engineering
 
