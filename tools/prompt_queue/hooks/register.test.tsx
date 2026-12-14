@@ -5861,7 +5861,7 @@ test("in sub-agent mode the note on a new message says to check a robot is alive
 })
 
 
-test("in sub-agent mode the note on a new message says the lead lists a finished robot's heavy and e2e specs, and runs every tier once all robots are done", async ($, on) => {
+test("in sub-agent mode the note on a new message says the lead lists a robot's heavy and e2e specs, and runs them on the person's yes once its cards are done", async ($, on) => {
   groupedQueue(on)
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
@@ -5871,7 +5871,7 @@ test("in sub-agent mode the note on a new message says the lead lists a finished
 
   await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
 
-  expect(['the lead adds the heavy and e2e specs its report names to one list and runs none of them', 'the whole unit, heavy and e2e tiers only once every robot is done'].map(words => carried.join(' ').includes(words))).toEqual([true, true])
+  expect(['the lead adds the heavy and e2e specs its report names to that robot\'s list and runs none of them', 'When a robot has finished all its cards, the lead asks the person', 'on their yes runs those specs alone'].map(words => carried.join(' ').includes(words))).toEqual([true, true, true])
 })
 
 test("the hand-out tells this chat to check a robot is alive before saying it waits on it", async ($, on) => {

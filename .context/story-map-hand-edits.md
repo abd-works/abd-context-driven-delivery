@@ -215,21 +215,28 @@ Card f42b7fad8eb5. The story line is already on `.context/story-map.md` (uncommi
 
 ## Under (E) Share Queue Among Robots (Gears)
 
-### (S) Lead --> Run Impacted Heavy And E2e Once Every Robot Is Done
+### (S) Lead --> Run Robot's Heavy And E2e Specs Once Its Cards Are Done
 
-Decided by the person, 2026-12-14. Robots run only the unit specs of their own changes. When a robot reports a card done, the lead adds the heavy and e2e specs its report names to one list and runs none of them, because run after each card they hold every robot back for minutes each time. The whole list runs once, when every robot is done, and a break found then goes back to the robot that made it. Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way.
+Decided by the person, 2026-12-14, in place of the same day's earlier decision to wait for every robot. Robots run only the unit specs of their own changes. The lead lists the heavy and e2e specs each report names, by robot, and runs none of them while that robot still has cards. Once a robot has finished all its cards, the lead asks the person, and on their yes runs the specs of that robot's change area alone. A break goes back to that robot. Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way.
 
-#### Scenario: List a finished robot's heavy and e2e specs
+#### Scenario: List a working robot's heavy and e2e specs
 
-*Given* Sparky and Gizmo work their cards, and Sparky reports card [a] done, naming prompt_queue_heavy_spec.py as still to run
+*Given* Sparky has two cards, and reports card [a] done, naming prompt_queue_heavy_spec.py as still to run
 *When* the lead reads Sparky's report
-*Then* the lead adds prompt_queue_heavy_spec.py to the list of specs to run and runs nothing, while Gizmo keeps working
+*Then* the lead adds prompt_queue_heavy_spec.py to Sparky's list and runs nothing, while Sparky takes its next card
 
-#### Scenario: Run the full tiers once every robot is done
+#### Scenario: Run a robot's heavy and e2e specs on the person's yes
 
-*Given* Sparky and Gizmo both reported their last cards done
-*When* the lead has read both reports
-*Then* the lead runs the whole unit, heavy and e2e tiers once, the listed specs among them, for all the changes together
+*Given* Sparky reports its last card done, with prompt_queue_heavy_spec.py on its list, while Gizmo still works
+*When* the lead asks the person whether to run it now, and the person says yes
+*Then* the lead runs prompt_queue_heavy_spec.py alone, and none of the specs on Gizmo's list
+*And* a break it finds goes back to Sparky
+
+#### Scenario: Leave a robot's heavy and e2e specs on the person's no
+
+*Given* Sparky reports its last card done, with prompt_queue_heavy_spec.py on its list
+*When* the lead asks the person whether to run it now, and the person says no
+*Then* the lead runs nothing, and its report says prompt_queue_heavy_spec.py is still to run
 
 ### (S) Person --> Ask Lead For Full Run
 

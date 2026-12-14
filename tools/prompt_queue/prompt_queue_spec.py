@@ -2108,14 +2108,17 @@ with describe("the lead's rule for heavy and e2e specs while robots work"):
             words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
             self.rule = words.split("## Test only what changed", 1)[1].split("\n## ", 1)[0]
 
-        with it("lists a finished robot's heavy and e2e specs, those its report names, and runs them once every robot is done"):
-            expect(self.rule).to(contain("When a robot reports a card done, the lead adds the heavy and e2e specs its report names to one list and runs none of them; the whole list runs once, when every robot is done."))
+        with it("lists the heavy and e2e specs a robot's reports name, and runs none while it still has cards"):
+            expect(self.rule).to(contain("the lead adds the heavy and e2e specs its report names to that robot's list and runs none of them."))
+
+        with it("asks the person once a robot has finished all its cards, and runs only the specs of what it changed"):
+            expect(self.rule).to(contain("When a robot has finished all its cards, the lead asks the person", "on their yes runs those specs alone: the ones of the code that robot changed, and no others."))
 
         with it("batches anything else that takes over a minute the same way"):
             expect(self.rule).to(contain("Anything else that takes over a minute, such as a timing script, an install or a server restart, is batched the same way."))
 
-        with it("keeps the whole tiers for when every robot is done or the person asks"):
-            expect(self.rule).to(contain("once every robot is done, or when the person asks from the band"))
+        with it("keeps the whole heavy and e2e tiers for when the person asks"):
+            expect(self.rule).to(contain("The whole heavy and e2e tiers run only when the person asks"))
 
 
 # Card 53dbd3b2912d (the person, 2026-12-14): "accept messages and decision messages aren't clear ... this needs to be

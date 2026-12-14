@@ -29,7 +29,7 @@ The card is what the person reads and what the robot started after a reload or h
 
 ## Test only what changed
 
-After each change, run only the tests of what it fixed: the failing examples the card names and the spec file beside the code you changed, never a whole tier, a family of spec files or another story test, because the lead runs all of those once and each robot repeating them only slows the run. Run no heavy or e2e spec while robots are working; writing or changing one is fine. The lead runs the whole unit, heavy and e2e tiers once every robot is done, so name in your report the heavy and e2e specs your change touches.
+After each change, run only the tests of what it fixed: the failing examples the card names and the spec file beside the code you changed, never a whole tier, a family of spec files or another story test, because each robot repeating them only slows the run. Run no heavy or e2e spec while robots are working; writing or changing one is fine. Name in your report the heavy and e2e specs your change touches. Once you have finished all your cards, the lead asks the person, and on their yes runs those specs alone, for the code you changed; a break comes back to you.
 
 ## Restart once
 

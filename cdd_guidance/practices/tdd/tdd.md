@@ -33,7 +33,7 @@ The real run includes the error conditions, not only the main path. Run for real
 1. **Write the unit tests** on the seams that already exist, and see them fail for the right reason.
 2. **Write the code and run only the tests for the change** — the specs of the files it touched — until they pass. Not the whole tier.
 3. **Hand it to the person to try,** and while they test it, run the whole unit tier in a sub-task off the person's thread; report its result when it comes back. Handing it over means the change is live where the person tests, before any wider run: commit and push it, serve it on the lane their project uses (repin it; merge to main first when the person approved main for this work), rebuild the page and restart the server of each app it changed, and install into the project they test in. A pin alone leaves a running app on its old code, and a change kept back until every tier passes leaves the person waiting instead of testing beside the runs.
-4. **Write the heavy and/or e2e tests in a sub-task:** hand them to a background agent so the person is not kept waiting, and tell the person when they are done. An e2e run ends with a review of its screens against the baseline (Reviewing e2e screens, below).
+4. **Write the heavy and/or e2e tests in a sub-task:** hand them to a background agent so the person is not kept waiting, and tell the person when they are written. Run them when the Cadence below says: once all the cards are done, and the person has said yes. An e2e run ends with a review of its screens against the baseline (Reviewing e2e screens, below).
 
 ### Red, green, refactor
 
@@ -122,8 +122,9 @@ Stay off the person's thread. In the foreground run only what proves the change 
 |---|---|---|
 | unit, for the change | After every change | The agent, in the foreground: only the specs of the files the change touched, so the answer comes in seconds |
 | unit, whole tier | While the person tries the change, and before a push | A sub-task off the person's thread (about 20 s); nobody waits on it |
-| heavy | Every hour, and once at the end of multi-pass work | A background process; push without waiting, report its result when it comes back |
-| e2e | Every day, before every release, and at the end of work that touches a browser or an agent; its screens are reviewed against the last accepted run before its result counts | The daily scheduled run and the release command |
+| heavy and e2e, for the change area | Once a robot, or a chat working its own cards, has finished all its cards, and the person has said yes: only the specs of the code it changed. Never after each card | The lead asks, then runs them in the background and reports the result |
+| heavy, whole tier | Every hour on main, by the schedule, or when the person asks for a full run | The scheduled run; nobody waits on it |
+| e2e, whole tier | Every day on main, before every release, or when the person asks for a full run; its screens are reviewed against the last accepted run before its result counts | The daily scheduled run and the release command |
 | exploratory testing | Before every release, during hardening, once the release's stories pass their own tests and before the regression run, on the areas the release changed and the areas those changes could affect; and on the person's word after a change to an area that has produced defects no tier runs for real | The exploratory-testing supervisor, with tester robots on the prompt queue, each in its own sandbox; the person confirms the themes first, defects are reported as they are found, and defect-fixing robots, one for each isolated area of the code base, fix them with a commit for each fix |
 
 Exploratory testing is not a tier of specs: it runs the product for real to find the defects no test was written for, and every defect it confirms gets a test at the tier that owns the behaviour (stories-hardening, bdd-hardening, below).
@@ -235,7 +236,7 @@ Follow the flow. Crossing a boundary for the first time (Flow A), write the code
 
 ## stories-acceptance-tests
 
-One scenario at a time, in the flow's order. Flow A: run the scenario for real end to end, have the person verify it, turn it into the heavy or e2e story test, then write the stubbed domain tier. Flow B: domain tier red on its Then, code to green, the person tries it, then the heavy and e2e tiers in a sub-task. Stories' own acceptance-test rules (seeding at the real owner, stubs at the system boundary, one interaction's outcomes in one Then) stay Stories'.
+One scenario at a time, in the flow's order. Flow A: run the scenario for real end to end, have the person verify it, turn it into the heavy or e2e story test, then write the stubbed domain tier. Flow B: domain tier red on its Then, code to green, the person tries it, then the heavy and e2e tests are written in a sub-task, and run when the Cadence says. Stories' own acceptance-test rules (seeding at the real owner, stubs at the system boundary, one interaction's outcomes in one Then) stay Stories'.
 
 ## bdd-development
 
