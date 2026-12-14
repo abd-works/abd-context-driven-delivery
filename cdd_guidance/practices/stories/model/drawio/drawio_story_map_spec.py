@@ -734,9 +734,13 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
             from cdd_guidance.practices.stories.model.fixtures.shown_story_map import ShownStoryMap
 
             shown = ShownStoryMap()
+            self.shown_map = shown
             self.text = DrawIOStoryMap().render(shown.story_map, Written(folder=shown.root))
             self.links = _links_by_label(self.text)
             self.boxes = _boxes_by_label(self.text)
+
+        with after.all:
+            self.shown_map.close()
 
         # A story cell holds one link already, so each screen that shows the story is a cell of its own.
         with it("should draw a cell under a story for a screen that shows it, linked to the screen's prototype"):

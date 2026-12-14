@@ -2,6 +2,7 @@
 of this repository make none with tempfile themselves (card 968f322736bd)."""
 
 import subprocess
+import threading
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect, start_with
@@ -92,6 +93,18 @@ with description("the temporary folders a spec makes for itself") as self:
             made = Path(self.folders.made("box-"))
             after.remove()
             expect([self.earlier.is_dir(), made.exists()]).to(equal([True, False]))
+
+        with it("should leave a folder another thread made meanwhile, for that thread to remove"):
+            since = self.folders.since()
+            made = []
+            maker = threading.Thread(target=lambda: made.append(Path(self.folders.made("other-"))))
+            maker.start()
+            maker.join()
+            since.remove()
+            try:
+                expect(made[0].is_dir()).to(be_true)
+            finally:
+                remove_folder(made[0])
 
 
 with description("the spec files of a repository that make temporary folders"):

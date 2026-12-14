@@ -137,11 +137,15 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
             from cdd_guidance.practices.stories.model.fixtures.shown_story_map import ShownStoryMap
 
             shown = ShownStoryMap()
+            self.shown_map = shown
             _checkout_of(shown.root)
             self.shown = WhiteboardStoryMap().render(shown.story_map, Written(folder=shown.root))
             elements = Whiteboard.from_text(self.shown).elements
             self.screens = [element for element in elements if element.role == "screen"]
             self.select_card = next(element for element in elements if element.role == "story" and "Select Sim" in element.text)
+
+        with after.all:
+            self.shown_map.close()
 
         # A card's name links to its story's file already, so each screen that shows the story is a card of its own.
         with it("should draw a card under a story for each screen with a prototype in the checkout, linked where the origin shows it"):

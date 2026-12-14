@@ -46,8 +46,8 @@ def _append_as_another_process(log: Path) -> None:
 # (E) Record Session Log
 with description("a session loop"):
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
 
     with after.each:
         self.home.close()
@@ -280,8 +280,8 @@ with description("a log timestamp"):
 # (E) Record Session Log
 with description("a hook log"):
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
 
     with after.each:
         self.home.close()
@@ -324,8 +324,8 @@ with description("a hook log"):
 # (E) Record Session Log
 with description("a session a chat switches to"):
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
         self.repo = Path(SPEC_FOLDERS.made())
         (self.repo / ".git").mkdir()
 

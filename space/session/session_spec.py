@@ -90,8 +90,8 @@ def read_beside_branch(spec, branch: str):
 with description("a session"):
     # Most examples make a project of their own, so each removes what it made once its sessions are let go.
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
 
     with after.each:
         self.home.close()
@@ -1073,8 +1073,8 @@ with description("a session"):
 # (S) Session --> Open Session Loop
 with description("a loop"):
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
 
     with after.each:
         self.home.close()
@@ -1153,8 +1153,8 @@ with description("an action"):
         self.made.remove()
 
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
         self.repo = Path(SPEC_FOLDERS.made())
         self.called = self.repo
         self.work = self.repo / "work"
@@ -1261,8 +1261,8 @@ with description("an action"):
 # (S) Session --> Load Practice Guideline
 with description("a practice"):
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
 
     with after.each:
         self.home.close()
@@ -2262,8 +2262,8 @@ with description("a session's guidance selection") as self:
 # (S) Session --> Switch Session
 with description("a session on an MCP host whose CDD_REPO is the CDD checkout, not the project"):
     with before.each:
-        self.home = ExampleHome()
         self.made = SPEC_FOLDERS.since()
+        self.home = ExampleHome()
         self._prior_repo = os.environ.get("CDD_REPO")
         self._prior_project = os.environ.get("CDD_PROJECT")
         self.cdd = Path(SPEC_FOLDERS.made(prefix="checkout-"))
