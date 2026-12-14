@@ -38,11 +38,15 @@ class _RestartedServer:
         if waits_reported is not None:
             self.graph.reads.changing = WaitedLock(report_seconds=waits_reported)
         self.steps: list[tuple[BuildStep, list[str] | None]] = []
+        # The practices each build read from nothing of them, as a whole read and a views-first read start; none for a
+        # build from what the graph holds.
+        self.read_from_nothing: list[list[str] | None] = []
         run = self.graph.build.run
 
         def recorded(task, state=None) -> None:
             named = self.graph.scope.named
             self.steps.append((task.step, None if named is None else sorted(path.relative_to(folder.resolve()).as_posix() for path in named)))
+            self.read_from_nothing.append(None if state is None else sorted(state.practices))
             run(task, state)
 
         self.graph.build.run = recorded
@@ -187,8 +191,11 @@ with description("a cdd server restarted on a folder whose session lays pattern 
     with after.all:
         FolderDeletion(self.folder.parent).delete_unheld()
 
-    with it("should read the whole working copy once, with the session's overlays"):
-        expect(self.overlaid.steps).to(equal([(BuildStep.READ, None)]))
+    # The saved graph cannot be used, so a chat's call reads Stories and UX first for their views, then the whole working
+    # copy with every practice once (*ViewsFirst*, card 6f6d1e9fadaa): two builds of one whole read, not two whole reads.
+    with it("should read Stories and UX first, then the whole working copy once, with the session's overlays"):
+        every = sorted(self.overlaid.graph.practices.roots_by_key)
+        expect(self.overlaid.read_from_nothing).to(equal([["stories", "ux"], every]))
 
     with it("should tell a call waiting for that read which call reads and what it is doing"):
         expect([message for message in self.heard if message.startswith("Waiting for ux.render_story_canvas to finish with the graph: ")]).not_to(equal([]))
