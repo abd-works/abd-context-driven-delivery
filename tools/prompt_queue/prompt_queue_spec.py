@@ -50,7 +50,13 @@ with describe(Queue):
     with after.all:
         prompt_queue_module.JsonFile = JsonFile
 
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
+
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         InMemoryJsonFile.forget_all()
         from pathlib import Path
 
@@ -2255,10 +2261,15 @@ with describe("the robots' official CDD tool list"):
 with describe("a robot's runs"):
 
     with before.each:
-
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.ids = self.queue.new_bot("Sparky", "Scenarios", [{"text": "Write the scenarios", "title": "Write the scenarios"}, {"text": "Validate them", "title": "Validate them"}])["ids"]
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that its sub-agent ends a turn with its card done"):
 
