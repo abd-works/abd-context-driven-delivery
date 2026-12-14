@@ -526,9 +526,11 @@ class HeldAnswer:
     it (*WorkerBuild*), so an answer stands only while the kept worker that gave it holds it in memory; once that worker
     is stopped, the graph's saved file stands when it holds what the graph holds, else the next order holds the graph
     written in (card e16432afb63d). The saved file is never removed, and stands only while it holds what it
-    held then, by its time and size (``saved_stamp``), since another cdd server may save the same session's graph. A
-    graph a cdd server opened from its saved file stands on a copy of the bytes it read, in its answers folder
-    (``copy_for_open``), which no other server saves again, and which is removed once an answer replaces it (#217)."""
+    held then, by its time and size (``saved_stamp``), since another cdd server may save the same session's graph: it
+    stands by a hard link to it in the answers folder, which keeps those bytes when another server swaps a new file in
+    under the shared name, and which is removed once the graph stands on anything else (#225). A graph a cdd server
+    opened for a chat's call stands on a copy of the bytes it read, in its answers folder (``copy_for_open``), which no
+    other server saves again, and which is removed once an answer replaces it (#217)."""
 
     def __init__(self, worker: KeptWorkerProcess, root_facts_now: Callable[[], dict[str, NodeFacts]]) -> None:
         """worker, the graph's kept worker; root_facts_now, the facts each practice of the graph keeps on its root as it
@@ -669,14 +671,15 @@ class HeldAnswer:
         """Note that the graph's saved file, at stamp, its time and size, holds what the graph held at revision, as it
         does once a start opens the graph from it or the graph is saved: the next order names that file rather than
         holding the whole graph written in, which took the server's turn seconds on a large repository (card
-        2f5349326f11). A worker's answer that still stands, with or without edits since, stays standing, since the kept
-        worker holds it in memory and reads no file for it; a revision the graph has gone past since stands for nothing."""
+        2f5349326f11), by a hard link to it (``_stand_on_saved``). A worker's answer that still stands, with or without
+        edits since, stays standing, since the kept worker holds it in memory and reads no file for it; a revision the
+        graph has gone past since stands for nothing."""
         if stamp is None or revision != self._revision:
             return
         self._saved_last = (file, stamp, revision)
         if self._saved_stamp is None and self.file_with_edits is not None:
             return
-        self._stand_on(file, stamp, revision)
+        self._stand_on_saved(file, stamp, revision)
 
     @_one_at_a_time
     def worker_stopped(self) -> None:
@@ -688,7 +691,38 @@ class HeldAnswer:
         if self._kept_file is not None or not self._saved_holds_graph():
             return
         file, stamp, revision = self._saved_last
-        self._stand_on(file, stamp, revision)
+        self._stand_on_saved(file, stamp, revision)
+
+    def _stand_on_saved(self, file: Path, stamp: tuple[int, int], revision: int) -> None:
+        """Have the graph's saved file, at stamp, stand for the graph as it was at revision, by a hard link to it in the
+        graph's answers folder: the cdd server a restart replaces saves the shared file again as it ends, swapping a new
+        file in under its name, and the link still holds the bytes this server saved or opened, so the next order names
+        the link rather than holding the whole graph written in on the server's thread (#225). Where the folder cannot
+        link to the file, as on another drive, the saved file itself stands while it holds what it held."""
+        replaced = self._file if self._owned and self._saved_stamp is not None else None
+        link = self.next_file()
+        self._handed.discard(link)
+        try:
+            os.link(file, link)
+        except OSError:
+            self._remove_folder_when_unused()
+            self._stand_on(file, stamp, revision)
+        else:
+            self._stand_on(link, stamp, revision, owned=True)
+        if replaced is not None:
+            self._drop_saved_bytes(replaced)
+
+    def _drop_saved_bytes(self, held: Path) -> None:
+        """Remove held, a file of the graph's own that holds saved bytes the graph no longer stands on, at once: a link
+        keeps an older save's bytes on disk, a whole graph's size, and the graph is saved after edits far more often
+        than a build removes what it replaced (``drop_replaced``). A worker still reading it, which Windows will not let
+        it be removed under, leaves it to the next build."""
+        try:
+            held.unlink(missing_ok=True)
+        except PermissionError:
+            return
+        if held in self._replaced:
+            self._replaced.remove(held)
 
     @property
     @_one_at_a_time

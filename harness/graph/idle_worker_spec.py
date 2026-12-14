@@ -3,6 +3,7 @@ again by the next order (card c890c6a84557)."""
 
 import errno
 import logging
+import os
 import shutil
 import threading
 import time
@@ -371,6 +372,8 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
         self.saved = self.folder / "graph.json"
         self.saved.write_text("{}", encoding="utf-8")
         self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+        # The graph's answers folder, which holds the link it stands on its saved file by.
+        self.answers_folder = self.answer.file.parent
         # A refresh's answer, which the worker holds in memory with no file on disk.
         refreshed = self.folder / "answer-1.json"
         self.answer.changed()
@@ -379,6 +382,7 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
+        shutil.rmtree(self.answers_folder, ignore_errors=True)
 
     with context("with a refresh's answer taken since the graph was saved"):
         with it("says its saved file is behind the graph, so the graph is saved before the worker is stopped"):
@@ -402,7 +406,7 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
             self.answer.worker_stopped()
 
         with it("is the saved file, so the next worker restores the graph from it"):
-            expect(self.answer.file).to(equal(self.saved))
+            expect(os.path.samefile(self.answer.file, self.saved)).to(be_true)
 
     with context("saved since the worker's last answer, with an edit made while the answer is told the worker stopped"):
         with before.each:
@@ -431,7 +435,8 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
             self.answer.changed_by([self.edited], since)
 
         with it("is the saved file with the edited file to read again"):
-            expect(self.answer.file_with_edits).to(equal((self.saved, [self.edited])))
+            standing, edited = self.answer.file_with_edits
+            expect((os.path.samefile(standing, self.saved), edited)).to(equal((True, [self.edited])))
 
     with context("changed since the graph was last saved"):
         with before.each:

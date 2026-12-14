@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import errno
+import os
 import shutil
 import threading
 import time
@@ -542,15 +543,53 @@ with describe("the graph's saved file, holding what the graph holds"):
         self.answer = HeldAnswer(_LiveWorker(), lambda: {})
         self.saved = _saved_file_in(self.folder)
         self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+        self.link = self.answer.file
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
+        shutil.rmtree(self.link.parent, ignore_errors=True)
 
     with it("stands for the graph, so a worker's order names it instead of holding the graph written in"):
-        expect(self.answer.file).to(equal(self.saved))
+        expect(os.path.samefile(self.answer.file, self.saved)).to(be_true)
+
+    with it("stands by a link to it in the graph's own answers folder, which no other server saves again"):
+        expect(self.answer.file.parent).not_to(equal(self.folder))
 
     with it("names the file's time and size, so a worker reads it only as it was saved"):
         expect(self.answer.saved_stamp).to(equal(file_stamp(self.saved)))
+
+    # #225: the server a restart replaced saved the shared file again as it ended, and the graph standing on that file
+    # had no file left to name, so its next refresh wrote the whole graph on the server's thread.
+    with context("swapped for a new file by another cdd server saving the same session's graph"):
+        with before.each:
+            staged = self.folder / "graph.json.staged"
+            staged.write_text('{"version": 0}', encoding="utf-8")
+            os.replace(staged, self.saved)
+
+        with it("still stands for the graph, by its link that keeps the bytes the graph was saved as"):
+            expect(self.answer.file).to(equal(self.link))
+
+        with it("leaves the graph's link holding what the graph was saved as"):
+            expect(self.link.read_text(encoding="utf-8")).to(equal("{}"))
+
+    with context("in a folder the graph's answers folder cannot link to, as on another drive"):
+        with it("stands for the graph itself, while it holds what it was saved as"):
+            with patch("os.link", side_effect=OSError(errno.EXDEV, "Not the same device")):
+                self.answer.changed()
+                self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+            expect(self.answer.file).to(equal(self.saved))
+
+    with context("saved again, as the graph is after an edit"):
+        with before.each:
+            self.answer.changed()
+            _saved_file_in(self.folder, '{"version": 0}')
+            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+
+        with it("removes the link to the save before at once, so no older save's bytes stay on disk"):
+            expect(self.link.is_file()).to(be_false)
+
+        with it("stands for the graph by a new link to the file as saved again"):
+            expect(os.path.samefile(self.answer.file, self.saved)).to(be_true)
 
     with context("that the graph changed in place since, as an edit writing a file changes it"):
         with before.each:
@@ -562,7 +601,7 @@ with describe("the graph's saved file, holding what the graph holds"):
             expect(self.answer.file).to(equal(None))
 
         with it("stands for the graph once the files the edit wrote are read again"):
-            expect(self.answer.file_with_edits).to(equal((self.saved, [self.folder / "story-map.md"])))
+            expect(self.answer.file_with_edits).to(equal((self.link, [self.folder / "story-map.md"])))
 
     with context("written again since by another hand, as another cdd server saving the same session's graph writes it"):
         with it("stands for the graph no longer"):
@@ -570,23 +609,21 @@ with describe("the graph's saved file, holding what the graph holds"):
             expect(self.answer.file).to(equal(None))
 
     with context("that a worker's answer replaced, once another build takes the worker's turn"):
-        with it("stays on disk, since the graph's own saved file is never one of the worker's answers to remove"):
+        with before.each:
             self.answer.keep(_answer_on_disk(self.folder, "answer-1.json"))
             self.answer.keep(_answer_on_disk(self.folder, "answer-2.json"))
             _answered_another(self.answer, 0)
+
+        with it("stays on disk, since the graph's own saved file is never one of the worker's answers to remove"):
             expect(self.saved.is_file()).to(equal(True))
+
+        with it("has its link removed, as one of the graph's own files"):
+            expect(self.link.is_file()).to(be_false)
 
     with context("whose order a worker found gone"):
         with it("stands for the graph no longer"):
             self.answer.answer_gone()
             expect([self.answer.file, self.answer.saved_stamp]).to(equal([None, None]))
-
-    with context("saved again at once"):
-        with it("stands for the graph as saved again"):
-            self.answer.changed()
-            _saved_file_in(self.folder, '{"version": 0}')
-            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
-            expect(self.answer.file).to(equal(self.saved))
 
 
 # #217: right after a restart, the server it replaced saved the shared file again as it stopped, so the graph had no
@@ -644,7 +681,10 @@ with describe("the graph's saved file, saved while a worker's answer stands for 
             self.answer.changed()
             saved = _saved_file_in(self.folder)
             self.answer.saved_as(saved, file_stamp(saved), self.answer.revision)
-            expect(self.answer.file).to(equal(saved))
+            standing = self.answer.file
+            stands_on_saved = os.path.samefile(standing, saved)
+            shutil.rmtree(standing.parent, ignore_errors=True)
+            expect(stands_on_saved).to(be_true)
 
 
 with describe("the graph's saved file, saved at a count of changes the graph has gone past since"):
