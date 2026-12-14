@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
     from harness.graph.edge import Edge
     from harness.graph.graph import Graph, Node, PracticeGuidance
+    from harness.graph.nodes_touched import NodeLetGo
     from harness.graph.violation import Violation
 
 # How the answered graph is named among the readers of what was touched.
@@ -102,7 +103,8 @@ class AnsweredPractice:
         judged = in_graph.judged.take(_ANSWERED)
         parents = in_graph.edge_index.parents_touched.take(_ANSWERED)
         everything = [in_graph.root, *in_graph.nodes()] if None in (touched, judged, parents) else None
-        gone, nodes = self._nodes_changed(everything or [*touched.values(), *answering], everything is not None)
+        asked = {id(node): node for node in everything} if everything is not None else {**touched, **{id(node): node for node in answering}}
+        gone, nodes = self._nodes_changed(asked, everything is not None)
         dropped_edges, edges = self._edges_changed(everything or list(parents.values()), everything is not None)
         violations = self._violations_changed(everything or list(judged.values()), gone, nodes)
         facts = in_graph.root.facts
@@ -110,11 +112,12 @@ class AnsweredPractice:
         self._root_facts = facts
         return PracticeChanges.from_fields(gone, nodes, dropped_edges, edges, violations, root_facts)
 
-    def _nodes_changed(self, touched: Iterable[Node], is_every: bool) -> tuple[list[str], list[SavedNode]]:
-        """The ids no node holds any more, and each node new or changed, in the order the practice holds them."""
+    def _nodes_changed(self, touched: dict[int, Node | NodeLetGo], is_every: bool) -> tuple[list[str], list[SavedNode]]:
+        """The ids no node holds any more, and each node new or changed, in the order the practice holds them, of
+        touched, each by the ``id`` it had: a node let go of may be given as what is kept of it (*NodeLetGo*)."""
         asked = set(self._prints) if is_every else set()
-        for node in touched:
-            asked.update(node_id for node_id in (node.node_id, self._id_of.pop(id(node), None)) if node_id is not None)
+        for key, node in touched.items():
+            asked.update(node_id for node_id in (node.node_id, self._id_of.pop(key, None)) if node_id is not None)
         changed: dict[str, SavedNode] = {}
         gone: list[str] = []
         for node_id in asked:

@@ -1709,9 +1709,14 @@ class PracticeNodes:
 
     def node_changed(self, node: Node, path: str | None) -> None:
         """Note that node was held, let go of, renamed or moved, and was at path until then, so the nodes by path look at
-        it again (*NodesByPath* ``changed``)."""
+        it again (*NodesByPath* ``changed``). A node let go of took its violations with it, so the readers of those are
+        told too, and keep what they need of it in its place, not the node they were told of while it was held: a
+        reader of violations asked only by a check kept every node the hand edits after it let go of (card
+        b60121333034)."""
         self._by_path.changed(node, path)
         self.touched.note(node)
+        if id(node) not in self._held:
+            self.judged.note(node)
 
     def holds_this(self, node: Node) -> bool:
         """Whether node itself, not another of its id, is among the practice's nodes."""
