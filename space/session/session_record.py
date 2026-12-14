@@ -35,6 +35,7 @@ _DESIGN_CANVAS_FIDELITIES = frozenset({("ux", "mockup")})
 _DIAGRAM_GROUP = "diagram"
 _GUIDANCE = "guidance"
 _TEST_TIERS = "test_tiers"
+_FILTER = "filter"
 # The tiers a module's tests can use: unit for every module, server for one that publishes operations through a server,
 # web for one that shows a page.
 TEST_TIERS = ("unit", "server", "web")
@@ -170,11 +171,11 @@ class SelectionFields:
 
 class SessionFields:
     """What one session.json holds, each field typed: the session's name, title, scope, workpath, tags, overlays, parent
-    and whether it was pulled out of it, the branch, worktree and chat its checkout recorded, its guidance selection, and
-    what it keeps for each practice. A file in an older shape is upgraded as it is read; what other owners keep there,
+    and whether it was pulled out of it, the branch, worktree and chat its checkout recorded, its guidance selection, its
+    filter, and what it keeps for each practice. A file in an older shape is upgraded as it is read; what other owners keep there,
     such as the board's stage, is kept as it is and changed only through their own part (``SessionRecord.extra``)."""
 
-    KEYS = frozenset({"name", "title", "scope", "workpath", "tags", "overlays", "parent", "pulled_out", "branch", "worktree", "chat", "guidance", _PRACTICES, _TEST_TIERS})
+    KEYS = frozenset({"name", "title", "scope", "workpath", "tags", "overlays", "parent", "pulled_out", "branch", "worktree", "chat", "guidance", _PRACTICES, _TEST_TIERS, _FILTER})
 
     name = _Field("name", "")
     title = _Field("title", "")
@@ -187,6 +188,8 @@ class SessionFields:
     branch = _BranchField("branch", "")
     worktree = _Field("worktree", "")
     chat = _Field("chat", "")
+    # The three areas the session narrows its graph to, each the node paths it holds by practice (*SessionFilter*).
+    filter = _Field[dict](_FILTER, {})
 
     def __init__(self, raw: dict) -> None:
         # What upgrading an older file left out, each said as the session log says it; none for a file in today's shape.
@@ -230,8 +233,9 @@ class SessionFields:
         written = {key: value for key, value in self.raw.items() if key not in _RETIRED_KEYS}
         if not written.get("guidance"):
             written.pop("guidance", None)
-        if _TEST_TIERS in written and not written[_TEST_TIERS]:
-            written.pop(_TEST_TIERS)
+        for key in (_TEST_TIERS, _FILTER):
+            if key in written and not written[key]:
+                written.pop(key)
         practices = {key: _kept(practice) for key, practice in dict(written.get(_PRACTICES) or {}).items()}
         practices = {key: practice for key, practice in practices.items() if practice}
         if practices:

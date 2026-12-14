@@ -38,6 +38,7 @@ from space.session.session_hierarchy import SessionHierarchy
 from space.session.session_log import SessionLog
 from space.session.session_paths import SessionPaths
 from space.session.session_record import SESSION_FILE, SessionFields, SessionRecord
+from space.session.session_filter import Area, SessionFilter
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
@@ -240,6 +241,39 @@ class SessionTestTierTools:
 
 
 @hosted_only
+class SessionFilterTools:
+    """The tools that read and edit the three areas a session narrows its checkout's graph to, which the session holds
+    (*SessionFilter*)."""
+
+    filter: SessionFilter
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def areas(self) -> dict[str, Area]:
+        """Return the three areas this session narrows its checkout's knowledge graph to, each with the node paths it holds by practice: primary_area_of_change, the new code or the packages, epics, sub-epics, stories, scenarios and model nodes the work changes; areas_impacted, the nodes that use the primary area, which may change a little and are tested again; areas_depended_on, the nodes the primary area uses. An area nothing was put in holds none."""
+        return self.filter.areas
+
+    @mcp
+    @agent_tool
+    def set_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
+        """Make paths the nodes of practice (its key, such as stories or clean_engineering) that area holds, in place of those it held, keep it in session.json, and return every area. area is primary_area_of_change, areas_impacted or areas_depended_on. Each path is a node's path in the session's knowledge graph, as the explorer's row ends with it (id:<path>), such as sell-books/fill-cart/add-book-to-cart, never its name: a path no node of the practice is at is refused, naming it, and nothing is kept."""
+        return self.filter.set(area, practice, paths)
+
+    @mcp
+    @agent_tool
+    def add_to_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
+        """Add paths, node paths of practice as set_area takes them, to those area holds, each once, as the work reaches further; keep it in session.json and return every area. A path no node of the practice is at is refused, naming it, and nothing is kept."""
+        return self.filter.add(area, practice, paths)
+
+    @mcp
+    @agent_tool
+    def remove_from_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
+        """Take paths, node paths of practice, out of area, such as a story the work no longer touches or a node renamed or removed since; keep it in session.json and return every area."""
+        return self.filter.remove(area, practice, paths)
+
+
+@hosted_only
 class SessionLogTools:
     """The tools that mark and read a session's log loops, add notes to it, and hand its work on: each asks the
     session's *SessionLog* or its *Handoffs*."""
@@ -402,7 +436,7 @@ class SessionDecisionTools:
 @identity("session_file")
 @language_adapter(language="typescript")
 @agent_toolset
-class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionLogTools, SessionDecisionTools):
+class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionFilterTools, SessionLogTools, SessionDecisionTools):
     """One named piece of work in a project. Its record, the session.json the board reads, is kept on main in
     ``.sessions/{name}/`` (``record_folder``); everything else it writes goes to its work folder, the same folder in the
     worktree it works in when that is not the main clone (``work_folder``). It holds where it works, the practices it
@@ -439,6 +473,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.hierarchy = SessionHierarchy(self)
         self.guidance = GuidanceSelection(self)
         self.test_tiers = TestTiers(self)
+        self.filter = SessionFilter(self)
         self.decision_records = DecisionRecords(self.work_root / CONTEXT_FOLDER / _DECISION_RECORDS_FOLDER)
         self.handoffs: Handoffs | None = None
         self.log = SessionLog(self)
