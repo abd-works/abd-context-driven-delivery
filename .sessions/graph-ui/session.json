@@ -1,5 +1,7 @@
 {
   "name": "graph-ui",
   "title": "graph-ui",
-  "scope": "feature"
+  "scope": "feature",
+  "branch": "graph-ui",
+  "worktree": "C:\\dev\\abd-cdd-graph-ui"
 }
