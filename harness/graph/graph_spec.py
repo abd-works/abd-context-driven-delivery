@@ -1661,15 +1661,15 @@ class _HeldSynch:
         self.let_go = threading.Event()
         self.running = 0
         self.most_at_once = 0
-        graph._synched_all = self._synched_all
+        graph.synched_in_turn = self._synched_in_turn
 
-    def _synched_all(self, call) -> object:
+    def _synched_in_turn(self, synch) -> bool:
         self.running += 1
         self.most_at_once = max(self.most_at_once, self.running)
         self.started.set()
         self.let_go.wait(10)
         self.running -= 1
-        return "synched"
+        return True
 
 
 class _WaitingFormats:

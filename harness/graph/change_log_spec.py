@@ -3,14 +3,19 @@
 import json
 import shutil
 import threading
+import time
 from pathlib import Path
 
 from expects import be_a, be_false, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, EditTurn, FidelityFormat, NodeChange
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
+
+# How long a spec waits at most for another thread, which answers at once unless the spec fails.
+_WAIT_SECONDS = 10
 
 MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
 DRAWIO = FidelityFormat("stories", "story_map", "drawio")
@@ -32,6 +37,20 @@ def _from_another_thread(act):
     thread.start()
     thread.join()
     return outcome
+
+
+def _held_until(turn: EditTurn, held: threading.Event, let_go: threading.Event) -> None:
+    """Hold turn until let_go is set, saying it is held with held, as a synch holds it while it writes."""
+    with turn:
+        held.set()
+        let_go.wait(_WAIT_SECONDS)
+
+
+def _until(happened) -> None:
+    """Wait for happened to answer true, a tenth of a second at most."""
+    deadline = time.monotonic() + 0.1
+    while not happened() and time.monotonic() < deadline:
+        time.sleep(0.001)
 
 
 def _change(name: str, practice: str = "stories") -> NodeChange:
@@ -417,3 +436,23 @@ with description("the turn the edits of one change log take"):
 
         with it("should be free for another thread"):
             expect(_from_another_thread(lambda: self.turn.acquire(blocking=False))["value"]).to(be_true)
+
+    # Issue #232: a graph.batch waiting for a synch to let go of the turn was told to the person as holding one of the cdd
+    # server's threads for over ten seconds.
+    with context("that another call holds, as a synch of the log does"):
+        with before.each:
+            self.held, self.let_go = threading.Event(), threading.Event()
+            self.holder = threading.Thread(target=_held_until, args=(self.turn, self.held, self.let_go), daemon=True)
+            self.holder.start()
+            self.held.wait(_WAIT_SECONDS)
+            self.edit = threading.Thread(target=lambda: self.turn.acquire() and self.turn.release(), daemon=True)
+            self.edit.start()
+            _until(lambda: THREAD_WAITS.is_waiting(self.edit.ident))
+
+        with after.each:
+            self.let_go.set()
+            self.holder.join(_WAIT_SECONDS)
+            self.edit.join(_WAIT_SECONDS)
+
+        with it("should count the time an edit waits for it as waiting, not as running Python"):
+            expect(THREAD_WAITS.is_waiting(self.edit.ident)).to(be_true)

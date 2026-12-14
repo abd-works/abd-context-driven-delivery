@@ -1,0 +1,130 @@
+"""GraphSynch. One writing of the changes a graph's change log keeps into every active format that has not written them,
+made in turns short enough that the edits of other calls go between them."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from harness.drawio.drawio import UnreadableDrawio
+from harness.graph.explorer import FormatsSynched
+from harness.graph.graph_build import answers_a_chat
+from harness.graph.write_failures import FailedWrite
+from harness.whiteboard.whiteboard import UnreadableBoard
+
+if TYPE_CHECKING:
+    from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.graph import Graph
+
+# How long graph.synch writes in one turn before an edit waiting for the turn is made: half the second a single edit has,
+# so an edit that waits for a synch still answers within it.
+SYNCH_TURN_SECONDS = 0.5
+
+
+class GraphSynch:
+    """One ``graph.synch``: what it has written so far, the formats whose write failed in it, and how long it writes
+    before it lets the edits waiting be made (turn_seconds; none for a synch made in one turn, as the replay when a
+    graph loads is). Each file it needs is read again before it takes the turn edits take (``ChangeLog.taking_turns``),
+    and never while it has it: a synch that read while it held the turn kept every edit of every practice waiting for
+    over four minutes after a restart (issue #232). Between its turns each edit waiting for the turn is made, and each
+    format still writes the changes in the order made, since a turn begins with the changes then waiting."""
+
+    def __init__(self, graph: Graph, call: ToolCall, turn_seconds: float | None) -> None:
+        self.call = call
+        # The key of each fidelity's format whose write failed in this synch, which it does not try again, so each
+        # failure is told once.
+        self.failed: set[str] = set()
+        self.written = 0
+        self._graph = graph
+        self._turn_seconds = turn_seconds
+        self._turn_began = 0.0
+        self._moved_on = False
+
+    def answered(self) -> FormatsSynched:
+        """Write every change waiting, a turn at a time, and answer how many were written and what still waits."""
+        self._names_left_written()
+        while True:
+            self._failed_files_read_again()
+            practices = self._made_current()
+            with self._graph.synch_turn():
+                if practices and not self._graph.reads.holds_checked(practices):
+                    # The graph went stale while this synch waited for its turn: read it again with the turn let go of.
+                    continue
+                is_done = self._graph.synched_in_turn(self)
+            if is_done:
+                return self.formats_synched
+            self._graph.changes.taking_turns.give_way()
+
+    def turn_begun(self) -> None:
+        self._turn_began = time.perf_counter()
+        self._moved_on = False
+
+    def moved_on(self) -> None:
+        """Note that a format went on to its next change in this turn, which each turn does before it ends."""
+        self._moved_on = True
+
+    @property
+    def is_turn_over(self) -> bool:
+        """Whether this turn has written for as long as a turn does; never before a format went on to its next change,
+        so a turn always brings the synch nearer its end."""
+        return self._turn_seconds is not None and self._moved_on and time.perf_counter() - self._turn_began >= self._turn_seconds
+
+    @property
+    def formats_synched(self) -> FormatsSynched:
+        """How many changes were written, the last the log keeps, and each format still behind, with the change it waits
+        at and what failed there."""
+        log = self._graph.changes
+        behind = [(each, log.waiting_for(each)) for each in self._graph.active_fidelity_formats]
+        waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
+        return FormatsSynched(self.written, log.last_position, waiting)
+
+    def _names_left_written(self) -> None:
+        """Have each code format write the names its files still give nodes as they were called before a rename the log
+        keeps (``PersistentNode.names_left_written``), before any change waiting is written: a change made under the new
+        name finds nothing in such a file (issue #231). A write or a read that raises is told as the format's failed
+        write of the last of those renames, and the synch goes on."""
+        for kind, renames, format in self._graph.renames_left():
+            try:
+                self._written_and_read(kind.names_left_written(self._graph, renames, format))
+            except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
+                self._graph.failures_told.failed(FailedWrite(renames[-1], format, renames[-1].file, f"{type(raised).__name__}: {raised}"))
+
+    def _written_and_read(self, writes: Iterator[list[str]]) -> None:
+        """Make each of writes in a turn of its own, and read the files it answers again once the turn is let go of."""
+        while True:
+            with self._graph.synch_turn():
+                files = next(writes, None)
+            if files is None:
+                return
+            if files:
+                self._graph.reads.refresh(files, apart=answers_a_chat(), checks=False)
+
+    def _failed_files_read_again(self) -> None:
+        """Read again each file a format's last write failed on that was changed since the graph read it. One that still
+        cannot be read leaves its format failed, its changes waiting."""
+        log, manifest = self._graph.changes, self._graph.manifest
+        for each in self._graph.active_fidelity_formats:
+            failed = log.failed_file_of(each.format)
+            if failed is None or each.key in self.failed or manifest is None or not manifest.file_key.changed_since_read(failed):
+                continue
+            try:
+                self._graph.reads.refresh([str(failed)], apart=answers_a_chat(), checks=False)
+            except (UnreadableDrawio, UnreadableBoard) as unreadable:
+                log.failed(each.format, str(unreadable), failed, log.failed_at(each.format))
+                self.failed.add(each.key)
+
+    def _made_current(self) -> list[str]:
+        """Read again, in one read of each practice, the files the changes waiting were made in, where they changed since
+        the graph read them; the practices the graph then holds checked, so writing their changes reads no file."""
+        waiting: dict[str, dict[Path, None]] = {}
+        for each in self._graph.active_fidelity_formats:
+            if each.key in self.failed:
+                continue
+            for change in self._graph.changes.waiting_for(each):
+                waiting.setdefault(change.practice or each.practice, {})[self._graph.file_on_disk(change)] = None
+        reads = self._graph.reads
+        for practice, files in waiting.items():
+            reads.made_current_waiting(answers_a_chat(), [practice], list(files))
+        return [practice for practice in waiting if reads.holds_checked([practice])]

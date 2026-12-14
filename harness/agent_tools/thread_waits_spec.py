@@ -192,6 +192,19 @@ with description("a lock whose taking counts as waiting"):
         with it("should be held as many times again after"):
             expect([self.held_after, self.lock.is_held_here]).to(equal([True, False]))
 
+    with context("that this thread gives way with while another thread waits to take it"):
+        with before.each:
+            self.taken: list[str] = []
+
+        with it("should be taken by the waiting thread before this thread takes it again"):
+            with self.lock:
+                waiter = _waiting_for(self.lock, lambda: self.taken.append("the waiting thread"))
+            self.lock.give_way()
+            with self.lock:
+                self.taken.append("this thread")
+            waiter.join()
+            expect(self.taken).to(equal(["the waiting thread", "this thread"]))
+
 
 # Issue #197: after-edit checks and a graph.batch waited a minute for a graph's worker, at a plain lock, and the slow-call
 # watch counted the whole wait as their thread running Python.
@@ -254,6 +267,21 @@ def _waiters_seen(lock: WaitedLock | WaitedTurn) -> str:
     holder.join()
     waiter.join()
     return "the waiting thread" if seen == frozenset({waiter.ident}) else f"{seen} instead of {waiter.ident}"
+
+
+def _waiting_for(lock: WaitedLock, then) -> threading.Thread:
+    """A thread waiting to take lock, which calls then once it holds it; started once it waits."""
+
+    def take():
+        with lock:
+            then()
+
+    waiter = threading.Thread(target=take)
+    waiter.start()
+    deadline = time.monotonic() + 1
+    while not lock.waiters and time.monotonic() < deadline:
+        time.sleep(WAIT_SECONDS / 10)
+    return waiter
 
 
 def _free_while_let_go(lock: WaitedLock) -> bool:

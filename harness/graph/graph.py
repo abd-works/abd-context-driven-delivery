@@ -6,6 +6,7 @@ import re
 import threading
 from bisect import insort_right
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterable, Iterator, Optional
@@ -14,8 +15,6 @@ from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterable, Iterator, 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
-from harness.drawio.drawio import UnreadableDrawio
-from harness.whiteboard.whiteboard import UnreadableBoard
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -38,6 +37,7 @@ from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
 from harness.graph.graph_reads import GraphReads
+from harness.graph.graph_synch import SYNCH_TURN_SECONDS, GraphSynch
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
 from harness.graph.violation_correction import ViolationCorrections
 from harness.graph.graph_rules_collection import GraphRule, GraphRulesCollection
@@ -2532,8 +2532,8 @@ class Graph(GraphExplorer):
         self.render_stamps = RenderStamps(self._written_as_is)
         # Held while a synch writes the changes the formats are behind on (``synch``), so two never write one change.
         self._synching = threading.Lock()
-        # The key of each fidelity's format whose write failed in the synch running now, which its later passes skip.
-        self._failed_in_synch: set[str] = set()
+        # How long a synch writes before it lets the edits waiting for its turn be made (*GraphSynch*).
+        self.synch_turn_seconds = SYNCH_TURN_SECONDS
         # Whether an edit made now puts off building its tool's answer, as each edit of a batch but the last does
         # (NodeBatch), since its answer is not sent and a node tool answers its whole model.
         self.answers_put_off = False
@@ -2608,40 +2608,31 @@ class Graph(GraphExplorer):
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
-        # The edit's turn first, then the synch's: a synch writes the log's changes as an edit does, into the writes and
-        # passes an edit or a batch holds, and one written beside a batch broke the batch's writes (card b9cd2b3b9702).
-        with self.changes.taking_turns, self._synching:
-            # A drawing changed by hand is taken as it is, as its refusal told the chat, so each change is drawn on it.
-            self.render_stamps.taken_as_they_are()
-            return self._synched_all(call or ToolCall())
+        # A drawing changed by hand is taken as it is, as its refusal told the chat, so each change is drawn on it.
+        self.render_stamps.taken_as_they_are()
+        return GraphSynch(self, call or ToolCall(), self.synch_turn_seconds).answered()
 
-    def _synched_all(self, call: ToolCall) -> FormatsSynched:
-        """Write every change each active format has not written, as ``synch`` says, while the synch is held, its passes
+    def synched_in_turn(self, synch: GraphSynch) -> bool:
+        """Write the changes each active format has not written, as ``synch`` says, for one turn of synch, its passes
         held as a batch's are (``ChangeLog.passes_held``): each format's last position is kept on disk once, when the
-        synch ends, never a line and a flush for every change passed (GitHub #201). A format whose write failed is
-        not synched again by the synch's later passes, so its failure is told once and the write not tried again."""
-        written, caught_up = 0, None
-        log = self.changes
-        self._failed_in_synch = set()
-        with log.passes_held(lambda passed, position: None):
-            self._names_left_written()
+        turn ends, never a line and a flush for every change passed (GitHub #201). A format whose write failed is
+        not synched again by the synch's later passes, so its failure is told once and the write not tried again.
+        Whether nothing is left to write."""
+        synch.turn_begun()
+        caught_up = None
+        with self.changes.passes_held(lambda passed, position: None):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:
-                caught_up = sum(self._synched(each, call) for each in self.active_fidelity_formats if each.key not in self._failed_in_synch)
-                written += caught_up
-        behind = [(each, log.waiting_for(each)) for each in self.active_fidelity_formats]
-        waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
-        return FormatsSynched(written, log.last_position, waiting)
+                caught_up = sum(self._synched(each, synch) for each in self.active_fidelity_formats if each.key not in synch.failed)
+                synch.written += caught_up
+                if synch.is_turn_over:
+                    return False
+        return True
 
-    def _names_left_written(self) -> None:
-        """Have each code format write the names its files still give nodes as they were called before a rename the log
-        keeps (``PersistentNode.names_left_written``), before any change waiting is written: a change made under the new
-        name finds nothing in such a file (issue #231). A replay as the graph loads reads no file again, so it leaves
-        them to ``graph.synch``. A write that raises is told as the format's failed write of the last of those renames,
-        and the synch goes on."""
-        if self.replaying_log:
-            return
+    def renames_left(self) -> list[tuple[type[PersistentNode], list[NodeChange], str]]:
+        """Each code format, with the renames the log keeps of one kind of node it may have files that still name as
+        before one of them, and that kind (``GraphSynch``, issue #231)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
@@ -2650,12 +2641,7 @@ class Graph(GraphExplorer):
             if change.operation == "rename" and change.node_type in PersistentNode.kinds:
                 renames.setdefault((change.practice, change.node_type), []).append(change)
         formats = dict.fromkeys((each.practice, each.format) for each in self.active_fidelity_formats if Format(each.format).is_code)
-        for (practice, node_type), changes in renames.items():
-            for format in (format for named, format in formats if named == practice):
-                try:
-                    PersistentNode.kinds[node_type].names_left_written(self, changes, format)
-                except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
-                    self.failures_told.failed(FailedWrite(changes[-1], format, changes[-1].file, f"{type(raised).__name__}: {raised}"))
+        return [(PersistentNode.kinds[node_type], changes, format) for (practice, node_type), changes in renames.items() for named, format in formats if named == practice]
 
     @mcp
     @agent_tool
@@ -2699,56 +2685,54 @@ class Graph(GraphExplorer):
             self.replaying_log = True
             try:
                 # Each change is replayed in the project the graph was read from, whose open session keeps it.
-                return self._synched_all(ToolCall({}, self.scope.folder))
+                synch = GraphSynch(self, ToolCall({}, self.scope.folder), None)
+                self.synched_in_turn(synch)
+                return synch.formats_synched
             finally:
                 self.replaying_log = False
                 self._synching.release()
         finally:
             turns.release()
 
-    def _synched(self, written: FidelityFormat, call: ToolCall) -> int:
-        log, format = self.changes, written.format
-        behind = log.waiting_for(written)
-        failed = log.failed_file_of(format)
-        # A replay as the graph loads reads no file again: the call that loaded it would wait on the read.
-        if failed is not None and not self.replaying_log and self.manifest is not None and self.manifest.file_key.changed_since_read(failed):
-            try:
-                self.reads.refresh([str(failed)], apart=False, checks=False)
-            except (UnreadableDrawio, UnreadableBoard) as unreadable:
-                # The file its last write failed on still cannot be read: the format stays failed, its changes waiting.
-                log.failed(format, str(unreadable), failed, log.failed_at(format))
-                return 0
+    def _synched(self, written: FidelityFormat, synch: GraphSynch) -> int:
+        """Write in a fidelity's format (written) each change it has not written, in the order made, until one stops it or
+        synch's turn is over; how many it has written, or passed, since."""
+        behind = self.changes.waiting_for(written)
         for change in behind:
-            if log.position_of(written) >= change.position:
-                # Written since the changes waiting were listed, as a replay of an earlier change writes a later one.
-                continue
-            if log.has_taken(written, change.position):
-                log.passed(written, change.position)
-                continue
-            try:
-                node, moved_on = self._found_for(change, call)
-            except LookupError as gone:
-                if self._removal_held(change, format) or self._removal_written(change, format, call) or self._removed_later(change):
-                    log.passed(written, change.position)
-                    continue
-                failed = self._not_found(change, format, gone)
-                log.failed(format, failed.said, self._on_disk(replace(change, file=failed.file)), change.position)
-                self.failures_told.failed(failed)
-                self._failed_in_synch.add(written.key)
+            if synch.is_turn_over or not self._synched_change(written, change, synch):
                 break
-            if written not in node.fidelity_formats_of(format):
-                # A change logged before changes named their practice, made on another practice's node.
+            synch.moved_on()
+        return len(behind) - len(self.changes.waiting_for(written))
+
+    def _synched_change(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
+        """Write change in a fidelity's format (written), or pass it there when the format holds it already; whether the
+        format goes on to its next change."""
+        log, format = self.changes, written.format
+        if log.position_of(written) >= change.position:
+            # Written since the changes waiting were listed, as a replay of an earlier change writes a later one.
+            return True
+        if log.has_taken(written, change.position):
+            log.passed(written, change.position)
+            return True
+        try:
+            node, moved_on = self._found_for(change, synch.call)
+        except LookupError as gone:
+            if self._removal_held(change, format) or self._removal_written(change, format, synch.call) or self._removed_later(change):
                 log.passed(written, change.position)
-                continue
-            if self._held_by_own_file(node, format, change, moved_on):
-                log.passed(written, change.position)
-                continue
-            if not self._written_or_told(node, format, change):
-                self._failed_in_synch.add(written.key)
-                break
-            if log.position_of(written) < change.position:
-                break
-        return len(behind) - len(log.waiting_for(written))
+                return True
+            failed = self._not_found(change, format, gone)
+            log.failed(format, failed.said, self.file_on_disk(replace(change, file=failed.file)), change.position)
+            self.failures_told.failed(failed)
+            synch.failed.add(written.key)
+            return False
+        # A change logged before changes named their practice may have been made on another practice's node.
+        if written not in node.fidelity_formats_of(format) or self._held_by_own_file(node, format, change, moved_on):
+            log.passed(written, change.position)
+            return True
+        if not self._written_or_told(node, format, change):
+            synch.failed.add(written.key)
+            return False
+        return log.position_of(written) >= change.position
 
     def _not_found(self, change: NodeChange, format: str, gone: LookupError) -> FailedWrite:
         """The failed write of change in format, whose node the graph no longer holds where the change and the changes
@@ -2772,7 +2756,7 @@ class Graph(GraphExplorer):
             return FailedWrite(change, format, change.file, f"the graph loaded without {named} where the change puts it, and a load reads no file again, so the change waits for graph.synch, which reads {change.file} again and writes it")
         return HandEditConflict(change, format, change.file, str(gone))
 
-    def _on_disk(self, change: NodeChange) -> Path:
+    def file_on_disk(self, change: NodeChange) -> Path:
         """The file change was made in, on disk: change names it from its practice's source root, as its nodes do, and the
         next synch reads it again from there once it is changed by hand."""
         root = self.practices.roots_by_key.get(change.practice) or self.scope.folder
@@ -3090,6 +3074,14 @@ class Graph(GraphExplorer):
     def set_overlays(self, overlays: list[str], call: ToolCall | None = None) -> AppliedOverlays:
         """Apply pattern overlays, folders holding practices/, and rebuild the explorer tree from the open folder; answer with the graph's inventory."""
         return AppliedOverlays(self.reads.apply_overlays(overlays, _builds_apart(call)))
+
+    @contextmanager
+    def synch_turn(self) -> Iterator[None]:
+        """Hold the turn a synch writes in while the block runs: the edit's turn first, then the synch's. A synch writes
+        the log's changes as an edit does, into the writes and passes an edit or a batch holds, and one written beside a
+        batch broke the batch's writes (card b9cd2b3b9702)."""
+        with self.changes.taking_turns, self._synching:
+            yield
 
 
 def _builds_apart(call: ToolCall | None) -> bool:

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 
+from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.file_lines import long_path
 from harness.graph.removal_places import NAMED_BEFORE_CLAUDE_ARTIFACT, RemovalPlaces, format_named_now
 from harness.annotations.name import Name
@@ -267,32 +268,23 @@ class EditTurn:
     """The turn the edits of one change log take (``ChangeLog.taking_turns``): a lock one thread holds at a time, as
     many times as it takes it, that knows which thread holds it, so a caller asks whether it holds the turn
     (``is_held_here``) without reaching into the lock: ``RLock._is_owned`` is CPython's own, kept by no promise (card
-    5503fe95fede)."""
+    5503fe95fede). Its wait counts as the thread waiting, and a call that waits for it tells its caller which call has it
+    (*WaitedLock*): an edit waiting for a long synch was told to the person as holding a thread of the cdd server for
+    over ten seconds (issue #232)."""
 
     def __init__(self) -> None:
-        self._lock = threading.RLock()
-        # The thread holding the turn and how many times it took it; none and 0 while no thread holds it.
-        self._holder: int | None = None
-        self._depth = 0
+        self._lock = WaitedLock()
 
-    def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
-        """Take the turn, waiting for another holder unless blocking is false, at most timeout seconds when given;
-        whether it was taken."""
-        taken = self._lock.acquire(blocking, timeout)
-        if taken:
-            self._holder = threading.get_ident()
-            self._depth += 1
-        return taken
+    def acquire(self, blocking: bool = True) -> bool:
+        """Take the turn, waiting for another holder unless blocking is false; whether it was taken."""
+        if not blocking:
+            return self._lock.take_if_free()
+        self._lock.take()
+        return True
 
     def release(self) -> None:
         """Let go of the turn this thread took once. A thread that does not hold it fails as the lock does, and the
         count and the holder stay as they were (card f2a3244065d2)."""
-        if not self.is_held_here:
-            self._lock.release()
-            return
-        self._depth -= 1
-        if self._depth == 0:
-            self._holder = None
         self._lock.release()
 
     def __enter__(self) -> EditTurn:
@@ -305,7 +297,12 @@ class EditTurn:
     @property
     def is_held_here(self) -> bool:
         """Whether this thread holds the turn now."""
-        return self._holder == threading.get_ident()
+        return self._lock.is_held_here
+
+    def give_way(self) -> None:
+        """Wait until each edit waiting now for the turn has taken it, as a synch does between its turns
+        (*GraphSynch*)."""
+        self._lock.give_way()
 
 
 class ChangeLog:

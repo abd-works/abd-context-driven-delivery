@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterator, List, Optional, Tuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -2282,10 +2282,10 @@ class Story(CodeHeld):
         return put and added.steps_put_in_code(format)
 
     @classmethod
-    def names_left_written(cls, graph: Any, renames: List[NodeChange], format: str) -> None:
+    def names_left_written(cls, graph: Any, renames: List[NodeChange], format: str) -> Iterator[list[str]]:
         """Write the name each story has on its story map in each story test of format that still names it as the map did
         before one of renames (*StoryNamesInCode* ``left_written``)."""
-        StoryNamesInCode(graph, graph.practices.named(renames[-1].practice), format).left_written(renames)
+        return StoryNamesInCode(graph, graph.practices.named(renames[-1].practice), format).left_written(renames)
 
     def _scenario_added_at(self, path: str, change: NodeChange) -> "Scenario":
         """The scenario change added, at path under the story: the one its map holds there, else, for a story shown

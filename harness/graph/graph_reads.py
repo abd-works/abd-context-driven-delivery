@@ -649,9 +649,7 @@ class GraphReads:
         try:
             waiting = graph.practices_behind_on_log()
             if waiting:
-                # Held here, so a load another call makes now is waited for, never read as last held.
-                with self.taken():
-                    self._made_current(apart, waiting, None)
+                self.made_current_waiting(apart, waiting, None)
             self._replaying_on = threading.current_thread()
             try:
                 graph.replayed_from_log()
@@ -710,7 +708,7 @@ class GraphReads:
         while True:
             if self._read_first_or_waited(practices if practices is not None else drawn):
                 return None
-            if practices is not None and self.holds_whole_read and not self._unchecked.intersection(practices):
+            if practices is not None and self.holds_checked(practices):
                 # Objects loaded through the API from a graph already loaded and checked read no file: every edit changes
                 # the nodes and writes the files from them, and files are read only on load, when a command asks for a
                 # refresh, or when a view shows a file changed by hand (``read_changed_by_hand``). A graph held as it was
@@ -1328,6 +1326,17 @@ class GraphReads:
                 graph.scope = LoadScope(graph.scope.folder)
                 self.load(False, apart)
         return graph
+
+    def made_current_waiting(self, apart: bool, practices: list[str], files: list[Path] | None) -> None:
+        """Make the graph current for practices as ``current`` does, waiting for a change another call is making rather
+        than read the graph as last held, since what follows writes from it."""
+        with self.taken():
+            self._made_current(apart, practices, files)
+
+    def holds_checked(self, practices: list[str]) -> bool:
+        """Whether the graph holds the whole working copy as read, with every file of practices checked since it was
+        opened on its saved graph, so loading a node of theirs reads no file."""
+        return self.holds_whole_read and not self._unchecked.intersection(practices)
 
     def _read_named(self, progress: str, apart: bool) -> int:
         """Build each chosen practice from only the files the graph's scope names, as they are now, and run its rules on

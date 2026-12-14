@@ -9,7 +9,7 @@ import inspect
 import json
 import os
 import typing
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, TypeVar
@@ -902,10 +902,13 @@ class PersistentNode(ModelNode):
         return True
 
     @classmethod
-    def names_left_written(cls, graph: Any, renames: list[NodeChange], format: str) -> None:
+    def names_left_written(cls, graph: Any, renames: list[NodeChange], format: str) -> Iterator[list[str]]:
         """Write the name each node of this kind has now in each file of format, a code format that has passed renames,
         the renames of its nodes graph's change log keeps, that still names the node as it was called before one of them
-        (issue #231); nothing for a kind whose renames each format writes or tells as failed."""
+        (issue #231), answering after each write, and before the first, the files the graph reads again before the next,
+        each by its whole path, so a synch reads them with the turn edits take let go of (*GraphSynch*); nothing for a
+        kind whose renames each format writes or tells as failed."""
+        return iter(())
 
     @classmethod
     def removal_replayed_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> bool:

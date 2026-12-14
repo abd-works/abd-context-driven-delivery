@@ -7,9 +7,8 @@ from the change log's renames, each joined by path, never by a hand edit (issue 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable, Iterator
 
 from harness.graph.file_lines import long_path
 from harness.graph.persistent_node import OwnLinesNotWritten
@@ -56,6 +55,8 @@ class StoryNamesInCode:
         self._graph = graph
         self._practice = practice
         self._format = format
+        # Every change the log keeps, with the last position it was read at (``_changes``).
+        self._changes_read: tuple[int, ChangesSince] | None = None
 
     def named(self, path: str, name: str) -> bool:
         """Name the story at path name in the block of each of its scenarios that names it, each rendered through the
@@ -86,18 +87,26 @@ class StoryNamesInCode:
                 block = self._naming(left.old_path)[0]
                 raise StoryNamedAsBefore(node, edit, block.node.places[self._format].file, left, self._story_at(left.old_path).name)
 
-    def left_written(self, renames: list[NodeChange]) -> None:
-        """Write the name each story has on its map in each story test that still names it as before one of renames, and
-        have the graph read those story tests again, so each scenario is held under its story. A story test the graph
-        read before the rename holds the old name only in its text, so one whose text still quotes a story's old name
-        is read again first."""
-        self._read_again(self._quoting_old_names(renames))
-        for left in self._left():
+    def left_written(self, renames: list[NodeChange]) -> Iterator[list[str]]:
+        """Write the name each story has on its map in each story test that still names it as before one of renames,
+        answering the story tests the graph reads again before the next write, so each scenario is held under its story:
+        the caller reads them with the turn edits take let go of (*GraphSynch*), so the stories left are found again
+        after each read. A story test the graph read before the rename holds the old name only in its text, so one whose
+        text still quotes a story's old name is read again first."""
+        yield self._on_disk(self._quoting_old_names(renames))
+        written: set[str] = set()
+        read_again: set[str] = set()
+        while left := next((each for each in self._left() if each.old_path not in written), None):
             files = {block.node.places[self._format].file for block in self._naming(left.old_path)}
             # Read again first where changed by hand since, so the edit is kept and written on.
-            self._read_again(self._changed_since_read(files))
+            changed = [file for file in self._changed_since_read(files) if file not in read_again]
+            if changed:
+                read_again.update(changed)
+                yield self._on_disk(changed)
+                continue
             self.named(left.old_path, left.story.name)
-            self._read_again(files)
+            written.add(left.old_path)
+            yield self._on_disk(files)
 
     def _quoting_old_names(self, renames: list[NodeChange]) -> list[str]:
         """Each story test, in the folder a renamed story's old path or its sub-epic's names, with a scenario that names
@@ -177,16 +186,17 @@ class StoryNamesInCode:
 
         return Scenario.kind_written_by(self._practice.formats.adapter_class(self._format)).named(name)
 
-    def _read_again(self, files: Iterable[str]) -> None:
-        """Have the graph read files, named from the source root, again, checking no rule."""
-        paths = [str(self._root / file) for file in files]
-        if paths:
-            self._graph.reads.refresh(paths, apart=False, checks=False)
+    def _on_disk(self, files: Iterable[str]) -> list[str]:
+        """The whole path of each of files, named from the source root."""
+        return [str(self._root / file) for file in sorted(files)]
 
-    @cached_property
+    @property
     def _changes(self) -> ChangesSince:
-        """Every change the log keeps, read once for every path followed through them."""
-        return self._graph.changes.changes_since(0)
+        """Every change the log keeps, read once for every path followed through them while no edit adds one."""
+        last = self._graph.changes.last_position
+        if self._changes_read is None or self._changes_read[0] != last:
+            self._changes_read = last, self._graph.changes.changes_since(0)
+        return self._changes_read[1]
 
     @property
     def _writing(self) -> Any:

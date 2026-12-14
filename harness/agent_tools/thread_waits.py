@@ -442,3 +442,14 @@ class WaitedLock:
             return True
         self._lock.release()
         return False
+
+    def give_way(self) -> None:
+        """Wait until each thread waiting now to take the lock has taken it, as a thread that lets go of the lock and
+        means to take it again at once does: a lock let go of and taken again goes to the thread running, and the
+        threads waiting would wait on. Called by a thread that does not hold the lock."""
+        waiting = self.waiters
+        if not waiting:
+            return
+        with THREAD_WAITS.waiting():
+            while waiting & self.waiters:
+                time.sleep(GIVE_WAY_SECONDS)

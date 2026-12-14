@@ -5,6 +5,8 @@ and is told once, its format not synched again by the synch's later passes (issu
 synch over hundreds of changes held a server thread for over a minute, appending and syncing one line per change)."""
 
 import shutil
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,7 +16,8 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import ToolCall
 from harness.drawio.drawio import UnreadableDrawio
 from harness.graph import change_log
-from harness.graph.change_log import ChangeLog, FidelityFormat, NodeChange
+from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.graph.change_log import ChangeLog, EditTurn, FidelityFormat, NodeChange
 from harness.graph.graph import Graph
 from harness.graph.load_scope import LoadScope
 from harness.graph.persistent_node import PersistentNode, PersistentNodeNotFound
@@ -28,6 +31,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS  # noqa: E402
 
 _MARKDOWN = FidelityFormat("shop", "map", "markdown")
 _DRAWING = FidelityFormat("shop", "map", "drawio")
+_PYTHON = FidelityFormat("shop", "tests", "python")
 _CHANGES = 40
 
 
@@ -114,6 +118,84 @@ class _HeldGraph(_ShopGraph):
 
     def _found_for(self, change: NodeChange, call: ToolCall):
         return self.node, False
+
+
+def _is_free(turn: EditTurn) -> bool:
+    """Whether another thread could take turn now, as an edit another call makes takes it."""
+    free: list[bool] = []
+
+    def take() -> None:
+        free.append(turn.acquire(blocking=False))
+        if free[0]:
+            turn.release()
+
+    edit = threading.Thread(target=take)
+    edit.start()
+    edit.join()
+    return free[0]
+
+
+class _ReadsSeen:
+    """The graph's reads, reading nothing: each read a synch asks for kept to be read, with whether the turn edits take
+    was free while it ran."""
+
+    def __init__(self, changes: ChangeLog) -> None:
+        self._changes = changes
+        self.made_current: list[tuple[list[str], list[str]]] = []
+        self.read_again: list[list[str]] = []
+        self.free_while_read: list[bool] = []
+
+    def made_current_waiting(self, apart: bool, practices: list[str], files: list[Path]) -> None:
+        self.free_while_read.append(_is_free(self._changes.taking_turns))
+        self.made_current.append((practices, [file.as_posix() for file in files]))
+
+    def holds_checked(self, practices: list[str]) -> bool:
+        return bool(self.made_current)
+
+    def refresh(self, files: list[str], apart: bool, checks: bool) -> None:
+        self.free_while_read.append(_is_free(self._changes.taking_turns))
+        self.read_again.append(files)
+
+
+class _EditedMeanwhileNode(_BehindNode):
+    """A node the shop map's drawing is behind on, each change it writes kept to be read by its position; an edit of
+    another call starts to wait for the turn while it writes the first, and is kept beside them once it has it."""
+
+    def __init__(self, changes: ChangeLog) -> None:
+        super().__init__(changes)
+        self.made: list[int | str] = []
+        self.edit = threading.Thread(target=self._edited, daemon=True)
+
+    def _edited(self) -> None:
+        turn = self._changes.taking_turns
+        with turn:
+            self.made.append("the edit")
+
+    def write_in(self, format: str, change: NodeChange) -> None:
+        if not self.made:
+            self.edit.start()
+            deadline = time.monotonic() + 0.05
+            while not THREAD_WAITS.is_waiting(self.edit.ident) and time.monotonic() < deadline:
+                time.sleep(0.001)
+        self.made.append(change.position)
+        super().write_in(format, change)
+
+
+class _RenamedNode(PersistentNode):
+    """A kind of node two files still name as before its rename, each read again by the graph before the next."""
+
+    @classmethod
+    def names_left_written(cls, graph, renames: list[NodeChange], format: str):
+        yield ["shop/cart_test.py"]
+        yield ["shop/basket_test.py"]
+
+
+class _CodedGraph(_HeldGraph):
+    """The shop map's graph, whose one active format is its tests' Python."""
+
+    @property
+    def active_fidelity_formats(self) -> list[FidelityFormat]:
+        return [_PYTHON]
 
 
 def _removal(kind: type, at: int) -> NodeChange:
@@ -253,10 +335,11 @@ with description("graph.synch over many changes of its change log"):
             self.graph.manifest = SimpleNamespace(file_key=SimpleNamespace(changed_since_read=lambda path: True))
             self.graph.reads = SimpleNamespace(refresh=unreadable)
             self.graph.changes.failed("drawio", "map.drawio is open elsewhere", self.drawing, 1, through=3)
-            self.synched = self.graph._synched(_DRAWING, ToolCall())
+            self.graph.changes.passed(_MARKDOWN, 3)
+            self.synched = self.graph.synch(ToolCall())
 
         with it("should write no change"):
-            expect(self.synched).to(equal(0))
+            expect(self.synched.written).to(equal(0))
 
         with it("should say the file cannot be read"):
             expect(self.graph.changes.failure_of("drawio")).to(equal("map.drawio is not a drawing"))
@@ -277,3 +360,53 @@ with description("graph.synch over many changes of its change log"):
 
         with it("should write it through the node's write of a format behind, which finishes it once no format is behind"):
             expect(self.graph.node.written_behind).to(equal(["drawio"]))
+
+    # Issue #232: a synch read each changed file it needed holding the turn edits take, so no edit of any practice was made
+    # for over four minutes after a restart.
+    with context("whose changes were made in files changed since the graph read them"):
+        with before.all:
+            self.graph = _HeldGraph(self.folder / "changed")
+            self.reads = self.graph.reads = _ReadsSeen(self.graph.changes)
+            for at, file in enumerate(["shop/map.json", "shop/cart.json", "shop/map.json"], start=1):
+                kind = f"{_GoneNode.__module__}.{_GoneNode.__qualname__}"
+                self.graph.changes.append(NodeChange(kind, f"shop/screen-{at}", file, "rename", {"name": f"Screen {at}"}, practice="shop"))
+            self.graph.changes.passed(_MARKDOWN, 3)
+            self.synched = self.graph.synch(ToolCall())
+
+        with it("should leave the turn edits take free while the files are read"):
+            expect(self.reads.free_while_read).to(equal([True]))
+
+        with it("should read the files of every change waiting in one read of their practice"):
+            expect(self.reads.made_current).to(equal([(["shop"], ["shop/map.json", "shop/cart.json"])]))
+
+        with it("should write every change once they are read"):
+            expect((self.synched.written, self.synched.waiting)).to(equal((3, [])))
+
+    with context("that an edit waits for while it writes"):
+        with before.all:
+            self.graph = _HeldGraph(self.folder / "waited")
+            self.graph.synch_turn_seconds = 0
+            self.node = self.graph.node = _EditedMeanwhileNode(self.graph.changes)
+            for at in range(1, 5):
+                self.graph.changes.append(_removal(_GoneNode, at))
+            self.graph.changes.passed(_MARKDOWN, 4)
+            self.graph.synch(ToolCall())
+            self.node.edit.join()
+
+        with it("should let the edit be made before its last change is written"):
+            expect(self.node.made.index("the edit")).to(equal(1))
+
+        with it("should write the changes in the order made"):
+            expect([made for made in self.node.made if made != "the edit"]).to(equal([1, 2, 3, 4]))
+
+    with context("that finds files still naming a node as before its rename"):
+        with before.all:
+            self.graph = _CodedGraph(self.folder / "left")
+            self.reads = self.graph.reads = _ReadsSeen(self.graph.changes)
+            kind = f"{_RenamedNode.__module__}.{_RenamedNode.__qualname__}"
+            self.graph.changes.append(NodeChange(kind, "shop/basket", "shop/map.json", "rename", {"name": "Trolley"}, node_name="Basket", practice="shop"))
+            self.graph.changes.passed(_PYTHON, 1)
+            self.graph.synch(ToolCall())
+
+        with it("should leave the turn edits take free while it reads those files again"):
+            expect((self.reads.read_again, self.reads.free_while_read)).to(equal(([["shop/cart_test.py"], ["shop/basket_test.py"]], [True, True])))
