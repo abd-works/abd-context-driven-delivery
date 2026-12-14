@@ -322,6 +322,18 @@ Passes a tool's progress on to its chat at most four times a second.
 ------
 ----
 
+## ServerWatch
+
+Holds the cdd server's own work to the targets CDD writes for it: each chat's call by the size of its work or the seconds its thread runs Python, and the memory of the server and its worker processes. Tells each limit passed, with what slowed it.
+
+------
++ breaks: list[Break]
+----
++ hold_to(targets: list[Target])
++ names_work_with(named: WorkNamer)
++ reads_targets_with(read: Callable[[], Iterable[Target]])
++ tell_with(tell: Teller | None): Teller | None
++ began(run: RunOnServer): WatchedAction | None
 ## Mcp : Destination
 
 `@mcp` on an operation: install publishes it as the MCP tool `{toolset}.{operation}` of the one `cdd` server, whose entry McpInstallation writes to the IDE's MCP config (`.mcp.json`, `~/.claude.json`).
