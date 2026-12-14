@@ -85,7 +85,7 @@ function Remove-RunFolder {
     # Windows PowerShell 5.1 cannot remove a path past 260 characters ("Could not find a part of the path"), as the specs
     # of long story test paths make; the \\?\ prefix lets it. Each pass removes what it can and the run looks again until
     # the folder is gone, since a folder reaper may be removing the same files. A folder that stays is named with the
-    # error, so nobody finds it later.
+    # error, so nobody finds it later, and answered with the error, so the run fails by it; nothing once it is gone.
     param([string]$Folder)
     $long = "\\?\$Folder"
     $deadline = (Get-Date).AddSeconds($runFolderRemovalSeconds)
@@ -98,7 +98,9 @@ function Remove-RunFolder {
     if (Test-Path -LiteralPath $long) {
         if (-not $reason) { $reason = "it is still there" }
         Write-Host -ForegroundColor Red "COULD NOT REMOVE the run folder $Folder : $reason"
+        return $reason
     }
+    return ""
 }
 
 function Remove-FolderTree {
@@ -153,7 +155,7 @@ function Remove-StaleRunFolders {
     $cutoff = (Get-Date).AddHours(-$staleRunHours)
     Get-ChildItem -LiteralPath $Temp -Directory -Filter "$runFolderPrefix*" -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -lt $cutoff } |
-        ForEach-Object { Remove-RunFolder $_.FullName }
+        ForEach-Object { $null = Remove-RunFolder $_.FullName }
 }
 
 function Set-RunTemp {
@@ -612,7 +614,7 @@ try {
     Pop-Location
     $env:TEMP = $script:shellTemp
     $env:TMP = $script:shellTmp
-    Remove-RunFolder $script:runTemp
+    $script:runFolderLeft = Remove-RunFolder $script:runTemp
 }
 
 # A run that stopped before counting its files proved nothing, so it fails.
@@ -631,6 +633,11 @@ if ($leftBehindBatches -gt 0) {
 }
 foreach ($relative in $failed) {
     Write-Host "FAILED $relative"
+}
+# A run folder left behind fails the run though its specs passed: folders left in %TEMP% are what filled the drive.
+if ($script:runFolderLeft) {
+    Write-Host "FAILED the run folder $($script:runTemp) stayed: $($script:runFolderLeft)"
+    exit 1
 }
 if ($failed.Count -gt 0) { exit 1 }
 exit 0

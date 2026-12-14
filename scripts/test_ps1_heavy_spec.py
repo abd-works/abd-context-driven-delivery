@@ -317,3 +317,11 @@ with description("the run folder of a run whose spec left a process running in i
 
     with it("should name the run folder it could not remove"):
         expect(self.run.stdout).to(contain(f"COULD NOT REMOVE the run folder {self.temp}"))
+
+    # Card 50d8f576ad58: the run named the folder in red but exited 0 once its specs passed, and a folder left behind is
+    # what filled the drive.
+    with it("should exit 1 though its spec passed"):
+        expect((self.run.stdout.count("1/1 files passed"), self.run.returncode)).to(equal((1, 1)))
+
+    with it("should fail the run by the folder it left"):
+        expect(self.run.stdout).to(contain(f"FAILED the run folder {self.temp}"))
