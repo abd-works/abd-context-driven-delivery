@@ -109,8 +109,11 @@ function Remove-FolderTree {
     # repository's folders carries Windows' read-only mark, and one marked hidden or system is refused as well ("Access
     # to the path is denied"), so each mark is cleared before the removal. A link to a folder (a junction, as a spec makes
     # to a virtual environment or another checkout's .sessions) is removed as a link and never walked into, since the
-    # folder it leads to is not the run's.
+    # folder it leads to is not the run's: that holds for the folder handed in too, such as a cdd-run-* junction the
+    # stale sweep finds in %TEMP%, whose listing would be the listing of the folder it leads to.
     param([IO.DirectoryInfo]$Folder)
+    # A folder gone before it is reached reads every mark set, as a link does, and its removal finds nothing: no error.
+    if ($Folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { return Remove-FileSystemEntry $Folder }
     $reason = ""
     try {
         $entries = @($Folder.GetFileSystemInfos())
