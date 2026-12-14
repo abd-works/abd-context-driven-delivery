@@ -131,6 +131,12 @@ class PracticeReading:
         such as whether it ``carries_edges`` this time, which the refresh asks as it drops them. Most practices need
         nothing."""
 
+    def nodes_kept(self, files: list[Path]) -> list[Node]:
+        """The nodes read from files that a refresh of files, which has begun (``refresh_begins``), keeps with their
+        edges, since the practice's read of the files gives each again just as it is but for its lines, which that read
+        moves; none for a practice that reads every node of a file again."""
+        return []
+
     def refresh_ends(self) -> None:
         """The refresh just built is done: let go of what the practice kept of the nodes it replaced for its next read,
         such as the nodes touched since a reading last read them, so they are freed now, not at the next refresh. Most

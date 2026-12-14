@@ -46,3 +46,30 @@ with description("an edge a refresh keeps to a node it dropped, to lead to the n
         with it("should be led nowhere, since it went with that node"):
             self.in_graph.loading.carry_edges()
             expect(self.edges.of("invokes")).to(be_empty)
+
+
+# Card 6a49c46a2354: one description changed on the story map dropped and read again every node of the map, 900 on this
+# repository.
+with description("the nodes read from a file a refresh reads again"):
+    with before.each:
+        graph = Graph()
+        graph.reads.open(Path("."))
+        self.practice = graph.practices.named("clean_engineering")
+        self.in_graph = self.practice.reading.in_graph
+        self.pay, self.total = _operation(self.practice, "pay"), _operation(self.practice, "total")
+        self.files = [Path("shop/pay.py").resolve(), Path("shop/total.py").resolve()]
+
+    with it("should all be dropped, for a practice that keeps none"):
+        self.in_graph.loading.forget_files(self.files)
+        expect(self.in_graph.nodes("Operation")).to(be_empty)
+
+    with context("one of which its practice keeps as it is"):
+        with before.each:
+            self.practice.reading.nodes_kept = lambda files: [self.pay]
+            self.dropped = self.in_graph.loading.forget_files(self.files)
+
+        with it("should be dropped but for that one"):
+            expect(self.in_graph.nodes("Operation")).to(equal([self.pay]))
+
+        with it("should answer only the dropped one as dropped, so the kept one keeps its edges"):
+            expect(self.dropped).to(equal({id(self.total)}))
