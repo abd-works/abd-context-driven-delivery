@@ -202,7 +202,9 @@ with description("a session's story map with its markdown, drawing and whiteboar
             with before.all:
                 _open_aligned(self)
                 (self.project / BOARD).unlink()
-                moved = _with_card_moved(self.drawing.read_text(encoding="utf-8"), "Change Cart Line Quantity", "777")
+                # Moved a little left, still before Remove Cart Line: a card moved past the next story's card reads back
+                # in another order, and a render lays that epic out afresh so the drawing keeps the markdown's (quill-04).
+                moved = _with_card_moved(self.drawing.read_text(encoding="utf-8"), "Change Cart Line Quantity", "20")
                 self.drawing.write_text(_without_card(moved, "Remove Cart Line"), encoding="utf-8")
 
             with it("should report the whiteboard missing and the drawing lacking the story"):
@@ -230,7 +232,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
 
                 with it("should keep the card a person moved where they put it"):
                     card = re.search(CARD.format(name="Change Cart Line Quantity"), self.drawing.read_text(encoding="utf-8"), flags=re.S).group(0)
-                    expect(card).to(contain('<mxGeometry x="777"'))
+                    expect(card).to(contain('<mxGeometry x="20"'))
 
         with context("that a story was added to in the markdown alone"):
             with after.all:
