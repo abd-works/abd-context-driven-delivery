@@ -26,6 +26,7 @@ import threading
 import traceback
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
@@ -187,6 +188,13 @@ IDLE_SECONDS_BEFORE_WHOLE = 0.5
 # The most collections a due walk of everything waits for a moment with no order, so the garbage among the frozen
 # objects is freed even while orders never stop coming.
 MOST_COLLECTIONS_BEFORE_WHOLE = 200
+# How many objects the collections after orders on the graph a kept worker holds may freeze, counted since everything it
+# keeps was last walked, before a walk of everything is due: a check of one code file on a copy of this repository's
+# graph froze about 600,000 objects, 40 to 55 MB, much of it the nodes and rule objects it replaced, and twenty such
+# checks between walks held about a gigabyte of garbage frozen (card d2e570a6f3d4). This many is about 100 MB.
+FROZEN_GROWTH_BEFORE_WHOLE = 1_000_000
+# The collector's generations, which hold only the objects made since the last freeze.
+_YOUNG_GENERATIONS = (0, 1, 2)
 
 
 class CollectedBetweenOrders:
@@ -200,30 +208,34 @@ class CollectedBetweenOrders:
     order on the graph the worker holds walks only what that order made: walking the six million objects this
     repository's graph keeps took 2.5 s, which the next check waited behind (card 0691998bc64e). Garbage among the frozen
     objects, such as the nodes a refresh replaced, waits for a collection that walks everything (``collect_whole``):
-    after an order that made a graph of its own, and once ``COLLECTIONS_BETWEEN_WHOLE`` collections have passed
-    (``whole_due``), at the first moment with no order waiting (*OrderLines*), or after ``MOST_COLLECTIONS_BEFORE_WHOLE``
+    after an order that made a graph of its own, and once ``COLLECTIONS_BETWEEN_WHOLE`` collections have passed or they
+    froze ``FROZEN_GROWTH_BEFORE_WHOLE`` objects (``whole_due``), at the first moment with no order waiting (*OrderLines*), or after ``MOST_COLLECTIONS_BEFORE_WHOLE``
     when none comes. Walked after every 21st order, a catch-up's batches, one behind another, each waited 1.1 s every
     5 to 7 s (card 07bd591e640d). The collector is turned on again as it was when the worker stops."""
 
-    def __init__(self) -> None:
-        self._was_on = gc.isenabled()
+    def __init__(self, collector: Any = gc) -> None:
+        self._collector = collector
+        self._was_on = collector.isenabled()
         self._since_whole = 0
+        # How many objects the collections froze since everything kept was last walked, counted as each froze them:
+        # counting every frozen object (``get_freeze_count``) walks them all.
+        self._frozen_since_whole = 0
 
     @property
     def whole_due(self) -> bool:
-        """Whether enough collections passed since everything kept was walked that it is walked at the next moment with
-        no order."""
-        return self._since_whole >= COLLECTIONS_BETWEEN_WHOLE
+        """Whether enough collections passed, or they froze enough objects, since everything kept was walked that it is
+        walked at the next moment with no order."""
+        return self._since_whole >= COLLECTIONS_BETWEEN_WHOLE or self._frozen_since_whole >= FROZEN_GROWTH_BEFORE_WHOLE
 
     def __enter__(self) -> CollectedBetweenOrders:
-        self._was_on = gc.isenabled()
-        gc.disable()
+        self._was_on = self._collector.isenabled()
+        self._collector.disable()
         return self
 
     def __exit__(self, *_exception: object) -> None:
-        gc.unfreeze()
+        self._collector.unfreeze()
         if self._was_on:
-            gc.enable()
+            self._collector.enable()
 
     def collect(self, kept_graph: bool) -> None:
         """Collect the garbage of the order just answered, cycles and all: only what is not frozen when the order was
@@ -232,15 +244,19 @@ class CollectedBetweenOrders:
         if not kept_graph or self._since_whole >= MOST_COLLECTIONS_BEFORE_WHOLE:
             self.collect_whole()
             return
-        gc.collect()
-        gc.freeze()
+        collector = self._collector
+        collector.collect()
+        self._frozen_since_whole += sum(len(collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
+        collector.freeze()
 
     def collect_whole(self) -> None:
         """Collect the garbage among everything the worker keeps, frozen objects included, then freeze what survives."""
-        gc.unfreeze()
+        collector = self._collector
+        collector.unfreeze()
         self._since_whole = 0
-        gc.collect()
-        gc.freeze()
+        self._frozen_since_whole = 0
+        collector.collect()
+        collector.freeze()
 
 
 class OrderLines:

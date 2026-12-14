@@ -19,7 +19,7 @@ from mamba import before, context, description, it
 from harness.graph.graph import Graph
 from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, BuildOrder, BuildStep, BuildTask
 from harness.graph import graph_worker
-from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
+from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, FROZEN_GROWTH_BEFORE_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, file_stamp
@@ -303,6 +303,62 @@ def _frozen_after_collecting() -> int:
 # six million on this repository's graph, 2.5 s that the next check waited behind; the garbage of a check is a small part.
 # A collection that walks everything, after an order that made a graph of its own or after as many orders on the held
 # graph as it collects between walking it all, walks every object of the process: graph_worker_collections_heavy_spec.
+class _CollectorKeeping:
+    """Python's collector as a kept worker uses it, each collection leaving survivors young objects for the worker to
+    freeze, and counting the walks of everything it keeps; it walks nothing itself."""
+
+    def __init__(self, survivors: int) -> None:
+        self._survivors = survivors
+        self.walks = 0
+
+    def isenabled(self) -> bool:
+        return True
+
+    def disable(self) -> None:
+        pass
+
+    def enable(self) -> None:
+        pass
+
+    def collect(self, *_generation: int) -> int:
+        return 0
+
+    def get_objects(self, generation: int | None = None) -> list[None]:
+        return [None] * self._survivors if generation == 2 else []
+
+    def freeze(self) -> None:
+        pass
+
+    def unfreeze(self) -> None:
+        self.walks += 1
+
+
+def _whole_due_after_an_order_freezing(survivors: int, walked_after: bool = False) -> bool:
+    """Whether a walk of everything a kept worker keeps is due after one order on the graph it held whose collection left
+    survivors objects to freeze, and, when walked_after, a walk of everything after it."""
+    collection = CollectedBetweenOrders(_CollectorKeeping(survivors))
+    collection.collect(kept_graph=True)
+    if walked_after:
+        collection.collect_whole()
+    return collection.whole_due
+
+
+# Card d2e570a6f3d4: a check of one code file on a copy of this repository's graph froze about 600,000 objects, 40 to 55
+# MB, much of it garbage, and twenty orders between walks of everything held about a gigabyte of it frozen.
+with description("a kept graph worker whose orders froze many objects since it walked everything it keeps"):
+    with context("as many as it may freeze before a walk"):
+        with it("should be due to walk everything it keeps"):
+            expect(_whole_due_after_an_order_freezing(FROZEN_GROWTH_BEFORE_WHOLE)).to(equal(True))
+
+    with context("fewer than that"):
+        with it("should not be due to walk everything it keeps"):
+            expect(_whole_due_after_an_order_freezing(FROZEN_GROWTH_BEFORE_WHOLE - 1)).to(equal(False))
+
+    with context("that then walked everything"):
+        with it("should not be due to walk everything again"):
+            expect(_whole_due_after_an_order_freezing(FROZEN_GROWTH_BEFORE_WHOLE, walked_after=True)).to(equal(False))
+
+
 with description("the garbage a kept graph worker collects between orders"):
     with context("after an order carried out on the graph it held"):
         with it("should leave what it kept out of the collections after it"):
