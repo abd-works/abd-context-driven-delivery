@@ -26,38 +26,39 @@ Its checked rules read those facts, and validate judges the rest.
 
 ## Guidance
 
-### List every edit combination first, and measure every cell
+### List every combination first, and measure every cell
 
-Before measuring anything, write the table of every edit combination of the practices and overlays the session has on, and hold the work to it. Earlier audits measured only story and code edits with DDD, UX and BDD switched off, so moving a module, moving a class to a new file, changing an aggregate, a screen or a spec were never measured, and nobody could see they were missing.
+Before measuring anything, write the table of every combination the solution's performance depends on, and hold the work to it. Performance work that measures only the operations someone remembers leaves the rest unmeasured, and nobody can see what is missing until a person waits on it.
 
-Work the table out from each practice's `model/schema.yaml`, and each overlay's schema for a practice, never from the edits you can think of. It has two kinds of cell:
-- **An edit cell:** every node type the schemas declare, by every operation, made each way.
-  - The operations are add, move, remove, and a change of each fact and relation the type declares.
-  - The ways are by node tool and by hand, with the graph reading the file.
-- **A refresh cell:** every relation that joins one practice's type to another's, changed while the graph holds both. Examples are a story's `shownOn` screen, a story's `invokes` operation, and a story map with its story test. Measure a combination of three or more practices, such as a class with its spec and its scenario, through each pair a relation joins, and list it as a cell of its own where no pair covers it.
+Work the table out from what the solution itself declares: its domain model, its operations, and its entry points. Never work it out from the cases that come to mind. Each cell is one combination of these:
+- **What is acted on:** every kind of thing the solution keeps, such as each entity, record, document or file type in its domain model.
+- **The operation:** every operation on it. These are create, read, list or search, change of each field and each relationship, move or reorder, and delete, with the bulk forms the solution offers, such as import, export or many at once.
+- **The way in:** every way the operation is reached, such as each screen, API, command line, scheduled job and message consumer. Include a change made outside the product that it must pick up, such as a file edited by hand or a row written by another system.
+- **The size:** each dataset that matters, from empty through typical to the largest the solution must handle. Measure memory growth over many repeats of the operation, not only one run.
+- **The parts touched together:** an operation that crosses modules, services, stores or caches is a cell for that combination of parts. So is one part changing while another holds a copy of it, such as a cache, a search index, a read model or a screen left open.
 
-Write the table to `.context/performance/edit-combinations.md`, one line per cell. Name each cell by the identity its measured facts are kept under, such as `edit/stories/story/change/name/node-tool` or `refresh/stories+ux/story/change/shownOn/by-hand`. Give each line a target, the latest figure, and a status. Then:
-1. Ask the person for a target for each cell, such as `at most 0.3 s on dataset cdd-story-map`, and keep every target already set when you write the table again.
+Write the table to `.context/performance/combinations.md`, one line per cell. Name each cell by the identity its measured facts are kept under, its parts joined in order, such as `order/change-shipping-address/api/ten-thousand-orders`. Give each line a target, the latest figure, and a status. Then:
+1. Ask the person for a target for each cell, such as `at most 0.3 s on dataset ten-thousand-orders`, and keep every target already set when you write the table again.
 2. Measure each cell with a budget test that records the figure under the cell's identity.
 3. Mark each cell met, missed, unmeasured or with no target from the measured fact log, and write the count of cells not yet met above the table.
 
-The work is not done while any cell is not met. The table is the check you are held to, not a list of suggestions: a report that calls performance work finished names the count above the table, and that count is zero. A cell you add for a combination the schemas cannot show says why beside it.
+The work is not done while any cell is not met. The table is the check you are held to, not a list of suggestions: a report that calls performance work finished names the count above the table, and that count is zero. Leave a combination out only when the solution cannot reach it, and say why beside it, so the person can tell an impossible case from a forgotten one.
 
 ### Name a target only where the risk is real
 
-At Discovery, name a speed or memory target on an epic or a story only where a source shows the risk. Good sources are a slowdown someone measured, a dataset that grows, or a person who waited. A target nobody needed costs a budget test on every commit and teaches people to ignore the figure. Write the risk and its source in the story's description, such as "renaming a story took 2.8 s on the CDD story map (2026-12-11)".
+At Discovery, name a speed or memory target on an epic or a story only where a source shows the risk. Good sources are a slowdown someone measured, a dataset that grows, or a person who waited. A target nobody needed costs a budget test on every commit and teaches people to ignore the figure. Write the risk and its source in the story's description, such as "searching the catalogue took 4 s once it held 50,000 products (support ticket, 2026-03-02)".
 
 ### Put the figure in the scenario's Then step
 
 At Specification, write the target as a figure in the Then step of the scenario that shows the behaviour, so the target lives in the node's own source and is read with it:
 
-`*Then* the story is renamed on the map (target: speed at most 0.3 s on dataset cdd-story-map)`
+`*Then* the customer sees the matching products (target: speed at most 0.3 s on dataset fifty-thousand-products)`
 
-Give every speed and memory target the dataset it is measured on, named so a budget test can build it again. A figure taken on a ten-line map says nothing about a 3,500-line one. An operation's target goes in its docstring, on a line of its own: `Target: memory at most 6 MB on dataset twenty-story-edits`.
+Give every speed and memory target the dataset it is measured on, named so a budget test can build it again. A figure taken on ten records says nothing about fifty thousand. An operation's target goes in its doc comment, on a line of its own: `Target: memory at most 6 MB on dataset two-hundred-order-imports`.
 
 ### Prove each target with a heavy budget test
 
-At Implementation, give each target a heavy budget test (`*_heavy_spec.py`, by the TDD supplement's tiers). The test:
+At Implementation, give each target a budget test in the slow tier of the TDD supplement, the tier that runs real resources. The test:
 - builds the dataset;
 - times or sizes what the target names, through `harness/metrics`' `BudgetTest`;
 - records one measured fact on the current commit, so the figure is compared across commits rather than run again on one.
@@ -67,7 +68,7 @@ Run it on each commit that changes the node's code, so `measurement-is-current` 
 ### Optimise only a missed target, from a profile
 
 Change code for speed or memory only when a target is missed, and only where a profile shows the time or memory goes. When a scenario misses its target:
-1. The overlay lists the operations behind its steps (`operations_to_profile`). Profile those with the tool the project's config chooses for the language (`code_measures.performance_tools` in `.context/config.json`, such as cProfile or pyinstrument, tracemalloc or memray for Python, `node --cpu-prof` or heap snapshots for TypeScript).
+1. The overlay lists the operations behind its steps (`operations_to_profile`). Profile those with the profiler the project chooses for its language in `.context/config.json`, such as a sampling profiler for time and a heap profiler or allocation tracer for memory.
 2. Record a measured fact on the operation the profile names.
 3. Fix it, and name the profile in the commit.
 4. Set the operation's target from the fixed figure, with a budget test of its own.
@@ -82,21 +83,21 @@ A target is the person's, and only the person raises it. When they do, record th
 
 At Hardening:
 - Profile the release in full.
-- Measure memory growth over many edits, such as twenty story edits against the graph worker, recorded as a memory fact.
-- Sample a running server with a sampling profiler such as py-spy.
+- Measure memory growth over many repeats of each operation the table lists, such as two hundred order imports against one running process, each run recorded as a memory fact.
+- Sample a running server with a sampling profiler while the operations run.
 
-Do all of it on a throwaway copy of the server and its project, never the live one: a profiler slows the server for everyone using it, and a live server's figures change with whatever else it is doing.
+Do all of it on a throwaway copy of the system and its data, never the live one: a profiler slows the server for everyone using it, and a live server's figures change with whatever else it is doing.
 
 ## Shared rules
 
 ```yaml
 alwaysApply: false
-globs: "**/*_heavy_spec.py,**/*.story.test.md,**/*_story.test.md,**/story-map.md"
+globs: "**/*heavy*,**/*benchmark*,**/*.story.test.*,**/*_story.test.*,**/story-map.md,**/.context/performance/**"
 ```
 
 Whenever you set, measure or change a speed or memory target, or change code to make something faster or smaller. Follow these rules.
 
-- **`every-edit-combination-measured`** — Write the table of every edit combination of the practices and overlays switched on, worked out from their schemas, to `.context/performance/edit-combinations.md` before measuring anything. Measure each cell against the target the person sets, and call the work done only when the count above the table is zero. An edit nobody listed is never measured, which is how moving a module, a class, an aggregate, a screen or a spec went unmeasured while story and code edits were tuned. Judged: a judge or a person reads the table's count and its unmeasured cells to decide.
+- **`every-combination-measured`** — Before measuring anything, write the table of every combination to `.context/performance/combinations.md`, worked out from the solution's domain model, operations and entry points. A combination is each thing the solution keeps × each operation on it × each way in × each dataset size × each set of parts the operation touches together. Measure each cell against the target the person sets, and call the work done only when the count above the table is zero. A combination nobody listed is never measured, and its slowdown is found by the first person who waits on it. Judged: a judge or a person reads the table's count and its unmeasured cells to decide.
 - **`budget-raised-only-by-person`** — Loosen a target only on the person's word, recorded as `raised_by` with the next fact measured against it. The graph reports a target looser than the limit its latest fact was measured against when that fact records no person's word. A budget raised to make a test pass hides the slowdown it was set to catch. Checked: the graph decides this rule, and what it finds is a violation.
 - **`optimisation-cites-profile`** — Make a change for speed or memory only against a missed target, and name in its commit the profile that showed where the time or memory went. A change made without a profile speeds up what nobody measured and often leaves the real bottleneck as it was. Judged: a judge or a person reads each change to decide.
 
@@ -114,7 +115,7 @@ Put each target's figure in the Then step of the scenario that shows the behavio
 
 ### Rules
 
-- **`target-names-its-dataset`** — Give every speed and memory target the dataset it is measured on: `(target: speed at most 0.3 s on dataset cdd-story-map)`. The graph reports a target with no dataset. A figure means nothing without the data it was taken on, and a budget test cannot build data nobody named. Checked: the graph decides this rule, and what it finds is a violation.
+- **`target-names-its-dataset`** — Give every speed and memory target the dataset it is measured on: `(target: speed at most 0.3 s on dataset fifty-thousand-products)`. The graph reports a target with no dataset. A figure means nothing without the data it was taken on, and a budget test cannot build data nobody named. Checked: the graph decides this rule, and what it finds is a violation.
 
 ## stories-acceptance-tests, clean-engineering-code
 
@@ -129,8 +130,8 @@ Give each target a heavy budget test that records a measured fact on every commi
 
 ## stories-hardening
 
-Profile the release in full and measure memory growth over many edits, on a throwaway copy of the server and never the live one.
+Profile the release in full and measure memory growth over many repeats of each operation, on a throwaway copy of the system and never the live one.
 
 ### Rules
 
-- **`profile-a-throwaway-copy`** — Profile, sample and measure memory growth on a throwaway copy of the server and its project, never the live server, and record each memory growth run as a memory fact. A profiler slows the live server for everyone on it, and its figures change with whatever else it is doing. Judged: a judge or a person reads each run to decide.
+- **`profile-a-throwaway-copy`** — Profile, sample and measure memory growth on a throwaway copy of the system and its data, never the live one, and record each memory growth run as a memory fact. A profiler slows the live server for everyone on it, and its figures change with whatever else it is doing. Judged: a judge or a person reads each run to decide.
