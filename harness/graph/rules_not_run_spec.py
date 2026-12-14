@@ -5,7 +5,7 @@ waited it out (card c62eddea46ce)."""
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from harness.graph.rules_not_run import BATCH_SECONDS, EVERY_RULE_NOT_YET_RUN, FEWEST_BATCH_NODES, MOST_BATCH_NODES, NODES_NOT_YET_RUN_A_BATCH, RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesNotRun, RulesNotRunChange
+from harness.graph.rules_not_run import BATCH_SECONDS, EVERY_RULE_NOT_YET_RUN, FEWEST_BATCH_NODES, MOST_BATCH_NODES, NODES_NOT_YET_RUN_A_BATCH, RULES_NOT_RUN_FACT, RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesNotRun, RulesNotRunChange
 
 
 class _Root:
@@ -147,7 +147,7 @@ with description("how many nodes the next batch of a practice's node rules takes
 
 def _kept(checks: list[str], nodes: list[str]) -> dict:
     """What a root keeps of the rules it has not yet run (*RulesNotRun*)."""
-    return _root(set(checks), set(nodes)).data["rules_not_run"]
+    return _root(set(checks), set(nodes)).data[RULES_NOT_RUN_FACT]
 
 
 # Card e4ac104994da: after a restart the rules not yet run name every node of the repository, and each check after an
