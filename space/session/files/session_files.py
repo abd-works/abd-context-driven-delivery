@@ -182,7 +182,7 @@ class SessionFiles:
     def listed_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
         """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
         published at, as listing lists them for the selection (``of_root``): Session files, the rule
-        ticket.root_files answers by."""
+        ticket.files_under_workpath answers by."""
         return [listing.of_root(entry) for entry in self._placed(entries)]
 
     def every_one_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:

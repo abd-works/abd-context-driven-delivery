@@ -37,7 +37,7 @@ const CHAT_ROUTES = ['/chat/:chat/send']
 // The ticket routes the page lists its files through, every fidelity's files in one call, and reads the violations the
 // file menu displays through.
 const BOARD_ROUTES = ['/board/show', '/board/set-sends-fixes-directly']
-const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/root-files', '/ticket/:ticket/violations-of']
+const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/files-under-workpath', '/ticket/:ticket/violations-of']
 
 // The Files app reads a session's files, a fidelity's files, and the comments on them, follows the cdd server's progress
 // while its graph view reads the graph, turns the session's practices on or off, tells the chat that opened it, and

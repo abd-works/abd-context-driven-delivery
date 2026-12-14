@@ -5,7 +5,8 @@ the same kind as a warm-up, and is recorded as a measured fact under the cell it
 
 On a copy of the whole repository, one description changed by hand on the story map was read again in 0.70 to 0.80 s with
 its rules at 656eddd08, against 1.4 to 1.5 s before the card, and one step of a scenarios file in 0.74 s against 0.86 s
-(card 6a49c46a2354). map_read_alone_spec holds which nodes are recorded again, on a few stories."""
+(card 6a49c46a2354). A story test whose story only it holds read every story file again, 16.6 to 20.8 s, before card
+277f7e1f10eb. map_read_alone_spec holds which nodes are recorded again, on a few stories."""
 
 import shutil
 import time
@@ -30,6 +31,8 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 _REPOSITORY = Path(__file__).resolve().parents[4]
 _STORY_MAP = ".context/story-map.md"
 _SCENARIOS = "story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.md"
+# A story test whose story the story map does not hold, under the top epic with the most such stories.
+_OFF_THE_MAP = "story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/browse-ticket-folder/browse_ticket_folder_story.test.py"
 # How the story map's line of a story links to its scenarios in that sub-epic.
 _STORY_LINK = "](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/"
 _COPIED = (_STORY_MAP, ".context/thin-slice.md", ".context/config.json", "story_tests")
@@ -105,3 +108,10 @@ with description("a graph of this repository's story map and story tests, a file
 
         with it("should read the file again within the person's limit for one file"):
             expect(_meets(f"step/change-text/hand-edit/{_DATASET}", 5.0, self.took)).to(equal(True))
+
+    with context("with a comment added to a story test whose story the story map does not hold"):
+        with before.all:
+            self.took = self.stories.refreshed_after_adding(_OFF_THE_MAP, "from __future__ import annotations", "\n# Written by hand")
+
+        with it("should read the file again within the person's limit for one file"):
+            expect(_meets(f"story-off-the-map/change-code/hand-edit/{_DATASET}", 5.0, self.took)).to(equal(True))

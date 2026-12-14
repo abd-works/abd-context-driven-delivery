@@ -770,6 +770,33 @@ sits in the files the map was read from (its *StorySources*), and how many stori
 
 Each node's `record` is handed the node its parent was added as (and the file a background, scenario, or step sits in), not read from `parent`: a story test's scenarios are shared by every Story of that name in a merged map, and an example's graph parent is the scenario that uses it, not its scope (`stories/.context/cdr/0004-a-node-records-under-the-parent-that-walks-it.md`).
 
+## StoriesOffTheMap
+
+The stories only story tests in code hold, which the story map has no story for, as the knowledge graph holds them: each sits under the epics its test's folders name, some of them epics only such tests give. Those under one top epic are read again together, so the parts each epic counts and the order they stand in come out as a whole read gives them, and no other story file is read.
+
+------
+----
++ holds(node: Node): bool
+## StoriesReadAgain
+
+Which files a refresh of a few story files reads with them: every file a part of the stories they write was read from, so each of those stories is read whole and every other story keeps its nodes. A story off the map is read with the others under its top epic (*StoriesOffTheMap*).
+
+## StoryPartFiles
+
+The files the parts of a story were read from: the files of the nodes under it, each file it is headed in, and each file in code that writes one of its scenarios; and the stories with a part read from a file.
+
+## MapReadAlone
+
+The story maps among the files of one refresh, read by themselves: the map they hold, what the graph held of them that only story files give, and the nodes the refresh keeps, since each reads from the map just as the graph holds it but for its lines.
+
+## MapsParsed
+
+The story maps a refresh asks for, each parsed once while its file and the thin slices beside it stay as they were.
+
+## RecordedPart
+
+An epic, a sub-epic or a story as a recording writes it on the graph: its graph id, the lines it is written on, and the facts its node is given beside those the part itself holds.
+
 ## StoryMapLinks
 
 Where each epic, sub-epic and story of a story map drawn in a folder links, written as paths from that folder: the places each part carries from its node in the knowledge graph (*NodeLinks*). A part no node made, such as one of a map read from its file, carries none and is drawn as plain text. It walks no folder and matches no name.

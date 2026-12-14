@@ -27,7 +27,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, may_hold_scenarios, path_from, source_at
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, described_under, has_map_structure, is_outline, read_at, read_map, read_node
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines, outline_level
@@ -577,22 +577,21 @@ class MarkdownStoryMap(StoryMap):
 
     def with_scenarios_of(self, path: "Path", project: "Path", files: List["Path"]) -> "MarkdownStoryMap":
         """The story map in the markdown file at path, each story given the scenarios only those of files its
-        scenarios are written in give it (``read_file`` reads every scenarios file beside it), and a story the map does
-        not hold kept as one only they specify: what a refresh that reads some stories' files again takes those
+        scenarios are written in give it (``read_file`` reads every scenarios file beside it), each epic the headings
+        they are written under, and a story the map does not hold kept as one only they specify: what a refresh that reads some stories' files again takes those
         stories' places and scenarios from, every other story keeping the parts the graph holds (*StoriesReadAgain*).
         Reading all 160 scenarios files of this repository took 3 s of a story test refreshed by hand (card
         2f5349326f11)."""
         story_map = self.opened_from(path, project)
         base = Path(project).resolve()
-        folders = StoryMapFiles(Path(path).resolve().parent).story_folders()
-        written = [Path(file).resolve() for file in files if may_hold_scenarios(Path(file))]
+        written = StoryMapFiles(Path(path).resolve().parent).scenario_files_among(Path(file).resolve() for file in files)
         sections = [
             section
             for file in written
-            if any(folder in file.parents for folder in folders)
             for section in ScenarioFileReading(long_path(file).read_text(encoding="utf-8"), path_from(base, file), MarkdownScenario).read()
         ]
         story_map._give_scenarios(sections)
+        story_map._keep_tree_headings(sections)
         return story_map
 
     def read_folder(self, folder: "Path", project: "Path", on_file: OnFile = None) -> Optional["MarkdownStoryMap"]:

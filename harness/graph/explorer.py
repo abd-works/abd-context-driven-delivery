@@ -515,11 +515,12 @@ class Overlay:
 
 
 class FilteredNode(NodeAnswer):
-    """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, and its
-    rules."""
+    """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, its rules
+    and its metrics, the figures measured of it among them."""
 
-    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule]) -> None:
+    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None) -> None:
         super().__init__(node)
+        self._metrics = list(metrics or [])
         self._ancestors = list(ancestors)
         self._rules = list(rules)
 
@@ -537,6 +538,12 @@ class FilteredNode(NodeAnswer):
     @data_field
     def rules(self) -> list[GraphRule]:
         return list(self._rules)
+
+    @property
+    @data_field
+    def metrics(self) -> list[NodeMetric]:
+        """Its node's metrics, each with its value and its limit, as its entry in the explorer tree sends them."""
+        return list(self._metrics)
 
 
 # The suffixes of a markdown file, whose lines opening with # are headings; in code they are comments.

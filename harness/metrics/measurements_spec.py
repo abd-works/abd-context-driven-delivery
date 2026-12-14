@@ -21,17 +21,21 @@ with description("a checkout's measurements") as self:
     with before.each:
         self.root = Path(SPEC_FOLDERS.made(prefix="measurements-"))
         self.history = FakeCommitHistory("c1", "c2")
-        self.measurements = Measurements(self.root, self.history, machine="jeff-laptop")
+        self.measurements = Measurements(self.root, self.history)
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)
 
     with context("recording a figure"):
-        with it("should record it on the head commit, machine and dataset, under the checkout's measured facts"):
+        with it("should record it on the head commit and the dataset, under the checkout's measured facts and the generic name of what is measured"):
             self.measurements.record(TARGET, 0.17)
             fact = self.measurements.latest(RENAME, SPEED)
-            expect([fact.figure, fact.commit, fact.machine, fact.dataset, fact.target_limit]).to(equal([0.17, "c2", "jeff-laptop", "cdd-story-map", 0.3]))
+            expect([fact.figure, fact.commit, fact.product, fact.dataset, fact.target_limit]).to(equal([0.17, "c2", "cdd-knowledge-graph", "cdd-story-map", 0.3]))
             expect((self.root / ".context" / "measured-facts" / "c2.jsonl").is_file()).to(be_true)
+
+        with it("should record it under the name a product gives itself"):
+            Measurements(self.root, self.history, product="bookshop").record(TARGET, 0.17)
+            expect(self.measurements.latest(RENAME, SPEED).product).to(equal("bookshop"))
 
         with it("should answer that a figure within the target meets it"):
             expect(self.measurements.record(TARGET, 0.17).is_met).to(be_true)
@@ -53,6 +57,13 @@ with description("a checkout's measurements") as self:
 
         with it("should time an action and record the seconds it took"):
             expect(self.measurements.timed(TARGET, lambda: None).is_met).to(be_true)
+
+    with it("should answer the latest fact of every node measured, one for each of its types and datasets"):
+        Measurements(self.root, FakeCommitHistory("c1")).record(TARGET, 2.8)
+        fast = self.measurements.record(TARGET, 0.17).fact
+        small = self.measurements.record(Target(RENAME, SPEED, 0.3, "ten-story-map"), 0.05).fact
+        paths = self.measurements.record(Target("harness.metrics.target.Target.met_by", COMPLEXITY, 10), 2).fact
+        expect(self.measurements.latest_of_every_node()).to(equal([fast, small, paths]))
 
     with context("checking a target"):
         with it("should find a target never measured not measured"):
@@ -76,7 +87,7 @@ with description("a checkout's measurements") as self:
 
         with context("whose latest fact is past it"):
             with before.each:
-                self.measurements = Measurements(self.root, FakeCommitHistory("c1"), machine="jeff-laptop")
+                self.measurements = Measurements(self.root, FakeCommitHistory("c1"))
                 self.measurements.record(TARGET, 2.8)
 
             with it("should find it missed"):

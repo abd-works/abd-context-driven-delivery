@@ -2,7 +2,6 @@
 the latest fact of a node, or checks a target, and never builds the log, the commit history or the check behind it."""
 from __future__ import annotations
 
-import platform
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -15,6 +14,10 @@ from harness.metrics.target import Target
 from harness.metrics.target_result import TargetResult
 
 
+# What a fact says was measured when the product recording it gives no name of its own.
+KNOWLEDGE_GRAPH = "cdd-knowledge-graph"
+
+
 class TargetNamesNoDataset(Exception):
     """A speed or memory target asked to be measured that names no dataset to measure on."""
 
@@ -25,13 +28,14 @@ class TargetNamesNoDataset(Exception):
 
 class Measurements:
     """The measured facts of the checkout at root, kept in its ``.context/measured-facts``, in the order its commits
-    run. A fact is recorded on the head commit and taken on machine, by default this computer's name. history is git's
-    by default; a unit spec hands a fake. Make one for each read: the commit order is asked of git once and kept."""
+    run. A fact is recorded on the head commit, as one of product: the generic name of what is measured, by default
+    CDD's knowledge graph. It never names a computer, since facts are committed for good and may be public. history is
+    git's by default; a unit spec hands a fake. Make one for each read: the commit order is asked of git once and kept."""
 
-    def __init__(self, root: Path | str, history: CommitHistory | None = None, machine: str = "") -> None:
+    def __init__(self, root: Path | str, history: CommitHistory | None = None, product: str = KNOWLEDGE_GRAPH) -> None:
         self._history = history or GitCommitHistory(root)
         self._log = MeasuredFactLog(Path(root) / FACTS_FOLDER, self._history)
-        self._machine = machine or platform.node()
+        self._product = product
 
     def record(self, target: Target, figure: float, raised_by: str = "") -> TargetResult:
         """Record figure as the target's node's fact on the head commit, against the target's limit, and answer whether
@@ -55,6 +59,11 @@ class Measurements:
         """The node's fact of type on the newest commit measured; none when none was recorded."""
         return self._log.latest(node_path, type)
 
+    def latest_of_every_node(self) -> list[MeasuredFact]:
+        """The latest fact of each node measured, one for each of its types, products and datasets, so a reader can put
+        every fact on its node without knowing which nodes were measured."""
+        return self._log.latest_of_every_node()
+
     def checked(self, target: Target, files: list[str] | None = None) -> TargetResult:
         """What the facts say of target: its latest fact and, when the node's files are given, the first commit after
         that fact that changed one of them."""
@@ -66,5 +75,5 @@ class Measurements:
         commit = self._history.head()
         if target.type.needs_dataset:
             return PerformanceMeasurement(target.node_path, target.type, figure, commit, target.limit, raised_by,
-                                          machine=self._machine, dataset=target.dataset)
+                                          product=self._product, dataset=target.dataset)
         return CleanCodeMeasurement(target.node_path, target.type, figure, commit, target.limit, raised_by)

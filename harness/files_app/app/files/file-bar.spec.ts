@@ -45,7 +45,7 @@ class PlainFolderServer implements CddApi {
     const work = (named: string) => ({ ...entry(named), is_session_work: true })
     const missing = { ...entry(CART), exists: false }
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [work(STORY_MAP)], python: [work(ORDER), missing] }) as Result
-    if (path.endsWith('/root-files')) return [{ ...work(STORY_MAP), fidelities: ['stories-story-map'] }, { ...work(SKETCH), fidelities: ['stories-story-map'] }, entry('notes/plain.txt')] as Result
+    if (path.endsWith('/files-under-workpath')) return [{ ...work(STORY_MAP), fidelities: ['stories-story-map'] }, { ...work(SKETCH), fidelities: ['stories-story-map'] }, entry('notes/plain.txt')] as Result
     return null
   }
 }

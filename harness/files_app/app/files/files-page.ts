@@ -115,7 +115,7 @@ export class FilesPage {
     if (this.link.namesFiles) void this.readPlace()
     if (this.link.namesFiles) void this.foldKeys.read()
     if (this.link.namesFiles) void this.fixSending.read()
-    if (this.link.namesFiles && !this.link.isFolder) void this.readRootFiles()
+    if (this.link.namesFiles && !this.link.isFolder) void this.readWorkpathFiles()
     const stopFollowing = this.follow()
     const stopSyncing = this.followWindows()
     const reread = () => void this.refreshShown()
@@ -210,7 +210,7 @@ export class FilesPage {
       const session = await this.session.show()
       if (session) this.store.change(() => ({ place: [session.repoName, session.branch, session.root].filter(Boolean).join(' · ') }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not read where the session works: ${reasonOf(failure)}`, 'Opening the Files app, calling session.show', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not read where the session works: ${reasonOf(failure)}`, 'Opening the Files app, calling session.show', { kind: 'session_workpath' })
     }
   }
 
@@ -224,7 +224,7 @@ export class FilesPage {
       if (this.link.file) await this.openAt(this.link.file, this.link.anchor)
     } catch (failure) {
       this.store.change(() => ({ isListing: false, problem: `The files did not list: ${reasonOf(failure)}` }))
-      this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.subject}`, { isShownOnPage: true, kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list the files: ${reasonOf(failure)}`, `Opening the Files app on ${this.link.subject}`, { isShownOnPage: true, kind: 'session_workpath' })
     }
   }
 
@@ -240,17 +240,17 @@ export class FilesPage {
   private shownFrom(state: FilesPage['state']): FileEntryData[] {
     const listed = (entries: FileEntryData[]) => entries.filter(entry => entry.is_listed)
     const ofFidelities = listed(state.byFidelity.flatMap(each => each.entries))
-    return this.link.isFolder ? eachOnce(ofFidelities) : eachOnce([...ofFidelities, ...listed(state.rootFiles ?? [])])
+    return this.link.isFolder ? eachOnce(ofFidelities) : eachOnce([...ofFidelities, ...listed(state.workpathFiles ?? [])])
   }
 
   // Every file under the session's workpath, read once as the page opens: what All session files lists, and This session
   // the changed ones of.
-  private async readRootFiles(): Promise<void> {
+  private async readWorkpathFiles(): Promise<void> {
     try {
-      const rootFiles = (await this.ticket.rootFiles(this.link.fidelities)) ?? []
-      this.store.change(state => ({ rootFiles, entries: this.shownFrom({ ...state, rootFiles }) }))
+      const workpathFiles = (await this.ticket.filesUnderWorkpath(this.link.fidelities)) ?? []
+      this.store.change(state => ({ workpathFiles, entries: this.shownFrom({ ...state, workpathFiles }) }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.root_files', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list the files under the session's workpath: ${reasonOf(failure)}`, 'Opening the Files app, calling ticket.files_under_workpath', { kind: 'session_workpath' })
     }
   }
 
@@ -301,7 +301,7 @@ export class FilesPage {
       const everyFile = (await this.session.allFiles()) ?? []
       this.store.change(() => ({ everyFile }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list every file in the session's folders: ${reasonOf(failure)}`, 'Pressing All files, calling session.all_files', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list every file in the session's folders: ${reasonOf(failure)}`, 'Pressing All files, calling session.all_files', { kind: 'session_workpath' })
     }
   }
 
@@ -340,16 +340,16 @@ export class FilesPage {
       const byFidelity = await this.filesByFidelity(this.link.isFolder ? [] : this.asked)
       this.store.change(state => ({ byFidelity, entries: this.shownFrom({ ...state, byFidelity }) }))
     } catch (failure) {
-      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_roots' })
+      this.notices.fail(`The Files app did not list the files again: ${reasonOf(failure)}`, 'Pressing This session or All session files, calling ticket.fidelity_files', { kind: 'session_workpath' })
     }
-    if (!this.link.isFolder) await this.readRootFiles()
+    if (!this.link.isFolder) await this.readWorkpathFiles()
     if (this.state.scope === 'everything') await this.listEveryFileAgain()
   }
 
   // Why the list is empty: the formats chosen leave out files it would list, as the session says of each file it left out
   // for them alone, such as code at a stage whose fidelities write only documents and diagrams; else there are no files yet.
   get emptyReason(): string {
-    const answered = [...this.state.byFidelity.flatMap(each => each.entries), ...(this.state.rootFiles ?? [])]
+    const answered = [...this.state.byFidelity.flatMap(each => each.entries), ...(this.state.workpathFiles ?? [])]
     const hiding = answered.find(entry => entry.hidden_by_formats.length)?.hidden_by_formats
     if (hiding) return `None of these files is in the formats chosen (${hiding.map(formatGlyphOf).join(' ')}): press a chosen format to show every format.`
     return 'No files here yet.'
@@ -446,8 +446,8 @@ export class FilesPage {
   private async openAt(path: string, anchor = ''): Promise<void> {
     // A whiteboard on a board in Claude opens that board: the file only points at it.
     // Whatever scope lists, the file is looked for in every list the page holds, so a link's file opens on All files too.
-    const { entries, rootFiles, everyFile } = this.state
-    const entry = [...this.fileBar.entries, ...entries, ...(rootFiles ?? []), ...(everyFile ?? [])].find(each => each.path === path)
+    const { entries, workpathFiles, everyFile } = this.state
+    const entry = [...this.fileBar.entries, ...entries, ...(workpathFiles ?? []), ...(everyFile ?? [])].find(each => each.path === path)
     const published = entry ? publishedOf(entry) : null
     if (entry && published?.kind === 'whiteboard' && published.link && (await this.openPublished(entry))) return
     this.store.change(() => ({ openPath: path, file: null, openAnchor: anchor }))

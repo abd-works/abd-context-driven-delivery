@@ -14,11 +14,11 @@ import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
 import { FilesPageView } from './files-page-view'
 
-// Seed: the files under the session's workpath, as ticket.root_files answers them: two the selection lists, one it does not.
+// Seed: the files under the session's workpath, as ticket.files_under_workpath answers them: two the selection lists, one it does not.
 const fileOf = (path: string, is_listed = true) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed, is_session_work: false, hidden_by_formats: [] })
-const ROOT_FILES = [fileOf('.context/story-map.md'), fileOf('docs/notes.md'), fileOf('docs/plain.txt', false)]
+const WORKPATH_FILES = [fileOf('.context/story-map.md'), fileOf('docs/notes.md'), fileOf('docs/plain.txt', false)]
 // Seed: every file in the session's folders, as session.all_files answers them.
-const ALL_FILES = [...ROOT_FILES, fileOf('c/vb/hr/e/story-1.md'), fileOf('scratch/todo.txt')]
+const ALL_FILES = [...WORKPATH_FILES, fileOf('c/vb/hr/e/story-1.md'), fileOf('scratch/todo.txt')]
 // Seed: the story map's violation of verb-noun-format at line 12, as ticket.violations_of answers it.
 const VIOLATION = { rule: 'verb-noun-format', practice: 'stories', node_id: 'node-1', subject: '', location: '.context/story-map.md', line: 12, end_line: 12, message: 'Name the story with a verb', severity: 'violation', scope: '', source: [] }
 const VIOLATIONS = { path: '.sessions/release-2/validation-reports', rules: [{ fidelity: { slug: 'stories-story-map' }, rule: { slug: 'verb-noun-format' }, count: 1, violations: [{ violation: VIOLATION, fix: '', false: '', comment_subject: { anchor: '', about: '' } }] }] }
@@ -40,7 +40,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/guidance-selection')) return { version: 1, stages: [], practices: [], formats: [], fidelities: ['stories-story-map'] } as Result
     if (path.endsWith('/guidance-selection-after')) return new Promise(() => undefined)
     if (path.endsWith('/fidelity-files')) return { 'stories-story-map': { markdown: [fileOf('.context/story-map.md')] } } as Result
-    if (path.endsWith('/root-files')) return ROOT_FILES as Result
+    if (path.endsWith('/files-under-workpath')) return WORKPATH_FILES as Result
     if (path.endsWith('/all-files')) return ALL_FILES as Result
     if (path.endsWith('/delete-file')) return body.path as Result
     if (path.endsWith('/check-changed-artifact')) return (this.putOff ? { path: body.path, checked: [], put_off: this.putOff } : { path: body.path, checked: String(body.path).startsWith('docs') ? [] : ['stories-story-map'], put_off: '' }) as Result
@@ -97,9 +97,9 @@ describe('Delete File Or Folder From File Menu', () => {
 
       it('should read the file list again', async () => {
         const { server } = await askedToDelete()
-        const listedBefore = server.posted('/root-files').length
+        const listedBefore = server.posted('/files-under-workpath').length
         await (await rightClicked('docs/notes.md', server)).page.menu.confirmDelete()
-        expect(server.posted('/root-files').length).toBeGreaterThan(listedBefore)
+        expect(server.posted('/files-under-workpath').length).toBeGreaterThan(listedBefore)
       })
 
       it('should close the menu and the confirmation', async () => {
@@ -204,7 +204,7 @@ describe('List Every File In Session Folders', () => {
     class NothingSelectedServer extends FakeFilesServer {
       override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
         if (path.endsWith('/fidelity-files')) return {} as Result
-        if (path.endsWith('/root-files')) return [] as Result
+        if (path.endsWith('/files-under-workpath')) return [] as Result
         return super.post<Result>(path, body)
       }
     }

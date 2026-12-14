@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Callable
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under
 from harness.graph.file_node import FILE_NODE_TYPE
+from harness.graph.node_metric import NodeMetric, measured_metrics
 from harness.graph.practice_files import PracticeFiles, higher_fidelity
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT
@@ -21,7 +22,6 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.location import Location
     from harness.graph.moved_in_graph import PartsAsRead
-    from harness.graph.node_metric import NodeMetric
     from harness.graph.practice_rule import PracticeGraphRule
 
 
@@ -393,8 +393,14 @@ class PracticeReading:
     with no such rule."""
 
     def metrics_of(self, node: Node) -> list[NodeMetric]:
-        """The metrics node holds: each fact a limit rule of this practice reads on it, with its value and its limit,
-        which the explorer tree shows under one child of the node. A practice with no limit rule names none."""
+        """The metrics node holds: each fact a limit rule of this practice reads on it, then each figure measured of
+        it, with its value and its limit. The explorer tree shows them under one child of the node, and
+        ``graph.return_nodes`` answers them with it."""
+        return [*self.rule_metrics_of(node), *measured_metrics(node)]
+
+    def rule_metrics_of(self, node: Node) -> list[NodeMetric]:
+        """Each fact a limit rule of this practice reads on node, with its value and its limit; none for a practice with
+        no limit rule."""
         return []
 
     def steps(self) -> list[Node]:

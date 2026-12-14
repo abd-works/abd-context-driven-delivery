@@ -18,7 +18,7 @@ from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.graph.graph import Node, Source, as_code_writes
 from harness.graph.location import Location
 
-from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, is_story_map_file, source_at
+from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, source_at
 
 if TYPE_CHECKING:
     from harness.graph.graph import Source
@@ -27,6 +27,9 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.stories.model.story_map import Background, Epic, Step, Story, StoryMap, StoryNode
 
+_EPIC_TYPES = ("Epic", "SubEpic")
+# The fact a node keeps of each heading it is written under (``story_map.HEADED_IN_FACT``, which imports this module).
+_HEADED_IN_FACT = "headed_in"
 # The drawings a story map or thin slice is rendered to beside its markdown, which draw the nodes the markdown holds.
 _DRAWING_SUFFIXES = (".drawio", ".whiteboard")
 _EXPORT_CONST = re.compile(r"export const (\w+)")
@@ -236,6 +239,23 @@ def _hold(holder: "StoryMap | Epic", parts: "ModelChildren", nodes: list[Node]) 
         node.parent = holder
 
 
+def _keep_changed(node: Node, facts: dict) -> None:
+    """Give node each of facts it does not hold as given, so a node that reads as it did is no change."""
+    held = node.facts
+    for key, fact in facts.items():
+        if key not in held or held[key] != fact:
+            node.keep_fact(key, fact)
+
+
+def _keep_headings(node: Node, headings: list[list]) -> None:
+    """Give node, a story's or an epic's, headings, each a file and a line, as the headings it is written under; no fact
+    of them when there are none, as a whole read leaves a node written under none."""
+    if headings:
+        _keep_changed(node, {_HEADED_IN_FACT: headings})
+    else:
+        node.forget_fact(_HEADED_IN_FACT)
+
+
 class StoryRecording:
     """One writing of a story map onto the practice that holds Stories: the practice and graph it writes to, where in
     the map's own files each node sits, and how many stories it has announced. The map makes one per ``record`` and
@@ -331,22 +351,107 @@ class StoryRecording:
         for increment in self.story_map.increments:
             increment.record(self, self._in_graph.root)
 
-    def write_stories_read_again(self) -> None:
+    def write_stories_read_again(self, counted_again: list[Node]) -> None:
         """Write only the stories whose parts a refresh dropped, each onto the story node the graph already holds and
-        under the epic that node already sits under: a refresh of story tests and scenarios files drops every part of
+        under the epic that node already sits under, then the stories off the map it dropped
+        (``_write_off_the_map``): a refresh of story tests and scenarios files drops every part of
         the stories they write, so those stories hold no part, while every other story keeps its scenarios,
         backgrounds and examples, and its node, as the graph read them. A story no map holds, read from a scenarios file
         the refresh read again, gave its node up with that file, and is written again under no epic, as a whole read
         writes it. Epics and increments stay as they are."""
         read_again = self._files_read_again()
         for story in self.story_map.unplaced_stories:
-            if file_of(story) in read_again and not self._in_graph.holds(f"stories:Story:{file_of(story)}:{story.name}"):
+            if file_of(story) in read_again and not self._in_graph.holds(_story_id(story)):
                 story.record(self, None)
         for story in [*self.story_map.descendants.stories(), *self.story_map.unplaced_stories]:
-            held = self._in_graph.node(f"stories:Story:{file_of(story)}:{story.name}")
+            held = self._in_graph.node(_story_id(story))
             if held is None or self.graph.edges.direct_children(held):
                 continue
             story.record(self, self.graph.edges.direct_parent(held))
+            self._take_what_files_give(story, held)
+        self._head_epics_again(read_again)
+        self._write_off_the_map(counted_again)
+
+    def _take_what_files_give(self, story: "Story", node: Node) -> None:
+        """Give node, which the graph keeps of story, what the read of story's files gives it: how many scenarios it
+        holds, its notes, its front matter and the headings it is written under. Whether a story after it has nearly its
+        name stays as it was, since the files read are not every story's."""
+        _keep_changed(node, {key: fact for key, fact in story.facts.items() if key != "near_duplicate"})
+        _keep_headings(node, story.headings.facts.get(_HEADED_IN_FACT, []))
+
+    def _head_epics_again(self, read_again: set[str]) -> None:
+        """Give each epic of the story map the headings the scenarios files of read_again are written under now, in place
+        of those the graph held of those files: an epic's node stays as it was while the files under it are read again.
+        An epic only story tests give may stand at the path of one the map holds, and takes no heading."""
+        written = {node.node_id: (node, epic) for epic in self.story_map.descendants.epics() if epic.headings for node in self._in_graph.nodes_at_path(epic.path_by(None)) if node.type in _EPIC_TYPES and is_story_map_file(node.source.file or "")}
+        held = {node.node_id: (node, None) for file in read_again for node in self._in_graph.naming_lines_of(file) if node.type in _EPIC_TYPES and node.has_fact(_HEADED_IN_FACT)}
+        for node, epic in {**held, **written}.values():
+            kept = [heading for heading in (node.get_fact(_HEADED_IN_FACT) if node.has_fact(_HEADED_IN_FACT) else []) if heading[0] not in read_again]
+            given = epic.headings.facts[_HEADED_IN_FACT] if epic is not None else []
+            _keep_headings(node, self._in_reading_order(node, [*kept, *given]))
+
+    def _in_reading_order(self, epic: Node, headings: list[list]) -> list[list]:
+        """headings, each a file and a line epic is written under, in the order a whole read reads their files."""
+        root = Path(self._in_graph.source_root).resolve()
+        map_file = root / (epic.source.file or "")
+        order = {path: at for at, path in enumerate(StoryMapFiles(map_file.parent).scenario_files_among(root / file for file, _line in headings))}
+        return sorted(headings, key=lambda heading: order.get(root / heading[0], len(order)))
+
+    def _write_off_the_map(self, counted_again: list[Node]) -> None:
+        """Write the stories only story tests hold that the refresh read again, whose nodes went with those files: each
+        under the epics its test's folders name, an epic only story tests give written again with them after the map's
+        own, as a whole read writes them. Count the parts of each epic under the top epics they sit under now, and under
+        counted_again, the top epics they sat under before the refresh."""
+        root = self._in_graph.root
+        held = {child.name: child for child in self.graph.edges.direct_children(root) if child.type == "Epic"}
+        for epic in self.story_map.epics:
+            node = held.get(epic.name)
+            if node is None and epic.is_off_the_map:
+                epic.record(self, root)
+            elif node is not None and (any(node is each for each in counted_again) or any(story.is_off_the_map for story in epic.descendants.stories())):
+                self._write_under(epic, node)
+
+    def _write_under(self, epic: "Epic", node: Node) -> None:
+        """Write under node, the node the graph holds of epic, the sub-epics and stories only story tests give that it
+        does not hold: each such sub-epic after the map's own and before the stories, each such story last; then count
+        the parts of node again (``_count_again``)."""
+        index = self._in_graph.edge_index
+        # Asked before any story of epic is written: one written sits under node, among the parts node held.
+        near = {_story_id(story): story.repeats_later_sibling for story in epic.stories}
+        held = {(child.type, child.name): child for child in self.graph.edges.direct_children(node)}
+        first_story = next((child for (kind, _name), child in held.items() if kind == "Story"), None)
+        for part in epic.epics:
+            under = held.get((part.recorded_type, part.name))
+            if under is not None:
+                self._write_under(part, under)
+            elif part.is_off_the_map:
+                part.record(self, node)
+                if first_story is not None:
+                    index.move_before("decomposedInto", self._nodes[id(part)], first_story)
+        for story in epic.stories:
+            # Two story tests may each write a story of one name here, so a story is known by its file too.
+            if story.is_off_the_map and self._in_graph.node(_story_id(story)) is None:
+                story.record(self, node)
+        self._count_again(epic, node, near)
+
+    def _count_again(self, epic: "Epic", node: Node, near: dict[str, bool]) -> None:
+        """Give node, the node the graph holds of epic, what the parts of epic now give it: the facts it is sized by, the
+        evidence it shows, and its id, since a top epic with a sub-epic is recorded in another folder than one with
+        none; each story of epic whether one after it has nearly its name, as near says by the story's id; and node
+        itself the nodes of its parts."""
+        recorded = self.recorded_as(epic)
+        _keep_changed(node, {**epic.map_facts, "evidence": list(epic.evidence)})
+        if node.node_id != recorded.node_id:
+            self._in_graph.release(node)
+            node.node_id = recorded.node_id
+            self._in_graph.hold(node)
+        parts = self.graph.edges.direct_children(node)
+        for part in parts:
+            if part.node_id in near:
+                _keep_changed(part, {"near_duplicate": near[part.node_id]})
+        if isinstance(node, type(epic)):
+            _hold(node, node.epics, [part for part in parts if part.type == "SubEpic"])
+            _hold(node, node.stories, [part for part in parts if part.type == "Story"])
 
     def _files_read_again(self) -> set[str]:
         """The files the refresh under way reads, each named from the folder the graph reads."""
@@ -531,6 +636,11 @@ class StoryRecording:
         """Name the file and lines on a node that names no file yet."""
         if not file_of(node):
             node.source = source_at(lines.file or ".", lines.start_line, lines.end_line)
+
+
+def _story_id(story: "Story") -> str:
+    """The graph id a story is recorded under (``Story.recorded_as``): the file it was read from and its name."""
+    return f"stories:Story:{file_of(story)}:{story.name}"
 
 
 def file_of(node: "StoryNode") -> str:

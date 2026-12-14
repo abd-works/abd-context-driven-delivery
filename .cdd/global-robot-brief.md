@@ -2,6 +2,17 @@
 
 What every robot of every project follows. Each line points at where CDD writes the rule; read it there.
 
+## Spend the time on the work, not on setup and waiting
+
+The person, 2026-12-14: "avoid all long running actions and minimize them always; share examples, test data, loading; effort needs to be on the work; long running setup is shared or avoided until you can test a bunch of stuff". This comes before every line below that asks for a measurement or a run.
+
+- **Run nothing that takes over a minute while you work on a card**, whatever it is: a heavy or e2e spec, a timing or profiling script, a whole read of a repository, a copy of one, an install, a restart. Write the spec or name the call, put it in your report, and go on. The lead runs everything gathered once, at the end of the batch.
+- **Prove each change in seconds**, on the smallest example that shows it. When a problem shows only on a large project, find the few nodes or files that cause it and write those into the small example.
+- **Use the examples and test data already there** before you make any: look in the `fixtures/` and `spec_support/` folders beside the code and at the specs next to yours. Add the case you need to the shared example, where the next robot finds it, and never build a second project, loader or server helper of your own.
+- **Set up once, test many.** Load or build a shared thing once for a whole spec file (`before.all`, a fixture kept in memory), and gather every change and check that needs the same setup before you run it. Never load the same thing again for each question.
+- **Use what is already loaded:** the running server's graph through its tools, and the times its logs already hold.
+- **Stop when the card's own result is proven.** More margin, one more comparison, or a small difference the card is not about goes on a card in one line. After 15 minutes looking for one cause, tell the lead what you know and go on with the rest.
+
 ## Where CDD keeps what you need
 
 - **CDD itself** (practices, fidelities, actions, the knowledge graph): `guidance_instructions`, then `<practice>_instructions` or the `practices-<practice>-<fidelity>` skill for the fidelity your step names. Work only at that fidelity.

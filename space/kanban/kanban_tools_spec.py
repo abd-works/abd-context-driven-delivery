@@ -48,7 +48,7 @@ from space.kanban.board_practices import PracticeNotFoundError  # noqa: E402
 from space.session import Sessions  # noqa: E402
 from space.session.session import NotAPatternError, UnknownPracticeError  # noqa: E402
 
-from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, root_files_listed, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
+from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, files_listed_under_workpath, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -153,8 +153,8 @@ def judged(project: ProjectTools) -> None:
 
 # A session folder of ten files: two modules of code, each of two parts with their specs, and a module card. The same
 # listing on a few thousand files, timed against its budget, is kanban_tools_heavy_spec.py's.
-ROOT_FILES_MODULES = 2
-ROOT_FILES_PER_MODULE = 2
+WORKPATH_FILES_MODULES = 2
+WORKPATH_FILES_PER_MODULE = 2
 
 STORY_MAP_PASSED = (
     "2026-10-31T01:00:00Z generate /work stories story_map markdown stories no-chat",
@@ -246,7 +246,7 @@ with description("the board tools") as self:
             ticket = next(ticket for ticket in [*column["in_progress"], *column["done"]] if ticket["name"] == "pet-visits")
             expect((" format=" in ticket["progress"][0]["commands"]["generate"], " format=" in ticket["progress"][0]["commands"]["validate"])).to(equal((True, False)))
 
-        # (S) Person --> Choose Session Root
+        # (S) Person --> Choose Ticket Workpath And Areas
         with context("with folders in the repository"):
             with before.each:
                 for folder in ("src/visits", "src/billing", "node_modules/left-pad", ".git/objects"):
@@ -986,11 +986,11 @@ with description("the board tools") as self:
             files = self.project.call("ticket.fidelity_files", ticket="sign-up", fidelities=["stories-story-map"])["stories-story-map"]["thin_slice"]
             expect([(entry["format"], entry["is_listed"]) for entry in files if entry["format"] == "markdown"]).to(equal([("markdown", True)]))
 
-        # The Files app's All session files: every file under the root, each saying which fidelities it belongs to, so the
+        # The Files app's All session files: every file under the workpath, each saying which fidelities it belongs to, so the
         # stage and practice buttons narrow it, and its format, so the format buttons do.
-        with context("with a story map and a file of no fidelity under its root"):
+        with context("with a story map and a file of no fidelity under its workpath"):
             with before.all:
-                def root_files(project: ProjectTools) -> dict[str, dict]:
+                def files_under_workpath(project: ProjectTools) -> dict[str, dict]:
                     sign_up(project)
                     story_map = project.call("ticket.fidelity_files", ticket="sign-up", fidelities=["stories-story-map"])["stories-story-map"]["markdown"][0]["path"]
                     written = {
@@ -1008,65 +1008,65 @@ with description("the board tools") as self:
                     for path, text in written.items():
                         (project.root / path).parent.mkdir(parents=True, exist_ok=True)
                         (project.root / path).write_text(text, encoding="utf-8")
-                    entries = project.call("ticket.root_files", ticket="sign-up", linked=["stories-story-map"])
+                    entries = project.call("ticket.files_under_workpath", ticket="sign-up", linked=["stories-story-map"])
                     return {entry["path"]: entry for entry in entries if entry["path"] in written}
 
-                self.root_files = ProjectTools.answer_of(root_files)
+                self.files_under_workpath = ProjectTools.answer_of(files_under_workpath)
 
             with it("should name the fidelities the story map belongs to"):
-                expect([entry["fidelities"] for path, entry in self.root_files.items() if entry["format"] == "markdown" and not path.endswith("-sketch.md")]).to(equal([["stories-story-map"]]))
+                expect([entry["fidelities"] for path, entry in self.files_under_workpath.items() if entry["format"] == "markdown" and not path.endswith("-sketch.md")]).to(equal([["stories-story-map"]]))
 
             with it("should name no fidelity for a file none declares"):
-                expect(self.root_files["notes/plain.txt"]["fidelities"]).to(equal([]))
+                expect(self.files_under_workpath["notes/plain.txt"]["fidelities"]).to(equal([]))
 
             # The Files app lists what Python says it lists: the page restates no rule of the selection. The story map
             # chose markdown, its default, and its link names it; the stage's other fidelities choosing other formats
             # leaves it listed (Ledger-1, card b3baca601096).
             with it("should list the story map, in the format the story map chose"):
-                expect([self.root_files[path]["is_listed"] for path in self.root_files if self.root_files[path]["fidelities"] == ["stories-story-map"]]).to(equal([True]))
+                expect([self.files_under_workpath[path]["is_listed"] for path in self.files_under_workpath if self.files_under_workpath[path]["fidelities"] == ["stories-story-map"]]).to(equal([True]))
 
             with it("should leave out a file of no fidelity while the session works on practices"):
-                expect(self.root_files["notes/plain.txt"]["is_listed"]).to(equal(False))
+                expect(self.files_under_workpath["notes/plain.txt"]["is_listed"]).to(equal(False))
 
             # A folder that is no git repository has no branch to change a file, so its own work is what a fidelity holds.
             with it("should say a file a fidelity holds is the session's own work in a folder that is no repository"):
-                expect([self.root_files[".context/sign-up-sketch.md"]["is_session_work"], self.root_files["notes/plain.txt"]["is_session_work"]]).to(equal([True, False]))
+                expect([self.files_under_workpath[".context/sign-up-sketch.md"]["is_session_work"], self.files_under_workpath["notes/plain.txt"]["is_session_work"]]).to(equal([True, False]))
 
             # Reported 2026-11-18 (Nov 18 demo): the Files app opened without the sketch just written, as no fidelity
             # declares it, so a practice selected hid it.
             with it("should name the session's fidelities for its sketch, which holds a section for each practice"):
-                expect(self.root_files[".context/sign-up-sketch.md"]["fidelities"]).to(contain("stories-story-map", "ux-ia"))
+                expect(self.files_under_workpath[".context/sign-up-sketch.md"]["fidelities"]).to(contain("stories-story-map", "ux-ia"))
 
             # Requested 2026-11-16: a design canvas and a whiteboard open where they are published, wherever they lie.
-            with it("should list a design canvas the root holds at the link it is published at"):
-                expect(self.root_files["old/design-canvas/version-1/project/canvas.json"]["link"]).to(equal("https://claude.ai/artifact/old-canvas"))
+            with it("should list a design canvas the workpath holds at the link it is published at"):
+                expect(self.files_under_workpath["old/design-canvas/version-1/project/canvas.json"]["link"]).to(equal("https://claude.ai/artifact/old-canvas"))
 
             with it("should list a whiteboard file at its board's address"):
-                expect(self.root_files["notes/flow.whiteboard"]["link"]).to(equal("https://claude.ai/artifact/flow-board"))
+                expect(self.files_under_workpath["notes/flow.whiteboard"]["link"]).to(equal("https://claude.ai/artifact/flow-board"))
 
             with context("with code the session did not change"):
                 with it("should name Clean Engineering code for it"):
-                    expect(self.root_files["src/orders/chat_bar.py"]["fidelities"]).to(contain("clean-engineering-code"))
+                    expect(self.files_under_workpath["src/orders/chat_bar.py"]["fidelities"]).to(contain("clean-engineering-code"))
 
                 with it("should name no DDD fidelity for code declaring no building block"):
-                    expect([slug for slug in self.root_files["src/orders/chat_bar.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
+                    expect([slug for slug in self.files_under_workpath["src/orders/chat_bar.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
 
                 with it("should name DDD tactics for code declaring a building block in a domain"):
-                    expect(self.root_files["src/carts/carts.py"]["fidelities"]).to(contain("ddd-tactics"))
+                    expect(self.files_under_workpath["src/carts/carts.py"]["fidelities"]).to(contain("ddd-tactics"))
 
                 with it("should name no DDD fidelity for code that only fits a DDD file pattern"):
-                    expect([slug for slug in self.root_files["lib/billing/billing.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
+                    expect([slug for slug in self.files_under_workpath["lib/billing/billing.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
 
         # The listing kanban_tools_heavy_spec.py times on a few thousand files, here on ten (#116, card 153e13a46102).
-        with context("with modules of code under its root"):
+        with context("with modules of code under its workpath"):
             with before.all:
-                self.listed, _, _, self.put_off = root_files_listed(ROOT_FILES_MODULES, ROOT_FILES_PER_MODULE)
+                self.listed, _, _, self.put_off = files_listed_under_workpath(WORKPATH_FILES_MODULES, WORKPATH_FILES_PER_MODULE)
 
             with it("should list every file"):
-                expect(self.listed).to(be_above_or_equal(ROOT_FILES_MODULES * (2 * ROOT_FILES_PER_MODULE + 1)))
+                expect(self.listed).to(be_above_or_equal(WORKPATH_FILES_MODULES * (2 * WORKPATH_FILES_PER_MODULE + 1)))
 
             with it("should put off reading the code the graph has not read, to decide after answering which is a domain's"):
-                expect(self.put_off).to(be_above_or_equal(ROOT_FILES_MODULES * ROOT_FILES_PER_MODULE))
+                expect(self.put_off).to(be_above_or_equal(WORKPATH_FILES_MODULES * WORKPATH_FILES_PER_MODULE))
 
         with context("with a fidelity whose patterns find no file"):
             with it("should list no file for it, a pattern being no file"):
@@ -1242,10 +1242,10 @@ with description("the board tools") as self:
                 view.parent.mkdir(parents=True)
                 view.write_text("export function CheckoutView() {}\n", encoding="utf-8")
                 self.chips = self.project.call("ticket.format_choices", ticket="sign-up", fidelities=["ux-front-end-code"])
-                self.root_files = {entry["path"]: entry for entry in self.project.call("ticket.root_files", ticket="sign-up")}
+                self.files_under_workpath = {entry["path"]: entry for entry in self.project.call("ticket.files_under_workpath", ticket="sign-up")}
 
             with it("should name the front-end code among the fidelities whose file the view is"):
-                expect(self.root_files["app/ux/src/CheckoutView.tsx"]["fidelities"]).to(contain("ux-front-end-code"))
+                expect(self.files_under_workpath["app/ux/src/CheckoutView.tsx"]["fidelities"]).to(contain("ux-front-end-code"))
 
             with it("should offer the code chip alone"):
                 expect([chip["label"] for chip in self.chips]).to(equal(["code"]))
@@ -1700,11 +1700,11 @@ with description("the board tools") as self:
             names = set(self.project.server.tools)
             expect(names).to(equal({
                 "board.show", "board.overview", "board.help", "board.folders", "board.set_sends_fixes_directly", "board.save_again", "stage.set_wip_limit",
-                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.root_files", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
+                "ticket.create", "ticket.activate", "ticket.branch", "ticket.work_branch", "ticket.close_choices", "ticket.fidelity_files", "ticket.files_under_workpath", "ticket.format_choices", "ticket.choose_formats", "ticket.overlay_choices", "ticket.choose_overlays", "ticket.move_next", "ticket.move_previous", "ticket.move_to", "ticket.close", "ticket.archive", "ticket.violations", "ticket.violations_of", "ticket.show", "ticket.assign_chat",
                 "ticket.edit_text", "ticket.tag", "ticket.delete", "ticket.add_child", "ticket.pull_out", "ticket.reassign_parent", "ticket.move_before",
                 "fidelity-progress.report", "fidelity-progress.accept_violation", "fidelity-progress.reopen_violation", "fidelity-progress.files", "fidelity-progress.help",
                 "sessions.current", "sessions.switch", "session.close", "session.append_log", "session.mark_loop", "session.read_loop",
-                "session.choose_workpath", "session.folder_files", "session.workpath_files", "session.all_files", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
+                "session.choose_workpath", "session.folder_files", "session.workpath_files", "session.all_files", "session.delete_file", "session.read_file", "session.write_file", "session.check_changed_artifact", "session.file", "session.graph_trees", "session.graph_branch", "session.graph_fix_prompt", "session.graph_filter_choices", "session.graph_node_ranges", "session.graph_members", "session.add_to_chat_context", "session.show", "session.areas", "session.area_nodes", "session.matching_nodes", "session.set_area", "session.add_to_area", "session.remove_from_area", "session.work_out_areas",
                 "session.guidance_selection", "session.toggle_guidance", "session.guidance_selection_after", "session.record_test_tier", "session.hand_edit_refusal",
                 "session.write_handoff", "session.read_handoff_format", "session.read_cdr_format", "session.list_cdrs", "session.write_cdr",
                 "practice-session-output.enable", "fidelity-session-output.choose_format",

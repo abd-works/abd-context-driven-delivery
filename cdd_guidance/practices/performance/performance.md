@@ -11,7 +11,7 @@ The Performance overlay holds scenarios, stories and operations to the speed and
 
 Targets and measured facts come from `harness/metrics`:
 - A target is a limit of one measure type, speed or memory here, on one node.
-- A measured fact is one figure of that type for that node on one commit, naming the machine and the dataset it was taken on.
+- A measured fact is one figure of that type for that node on one commit, naming what was measured, by its product's generic name and never a computer's, since facts are committed for good, and the dataset it was taken on. `graph.return_nodes` and the explorer show the latest facts of a node among its metrics.
 - The rule is the one every measure type shares: the latest measured fact meets its node's target.
 
 Measured facts are kept in the repository for good, one file for each commit measured under `.context/measured-facts/`, only ever added to. Two branches therefore never conflict over them. Figures are compared across commits; one figure per node per commit is enough, and repeated runs on one commit are not needed.
@@ -126,7 +126,7 @@ Give each target a heavy budget test that records a measured fact on every commi
 - **`target-has-budget-test`** — Give every target a heavy budget test that records a measured fact for its node through `Measurements`. The graph reports a target the measured fact log holds no fact for. A target nothing measures is a wish, and it is found missed only when a person waits again. Checked: the graph decides this rule, and what it finds is a violation.
 - **`latest-measurement-meets-target`** — Keep the latest measured fact of each target within its limit. The graph reports a target whose latest fact is past it, naming the figure, the limit and the commit, and lists the operations behind it to profile. A missed target left standing is a slowdown everyone now lives with. Checked: the graph decides this rule, and what it finds is a violation.
 - **`measurement-is-current`** — Run a target's budget test again on each commit that changes the node's files. The graph reports a target whose latest fact was taken before a later commit changed them, naming that commit. A figure older than the code says nothing about how the code runs now. Checked: the graph decides this rule, and what it finds is a violation.
-- **`measure-says-what-it-times`** — Make each budget test and profile say exactly what it times or sizes, from where to where, and on which dataset and machine, in its name or its fact. A figure whose start and end nobody knows cannot be compared with the next one. Judged: a judge or a person reads each to decide.
+- **`measure-says-what-it-times`** — Make each budget test and profile say exactly what it times or sizes, from where to where, and on which dataset and product, in its name or its fact. A figure whose start and end nobody knows cannot be compared with the next one. Judged: a judge or a person reads each to decide.
 
 ## stories-hardening
 

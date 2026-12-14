@@ -32,7 +32,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.stories.model.story_map_files import map_files_beside, story_path_in
+from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file, map_files_beside, story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
@@ -71,6 +71,9 @@ _STEP_NAME_LENGTH = 80
 # words (`**Customer**`, `++empty cart++`, `*Add a line.*`, `` `code` ``), which code writes without.
 # The fact a scenario both markdown and code write keeps: the story test its steps' bodies come from, by its path.
 CODE_FILE_FACT = "code_file"
+# The fact a scenario several files in code write keeps: each of them but that story test, by its path. One of them may
+# give it an example, so a read of the scenario's files reads them all (*StoryPartFiles*).
+OTHER_CODE_FILES_FACT = "other_code_files"
 
 # What an example stands for: a field map, a class, an object whose fields are its cells, or its own name.
 ExampleValue = Any
@@ -1640,11 +1643,13 @@ class Scenario(CodeHeld):
         # The scenario a story test writes again, and its file, when markdown writes this one and code gives its bodies.
         self.code_written: Optional["Scenario"] = None
         self.code_file = ""
+        self.other_code_files: List[str] = []
 
     def _copy_fields(self, original: "Scenario", copy_part: CopyPart) -> None:
         self.sequential_order, self.is_outline = original.sequential_order, original.is_outline
         self.evidence, self.source = list(original.evidence), original.source
         self.code_written, self.code_file = original.code_written, original.code_file
+        self.other_code_files = list(original.other_code_files)
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
         self.steps = [copy_part(step, type(self).step_class) for step in original.steps]
         self.examples = original.examples.clone(self)
@@ -1850,6 +1855,8 @@ class Scenario(CodeHeld):
         realization, the steps paired by place (``_paired_steps``); and, unless this one is an
         outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
         so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
+        if self.code_file and self.code_file != file:
+            self.other_code_files.append(self.code_file)
         self.code_written, self.code_file = written_again, file
         own, again = _step_lines(self.steps), _step_lines(written_again.steps)
         for step, code in _paired_steps(own, again):
@@ -1906,6 +1913,8 @@ class Scenario(CodeHeld):
             # Its steps' bodies are the story test's code, which calls what that file imports.
             node.set_facts(recording.source_of(self.code_file).facts)
             node.set_fact(CODE_FILE_FACT, self.code_file)
+            if self.other_code_files:
+                node.set_fact(OTHER_CODE_FILES_FACT, list(self.other_code_files))
             recording.written_again(node, self.code_written, self.code_file)
 
     def _examples_used(self, story: "Story") -> List["Example"]:
@@ -2096,14 +2105,23 @@ class Story(CodeHeld):
         self.scenario_count = len(self.scenarios)
         facts = self._name_facts()
         facts.count(self.scenario_count, label="scenarios")
-        facts.judge(facts.opens_with_generic_handler, self._repeats_later_sibling())
+        facts.judge(facts.opens_with_generic_handler, self.repeats_later_sibling)
         self.set_facts(facts.facts)
 
-    def _repeats_later_sibling(self) -> bool:
-        siblings = list(getattr(self.parent, "stories", []) or [])
-        if len(siblings) < 2 or self not in siblings:
+    @property
+    def is_off_the_map(self) -> bool:
+        """Whether only a story file holds this story, the map having none for it."""
+        return self.has_fact(NOT_ON_STORY_MAP)
+
+    @property
+    def repeats_later_sibling(self) -> bool:
+        """Whether a story after it under its epic, those only story tests hold among them (``parts_held_elsewhere``),
+        has nearly its name."""
+        siblings = list(self.parent.stories) if isinstance(self.parent, Epic) else []
+        if self not in siblings:
             return False
-        names = [story.name.strip().lower() for story in siblings]
+        held_elsewhere = [name for kind, name in self.parent.parts_held_elsewhere if kind == "Story"]
+        names = [name.strip().lower() for name in (*(story.name for story in siblings), *held_elsewhere)]
         index = siblings.index(self)
         left = names[index]
         return any(self._near_name(left, right) for right in names[index + 1 :])
@@ -2453,6 +2471,11 @@ class Epic(CodeHeld):
         return None
 
     @property
+    def is_off_the_map(self) -> bool:
+        """Whether only story tests give this epic, read from one of them or from its folder, no story map naming it."""
+        return not is_story_map_file(file_of(self))
+
+    @property
     def is_sub_epic(self) -> bool:
         """An epic nested under another epic."""
         return isinstance(self.parent, Epic)
@@ -2531,14 +2554,20 @@ class Epic(CodeHeld):
         return list(dict.fromkeys(labels))
 
     def load_map_facts(self) -> None:
-        """An epic is sized by its sub-epics and stories, against the band of its layer, and may name the verb all its
-        stories open with: those it holds, and those only story tests hold under it (``parts_held_elsewhere``)."""
+        """Keep the facts the story map's rules read about this epic (``map_facts``)."""
+        self.set_facts(self.map_facts)
+
+    @property
+    def map_facts(self) -> Dict[str, Any]:
+        """The facts the story map's rules read about this epic, as the parts it holds now give them. An epic
+        is sized by its sub-epics and stories, against the band of its layer, and may name the verb all its stories open
+        with: those it holds, and those only story tests hold under it (``parts_held_elsewhere``)."""
         facts = self._name_facts()
         held_elsewhere = self.parts_held_elsewhere
         facts.count(len(self.epics) + len(self.stories) + len(held_elsewhere), self._child_band_for_layer())
         story_names = [*(story.name for story in self.stories), *(name for kind, name in held_elsewhere if kind == "Story")]
         facts.judge(shared_verb=self._shared_opening(story_names))
-        self.set_facts(facts.facts)
+        return facts.facts
 
     @property
     def _holds_sub_epics(self) -> bool:
@@ -2907,11 +2936,12 @@ class StoryMap(StoryNode, FormatAdapter):
         with _schema_edges_held_on(recording.practice):
             recording.write()
 
-    def record_stories_read_again(self, practice: "PracticeGuidance") -> None:
+    def record_stories_read_again(self, practice: "PracticeGuidance", counted_again: List["Node"]) -> None:
         """Write onto practice only the stories of this map whose parts a refresh dropped, each onto the story node the
-        graph holds (``StoryRecording.write_stories_read_again``)."""
+        graph holds, and the stories off the map it dropped, the parts of counted_again, the top epics they sat under,
+        counted again (``StoryRecording.write_stories_read_again``)."""
         with _schema_edges_held_on(practice):
-            StoryRecording(self, practice, None).write_stories_read_again()
+            StoryRecording(self, practice, None).write_stories_read_again(counted_again)
 
     def record_increments(self, practice: "PracticeGuidance", node_of: Callable[["StoryNode"], Optional["Node"]]) -> None:
         """Write only this map's increments onto practice, each delivering the story nodes the graph already holds for

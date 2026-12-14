@@ -21,8 +21,8 @@ MAINTAINABILITY_TARGET = Target(MODULE, MAINTAINABILITY, 20)
 
 
 def rename_speed(figure: float, commit: str, dataset: str = "cdd-story-map") -> PerformanceMeasurement:
-    """A speed fact of the rename step, taken on jeff-laptop against the 0.3 s target."""
-    return PerformanceMeasurement(RENAME_STEP, SPEED, figure, commit, 0.3, machine="jeff-laptop", dataset=dataset)
+    """A speed fact of the rename step, of the cdd-knowledge-graph against the 0.3 s target."""
+    return PerformanceMeasurement(RENAME_STEP, SPEED, figure, commit, 0.3, product="cdd-knowledge-graph", dataset=dataset)
 
 
 def module_maintainability(figure: float, commit: str) -> CleanCodeMeasurement:
@@ -31,10 +31,10 @@ def module_maintainability(figure: float, commit: str) -> CleanCodeMeasurement:
 
 def seed_measurements(project: Path, *facts: MeasuredFact,
                       commits: tuple[str, ...] = ("c1", "c2")) -> tuple[Measurements, FakeCommitHistory]:
-    """The project's measurements over the commits given, on jeff-laptop, holding each fact already in its log, as the
+    """The project's measurements over the commits given, holding each fact already in its log, as the
     budget tests of earlier commits left them."""
     history = FakeCommitHistory(*commits)
     log = MeasuredFactLog(project / FACTS_FOLDER, history)
     for fact in facts:
         log.record(fact)
-    return Measurements(project, history, machine="jeff-laptop"), history
+    return Measurements(project, history), history

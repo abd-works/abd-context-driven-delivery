@@ -126,6 +126,8 @@ class StoriesReading(PracticeReading):
     _map_alone: tuple[LoadScope, MapReadAlone] | None = None
     # The scope of the refresh under way, with what each step it drops reached in the code (``refresh_begins``).
     _links_before: tuple[LoadScope, StepLinksBefore] | None = None
+    # The top epics of the story map a story off the map sat under that the refresh under way drops (``refresh_begins``).
+    _counted_again: list[Node] = []
     # The scope of the refresh under way, with the examples its files' scenarios use that sit in a file it keeps, such
     # as an examples module (``StoriesReadAgain.examples_placed_apart``).
     _placed_apart: tuple[LoadScope, list[Node]] | None = None
@@ -155,6 +157,7 @@ class StoriesReading(PracticeReading):
         self._map_alone = None
         again = StoriesReadAgain(self)
         self._placed_apart = (self.graph.scope, again.examples_placed_apart(files))
+        self._counted_again = again.top_epics_counted_again(files)
         # A file Stories takes nothing from, such as code no story file was read from, leaves the map read alone: read
         # with every story file for it, a map refreshed with one code file took 15 s against 1.2 s (card f872a04f3ef5).
         taken = self._taken_from(files, self._files_held())
@@ -168,6 +171,7 @@ class StoriesReading(PracticeReading):
     def refresh_ends(self) -> None:
         """Let go of the maps the refresh parsed and the nodes it noted as it began."""
         self._map_alone = None
+        self._counted_again = []
         self.maps_parsed.forget()
 
     @cached_property
@@ -444,13 +448,17 @@ class StoriesReading(PracticeReading):
         alone = StoriesReadAgain(self).reads_stories_alone([path for path in self.scope.named or [] if not self._draws_the_map_held(path)])
         story_map = self._story_map(alone)
         report_progress("stories · record")
+        if edited is not None:
+            # An epic only story tests give, read from its folder, is written again with the stories the refresh read,
+            # in its place among its siblings and with its parts counted.
+            StoriesReadAgain(self).drop_epics_left_empty()
         if alone:
-            story_map.record_stories_read_again(self.practice)
+            story_map.record_stories_read_again(self.practice, self._counted_again)
         elif self.carries_edges:
             self._map_alone[1].record()
         else:
             story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
-        if edited:
+        if edited is not None:
             again = StoriesReadAgain(self)
             again.drop_epics_left_empty()
             again.drop_examples_left_unused(self._examples_placed_apart())
@@ -672,7 +680,8 @@ class StoriesReading(PracticeReading):
 
     def _story_maps(self, alone: bool):
         """The story maps under the practice's root; with edited files, only the story maps among them, and, alone,
-        each giving its stories the scenarios of the edited files alone (``stories_read_again``)."""
+        each giving its stories the scenarios of the edited files alone (``stories_read_again``), with the maps that
+        write the epics the refresh counts again."""
         on_file = lambda detail: report_progress(f"stories · markdown · {detail}")  # noqa: E731
         edited = self._files_to_read
         story_files = self._story_files(on_file)
@@ -680,7 +689,11 @@ class StoriesReading(PracticeReading):
             return self._map_alone[1].story_map
         if edited is None:
             return story_files.story_map_in(self.root)
-        return story_files.stories_read_again(edited) if alone else story_files.story_map_of(edited)
+        if not alone:
+            return story_files.story_map_of(edited)
+        # A story test that is gone has no map beside it to read, and the epic it took a story from is counted from it.
+        maps = {(self.root / epic.source.file).resolve() for epic in self._counted_again}
+        return story_files.stories_read_again([*edited, *maps])
 
     def _scanned(self, suffixes: set[str]) -> list[Path]:
         """The files with suffixes in the folders the practice's story files sit in: its root and, for a root that is a

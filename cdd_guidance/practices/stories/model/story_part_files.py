@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Iterator
 
-from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT
+from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT, NOT_ON_STORY_MAP, OTHER_CODE_FILES_FACT
 from cdd_guidance.practices.stories.model.story_map_files import may_hold_scenarios
 
 if TYPE_CHECKING:
@@ -21,9 +21,11 @@ _NO_PART_TYPES = (*MAP_TYPES, "Practice", "File")
 
 class StoryPartFiles:
     """The files the parts of a story were read from: the files of every node under it, and of every node an edge from
-    it or one of those reaches. An example a scenario takes from an examples module, a file no story is written in, is
-    placed at its declaration there but named by the story file that uses it (``Example.record``), so the module is none
-    of the story's files: a read of the story's files takes the example back by its identity
+    it or one of those reaches; each file the story is headed in, such as a story test whose scenarios all merged into
+    those another file writes, so no node of them is read from it; and, for a story no map holds, the file that story
+    itself was read from. An example a scenario takes from an examples module, a file no story is written in, is placed
+    at its declaration there but named by the story file that uses it (``Example.record``), so the module is none of the
+    story's files: a read of the story's files takes the example back by its identity
     (``StoriesReadAgain.examples_placed_apart``), and a refresh of the module itself reads every story again
     (``StoriesReadAgain.files_with``). Taken as the story's, the module closed over every story of its sub-epic whose
     story test imports it, nine files read again for one scenarios file reworded (card 3f1a7a65122c). An example a story
@@ -65,12 +67,13 @@ class StoryPartFiles:
         return read
 
     def files_of(self, story: "Node") -> set[str]:
-        """The files the parts of story were read from."""
+        """The files the parts of story were read from, those it is headed in, and its own when no map holds it."""
         if id(story) not in self._files:
             edges = self._in_graph.edge_index
             under = list(self._under(story))
             reached = [edge.child for node in (story, *under) for edge in edges.leaving(node)]
-            self._files[id(story)] = {file for node in [*under, *reached] if self._is_part(node) for file in self._files_read_for(node)}
+            own = headed_in(story) | ({story.source.file} if story.has_fact(NOT_ON_STORY_MAP) else set())
+            self._files[id(story)] = own | {file for node in [*under, *reached] if self._is_part(node) for file in self._files_read_for(node)}
         return self._files[id(story)]
 
     def _under(self, node: "Node") -> Iterator["Node"]:
@@ -117,9 +120,15 @@ class StoryPartFiles:
         return holder is not None and holder.type == "Story"
 
 
+def headed_in(story: "Node") -> set[str]:
+    """The files story is headed in, other than the one it was read from."""
+    return {file for file, _line in story.get_fact(HEADED_IN_FACT) or []} if story.has_fact(HEADED_IN_FACT) else set()
+
+
 def files_read_from(node: "Node") -> set[str]:
-    """The files node was read from: its own and, for a scenario markdown and code both write, the story test."""
+    """The files node was read from: its own and, for a scenario markdown and code both write, each file in code."""
     own = {node.source.file} if node.source is not None and node.source.file else set()
     # The scenario keeps its story test as its own fact: asking its ancestors would place every explorer tree.
-    code = node.get_fact(CODE_FILE_FACT) if node.type == "Scenario" and node.has_fact(CODE_FILE_FACT) else ""
-    return own | ({code} if code else set())
+    if node.type != "Scenario" or not node.has_fact(CODE_FILE_FACT):
+        return own
+    return own | {node.get_fact(CODE_FILE_FACT)} | set(node.get_fact(OTHER_CODE_FILES_FACT) if node.has_fact(OTHER_CODE_FILES_FACT) else [])

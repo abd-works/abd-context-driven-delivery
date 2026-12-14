@@ -15,7 +15,7 @@ RENAME = "rename-story/rename-a-story/then-the-story-is-renamed"
 
 
 def _speed(figure: float, commit: str, dataset: str = "cdd-story-map") -> PerformanceMeasurement:
-    return PerformanceMeasurement(RENAME, SPEED, figure, commit, 0.3, machine="jeff-laptop", dataset=dataset)
+    return PerformanceMeasurement(RENAME, SPEED, figure, commit, 0.3, product="cdd-knowledge-graph", dataset=dataset)
 
 
 with description("the measured fact log") as self:
@@ -58,7 +58,7 @@ with description("the measured fact log") as self:
         with before.each:
             for node in ("rename", "add", "remove"):
                 for commit in ("c1", "c2"):
-                    MeasuredFactLog(self.folder, self.history).record(PerformanceMeasurement(node, SPEED, 0.2, commit, 0.3, machine="jeff-laptop", dataset="cdd-story-map"))
+                    MeasuredFactLog(self.folder, self.history).record(PerformanceMeasurement(node, SPEED, 0.2, commit, 0.3, product="cdd-knowledge-graph", dataset="cdd-story-map"))
             self.latest = [self.log.latest(node, SPEED).commit for node in ("rename", "add", "remove")]
 
         with it("should answer each node's latest fact"):

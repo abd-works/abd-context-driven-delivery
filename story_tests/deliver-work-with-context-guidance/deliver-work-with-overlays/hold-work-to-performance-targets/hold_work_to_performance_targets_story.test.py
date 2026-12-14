@@ -54,7 +54,7 @@ with story("Put Target Figure In Scenario Then Step"):
         with given("the session has the Performance overlay on"):
             self.overlay = Performance().graph_overlay
         with when("the agent writes the rename target into the rename step"):
-            self.target = WrittenTarget.found_in(RENAME_STEP_TEXT).on(RENAME_STEP, "change_stories_story.test.md")
+            self.target = WrittenTarget.in_step(RENAME_STEP_TEXT).on(RENAME_STEP, "change_stories_story.test.md")
         with then("the rename step's node holds a speed target of at most 0.3 s on dataset cdd-story-map"):
             expect(self.target.wording()).to(equal("speed at most 0.3 s on dataset cdd-story-map"))
 
@@ -62,7 +62,7 @@ with story("Put Target Figure In Scenario Then Step"):
         with given("the session has the Performance overlay on"):
             self.overlay = Performance().graph_overlay
         with when('the agent writes the line "Target: memory at most 6 MB on dataset twenty-story-edits" into the docstring of the operation `GraphWorker.edit`'):
-            self.target = WrittenTarget.found_in("Target: memory at most 6 MB on dataset twenty-story-edits").on("harness.graph.GraphWorker.edit", "graph_worker.py")
+            self.target = WrittenTarget.in_docstring("Target: memory at most 6 MB on dataset twenty-story-edits").on("harness.graph.GraphWorker.edit", "graph_worker.py")
         with then("the operation's node holds a memory target of at most 6 MB on dataset twenty-story-edits"):
             expect(self.target.wording()).to(equal("memory at most 6 MB on dataset twenty-story-edits"))
 
@@ -70,7 +70,7 @@ with story("Put Target Figure In Scenario Then Step"):
         with given("the session has the Performance overlay on"):
             self.overlay = Performance().graph_overlay
         with when('the agent writes the rename step as "the story is renamed on the map", with no target notation'):
-            self.written = WrittenTarget.found_in("the story is renamed on the map")
+            self.written = WrittenTarget.in_step("the story is renamed on the map")
         with then("the step's node holds no target"):
             expect(self.written).to(be_none)
 
@@ -94,11 +94,11 @@ with story("Record Speed Fact On Each Commit"):
         with given("the rename step holds the rename target"):
             self.project = Path(SPEC_FOLDERS.made(prefix="speed-fact-"))
             self.target = RENAME_TARGET
-        with and_("the checkout is at commit c2 on machine jeff-laptop"):
+        with and_("the checkout is at commit c2"):
             self.measurements, self.history = seed_measurements(self.project)
         with when("the budget test times a rename at 0.17 s"):
             self.result = self.measurements.record(self.target, 0.17)
-        with then("the measured fact log holds 0.17 s of speed for the rename step on c2, machine jeff-laptop, dataset cdd-story-map"):
+        with then("the measured fact log holds 0.17 s of speed for the rename step on c2, of the product cdd-knowledge-graph, dataset cdd-story-map"):
             expect(self.measurements.latest(RENAME_STEP, SPEED)).to(equal(rename_speed(0.17, "c2")))
         with and_("the budget test answers that the target is met"):
             expect(self.result.is_met).to(equal(True))
@@ -163,7 +163,7 @@ with story("Refuse Target Raised Without Person"):
             self.target = RAISED_TARGET
         with and_('the log holds 0.4 s for the rename step on c3, measured against 0.5 s, raised by "the person, 2026-12-15: renames of 5,000-line maps may take 0.5 s"'):
             self.fact = PerformanceMeasurement(RENAME_STEP, SPEED, 0.4, "c3", 0.5, "the person, 2026-12-15: renames of 5,000-line maps may take 0.5 s",
-                                               machine="jeff-laptop", dataset="cdd-story-map")
+                                               product="cdd-knowledge-graph", dataset="cdd-story-map")
         with when("Claude Code validates stories-scenarios with the Performance overlay on"):
             raised = Performance().graph_overlay.raised_without_person(self.target, self.fact)
             self.reports = [finding.message for finding in BY_SLUG["budget-raised-only-by-person"].check(_step({RAISED_FACT: raised}), None)]

@@ -42,10 +42,10 @@ with describe(Failure):
 
     with describe("that names each kind a page or an action can meet"):
         with before.each:
-            self.kinds = [FAILURE_KINDS.named(name) for name in ("file_display", "missing_link", "graph_view", "render", "generate", "session_roots")]
+            self.kinds = [FAILURE_KINDS.named(name) for name in ("file_display", "missing_link", "graph_view", "render", "generate", "session_workpath")]
 
-        with it("should offer a link that leads nowhere, a graph view, a render, a generate and the session's roots beside a file"):
-            expect([kind.name for kind in self.kinds]).to(equal(["file_display", "missing_link", "graph_view", "render", "generate", "session_roots"]))
+        with it("should offer a link that leads nowhere, a graph view, a render, a generate and the session's workpath beside a file"):
+            expect([kind.name for kind in self.kinds]).to(equal(["file_display", "missing_link", "graph_view", "render", "generate", "session_workpath"]))
 
         with it("should list several causes for every kind"):
             expect([len(kind.causes) >= 3 for kind in self.kinds]).to(equal([True] * 6))

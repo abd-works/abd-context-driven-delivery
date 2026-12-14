@@ -16,6 +16,16 @@ _BOOKSHOP = Path(__file__).resolve().parent / "bookshop"
 # Every file and folder of the project a load of the whole project names.
 WHOLE_PROJECT = (".context", "story_tests", "src", "ordering")
 PRACTICES = ("stories", "ddd", "clean_engineering")
+# The node types a story map writes, each a part of the epic above it.
+MAP_PART_TYPES = ("Epic", "SubEpic", "Story")
+
+
+def map_parts_in_order(graph: Graph) -> dict[str, list[str]]:
+    """The ids of the parts under the Stories root and under each epic and sub-epic, in the order graph holds them, which
+    ``state_differences`` does not compare."""
+    part = graph.practices.named("stories").reading.in_graph
+    holders = [part.root, *(node for node in part.nodes() if node.type in ("Epic", "SubEpic"))]
+    return {node.node_id: [child.node_id for child in graph.edges.direct_children(node) if child.type in MAP_PART_TYPES] for node in holders}
 
 
 class BookshopProject:
@@ -79,8 +89,16 @@ class BookshopWorkingCopy(BookshopProject):
         for file in self._removed:
             (self.root / file).unlink()
         for file, text in self._written.items():
-            (self.root / file).write_text(text, encoding="utf-8")
+            path = self.root / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in practices}, force=True)
+
+    def read_whole(self) -> Graph:
+        """Another graph, a whole read of the project's files as they are now, from nothing."""
+        graph = Graph()
+        graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
+        return graph
 
     def findings(self, rule: str) -> list[str]:
         """Each message the rule called rule recorded on Stories' nodes, after the graph has checked the practice as

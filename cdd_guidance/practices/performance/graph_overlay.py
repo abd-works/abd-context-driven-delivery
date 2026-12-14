@@ -4,13 +4,16 @@ raised without the person's word, and, for a target missed, the operations behin
 one fact on one node (``rules/__init__.py``)."""
 from __future__ import annotations
 
+import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph, Node
+from harness.graph.node_metric import MEASURED_FACTS
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.metrics.commit_history import CommitHistoryUnreadable
 from harness.metrics.measure_types import MeasureType, UnknownMeasureType
@@ -19,13 +22,16 @@ from harness.metrics.measured_fact_log import MeasuredFactLogUnreadable
 from harness.metrics.measurements import Measurements
 from harness.metrics.target import Target
 
-# The notation, in a Then step `(target: speed at most 0.3 s on dataset cdd-story-map)` and on a docstring line of its
-# own `Target: memory at most 6 MB on dataset twenty-story-edits`.
-_NOTATION = re.compile(
-    r"\btarget:\s*(?P<type>[a-z]+)\s+at\s+(?P<bound>most|least)\s+(?P<limit>\d+(?:\.\d+)?)\s*(?P<unit>[A-Za-z]+)?"
-    r"(?:\s+on\s+dataset\s+(?P<dataset>[\w.-]+))?",
-    re.IGNORECASE,
+_LOG = logging.getLogger(__name__)
+
+_NOTATION = (
+    r"target:\s*(?P<type>[a-z]+)\s+at\s+(?:most|least)\s+(?P<limit>\d+(?:\.\d+)?)\s*(?P<unit>[A-Za-z]+)?"
+    r"(?:\s+on\s+dataset\s+(?P<dataset>[\w.-]+))?"
 )
+# In a Then step, in brackets: `(target: speed at most 0.3 s on dataset cdd-story-map)`.
+_IN_STEP = re.compile(rf"\(\s*{_NOTATION}\s*\)", re.IGNORECASE)
+# In a docstring, at the start of a line of its own: `Target: memory at most 6 MB on dataset twenty-story-edits`.
+_IN_DOCSTRING = re.compile(rf"^[ \t]*{_NOTATION}", re.IGNORECASE | re.MULTILINE)
 
 TARGET_FACT = "performance_target"
 LATEST_FACT = "latest_measurement"
@@ -50,10 +56,19 @@ class WrittenTarget:
     dataset: str
 
     @classmethod
-    def found_in(cls, text: str) -> WrittenTarget | None:
-        """The target text writes, as `(target: speed at most 0.3 s on dataset cdd-story-map)` or
-        `Target: memory at most 6 MB on dataset twenty-story-edits`; none when it writes none."""
-        found = _NOTATION.search(text or "")
+    def in_step(cls, text: str) -> WrittenTarget | None:
+        """The target text, a step's words, writes in brackets, as `(target: speed at most 0.3 s on dataset
+        cdd-story-map)`; none when it writes none, such as a step that quotes a docstring's target."""
+        return cls._of(_IN_STEP.search(text))
+
+    @classmethod
+    def in_docstring(cls, text: str) -> WrittenTarget | None:
+        """The target text, an operation's doc comment, writes on a line of its own, as `Target: memory at most 6 MB on
+        dataset twenty-story-edits`; none when it writes none, such as a sentence that mentions one."""
+        return cls._of(_IN_DOCSTRING.search(text))
+
+    @classmethod
+    def _of(cls, found: re.Match[str] | None) -> WrittenTarget | None:
         if found is None:
             return None
         return cls(found["type"].lower(), float(found["limit"]), found["unit"] or "", found["dataset"] or "")
@@ -68,42 +83,72 @@ class WrittenTarget:
 
 
 class PerformanceOverlay(GraphOverlay):
-    """The Performance overlay's part of the graph: it adds no nodes, only facts on the Then steps of Stories and the
-    operations of Clean Engineering that hold a target."""
+    """The Performance overlay's part of the graph: it adds no nodes, only facts: what each target says on the Then
+    steps of Stories and the operations of Clean Engineering that hold one, and the latest figures measured of a node
+    on any node, whether it holds a target or not."""
 
-    writes_facts = frozenset({TARGET_FACT, LATEST_FACT, STALE_FACT, RAISED_FACT, PROFILE_FACT, UNREADABLE_FACT})
+    writes_facts = frozenset({TARGET_FACT, LATEST_FACT, STALE_FACT, RAISED_FACT, PROFILE_FACT, UNREADABLE_FACT, MEASURED_FACTS})
 
     def read(self, graph: Graph) -> None:
-        """Put each written target on its node, then what the repository's measured facts say of it."""
+        """Put each written target on its node, then what the repository's measured facts say of it; and each node's
+        latest measured figures on the node, which its metrics show."""
         if not graph.folder:
             return
         measurements = Measurements(graph.folder)
-        for node, target in self._targets(graph):
+        targets = self._targets(graph)
+        for node, target in targets:
             missed = self._record(node, target, measurements)
             node.set_fact(PROFILE_FACT, self._operations_behind(node, graph) if missed else [])
+        self.put_measured(graph, measurements, [target for _, target in targets])
+
+    def _measured_by_path(self, measurements: Measurements, targets: list[Target]) -> dict[str, list[dict]]:
+        """The latest figures measured of each node, by its path: each fact's record, with the limit the node's target
+        writes now, or the one the fact was measured against when the node holds no target, and whether that limit is a
+        least. None when the facts cannot be read, which each target's node says (``UNREADABLE_FACT``)."""
+        try:
+            facts = measurements.latest_of_every_node()
+        except (MeasuredFactLogUnreadable, CommitHistoryUnreadable) as error:
+            _LOG.warning("no measured figure is shown on the graph: %s", error)
+            return {}
+        written = {(target.node_path, target.type.name, target.dataset): target.limit for target in targets}
+        measured: dict[str, list[dict]] = {}
+        for fact in facts:
+            record = fact.record()
+            limit = written.get((fact.node_path, fact.type.name, record.get("dataset", "")), fact.target_limit)
+            measured.setdefault(fact.node_path, []).append({**record, "limit": limit, "least": not fact.type.is_lower_better})
+        return measured
+
+    def put_measured(self, graph: Graph, measurements: Measurements, targets: list[Target]) -> None:
+        """Put the latest figures measured of each node on every node at its path, each with the limit of the node's
+        target among targets, and take them off a node that has left the path they were measured at, as a renamed one."""
+        measured = self._measured_by_path(measurements, targets)
+        for in_graph in [practice.reading.in_graph for practice in graph.practices.opened.values() if practice.reading.in_graph is not None]:
+            left = [node for node in in_graph.nodes() if node.data.get(MEASURED_FACTS) and node.path not in measured]
+            for node in left:
+                node.set_fact(MEASURED_FACTS, [])
+            for path, figures in measured.items():
+                for node in in_graph.nodes_at_path(path):
+                    node.set_fact(MEASURED_FACTS, figures)
 
     def _targets(self, graph: Graph) -> list[tuple[Node, Target]]:
+        """Each target a Then step or an operation writes, with its node. An operation's is read from its doc comment as the
+        graph holds it (its ``description``): reading its file instead read every operation's file again on each refresh
+        of one."""
         found: list[tuple[Node, Target]] = []
         stories = graph.practices.loaded(Stories)
         if stories is not None and stories.reading.in_graph is not None:
             for step in stories.reading.in_graph.nodes("Then"):
-                found.extend(self._target_of(step, str(step.get_fact("text") or step.name)))
+                found.extend(self._target_of(step, str(step.get_fact("text") or step.name), WrittenTarget.in_step))
         clean = graph.practices.loaded(CleanEngineering)
         if clean is not None and clean.reading.in_graph is not None:
             for operation in clean.reading.in_graph.nodes("Operation"):
-                found.extend(self._target_of(operation, self._docstring_lines(operation)))
+                found.extend(self._target_of(operation, str(operation.get_fact("description") or ""), WrittenTarget.in_docstring))
         return found
 
-    def _target_of(self, node: Node, text: str) -> list[tuple[Node, Target]]:
-        written = WrittenTarget.found_in(text)
+    def _target_of(self, node: Node, text: str, written_in: Callable[[str], WrittenTarget | None]) -> list[tuple[Node, Target]]:
+        written = written_in(text)
         target = written.on(node.path, _file_of(node)) if written is not None else None
         return [] if target is None else [(node, target)]
-
-    def _docstring_lines(self, operation: Node) -> str:
-        """The lines of the operation's doc comment that start `Target:`, as the graph holds it (its ``description``):
-        reading its file instead read every operation's file again on each refresh of one."""
-        description = str(operation.get_fact("description") or "")
-        return "\n".join(line.strip() for line in description.splitlines() if line.strip().lower().startswith("target:"))
 
     def _record(self, node: Node, target: Target, measurements: Measurements) -> bool:
         """The target, its latest fact and whether that fact is current and raised without the person, as facts on

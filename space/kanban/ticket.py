@@ -730,7 +730,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @data_field
     def prompts(self) -> TicketPrompts:
         """What the ticket asks its chat to do for it, worded here beside the tools they name: split it, write its
-        handoff, set up its roots, close its session, and start as its new chat."""
+        handoff, set up its areas, close its session, and start as its new chat."""
         return TicketPrompts(self)
 
     @property
