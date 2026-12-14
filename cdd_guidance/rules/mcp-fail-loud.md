@@ -24,7 +24,10 @@ Matching a problem by hiding it behind a shell path leaves MCP broken for the ne
 | One edit, or a batch of up to 5 nodes | 1 second |
 | A batch of 6 to 20 nodes | 3 seconds |
 | A batch of 21 to 50 nodes; split a larger one | 5 seconds |
-| After a generate or a render: refreshing, rendering or checking one written file | 10 seconds each |
+| Refreshing or checking one written file | 5 seconds each, and 1 more for each further file |
+| Refreshing or checking the story map | 10 seconds each |
+
+The limit covers the change log, the source file and the graph, because every CDD tool and screen reads from those. Drawings and other rendered documents have no limit and are written in the background, because nothing waits for them; one that fails is still told to the person, or the drawing stays wrong with nobody knowing. Code files are the exception: tests and editors open them directly and never see the log, so a code file is written before its tests run or anything opens it.
 
 Work that takes longer is a hard failure, even when it ends well. Count CDD's own working time for the whole action, over every call it takes: an edit that answers `still_running` and is called again is one action. Leave out the time the agent spends thinking between calls, because that says nothing about the tool. The person asked for this on 2026-12-14 because slow edits were waited out instead of fixed, so every later edit stayed slow. At each one, in this order: tell the person at once (which edit, how long it took), send it to be fixed with the data below, and have its root cause found and fixed ahead of every other card; a longer wait, a retry or a raised limit is never the fix.
 
