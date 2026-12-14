@@ -75,8 +75,8 @@ with description("Ux fidelity and format defaults"):
         with before.each:
             self.ux = Ux(fidelity="ia")
 
-        with it("should default format to drawio"):
-            expect(self.ux.format).to(equal("drawio"))
+        with it("should work in the UX map, its current group"):
+            expect(self.ux.format).to(equal("json"))
 
         with it("should retain fidelity ia"):
             expect(self.ux.fidelities.current.name).to(equal("ia"))
@@ -100,7 +100,7 @@ with description("Ux fidelity and format defaults"):
 
     with context("at each of its fidelities"):
         with it("should default to a format that fidelity writes"):
-            strays = [fidelity.name for fidelity in Ux().fidelities if fidelity.default_format.name not in fidelity.outputs]
+            strays = [fidelity.name for fidelity in Ux().fidelities if fidelity.own_format.name not in fidelity.outputs]
             expect(strays).to(equal([]))
 
     # A file list and the graph tree show the files a fidelity declares, so a file no fidelity declares is shown nowhere.

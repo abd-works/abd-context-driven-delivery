@@ -55,6 +55,8 @@ from harness.graph.places_held import PlacesHeld
 from harness.graph.nodes_by_path import NodesByPath
 from harness.graph.nodes_touched import NodesTouched
 from harness.graph.violated_over_all import ViolatedOverAll
+from harness.graph.format_settings import FormatSettings
+from harness.installation.context_config import ContextConfig
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -1438,8 +1440,9 @@ class PracticeNodes:
         # whether it came or went; none while no log is kept, or once the log could no longer say, as when every node is
         # forgotten.
         self._node_log: list[tuple[str, Node]] | None = None
-        # The nodes whose violations came or went (``Node.violations_changed``), for each reader that follows them.
-        self.judged = NodesTouched()
+        # The nodes whose violations came or went (``Node.violations_changed``), for each reader that follows them, each
+        # one let go of kept as what a reader needs of it (*NodeLetGo*).
+        self.judged = NodesTouched(self.holds_this)
         # Those of its nodes a rule over the whole working copy found a violation on.
         self.violated_over_all = ViolatedOverAll(self)
         self._by_path = NodesByPath(self)
@@ -1447,8 +1450,9 @@ class PracticeNodes:
         # Each node whose rules were made, by its id: the only ones a violation can be on (``ruled_nodes``).
         self._ruled: dict[int, Node] = {}
         # Each node held, let go of, placed, renamed, or whose own fact changed, for each reader that keeps what it
-        # worked out of the nodes: putting them in source order, and the parts that compare every operation.
-        self.touched = NodesTouched()
+        # worked out of the nodes: putting them in source order, and the parts that compare every operation; each one let
+        # go of kept as what a reader needs of it (*NodeLetGo*).
+        self.touched = NodesTouched(self.holds_this)
         # The place of each node as it was when a refresh began, kept to the next one (*PlacesHeld*).
         self.places = PlacesHeld(self)
         self.rule_run = PracticeRuleRun(self)
@@ -2496,6 +2500,8 @@ class Graph(GraphExplorer):
         # chosen among; none for a graph no project holds, which chooses among the patterns CDD ships.
         self.applied_patterns = PatternOverlays()
         self.patterns_project: Path | None = None
+        # The format settings of the project last asked for, with its folder (``format_settings``).
+        self._format_settings: tuple[Path, FormatSettings] | None = None
         self.schema_edges = SchemaEdges(self)
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
@@ -3000,6 +3006,17 @@ class Graph(GraphExplorer):
         ``changes_kept``), which a trim keeps."""
         changes = log.after(0)
         return [kept - 1 for practice in self.practices.held.values() for kept in practice.reading.changes_kept(changes)]
+
+    @property
+    def format_settings(self) -> FormatSettings:
+        """Which format group each fidelity's nodes are read from and which formats each group is written in, from the
+        project's ``.context/config.json`` (CDR 0006): the project whose patterns the graph chooses among, else the
+        folder it loaded; made once for each such folder."""
+        folder = self.patterns_project or self.scope.folder or Path()
+        held = self._format_settings
+        if held is None or held[0] != folder:
+            held = self._format_settings = (folder, FormatSettings(ContextConfig(folder), folder))
+        return held[1]
 
     @property
     def saved_file(self) -> SavedGraphFile:

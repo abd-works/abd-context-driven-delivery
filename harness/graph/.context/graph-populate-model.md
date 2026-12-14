@@ -691,8 +691,8 @@ A pattern's `GraphOverlay` declares `direct_kinds`, the relationship kinds of it
 
 # Formats: one current format read, every other format rendered
 
-**Status: proposed (card b9bffb4035aa), with the person's answers of 2026-12-13 (card adabfcda6346); no code changes
-yet.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
+**Status: accepted on 2026-12-14 (card fc90b51a4923). FormatSettings and CurrentFormat are built
+(`format_settings.py`); the readings, RenderFormat and RenderStamps are still to come.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
 
 Every fidelity of every practice has one **current format**: the one format group the knowledge graph reads that
 fidelity's nodes from and writes their edits to. A **format group** is the kind of format a person picks, as

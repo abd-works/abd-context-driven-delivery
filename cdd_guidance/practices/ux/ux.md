@@ -71,7 +71,7 @@ Whenever you name screens, attach stories, or import domain terms on the UX surf
 ```yaml
 title: Information architecture
 short_title: Info architecture
-default_format: drawio
+current: json
 stage: discovery
 outputs:
   drawio: "{epic}/.context/information-architecture.drawio"
@@ -147,7 +147,7 @@ If this change will not stay here, follow `practices/ux.mdc`.
 ### mockup
 
 ```yaml
-default_format: html
+current: json
 stage: specification
 outputs:
   html: "{epic}/{screen}.html"
@@ -260,7 +260,7 @@ If this change will not stay here, follow `practices/ux/ux-ia.mdc`.
 ### front_end_code
 
 ```yaml
-default_format: typescript
+current: code
 stage: implementation
 outputs:
   typescript: "**/*View.tsx"

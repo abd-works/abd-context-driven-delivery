@@ -346,8 +346,11 @@ FidelityGuidance(name, stage)
 ------
 name: str
 stage: str
-default_format: Format
-	// setting it sets format when no format has been chosen yet
+current: str
+	// the format group its nodes are read from and written to (CDR 0006); read, it sets format to own_format when no
+	// format has been chosen yet
+own_format: Format
+	// the first format of its current group its outputs name, else the first format it writes
 outputs: dict[str, str | list[str]]
 	// each format this fidelity writes, with its file, pattern, or folder
 format: Format

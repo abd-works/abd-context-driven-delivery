@@ -94,13 +94,13 @@ with description("a practice"):
         with before.each:
             self.practice = CleanEngineering()
 
-        with it("should take each fidelity's default format from that fidelity's Default format"):
+        with it("should take each fidelity's current group from that fidelity's current setting"):
             expect(
                 {
-                    name: child.default_format
+                    name: child.current
                     for name, child in self.practice.fidelities.entries.items()
                 }
-            ).to(equal({"modules": "markdown", "model": "python", "code": "python"}))
+            ).to(equal({"modules": "markdown", "model": "markdown", "code": "code"}))
 
         with it("should keep Default format off the fidelity overview"):
             expect(self.practice.fidelities["model"].overview).not_to(contain("Default format"))
@@ -130,8 +130,8 @@ with description("a practice"):
             with before.each:
                 self.practice = CleanEngineering(fidelity="model")
 
-            with it("should use the current fidelity's default format"):
-                expect(self.practice.format).to(equal("python"))
+            with it("should use the current fidelity's own format"):
+                expect(self.practice.format).to(equal("markdown"))
 
         with context("with a Clean Engineering name on a fidelity"):
             with before.each:
@@ -143,8 +143,8 @@ with description("a practice"):
                     equal("model")
                 )
 
-            with it("should take Default format and Stage from the lines under the fidelity heading"):
-                expect(self.child.default_format).to(equal("python"))
+            with it("should take its current group and Stage from the lines under the fidelity heading"):
+                expect(self.child.current).to(equal("code"))
                 expect(self.child.stage).to(equal("discovery"))
 
             with it("should use that Default format on the practice"):
@@ -317,16 +317,8 @@ with description("story scenarios"):
     # A call works at the fidelity it names, whatever fidelity the shared practice was made at: the fidelity renders.
     with context("that the scenarios fidelity renders while its practice was made at the story map"):
         with it("should read them in the format the scenarios fidelity works in"):
-            python_tree = {
-                "story_tests/stories/scenarios/browse-product-catalog/browse_product_catalog_story.test.py": (
-                    'with story("Browse Product Catalog"):\n'
-                    '    with scenario("Default"):\n'
-                    '        with given("a catalog"):\n'
-                    "            pass\n"
-                )
-            }
             scenarios = Stories(fidelity="story_map").fidelities["scenarios"]
-            result = scenarios.render("markdown", python_tree)
+            result = scenarios.render("python", _SCENARIOS)
             expect(str(result.content)).to(contain("Browse Product Catalog"))
 
 

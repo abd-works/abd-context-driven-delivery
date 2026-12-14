@@ -1534,21 +1534,21 @@ with description("a practice"):
             with it("should point that practice's folder at the workpath"):
                 expect(Path(self.opened.folder).resolve()).to(equal(self.work.resolve()))
 
-        with context("with config.json default_formats naming diagram formats for every fidelity"):
+        with context("with config.json formats switching on the diagram formats for every fidelity"):
             with before.each:
                 from harness.installation.context_config import ContextConfig
 
-                ContextConfig(self.repo).update(default_formats={"*": ["default", "drawio", "whiteboard"], "stories.scenarios": ["python"]})
+                ContextConfig(self.repo).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "whiteboard"]}, "stories.scenarios": {"switched_on": ["code"], "code": ["python"]}})
                 self.home.sessions(self.repo).switch("alpha", create=True)
                 self.stories = self.home.sessions(self.called).current().practice("stories")
 
-            with it("should choose a fidelity's own default and the diagram formats it writes until the session chooses"):
+            with it("should choose a fidelity's current group and the diagram formats it writes until the session chooses"):
                 expect(self.stories.fidelities["story_map"].session_output.chosen_formats).to(equal(["markdown", "drawio", "whiteboard"]))
 
-            with it("should choose what the project names for that one fidelity over its defaults for every fidelity"):
+            with it("should choose what the project switches on for that one fidelity over what it switches on for every fidelity"):
                 expect(self.stories.fidelities["scenarios"].session_output.chosen_formats).to(equal(["python"]))
 
-            with it("should keep what the session chooses over the project's defaults"):
+            with it("should keep what the session chooses over what the project switches on"):
                 chosen = self.stories.fidelities["story_map"].session_output.choose_format("whiteboard", False)
                 expect(chosen.chosen_formats).to(equal(["markdown", "drawio"]))
 
@@ -1967,6 +1967,9 @@ with description("a session's guidance selection") as self:
     with context("that has Specification and Stories selected, with scenarios holding python alone"):
         with before.each:
             self.session.guidance.select(["specification"], ["stories"], None)
+            scenarios = self.session.practice("stories").guidance.fidelities.entries["scenarios"].session_output
+            scenarios.choose_formats(["python"], True)
+            scenarios.choose_formats(["markdown"], False)
 
         with context("that has the code chip pressed off"):
             with it("should raise nothing"):

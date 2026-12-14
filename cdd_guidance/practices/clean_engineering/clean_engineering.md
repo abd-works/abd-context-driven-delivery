@@ -40,7 +40,7 @@ If the user asks for language while generating **modules** or **model**, use thi
 ### modules
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 outputs:
   markdown: "{module}/.context/module-context.md"
@@ -167,7 +167,7 @@ Whenever you create, alter, or delete object-oriented boundaries and public seam
 ### model
 
 ```yaml
-default_format: python
+current: markdown
 stage: specification
 judged_on: graph
 outputs:
@@ -320,7 +320,7 @@ Each of these asks how the classes of the model and the files of the code use on
 ### code
 
 ```yaml
-default_format: python
+current: code
 stage: implementation
 judged_on: graph
 outputs:

@@ -1,7 +1,10 @@
 # The graph reads one current format of each fidelity; every other format is only rendered
 
-**Status: proposed (card b9bffb4035aa), its open questions answered by the person on 2026-12-13 (card adabfcda6346);
-no code changes yet.** The model is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*, with the seam
+**Status: accepted by the person on 2026-12-14 ("Yes", to build it as described; card fc90b51a4923), its open questions
+answered on 2026-12-13 (card adabfcda6346).** Built so far: *FormatSettings*, *CurrentFormat*, *FormatNotRead* and
+*CurrentFormatNotSet* (`harness/graph/format_settings.py`), each fidelity's `current` group, and the project's
+`formats` section. The `claude_artifact` rename (decision 4) is a card of its own; until it lands this project switches
+UX mockup's design canvas on as the `canvas` group. The model is in `graph-populate-model.md`, section *Formats: one current format read, every other format rendered*, with the seam
 classes in `graph-model.md`.
 
 The person, 2026-12-13: every practice has one **current** format, the one the knowledge graph is populated from, read

@@ -95,14 +95,14 @@ with description("a fidelity's declared outputs") as self:
             ]
             expect(alone).to(be_empty)
 
-        # r3-gizmo-05: UX front_end_code's default format was html, which it does not write, and neither format it
+        # r3-gizmo-05: UX front_end_code's own format was html, which it does not write, and neither format it
         # writes had an adapter, so a person was offered formats nothing renders to or from.
-        with it("should make every fidelity's default format one of its outputs"):
+        with it("should make every fidelity's own format one of its outputs"):
             strays = [
-                f"{type(practice).__name__}.{name}: {fidelity.default_format}"
+                f"{type(practice).__name__}.{name}: {fidelity.own_format}"
                 for practice in self.practices
                 for name, fidelity in practice.fidelities.entries.items()
-                if fidelity.default_format and fidelity.default_format.name not in fidelity.outputs
+                if fidelity.own_format and fidelity.own_format.name not in fidelity.outputs
             ]
             expect(strays).to(be_empty)
 

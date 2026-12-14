@@ -9,7 +9,7 @@ A practice is a lens on the work, such as Stories or DDD. Each one is made of th
 | Component | File | Node type | What it is |
 |---|---|---|---|
 | Practice class | `cdd_guidance/practices/{practice}/{practice}.py` | `ArchPractice` | A thin `@agent_toolset` subclass of *PracticeGuidance*. It names the practice, its formats (`format_adapters`), and its reading, and holds no prose. |
-| Practice document | `{practice}.md` beside the class | `ArchPracticeDocument` | All the practice's prose: `## Overview`, `## Guidance`, `## Shared rules`, and `## Fidelities`, each fidelity with its own guidance, rules, and a YAML header (`default_format`, `stage`, `outputs`, `example`, `leaves_out`). |
+| Practice document | `{practice}.md` beside the class | `ArchPracticeDocument` | All the practice's prose: `## Overview`, `## Guidance`, `## Shared rules`, and `## Fidelities`, each fidelity with its own guidance, rules, and a YAML header (`current`, the format group the knowledge graph reads the fidelity's nodes from, `stage`, `outputs`, `example`, `leaves_out`). |
 | Node schema | `model/schema.yaml` | `ArchNodeSchema` | The node types the practice's reading adds to the knowledge graph and the edges between them; `model/rules.yaml` names the graph rules each node type carries. |
 | Model | `model/*.py` | (the practice's own nodes) | The practice's domain model in code, such as the story map or the domain model: the one object every format is converted to and from. |
 | Practice formats | `{practice}_formats.py` | `ArchPracticeFormats` | The practice's *PracticeFormats*: for each format a fidelity declares, the adapter that reads it into the model and renders the model back (markdown, drawio, whiteboard, python, typescript), including the type-safe code generators. |
@@ -462,7 +462,7 @@ If this change will not stay here, follow `practices/clean-engineering/clean-eng
 
 ### Canonical practice markdown
 
-- **`canonical-practice-markdown`** — All practice prose lives in **`{domain-slug}.md`** with **`## Overview`**, **`## Guidance`**, **`## Shared rules`**, and **`## Fidelities`** (per-fidelity `#### Guidance`, `#### Rules`, optional `default_format` / `stage` YAML). Criteria are named bullets under Overview or fidelity Rules. **No** `reference/` folder duplicating action kits. **No** copying kit action prose into the practice md.
+- **`canonical-practice-markdown`** — All practice prose lives in **`{domain-slug}.md`** with **`## Overview`**, **`## Guidance`**, **`## Shared rules`**, and **`## Fidelities`** (per-fidelity `#### Guidance`, `#### Rules`, optional `current` / `stage` YAML). Criteria are named bullets under Overview or fidelity Rules. **No** `reference/` folder duplicating action kits. **No** copying kit action prose into the practice md.
 
 ### Compose other guidance in plain code
 

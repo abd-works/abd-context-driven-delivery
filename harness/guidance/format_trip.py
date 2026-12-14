@@ -120,7 +120,7 @@ class FormatTrip:
         """The trip of the example fidelity names; one with no example for a fidelity that names none."""
         if not fidelity.example:
             return cls(fidelity, None, "")
-        example = FidelityExample(fidelity.module_dir, fidelity.example, fidelity.default_format)
+        example = FidelityExample(fidelity.module_dir, fidelity.example, fidelity.own_format)
         return cls(fidelity, example.content, str(_declared_for(fidelity, example.path) or example.written_in))
 
     @property

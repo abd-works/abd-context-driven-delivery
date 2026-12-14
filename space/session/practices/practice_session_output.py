@@ -15,7 +15,7 @@ from harness.guidance.declared_outputs import DeclaredFile, DeclaredOutputs
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 from harness.whiteboard import Whiteboard
-from harness.installation.context_config import CONTEXT_FOLDER, DEFAULT_FORMAT
+from harness.installation.context_config import CONTEXT_FOLDER
 from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
 from space.session.files.file_manager import DESIGN_CANVAS_KIND, WHITEBOARD_KIND, FileEntry, Publication, inside_version_control
@@ -378,10 +378,10 @@ class FidelitySessionOutput:
     @data_field
     def chosen_formats(self) -> list[str]:
         """The formats chosen for this fidelity in the session, in the order chosen: what a story map edit renders to
-        and what a chip shows picked. Until a person or an action chooses, the project's defaults for it, else its
-        default format."""
+        and what a chip shows picked. Until a person or an action chooses, the formats the project switches on for it,
+        else its own format."""
         chosen = self.fields.formats
-        return self.formats.default_formats if chosen is None else chosen
+        return self.formats.switched_on if chosen is None else chosen
 
     @mcp
     @agent_tool
@@ -431,7 +431,7 @@ class FidelitySessionOutput:
         in at least one."""
         if not names:
             return self
-        defaults = self.formats.default_formats
+        defaults = self.formats.switched_on
 
         def chosen(fields: FidelityFields) -> None:
             # Worked out from the formats the file holds inside the change, so a format another chat chooses at the
@@ -914,12 +914,12 @@ class FidelityFormats:
 
     def wanted_from(self, group: list[str]) -> list[str]:
         """What choosing group chooses: every format of a diagram this fidelity writes; for any other group the
-        project's default formats for this fidelity in it, else its default format when group holds it, else group's
+        formats the project switches on for this fidelity in it, else its own format when group holds it, else group's
         first."""
         if group and Format(group[0]).is_written_with_its_group:
             return list(group)
-        defaults = [name for name in self.default_formats if name in group]
-        own = self._fidelity.default_format.name if self._fidelity.default_format else ""
+        defaults = [name for name in self.switched_on if name in group]
+        own = self._fidelity.own_format.name
         return defaults or [own if own in group else group[0]]
 
     def choose_from(self, group: list[str], is_chosen: bool) -> None:
@@ -928,15 +928,17 @@ class FidelityFormats:
         self._output.choose_formats(self.wanted_from(group) if is_chosen else self.chosen_from(group), is_chosen)
 
     @property
-    def default_formats(self) -> list[str]:
-        """The formats the project's ``.context/config.json`` chooses for this fidelity by default, ``default`` standing
-        for the fidelity's own default format, each the fidelity writes and each once; its own default format when the
-        project names none, or none it writes."""
-        own = [self._fidelity.default_format.name] if self._fidelity.default_format else []
-        configured = self._output.practice.session.context_config.default_formats(self._output.practice.name, self._fidelity.name)
+    def switched_on(self) -> list[str]:
+        """The formats the project switches on for this fidelity until its session chooses, as the ``formats`` section
+        of its ``.context/config.json`` says through the session's *FormatSettings*, each the fidelity writes and each
+        once; its own format when the project switches on none, or none it writes. A fidelity that writes nothing, such
+        as hardening, switches on nothing of its own."""
+        own = [self._fidelity.own_format.name] if self._fidelity.own_format else []
+        if not self._output.offered_formats:
+            return own
+        configured = self._output.practice.session.format_settings.switched_on_of(self._fidelity)
         if configured is None:
             return own
-        named = [name for each in configured for name in (own if each == DEFAULT_FORMAT else [Format(each).name])]
-        offered = [name for name in dict.fromkeys(named) if name in self._output.offered_formats]
+        offered = [name for name in dict.fromkeys(Format(each).name for each in configured) if name in self._output.offered_formats]
         return offered or own
 

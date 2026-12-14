@@ -16,10 +16,10 @@
     "ddd": ".",
     "ux": "."
   },
-  "default_formats": {
-    "*": ["default", "drawio", "whiteboard"],
-    "ux": ["default"],
-    "ux.mockup": ["claude_design"]
+  "formats": {
+    "*": { "switched_on": ["current", "diagram"], "diagram": ["drawio"], "code": ["python", "typescript", "javascript"] },
+    "ux": { "switched_on": ["current"] },
+    "ux.mockup": { "switched_on": ["current", "canvas"] }
   },
   "code_measures": {
     "tools": {

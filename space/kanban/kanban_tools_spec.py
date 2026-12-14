@@ -1154,7 +1154,7 @@ with description("the board tools") as self:
                         from harness.installation.context_config import ContextConfig
 
                         sign_up(project)
-                        ContextConfig(project.root).update(default_formats={"*": ["default", "drawio", "whiteboard"]})
+                        ContextConfig(project.root).update(formats={"*": {"switched_on": ["current", "diagram"], "diagram": ["drawio", "whiteboard"]}})
                         shown = project.call("ticket.format_choices", ticket="sign-up", fidelities=["stories-story-map"])
                         off = project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=False)
                         on = project.call("ticket.choose_formats", ticket="sign-up", fidelities=["stories-story-map"], label="diagram", is_chosen=True)

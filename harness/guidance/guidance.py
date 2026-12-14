@@ -407,11 +407,11 @@ class PracticeGuidance(Guidance):
 
     def _check_format(self) -> None:
         """Raise ValueError for a format the practice works in but does not write: one its formats' adapters do not
-        read, or, for a practice with no adapters, one no fidelity names as its default."""
+        read, or, for a practice with no adapters, one no fidelity works in of its own."""
         format = self.format
         supported = self.formats.supported
         if not supported and format:
-            supported = frozenset(child.default_format for child in self.fidelities if child.default_format)
+            supported = frozenset(child.own_format for child in self.fidelities if child.own_format)
         if supported and format and format not in supported:
             raise ValueError(f"Unsupported format {format!r}. Choose from: {sorted(supported)}")
 
@@ -783,16 +783,19 @@ class FidelityGuidance(Guidance):
         return fidelity
 
     def _apply_settings(self, block_fields: dict[str, Any]) -> None:
-        """Take the settings its block's ```yaml gives it: the stage it is in, its default format, the files it writes
+        """Take the settings its block's ```yaml gives it: the stage it is in, its current format group, the files it writes
         in each format, its worked example and what each format leaves out of it, its Clean Engineering companion, and
         what a validate judges it on. A setting it does not know
         is the reader's, such as a rules block's ``globs``, and stays unread here."""
         if "stage" in block_fields:
             self.stage = str(block_fields["stage"] or "")
-        if "default_format" in block_fields:
-            self.default_format = str(block_fields["default_format"] or "")
+        if "current" in block_fields:
+            self.current = self._first_word(str(block_fields["current"] or ""))
         if "outputs" in block_fields:
             self.outputs = block_fields["outputs"] if isinstance(block_fields["outputs"], dict) else {}
+        # Each read of the fidelity's document names its current group again; a format already chosen stays.
+        if self.current and not self._format:
+            self._format = self.own_format
         if COMPANION_PRACTICE in block_fields:
             self.clean_engineering = str(block_fields[COMPANION_PRACTICE] or "")
         if "judged_on" in block_fields:
@@ -915,8 +918,9 @@ class FidelityGuidance(Guidance):
         return parent
 
     _format: Format = Format()
-    _default_format: Format = Format()
-    # Whether the format was given, by a person or an action, rather than taken from the fidelity's default.
+    # The format group its nodes are read from and written to, as its practice markdown names it (CDR 0006).
+    current: str = ""
+    # Whether the format was given, by a person or an action, rather than taken from the fidelity's current group.
     _is_format_given: bool = False
 
     @property
@@ -944,16 +948,15 @@ class FidelityGuidance(Guidance):
 
     @property
     @data_field
-    def default_format(self) -> Format:
-        return self._default_format
-
-    @default_format.setter
-    def default_format(self, value: str) -> None:
-        """value as a practice document writes it, such as ``markdown (md)``: its first word, as the format's name."""
-        self._default_format = Format(self._first_word(value)) if value else Format()
-        # Each read of the fidelity's document names its default again; a format already chosen stays.
-        if self._default_format and not self._format:
-            self._format = self._default_format
+    def own_format(self) -> Format:
+        """The format it works in until a session or an action chooses one: the first format of its current group its
+        outputs name, such as ``python`` of code; else the first format it writes, as UX mockup, read from the UX map,
+        writes its HTML pages; else the group's own first format. None when its document names no current group."""
+        if not self.current:
+            return Format()
+        members = Format.GROUPS.get(self.current, (self.current,))
+        written = [Format(str(name)) for name in self.outputs if Format(str(name)).is_offered or str(name) in members]
+        return next((format for format in written if format.name in members), written[0] if written else Format(members[0]))
 
     def _first_word(self, written: str) -> str:
         """The first word of a setting as a practice document writes it, such as ``code`` of ``code (Clean
@@ -1122,24 +1125,24 @@ class FidelityGuidance(Guidance):
 
     @property
     def templates(self) -> str:
-        """Its template in the format it works in, else in its default format."""
+        """Its template in the format it works in, else in its own format."""
         return self._templates_in(self.format)
 
     def _templates_in(self, format: Format) -> str:
-        """Its template in format, else in its default format: a companion writing a language it keeps no template for
+        """Its template in format, else in its own format: a companion writing a language it keeps no template for
         still shows its reference template in its default language."""
         located = self._template_markdown(format)
         return located.extract().strip() if located is not None else ""
 
     @property
     def template_file(self) -> Path | None:
-        """The file its template is read from, in the format it works in, else its default format; none when it has
+        """The file its template is read from, in the format it works in, else its own format; none when it has
         no template."""
         located = self._template_markdown(self.format)
         return located.location.path if located is not None else None
 
     def _template_markdown(self, wanted: Format) -> Markdown | None:
-        for format in [spelling for spelling in dict.fromkeys((wanted, self.default_format)) if spelling] or [""]:
+        for format in [spelling for spelling in dict.fromkeys((wanted, self.own_format)) if spelling] or [""]:
             located = Markdown.from_label(self, "templates", MarkdownScope.of(self).at(format=format))
             path = located.location.path
             if path is not None and path.is_file():

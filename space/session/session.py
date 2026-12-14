@@ -15,6 +15,7 @@ from harness.graph.pattern_overlays import PatternOverlays
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
+from harness.graph.format_settings import FormatSettings
 from harness.installation.context_config import CONTEXT_FOLDER, ContextConfig
 from space.repo.cdd_written import VALIDATION_REPORTS_FOLDER
 from space.repo.repo import Repo
@@ -622,6 +623,17 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         every practice the session has, switched on or off, so turning one on or off changes only what a view of it
         keeps (``SessionGraph.viewed``) and never makes it again."""
         return self.session_graph.graph
+
+    @property
+    def format_settings(self) -> FormatSettings:
+        """Which format group each fidelity of its practices is read from and which formats each group is written in,
+        from its project's ``.context/config.json`` (CDR 0006), made once for each configuration it reads. Kept apart
+        from its graph's, since a practice asks it for the formats it switches on while the graph is being made."""
+        config = self.context_config
+        held = getattr(self, "_format_settings", None)
+        if held is None or held[0] is not config:
+            held = self._format_settings = (config, FormatSettings(config, config.root))
+        return held[1]
 
     @property
     @data_field

@@ -24,7 +24,7 @@ Whenever you create or change artifacts this practice owns. Follow these rules.
 ### {default_fidelity}
 
 ```yaml
-default_format: markdown
+current: markdown
 stage: discovery
 ```
 

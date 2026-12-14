@@ -61,8 +61,8 @@ with description("Stories"):
         with before.each:
             self.stories = Stories(fidelity="scenarios")
 
-        with it("should default format to python"):
-            expect(self.stories.format).to(equal("python"))
+        with it("should work in markdown, its current group"):
+            expect(self.stories.format).to(equal("markdown"))
 
         with it("should retain fidelity scenarios"):
             expect(self.stories.fidelities.current.name).to(equal("scenarios"))
@@ -227,7 +227,7 @@ with description("Stories"):
         with it("should fall back to CE's own default for a non-code format"):
             stories = PRACTICE_CATALOGUE.create("stories", fidelity="acceptance_tests", format="markdown")
             companion = stories.fidelities.current.clean_engineering
-            expect(companion.default_format).to(equal("python"))
+            expect(companion.own_format).to(equal("python"))
 
         with it("should have no companion when made apart from any set"):
             expect(Stories(fidelity="acceptance_tests").fidelities.current.clean_engineering).to(equal(None))

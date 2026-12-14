@@ -120,7 +120,10 @@ One fidelity of a practice, such as the story map: its stage, its outputs, its r
 + << composition >> declared: DeclaredOutputs
 + << association >> practice_guidance: PracticeGuidance | None
 + format: Format
-+ default_format: Format
++ current: str
+	// the format group its nodes are read from and written to (CDR 0006)
++ own_format: Format
+	// the first format of its current group its outputs name, else the first it writes
 + << association >> clean_engineering: FidelityGuidance | None
 + companion_instructions: str
 + slug: str
