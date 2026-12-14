@@ -184,16 +184,16 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 Requested 2026-11-16, the person: "Make sure design canvas is a filter option for UX, and that if selected a design canvas entry appears in the folder tree at the location where design canvas files / pointers live locally."
 
-#### Scenario: Offer the canvas format while UX is on
+#### Scenario: Offer the design canvas under the diagram format while UX is on
 
 *Given* the session of ticket checkout-flow has UX on and its Specification stage selected
 *When* the Files app shows its format chips
-*Then* the canvas chip ▦ is among them, standing for claude_design, because the UX mockup writes a design canvas
+*Then* the diagram chip ◇ is among them, standing for drawio and claude_artifact, because the UX mockup draws its design canvas as a Claude artifact
 
 #### Scenario Outline: Show a design canvas in its design-canvas folder
 
 *Given* the UX root of the {session} session of {project} holds `{canvas}`, published at its link in `{versions}`
-*And* the canvas chip ▦ is selected
+*And* the diagram chip ◇ is selected
 *When* the file bar shows its files in their folders
 *Then* the design canvas is listed by the title it is published under, {title}, in the `design-canvas` folder, beside `versions.json`, not three folders down in its version's `project` folder
 *And* pressing it opens the design canvas at {link} in a tab of its own, not the text of `canvas.json`
