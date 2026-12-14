@@ -14,6 +14,7 @@ from mamba import after, before, context, describe, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph import graph_build
+from harness.graph.change_log import ChangeSource, NodeChange
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask, HeldAnswer
 from harness.graph.graph_file_written import GraphFileWritten
@@ -446,30 +447,35 @@ def _edited(graph: Graph) -> None:
 class _KeptWorkerSaving:
     """The graph's kept worker carrying out each order at once: it answers the graph as the server holds it and, when
     the order saves, writes that graph to the graph's saved file and notes the save beside its answer, as the worker's
-    save does; or writes nothing, as a save the disk refuses leaves the file (writes)."""
+    save does, at the change log's last position; or writes nothing, as a save the disk refuses leaves the file (writes).
+    A change made after its save (logged_after) is appended to the graph's change log once it has saved."""
     is_alive = True
     generation = 0
 
-    def __init__(self, graph: Graph, writes: bool = True) -> None:
+    def __init__(self, graph: Graph, writes: bool = True, logged_after: NodeChange | None = None) -> None:
         self._graph = graph
         self._writes = writes
+        self._logged_after = logged_after
         self.tasks: list[BuildTask] = []
 
     def run(self, files: list[str]) -> int:
         task = BuildOrder.from_text(Path(files[0]).read_text(encoding="utf-8")).task
         self.tasks.append(task)
-        built = SavedGraph.from_graph(self._graph)
+        position = self._graph.changes.last_position
+        built = SavedGraph.from_graph(self._graph).at_log_position(position)
         Path(files[1]).write_text(built.text, encoding="utf-8")
         if task.saves and self._writes:
             path = self._graph.saved_file.path
             path.write_text(built.text, encoding="utf-8")
-            GraphFileWritten(path, file_stamp(path), frozenset(built.practices)).written_at(files[4])
+            GraphFileWritten(path, file_stamp(path), frozenset(built.practices), position).written_at(files[4])
+        if self._logged_after is not None:
+            self._graph.changes.append(self._logged_after)
         return 0
 
 
-def _kept_worker_saving(graph: Graph, writes: bool = True) -> _KeptWorkerSaving:
+def _kept_worker_saving(graph: Graph, writes: bool = True, logged_after: NodeChange | None = None) -> _KeptWorkerSaving:
     """Give graph a kept worker that saves it as its orders say (*_KeptWorkerSaving*)."""
-    worker = _KeptWorkerSaving(graph, writes)
+    worker = _KeptWorkerSaving(graph, writes, logged_after)
     graph.build._worker = worker
     return worker
 
@@ -522,9 +528,9 @@ with describe("a graph whose kept worker is about to be stopped for having no or
             expect(self.worker.tasks).to(equal([]))
 
 
-def _whole_read_saved_by_its_worker(graph: Graph, writes: bool = True) -> _KeptWorkerSaving:
+def _whole_read_saved_by_its_worker(graph: Graph, writes: bool = True, logged_after: NodeChange | None = None) -> _KeptWorkerSaving:
     """Have graph's kept worker read the whole working copy and save the graph, as a load's read apart does."""
-    worker = _kept_worker_saving(graph, writes)
+    worker = _kept_worker_saving(graph, writes, logged_after)
     graph.build.run(BuildTask(BuildStep.READ, saves=True, apart=True))
     return worker
 
@@ -539,10 +545,23 @@ class _SavesCounted:
         self.count += 1
 
 
+def _renamed(name: str) -> NodeChange:
+    """A rename of a story to name, a change of a practice the shop's graph does not hold, so no format of it waits on
+    the change and only a save of the graph keeps it in the change log."""
+    return NodeChange("stories.Story", "add-book", "map.md", "rename", {"name": name}, ChangeSource.CHAT, practice="stories")
+
+
+def _names_logged(graph: Graph) -> list[str]:
+    """The name each change graph's change log keeps renames to, in the order made."""
+    return [change.arguments["name"] for change in graph.changes.after(0)]
+
+
 # Card cfed10d7d049: a save the kept worker made left the server's save waiting, so the server still wrote the whole
 # graph in its own interpreter before the file was next read, or as it ended, holding other chats' calls; and the
-# graph's answers never heard of a whole read the worker saved, so an idle stop had the worker save it again.
-with describe("a graph whose kept worker saved it, with an edit its saved file did not hold before") as self:
+# graph's answers never heard of a whole read the worker saved, so an idle stop had the worker save it again. Card
+# c72051e28691: the worker's save counted, the server's save that trimmed the change log no longer ran, so the log kept
+# every change the saved file held; and a save made in this process still left the server's save waiting.
+with describe("a graph saved with an edit its saved file did not hold before") as self:
     with before.each:
         self.graph = _shop_saved()
         _edited(self.graph)
@@ -551,7 +570,31 @@ with describe("a graph whose kept worker saved it, with an edit its saved file d
     with after.each:
         shutil.rmtree(self.graph.scope.folder, ignore_errors=True)
 
-    with context("by a read of the whole working copy"):
+    with context("by its kept worker's read of the whole working copy, with a change in its change log the save holds"):
+        with before.each:
+            self.graph.changes.append(_renamed("Basket"))
+            _whole_read_saved_by_its_worker(self.graph, logged_after=_renamed("Trolley"))
+
+        with it("drops the change its save holds from its change log"):
+            expect(_names_logged(self.graph)).not_to(contain("Basket"))
+
+        with it("keeps in its change log the change made after its save"):
+            expect(_names_logged(self.graph)).to(contain("Trolley"))
+
+    with context("by a read of the whole working copy in this process"):
+        with before.each:
+            self.graph.build.run(BuildTask(BuildStep.READ, saves=True))
+
+        with it("leaves no save of the graph waiting"):
+            expect(self.graph.reads.saving.is_waiting).to(equal(False))
+
+        with it("writes nothing more before its saved file is read"):
+            saves = _SavesCounted()
+            with patch.object(self.graph, "save_json", saves):
+                self.graph.reads.saving.wait_until_saved()
+            expect(saves.count).to(equal(0))
+
+    with context("by its kept worker's read of the whole working copy"):
         with before.each:
             self.worker = _whole_read_saved_by_its_worker(self.graph)
 
@@ -580,7 +623,7 @@ with describe("a graph whose kept worker saved it, with an edit its saved file d
                 self.graph.reads.changed_unsaved()
                 expect(self.graph.reads.saving.is_waiting).to(equal(True))
 
-    with context("by a read whose save wrote nothing, as a full disk leaves the file"):
+    with context("by its kept worker's read whose save wrote nothing, as a full disk leaves the file"):
         with it("keeps the save of the graph waiting"):
             _whole_read_saved_by_its_worker(self.graph, writes=False)
             expect(self.graph.reads.saving.is_waiting).to(equal(True))

@@ -737,8 +737,8 @@ class SavedGraphFile:
         self._report_progress = report_progress
         # Held by one holder at a time, in any process, while it is read or written (``save``).
         self._file = JsonFile(self.path)
-        # The practices the file held when this object last read or wrote it, with the file's time and size then.
-        self._practices_kept: tuple[tuple[int, int], frozenset[str]] | None = None
+        # The file as this object last read or wrote it: its time and size then, its practices and its log position.
+        self._held: GraphFileWritten | None = None
 
     def read(self, copy: Path | None = None) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
@@ -761,7 +761,7 @@ class SavedGraphFile:
         if copy is not None:
             copy.write_bytes(data)
         saved = self._parsed(data)
-        self._practices_kept = None if stamp is None else (stamp, frozenset(saved.practices))
+        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
         return saved
 
     def _copied(self) -> tuple[bytes, tuple[int, int] | None]:
@@ -819,15 +819,15 @@ class SavedGraphFile:
     def _holds_every_practice_kept(self, saved: SavedGraph) -> bool:
         """Whether saved holds every practice the file held when this object last read or wrote it, and the file is as
         it left it then."""
-        if self._practices_kept is None:
+        held = self._held
+        if held is None:
             return False
-        stamp, practices = self._practices_kept
-        return self._stamp() == stamp and practices <= saved.practices.keys()
+        return self._stamp() == held.stamp and held.practices <= saved.practices.keys()
 
     def _keep_practices(self, saved: SavedGraph) -> None:
-        """Keep the practices saved holds as the file's, with the file's time and size now."""
+        """Keep the practices saved holds, and its log position, as the file's, with the file's time and size now."""
         stamp = self._stamp()
-        self._practices_kept = None if stamp is None else (stamp, frozenset(saved.practices))
+        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
 
     def _stamp(self) -> tuple[int, int] | None:
         return file_stamp(self.path)
@@ -835,14 +835,13 @@ class SavedGraphFile:
     @property
     def stamp_held(self) -> tuple[int, int] | None:
         """The file's time and size when this object last read or wrote it; none before it did."""
-        return None if self._practices_kept is None else self._practices_kept[0]
+        return None if self._held is None else self._held.stamp
 
     @property
     def held(self) -> GraphFileWritten | None:
-        """The file as this object last read or wrote it: its time and size then, and the practices it held; none
-        before it did."""
-        kept = self._practices_kept
-        return None if kept is None else GraphFileWritten(self.path, kept[0], kept[1])
+        """The file as this object last read or wrote it: its time and size then, the practices it held and the change
+        log position it held; none before it did."""
+        return self._held
 
     def written_elsewhere(self, written: GraphFileWritten) -> None:
         """Note that another process wrote this file as written says, as a graph's kept worker saving the graph it
@@ -850,7 +849,7 @@ class SavedGraphFile:
         save left it (card cfed10d7d049). A note of another file says nothing of this one."""
         if written.path != self.path:
             return
-        self._practices_kept = (written.stamp, written.practices)
+        self._held = written
 
     def bytes_at(self, stamp: tuple[int, int]) -> bytes | None:
         """The file's bytes while it still holds what it held at stamp, its time and size then, read while this holder

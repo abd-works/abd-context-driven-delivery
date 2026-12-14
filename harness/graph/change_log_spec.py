@@ -303,6 +303,21 @@ with description("the change log a graph keeps its edits in"):
             log.append(_change("Orders"))
             expect(log.last_position).to(equal(1))
 
+        # Card c72051e28691: a trim read the log again from its file, which a log kept in memory has none of, so it
+        # forgot every change, those after the position too, and gave its positions again from the first.
+        with context("that it is trimmed to a position before its last change"):
+            with before.each:
+                self.log = ChangeLog(None)
+                self.log.append(_change("Orders"))
+                self.log.append(_change("Payments"))
+                self.log.trim_to(1)
+
+            with it("should keep only the changes after it"):
+                expect([change.position for change in self.log.after(0)]).to(equal([2]))
+
+            with it("should keep the last position given"):
+                expect(self.log.last_position).to(equal(2))
+
     with context("that an edit naming a member by its path is appended with the member's name before it"):
         with before.each:
             self.logged = self.log.append(NodeChange("clean_engineering.OoadClass", "change-log", "model.md", "rename_member", {"member": "change-log/append", "name": "add"}, named_before={"member": "append"}))

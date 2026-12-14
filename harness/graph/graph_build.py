@@ -1179,8 +1179,10 @@ class GraphBuild:
         holds what the graph holds now (``HeldAnswer.saved_as``), its time and size are those the next save here
         compares (``SavedGraphFile.written_elsewhere``), and no save of the graph is left waiting (*PutOffSave*), so the
         server never writes the whole graph again in its interpreter, holding other chats' calls, before the file is next
-        read or as the process ends (card cfed10d7d049). A save while other calls changed the graph, or while files
-        changed during an earlier build wait to be read again, holds less than the graph does, and is not counted."""
+        read or as the process ends (card cfed10d7d049); and the change log drops the changes the file holds, up to the
+        position the worker saved at, as a save here drops them (``Graph.trim_changes_to``, card c72051e28691). A save
+        while other calls changed the graph, or while files changed during an earlier build wait to be read again, holds
+        less than the graph does, and is not counted."""
         if written is None or (meanwhile is not None and (meanwhile.whole or meanwhile.files)) or self._read_again_after_build:
             return
         graph = self.graph
@@ -1189,7 +1191,8 @@ class GraphBuild:
             return
         saved_file.written_elsewhere(written)
         self._answer.saved_as(written.path, written.stamp, self.revision)
-        graph.reads.saving.written_by_worker()
+        graph.reads.saving.written()
+        graph.trim_changes_to(written.log_position)
 
     def _leave_not_run_as_worker_ran(self, task: BuildTask) -> None:
         """Leave not yet run the rules what the worker that ran them for task left not yet run: nothing when task runs every rule not yet run, since
@@ -1283,17 +1286,23 @@ class GraphBuild:
 
     def _saved(self, task: BuildTask) -> GraphFileWritten | None:
         """Save the graph when task saves it; what the save wrote, none when task saves nothing, no folder is loaded,
-        or the file refused the save."""
+        or the file refused the save. A save that wrote the file leaves no save of the graph waiting (*PutOffSave*), so
+        the server does not write the whole graph again before the file is next read or as it ends (card
+        c72051e28691); the build holds the graph's reads, so no change comes between the save and that."""
         if not task.saves:
             return None
         report_progress("Saving the graph")
+        saving = self.graph.reads.saving
         try:
             saved = self.graph.save_json()
         except OSError as refused:
             _LOG.warning("the graph built is kept, saved nowhere until the next save: %s", refused)
-            self.graph.reads.saving.add()
+            saving.add()
             return None
-        return self.graph.saved_file.held if saved.path else None
+        if not saved.path:
+            return None
+        saving.written()
+        return self.graph.saved_file.held
 
     def _order(self, task: BuildTask, state: SavedGraph | None) -> BuildOrder:
         """task as a worker carries it out: from state when one is given, else from what the graph holds now, which

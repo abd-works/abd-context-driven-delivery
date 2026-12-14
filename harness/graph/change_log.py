@@ -546,9 +546,10 @@ class ChangeLog:
     def trim_to(self, position: int) -> None:
         """Drop each change up to position, which every format and the saved graph hold, and keep the rest: the file
         read again first, since another cdd server may have appended to it, as one started in this one's place does
-        while this one saves on its way out."""
+        while this one saves on its way out. A log kept in memory has no file to read again, and keeps what it holds."""
         with self._lock:
-            self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
+            if self._file is not None:
+                self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
             self._read()
             kept = [change for change in self._changes if change.position > position]
             self._changes = kept

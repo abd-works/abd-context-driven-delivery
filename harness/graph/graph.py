@@ -2895,8 +2895,7 @@ class Graph(GraphExplorer):
         """
         if self.scope.folder is None:
             return GraphSaved("")
-        log = self.changes
-        position = log.last_position
+        position = self.changes.last_position
         revision = self.build.revision
         saved = SavedGraph.from_graph(self).at_log_position(position)
         # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before.
@@ -2904,8 +2903,17 @@ class Graph(GraphExplorer):
         path = self.saved_file.save(saved if manifest is None else saved.with_manifest(manifest))
         # The file now holds what the graph held as it was written, so the next build in a worker can name it.
         self.build.saved_as(path, self.saved_file.stamp_held, revision)
-        log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions, *self._changes_kept(log)]))
+        self.trim_changes_to(position)
         return GraphSaved(str(path))
+
+    def trim_changes_to(self, position: int) -> None:
+        """Drop from the change log each change up to position, the last one a save of the graph holds, keeping every
+        change a fidelity's format has not written, every position a format holds, and each change a practice still
+        shows something from. A save here trims it, and so does a save the graph's kept worker made that this process
+        counts as its own (card c72051e28691). Called while the graph's reads are held, as a save is; it takes only the
+        log's own lock, which nothing holds while it waits for another."""
+        log = self.changes
+        log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions, *self._changes_kept(log)]))
 
     def _changes_kept(self, log: ChangeLog) -> list[int]:
         """The position before each change a practice the graph holds still shows something from (*PracticeReading*
