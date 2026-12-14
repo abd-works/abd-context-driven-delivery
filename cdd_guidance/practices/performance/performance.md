@@ -26,6 +26,23 @@ Its checked rules read those facts, and validate judges the rest.
 
 ## Guidance
 
+### List every edit combination first, and measure every cell
+
+Before measuring anything, write the table of every edit combination of the practices and overlays the session has on, and hold the work to it. Earlier audits measured only story and code edits with DDD, UX and BDD switched off, so moving a module, moving a class to a new file, changing an aggregate, a screen or a spec were never measured, and nobody could see they were missing.
+
+Work the table out from each practice's `model/schema.yaml`, and each overlay's schema for a practice, never from the edits you can think of. It has two kinds of cell:
+- **An edit cell:** every node type the schemas declare, by every operation, made each way.
+  - The operations are add, move, remove, and a change of each fact and relation the type declares.
+  - The ways are by node tool and by hand, with the graph reading the file.
+- **A refresh cell:** every relation that joins one practice's type to another's, changed while the graph holds both. Examples are a story's `shownOn` screen, a story's `invokes` operation, and a story map with its story test. Measure a combination of three or more practices, such as a class with its spec and its scenario, through each pair a relation joins, and list it as a cell of its own where no pair covers it.
+
+Write the table to `.context/performance/edit-combinations.md`, one line per cell. Name each cell by the identity its measured facts are kept under, such as `edit/stories/story/change/name/node-tool` or `refresh/stories+ux/story/change/shownOn/by-hand`. Give each line a target, the latest figure, and a status. Then:
+1. Ask the person for a target for each cell, such as `at most 0.3 s on dataset cdd-story-map`, and keep every target already set when you write the table again.
+2. Measure each cell with a budget test that records the figure under the cell's identity.
+3. Mark each cell met, missed, unmeasured or with no target from the measured fact log, and write the count of cells not yet met above the table.
+
+The work is not done while any cell is not met. The table is the check you are held to, not a list of suggestions: a report that calls performance work finished names the count above the table, and that count is zero. A cell you add for a combination the schemas cannot show says why beside it.
+
 ### Name a target only where the risk is real
 
 At Discovery, name a speed or memory target on an epic or a story only where a source shows the risk. Good sources are a slowdown someone measured, a dataset that grows, or a person who waited. A target nobody needed costs a budget test on every commit and teaches people to ignore the figure. Write the risk and its source in the story's description, such as "renaming a story took 2.8 s on the CDD story map (2026-12-11)".
@@ -79,6 +96,7 @@ globs: "**/*_heavy_spec.py,**/*.story.test.md,**/*_story.test.md,**/story-map.md
 
 Whenever you set, measure or change a speed or memory target, or change code to make something faster or smaller. Follow these rules.
 
+- **`every-edit-combination-measured`** — Write the table of every edit combination of the practices and overlays switched on, worked out from their schemas, to `.context/performance/edit-combinations.md` before measuring anything. Measure each cell against the target the person sets, and call the work done only when the count above the table is zero. An edit nobody listed is never measured, which is how moving a module, a class, an aggregate, a screen or a spec went unmeasured while story and code edits were tuned. Judged: a judge or a person reads the table's count and its unmeasured cells to decide.
 - **`budget-raised-only-by-person`** — Loosen a target only on the person's word, recorded as `raised_by` with the next fact measured against it. The graph reports a target looser than the limit its latest fact was measured against when that fact records no person's word. A budget raised to make a test pass hides the slowdown it was set to catch. Checked: the graph decides this rule, and what it finds is a violation.
 - **`optimisation-cites-profile`** — Make a change for speed or memory only against a missed target, and name in its commit the profile that showed where the time or memory went. A change made without a profile speeds up what nobody measured and often leaves the real bottleneck as it was. Judged: a judge or a person reads each change to decide.
 
