@@ -1,16 +1,19 @@
-"""The person's time limits for an edit, held for every link between a UX map and the story map: one second for one node
-or up to five, three for up to twenty, five for up to fifty (2026-12-14), counted from the call until every format
-wrote it, a drawing left out. Each combination of kind of node, relation, operation, way in and number of nodes
-(*LinkCell*) is timed once and its figure recorded for the commit as a measured fact under the cell's identity, the
-name ``.context/performance/combinations.md`` lists it by. A link joins two practices, so the map of forty screens
-stands beside a story map of eight hundred stories, about the size of this repository's."""
+"""The person's time limits for an edit, held for every link between a UX map and the story map, and for a rename, a
+field edit and a new control of the UX map: one second for one node or up to five, three for up to twenty, five for up to
+fifty (2026-12-14), counted from the call until every format but the drawings wrote it. Each combination of kind of node,
+edit, way in and number of nodes (*EditCell*) is timed once and its figure recorded for the commit as a measured fact
+under the cell's identity, the name ``.context/performance/combinations.md`` lists it by. A link joins two practices, so
+the map of forty screens stands beside a story map of eight hundred stories, about the size of this repository's.
+
+Before the slice was drawn once for a batch, fifty link edits of a map kept as the graph's slice took 17.6 s, each edit
+drawing the whole slice again (card 11111d3f4095)."""
 
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.ux.model.json.link_budget_fixture import LinkedMapProject, link_cells
+from cdd_guidance.practices.ux.model.json.edit_budget_fixture import LinkedMapProject, edit_cells
 from harness.metrics.measured_fact_log import FactAlreadyRecorded
 from harness.metrics.measurements import Measurements
 
@@ -33,7 +36,7 @@ class _Timed:
         self.over, self.refused = {}, {}
         measurements = Measurements(_REPOSITORY)
         project = LinkedMapProject(sliced=keeping == "sliced")
-        for cell in link_cells(keeping):
+        for cell in edit_cells(keeping):
             seconds, refused = cell.timed(project)
             if refused:
                 self.refused[cell.identity] = refused
@@ -44,12 +47,12 @@ class _Timed:
         self.failed, self.behind = project.failures(), project.behind()
 
 
-with description("the links a UX map's screens and controls show stories, scenarios and steps by, added, changed and taken out from a chat") as self:
+with description("a UX map's links to stories, scenarios and steps, and its controls, edited from a chat one node at a time and many in a batch") as self:
     with context("with the map kept nested"):
         with before.all:
             self.timed = _Timed("nested")
 
-        with it("should take every link edit"):
+        with it("should take every edit"):
             expect(self.timed.refused).to(equal({}))
 
         with it("should write each within the person's limit for its number of nodes"):
@@ -62,7 +65,7 @@ with description("the links a UX map's screens and controls show stories, scenar
         with before.all:
             self.timed = _Timed("sliced")
 
-        with it("should take every link edit, a step's included"):
+        with it("should take every edit, a step's link included"):
             expect(self.timed.refused).to(equal({}))
 
         with it("should write each within the person's limit for its number of nodes"):

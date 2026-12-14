@@ -145,23 +145,29 @@ STALE_TOOL = "ux-map.relink_stale_step"
 REWORDED = ("the Customer opens the book list", "the Customer opens the shelf")
 
 
+def graph_read_from(files: dict[str, str]) -> Graph:
+    """A graph of files, each a project file's path and its text, its stories and its UX map read."""
+    with SPEC_FOLDERS.temporary() as folder:
+        root = Path(folder).resolve()
+        for file, text in files.items():
+            (root / file).parent.mkdir(parents=True, exist_ok=True)
+            (root / file).write_text(text, encoding="utf-8")
+        graph = Graph()
+        graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux")}, force=True)
+        return graph
+
+
 class StaleSlice:
     """The shop's map kept as the knowledge graph's slice by a write older than step places, its interaction's When
     written with no place, and then that step reworded in the scenarios: the When's old id names no step the graph holds."""
 
     def __init__(self) -> None:
-        with SPEC_FOLDERS.temporary() as folder:
-            root = Path(folder).resolve()
-            for file in (".context/story-map.md", "story_tests/sell-books/browse-books/browse_books_story.test.md", MAP_FILE):
-                (root / file).parent.mkdir(parents=True, exist_ok=True)
-                (root / file).write_text(FILES[file], encoding="utf-8")
-            graph = Graph()
-            graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux")}, force=True)
-            self.old_when = next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == f"when {REWORDED[0]}").node_id
-            written = UxGraphSlice(graph).of_file("ux.json")
-            for edge in written["practices"]["ux"]["edges"]:
-                if edge["kind"] == "whenStep" and edge["child"] == self.old_when:
-                    edge.pop("facts", None)
+        graph = graph_read_from(FILES)
+        self.old_when = next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == f"when {REWORDED[0]}").node_id
+        written = UxGraphSlice(graph).of_file("ux.json")
+        for edge in written["practices"]["ux"]["edges"]:
+            if edge["kind"] == "whenStep" and edge["child"] == self.old_when:
+                edge.pop("facts", None)
         self.ux_map = json.dumps(written, indent=2) + "\n"
         story_file = "story_tests/sell-books/browse-books/browse_books_story.test.md"
         self.files = {story_file: FILES[story_file].replace(*REWORDED)}

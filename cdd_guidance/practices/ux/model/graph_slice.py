@@ -138,15 +138,20 @@ class UxGraphSlice:
     def written(self, file: str, texts: FileTexts) -> None:
         """Write the slice of file, named from the UX practice's root, again from the graph once an edit of its map
         changed the graph, over the text the graph keeps of it (*FileTexts*, which refuses a file changed by hand since)
-        in the line ending it has, and place each node of it on the line that now names its id, as a read places it."""
+        in the line ending it has; a batch of edits writes it once, after the last (``FileTexts.write_drawn``)."""
         path = Path(self.part.source_root) / file
-        ending = texts.new_line(path) or "\n"
+        ending = next((line[len(line.rstrip("\r\n")):] for line in texts.kept(path)[:1]), "") or "\n"
+        texts.write_drawn(path, lambda: [line + ending for line in self._lines_placed(file)])
+
+    def _lines_placed(self, file: str) -> list[str]:
+        """The lines of the slice of file, each node of it placed on the line that names its id, as a read places it."""
         lines = self.text_of(file).splitlines()
-        texts.write(path, [line + ending for line in lines])
+        named = _lines_by_id(lines)
         for node in self.part.nodes():
             if node.source is not None and node.source.file == file:
-                line = _line_naming(lines, node.node_id)
+                line = named.get(node.node_id, 1)
                 node.place(Location(file, line, line))
+        return lines
 
     def part_recorded(self, part: Node, parent: Node, kind: str) -> None:
         """Hold part, a new screen, region, control or interaction of a map kept as a slice, under parent by an edge of
@@ -184,8 +189,8 @@ class UxGraphSlice:
         document = json.loads(text)
         lines = text.splitlines()
         record = dict(document[PRACTICES][UX])
-        record["nodes"] = [{**node, "file": file, "line": _line_naming(lines, node["node_id"]),
-                            "end_line": _line_naming(lines, node["node_id"])} for node in record.get("nodes") or []]
+        named = _lines_by_id(lines)
+        record["nodes"] = [{**node, "file": file, "line": (line := named.get(node["node_id"], 1)), "end_line": line} for node in record.get("nodes") or []]
         saved = SavedPractice.from_record(UX, record)
         saved.source_root = ""
         return saved
@@ -347,10 +352,14 @@ def _written_order(node: Node) -> tuple:
     return (node.source.start_line if node.source is not None else 0, node.node_id)
 
 
-def _line_naming(lines: list[str], node_id: str) -> int:
-    """The line of the slice that writes node_id as a node's id; the first line when none does."""
-    written = f'"node_id": {json.dumps(node_id, ensure_ascii=False)}'
-    return next((number for number, line in enumerate(lines, start=1) if written in line), 1)
+def _lines_by_id(lines: list[str]) -> dict[str, int]:
+    """The line of the slice that writes each node's id, by that id."""
+    named: dict[str, int] = {}
+    for number, line in enumerate(lines, start=1):
+        key, _, value = line.strip().partition(": ")
+        if key == '"node_id"':
+            named.setdefault(json.loads(value.rstrip(",")), number)
+    return named
 
 
 

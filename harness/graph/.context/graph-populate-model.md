@@ -372,6 +372,9 @@ taken within a clock tick of the file's modification time is unsure, since a sav
 the time and size as they were: such a file is compared by its text until a stamp is taken once the tick is past, as
 git checks a racily clean entry (card 2dcfb41d162f).
 
+While a batch of edits holds its writes, a file drawn whole from the graph, as a UX map kept as the graph's slice is, is
+drawn once, when its text is next asked for or the batch ends, however many of the edits change it (card 11111d3f4095).
+
 + FileTexts()
 ------
 ----
@@ -380,6 +383,11 @@ git checks a racily clean entry (card 2dcfb41d162f).
 + write(path: Path, lines: list[str]): None
 	// the file written, and its modification time and size kept with its lines
 	// refused (FileChangedOutside) when the file changed since it was kept and the lines given were edited from the old text
++ write_drawn(path: Path, drawn: Callable[[], list[str]]): None
+	// the whole file written as drawn gives its lines from what the graph holds; asked once for a batch, at its end or
+	// when the text is next asked for, after every other file is written
++ kept(path: Path): list[str]
+	// the file's lines as they stood before a drawing that waits, which it does not ask for
 + new_line(path: Path): str
 	// the line ending its first line ends with, which a line written into it ends with too
 

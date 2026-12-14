@@ -78,6 +78,7 @@ class FileTexts:
         not read it since."""
         resolved = Path(path).resolve()
         if self._held is not None and resolved in self._held.before:
+            self._drawn_now(self._held, resolved)
             return list(self._lines[resolved])
         stamp = _stamp(resolved)
         if resolved in self._lines and self._is_kept_stamp(resolved, stamp):
@@ -91,6 +92,12 @@ class FileTexts:
         self._lines[resolved] = lines
         self._kept_stamp(resolved, stamp)
         return list(lines)
+
+    def kept(self, path: Path) -> list[str]:
+        """The file's lines as ``of`` gives them, but as they stood before a drawing that waits (``write_drawn``), which
+        it does not ask for: enough to tell what kind of document the file holds."""
+        held, resolved = self._held, Path(path).resolve()
+        return list(self._lines[resolved]) if held is not None and resolved in held.drawn else self.of(path)
 
     def new_line(self, path: Path) -> str:
         """The line ending the file's first line ends with, which a line written into it ends with too."""
@@ -112,7 +119,8 @@ class FileTexts:
             yield held
         finally:
             self._held = None
-            for path, before in held.before.items():
+            # A file still to be drawn is written last, so a drawing that fails leaves every other file written.
+            for path, before in sorted(held.before.items(), key=lambda each: each[0] in held.drawn):
                 self._held_written(held, path, before)
 
     def write_held(self) -> None:
@@ -131,19 +139,47 @@ class FileTexts:
     def write(self, path: Path, lines: list[str]) -> None:
         """Write lines, each with its line ending, as the whole file, and keep them as its text; refused when the file
         changed since its text was kept. While writes are held, the file is written once they are (``held``)."""
-        resolved = Path(path).resolve()
-        if self._held is None:
+        resolved, held = Path(path).resolve(), self._held
+        if held is None:
             self._written_once(resolved, lines)
             return
-        if resolved not in self._held.before:
-            self._refused_if_changed(resolved)
-            self._held.before[resolved] = list(self._lines.get(resolved, []))
+        self._held_from(held, resolved)
+        held.drawn.pop(resolved, None)
         self._lines[resolved] = list(lines)
-        self._held.wrote(resolved)
+        held.wrote(resolved)
+
+    def write_drawn(self, path: Path, drawn: Callable[[], list[str]]) -> None:
+        """Write the whole file as drawn gives its lines from what the graph holds, refused as ``write`` is. While writes
+        are held, drawn is asked once, when the file's text is next asked for or the held writes are written, however many
+        edits had the file drawn again meanwhile: a batch of fifty edits of a UX map kept as the graph's slice drew the
+        whole slice fifty times, 17.6 s, where it is drawn once (card 11111d3f4095)."""
+        resolved, held = Path(path).resolve(), self._held
+        if held is None:
+            self._written_once(resolved, drawn())
+            return
+        if resolved not in held.before:
+            # The text it has before the drawing is read, so it is told (``kept``) while the drawing waits.
+            self.of(path)
+        self._held_from(held, resolved)
+        held.drawn[resolved] = drawn
+        held.wrote(resolved)
+
+    def _held_from(self, held: HeldWrites, resolved: Path) -> None:
+        """Keep in held the text the file at resolved had before its first held write, refused when it changed since."""
+        if resolved not in held.before:
+            self._refused_if_changed(resolved)
+            held.before[resolved] = list(self._lines.get(resolved, []))
+
+    def _drawn_now(self, held: HeldWrites, resolved: Path) -> None:
+        """Have the drawing of the file at resolved that waits in held, when one does, give the file's lines."""
+        drawn = held.drawn.pop(resolved, None)
+        if drawn is not None:
+            self._lines[resolved] = drawn()
 
     def _held_written(self, held: HeldWrites, path: Path, before: list[str]) -> None:
         """Write the file at path as its held writes left it, or, when it changed by hand since, keep the text it had
         before them and answer it refused."""
+        self._drawn_now(held, path)
         lines, self._lines[path] = self._lines[path], before
         try:
             self._written_once(path, lines)
@@ -217,6 +253,8 @@ class HeldWrites:
 
     def __init__(self, wrote: Callable[[Path], None] = lambda path: None) -> None:
         self.before: dict[Path, list[str]] = {}
+        self.drawn: dict[Path, Callable[[], list[str]]] = {}
+        """What gives the lines of each file whose last write is a drawing not asked for yet (``FileTexts.write_drawn``)."""
         self.written: list[Path] = []
         self.refused: list[FileChangedOutside] = []
         self.failed: dict[Path, OSError] = {}

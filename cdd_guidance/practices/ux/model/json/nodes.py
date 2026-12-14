@@ -143,9 +143,9 @@ class JsonRecordNode:
 
     def _in_slice(self, file: str) -> bool:
         """Whether file, named from the UX practice's root, is a UX map kept as the knowledge graph's slice, as the
-        text the graph keeps of it reads."""
+        text the graph keeps of it reads, whether or not an edit waits to be drawn in it."""
         path = Path(self._graph_node.practice.reading.in_graph.source_root) / file
-        return _is_slice_text("".join(self.persisted_on.file_texts.of(path)))
+        return _is_slice_text("".join(self.persisted_on.file_texts.kept(path)))
 
     @property
     def holds_shown_steps(self) -> bool:
