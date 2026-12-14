@@ -880,13 +880,17 @@ drawing, board or HTML page in a render format no UX render stamped holds none o
 UX's by where it is written, as before. The Render action stamps each drawing, board or page it saves in a render
 format of the fidelity it renders at (`Format.is_drawing_board_or_page`); a node edit's drawing is stamped with the fidelity whose
 declared outputs name it, and an edit that says no fidelity keeps whose its stamp already says. Stamps are saved with
-the graph's manifest (`rendered`, CDR 0005), every field, each drawing by its path from the project, and the next cdd
-server restores them wherever it takes the saved manifest as its graph's (card 264a2f807953): each drawing is listed at
-the fidelity that rendered it again, and a drawing changed by hand while no server ran no longer matches its stamp's
-size and time, then hash, so its next write is refused. A graph whose stamps were neither restored nor written in its
-process, as a kept worker's, does not know them (`known`), so its save says nothing of them and *SavedGraphFile* keeps
-the record the file holds, never writing none over the server's. Restoring merges by drawing: a drawing this process
-stamped keeps its own stamp, every other takes its saved one (card 24d58cf0409a). A graph read whole again because the
+the graph, beside its manifest and not in it (`rendered`, *SavedStamps*), every field, each drawing by its path from the
+project, so a save with no manifest, as after the graph's overlays changed, keeps them too; the next cdd server restores
+them wherever it takes the saved graph as its graph's (cards 264a2f807953, 24d58cf0409a): each drawing is listed at the
+fidelity that rendered it again, and a drawing changed by hand while no server ran no longer matches its stamp's size
+and time, then hash, so its next write is refused. What a save keeps of them is `RenderStamps.saved`: nothing from a
+graph whose stamps were neither restored nor written in its process, as a kept worker's, so *SavedGraphFile* keeps the
+record the file holds, never writing none over the server's; every stamp, whole, once the saved stamps are restored;
+and before that only those stamped in this process, which the save puts over the file's stamp of each other drawing
+(`SavedStamps.over`), from the file as *SavedGraphFile* last read or wrote it, or as it reads it for its practices, so
+graph.json is read no extra time. Restoring merges by drawing too: a drawing this process stamped keeps its own stamp,
+every other takes its saved one (card 24d58cf0409a). A graph read whole again because the
 saved graph cannot be used, its graph key differing or its shape older, as after an upgrade, still keeps the stamps the
 file holds whose drawing still matches (`restored_still_matching`, card 9fc3aeeed014), since stamps say what is on disk,
 not what the graph was made under: *SavedGraphUnusable* carries them (`rendered`) from the read that refused the file,
@@ -915,14 +919,32 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 	// a file with no stamp has not been written by the graph, so it is read over as it is
 + taken_as_they_are(): list[Path]
 	// each file changed by hand restamped as it is now, for graph.synch, so the next write draws over it
-+ known: bool
-	// once a file is stamped or the saved stamps restored; a kept worker's graph knows none, so its save keeps the file's
++ saved(project: Path): SavedStamps | None
+	// none when nothing is stamped or restored, as a kept worker's graph, so its save keeps the file's; whole once restored
 + kept(): dict[Path, RenderStamp]
-	// each stamp by the file's whole path: what a save keeps with the manifest
+	// each stamp by the file's whole path
 + restored(stamps: dict[Path, RenderStamp])
-	// the stamps a saved manifest kept, each as it was saved, for each drawing this process has not stamped
+	// the stamps a saved graph kept, each as it was saved, for each drawing this process has not stamped
 + restored_still_matching(stamps: dict[Path, RenderStamp])
 	// as restored, only the stamps whose drawing still matches: what a graph read whole again under another key keeps
+---<<keeps>>--> RenderStamp
+
+## SavedStamps
+
+The render stamps a save of the graph keeps, beside its manifest (card 24d58cf0409a): whole when they are every stamp
+the graph keeps, so a save writes them as they are; not whole when the graph stamped drawings before it restored any.
+
+------
++ project: Path
++ stamps: dict[Path, RenderStamp]
++ whole: bool
+----
++ {static} from_record(record: dict): SavedStamps
+	// RenderStampsUnreadable naming what is wrong when record is not one
++ record: dict
+	// the project, and each stamp by its drawing's path from it
++ over(kept: SavedStamps | None): SavedStamps
+	// as they are when whole or the file keeps none; else the file's stamp of each drawing these do not stamp, and these
 ---<<keeps>>--> RenderStamp
 
 ## RenderStamp
@@ -945,9 +967,9 @@ from a person's, about a hundred bytes for each file.
 + matches(file: Path): bool
 	// size and modified compared first; the hash only when either differs or the stamp is unsure
 + {static} from_record(record: dict): RenderStamp
-	// the stamp a saved manifest keeps; KeyError, TypeError or ValueError when record is not one
+	// the stamp a saved graph keeps; KeyError, TypeError or ValueError when record is not one
 + record: dict
-	// every field as JSON keeps it with the manifest's rendered record
+	// every field as JSON keeps it in the saved graph's rendered record
 
 ## RenderedBy
 

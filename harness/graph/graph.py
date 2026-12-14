@@ -2999,12 +2999,10 @@ class Graph(GraphExplorer):
             return GraphSaved("")
         position = self.changes.last_position
         revision = self.build.revision
-        saved = SavedGraph.from_graph(self).at_log_position(position)
-        # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before, with
-        # the render stamps when the graph knows them; a kept worker's graph does not, so its save keeps the file's.
+        # With the render stamps, which a kept worker's graph, having stamped nothing, leaves as the file holds them.
+        saved = SavedGraph.from_graph(self).at_log_position(position).with_rendered(self.render_stamps.saved(self.scope.folder))
+        # The manifest of what the graph holds, a refresh's files its worker still reads kept as they were before.
         manifest = self.reads.manifest_held
-        if manifest is not None and self.render_stamps.known:
-            manifest = manifest.with_rendered(self.render_stamps.kept())
         path = self.saved_file.save(saved if manifest is None else saved.with_manifest(manifest))
         # The file now holds what the graph held as it was written, so the next build in a worker can name it.
         self.build.saved_as(path, self.saved_file.stamp_held, revision)

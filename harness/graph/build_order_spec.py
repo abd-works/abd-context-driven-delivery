@@ -81,7 +81,25 @@ with description("a build order"):
                 _graph_on(self.folder).build.carry_out(self.order)
 
             with it("should keep the stamps the file held"):
-                expect(SavedGraphFile(self.folder, report_progress).read().manifest.rendered).to(equal(self.stamps))
+                expect(SavedGraphFile(self.folder, report_progress).read().rendered.stamps).to(equal(self.stamps))
+
+        # Card 24d58cf0409a: a kept worker saves the graph again and again; one that saved before the cdd server stamped
+        # a drawing still leaves the server's newer stamps standing.
+        with context("carried out again by a kept worker's graph after the server stamped a drawing and saved"):
+
+            with before.each:
+                worker = _graph_on(self.folder)
+                worker.build.carry_out(self.order)
+                server = _graph_on(self.folder)
+                server.manifest = self.manifest
+                (self.folder / "ux").mkdir(exist_ok=True)
+                server.render_stamps.write((self.folder / "ux" / "checkout.drawio").resolve(), "<mxfile/>\n", RenderedBy("ux", "mockup"))
+                server.save_json()
+                self.stamps = server.render_stamps.kept()
+                worker.build.carry_out(self.order)
+
+            with it("should keep the stamps the server saved"):
+                expect(SavedGraphFile(self.folder, report_progress).read().rendered.stamps).to(equal(self.stamps))
 
     with context("made for a graph that keeps no manifest"):
 

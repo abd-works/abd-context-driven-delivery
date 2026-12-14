@@ -7,11 +7,11 @@ import shutil
 import sys
 from pathlib import Path
 
-from expects import be_false, be_true, equal, expect, raise_error
+from expects import be_false, be_none, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.render_stamps import RenderedBy, RenderStamp, RenderStamps
+from harness.graph.render_stamps import RenderedBy, RenderStamp, RenderStamps, RenderStampsUnreadable, SavedStamps
 from harness.guidance.practice_formats import DrawnPart
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -246,11 +246,11 @@ with description("the stamps of a graph, kept with its saved graph and restored 
     with it("should keep each stamp as it was, every field included, through its record"):
         expect(self.kept).to(equal(self.stamps.kept()))
 
-    with it("should say it knows what it wrote once it has stamped a file"):
-        expect(self.stamps.known).to(be_true)
+    with it("should give a save the stamps it took, saying they are not all the graph's before any are restored"):
+        expect(self.stamps.saved(self.root).whole).to(be_false)
 
-    with it("should say a graph that has stamped nothing and restored nothing knows nothing of its files, as a worker's graph"):
-        expect(RenderStamps(clock=_LATE).known).to(be_false)
+    with it("should give a save nothing of a graph that has stamped nothing and restored nothing, as a worker's graph, so it keeps the file's"):
+        expect(RenderStamps(clock=_LATE).saved(self.root)).to(be_none)
 
     with context("restored by the next server"):
         with before.each:
@@ -264,8 +264,8 @@ with description("the stamps of a graph, kept with its saved graph and restored 
         with it("should count a new revision, so a reader of rendered_by asks again"):
             expect(self.restored.revision).to(equal(self.revision + 1))
 
-        with it("should say it knows what it wrote"):
-            expect(self.restored.known).to(be_true)
+        with it("should give a save every stamp it holds, as all the graph's"):
+            expect(self.restored.saved(self.root).whole).to(be_true)
 
         with it("should say the drawing holds no hand edit"):
             expect(self.restored.changed_by_hand(self.drawing)).to(be_false)
@@ -330,3 +330,41 @@ with description("the stamps of a graph, kept with its saved graph and restored 
     with context("whose record is not one of a stamp"):
         with it("should refuse it, naming what it lacks"):
             expect(lambda: RenderStamp.from_record({"size": 3})).to(raise_error(KeyError))
+
+
+# Card 24d58cf0409a: the stamps were kept in the manifest, so a save with none dropped them, and a graph that stamped a
+# drawing before it restored the saved stamps saved its one stamp over every other drawing's.
+with description("the stamps a save keeps, beside the graph's manifest"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made()).resolve()
+        self.drawing = self.root / "ux" / "book-details.drawio"
+        self.other = self.root / "ux" / "cart.drawio"
+        self.stamp = RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"), b"\x02" * 16, (("sell-books", b"\x03" * 16),))
+        self.newer = RenderStamp(43, 1_700_000_000_000_000_001, b"\x04" * 16, False, RenderedBy("ux", "mockup"))
+        self.file = SavedStamps(self.root, {self.drawing: self.stamp, self.other: self.stamp})
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should name each drawing in its record from the project"):
+        expect(list(self.file.record["drawings"])).to(equal(["ux/book-details.drawio", "ux/cart.drawio"]))
+
+    with it("should read back each stamp as it was, by the drawing's whole path, through its record"):
+        expect(SavedStamps.from_record(json.loads(json.dumps(self.file.record)))).to(equal(self.file))
+
+    with it("should refuse by name a record whose stamps are not stamps"):
+        expect(lambda: SavedStamps.from_record({"project": self.root.as_posix(), "drawings": {"ux/cart.drawio": {"size": 3}}})).to(raise_error(RenderStampsUnreadable))
+
+    with context("taken by a graph before it restored any"):
+        with it("should keep the file's stamp of each drawing the graph has not stamped, and its own of the rest"):
+            expect(SavedStamps(self.root, {self.other: self.newer}, whole=False).over(self.file).stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
+
+        with it("should be all the stamps the file then holds"):
+            expect(SavedStamps(self.root, {self.other: self.newer}, whole=False).over(self.file).whole).to(be_true)
+
+        with it("should be its own over a file that holds none"):
+            expect(SavedStamps(self.root, {self.other: self.newer}, whole=False).over(None).stamps).to(equal({self.other: self.newer}))
+
+    with context("that are every stamp the graph keeps, once it restored the saved ones"):
+        with it("should be written as they are, so a stamp the graph let go stays gone"):
+            expect(SavedStamps(self.root, {self.other: self.newer}).over(self.file).stamps).to(equal({self.other: self.newer}))

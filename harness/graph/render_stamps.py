@@ -3,8 +3,9 @@ beside a model document: the file's size, its modification time, a hash of what 
 whose render wrote it and, for a drawing of a practice that says the parts its drawings show, a hash of the parts of the
 model it draws, never its text or a model of it (CDR 0006). A render reads the file from disk only while it writes it, so a person's layout is kept, then lets the text
 go; a stamp that no longer matches the file says a person changed it since, and the next write is refused rather than
-written over (*FileChangedOutside*). The stamps are saved with the graph's manifest and restored by the next cdd server,
-so a drawing changed while no server ran is still refused (card 264a2f807953)."""
+written over (*FileChangedOutside*). The stamps are saved with the graph, beside its manifest rather than in it, and
+restored by the next cdd server, so a drawing changed while no server ran is still refused (cards 264a2f807953,
+24d58cf0409a)."""
 
 from __future__ import annotations
 
@@ -107,6 +108,53 @@ class RenderStamp:
         return record
 
 
+class RenderStampsUnreadable(ValueError):
+    """A saved graph's record of render stamps that is not one: the message names what is wrong with it."""
+
+
+@dataclass(frozen=True)
+class SavedStamps:
+    """The render stamps a save of the graph keeps, by each drawing's whole path, each named in the record from project,
+    the folder the graph was loaded from. Whole when they are every stamp the graph keeps, as once it restored those its
+    saved graph kept, so a save writes them as they are and a stamp let go stays gone; not whole when the graph stamped
+    drawings before it restored any, so a save keeps the file's stamp of each drawing the graph has not stamped itself
+    (``over``), never writing its few stamps over the file's many (card 24d58cf0409a). Kept beside the graph's manifest,
+    not in it: a save with no manifest, as after the graph's overlays changed, still keeps them."""
+
+    project: Path
+    stamps: dict[Path, RenderStamp]
+    whole: bool = True
+
+    @classmethod
+    def from_record(cls, record: dict[str, Any]) -> SavedStamps:
+        """The stamps a saved graph keeps as record (``record``), whole; *RenderStampsUnreadable* naming what is wrong
+        when record is not one."""
+        try:
+            project = Path(str(record["project"]))
+            return cls(project, {(project / name).resolve(): RenderStamp.from_record(stamp) for name, stamp in dict(record["drawings"]).items()})
+        except (KeyError, TypeError, ValueError, AttributeError) as reason:
+            raise RenderStampsUnreadable(f"{type(reason).__name__}: {reason}") from reason
+
+    @property
+    def record(self) -> dict[str, Any]:
+        """The stamps as JSON keeps them with a saved graph: the project, and each stamp by its drawing's path from it."""
+        return {"project": self.project.as_posix(), "drawings": {self._name_of(file): stamp.record for file, stamp in sorted(self.stamps.items())}}
+
+    def over(self, kept: SavedStamps | None) -> SavedStamps:
+        """These stamps as a save writes them over kept, those its file holds: as they are when they are whole or the file
+        holds none; else with the file's stamp of each drawing these do not stamp. What is written is whole."""
+        if self.whole or kept is None:
+            return SavedStamps(self.project, dict(self.stamps))
+        return SavedStamps(self.project, {**kept.stamps, **self.stamps})
+
+    def _name_of(self, file: Path) -> str:
+        """file as the record names it: from the project, with forward slashes; a file outside the project whole."""
+        try:
+            return file.relative_to(self.project).as_posix()
+        except ValueError:
+            return file.as_posix()
+
+
 class RenderStamps:
     """*RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*. A file with no stamp
     has not been written by the graph, so it is read over as it is; a file whose stamp no longer matches was changed by
@@ -121,9 +169,9 @@ class RenderStamps:
         # Counted up each time a file is stamped by a render that did not write it before, or its stamp is let go:
         # what tells a reader of ``rendered_by`` that its answer changed, without asking it again (*PracticeFiles*).
         self._revision = 0
-        # Whether these stamps say what the graph wrote: once a file is stamped or the stamps a saved graph kept are
-        # restored. A kept worker's graph does neither, so its save keeps the stamps its file holds (``known``).
-        self._known = False
+        # Whether the stamps a saved graph kept are restored: these are then every stamp the graph keeps, so a save
+        # writes them as they are; before, a save keeps the file's stamp of each drawing not stamped here (``saved``).
+        self._restored = False
         self._guard = threading.Lock()
 
     @property
@@ -132,12 +180,15 @@ class RenderStamps:
         ``rendered_by``, the files still being there."""
         return self._revision
 
-    @property
-    def known(self) -> bool:
-        """Whether these stamps say what the graph wrote, as a cdd server's do once it stamped a file or restored the
-        stamps its saved graph kept; a graph whose stamps are not known, as a kept worker's, saves none, so its save keeps
-        those the saved graph holds rather than writing none over them."""
-        return self._known
+    def saved(self, project: Path) -> SavedStamps | None:
+        """What a save of the graph loaded from project keeps of these stamps: none when the graph stamped no file and
+        restored none, as a kept worker's graph, so the save keeps those its file holds; else every stamp, whole once the
+        saved graph's stamps are restored, and before that only those stamped here, which the save puts over the file's
+        (*SavedStamps*), so a render before the saved graph is read drops no other drawing's stamp (card 24d58cf0409a)."""
+        with self._guard:
+            if not self._restored and not self._stamps:
+                return None
+            return SavedStamps(Path(project).resolve(), dict(self._stamps), self._restored)
 
     def kept(self) -> dict[Path, RenderStamp]:
         """Each stamp kept, by the file's whole path: what a save of the graph keeps with its manifest."""
@@ -154,7 +205,7 @@ class RenderStamps:
         with self._guard:
             taken = {resolved: stamp for resolved, stamp in ((Path(file).resolve(), stamp) for file, stamp in stamps.items()) if resolved not in self._stamps}
             self._stamps.update(taken)
-            self._known = True
+            self._restored = True
             if taken:
                 self._revision += 1
 
@@ -204,7 +255,6 @@ class RenderStamps:
                 # The same text draws the same parts.
                 stamp = dataclasses.replace(stamp, parts_hash=held.parts_hash, top_hashes=held.top_hashes)
             self._stamps[resolved] = stamp
-            self._known = True
             if held is None or held.by != stamp.by:
                 self._revision += 1
         return stamp

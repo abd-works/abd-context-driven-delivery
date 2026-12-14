@@ -21,7 +21,7 @@ from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
-from harness.graph.render_stamps import RenderedBy, RenderStamp
+from harness.graph.render_stamps import RenderedBy, RenderStamp, SavedStamps
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
@@ -312,25 +312,48 @@ with description("a saved graph"):
             expect(self.file.read().manifest.graph_key.overlays).to(equal(["lern_domain_driven"]))
 
     # Card 264a2f807953: a kept worker's graph has stamped no drawing, so its save says nothing of the stamps and keeps
-    # the record the file holds, never writing an empty one over the cdd server's.
-    with context("saved with the render stamps of a drawing, then saved by a graph that says nothing of them"):
+    # the record the file holds, never writing an empty one over the cdd server's. Card 24d58cf0409a: the stamps are
+    # kept beside the manifest, so a save with no manifest keeps them too, and stamps taken before the saved ones were
+    # restored go over the file's.
+    with context("saved with the render stamps of a drawing"):
         with before.all:
             self.key = GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, [])
-            self.stamps = {(self.root / "ux" / "book-details.drawio").resolve(): RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"))}
+            self.drawing = (self.root / "ux" / "book-details.drawio").resolve()
+            self.other = (self.root / "ux" / "cart.drawio").resolve()
+            self.stamp = RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"))
+            self.newer = RenderStamp(43, 1_700_000_000_000_000_001, b"\x02" * 16, False, RenderedBy("ux", "mockup"))
+            self.stamps = SavedStamps(self.root.resolve(), {self.drawing: self.stamp})
+
+        with before.each:
             self.server = SavedGraphFile(self.root / "stamped", lambda message: None)
-            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, []).with_rendered(self.stamps)))
+            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])).with_rendered(self.stamps))
+
+        with it("should keep them beside its manifest in its document"):
+            expect(json.loads(self.server.path.read_text(encoding="utf-8"))["rendered"]).to(equal(self.stamps.record))
 
         with it("should keep the stamps the file holds when a worker's file, which never read it, saves"):
             SavedGraphFile(self.root / "stamped", lambda message: None).save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
-            expect(self.server.read().manifest.rendered).to(equal(self.stamps))
+            expect(self.server.read().rendered).to(equal(self.stamps))
 
         with it("should keep the stamps the file holds when the file that last wrote it saves again"):
             self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
-            expect(self.server.read().manifest.rendered).to(equal(self.stamps))
+            expect(self.server.read().rendered).to(equal(self.stamps))
 
-        with it("should write no stamps once a graph that knows its stamps has none"):
-            self.server.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, []).with_rendered({})))
-            expect(self.server.read().manifest.rendered).to(equal({}))
+        with it("should keep the stamps the file holds when a graph that keeps no manifest saves"):
+            self.server.save(SavedGraph.from_graph(self.graph))
+            expect(self.server.read().rendered).to(equal(self.stamps))
+
+        with it("should put the stamps a graph took before it restored any over those the file holds"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.root.resolve(), {self.other: self.newer}, whole=False)))
+            expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
+
+        with it("should put them over those the file holds when a file that never read it saves them"):
+            SavedGraphFile(self.root / "stamped", lambda message: None).save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.root.resolve(), {self.other: self.newer}, whole=False)))
+            expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
+
+        with it("should write no stamps once a graph that holds every stamp it keeps has none"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.root.resolve(), {})))
+            expect(self.server.read().rendered.stamps).to(equal({}))
 
     with context("saved again by the same file, holding every practice it saved before"):
         with before.all:

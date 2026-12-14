@@ -715,6 +715,42 @@ with description("a graph opened again from the graph saved for its folder") as 
         with it("should refuse a write over a drawing changed by hand while no server ran"):
             expect(lambda: self.again.render_stamps.write(self.changed, "<mxfile/>\n")).to(raise_error(FileChangedOutside))
 
+    # Card 24d58cf0409a: the stamps were saved inside the manifest, so a save with none, as after the graph's overlays
+    # changed or calls changed files while it was read whole, wrote no stamps and dropped the file's.
+    with context("with a drawing a UX render wrote, then saved, then opened and saved again by a graph that keeps no manifest"):
+        with before.all:
+            folder = self.folder / "stamped-no-manifest"
+            self.drawing, _ = stamped_and_saved(folder)
+            opened = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            opened.reads.open_saved(folder)
+            opened.manifest = None
+            opened.save_json()
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should list the drawing at the fidelity whose render wrote it"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+    # Card 24d58cf0409a: a graph that rendered a drawing before it read the saved graph saved only its own stamp,
+    # dropping every other drawing's.
+    with context("with a drawing a UX render wrote, then saved, and another a new graph rendered and saved before it read the saved graph"):
+        with before.all:
+            folder = self.folder / "stamped-before-read"
+            self.drawing, _ = stamped_and_saved(folder)
+            self.other = (folder / "ux" / "checkout.drawio").resolve()
+            early = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            early.reads.open(folder)
+            early.render_stamps.write(self.other, "<mxfile/>\n", RenderedBy("ux", "mockup"))
+            early.save_json()
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should list the drawing the saved graph's stamp says a render wrote"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.drawing)).to(equal("mockup"))
+
+        with it("should list the drawing the new graph rendered"):
+            expect(self.again.render_stamps.rendered_by("ux").get(self.other)).to(equal("mockup"))
+
     # Card 9fc3aeeed014: a graph read whole again because its key differs, as after an upgrade that saves graphs in a new
     # shape, never took the saved manifest, so no stamp was restored and its first stamp's save dropped the others. The
     # stamps say what is on disk, not what the graph was made under, so those whose drawing still matches are kept.
@@ -799,6 +835,8 @@ def stamped_and_saved(folder: Path) -> tuple[Path, Path]:
     stories.render_stamps.write(drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
     stories.render_stamps.write(changed, "<mxfile/>\n", RenderedBy("ux", "mockup"))
     stories.save_json()
+    # The server that saved it is gone, so it writes no change it still holds over what a later graph saves there.
+    UNSAVED_GRAPHS.save_before_reading(folder / ".context" / "graph.json")
     stamp = os.stat(changed).st_mtime_ns + 1_000_000_000
     changed.write_text('<mxfile id="by-hand"/>\n', encoding="utf-8")
     os.utime(changed, ns=(stamp, stamp))

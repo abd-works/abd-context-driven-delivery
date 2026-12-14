@@ -9,9 +9,6 @@ never disagree (CDR 0005 §2): the graph key, the file key, and the git key.
   from the project, its size, its modification time in nanoseconds, and a blake2b-128 hash of its bytes.
 - The **git key** keeps the hashes of the checkout's ``HEAD`` and ``index``, and the commit HEAD names, so a checkout,
   pull, reset, stash or merge, made inside CDD or not, makes the next check hash every file.
-- The **render stamps** (``rendered``), when the graph that saved it knew them, keep each *RenderStamp* of a drawing the
-  graph wrote, by its path from the project, so the next cdd server lists each drawing at the fidelity that rendered it
-  and refuses a write over one changed by hand while no server ran (card 264a2f807953).
 
 A check (CDR 0005 §3) hashes every candidate file when the manifest was just opened from its record or the git key
 changed; otherwise it hashes only the files whose size or time changed, and those whose time falls within two seconds
@@ -30,7 +27,6 @@ from typing import Any, Iterable
 from harness.git.git_facts import GitFolder
 from harness.graph.file_lines import long_path
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
-from harness.graph.render_stamps import RenderStamp
 
 # A content hash is blake2b with a 16-byte (128-bit) digest, written as hex.
 _HASH_DIGEST_BYTES = 16
@@ -375,34 +371,16 @@ class ManifestCheck:
         return self.rebuilt is not None
 
 
-def rendered_kept_in(record: dict[str, Any]) -> dict[Path, RenderStamp] | None:
-    """The render stamps a saved graph's manifest record keeps, by each drawing's whole path from the project it names;
-    none when it keeps none, as a manifest saved by a graph that knew no stamps. A *KeyError*, *TypeError*, *ValueError*
-    or *AttributeError* naming what is wrong when they are not stamps. Read on its own too, from the manifest of a graph
-    saved in another shape, since the stamps say what is on disk, not what the graph was made under (card 9fc3aeeed014)."""
-    rendered = record.get("rendered")
-    if rendered is None:
-        return None
-    project = Path(str(record["project"]))
-    return {(project / name).resolve(): RenderStamp.from_record(stamp) for name, stamp in dict(rendered).items()}
-
-
 class GraphManifest:
     """What one project's saved graph was made from (the graph, file and git keys), and whether every candidate file has
-    been hashed since it was opened: a manifest read from its record has not, so its first check hashes them all. With
-    the render stamps of the drawings the graph wrote (``rendered``), when the graph that saved it knew them; none says
-    nothing of them, so a save keeps those its file holds."""
+    been hashed since it was opened: a manifest read from its record has not, so its first check hashes them all."""
 
-    def __init__(
-        self, project: Path, graph_key: GraphKey, file_key: FileKey, git_key: GitKey, hashed_since_open: bool,
-        rendered: dict[Path, RenderStamp] | None = None,
-    ) -> None:
+    def __init__(self, project: Path, graph_key: GraphKey, file_key: FileKey, git_key: GitKey, hashed_since_open: bool) -> None:
         self.project = Path(project).resolve()
         self.graph_key = graph_key
         self.file_key = file_key
         self.git_key = git_key
         self._hashed_since_open = hashed_since_open
-        self.rendered = None if rendered is None else dict(rendered)
 
     @classmethod
     def made(cls, project: Path, graph_key: GraphKey, files: Iterable[Path]) -> GraphManifest:
@@ -423,42 +401,26 @@ class GraphManifest:
                 FileKey.from_record(project, record["files"]),
                 GitKey.from_record(record["git"]),
                 False,
-                rendered_kept_in(record),
             )
         except (KeyError, TypeError, ValueError, AttributeError) as reason:
             raise GraphManifestUnreadable(f"{type(reason).__name__}: {reason}") from reason
 
     @property
     def record(self) -> dict[str, Any]:
-        record = {"project": self.project.as_posix(), "graph": self.graph_key.record, "git": self.git_key.record, "files": self.file_key.record}
-        if self.rendered is not None:
-            record["rendered"] = {self._name_of(file): stamp.record for file, stamp in sorted(self.rendered.items())}
-        return record
-
-    def with_rendered(self, rendered: dict[Path, RenderStamp]) -> GraphManifest:
-        """This manifest keeping rendered, the render stamps of the drawings the graph wrote, as a save of a graph that
-        knows them keeps them."""
-        return GraphManifest(self.project, self.graph_key, self.file_key, self.git_key, self._hashed_since_open, rendered)
+        return {"project": self.project.as_posix(), "graph": self.graph_key.record, "git": self.git_key.record, "files": self.file_key.record}
 
     def read_again(self, files: Iterable[Path]) -> GraphManifest:
         """This manifest after the graph read files again outside a check (``FileKey.read_again``)."""
-        return GraphManifest(self.project, self.graph_key, self.file_key.read_again(files), self.git_key, self._hashed_since_open, self.rendered)
+        return GraphManifest(self.project, self.graph_key, self.file_key.read_again(files), self.git_key, self._hashed_since_open)
 
     def read_with_added(self, files: Iterable[Path]) -> GraphManifest:
         """This manifest after a graph reading one practice's files read files again, those added since too
         (``FileKey.read_with_added``)."""
-        return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open, self.rendered)
+        return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
 
     def kept_as_by(self, before: GraphManifest, files: Iterable[Path]) -> GraphManifest:
         """This manifest with each of files kept as before keeps it (``FileKey.kept_as_by``)."""
-        return GraphManifest(self.project, self.graph_key, self.file_key.kept_as_by(before.file_key, files), self.git_key, self._hashed_since_open, self.rendered)
-
-    def _name_of(self, file: Path) -> str:
-        """file as the record names it: from the project, with forward slashes; a file outside the project whole."""
-        try:
-            return file.relative_to(self.project).as_posix()
-        except ValueError:
-            return file.as_posix()
+        return GraphManifest(self.project, self.graph_key, self.file_key.kept_as_by(before.file_key, files), self.git_key, self._hashed_since_open)
 
     def check(self, graph_key: GraphKey, files: Iterable[Path]) -> ManifestCheck:
         """Compare this manifest with a graph made now under graph_key from files, the candidate files listed now: the
@@ -469,7 +431,7 @@ class GraphManifest:
         git_key = GitKey.of_checkout(self.project)
         every = not self._hashed_since_open or git_key != self.git_key
         found = self.file_key.checked(files, every)
-        manifest = GraphManifest(self.project, graph_key, found.key, git_key, True, self.rendered)
+        manifest = GraphManifest(self.project, graph_key, found.key, git_key, True)
         return ManifestCheck(self._rebuilt_for(found), found, manifest)
 
     def _rebuilt_for(self, found: FileCheck) -> GraphRebuilt | None:
