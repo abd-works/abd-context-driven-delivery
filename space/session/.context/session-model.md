@@ -121,7 +121,8 @@ One switch of a chat to a session: the session opened, what the modules listenin
 + told_on_opening: str
 + opened_in_worktree_of: str
 + outside_worktree: Path | None
-+ default_roots: list[str]
++ areas_unset: bool
+	// a ticket's session with no primary area of change yet, told to run session.set_up_areas
 + instructions: str
 	-> SessionLog.instructions
 

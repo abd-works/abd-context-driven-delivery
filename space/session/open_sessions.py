@@ -167,7 +167,7 @@ class SwitchedSession:
     """*SwitchedSession* is one switch of a chat to a session: the session opened, what the modules listening for an
     opening told the chat (``OpenSessions.on_session_opened``), and what the chat must know before it works there: the
     ticket whose own worktree it works in when it asked for another, the session's own worktree when the chat works
-    elsewhere, and the practices whose roots nobody set. ``instructions`` says it in SESSION-SWITCH.md's words, before
+    elsewhere, and whether its areas are still to set. ``instructions`` says it in SESSION-SWITCH.md's words, before
     how to keep the session's log."""
 
     def __init__(self, session: Session, told_on_opening: str, *, asked_in_ticket_worktree: str | None = None,
@@ -201,12 +201,12 @@ class SwitchedSession:
         return worktree
 
     @property
-    def default_roots(self) -> list[str]:
-        """Each practice the session works on whose root nobody set, with the default folder it writes under; none for
-        main."""
+    def areas_unset(self) -> bool:
+        """Whether the session works on a ticket and has no primary area of change yet, so nothing narrows its graph to
+        the work; never for main, which works on the whole repository."""
         if self.session.name == MAIN_SESSION_NAME:
-            return []
-        return [f"{key} → {practice.root}" for key, practice in self.session.own_practices.items() if practice.enabled and practice.is_root_default]
+            return False
+        return not self.session.filter.of("primary_area_of_change")
 
     @property
     def instructions(self) -> str:
@@ -218,8 +218,6 @@ class SwitchedSession:
         if self.outside_worktree is not None:
             said.append(_switch_note("Outside worktree").format(chat=self._chat_works_in, session=self.session.name, worktree=self.outside_worktree) + "\n\n")
         said.append(self.told_on_opening)
-        # Worked out once: each practice's root reads session.json and the project's config again.
-        default_roots = self.default_roots
-        if default_roots:
-            said.append(_switch_note("Default roots").format(roots=", ".join(default_roots)) + "\n\n")
+        if self.areas_unset:
+            said.append(_switch_note("Areas to set") + "\n\n")
         return "".join(said) + self.session.log.instructions()

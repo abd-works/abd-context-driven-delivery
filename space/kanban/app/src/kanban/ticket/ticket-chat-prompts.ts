@@ -2,7 +2,7 @@ import type { BoardPage } from '../board/board-page'
 import type { FidelityProgressClient } from './fidelity-progress-client'
 import type { TicketClient } from './ticket-client'
 
-// What a ticket asks its chat to do for it: split it, write its handoff, set up its roots, close its session, or validate
+// What a ticket asks its chat to do for it: split it, write its handoff, set up its areas, close its session, or validate
 // a fidelity again. Each goes to the ticket's own chat in the words Python wrote (TicketPrompts), which name the
 // ticket's session.
 export class TicketChatPrompts {
@@ -32,9 +32,9 @@ export class TicketChatPrompts {
     return this.ticket.chat.fill(this.ticket.prompts.handoff)
   }
 
-  // The chat proposes roots for the pieces the ticket works on, in every practice, and sets them once the person confirms.
-  fillSetUpRoots(): Promise<void> {
-    return this.ticket.chat.fill(this.ticket.prompts.set_up_roots)
+  // The chat works out the session's three areas from the repository's graph and confirms them with the person.
+  fillSetUpAreas(): Promise<void> {
+    return this.ticket.chat.fill(this.ticket.prompts.set_up_areas)
   }
 
   // A report whose saved graph is out of date has lost its graph's rules, so its fidelity is validated again to find them.

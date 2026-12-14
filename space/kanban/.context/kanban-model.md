@@ -416,7 +416,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 + is_active: bool
 	// data field: its session is the one saved as open
 + << composition >> prompts: TicketPrompts
-	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_roots, close_session, new_chat), each naming its session, and comment_subject, what a comment on the ticket is on (its anchor, ticket {name}) and what the chat is told it is (its name, title, stage, and text); the page sends them as Python worded them
+	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_areas, close_session, new_chat), each naming its session, and comment_subject, what a comment on the ticket is on (its anchor, ticket {name}) and what the chat is told it is (its name, title, stage, and text); the page sends them as Python worded them
 + can_edit: bool
 	// data field: whether its text and tags may be edited: false for main, which `edit_text` and `tag` refuse with MainStaysOpenError
 + is_open: bool

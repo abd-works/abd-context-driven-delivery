@@ -214,6 +214,19 @@ class SessionGuidanceTools:
         """Step 8 - Check: session.show and ticket.root_files list the files under the new roots; every file Step 2 found that a practice writes must be among them. Whenever a later step finds another piece of the ticket outside the roots, such as a story test in another sub-epic, add its folder with fidelity-session-output.add_root, telling the person."""
         return "Session roots set up and confirmed."
 
+    @mcp
+    @skill
+    @agent_instructions
+    def set_up_areas(self, ticket: str = "") -> str:
+        """Set up the three areas this session narrows its checkout's knowledge graph to, for its ticket {{ticket}}, from the repository's graph, never from a guess: the primary area of change (the nodes the work adds to and changes), the areas impacted (the nodes that use them, which may change a little and are tested again) and the areas depended on (the nodes they use), in every practice the session has on, then confirm them with the person. Run it when a session opens with no primary area of change, and again when the work turns out to reach further. Pass the same session argument to every session tool this calls."""
+        """Step 1 - Read what the ticket works on: its text (session.show, and the title and description its session.json keeps) and the names it uses: epics, sub-epics, stories and scenarios, bounded contexts, aggregates, modules, classes and screens. Write them down as the names to look for."""
+        """Step 2 - Read what the branch changed: `git diff --name-only <default branch>...HEAD` plus the uncommitted files in the session's worktree. Each changed file is evidence of a node the work changes."""
+        """Step 3 - Read the repository's knowledge graph before assuming anything: for each name, find its node with graph.return_nodes (filter name, practice, type) or session.graph_trees, and for each changed file the nodes read from it; take each node's path, as the explorer's row ends with it (id:<path>), never its name. Look in every practice the session has on (session.guidance_selection): the story map's epics, sub-epics, stories and scenarios, the domain model, the modules, packages and classes of the code, and the screens. In a large repository the work almost always changes nodes that are already there: find them, even when the ticket asks for something new."""
+        """Step 4 - Work the areas out: session.work_out_areas with the primary area of change, the node paths by practice key that Step 3 found the work adds to and changes, such as {"stories": ["sell-books/fill-cart"], "clean_engineering": ["shop/cart"]}. It sets the primary area and works out from the graph's links the areas impacted and the areas depended on."""
+        """Step 5 - Show the person the three areas: for each, the nodes by practice, each by its path with its name, and the evidence for each node of the primary area (the name the ticket uses, or the file the branch changed). Ask them to confirm or correct them, and correct them as they say with session.set_area, session.add_to_area and session.remove_from_area; generate nothing before they answer."""
+        """Step 6 - Add new work to the models that are already there, under the nodes of the primary area of change: a new story under its sub-epic on the story map, a new class in its module, a new screen in the UX map. Never start a new, empty story map, model or module beside the ones the repository keeps. Whenever a later step reaches a node outside the areas, add it with session.add_to_area and tell the person."""
+        return "Session areas worked out from the graph and confirmed."
+
     @idempotent
     @waits_for_news
     @long_call

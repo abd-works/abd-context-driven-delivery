@@ -339,36 +339,34 @@ with description("a session a chat switches to"):
             home.close()
         self.made.remove()
 
-    with context("whose practices write under their default folders"):
-        with it("should tell the chat to point each practice at where its artifacts already are"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("practice-session-output.choose_root"))
+    with context("with no primary area of change yet"):
+        with before.each:
+            self.answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
 
-        with it("should tell the chat to give a fidelity kept apart, such as the story tests, a root of its own, as local as it can"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("fidelity-session-output.choose_root", "most local folder"))
+        with it("should tell the chat to set up its three areas with session.set_up_areas before generating anything"):
+            expect(self.answer).to(contain("session.set_up_areas", "Before generating anything"))
 
-        with it("should tell the chat to set up its roots from the ticket and its branch and confirm them with the person"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("session.set_up_roots", "fidelity-session-output.propose_roots", "confirm"))
+        with it("should tell the chat to read the repository's graph and work the areas out from its links"):
+            expect(self.answer).to(contain("repository's graph", "session.work_out_areas"))
 
-        with it("should tell the chat to add each further folder beside a fidelity's root"):
-            answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect(answer).to(contain("fidelity-session-output.add_root"))
+        with it("should tell the chat to confirm the areas with the person"):
+            expect(self.answer).to(contain("confirm all three with the person"))
 
-    with context("whose every practice has a chosen root"):
-        with it("should not ask about roots"):
+        with it("should tell the chat to add new work to the models already there, never a new, empty one"):
+            expect(self.answer).to(contain("never to a new, empty one"))
+
+    with context("whose primary area of change is set"):
+        with it("should not ask about its areas"):
             Sessions(self.repo).switch("alpha", self.repo, create=True)
             session = Sessions(self.repo).current()
-            for practice in session.own_practices.values():
-                practice.choose_root("work")
+            session.record.update(lambda fields: setattr(fields, "filter", {"primary_area_of_change": {"stories": ["sell-books"]}}), "filter")
             answer = Sessions(self.repo).switch("alpha", self.repo, create=True)
-            expect("Output roots" in answer).to(equal(False))
+            expect("session.set_up_areas" in answer).to(equal(False))
 
     with context("that is main"):
-        with it("should not ask about roots"):
+        with it("should not ask about its areas"):
             answer = Sessions(self.repo).switch("main")
-            expect("Output roots" in answer).to(equal(False))
+            expect("session.set_up_areas" in answer).to(equal(False))
 
 
 with description("a log line"):

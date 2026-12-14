@@ -44,7 +44,7 @@ function RootsListView({ ticket }: { ticket: TicketClient }) {
         <PracticeRootView key={practice.key} ticket={ticket} practice={practice} />
       ))}
       <div className="dialog-actions">
-        <button className="action" type="button" title="The ticket's chat proposes roots for the pieces the ticket works on, in every practice, and sets them once you confirm" onClick={() => void setUpWithChat()}>
+        <button className="action" type="button" title="The ticket's chat works out the session's three areas from the repository's graph, the primary area of change, the areas impacted and the areas depended on, and asks you to confirm them" onClick={() => void setUpWithChat()}>
           Set up with the chat
         </button>
         <button className="action primary" type="button" autoFocus onClick={() => page.roots.close()}>
@@ -55,7 +55,7 @@ function RootsListView({ ticket }: { ticket: TicketClient }) {
   )
 
   async function setUpWithChat(): Promise<void> {
-    await ticket.chatPrompts.fillSetUpRoots()
+    await ticket.chatPrompts.fillSetUpAreas()
     page.roots.close()
   }
 }
