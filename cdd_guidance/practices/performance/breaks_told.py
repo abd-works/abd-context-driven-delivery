@@ -3,21 +3,42 @@ robot of that chat to find the cause, or the chat itself when its queue has no s
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable
 from pathlib import Path
 
+from harness.installation.json_file import JsonFile, JsonFileUnreadable
+from harness.mcp.cdd_home import CddHome
 from harness.metrics.limit_break import Break
-from harness.metrics.measure_types import SPEED
+from harness.metrics.measure_types import MEMORY, SPEED
 
 _CHECKOUT = Path(__file__).resolve().parents[3]
 # The word a robot that diagnoses slow or large work has in its name or its theme.
 _PERFORMANCE = "performance"
 
 
+# The causes already told, in the CDD home, so a server that starts again does not tell each of them again.
+_TOLD_FILE = "breaks-told.json"
+# A cause that stayed away this long and comes back is told again.
+_SECONDS_AWAY = 24 * 3600
+
+
+class BreaksToldUnreadable(JsonFileUnreadable):
+    def message(self, path: Path, cause: Exception) -> str:
+        return f"{path} does not hold the limits passed already told as a JSON object ({cause}): delete it, and each is told once more"
+
+
 class BreaksTold:
     """Tells each break once to the chat whose call it was, or, once that chat is closed and for the server's own memory,
     to another live chat, one working on CDD's checkout first. The chat bar shows it as it shows a failed write, with its Fix button. One cause has one diagnosis: a
     card at the front of the performance robot's queue, or the chat's own fix when its queue has none; told again as it
-    gets worse, the break is shown, and no second diagnosis is asked."""
+    gets worse, the break is shown, and no second diagnosis is asked. A cause told stays told when the server starts
+    again, until it is fixed or has stayed away a day, and the server's memory is told once however far it grows.
+    folder keeps what was told, the CDD home by default; clock reads the time of day."""
+
+    def __init__(self, folder: Path | None = None, clock: Callable[[], float] = time.time) -> None:
+        self._folder = folder
+        self._clock = clock
 
     def tell(self, told: Break) -> None:
         """Raises ChatNotConnectedError when no chat is live to hear it, so the watch tells the next break of its cause."""
@@ -27,6 +48,8 @@ class BreaksTold:
         if not chat:
             raise ChatNotConnectedError(chat)
         failure, context = self._failure(told), self._context(told)
+        if self._was_told(chat, told):
+            return
         # The card is kept before the failure is shown, so the chat that reads the failure finds it being fixed.
         robot = self._carded(chat, told, failure, context)
         if robot:
@@ -34,6 +57,37 @@ class BreaksTold:
         elif told.count > 1:
             self._report_fixing(failure, told, "it was sent to be fixed when it was first told")
         Chat.load(chat).send("failure", json.dumps({"failure": failure, "context": context}))
+        self._keep_told(told, failure)
+
+    def _was_told(self, chat: str, told: Break) -> bool:
+        """Whether the person has heard of this cause and nothing has changed since: it was told within a day, by this
+        server or one before it, and is not fixed. An action much slower than when this server last told it is news."""
+        if told.count > 1 and told.target.type is not MEMORY:
+            return False
+        title = self._title(told)
+        kept = self._told_file.read().get(title)
+        if kept is None or self._clock() - kept["at"] > _SECONDS_AWAY or self._is_fixed(chat, title, kept["failure"]):
+            return False
+        self._keep_told(told, kept["failure"])
+        return True
+
+    @staticmethod
+    def _is_fixed(chat: str, title: str, failure: str) -> bool:
+        """Whether the cause was fixed since: its card is done, or the chat says its failure is fixed."""
+        from tools.error_display.failure_fix import FIXING, FailureFixes
+        from tools.prompt_queue.prompt_queue import Queue
+
+        cards = [item.is_done for item in Queue.of_chat(chat).prompts if item.title == title]
+        return all(cards) if cards else FailureFixes().of(failure).get("state", FIXING) != FIXING
+
+    def _keep_told(self, told: Break, failure: str) -> None:
+        file = self._told_file
+        with file.held():
+            file.write({**file.read(), self._title(told): {"failure": failure, "at": self._clock()}})
+
+    @property
+    def _told_file(self) -> JsonFile:
+        return JsonFile((self._folder or CddHome().folder) / _TOLD_FILE, BreaksToldUnreadable)
 
     @staticmethod
     def _chat_for(told: Break) -> str:
@@ -63,7 +117,8 @@ class BreaksTold:
             told.detail,
             f"The limit is written in {told.target.source or told.target.node_path}, at {told.target.node_path}, for dataset {told.target.dataset}.",
             "Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): "
-            "py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+            + ("count what the server process above holds, by kind of object. Never raise the limit." if told.target.type is MEMORY
+               else "py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry."),
         ) if part)
 
     def _carded(self, chat: str, told: Break, failure: str, context: str) -> str:

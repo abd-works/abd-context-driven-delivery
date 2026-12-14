@@ -64,13 +64,14 @@ class Watch:
         action.goes_on()
         return action
 
-    def memory(self, work: WatchedWork, read: Callable[[], float | None]) -> None:
+    def memory(self, work: WatchedWork, read: Callable[[], float | None], found: Callable[[float], FoundCause] | None = None) -> None:
         """Sample the memory of the process doing work every 10 seconds, as read answers it in MB, until read answers
-        none, the process gone. It is told once three samples in a row are over the limit."""
+        none, the process gone. It is told once three samples in a row are over the limit, with what found answers of
+        what holds it then."""
         target = self._target(work, MEMORY)
         if target is None:
             return
-        memory = WatchedMemory(target, work, read)
+        memory = WatchedMemory(target, work, read, found)
         memory.due = self._clock.now() + _SAMPLED_EVERY_SECONDS
         with self._lock:
             self._memories.add(memory)
@@ -187,10 +188,9 @@ class WatchedAction(Watched):
 
     def __init__(self, watch: Watch, target: Target | None, work: WatchedWork, seconds: Callable[[], float] | None = None,
                  found: Callable[[float], FoundCause] | None = None) -> None:
-        super().__init__(target, work)
+        super().__init__(target, work, found)
         self._watch = watch
         self._seconds = seconds
-        self._found = found
         self.counted_seconds = 0.0
         self.since: float | None = None
         self.has_ended = False
@@ -205,18 +205,6 @@ class WatchedAction(Watched):
     def counts_its_own_seconds(self) -> bool:
         return self._seconds is not None
 
-    def find_cause(self, figure: float) -> None:
-        """Name what made it slow, as whoever had it watched finds it; a finder that fails is logged, and the break is
-        told without a cause."""
-        if self._found is None:
-            return
-        try:
-            found = self._found(figure)
-        except Exception:  # what a finder from outside raises must not end the watch
-            logger.exception("could not find what made %s slow", self.area)
-            return
-        self.cause, self.detail = found.cause, found.detail
-
     def waits(self) -> None:
         """It waits on somebody else from now: count no time until it ``goes_on``."""
         self._watch._stops(self, has_ended=False)
@@ -225,8 +213,10 @@ class WatchedAction(Watched):
         self._watch._runs(self)
 
     def end(self) -> None:
-        """It is done, or given up."""
+        """It is done, or given up. It lets go of what counted its seconds and found its cause, which often hold the
+        work itself: the cdd server kept every answer it ever gave that way."""
         self._watch._stops(self, has_ended=True)
+        self._seconds = self._found = None
 
 
 class WatchedMemory(Watched):
@@ -234,8 +224,8 @@ class WatchedMemory(Watched):
 
     is_told_only_once = False
 
-    def __init__(self, target: Target, work: WatchedWork, read: Callable[[], float | None]) -> None:
-        super().__init__(target, work)
+    def __init__(self, target: Target, work: WatchedWork, read: Callable[[], float | None], found: Callable[[float], FoundCause] | None = None) -> None:
+        super().__init__(target, work, found)
         self._read = read
         self._samples_over = 0
         self.due = 0.0

@@ -54,12 +54,6 @@ class WorkerProcesses:
         with self._lock:
             self._running.discard(process)
 
-    @property
-    def now(self) -> list[int]:
-        """The process id of each worker process still running."""
-        with self._lock:
-            return [process.pid for process in self._running]
-
     def stop_every(self) -> None:
         """Stop every worker process still running."""
         with self._lock:

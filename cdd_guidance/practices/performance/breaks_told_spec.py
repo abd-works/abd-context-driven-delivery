@@ -18,7 +18,7 @@ from harness.metrics.limit_break import Break
 from harness.metrics.measure_types import MEMORY, SPEED
 from harness.metrics.target import Target
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
-from tools.error_display.failure_fix import FailureFixes
+from tools.error_display.failure_fix import FIXED, FailureFixes
 from tools.prompt_queue.prompt_queue import Queue
 
 ASKING, CDD_CHAT = "ada-chat", "cdd-chat"
@@ -28,6 +28,10 @@ CAUSE = "it waited beside graph.synch"
 
 def _batch_over(cause: str = CAUSE, figure: float = 8.31, count: int = 1) -> Break:
     return Break("node edits", cause, _BATCH, figure, figure, count, True, action="graph.batch of 12 edits", asked_by=ASKING, detail="Server process 51676.")
+
+
+def _memory_over(figure: float, count: int = 1) -> Break:
+    return Break("the cdd server's memory", "", Target("harness/mcp/server-watch/repository-memory", MEMORY, 500, "one-repository-of-250-mb"), figure, figure, count)
 
 
 def _heard(chat: str) -> list[dict]:
@@ -106,11 +110,39 @@ with description("a limit passed, told") as self:
             self.tell(_batch_over())
             expect(len(self.cards())).to(equal(3))
 
+    with context("by a server that started again since it was told"):
+        with before.each:
+            self.now = 1_000_000.0
+            self.server = lambda: BreaksTold(clock=lambda: self.now).tell
+            self.server()(_batch_over())
+
+        with it("should not be shown again"):
+            self.server()(_batch_over(figure=9))
+            expect(len(_heard(ASKING))).to(equal(1))
+
+        with it("should be shown again once the chat said it was fixed"):
+            FailureFixes().report(_heard(ASKING)[0]["failure"], FIXED, CAUSE, "")
+            self.server()(_batch_over(figure=9))
+            expect(len(_heard(ASKING))).to(equal(2))
+
+        with it("should be shown again when it comes back after a day away"):
+            self.now += 25 * 3600
+            self.server()(_batch_over(figure=9))
+            expect(len(_heard(ASKING))).to(equal(2))
+
     with context("of the server's own memory, which no chat asked for"):
-        with it("should be shown in a chat working on CDD's checkout"):
+        with before.each:
             Chat.load(CDD_CHAT).check_in(is_busy=False, name="cdd", folder=str(_REPO))
-            self.tell(Break("the cdd server's memory", "", Target("harness/mcp/server-watch/server-memory", MEMORY, 3000, "one-working-day"), 5352.4, 5352.4))
-            expect([each["failure"] for each in _heard(CDD_CHAT)]).to(equal(["the cdd server's memory is at 5,352 MB; its limit is 3,000 MB"]))
+
+        with it("should be shown in a chat working on CDD's checkout"):
+            self.tell(_memory_over(5352.4))
+            expect([each["failure"] for each in _heard(CDD_CHAT)]).to(equal(["the cdd server's memory is at 5,352 MB; its limit is 500 MB"]))
+
+        with it("should be shown once, however far it grows and however often the server starts again"):
+            self.tell(_memory_over(900))
+            self.tell(_memory_over(1900, count=2))
+            BreaksTold().tell(_memory_over(4000))
+            expect(len(_heard(CDD_CHAT))).to(equal(1))
 
     with context("with no chat live"):
         with it("should say so to the watch, which then tells the next one of that cause"):

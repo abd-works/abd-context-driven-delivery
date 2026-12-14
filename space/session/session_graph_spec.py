@@ -23,6 +23,7 @@ from expects import be, be_below, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue, which a ticket's stage reads
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
@@ -891,6 +892,9 @@ with description("a session's graph"):
         with after.all:
             self.home.close()
 
+        with it("should count no graph of the session among those the process holds open"):
+            expect(self.session.session_graph.node_counter).to(be_none)
+
         with it("should make the graph again when next asked for"):
             expect(self.session.session_graph.graph).not_to(be(self.held))
 
@@ -942,6 +946,11 @@ with description("a session's graph"):
 
         with it("should keep the graph it holds"):
             expect(self.session.session_graph.graph).to(be(self.held))
+
+        with it("should count its nodes as the process's, for its repository"):
+            nodes = sum(len(practice.reading.in_graph.nodes()) for practice in self.held.practices.opened.values())
+            sessions = self.session._sessions
+            expect([(each.repository, each.session, each.count_nodes()) for each in sessions.held.graphs_open()]).to(equal([(sessions.repo.main_clone.root, self.session.name, nodes)]))
 
     # Card ef3fb5c98c36: a session forgets its graph when its root or work folder moves, and its practices then hold none
     # of the graph's nodes (card e7b35642083b), while a call that began on the graph, such as a catch-up after a restart,

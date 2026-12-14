@@ -13,7 +13,7 @@ from expects import be_none, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.tool_call import OpenGraph, ToolCall, ToolRequest
 from harness.mcp.server_watch import RunBeside, ServerWatch
 from harness.mcp.tool_calls import ThrottledReporter
 from harness.metrics.limit_break import WatchedWork
@@ -32,6 +32,10 @@ class FakeRun:
         self.seconds_held = held
         self.beside = list(beside)
         self.thread = thread
+
+
+def _graph_of(repository: str, session: str, nodes: int) -> OpenGraph:
+    return OpenGraph(Path(repository), session, lambda: nodes)
 
 
 def _renames_books(call: ToolCall) -> WatchedWork | None:
@@ -129,10 +133,30 @@ with description("the server watch") as self:
             expect(self.watch.began(FakeRun("book.rename", answers_a_chat=False))).to(be_none)
 
     with context("with a memory target for the server"):
-        with it("should tell of the server's own memory once it stays over it"):
-            self.watch.hold_to([*self.targets, Target(self.watch.server_memory().node_path, MEMORY, 1, "one-working-day")])
+        with before.each:
+            self.megabytes, self.graphs = 900.0, [_graph_of("bookshop", "main", 1200), _graph_of("bookshop", "new-shelf", 1250)]
+            self.watch = ServerWatch(self.clock, megabytes=lambda: self.megabytes, graphs_open=lambda: self.graphs)
+            self.watch.tell_with(self.told.append)
+            work = self.watch.repository_memory()
+            self.watch.hold_to([*self.targets, Target(work.node_path, MEMORY, 500, work.dataset)])
+
+        with it("should tell of all it keeps when two sessions of one repository have their graphs open"):
             self.clock.pass_seconds(30)
-            expect([each.action or each.area for each in self.told]).to(equal(["the cdd server's memory"]))
+            expect([each.figure for each in self.told]).to(equal([900.0]))
+
+        with it("should tell which graphs it holds, each with its nodes"):
+            self.clock.pass_seconds(30)
+            expect(self.told[0].detail).to(contain("bookshop: main (1,200 nodes), new-shelf (1,250 nodes)"))
+
+        with it("should share it out between the repositories it has open"):
+            self.graphs.append(_graph_of("library", "main", 80))
+            self.clock.pass_seconds(60)
+            expect(self.told).to(equal([]))
+
+        with it("should count what it keeps with no graph open as one repository's"):
+            self.graphs.clear()
+            self.clock.pass_seconds(30)
+            expect([each.figure for each in self.told]).to(equal([900.0]))
 
     with context("with no memory target written yet"):
         with it("should sample no memory"):

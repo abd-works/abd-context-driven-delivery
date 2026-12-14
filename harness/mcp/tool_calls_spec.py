@@ -7,8 +7,10 @@ _REPO = Path(__file__).resolve().parents[2]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
+import gc
 import logging
 import time
+import weakref
 from collections.abc import Callable
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -48,6 +50,10 @@ class HeldWork:
         self.released.wait(LONG_SECONDS)
         self.finished.set()
         return self._value
+
+
+class _Answer(list):
+    """A tool's answer a spec can tell is freed: a plain list takes no weak reference."""
 
 
 class FailedWork:
@@ -425,6 +431,22 @@ with description("a call a chat asked for, watched while it runs") as self:
         expect(self.told).to(equal([]))
 
     # #136: validate was reported as holding the interpreter while it was slowed by another call.
+    with it("should leave nothing of its answer in memory once its caller has it"):
+        answers = []
+
+        def answer(_call: ToolCall, _reporter) -> object:
+            kept = _Answer(["src"])
+            answers.append(weakref.ref(kept))
+            return kept
+
+        self.calls = _ToolCalls(answer, self.watch)
+        gc.disable()  # what only a collection frees stays for hours in a server that is never quiet
+        try:
+            anyio.run(self.calls.run, _chat_call(), LONG_SECONDS, None)
+            expect([each() for each in answers]).to(equal([None]))
+        finally:
+            gc.enable()
+
     with it("should be told with the calls running beside it"):
         self.watched(_chat_call(), lambda: self.runs_python(11), beside=ToolCall.sent({}, Path("project"), ToolRequest(tool="board.show")))
         expect(self.told[0].detail).to(contain("Running beside it: board.show"))

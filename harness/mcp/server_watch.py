@@ -12,14 +12,13 @@ from pathlib import Path
 from typing import Protocol
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
-from harness.agent_tools.tool_call import ToolCall
-from harness.agent_tools.worker_process import WORKER_PROCESSES
+from harness.agent_tools.tool_call import SESSION_OPENING, OpenGraph, ToolCall
 from harness.metrics.limit_break import Break, FoundCause, WatchedWork
 from harness.metrics.measure_types import MEMORY
 from harness.metrics.target import Target
 from harness.metrics.watch import Teller, Watch, WatchedAction
 from harness.metrics.watch_clock import WatchClock
-from harness.process.process_memory import own_private_megabytes, private_megabytes
+from harness.process.process_memory import own_private_megabytes
 
 logger = logging.getLogger(__name__)
 
@@ -73,14 +72,17 @@ class ServerWatch:
     as an edit of one node, is held to that target by the time that passes; any other is held to the seconds it may run
     Python, since every chat shares the server's one interpreter and a run that only waits slows nobody (#113, #125). The
     modules above name a run's work (``names_work_with``), read the targets (``reads_targets_with``) and say who is told
-    (``tell_with``), so the server imports none of them. The process keeps one (``SERVER_WATCH``); until its targets are
-    read it watches nothing."""
+    (``tell_with``), so the server imports none of them. megabytes reads the process's memory and graphs_open the graphs
+    it holds for its sessions. The process keeps one (``SERVER_WATCH``); until its targets are read it watches nothing."""
 
-    def __init__(self, clock: WatchClock | None = None) -> None:
+    def __init__(self, clock: WatchClock | None = None, megabytes: Callable[[], float | None] = own_private_megabytes,
+                 graphs_open: Callable[[], list[OpenGraph]] = SESSION_OPENING.graphs_open) -> None:
         self._watch = Watch(clock=clock)
+        self._megabytes = megabytes
+        self._graphs_open = graphs_open
         self._named: WorkNamer = lambda call: None
         self._read_targets: Callable[[], Iterable[Target]] = tuple
-        self._memories: set[str] = set()
+        self._samples_memory = False
 
     def names_work_with(self, named: WorkNamer) -> None:
         """Have named(call) say what work a call does that has a target of its own."""
@@ -106,12 +108,12 @@ class ServerWatch:
         return reading
 
     def hold_to(self, targets: Iterable[Target]) -> None:
-        """Hold each run that starts from now on to targets, and the memory of the server and of its graph workers."""
+        """Hold each run that starts from now on to targets, and the server's memory."""
         self._watch.hold_to(targets)
-        for work, read in ((self.server_memory(), own_private_megabytes), (self.worker_memory(), _largest_worker_megabytes)):
-            if work.node_path not in self._memories and self._watch.holds(work, MEMORY):
-                self._memories.add(work.node_path)
-                self._watch.memory(work, read)
+        work = self.repository_memory()
+        if not self._samples_memory and self._watch.holds(work, MEMORY):
+            self._samples_memory = True
+            self._watch.memory(work, self._megabytes_a_repository, self._found_holding)
 
     def began(self, run: RunOnServer) -> WatchedAction | None:
         """Start watching run, a tool's run that just began; none for a call made in process, which answers no chat."""
@@ -140,15 +142,28 @@ class ServerWatch:
         Target: speed at most 600 s on dataset one-long-chat-call"""
         return self._holding(call, "long-thread-held", "one-long-chat-call")
 
-    def server_memory(self) -> WatchedWork:
-        """The work of keeping every open session's graph in the server's own process, for as long as it runs. Its limit
-        is one line here, ``Target`` and a colon, then ``memory at most <MB> MB on dataset one-working-day``."""
-        return WatchedWork(f"{_NODE}/server-memory", "one-working-day", "the cdd server's memory")
+    def repository_memory(self) -> WatchedWork:
+        """The work of serving one repository for as long as the server runs: all the memory the server's process keeps
+        for itself, divided by the repositories whose graph it holds open. A worktree counts with its main clone, and
+        every session of one repository shares the one limit. The limit is twice the size of the repository on disk,
+        here 250 MB, which is also what the server aims at (the person, 2026-12-14). The graph's worker processes stand
+        outside it.
 
-    def worker_memory(self) -> WatchedWork:
-        """The work of keeping one session's graph in a worker process, the largest of those running. Its limit is
-        written as the server's is, on dataset ``one-graph-worker-day``."""
-        return WatchedWork(f"{_NODE}/worker-memory", "one-graph-worker-day", "the memory of the cdd server's largest graph worker")
+        Target: memory at most 500 MB on dataset one-repository-of-250-mb"""
+        return WatchedWork(f"{_NODE}/repository-memory", "one-repository-of-250-mb", "the cdd server's memory for each repository it has open")
+
+    def _megabytes_a_repository(self) -> float | None:
+        megabytes = self._megabytes()
+        return None if megabytes is None else megabytes / max(1, len({graph.repository for graph in self._graphs_open()}))
+
+    def _found_holding(self, _megabytes: float) -> FoundCause:
+        """What the server holds as its memory passes the limit: each graph open, with its nodes, by its repository. The
+        cause is left unnamed, since memory is one break however many graphs make it."""
+        graphs = [(graph.repository, graph.session, graph.count_nodes()) for graph in self._graphs_open()]
+        held = "; ".join(
+            f"{repository}: " + ", ".join(f"{session} ({nodes:,} nodes)" for of, session, nodes in graphs if of == repository)
+            for repository in sorted({repository for repository, _, _ in graphs}))
+        return FoundCause("", f"The graphs it holds open: {held or 'none'}. Server process {os.getpid()}.")
 
     def _holding(self, call: ToolCall, operation: str, dataset: str) -> WatchedWork:
         tool = call.request.tool
@@ -203,11 +218,6 @@ def _places_of(thread: int | None) -> list[_Place]:
             places.append(_Place(frame.f_code.co_qualname, file.relative_to(_CHECKOUT).as_posix(), frame.f_lineno or 0))
         frame = frame.f_back
     return places
-
-
-def _largest_worker_megabytes() -> float:
-    """The MB the largest of the server's worker processes keeps; 0 while none runs."""
-    return max((private_megabytes(process) or 0.0 for process in WORKER_PROCESSES.now), default=0.0)
 
 
 SERVER_WATCH = ServerWatch()

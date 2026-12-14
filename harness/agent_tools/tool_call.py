@@ -36,6 +36,16 @@ class CallSession(Protocol):
         """Log that call failed with failure, its trace kept beside the session's log."""
 
 
+@dataclass(frozen=True)
+class OpenGraph:
+    """A knowledge graph this process holds for a session: the main clone of the repository it reads, the session's name,
+    and what counts the nodes it holds now."""
+
+    repository: Path
+    session: str
+    count_nodes: Callable[[], int]
+
+
 class SessionOpener(Protocol):
     """How a call finds the sessions it works in. The framework keeps no sessions of its own: the module that does
     registers its opener with ``SESSION_OPENING.open_with`` when it is imported, so the framework never imports it."""
@@ -54,6 +64,9 @@ class SessionOpener(Protocol):
         """Start making the graph of every session open in the call's project current in the background, the one open
         for no chat and the one each chat working there has open, so a chat's first view or edit after a restart finds
         its session's graph read, or its read under way."""
+
+    def graphs_open(self) -> list[OpenGraph]:
+        """Each graph held now for a session, of every checkout this process works in."""
 
 
 class AnsweringMcpHost(Protocol):
@@ -192,6 +205,10 @@ class SessionOpening:
         server does for the checkout it serves when it starts; nothing when no sessions are registered."""
         if self._opener is not None:
             self._opener.warm_open_in(call)
+
+    def graphs_open(self) -> list[OpenGraph]:
+        """Each graph this process holds now for a session; none when no sessions are registered."""
+        return self._opener.graphs_open() if self._opener is not None else []
 
 
 SESSION_OPENING = SessionOpening()

@@ -1,9 +1,13 @@
 """Break: a limit passed while the product runs; and KeptBreaks, which says which of them is told."""
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from harness.metrics.target import Target
+
+logger = logging.getLogger(__name__)
 
 # How many times the figure told a break must reach to be told again.
 _MUCH_WORSE = 2
@@ -59,20 +63,21 @@ class WatchedWork:
 
 @dataclass(frozen=True)
 class FoundCause:
-    """What made an action slow, found as it passed its limit: the cause, named the same way each time, and what the
-    caller saw that tells more, such as where its thread stood."""
+    """What made an action slow or a memory large, found as it passed its limit: the cause, named the same way each
+    time, and what the caller saw that tells more, such as where its thread stood."""
 
     cause: str
     detail: str = ""
 
 
 class Watched:
-    """One thing held to a target while it runs. It counts as one break, however often it is looked at."""
+    """One thing held to a target while it runs. It counts as one break, however often it is looked at. found answers
+    what made it pass its limit, for whoever has it watched."""
 
     # Whether a long one that was told is never told again, its figure growing only because it goes on.
     is_told_only_once = True
 
-    def __init__(self, target: Target | None, work: WatchedWork) -> None:
+    def __init__(self, target: Target | None, work: WatchedWork, found: Callable[[float], FoundCause] | None = None) -> None:
         self.target = target
         self.area = work.area
         # A caller that learns what made it slow while it runs names it here.
@@ -80,6 +85,7 @@ class Watched:
         self.action = work.action
         self.asked_by = work.asked_by
         self.detail = ""
+        self._found = found
         self.is_counted = False
         self.is_told = False
 
@@ -89,7 +95,16 @@ class Watched:
         return self.area, self.cause, self.target.type.name
 
     def find_cause(self, figure: float) -> None:
-        """Name what made it reach figure, past its limit, when whoever had it watched can find that."""
+        """Name what made it reach figure, past its limit, as whoever has it watched finds it; a finder that fails is
+        logged, and the break is told without a cause."""
+        if self._found is None:
+            return
+        try:
+            found = self._found(figure)
+        except Exception:  # what a finder from outside raises must not end the watch
+            logger.exception("could not find what made %s pass its limit", self.area)
+            return
+        self.cause, self.detail = found.cause, found.detail
 
 
 class KeptBreaks:

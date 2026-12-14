@@ -169,6 +169,14 @@ class SessionGraph(WriteFailuresTold):
                         return made
                 made.build.stop_worker()
 
+    @property
+    def node_counter(self) -> Callable[[], int] | None:
+        """What counts the nodes the graph holds, when it is made; none when it is not, and asking never makes it."""
+        graph = self._graph
+        if graph is None:
+            return None
+        return lambda: sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
+
     def let_go_when_idle(self, now: float) -> None:
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
         reading, write the changes its file does not hold yet (``PutOffSave``), and end its worker: it is saved in the
