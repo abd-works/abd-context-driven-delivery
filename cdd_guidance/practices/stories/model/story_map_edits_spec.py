@@ -2612,8 +2612,8 @@ with description("a story map edited through its tools") as self:
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
                 expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
 
-        # A read of a node at no line reads nothing; only an edit of it is refused (card 8e3551076199).
-        with context("with a story moved out of the story test in Python it shares with a story the graph also heads at no line of it"):
+        # A read of a node at no line reads nothing; only an edit of it is refused.
+        with context("with a story moved out of the story test in Python it shares with a story the graph also holds at no line of it"):
             with before.all:
                 self.project = StoryMapProject.fresh()
                 self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)

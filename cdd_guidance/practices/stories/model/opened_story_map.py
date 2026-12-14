@@ -375,7 +375,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         (*OwnLinesNotWritten*), every line as it was."""
         node, before, other = to
         target = Location(other.source.file, other.source.start_line, other.source.end_line)
-        write = lambda: self._step_lines(moved, node, "move").move_before(before.lines_edited(other, target, "move_before"))  # noqa: E731 - the write of one edit
+        write = lambda: self._step_lines(moved, node, "move").move_before(before.plain_lines_edited(other, target, "move_before"))  # noqa: E731 - the write of one edit
         return self._save_steps_again(moved, node, write)
 
     def _save_step_removed(self, removed: StoryNode, node: Node) -> StoryMap:
@@ -418,10 +418,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
     def _step_lines(self, step: StoryNode, node: Node, edit: str) -> NodeLines:
         """The line step, held at node, opens with and the lines of the steps chained onto it, in its scenarios file,
-        taken for edit (*PersistentNode* ``lines_edited``): a step held at no line of the file refuses it."""
+        taken for edit (*PersistentNode* ``plain_lines_edited``): a step held at no line of the file refuses it."""
         held = [edge.child for edge in self._practice.reading.in_graph.edge_index.from_parent("ands", node)]
         last = max([node.source.start_line, *(each.source.end_line for each in held if each.source is not None)])
-        return step.lines_edited(node, Location(node.source.file, node.source.start_line, last), edit)
+        return step.plain_lines_edited(node, Location(node.source.file, node.source.start_line, last), edit)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
         """Save the move of moved to be the last epic under parent, made on the map last shown, by moving the lines moved
@@ -569,7 +569,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         own = self._session.paths.path_named(self.story_file_of(story.name, story.parent)).with_name(f"{Name(story.name).snake}{_code_suffix(shared.name)}")
         if long_path(own).exists():
             raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the block of {story.name} in {shared} has nowhere to go")
-        first, last = _first_and_last(self._block_written(type(story), story.name, node, place).own_span_lines(texts, place, "move"))
+        block = self._block_written(type(story), story.name, node, place).span_lines_edited(texts, place, "move")
+        if block is None:
+            raise StoryMapEditRefused(self._model, "save", f"{shared} has no block of {story.name} to move: its format writes none")
+        first, last = _first_and_last(block)
         lines = list(texts.of(shared))
         header = lines[:self._first_block_line(place.file, Format.from_extension(shared.suffix).name) - 1]
         if own.name.lower().endswith(SCRIPT_SUFFIXES):
@@ -590,8 +593,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def _block_written(self, kind: type, name: str, node: Node, place: Location) -> StoryNode:
         """The story called name as the story test at place, node's place there, writes it: a story of kind, written by
         the format's adapter, whose own span is its block there, the comment lines above it that describe the story
-        among them. A move of the block takes its span as an edit (``own_span_lines``), refused for a story held at no
-        line of the file; a read of it takes its span as a read (``own_span_lines_read``), none there."""
+        among them. A move of the block takes its span as an edit (``span_lines_edited``), refused for a story held at no
+        line of the file; a read of it takes its span as a read (``span_lines_read``), none there."""
         format = Format.from_extension(Path(place.file).suffix).name
         return kind.kind_written_by(node.practice.formats.adapter_class(format)).named(name).standing_on(node)
 
@@ -604,8 +607,11 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         texts = self._session.graph.file_texts
         held = [(story, node, place) for story in self._practice.reading.in_graph.nodes("Story") for node, place in self.code_places_of(story.path, format) if place.file == file]
         # A story held at no line of the file reads no block there, and leaves the first line to the others.
-        blocks = [self._block_written(Story, story.name, node, place).own_span_lines_read(texts, place) for story, node, place in held]
-        return min(_first_and_last(block)[0] for block in blocks if block is not None)
+        blocks = [self._block_written(Story, story.name, node, place).span_lines_read(texts, place) for story, node, place in held]
+        firsts = [_first_and_last(block)[0] for block in blocks if block is not None]
+        if not firsts:
+            raise StoryMapEditRefused(self._model, "save", f"{file} holds no story at a line")
+        return min(firsts)
 
     def _shared_examples(self, file: str) -> dict[str, list[str]]:
         """The examples the scenarios file named file writes above its stories, by the heading of the table each is a

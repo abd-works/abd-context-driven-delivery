@@ -133,7 +133,7 @@ with description("a block of a spec a realization draws, on the knowledge graph"
             self.created.lines_read_again(Location(".context/basket-bdd-realization.md", 1, 3))
             expect((self.created.source.start_line, self.created.source.end_line)).to(equal((9, 13)))
 
-    with context("whose lines are read again in a file the graph places it at no line of (card 8e3551076199)"):
+    with context("whose lines are read again in a file the graph places it at no line of"):
         with it("should read nothing there, refusing nothing, since only an edit of it is refused"):
             _placed(self.cart, _REALIZATION_FILE, 0, 0)
             expect(self.cart.lines_read_again(Location(_REALIZATION_FILE, 0, 0))).to(equal(None))

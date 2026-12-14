@@ -388,7 +388,7 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should leave its scenarios file as it was"):
             expect(self.project.text(_UNMAPPED_FILE)).to(equal(_UNMAPPED))
 
-    # A read of a node at no line reads nothing; only an edit of it is refused (card 8e3551076199).
+    # A read of a node at no line reads nothing; only an edit of it is refused.
     with context("of a scenario the graph holds at no line of the story test that writes it in Python, its steps read there"):
         with before.all:
             self.project = _Project()
@@ -408,8 +408,38 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should move no part of its block there, refusing nothing"):
             expect(self.scenario.parts_moved_in_code("python", _STORY_TEST_FILE, (8, 9), 6)).to(equal(False))
 
+    with context("of a story test in Python whose every story the graph holds at no line of it, asked for the first line a story's block starts at"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_STORY_TEST_FILE, _STORY_TEST)
+            story = self.project.story(_SCENARIOS_FILE, "Gift Order")
+            _held_at_no_line_of(story, _STORY_TEST_FILE)
+            self.opened = story.story_map.opened
+
+        with after.all:
+            self.project.removed()
+
+        with it("should answer that no story is held at a line of the file, not fail on an empty list"):
+            expect(lambda: self.opened._first_block_line(_STORY_TEST_FILE, "python")).to(raise_error(StoryMapEditRefused, contain("holds no story at a line")))
+
+    with context("of a story whose block in a shared story test the format has no span for, moved out of it"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_STORY_TEST_FILE, _STORY_TEST)
+            story = self.project.story(_SCENARIOS_FILE, "Gift Order")
+            self.opened = story.story_map.opened
+            self.node, self.place = self.opened.code_places_of(story.read_path, "python")[0]
+            self.story_node = story.persisted_on.practices.named("stories").reading.in_graph.nodes_at_path(story.read_path)[0]
+            self.opened._block_written = lambda *held: type("NoSpan", (), {"span_lines_edited": lambda self, *args: None})()
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused, naming the story, not fail on a block that is not there"):
+            expect(lambda: self.opened._story_block_moved(self.story_node, self.node, self.place, ("a", "b"))).to(raise_error(StoryMapEditRefused, contain("Gift Order")))
+
     # A step move or removal built the step's lines by hand, so a step held at no line was edited at the file's first
-    # or last line (card 96a5592f7576).
+    # or last line.
     with context("of a step the graph holds at no line of its scenarios file, moved before the step above it"):
         with before.all:
             self.project = _Project()

@@ -328,13 +328,13 @@ class HoldsBlocks:
         """Give every block this holder holds the lines the adapter of a file's format reads them at there now, once an
         edit wrote this holder's own lines there: its span alone read, numbered from its first line, each block of the
         graph found by its path under its parent; answer the holder as read, none when its lines write none or it has
-        no place in the file, or is placed at no line of it (``own_span_lines_read``). The file is place's, by default
+        no place in the file, or is placed at no line of it (``span_lines_read``). The file is place's, by default
         the file its tools named it by."""
         node = self._graph_node
         file = place.file if place is not None else self.change_file
         # Its place as the write left it, which gave it the span its render wrote.
         at = next((each for each in node.places.values() if each.file == file), None)
-        lines = self.own_span_lines_read(self.persisted_on.file_texts, at) if at is not None else None
+        lines = self.span_lines_read(self.persisted_on.file_texts, at) if at is not None else None
         if lines is None:
             return None
         adapter = node.practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
