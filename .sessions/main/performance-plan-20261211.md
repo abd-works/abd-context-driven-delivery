@@ -1103,3 +1103,116 @@ between documents 0.29 s, term links 0.15 s, modelled areas 0.16 s, the map pars
 run kept 0.11 s. Item 1, reading again only the map nodes whose own lines changed (a digest of each node's heading and
 description kept as a fact, matched to the parsed map by path identity, the rest kept with their edges), was designed
 but not finished and left no code. The 9.7 s first story map edit with rules after the graph opens was not looked into.
+
+## Sweep 2: every practice's edits, by node tool and by hand (2026-12-14, card 108ae869df48)
+
+Taken on a throwaway project with every practice and both overlays on (Stories, DDD, UX, Clean Engineering, BDD; the CDD
+architecture and TDD overlays), its own CDD home, in one process with cProfile: this repository's story map and thin
+slice, every story test, `harness/graph`, `harness/markdown` and `harness/process` with their cards and drawings, the
+harness UX map (`harness/.context/ux/ux.json`: 1 screen, 12 regions, 15 controls, 428 interactions) and the DDD
+example's trip domain model and context map; 821 files, 29,789 nodes (Stories 12,033, Clean Engineering 12,018,
+BDD 5,198, UX 458, DDD 82), read whole in 98 s. Each node tool was called as a chat calls it, then the graph made
+current; each hand edit was the same change written to the same files, then the graph made current. The times are the
+refresh after a hand edit, warm, with the first one in brackets where it differed; rules are not run by these refreshes
+(they are kept as not yet run) and are not in these times. Budgets are the plan's: a node edit 100 ms, a refresh of
+one changed file 300 ms. Colours: <span style="color:red">over budget</span>, <span style="color:green">within</span>.
+
+### Coverage: every practice, every edit kind
+
+| Practice | Edit | Node tool | Tool time (budget 100 ms) | Refresh after the tool | By hand: refresh (budget 300 ms) | What the hand refresh walks in other practices | Measured before |
+|---|---|---|---|---|---|---|---|
+| Clean Engineering | class renamed, big module (3 files: graph.py, nodes_by_file.py, its spec) | `ooad-class.rename` | <span style="color:green">0.09 s</span> | 0.25 s, reads nothing | <span style="color:red">6.4 s (8.2 s)</span> | Stories every step (8,307) and every term link (18,164), UX every interaction (1,544), BDD | no |
+| Clean Engineering | method body changed | none writes bodies | — | — | <span style="color:red">0.72 s; 6.2 s the first code change in a module after the graph opens</span> | none | yes, a body statement (earlier sections) |
+| Clean Engineering | member added | `ooad-class.new_member` | <span style="color:red">0.35 s</span> | 0.25 s | <span style="color:red">1.7 s (4.4 s)</span> | as a class rename | no |
+| Clean Engineering | code file added / deleted | MISSING | — | — | <span style="color:red">2.5 s / 1.9 s</span> | as a class rename | no |
+| Clean Engineering | class moved to a new file | MISSING | — | — | <span style="color:red">2.0 to 2.1 s</span> | as a class rename | no |
+| Clean Engineering | class renamed, small module (2 files) | `ooad-class.rename` FAILED (see below) | — | — | <span style="color:red">1.6 s</span> | as a class rename | no |
+| Clean Engineering | module renamed (card heading) | `module.rename` FAILED (see below) | — | — | <span style="color:red">0.69 to 0.82 s</span> | none; compared facts over the whole practice | no |
+| Clean Engineering | module's dependency changed (card) | `module.set_dependencies` FAILED (see below) | — | — | <span style="color:red">0.68 to 0.76 s</span> | none; compared facts over the whole practice | no |
+| Stories | scenario step renamed | `step.rename` | <span style="color:red">0.34 s</span> | 0.25 s | <span style="color:red">1.45 s (2.1 s, first after the graph opens)</span> | UX every interaction, BDD, Clean Engineering read | yes, on the story map budget spec (tool only) |
+| DDD | bounded context renamed | `bounded-context.rename` | <span style="color:green">0.07 s</span> | 0.25 s | <span style="color:red">0.98 s (1.7 s, first after the tool)</span> | Stories every step and term link, UX every interaction; Clean Engineering read and call links the first time | no |
+| DDD | domain class's property renamed | `domain-class.rename_member` | <span style="color:green">0.07 s</span> | 0.25 s | <span style="color:red">0.96 s (1.7 s)</span> | as a context rename | no |
+| DDD | aggregate added | `bounded-context.new_aggregate` | <span style="color:green">0.04 s</span> | 0.25 s | <span style="color:red">0.91 to 0.94 s</span> | as a context rename | no |
+| DDD | aggregate moved (context map) | `aggregate.move_before` | <span style="color:green">0.03 s</span> | 0.25 s | <span style="color:red">0.79 to 0.82 s</span> | Stories every step and term link | no |
+| UX | screen renamed | `screen.rename` | <span style="color:red">0.22 s</span> | 0.25 s | <span style="color:red">0.82 s (1.2 s)</span> | the whole UX map, every interaction, links between documents | partly (graph.batch on ux.json) |
+| UX | control moved | `control.move_before` | <span style="color:red">0.15 s</span> | 0.25 s | <span style="color:red">0.81 s</span> | as a screen rename | no |
+| UX | interaction added | `control.new_interaction` | <span style="color:red">0.16 s</span> | 0.25 s | <span style="color:red">0.79 to 0.80 s</span> | as a screen rename | no |
+| BDD | describe renamed | `description.rename` | <span style="color:red">0.13 s</span> | 0.25 s | <span style="color:red">0.47 s (0.72 s)</span> | Clean Engineering read | no |
+| BDD | it added | `description.new_observation` | <span style="color:green">0.03 s</span> | 0.25 s | <span style="color:red">0.46 s</span> | Clean Engineering read | no |
+| every practice | nothing changed | — | — | — | <span style="color:green">0.25 s on every call</span> | the manifest check: every file named and looked at | yes, card 2f59d5e59009 |
+
+What a node tool does is cheap: it changes the graph in place and the refresh after it reads nothing. What costs is a
+hand edit, and every edit a person makes in their editor is one.
+
+### Whole passes found, by time
+
+1. **A code change re-reads the module's measures and its compared facts.** The first code change in a module after
+   the graph opens measures every file of the module again with lizard and radon (126 and 91 files, 4.05 s), and every
+   later change still answers 694 measures on a three-file rename (0.64 to 0.88 s) and reads every file of the module
+   for its digest (91 files). `clean_engineering/measures/checked_measures.py:118` `_measure_module`,
+   `clean_engineering/reading/code_read.py:251` `_digest_of`. Fix: keep each file's measures with the saved graph by its
+   digest, and work the module's totals out of the kept numbers of its files.
+2. **Call links on a rename.** 1.46 s on the three-file rename, 0.2 to 0.26 s on a file added, deleted or moved.
+   `clean_engineering/reading/call_links.py:235` `link`. Already card f872a04f3ef5.
+3. **Compared facts over the whole practice.** Fifteen facts (module imports, sibling fan-out, module exposure, copied
+   models and the rest) worked out again on every Clean Engineering refresh, a module card's edit included: 0.16 to
+   0.75 s. `clean_engineering/reading/compared_facts.py:57` `record`. Fix: work each fact out again only for the modules
+   whose files the refresh read.
+4. **Stories checks every step for code links.** On any refresh that reads Stories, a code change or a DDD change
+   included, every step (8,307) is asked whether its code links changed: 0.04 to 0.33 s.
+   `stories/model/graph_reading.py:783` `link`, `_links_step` at :794. Fix: index the steps by the class and member names
+   their links hold, and ask only the steps that name a name the refresh changed.
+5. **Stories checks every step's term links and modelled areas.** Every step's term links (18,164 checks, 0.12 s) and
+   every step's modelled areas (8,307, 0.07 s) on every refresh that reads Stories, a code change included.
+   `stories/model/term_links.py:144`, `stories/model/modelled_areas.py:46`. Already card 6a49c46a2354 (plan lines
+   1094-1095); a code change reaching them is new.
+6. **UX links every interaction again.** Every interaction's step pair (1,544 step links) is linked again on every
+   refresh that reads UX or Stories, a code change included; on a UX change the whole map is read again with it (0.21 to
+   0.46 s). `ux/model/graph_reading.py:801` `link`. Fix: link again only the interactions whose pair names a story the
+   refresh read again, or all of them only when ux.json itself changed.
+7. **Links between documents on a UX or DDD change**: 876 links followed, 0.16 to 0.26 s.
+   `harness/graph/document_links.py:69` `link`. Card 6a49c46a2354 has the story map's part (plan lines 1092-1093); the UX
+   and DDD part is new.
+8. **The manifest check on every call**: 0.25 s with nothing changed, 817 files named. `harness/graph/graph_manifest.py:425`
+   `check`, `harness/graph/graph_sources.py:40` `files`. Card 2f59d5e59009 has the walk.
+9. **The first refresh after the graph opens reads 1,070 files' text** (`harness/graph/graph.py:345` `Source._read` 554
+   files, `clean_engineering/reading/code_reach.py:749` `_text_still_there` 516): 2.1 s against 1.45 s warm. Fix: read a
+   source's text only when a node's lines are asked for.
+10. **The first hand refresh after a DDD node edit reads Clean Engineering and its call links again** (0.43 s and
+    0.25 s) where the next refresh does not: the node edit leaves the domain class marked as changed for Clean
+    Engineering. Fix: a DDD domain class's edit in place records it as read for Clean Engineering too.
+
+### Node tools that failed
+
+- `module.rename` and `module.set_dependencies` on `harness/process` (a module the graph read from its folder, its card
+  at `harness/process/.context/module-context.md`): `ValueError: Unsupported format ''. Choose from: ['claude_artifact',
+  'drawio', 'javascript', 'json', 'markdown', 'python', 'sketch', 'typescript']`, raised at
+  `harness/guidance/practice_formats.py:554` `adapter_class`. Called with `file="harness/process",
+  read_path="harness/process"`.
+- `ooad-class.rename` of `CappedLogFile` (`harness/process/capped_log_file.py`): `OwnLinesNotWritten: python cannot write
+  the rename of PythonClass CappedLogFile on its own lines in harness/process/capped_log_file.py`
+  (`clean_engineering/model/code_class_model.py:194`). The same tool renamed `NodesByFile` in `harness/graph`.
+- `bounded-context.rename` wrote only `domain-model.md`, leaving `bounded-context-map.md` naming the context by its old
+  name; `aggregate.move_before` wrote only `bounded-context-map.md`, leaving the aggregates' order in `domain-model.md`.
+- No node tool moves a class to another file, adds or deletes a code file, or changes a method body (card c3e6f).
+
+### One heavy budget spec per practice, proposed
+
+Each on a small throwaway project (one module of about ten code files with their specs, its card and drawing; a story
+map of three stories with their scenarios and story tests linked to that code; a domain model and context map; a UX map
+of one screen linked to those stories), every practice and overlay on. Each makes every edit kind of its practice once
+by node tool and once by hand, and fails when a node tool takes over 100 ms or the refresh after a hand edit over
+300 ms, and when the refresh examines a node of another practice that does not link to what changed (counted, not
+timed):
+
+- Clean Engineering: `cdd_guidance/practices/clean_engineering/model/code_edit_budgets_heavy_spec.py` — module renamed
+  and its dependencies changed (tool and card), class renamed, member added, method body changed, code file added and
+  deleted, class moved to a new file; no story step examined that does not link the changed class.
+- DDD: `cdd_guidance/practices/ddd/model/ddd_edit_budgets_heavy_spec.py` — bounded context renamed, aggregate added and
+  moved, a domain class's property renamed; every format written; no story step examined that does not name the term.
+- UX: `cdd_guidance/practices/ux/model/ux_edit_budgets_heavy_spec.py` — screen renamed, control moved, interaction
+  added; only the interactions of the changed control linked again.
+- BDD: `cdd_guidance/practices/bdd/model/bdd_edit_budgets_heavy_spec.py` — describe renamed, it added; no Stories or UX
+  pass.
+- Stories: `harness/graph/story_map_budgets_heavy_spec.py`, extended with a step renamed by hand and a code file changed,
+  examining only the steps that link the changed class.
