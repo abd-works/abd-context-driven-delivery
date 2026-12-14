@@ -534,9 +534,9 @@ class PersistentNode(ModelNode):
 
     def keeps_drawn_before(self, operation: str) -> bool:
         """Whether a change of operation keeps what each drawing drew before the graph takes it (*DrawnBefore*), since
-        it changes the ids of cells a person placed: a rename, whose cells are paired with the ones a render after it
-        draws for the same nodes, and a removal, whose cells are taken off."""
-        return operation in ("remove", "rename")
+        it changes the ids of cells a person placed: a rename, and a move under another parent, whose cells are paired
+        with the ones a render after it draws for the same nodes, and a removal, whose cells are taken off."""
+        return operation in ("remove", "rename", _MOVE_UNDER)
 
     def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
         """What a change of this node other than a removal keeps of what a drawing drew before it (before): every cell,
@@ -806,8 +806,8 @@ class PersistentNode(ModelNode):
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in this node's own lines in format, a format other than its own file's, or its own code file
         once the graph has taken the edit, as its kind writes it there (``writes_edit_in``); whether it could. A drawing
-        draws the model again from the graph, a rename keeping the person's place for each cell of the node
-        (``_drawn_renamed``); a code file writes its name in the shapes its kind declares (*NamedLines*), or at its
+        draws the model again from the graph, a rename and a move under another parent keeping the person's place for
+        each cell of the node (``_drawn_renamed``, ``_drawn_moved_under``); a code file writes its name in the shapes its kind declares (*NamedLines*), or at its
         place there as that format's node class renders it. An edit no format's node class says how to write is not
         written."""
         way = self.writes_edit_in(format, change.operation)
@@ -816,7 +816,7 @@ class PersistentNode(ModelNode):
         if way is EditWrite.REMOVAL:
             return self._removal_written_in(format, change)
         if way is EditWrite.DRAWN_AGAIN:
-            return self._drawn_again(format)
+            return self._drawn_moved_under(format, change) if change.operation == _MOVE_UNDER else self._drawn_again(format)
         if way is EditWrite.CARD:
             return self._card_written(change)
         if way is EditWrite.RENAMED:
@@ -994,6 +994,18 @@ class PersistentNode(ModelNode):
             return False
         drawing, file = drawn
         return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing)).renamed(self._formats_drawing(drawing), self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
+
+    def _drawn_moved_under(self, format: str, change: NodeChange) -> bool:
+        """Draw change, a move of this node under another parent, in the drawing in format as a rename is drawn
+        (``_drawn_renamed``), since a cell's id can spell the path of the node it draws: drawn again without the pairing,
+        the cells under their old ids would stay beside the new ones. A change that kept nothing of the drawing, as one
+        logged before it was there, is drawn again from the graph. Whether it could."""
+        kept = change.written_at.drawings.get(format)
+        if kept is None:
+            return self._drawn_again(format)
+        # The name it shows is the one it had, so the parts drawn are never told apart by it: the whole model is drawn.
+        unnamed = replace(DrawnBefore.from_said(kept), name="").said()
+        return self._drawn_renamed(format, replace(change, written_at=replace(change.written_at, drawings={**change.written_at.drawings, format: unnamed})))
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of

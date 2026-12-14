@@ -13,9 +13,10 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import InteractionNotFound, LinkReachesNothing, PartNameTaken
+from cdd_guidance.practices.ux.model.nodes import InteractionNotFound, LinkReachesNothing
 from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
+from harness.graph.node_move import NodeNotMovable
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -98,6 +99,14 @@ class _Shop:
         self.ux = self.graph.practices.named("ux").reading.in_graph
         return self
 
+    @property
+    def said(self) -> list:
+        """Every node of the map, by its id, at its path and line, and the children of each in their order."""
+        nodes = sorted((node.node_id, node.path, node.source.start_line) for node in self.ux.nodes() if node.source is not None)
+        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo")
+        edges = [(node.node_id, kind, [edge.child.path for edge in self.ux.edge_index.from_parent(kind, node)]) for node in self.ux.nodes() for kind in kinds]
+        return [*nodes, *sorted(edge for edge in edges if edge[2])]
+
     def shown_on(self, path: str) -> list[str]:
         """The names of the UX nodes the Stories node at path is shown on, by its shownOn edges."""
         stories = self.graph.practices.named("stories").reading.in_graph
@@ -109,9 +118,9 @@ class _Shop:
         return [edge.child.path.rsplit("/", 1)[-1] for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
 
 
-def _call(node, operation: str, *arguments):
+def _call(node, operation: str, *arguments, **named):
     """operation of node, as its tool makes it, unlogged."""
-    return inspect.unwrap(getattr(type(node), operation))(node, *arguments)
+    return inspect.unwrap(getattr(type(node), operation))(node, *arguments, **named)
 
 
 with description("a UX map kept in its JSON document, edited through the tools of its screens, regions and controls"):
@@ -269,6 +278,30 @@ with description("a UX map kept in its JSON document, edited through the tools o
             shop = self.shop.read_again()
             expect((shop.node("Control", "Back").path, shop.paired("pick Dune"))).to(equal(("shop/book-list/filters/back", ["step-4", "step-5"])))
 
+    with context("a control moved to another region, before a control there"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonControl, "Control", "Open"), "move_under", self.shop.tool(JsonRegion, "Region", "Details"), before="shop/book-details/details/back")
+
+        with it("should write it just before that control"):
+            expect([each["name"] for each in self.shop.record("Book Details", "Details")["controls"]]).to(equal(["Open", "Back"]))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a control moved to the last place of its own region"):
+        with before.all:
+            self.shop = _Shop()
+            self.before = [each["name"] for each in self.shop.record("Book List", "Books")["controls"]]
+            first = self.before[0]
+            _call(self.shop.tool(JsonControl, "Control", first), "move_under", self.shop.tool(JsonRegion, "Region", "Books"))
+
+        with it("should write it after every other control of the region"):
+            expect([each["name"] for each in self.shop.record("Book List", "Books")["controls"]]).to(equal([*self.before[1:], self.before[0]]))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
     with context("a region moved to a screen holding a region of its name"):
         with before.all:
             self.shop = _Shop()
@@ -277,7 +310,7 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should refuse it, naming the region already there"):
             expect(lambda: _call(self.shop.tool(JsonRegion, "Region", "Filters"), "move_under", self.shop.tool(JsonScreen, "Screen", "Book Details"))).to(
-                raise_error(PartNameTaken, contain("Filters")))
+                raise_error(NodeNotMovable, contain("shop/book-details/filters")))
 
         with it("should write no line"):
             expect(self.shop.text).to(equal(self.before))

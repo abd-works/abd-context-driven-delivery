@@ -54,6 +54,13 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + field_edited(field: str, text: str): PersistentNode
++ moved_under(parent: PersistentNode, before: str): PersistentNode
+	// before is the path of a child of parent; empty puts the node last
+	-> [NodeMove](change-log-persistence-model.md#nodemove).checked()
+	-> lines_moved_under(move)
+	-> MovedInGraph.made_under(node, parent, before)
++ lines_moved_under(move: NodeMove): bool
+	// a markdown heading moves with every node headed under it; another format says how it moves a node's lines
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
@@ -91,6 +98,18 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ## FieldText
 
 *FieldText* is the text an edit gives one field of a node, read as the type the node's kind says the field holds (`PersistentNode.editable_fields`): text as it is, a list, a mapping, a number or a yes or no as JSON. It refuses a field the kind does not write (*FieldNotEditable*), saying which tool edits it or why none does, and text that writes no value of the field's type (*FieldTextUnreadable*), before any line is written.
+
+## NodeMove
+
+*NodeMove* is one node moved under a parent, just before a child the parent holds or last. It refuses a move the graph cannot hold (*NodeNotMovable*), saying why, before any line is written: under the node itself or a node under it, under a parent the practice's schema puts no node of its kind under (`PracticeSchema.holds_under`), under a parent written in another file, before a node the parent does not hold, or beside a node of its name.
+
++ NodeMove(node: PersistentNode, parent: PersistentNode, before: str)
+------
++ parent: Node
++ sibling: Node | None
++ changes_nothing: bool
+----
++ checked(): NodeMove
 
 ## NodeChange
 

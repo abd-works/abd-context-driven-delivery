@@ -270,7 +270,7 @@ class DrawnAgain:
         """Draw a rename of the node at the path it had before (before), at now since, over the drawing from the model
         graph now holds of files, rendered alone: each cell of the drawing keyed by an id the render before the rename
         gave first given the id this render gives the cell drawn for the same nodes, with every cell that names it (*DrawnIds*
-        ``paired``), each cell the render before drew for no node that this render no longer draws taken off (*DrawnIds*
+        ``paired``), each cell the render before drew that this render no longer draws taken off (*DrawnIds*
         ``unpaired``), then the render written onto the drawing, each cell where the person placed it and what only the
         drawing held kept (*KeptDocument*); whether the graph held a model of files to draw.
 

@@ -3,19 +3,23 @@ those of every node under it, written under the parent's heading at the place as
 knowledge graph as a read of those lines gives it, each node and each link to it kept. A domain class of a DDD model
 document, moved between aggregates, stands for every kind headed in a markdown file (card 5db4edae90fe)."""
 
+import re
 import shutil
 from pathlib import Path
 
-from expects import be, be_empty, contain, equal, expect, raise_error
+from expects import be, be_empty, contain, equal, expect, match, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext
+from harness.graph.change_log import NodeChange
+from harness.graph.drawn_again import DrawnAgain
 from harness.graph.edit_write import EditWrite
 from harness.graph.graph import Graph
 from harness.graph.node_move import NodeNotMovable
+from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL = "shop/.context/domain-model.md"
@@ -62,6 +66,10 @@ class _DomainModelOnGraph:
             (self.root / file).write_text(text, encoding="utf-8", newline="\n")
         self.practice = self._read()
 
+    @property
+    def graph(self) -> Graph:
+        return self.practice.reading.in_graph.graph
+
     def _read(self):
         graph = Graph()
         graph.load_files(str(self.root), ["ddd"], [_MODEL, _OTHER_MODEL])
@@ -83,6 +91,16 @@ class _DomainModelOnGraph:
     def text(self) -> str:
         return (self.root / _MODEL).read_text(encoding="utf-8")
 
+    def drawn(self, file: str) -> str:
+        """The drawing of the model the graph now holds, drawn in file beside the document."""
+        drawing = (self.root / _MODEL).with_name(file)
+        DrawnAgain(self.graph.render_stamps, drawing, Format("drawio")).drawn_from_graph(self.practice.formats, self.graph, [self.root / _MODEL])
+        return drawing.read_text(encoding="utf-8")
+
+    @property
+    def drawing(self) -> str:
+        return (self.root / _MODEL).with_suffix(".drawio").read_text(encoding="utf-8")
+
     @property
     def held(self) -> list:
         return _said(self.practice)
@@ -102,6 +120,11 @@ def _said(practice) -> list:
     nodes = sorted((node.path, node.type, node.node_id, node.source.file, node.source.start_line, node.source.end_line, str(node.facts)) for node in in_graph.nodes() if node.source is not None)
     edges = [(node.path, kind, [edge.child.path for edge in in_graph.edge_index.from_parent(kind, node)]) for node in in_graph.nodes() for kind in in_graph.edge_index.kinds]
     return [*nodes, *sorted(edge for edge in edges if edge[2])]
+
+
+def _cells(drawing: str) -> list[str]:
+    """The id of each cell of drawing, in no order."""
+    return sorted(re.findall(r'<(?:mxCell|UserObject|object)\b[^>]*?\bid="([^"]+)"', drawing))
 
 
 def _refusal(edit) -> str:
@@ -219,6 +242,32 @@ with description("a persistent node that cannot move where it is asked to"):
             self.on.card("ordering/order/note").moved_under(self.on.aggregate("ordering/basket"))
             self.on.card("catalog/book/book").rename.__wrapped__(self.on.card("catalog/book/book"), "Note")
             expect(lambda: self.on.card("catalog/book/note").moved_under(self.on.aggregate("ordering/basket"))).to(raise_error(NodeNotMovable, contain("ordering/basket/note")))
+
+
+with description("the drawing beside the file of a node moved under another parent"):
+    with before.each:
+        self.on = _DomainModelOnGraph()
+        self.on.drawn("domain-model.drawio")
+        self.line, basket = self.on.card("ordering/order/order-line"), self.on.aggregate("ordering/basket")
+        # A person placed the cell of a node that stays.
+        self.placed = re.sub(r'(id="ordering-custom-order--note"[^>]*>\s*<mxGeometry x=")[^"]*', r"\g<1>395", self.on.drawing)
+        self.on.graph.render_stamps.write((self.on.root / _MODEL).with_suffix(".drawio"), self.placed)
+        self.change = self.line._with_places_kept(NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))
+        self.line.moved_under(basket)
+
+    with after.each:
+        self.on.removed()
+
+    with it("should hold the cells a render of the moved model gives, and none under an id the node had before"):
+        self.line.lines_written_in("drawio", self.change)
+        expect(_cells(self.on.drawing)).to(equal(_cells(self.on.drawn("fresh.drawio"))))
+
+    with it("should keep each other node's cell where the person placed it"):
+        self.line.lines_written_in("drawio", self.change)
+        expect(self.on.drawing).to(match(r'(?s).*id="ordering-custom-order--note"[^>]*>\s*<mxGeometry x="395"'))
+
+    with it("should be drawn again for a change that kept nothing of it"):
+        expect(self.line.lines_written_in("drawio", NodeChange("DomainClass", "ordering/order/order-line", _MODEL, "move_under", {"parent": "ordering/basket"}))).to(equal(True))
 
 
 with description("the formats a move under another parent is written in"):

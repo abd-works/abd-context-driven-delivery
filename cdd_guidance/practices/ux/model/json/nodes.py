@@ -24,6 +24,7 @@ from harness.annotations.name import Name
 from harness.markdown.format import Format
 from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
@@ -128,17 +129,17 @@ class JsonRecordNode:
         span = RecordSpan(lines).around(max(line or 1, self._adapter_of(file)().document_line(lines)))
         return None if span is None else NodeLines(node, texts, Location(file, *span))
 
-    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
         """Write operation's edit in its record (``_record_written``), then each part of the file the record's new lines
         change, as a page draws it (``_parts_drawn_again``)."""
-        return self._record_written(format, place, operation, arguments) and self._parts_drawn_again(format, place)
+        return self._record_written(format, place, operation, arguments, logged) and self._parts_drawn_again(format, place)
 
-    def _record_written(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+    def _record_written(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
         """Write operation's edit in its record alone, rendered through the adapter (``PersistentNode._span_rendered``);
         nothing in a slice, which is written again from the graph once the graph took the edit (``_placed_again``)."""
         if self._in_slice(place.file if place is not None else self._graph_node.source.file):
             return True
-        return super()._span_rendered(format, place, operation, arguments)
+        return super()._span_rendered(format, place, operation, arguments, logged)
 
     def _in_slice(self, file: str) -> bool:
         """Whether file, named from the UX practice's root, is a UX map kept as the knowledge graph's slice, as the
@@ -195,7 +196,7 @@ class JsonRecordNode:
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
             "set_interaction_example_states": lambda: setattr(self._interaction_in(record, arguments["interaction"], operation), "example_states",
                                                               dict(arguments["example_states"])),
-            "put_record_in": lambda: getattr(record, _APPENDED_BY[arguments["record"].type])(arguments["record"]),
+            "put_record_in": lambda: self._whole_record_put_in(record, arguments["record"], arguments["path"], arguments["before"]),
             "set_shown": lambda: self._shown_written(record, arguments),
             "set_steps_served_alone": lambda: setattr(record, "steps_served_alone", dict(arguments["steps_served_alone"])),
             "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
@@ -257,16 +258,22 @@ class JsonRecordNode:
 
     def _held_put_before(self, read: Any, path: str, before: str) -> None:
         """Put the record at path just before the record at before, both held in one list of read, the record holding
-        them, each found by the last part of its path."""
+        them, each found by the last part of its path; last in its list when before is empty."""
         moved, other = path.rsplit("/", 1)[-1], before.rsplit("/", 1)[-1]
         for children in read._child_lists:
             found = next((child for child in children if child.local_name == moved), None)
-            target = next((child for child in children if child.local_name == other), None)
-            if found is not None and target is not None:
+            target = next((child for child in children if child.local_name == other), None) if before else None
+            if found is not None and (target is not None or not before):
                 children.remove(found)
-                children.insert(list(children).index(target), found)
+                children.insert(list(children).index(target) if target is not None else len(children), found)
                 return
         raise OwnLinesNotWritten(self, "put_before")
+
+    def _whole_record_put_in(self, read: Any, part: Any, path: str, before: str) -> None:
+        """Put part, the whole record of the node at path, in read, the record it moves to, where ``_held_put_before``
+        puts it among the records of its kind."""
+        getattr(read, _APPENDED_BY[part.type])(part)
+        self._held_put_before(read, path, before)
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take operation's edit (``_edit_taken``), then place the nodes of the map again at the
@@ -360,50 +367,29 @@ class JsonRecordNode:
         self._placed_again(self._map_holding(holder))
         return self
 
-    def moved_under(self, holder: Any) -> Any:
-        """Move its record, whole, to be the last of its kind in holder's record, then take it out of the record holding
-        it, each rendered through the adapter; the knowledge graph takes it under holder as a read of the file takes a
-        new part (``_taken_in``), with the stories and scenarios each node under it shows and the pair each interaction
-        carries out linked again, and drops it where it was (*MovedInGraph*); answer it as the graph holds it under
-        holder. It is put in before it is taken out, so a write that fails leaves it in both records, never in neither.
-        A holder already holding a part of its kind and name (*PartNameTaken*), its own holder, a holder in another
-        file, or a map kept as the knowledge graph's slice (*PartNotMovable*), are refused before any line is written."""
-        node, target = self._graph_node, holder._graph_node
-        in_graph = node.practice.reading.in_graph
-        edges = in_graph.edge_index
-        self._move_checked(holder)
-        old_path, new_path = node.path, f"{target.path}/{node.local_name}"
-        record = self._own_record("move_under")
-        target_record = self._record_of(target)
-        if not target_record._span_rendered(self.lines_format, None, "put_record_in", {"record": record}):
-            raise OwnLinesNotWritten(self, "move_under")
-        target_record._taken_in(target, new_path, node.type)
-        moved = next(each for each in in_graph.nodes_at_path(new_path) if each.source is not None and each.source.file == self.change_file)
-        held_by = edges.direct_parent(node)
-        if not self._record_of(held_by)._span_rendered(self.lines_format, None, "take_out", {"path": old_path}):
-            raise OwnLinesNotWritten(self, "move_under")
-        MovedInGraph(in_graph, self.change_file).removed(old_path)
-        self._placed_again(self._map_holding(target))
-        self._links_given_again(moved)
-        return type(self).from_graph_node(moved, node.practice, self.change_file)
+    def moved_under(self, parent: Any, before: str = "") -> Any:
+        """Move its record, whole, under parent as every node moves (``PersistentNode.moved_under``), then place every
+        node of the map again at the line that now names it (``_placed_again``), which for a map kept as the knowledge
+        graph's slice writes the slice again from the graph; answer it."""
+        super().moved_under(parent, before)
+        self._placed_again(self._map_holding(parent._graph_node))
+        return self
 
-    def _move_checked(self, holder: Any) -> None:
-        """Refuse a move under holder before any line is written: one under its own holder or in another file, or of a map
-        kept as the knowledge graph's slice (*PartNotMovable*), and one under a holder already holding a part of its
-        kind and name (*PartNameTaken*)."""
-        from cdd_guidance.practices.ux.model.nodes import PartNameTaken, PartNotMovable
-
-        node, target = self._graph_node, holder._graph_node
-        edges = node.practice.reading.in_graph.edge_index
-        if edges.direct_parent(node) is target:
-            raise PartNotMovable(self, holder, "it is there already")
-        if target.source is None or {target.source.file, node.source.file} != {self.change_file}:
-            raise PartNotMovable(self, holder, f"it is not in {self.change_file}")
+    def lines_moved_under(self, move: NodeMove) -> bool:
+        """Put its record, whole, in the parent's record where move puts it, then take it out of the record holding it,
+        each rendered through the adapter; in the record holding it already, put it in its new place there. Whether each
+        was written. It is put in before it is taken out, so a write that fails leaves it in both records, never in
+        neither. A map kept as the knowledge graph's slice writes no record of its own."""
+        node = self._graph_node
         if self._in_slice(self.change_file):
-            raise PartNotMovable(self, holder, "a map kept as the knowledge graph's slice moves no part yet; take it out and add it again under the holder")
-        kind = _HELD_IN[node.type]
-        if any(_HELD_IN.get(each.type) == kind and each.local_name == node.local_name for each in edges.direct_children(target)):
-            raise PartNameTaken(self, holder)
+            return True
+        holder = node.practice.reading.in_graph.edge_index.direct_parent(node)
+        place = {"path": node.path, "before": move.sibling.path if move.sibling is not None else ""}
+        if holder is move.parent:
+            return self._record_of(holder)._span_rendered(self.lines_format, None, "put_before", place)
+        put_in = {"record": self._own_record("move_under"), **place}
+        return (self._record_of(move.parent)._span_rendered(self.lines_format, None, "put_record_in", put_in)
+                and self._record_of(holder)._span_rendered(self.lines_format, None, "take_out", {"path": node.path}))
 
     def _own_record(self, operation: str) -> Any:
         """Its record as its format's adapter reads it from its own lines, with every record it holds."""
@@ -413,25 +399,6 @@ class JsonRecordNode:
         if read is None:
             raise OwnLinesNotWritten(self, operation)
         return read
-
-    def _links_given_again(self, moved: Node) -> None:
-        """Link each node of moved, a part the graph just took, to what it shows and to the pair it carries out, as a read
-        of the file links them."""
-        reading = moved.practice.reading
-        for each in [moved, *self._held_under(moved)]:
-            if each.type == "Interaction":
-                reading.pair_linked(each)
-            elif each.type in ("Screen", "Control", "StoryDemoControl"):
-                reading.shown_relinked(each)
-
-    def _held_under(self, node: Node) -> list[Node]:
-        """Every node under node on the graph's edges of its own practice, read from its file."""
-        edges = node.practice.reading.in_graph.edge_index
-        held = []
-        for child in edges.direct_children(node):
-            if child.source is not None and child.source.file == node.source.file:
-                held += [child, *self._held_under(child)]
-        return held
 
     def _map_holding(self, node: Node) -> Node:
         """The map node is under, or node itself when it is the map: every record after the one an edit took lines out

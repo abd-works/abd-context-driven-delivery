@@ -7,13 +7,12 @@ import inspect
 import json
 from pathlib import Path
 
-from expects import be_true, contain, equal, expect, raise_error
+from expects import be_true, contain, equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import PartNotMovable
 from harness.graph.graph import Graph
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -233,6 +232,12 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
         with before.all:
             self.shop = _SlicedShop()
 
-        with it("should refuse it, naming the slice"):
-            expect(lambda: _tool(self.shop.tool_node("Region", "Books"), "move_under", self.shop.tool_node("Screen", "Book Details"))).to(
-                raise_error(PartNotMovable, contain("slice")))
+            _tool(self.shop.tool_node("Region", "Books"), "move_under", self.shop.tool_node("Screen", "Book Details"))
+
+        with it("should write it, and the control it holds, under that screen in the slice"):
+            expect([node["node_id"].split(":", 3)[-1] for kind in ("Region", "Control") for node in self.shop.slice_nodes(kind)]).to(
+                equal(["Book Details.Books", "Book Details.Books.Open"]))
+
+        with it("should keep both on the graph at their paths under that screen once the slice is read again"):
+            shop = self.shop.read_again()
+            expect([shop.node("Region", "Books").path, shop.node("Control", "Open").path]).to(equal(["shop/book-details/books", "shop/book-details/books/open"]))

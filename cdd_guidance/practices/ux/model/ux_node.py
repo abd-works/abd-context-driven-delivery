@@ -13,7 +13,7 @@ from harness.graph.graph import Graph
 # The edits a drawing that lists a node's order or what it serves draws again: a move, a screen's stories and scenarios
 # moved, taken off or relinked, and the old fields of steps it serves alone, or one link of them, taken out or relinked.
 _DRAWN_AGAIN_EDITS = ("move_before", "move_shown_to", "remove_shown", "relink_shown", "add_shown", "remove_steps_served_alone",
-                      "remove_step_served_alone", "relink_step_served_alone", "move_under")
+                      "remove_step_served_alone", "relink_step_served_alone")
 
 
 class UxNode(PersistentNode):
@@ -62,11 +62,6 @@ class UxNode(PersistentNode):
         """Put a new node of node_type, called name and with fields, under this node in its file: a format that writes
         each node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
         raise OwnLinesNotWritten(self, f"new {node_type}")
-
-    def moved_under(self, holder: "UxNode") -> "UxNode":
-        """Move this node, with every node under it, to be the last of its kind under holder: a format that writes each
-        node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
-        raise OwnLinesNotWritten(self, "move_under")
 
     def holds_screens_in(self, format: str) -> bool:
         """Whether format's file holds the map's screens and their parts, as every format but the UX context does."""

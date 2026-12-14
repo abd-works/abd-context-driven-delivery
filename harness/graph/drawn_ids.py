@@ -330,13 +330,14 @@ class DrawnIds:
         return {cell: now[before.keys[cell]] for cell in before.ids if before.keys.get(cell) in now and now[before.keys[cell]] != cell}
 
     def unpaired(self, before: DrawnKeys, after: DrawnKeys) -> list[str]:
-        """Each id the render before an edit gave a cell it drew for no node (before) that the render after it no longer
-        gives (after), the page's own cells left out: a cell the adapter drew and placed itself, such as a thin slice's
-        epic header drawn before headers said their epic, which the render after draws under another id, so the drawing
-        takes it off rather than keep it beside the one drawn now. A person's own cells are none of them, since no render
-        gives their ids (card de297ab137fd)."""
-        drawn_after = set(after.ids)
-        return [cell for cell in before.ids if cell not in before.keys and cell not in drawn_after and cell not in PAGE_CELLS]
+        """Each id the render before an edit gave (before) that the render after it no longer gives (after), neither as it
+        is nor as another for the same cell (``paired``), the page's own cells left out, so the drawing takes it off
+        rather than keep it: a cell the adapter drew for no node and placed itself, such as a thin slice's epic header
+        drawn before headers said their epic, which the render after draws under another id; and one of a node that now
+        draws fewer cells, as a screen draws one line for each control it holds, once a region moved to another screen.
+        A person's own cells are none of them, since no render gives their ids (cards de297ab137fd and 5db4edae90fe)."""
+        drawn_after, paired = set(after.ids), self.paired(before, after)
+        return [cell for cell in before.ids if cell not in drawn_after and cell not in paired and cell not in PAGE_CELLS]
 
     def rekeyed(self, text: str, keys: dict[str, str]) -> str:
         """text, a drawing in the format, with each cell or element keyed by one of keys given its new id, and every

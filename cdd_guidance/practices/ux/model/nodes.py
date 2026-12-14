@@ -192,22 +192,6 @@ class StepOnlyAddedOrRemoved(ValueError):
                          "reworded since is pointed at it by ux-map.relink_stale_step")
 
 
-class PartNameTaken(ValueError):
-    """A region or a control is moved under a screen or a region already holding one of its kind and name, so one path
-    would name two nodes on the graph and in every format."""
-
-    def __init__(self, part: "UxNode", holder: "UxNode") -> None:
-        super().__init__(f"{holder.name!r} already holds a {part._graph_node.type.lower()} called {part.name!r}; rename one of them "
-                         f"before moving {part.name!r} under {holder.name!r}")
-
-
-class PartNotMovable(ValueError):
-    """A region or a control is moved under the screen or region it is under already, or into another map's file."""
-
-    def __init__(self, part: "UxNode", holder: "UxNode", why: str) -> None:
-        super().__init__(f"Cannot move {part.name!r} under {holder.name!r}: {why}")
-
-
 class StepNotServedAlone(ValueError):
     """A take-out or a relink names a step link that no old field of the screen or control holds."""
 
@@ -717,13 +701,13 @@ class Control(ServesStories):
     @mcp
     @agent_tool
     @persisted
-    def move_under(self, parent: Region) -> Control:
+    def move_under(self, parent: Region, before: str = "") -> Control:
         """Move this control, with its fields, the stories and scenarios it shows and its interactions with their pairs
-        and states, to be the last control of parent, a region of this or another screen of the map: written in both
-        records and held under it on the knowledge graph, every link kept; answer the control (``moved_under``). A
-        region already holding a control of its name (*PartNameTaken*), and its own region (*PartNotMovable*), are
-        refused before any line is written."""
-        return self.moved_under(parent)
+        and states, under parent, a region of this or another screen of the map, which may be its own and need hold no
+        control yet: just before the control of parent at the path before, or last when before is empty; answer the
+        control (``PersistentNode.moved_under``). A region already holding another control of its name is refused before
+        any line is written (*NodeNotMovable*)."""
+        return self.moved_under(parent, before)
 
     @mcp
     @agent_tool
@@ -946,13 +930,13 @@ class Region(UxNode):
     @mcp
     @agent_tool
     @persisted
-    def move_under(self, parent: Screen) -> Region:
+    def move_under(self, parent: Screen, before: str = "") -> Region:
         """Move this region, with its fields and its controls, each with the stories and scenarios it shows and its
-        interactions, to be the last region of parent, another screen of the map: written in both records and held
-        under it on the knowledge graph, every link kept; answer the region (``moved_under``). A screen already
-        holding a region of its name (*PartNameTaken*), and its own screen (*PartNotMovable*), are refused before any
-        line is written."""
-        return self.moved_under(parent)
+        interactions, under parent, a screen of the map, which may be its own and need hold no region yet: just before
+        the region of parent at the path before, or last when before is empty; answer the region
+        (``PersistentNode.moved_under``). A screen already holding another region of its name is refused before any line
+        is written (*NodeNotMovable*)."""
+        return self.moved_under(parent, before)
 
     @mcp
     @agent_tool
