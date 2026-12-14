@@ -897,7 +897,10 @@ not what the graph was made under: *SavedGraphUnusable* carries them (`rendered`
 so graph.json is read no extra time, and a drawing changed since keeps no stamp. *SavedGraphFile* reads the stamps
 under its own folder (`SavedStamps.rooted_at`), whatever project the record names, so a graph.json copied to another
 checkout, which its graph key already refuses, carries no stamp of the old checkout's drawings into the new one (card
-8ccf373dd0e5).
+8ccf373dd0e5). Every save drops the stamp of a drawing gone from disk (`SavedStamps.standing`), so the record does not
+grow with each drawing ever deleted; and a drawing whose stamp `taken_as_they_are` let go, deleted from disk, is
+remembered until it is stamped again (`let_go`), so neither a save that is not whole nor a restore takes the file's older
+stamp of it back, which would refuse the drawing made again as a hand edit.
 
 A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
 the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
@@ -941,6 +944,8 @@ the graph keeps, so a save writes them as they are; not whole when the graph sta
 + project: Path
 + stamps: dict[Path, RenderStamp]
 + whole: bool
++ let_go: frozenset[Path]
+	// the drawings the graph let go of, deleted from disk, before it restored any
 ----
 + {static} from_record(record: dict): SavedStamps
 	// RenderStampsUnreadable naming what is wrong when record is not one, and the drawing by its whole path
@@ -949,7 +954,9 @@ the graph keeps, so a save writes them as they are; not whole when the graph sta
 + rooted_at(project: Path): SavedStamps
 	// each drawing at the same name under project, the folder whose saved graph file read them; one outside the project whole
 + over(kept: SavedStamps | None): SavedStamps
-	// as they are when whole or the file keeps none; else the file's stamp of each drawing these do not stamp, and these
+	// as they are when whole or the file keeps none; else the file's stamp of each drawing these do not stamp nor let go, and these
++ standing(): SavedStamps
+	// without the stamp of a drawing gone from disk: what every save writes
 ---<<keeps>>--> RenderStamp
 
 ## RenderStamp

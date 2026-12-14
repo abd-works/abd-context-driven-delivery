@@ -189,6 +189,9 @@ class SavedStamps:
     project: Path
     stamps: dict[Path, RenderStamp]
     whole: bool = True
+    # The drawings the graph let go of before it restored any, deleted from disk (``RenderStamps.taken_as_they_are``):
+    # a save that is not whole drops the file's stamp of each, never taking back a stamp the graph let go.
+    let_go: frozenset[Path] = frozenset()
 
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> SavedStamps:
@@ -234,7 +237,12 @@ class SavedStamps:
         holds none; else with the file's stamp of each drawing these do not stamp. What is written is whole."""
         if self.whole or kept is None:
             return SavedStamps(self.project, dict(self.stamps))
-        return SavedStamps(self.project, {**kept.stamps, **self.stamps})
+        return SavedStamps(self.project, {**{file: stamp for file, stamp in kept.stamps.items() if file not in self.let_go}, **self.stamps})
+
+    def standing(self) -> SavedStamps:
+        """These stamps without those of a drawing gone from disk, which match no file, so a save never keeps them and
+        the record does not grow with every drawing ever deleted (card 8ccf373dd0e5)."""
+        return SavedStamps(self.project, {file: stamp for file, stamp in self.stamps.items() if long_path(file).is_file()}, self.whole, self.let_go)
 
     def _name_of(self, file: Path) -> str:
         """file as the record names it: from the project, with forward slashes; a file outside the project whole."""
@@ -261,6 +269,9 @@ class RenderStamps:
         # Whether the stamps a saved graph kept are restored: these are then every stamp the graph keeps, so a save
         # writes them as they are; before, a save keeps the file's stamp of each drawing not stamped here (``saved``).
         self._restored = False
+        # The drawings whose stamp was let go, deleted from disk, and not stamped since: neither a save that is not whole
+        # nor a restore takes their saved stamp back (``saved``, ``restored``).
+        self._let_go: set[Path] = set()
         self._guard = threading.Lock()
 
     @property
@@ -275,9 +286,9 @@ class RenderStamps:
         saved graph's stamps are restored, and before that only those stamped here, which the save puts over the file's
         (*SavedStamps*), so a render before the saved graph is read drops no other drawing's stamp (card 24d58cf0409a)."""
         with self._guard:
-            if not self._restored and not self._stamps:
+            if not self._restored and not self._stamps and not self._let_go:
                 return None
-            return SavedStamps(Path(project).resolve(), dict(self._stamps), self._restored)
+            return SavedStamps(Path(project).resolve(), dict(self._stamps), self._restored, frozenset(self._let_go))
 
     def kept(self) -> dict[Path, RenderStamp]:
         """Each stamp kept, by the file's whole path: what a save of the graph keeps with its manifest."""
@@ -292,7 +303,11 @@ class RenderStamps:
         older one would refuse the graph's own later write as a hand edit; every other drawing still takes its saved
         stamp, so the next save keeps them all (card 24d58cf0409a)."""
         with self._guard:
-            taken = {resolved: stamp for resolved, stamp in ((Path(file).resolve(), stamp) for file, stamp in stamps.items()) if resolved not in self._stamps}
+            taken = {
+                resolved: stamp
+                for resolved, stamp in ((Path(file).resolve(), stamp) for file, stamp in stamps.items())
+                if resolved not in self._stamps and resolved not in self._let_go
+            }
             self._stamps.update(taken)
             self._restored = True
             if taken:
@@ -344,6 +359,7 @@ class RenderStamps:
                 # The same text draws the same parts.
                 stamp = dataclasses.replace(stamp, parts_hash=held.parts_hash, top_hashes=held.top_hashes)
             self._stamps[resolved] = stamp
+            self._let_go.discard(resolved)
             if held is None or held.by != stamp.by:
                 self._revision += 1
         return stamp
@@ -432,6 +448,7 @@ class RenderStamps:
             else:
                 with self._guard:
                     self._stamps.pop(file, None)
+                    self._let_go.add(file)
                     self._revision += 1
         return taken
 

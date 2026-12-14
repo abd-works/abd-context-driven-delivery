@@ -321,6 +321,10 @@ with description("a saved graph"):
             self.project = (self.root / "stamped").resolve()
             self.drawing = self.project / "ux" / "book-details.drawio"
             self.other = self.project / "ux" / "cart.drawio"
+            self.gone = self.project / "ux" / "deleted.drawio"
+            self.drawing.parent.mkdir(parents=True, exist_ok=True)
+            self.drawing.write_text("<mxfile/>", encoding="utf-8")
+            self.other.write_text("<mxfile/>", encoding="utf-8")
             self.stamp = RenderStamp(42, 1_700_000_000_000_000_000, b"\x01" * 16, False, RenderedBy("ux", "mockup"))
             self.newer = RenderStamp(43, 1_700_000_000_000_000_001, b"\x02" * 16, False, RenderedBy("ux", "mockup"))
             self.stamps = SavedStamps(self.project, {self.drawing: self.stamp})
@@ -351,6 +355,11 @@ with description("a saved graph"):
         with it("should put them over those the file holds when a file that never read it saves them"):
             SavedGraphFile(self.project, lambda message: None).save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {self.other: self.newer}, whole=False)))
             expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp, self.other: self.newer}))
+
+        # Card 8ccf373dd0e5: the stamp of a drawing deleted from disk was kept by every save, so the record only grew.
+        with it("should drop the stamp of a drawing gone from disk when it saves"):
+            self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {self.drawing: self.stamp, self.gone: self.stamp})))
+            expect(self.server.read().rendered.stamps).to(equal({self.drawing: self.stamp}))
 
         with it("should write no stamps once a graph that holds every stamp it keeps has none"):
             self.server.save(SavedGraph.from_graph(self.graph).with_rendered(SavedStamps(self.project, {})))

@@ -327,6 +327,27 @@ with description("the stamps of a graph, kept with its saved graph and restored 
             with it("should keep no stamp of it"):
                 expect(self.restored.rendered_by("ux")).to(equal({}))
 
+    # Review of 7bc2dd9d8 (card 8ccf373dd0e5): a drawing let go because it was deleted had its stamp popped, which a save
+    # that is not whole could not tell from one never taken, so the file's older stamp came back, and after a restart the
+    # drawing made again was refused as a hand edit.
+    with context("let go by a synch once the drawing was deleted, before any were restored"):
+        with before.each:
+            self.restored = RenderStamps(clock=_LATE)
+            self.restored.write(self.drawing, _DRAWN, RenderedBy("ux", "mockup"))
+            self.drawing.unlink()
+            self.restored.taken_as_they_are()
+
+        with it("should give a save that keeps no stamp of it over the file's"):
+            expect(self.restored.saved(self.root).over(SavedStamps(self.root.resolve(), self.kept)).stamps).to(equal({}))
+
+        with context("then made again by a person and the saved stamps restored"):
+            with before.each:
+                self.drawing.write_text(_DRAWN.replace('id="0"', 'id="again"'), encoding="utf-8")
+                self.restored.restored(self.kept)
+
+            with it("should say the drawing holds no hand edit, its old stamp not taken back"):
+                expect(self.restored.changed_by_hand(self.drawing)).to(be_false)
+
     with context("whose record is not one of a stamp"):
         with it("should refuse it, naming what it lacks"):
             expect(lambda: RenderStamp.from_record({"size": 3})).to(raise_error(RenderStampsUnreadable, contain("modified")))

@@ -438,8 +438,10 @@ class SavedGraph:
         """This saved graph as written over a file holding kept, its render stamps: kept as they are when this graph says
         nothing of them, as a kept worker's graph, which stamped no drawing, saves it (card 264a2f807953); else its own
         put over them (``SavedStamps.over``), so a graph that stamped a drawing before it restored the saved stamps
-        keeps every other drawing's (card 24d58cf0409a)."""
-        return self.with_rendered(kept if self.rendered is None else self.rendered.over(kept))
+        keeps every other drawing's (card 24d58cf0409a); either way without the stamp of a drawing gone from disk
+        (``SavedStamps.standing``, card 8ccf373dd0e5)."""
+        written = kept if self.rendered is None else self.rendered.over(kept)
+        return self.with_rendered(None if written is None else written.standing())
 
     def with_judgment(self, judgment: SavedJudgment, judged: list[SavedNode]) -> SavedGraph:
         """This saved graph keeping judgment, and judged, the nodes its findings are on, in their practices beside the
