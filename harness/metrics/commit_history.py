@@ -24,16 +24,20 @@ class CommitHistory(ABC):
 
 
 class GitCommitHistory(CommitHistory):
-    """A checkout's commits, read with git, each named by its short hash."""
+    """A checkout's commits, read with git, each named by its short hash. The order is asked of git once and kept, so
+    make one for each read of the facts: a graph read checks every target against it."""
 
     def __init__(self, folder: Path | str) -> None:
         self._git = Git(folder)
+        self._order: list[str] | None = None
 
     def head(self) -> str:
         return self._git.run("rev-parse", "--short", "HEAD")
 
     def order(self) -> list[str]:
-        return self._git.run("log", "--reverse", "--format=%h").splitlines()
+        if self._order is None:
+            self._order = self._git.run("log", "--reverse", "--format=%h").splitlines()
+        return list(self._order)
 
     def changed_after(self, commit: str, files: list[str]) -> str | None:
         if not files:

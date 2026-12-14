@@ -115,3 +115,20 @@ with description("a Then step holding a speed target") as self:
             path = _then(_graph(self.folder, raised)).path
             fixture = _graph(self.folder, raised, [_fact(path, self.commit, 0.17, 0.3)], self.commit)
             expect(fixture.hits(BY_SLUG["budget-raised-only-by-person"])[0]).to(contain("its limit went from 0.3 s to 0.5 s"))
+
+
+with description("an operation whose doc comment holds a memory target") as self:
+    with before.each:
+        self.folder, self.commit = _repository()
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should hold the target its doc comment writes"):
+        from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+
+        code = ('class GraphWorker:\n    def edit(self, story: str) -> str:\n        """Edit one story.\n\n'
+                '        Target: memory at most 6 MB on dataset twenty-story-edits\n        """\n        return story\n')
+        fixture = RuleFixture(CleanEngineering, {"graph_worker.py": code}, within=self.folder)
+        edit = next(node for node in fixture.practice.reading.in_graph.nodes("Operation") if node.name == "edit")
+        expect(edit.get_fact("performance_target")["wording"]).to(equal("memory at most 6 MB on dataset twenty-story-edits"))

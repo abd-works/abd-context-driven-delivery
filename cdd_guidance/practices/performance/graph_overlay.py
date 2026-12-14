@@ -85,11 +85,11 @@ class PerformanceOverlay(GraphOverlay):
         root = Path(graph.folder)
         history = self._history or GitCommitHistory(root)
         check = TargetCheck(MeasuredFactLog(root / FACTS_FOLDER, history), history)
-        for node, target in self._targets(graph, root):
+        for node, target in self._targets(graph):
             missed = self._record(node, target, check)
             node.set_fact(PROFILE_FACT, self._operations_behind(node, graph) if missed else [])
 
-    def _targets(self, graph: Graph, root: Path) -> list[tuple[Node, Target]]:
+    def _targets(self, graph: Graph) -> list[tuple[Node, Target]]:
         found: list[tuple[Node, Target]] = []
         stories = graph.practices.loaded(Stories)
         if stories is not None and stories.reading.in_graph is not None:
@@ -98,7 +98,7 @@ class PerformanceOverlay(GraphOverlay):
         clean = graph.practices.loaded(CleanEngineering)
         if clean is not None and clean.reading.in_graph is not None:
             for operation in clean.reading.in_graph.nodes("Operation"):
-                found.extend(self._target_of(operation, self._docstring_lines(operation, root)))
+                found.extend(self._target_of(operation, self._docstring_lines(operation)))
         return found
 
     def _target_of(self, node: Node, text: str) -> list[tuple[Node, Target]]:
@@ -106,16 +106,11 @@ class PerformanceOverlay(GraphOverlay):
         target = written.on(node.path, _file_of(node)) if written is not None else None
         return [] if target is None else [(node, target)]
 
-    def _docstring_lines(self, operation: Node, root: Path) -> str:
-        """The lines of the operation's source that start `Target:`, read from its file."""
-        source = operation.source
-        if source is None or not source.file:
-            return ""
-        try:
-            lines = (root / source.file).read_text(encoding="utf-8").splitlines()[source.start_line - 1:source.end_line]
-        except OSError:
-            return ""
-        return "\n".join(line for line in lines if line.strip().lower().startswith("target:"))
+    def _docstring_lines(self, operation: Node) -> str:
+        """The lines of the operation's doc comment that start `Target:`, as the graph holds it (its ``description``):
+        reading its file instead read every operation's file again on each refresh of one."""
+        description = str(operation.get_fact("description") or "")
+        return "\n".join(line.strip() for line in description.splitlines() if line.strip().lower().startswith("target:"))
 
     def _record(self, node: Node, target: Target, check: TargetCheck) -> bool:
         """The target, its latest fact and whether that fact is current and raised without the person, as facts on

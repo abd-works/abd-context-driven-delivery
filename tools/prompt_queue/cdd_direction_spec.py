@@ -77,7 +77,7 @@ with describe(CddDirection):
             expect(lambda: CddDirection.from_record({"practices": ["Poems"]})).to(raise_error(CddGuidanceUnknown, contain("clean-engineering")))
 
         with it("is refused, naming CDD's practice supplements too"):
-            expect(lambda: CddDirection.from_record({"practices": ["Poems"]})).to(raise_error(CddGuidanceUnknown, contain("bdd, tdd.")))
+            expect(lambda: CddDirection.from_record({"practices": ["Poems"]})).to(raise_error(CddGuidanceUnknown, contain("bdd, tdd, performance.")))
 
     with context("that names an action CDD does not have"):
         with it("is refused, naming CDD's actions"):
