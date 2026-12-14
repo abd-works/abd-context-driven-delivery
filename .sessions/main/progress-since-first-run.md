@@ -30,8 +30,8 @@ First run: the figures measured before the day's work (memory-breakdown.md's fir
 | What | First run | Now | |
 |---|---|---|---|
 | cdd server (port 47800) | 3,315 MB | 3,445 MB | 🔴 worse |
-| Kept graph workers | 3 workers, about 7.6 GB | 5 workers, 6,795 MB | 🟢 better per worker; more workers, since more sessions are open |
-| Second cdd server on ~/.cdd/dev (port 47801) | 1.6 GB | 1,350 MB | ⚪ about the same |
-| All of them | about 12.7 GB | about 11.6 GB | 🟢 a little better |
+| The live server's kept graph workers | 3 workers, about 7.6 GB | 2 workers, 3,243 MB (one had stopped since the count before) | 🟢 better |
+| Second cdd server on ~/.cdd/dev (port 47801) | 1.6 GB | 1,350 MB, and 2 workers of its own, 2,737 MB | 🔴 worse: it has workers now |
+| All of them | about 12.7 GB | about 10.8 GB, 4.1 GB of it the second server | 🟢 a little better |
 
 The server is still about 3.4 GB because it holds a graph for each session a chat opened, about 1 GB each. Still queued: letting a refresh's parsed nodes go (about 520 MB a worker) and the worker's second copy of its last answer (about 180 MB a worker).
