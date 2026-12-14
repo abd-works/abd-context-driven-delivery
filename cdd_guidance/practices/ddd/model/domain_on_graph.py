@@ -11,7 +11,13 @@ from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, Domain
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, ContextMapping
 
 DOCUMENT = ".context/domain-model.md"
-CODE = "ordering/order.py"
+CODE = "ordering/order/order.py"
+# The file of each bounded context, which marks the folder its code is in and links the aggregates it holds.
+_LINK = "../../.context/domain-model.md"
+_CONTEXT_FILES = {
+    "ordering/.context/bounded-context.md": f"# Ordering\n\nAggregates:\n- [Order]({_LINK}#order)\n- [Basket]({_LINK}#basket)\n",
+    "catalogue/.context/bounded-context.md": f"# Catalogue\n\nAggregates:\n- [Book]({_LINK}#book)\n- [Shelf]({_LINK}#shelf)\n",
+}
 # Order is a root with a repository, a member of each kind, a factory, a specification, a service and an event; Book is
 # in another context Order maps to; Basket and Shelf hold little, so a part can be moved to one and a root given.
 BOOKSHOP = """# Domain Model
@@ -156,12 +162,12 @@ class DomainOnGraph(FileOnGraph):
             return super()._read()
         from harness.graph.graph import Graph
 
-        file = self.root / CODE
-        if not file.is_file():
-            file.parent.mkdir(parents=True)
-            file.write_text(self._code, encoding="utf-8", newline="\n")
+        if not (self.root / CODE).is_file():
+            for name, text in {CODE: self._code, **_CONTEXT_FILES}.items():
+                (self.root / name).parent.mkdir(parents=True)
+                (self.root / name).write_text(text, encoding="utf-8", newline="\n")
         graph = Graph()
-        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, CODE])
+        graph.load_files(str(self.root), ["clean_engineering", "ddd"], [DOCUMENT, CODE, *_CONTEXT_FILES])
         return graph.practices.named("ddd")
 
     def tools_of(self, path: str) -> Any:

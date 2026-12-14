@@ -36,7 +36,10 @@ from cdd_guidance.practices.clean_engineering.model import Relationship
 from cdd_guidance.practices.clean_engineering.model import Property
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model import pascal_type_names
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.ddd.model.aggregate_links import MappedAggregates
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
     DomainEvent,
@@ -46,7 +49,7 @@ from cdd_guidance.practices.ddd.model.building_blocks import (
     called_class,
     plain_name,
 )
-from cdd_guidance.practices.ddd.model.stereotypes import TacticalClass
+from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
 from harness.guidance.practice_formats import FormatAdapter
 
 if TYPE_CHECKING:
@@ -358,11 +361,128 @@ class Aggregate(SectionNode, Module):
 
     movable_under = ("BoundedContext",)
     editable_links = {"mappedTo": MappedAggregates()}
-    document_edits = frozenset({"move_under", "link", "unlink", "relink", "set_dependencies"})
+    child_kinds = {
+        "EntityRoot": {"identity": str, "description": str},
+        "Entity": {"identity": str, "description": str},
+        "ValueObject": {"description": str},
+        "Repository": {"description": str},
+        "Factory": {"creates": str, "description": str},
+        "Specification": {"judges": str, "description": str},
+        "DomainService": {"works_on": list[str], "description": str},
+        "DomainEvent": {"payload": list[str]},
+    }
+    document_edits = frozenset({"move_under", "link", "unlink", "relink", "set_dependencies"}) | {f"new_{Name(kind).snake}" for kind in child_kinds}
     tool_details = {
+        "new_entity_root": "It is the only way into the aggregate, which has one; identity is the property that names it, such as `orderId: OrderId`.",
+        "new_entity": "Identity is the property that names it, such as `paymentId: PaymentId`.",
+        "new_repository": "It keeps the aggregate's root and is called after it, such as `OrderRepository`; an aggregate has one.",
+        "new_factory": "Creates is the path of the root it creates, this aggregate's when it is left out.",
+        "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out.",
+        "new_domain_service": "Works_on lists the path of each aggregate it works on.",
+        "new_domain_event": "It is a fact in the past tense, such as `OrderPlaced`, which this aggregate publishes; payload declares each property it carries, such as `orderId: OrderId`.",
         "link": "It is an integration from this aggregate to one of another bounded context, written under `Integrations:`; context-mapping.edit_field then writes its pattern and what crosses.",
         "relink": "The integration keeps its pattern and its other fields.",
     }
+
+    @mcp
+    @agent_tool
+    def change_root(self, entity: str) -> Aggregate:
+        """Make the entity at the path entity, one this aggregate holds, its root, the one way into it, and the root it
+        has until now an entity inside it, on their cards and in their code; answer the aggregate. Its repository keeps
+        the new root, and one called after the old root is called after the new. A path that is no entity of this
+        aggregate is refused before any line is written (*AggregateRuleBroken*)."""
+        practice, parts, held = self._graph_node.practice, AggregateParts(self._graph_node), self.persisted_on.edges.direct_children(self._graph_node)
+        becoming = next((each for each in held if each.path == LinkText(entity).path), None)
+        root, repository = parts.root, parts.repository
+        if becoming is not None and becoming is root:
+            return self
+        if becoming is None or becoming.type != "Entity":
+            raise AggregateRuleBroken("change_root", f"{entity!r} is no entity of {self.graph_path}; add it with aggregate.new_entity, or make a value object an entity with domain-class.set_stereotypes")
+        was, now = root.path if root is not None else "", becoming.path
+        for path, is_root in ((was, False), (now, True)):
+            if path:
+                block = self._block_at(path)
+                block._marked(root_marks(block.stereotypes_held, is_root))
+        if was and repository is not None:
+            self._block_at(repository.path).relink("accesses", was, now)
+            if repository.name == f"{root.name}Repository":
+                self._block_at(repository.path).rename(f"{becoming.name}Repository")
+        return self
+
+    def _block_at(self, path: str) -> DomainClass:
+        """The building block at path, named by this aggregate's file when that writes it, else by its own."""
+        node = next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.type in BUILDING_BLOCK_KINDS)
+        written = any(place.file == self.change_file for place in node.places.values())
+        return DomainClass.from_graph_node(node, node.practice, self.change_file if written else node.source.file)
+
+    def child_written(self, add: NodeAdd) -> Any:
+        """Write the new building block or event add puts in this aggregate in the document that describes it, and have
+        the knowledge graph take it; answer the graph's new node. A second root or repository is refused, and so is a
+        repository, a factory or a specification with no root to keep, create or judge (*AggregateRuleBroken*)."""
+        AggregateParts(self._graph_node).let_in(f"adding {add.name}", add.kind)
+        card = None if add.kind == "DomainEvent" and not add.fields.get("payload") else self._card_of(add)
+
+        def edit(sections: DescribedSections, line: int) -> None:
+            described = sections.aggregate(line)
+            if add.kind == "DomainEvent":
+                described.publish(add.name)
+            if card is not None:
+                beside = sections.card(self._line_of(add.sibling)) if add.sibling is not None and add.sibling.type in BUILDING_BLOCK_KINDS else None
+                described.put_card(card, beside)
+
+        self.document_edited(f"new_{Name(add.kind).snake}", edit)
+        self._added = next(each for each in self.persisted_on.edges.direct_children(self._graph_node) if each.local_name == Name(add.name).kebab)
+        return self._added
+
+    def _card_of(self, add: NodeAdd) -> DomainClass:
+        """The card of the building block add names: its stereotypes, its description, and the members that state its
+        identity, its payload or what it is linked to."""
+        card = DomainClass.from_stereotypes(add.name, list(STEREOTYPES_OF_KIND[add.kind]))
+        card.intent = str(add.fields.get("description", "")).strip()
+        stated = [add.fields["identity"]] if add.fields.get("identity") else list(add.fields.get("payload") or ())
+        card.properties = [self._property_declared(add.name, written) for written in stated]
+        links = LINKS_OF_KIND.get(add.kind)
+        for target in self._linked_of(add, links):
+            links.changed_on(card, LinkChange(into=links.name_of(target)))
+        if add.kind == "Repository":
+            root = AggregateParts(self._graph_node).root.name
+            card.properties = [member_declared(f"+ << aggregation >> {variable_of(root)}s: Collection<{root}>")]
+        return card
+
+    @staticmethod
+    def _property_declared(name: str, written: str) -> Property:
+        """The property written declares; refused when it declares an operation (*AggregateRuleBroken*)."""
+        member = member_declared(written)
+        if not isinstance(member, Property):
+            raise AggregateRuleBroken(f"adding {name}", f"{written!r} declares no property, such as `orderId: OrderId`")
+        return member
+
+    def _linked_of(self, add: NodeAdd, links: Any) -> list[Any]:
+        """The nodes the new block add names is linked to: those its field names, else this aggregate's root for a block
+        linked to one; refused when there is none, or a path leads to none the relation may (*AggregateRuleBroken*,
+        *LinkNotWritable*)."""
+        field = {"Factory": "creates", "Specification": "judges", "DomainService": "works_on", "Repository": ""}.get(add.kind)
+        if field is None:
+            return []
+        given = add.fields.get(field) or []
+        named = [given] if isinstance(given, str) else list(given)
+        if not named and links.holds_one:
+            root = AggregateParts(self._graph_node).root
+            if root is None:
+                raise AggregateRuleBroken(f"adding {add.name}", f"{self.graph_path} has no root yet; add it with aggregate.new_entity_root, or name what it {links.relation}")
+            return [root]
+        return [self._linkable(add, links, path) for path in named]
+
+    def _linkable(self, add: NodeAdd, links: Any, path: str) -> Any:
+        """The node at path the new block add names may be linked to; refused when there is none (*LinkNotWritable*)."""
+        wanted = add.parent.schema.linked_types(add.kind, links.relation)
+        target = add.parent.practice.reading.in_graph.node_at_path(LinkText(path).path)
+        if target is None or set(wanted).isdisjoint(target.schema.types_it_is(target.type)):
+            found = "no node is there" if target is None else f"it is a {target.type_label}"
+            raise LinkNotWritable(self, links.relation, path, f"{add.name} {links.relation} a {' or a '.join(wanted)}, and {found}")
+        if links.relation == "worksOn" and (why := links.refused_for(target, target)):
+            raise LinkNotWritable(self, links.relation, path, why)
+        return target
 
     @mcp
     @agent_tool
@@ -412,6 +532,19 @@ class Aggregate(SectionNode, Module):
         beside = sections.aggregate(self._line_of(sibling)) if sibling is not None and sibling.type == "Aggregate" else None
         described.group = beside.group if beside is not None else (holder.aggregates[-1].group if holder.aggregates else None)
         holder.put_aggregate(described, beside)
+
+    def put_card(self, card: DomainClass, before: DomainClass | None = None) -> None:
+        """Draw card just before before, one of this aggregate's cards, else last."""
+        at = next((index for index, each in enumerate(self.classes) if each is before), len(self.classes))
+        self.classes.insert(at, card)
+
+    def publish(self, name: str) -> None:
+        """Publish the event called name."""
+        if self.root is None:
+            self.open_root(self.name, [], [])
+        event = DomainEvent(name, len(self.root.properties))
+        event.emitted_by(self)
+        self.root.properties.append(event)
 
     def reaches(self, integration: Integration, other: Aggregate) -> bool:
         """Whether integration, one of this aggregate's, opens other's heading."""

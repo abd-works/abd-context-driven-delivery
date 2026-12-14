@@ -1,0 +1,216 @@
+"""What a building block is linked to by its members: the entities an entity associates with, the root a repository
+keeps, the root a factory creates, the domain object a specification judges, and the aggregates a domain service works
+on. Each is written on the block's card, and in the code that declares it, as a member's type, so each kind here says
+which types write its links, and how an edit of a link changes them (*BlockLinks*)."""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+from harness.annotations.name import Name
+from harness.graph.node_links import WrittenLinks
+
+from cdd_guidance.practices.clean_engineering.model import Property
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+    from harness.graph.persistent_node import PersistentNode
+
+_ASSOCIATION = "association"
+
+
+def variable_of(name: str) -> str:
+    """What a member that holds the class called name is called: ``orderLine`` for OrderLine."""
+    return name[:1].lower() + name[1:]
+
+
+def retyped(written: str, old: str, new: str) -> str:
+    """written, a member's type, naming new where it named the class old."""
+    return re.sub(rf"\b{re.escape(old)}\b", new, written or "")
+
+
+class LinkChange(NamedTuple):
+    """One edit of a block's links, by the names its members' types write: the class no longer named, and the one
+    named in its place; either is empty when the edit only adds or only takes out."""
+
+    out: str = ""
+    into: str = ""
+
+
+class BlockLinks(WrittenLinks):
+    """*BlockLinks* are a building block's links of relation to other nodes of its domain, each written as the type of
+    one of the block's members. A relation to one node holds at most one link."""
+
+    # Whether the schema lets a block hold one link of the relation, never two.
+    holds_one = False
+
+    def __init__(self, relation: str) -> None:
+        super().__init__(relation, relation)
+
+    def named_on(self, card: Any) -> str:
+        """The types on card, a block as a format reads it, that write the relation's links, as one text."""
+        raise NotImplementedError
+
+    def changed_on(self, read: Any, change: LinkChange) -> None:
+        """Make change on read, the block as a format's adapter read it."""
+        raise NotImplementedError
+
+    def made_on(self, read: Any, change: LinkChange) -> None:
+        """Make change on read unless read is already as the change leaves it, as a file that took it before is."""
+        held = [bool(name) and re.search(rf"\b{re.escape(name)}\b", self.named_on(read)) is not None for name in change]
+        if held[0] or (change.into and not held[1]):
+            self.changed_on(read, change)
+
+    def linked(self, node: Node) -> list[Node]:
+        """Each node the graph links node to by the relation."""
+        return [edge.child for edge in node.practice.reading.in_graph.edge_index.from_parent(self.relation, node)]
+
+    def held_by(self, node: PersistentNode) -> list[str]:
+        return [self.text_of(target) for target in self.linked(node._graph_node)]
+
+    def name_of(self, target: Node) -> str:
+        """The class a member's type names to link the block to target."""
+        return target.name
+
+    def refused(self, node: PersistentNode, path: str) -> str:
+        target = self.target_of(node, path)
+        return super().refused(node, path) if target is None else self.refused_for(node._graph_node, target)
+
+    def refused_for(self, block: Node, target: Node) -> str:
+        """Why block cannot be linked to target, a node of a type the schema allows; empty when it can."""
+        return ""
+
+
+class AssociatedEntities(BlockLinks):
+    """The entities an entity refers to without owning them, each a property of its own, ``<< association >>
+    payment: Payment``. An aggregate is entered by its root alone, so an entity of another aggregate is refused."""
+
+    def __init__(self) -> None:
+        super().__init__("associates")
+
+    def named_on(self, card: Any) -> str:
+        return " ".join(each.type_hint or "" for each in card.properties if isinstance(each, Property) and getattr(each, "stereotype", "") == _ASSOCIATION)
+
+    def refused_for(self, block: Node, target: Node) -> str:
+        index = block.practice.reading.in_graph.edge_index
+        own, other = index.direct_parent(block), index.direct_parent(target)
+        if target is block:
+            return "an entity associates with another, never with itself"
+        if own is other or target.type == "EntityRoot":
+            return ""
+        root = next((each for each in index.direct_children(other) if each.type == "EntityRoot"), None)
+        return f"{target.name} is inside {other.path}, which is entered only by its root" + (f", {root.path}" if root is not None else "")
+
+    def changed_on(self, read: Any, change: LinkChange) -> None:
+        named = [each for each in read.properties if change.out and re.search(rf"\b{re.escape(change.out)}\b", each.type_hint or "")]
+        if not change.into:
+            read.properties = [each for each in read.properties if not any(each is held for held in named)]
+        elif named:
+            for each in named:
+                each.type_hint = retyped(each.type_hint, change.out, change.into)
+                each.name = change.into if each.name == change.out else variable_of(change.into) if Name(each.name).kebab == Name(change.out).kebab else each.name
+        else:
+            read.member_put_on(read.member_of(f"+ << {_ASSOCIATION} >> {variable_of(change.into)}: {change.into}"))
+
+
+class AnsweredRoot(BlockLinks):
+    """The one root a repository keeps or a factory creates, which an operation of it answers. Its operation is added
+    with the link, named for what the block does with the root, such as ``load(orderId: OrderId): Order``."""
+
+    holds_one = True
+
+    def __init__(self, relation: str, operation: str) -> None:
+        super().__init__(relation)
+        self._operation = operation
+
+    def named_on(self, card: Any) -> str:
+        return " ".join(each.return_type or "" for each in card.operations)
+
+    def declared(self, root: str) -> str:
+        """The operation that answers the root called root, as a card writes it."""
+        return self._operation.format(root=root, variable=variable_of(root))
+
+    def changed_on(self, read: Any, change: LinkChange) -> None:
+        if not change.out:
+            read.member_put_on(read.member_of(self.declared(change.into)))
+            return
+        for operation in read.operations:
+            operation.return_type = retyped(operation.return_type, change.out, change.into)
+        for each in [*read.properties, *(parameter for operation in read.operations for parameter in operation.parameters)]:
+            for out, into in ((change.out, change.into), (f"{change.out}Id", f"{change.into}Id")):
+                each.type_hint = retyped(getattr(each, "type_hint", ""), out, into)
+                each.name = {variable_of(out): variable_of(into), f"{variable_of(out)}s": f"{variable_of(into)}s"}.get(each.name, each.name)
+
+
+class KeptRoot(AnsweredRoot):
+    """The root a repository keeps: the root of the aggregate it is in, which no second repository keeps."""
+
+    def __init__(self) -> None:
+        super().__init__("accesses", "+ load({variable}Id: {root}Id): {root}")
+
+    def refused_for(self, block: Node, target: Node) -> str:
+        index = block.practice.reading.in_graph.edge_index
+        own, other = index.direct_parent(block), index.direct_parent(target)
+        return "" if other is own else f"a repository keeps the root of its own aggregate, {own.path}; move the repository to {other.path} instead"
+
+
+class TakenObjects(BlockLinks):
+    """What the operations of a block take as a parameter: the domain object a specification judges, or the root of
+    each aggregate a domain service works on."""
+
+    def __init__(self, relation: str, operation: str, holds_one: bool) -> None:
+        super().__init__(relation)
+        self._operation = operation
+        self.holds_one = holds_one
+
+    def named_on(self, card: Any) -> str:
+        return " ".join(parameter.type_hint or "" for operation in card.operations for parameter in operation.parameters)
+
+    def declared(self, block: str, taken: list[str]) -> str:
+        """The operation of the block called block that takes each class of taken, as a card writes it."""
+        parameters = ", ".join(f"{variable_of(each)}: {each}" for each in taken)
+        return self._operation.format(block=variable_of(block), parameters=parameters)
+
+    def changed_on(self, read: Any, change: LinkChange) -> None:
+        if change.out:
+            for operation in read.operations:
+                held = [each for each in operation.parameters if re.search(rf"\b{re.escape(change.out)}\b", each.type_hint or "")]
+                for each in held if change.into else ():
+                    each.name = variable_of(change.into) if each.name == variable_of(change.out) else each.name
+                    each.type_hint = retyped(each.type_hint, change.out, change.into)
+                if held and not change.into:
+                    operation.parameters = [each for each in operation.parameters if not any(each is gone for gone in held)]
+            return
+        added = read.member_of(self.declared(read.name, [change.into]))
+        operation = next((each for each in read.operations if not read.is_constructor(each)), None)
+        if operation is None:
+            read.member_put_on(added)
+        else:
+            operation.parameters = [*operation.parameters, *added.parameters]
+
+
+class WorkedOnAggregates(TakenObjects):
+    """The aggregates a domain service works on, each handed to its operation by its root."""
+
+    def __init__(self) -> None:
+        super().__init__("worksOn", "+ {block}({parameters}): void", holds_one=False)
+
+    def name_of(self, target: Node) -> str:
+        root = next((edge.child for edge in target.practice.reading.in_graph.edge_index.from_parent("root", target)), None)
+        return root.name if root is not None else target.name
+
+    def refused_for(self, block: Node, target: Node) -> str:
+        roots = target.practice.reading.in_graph.edge_index.from_parent("root", target)
+        return "" if roots else f"{target.path} states no root yet, and a service is handed an aggregate by its root; add it with aggregate.new_entity_root"
+
+
+# The links each kind of building block holds.
+LINKS_OF_KIND: dict[str, BlockLinks] = {
+    "Repository": KeptRoot(),
+    "Factory": AnsweredRoot("creates", "+ create(): {root}"),
+    "Specification": TakenObjects("judges", "+ isSatisfiedBy({parameters}): boolean", holds_one=True),
+    "DomainService": WorkedOnAggregates(),
+}
+ASSOCIATED_ENTITIES = AssociatedEntities()
+LINKS_OF_KIND.update({"EntityRoot": ASSOCIATED_ENTITIES, "Entity": ASSOCIATED_ENTITIES})

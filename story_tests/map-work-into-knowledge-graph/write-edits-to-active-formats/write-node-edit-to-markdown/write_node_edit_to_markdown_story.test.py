@@ -1005,32 +1005,32 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes the aggregate's root | value object OrderLine | Aggregate Root, Entity | .context/domain-model.md | #### OrderLine <<Aggregate Root>> <<Entity>>"):
+    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes an entity of | value object OrderLine | Entity | .context/domain-model.md | #### OrderLine <<Entity>>"):
         with given("the markdown format is active for the DDD practice"):
             self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
-        with when("the Agent makes the aggregate's root the value object OrderLine through its node tool"):
+        with when("the Agent makes an entity of the value object OrderLine through its node tool"):
             # Agent -> domain-class.set_stereotypes -> PersistentNode.persist(change) -> PersistentNode.headed
             #   -> DomainClass.heading_with -> NodeLines.heading_written -> DomainClass.heading_taken
             #   -> MovedInGraph.read_again -> DomainModelAsRead -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-line", stereotypes=["Aggregate Root", "Entity"])
-        with then(".context/domain-model.md writes #### OrderLine <<Aggregate Root>> <<Entity>> as the value object OrderLine's heading, every other line as it was"):
-            expect(self.project.lines_changed()).to(equal([("#### OrderLine <<Value Object>>", "#### OrderLine <<Aggregate Root>> <<Entity>>")]))
+            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-line", stereotypes=["Entity"])
+        with then(".context/domain-model.md writes #### OrderLine <<Entity>> as the value object OrderLine's heading, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("#### OrderLine <<Value Object>>", "#### OrderLine <<Entity>>")]))
         with and_("the knowledge graph holds the fact as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes a value object of | root Order | Value Object | .context/domain-model.md | #### Order <<Value Object>>"):
+    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | DDD | makes a domain service of | repository OrderRepository | Domain Service | .context/domain-model.md | #### OrderRepository <<Domain Service>>"):
         with given("the markdown format is active for the DDD practice"):
             self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
-        with when("the Agent makes a value object of the root Order through its node tool"):
+        with when("the Agent makes a domain service of the repository OrderRepository through its node tool"):
             # Agent -> domain-class.set_stereotypes -> PersistentNode.persist(change) -> PersistentNode.headed
             #   -> DomainClass.heading_with -> NodeLines.heading_written -> DomainClass.heading_taken
             #   -> MovedInGraph.read_again -> DomainModelAsRead -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order", stereotypes=["Value Object"])
-        with then(".context/domain-model.md writes #### Order <<Value Object>> as the root Order's heading, every other line as it was"):
-            expect(self.project.lines_changed()).to(equal([("#### Order <<Aggregate Root>> <<Entity>>", "#### Order <<Value Object>>")]))
+            self.project.call_from_chat("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/order/order-repository", stereotypes=["Domain Service"])
+        with then(".context/domain-model.md writes #### OrderRepository <<Domain Service>> as the repository OrderRepository's heading, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("#### OrderRepository <<Repository>>", "#### OrderRepository <<Domain Service>>")]))
         with and_("the knowledge graph holds the fact as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))

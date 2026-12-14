@@ -33,6 +33,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model im
     DrawIOCleanEngineeringModel,
 )
 from cdd_guidance.practices.ddd.model.drawn.drawn_map import MODULES_TITLE_ENDING, AggregateCell, ContextCell, DrawnBoundedContextMap
+from cdd_guidance.practices.ddd.model.drawn.kept_frames import AggregateFrame, FrameRoom, KeptFrames
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap, aggregate_cell_id
 from harness.guidance.practice_formats import Written
 
@@ -106,6 +107,10 @@ class _ContextCards:
             item.move_to(left + CONTAINER_INSET + x, top + CONTAINER_INSET + CONTAINER_TITLE_ROOM + y)
 
 
+# The room between a container and the cards it holds.
+_ROOM = FrameRoom(CONTAINER_INSET, CONTAINER_INSET + CONTAINER_TITLE_ROOM, CONTAINER_INSET)
+
+
 class AggregateViewPage(ClassDiagramPageWriter):
     """The aggregate view's one page: each aggregate's cards laid out together inside a container titled with the
     aggregate's name, and the aggregates of one bounded context inside a larger container titled with the context's
@@ -128,16 +133,18 @@ class AggregateViewPage(ClassDiagramPageWriter):
         return cards, arrows
 
     def enclose(self, root_el: ET.Element, cards: Dict[str, DiagramClass]) -> None:
-        """A container round each aggregate's cards, and round each bounded context's aggregates' containers."""
+        """A container round each aggregate's cards, and round each bounded context's aggregates' containers; on a page
+        whose frames the render moved, none smaller than the drawing had it."""
         page = DrawioPage("", root_el)
+        frames = self._frames if self._writer.channel.has_moved_frames else {}
         for context_labels, modules in self._modules_by_context().items():
             held = [(module, [cards[cell_id].geometry for cell_id in self._cell_ids_of(module) if cell_id in cards]) for module in modules]
-            aggregates = [(module, _round(_bounds(boxes))) for module, boxes in held if boxes]
+            aggregates = [(module, _with(frames.get(aggregate_cell_id(module.name)), _round(_bounds(boxes)))) for module, boxes in held if boxes]
             if not aggregates:
                 continue
             context_id = _context_cell_id(context_labels)
             DrawnPaths.drawn_round(context_id, [path for module, _box in aggregates for path in self._paths_of(module, cards)], "context", above=2)
-            page.add(context_id, " · ".join(context_labels), CONTEXT_STYLE, _round(_bounds(box for _module, box in aggregates)))
+            page.add(context_id, " · ".join(context_labels), CONTEXT_STYLE, _with(frames.get(context_id), _round(_bounds(box for _module, box in aggregates))))
             for module, box in aggregates:
                 DrawnPaths.drawn_round(aggregate_cell_id(module.name), self._paths_of(module, cards), "aggregate")
                 page.add(aggregate_cell_id(module.name), module_path_in(module.name)[-1], AGGREGATE_STYLE, box)
@@ -157,14 +164,39 @@ class AggregateViewPage(ClassDiagramPageWriter):
         return [self._writer.cell_ids[id(oclass)] for oclass in module.classes]
 
     def _keep_placed(self, cards: Dict[str, DiagramClass], positions: Dict[str, Tuple[float, float]]) -> None:
-        """Cards a person already placed stay where they left them; new ones stand below them, as laid out."""
-        kept = [cell_id for cell_id in cards if cell_id in positions]
-        if not kept:
+        """Cards a person already placed stay where they left them. A card new to an aggregate the drawing frames, or
+        moved to it from another's frame, stands in that frame, made taller for it (*KeptFrames*); any other new one
+        stands below them all, as laid out."""
+        if not any(cell_id in positions for cell_id in cards):
             return
-        new = [card for cell_id, card in cards.items() if cell_id not in positions]
-        for cell_id in kept:
-            cards[cell_id].geometry = cards[cell_id].geometry.moved_to(*positions[cell_id])
-        _stand_below([cards[cell_id] for cell_id in kept], new)
+        for cell_id in cards:
+            if cell_id in positions:
+                cards[cell_id].geometry = cards[cell_id].geometry.moved_to(*positions[cell_id])
+        self._frames = self._frames_held()
+        held = {**self._frames, **{cell_id: card.geometry for cell_id, card in cards.items() if cell_id in positions}}
+        moved = KeptFrames(self._aggregate_frames(), held, {cell_id: card.geometry for cell_id, card in cards.items()}, _ROOM).moved()
+        self._writer.channel.has_moved_frames = bool(moved)
+        self._frames.update({frame: box for frame, box in moved.items() if frame in self._frames})
+        for cell_id in cards:
+            cards[cell_id].geometry = moved.get(cell_id, cards[cell_id].geometry)
+        placed = [card for cell_id, card in cards.items() if cell_id in positions or cell_id in moved]
+        _stand_below(placed, [card for cell_id, card in cards.items() if cell_id not in positions and cell_id not in moved])
+
+    def _aggregate_frames(self) -> List[AggregateFrame]:
+        return [
+            AggregateFrame(aggregate_cell_id(module.name), _context_cell_id(labels), tuple(self._cell_ids_of(module)))
+            for labels, modules in self._modules_by_context().items() for module in modules
+        ]
+
+    def _frames_held(self) -> Dict[str, Box]:
+        """The box of each aggregate's and each context's container on the drawing drawn over."""
+        boxes = self._writer.held_boxes
+        return {name: boxes[name] for each in self._aggregate_frames() for name in (each.frame, each.context) if name in boxes}
+
+
+def _with(held: "Box | None", drawn: Box) -> Box:
+    """The box round both held, a container as the drawing has it, and drawn; drawn alone for none."""
+    return drawn if held is None else _bounds([held, drawn])
 
 
 def _stand_below(placed: List[DiagramClass], new: List[DiagramClass]) -> None:
@@ -203,6 +235,12 @@ class AggregateViewDiagram(ClassDiagramWriter):
     every aggregate it has, however many classes the model holds. The page is named for the domain model it draws."""
 
     single_page = ("Domain Model", "domain-model")
+    # The box of each cell of the page drawn over, by its id; none when no page is.
+    held_boxes: Dict[str, Box] = {}
+
+    def _held_by_ids_now(self, drawn: "ClassDiagramPage | None") -> tuple:
+        self.held_boxes = drawn.page.boxes() if drawn is not None else {}
+        return super()._held_by_ids_now(drawn)
 
     @property
     def on_one_page(self) -> bool:
@@ -227,10 +265,13 @@ class DrawIOBoundedContextMap(DrawnBoundedContextMap, DrawIOCleanEngineeringMode
     aggregate_cell_type = DrawIOAggregateCell
     module_cell_types = (DrawIOContextCell, DrawIOAggregateCell, DrawIOModule)
     class_diagram_type = AggregateViewDiagram
+    # Whether the last render made a frame of the drawing it drew over larger, and so placed every cell itself.
+    has_moved_frames = False
 
     def render(self, canonical: BoundedContextMap, written: Written = Written()) -> str:
         """The aggregate view when the map's aggregates hold class cards (model fidelity); otherwise the map. The cards a
         person placed on previous, the drawing this one replaces, stay where they are."""
+        self.has_moved_frames = False
         self.draw(canonical)
         return DrawIOCleanEngineeringModel.render(self, self, written)
 

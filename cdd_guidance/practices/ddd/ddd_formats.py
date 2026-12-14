@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.guidance.practice_formats import ObjectModel, PracticeFormats, RenderRequest
+from harness.guidance.practice_formats import ObjectModel, PracticeFormats, Rendered, RenderRequest
 
 from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.json.json_class_model import JsonCleanEngineeringModel
@@ -44,6 +44,14 @@ class DddFormats(PracticeFormats):
     graph_holds_code = True
     # Its drawings are Clean Engineering class diagrams, drawn again over the drawing as it is.
     draws_over_drawing = True
+
+    def render(self, request: RenderRequest) -> Rendered:
+        """What request renders to. An aggregate view that made a frame taller for a card it takes in places every cell
+        of the drawing itself, so a save leaves each where the render put it (``Rendered.layout_kept``)."""
+        rendered = super().render(request)
+        if not getattr(self.adapter(request.format), "has_moved_frames", False):
+            return rendered
+        return Rendered(rendered.format, rendered.content, True, rendered.unlinked, rendered.unjoined, rendered.rewritten)
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one domain model document, whose whole map the reading keeps as it read it

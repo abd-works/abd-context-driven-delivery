@@ -271,3 +271,21 @@ with description("an aggregate view drawn from the knowledge graph on a Claude w
     with it("should end each class card with a link to its class's heading in the domain model, where the checkout's origin shows it"):
         expect(self.cards["CustomerProfile"].splitlines()[-1]).to(equal(
             "[domain-model.md](https://github.com/org/shop/blob/main/.context/domain-model.md#customerprofile-aggregate-root-entity)"))
+
+
+with description("an aggregate view drawn again over the board as it is"):
+    with context("with a class moved into an aggregate that has a small frame"):
+        with before.all:
+            from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP
+            from harness.guidance.practice_formats import Written
+
+            start, end = BOOKSHOP.index("#### OrderLine"), BOOKSHOP.index("#### Payment")
+            basket = BOOKSHOP.index("#### Basket ")
+            moved = BOOKSHOP[:start] + BOOKSHOP[end:basket] + BOOKSHOP[start:end] + BOOKSHOP[basket:]
+            drawn = WhiteboardBoundedContextMap().render(MarkdownBoundedContextMap().parse(BOOKSHOP))
+            board = Whiteboard.from_text(WhiteboardBoundedContextMap().render(MarkdownBoundedContextMap().parse(moved), Written(drawn)))
+            self.frame = next(element for element in board.elements if isinstance(element, Section) and element.text == "Basket")
+            self.card = next(element for element in board.elements if isinstance(element, Shape) and "**OrderLine**" in element.text)
+
+        with it("should stand its card inside that frame, made taller for it"):
+            expect((self.frame.holds(self.card), self.card.box.y + self.card.box.h < self.frame.box.y + self.frame.box.h)).to(equal((True, True)))

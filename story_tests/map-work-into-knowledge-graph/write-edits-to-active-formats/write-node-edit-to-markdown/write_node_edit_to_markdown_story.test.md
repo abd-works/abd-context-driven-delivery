@@ -333,8 +333,8 @@ node.persist(change)
 | Clean Engineering | marks with stereotypes | class *ChangeLog* | Repository | `harness/graph/.context/change-log-persistence-model.md` | `## ChangeLog <<Repository>>` |
 | Clean Engineering | gives base classes to | class *NodeChange* | ChangeLog | `harness/graph/.context/change-log-persistence-model.md` | `## NodeChange <<Value Object>> : ChangeLog` |
 | DDD | makes an entity of | value object *OrderLine* | Entity | `.context/domain-model.md` | `#### OrderLine <<Entity>>` |
-| DDD | makes the aggregate's root | value object *OrderLine* | Aggregate Root, Entity | `.context/domain-model.md` | `#### OrderLine <<Aggregate Root>> <<Entity>>` |
-| DDD | makes a value object of | root *Order* | Value Object | `.context/domain-model.md` | `#### Order <<Value Object>>` |
+| DDD | makes an entity of | value object *OrderLine* | Entity | `.context/domain-model.md` | `#### OrderLine <<Entity>>` |
+| DDD | makes a domain service of | repository *OrderRepository* | Domain Service | `.context/domain-model.md` | `#### OrderRepository <<Domain Service>>` |
 
 #### Scenario: A rename markdown cannot write yet fails for markdown alone and keeps the change
 

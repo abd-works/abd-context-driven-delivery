@@ -31,6 +31,17 @@ KIND_OF_STEREOTYPE = (
     ("service", "DomainService"),
     ("factory", "Factory"),
 )
+# The stereotypes a new block of each kind is marked with, as a card writes them.
+STEREOTYPES_OF_KIND = {
+    "EntityRoot": ("Aggregate Root", "Entity"),
+    "Entity": ("Entity",),
+    "ValueObject": ("Value Object",),
+    "Repository": ("Repository",),
+    "DomainEvent": ("Domain Event",),
+    "DomainService": ("Domain Service",),
+    "Factory": ("Factory",),
+    "Specification": ("Specification",),
+}
 # The kinds of class a building block can be, which the tactical rules check.
 BUILDING_BLOCK_KINDS = ("EntityRoot", "Entity", "ValueObject", "Repository", "DomainService", "Factory", "Specification")
 # A class marked as another system's is not one of this domain's building blocks.
@@ -85,6 +96,12 @@ def kind_named_by(stereotypes: Iterable[str]) -> Optional[str]:
     if marks_another_system(lowered):
         return None
     return next((kind for stereotype, kind in KIND_OF_STEREOTYPE if stereotype in lowered), None)
+
+
+def root_marks(stereotypes: Iterable[str], is_root: bool) -> List[str]:
+    """The stereotypes of an entity that carries stereotypes, once it is its aggregate's root, or an entity inside it."""
+    left = [item for item in stereotypes if item.lower() not in ("aggregate root", "entity")]
+    return [*(["Aggregate Root"] if is_root else []), "Entity", *left]
 
 
 def named_as_no_building_block(name: str) -> bool:

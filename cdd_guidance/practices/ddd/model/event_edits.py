@@ -1,0 +1,94 @@
+"""The node tools of a domain event. One fact about an event is written in several places of its document: on the
+aggregate that publishes it, on each that reacts to it, in the event map and on its card. Each tool changes all of them
+in the document's map, which is then written (*PublishedEvent*)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from cdd_guidance.practices.ddd.model.stereotypes import kind_named_by
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+
+    from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
+    from cdd_guidance.practices.ddd.model.nodes import Aggregate
+    from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
+
+
+class PublishedEvent:
+    """*PublishedEvent* is the event called name that producer, an aggregate of a document's map, publishes, with every
+    place the document writes it."""
+
+    def __init__(self, sections: DescribedSections, producer: Node, name: str) -> None:
+        self._sections = sections
+        self._name = name
+        # The aggregate that publishes it, as the document's map holds it.
+        self.producer = self.aggregate_of(producer)
+
+    def aggregate_of(self, node: Node) -> Aggregate:
+        """The document's aggregate that node, one of the graph's, is."""
+        return self._sections.aggregate(node.practice.reading.document_place(node).line)
+
+    @property
+    def card(self) -> Any:
+        """The card its aggregate draws for it; none when its payload is not written."""
+        return next((each for each in self.producer.classes if each.name == self._name and kind_named_by(each.stereotypes) == "DomainEvent"), None)
+
+    @property
+    def _listed(self) -> DomainEvent | None:
+        """The event as its aggregate lists it and the event map reads it."""
+        return next((each for each in self.producer.events if each.name == self._name), None)
+
+    def renamed(self, name: str) -> None:
+        """Call it name everywhere the document names it, the types and calls on its aggregates' cards among them."""
+        card, listed = self.card, self._listed
+        order = self._sections.map.event_order
+        self._sections.map.event_order = [name if each == self._name else each for each in order]
+        for aggregate in self._sections.map.every_aggregate:
+            aggregate.consumed_events = [name if each == self._name else each for each in aggregate.consumed_events]
+            for block in aggregate.classes:
+                block.reference_renamed([each.name for each in [*block.properties, *block.operations]], self._name, name)
+        for each in (card, listed):
+            if each is not None:
+                each.name = name
+
+    def removed(self) -> None:
+        """Take it out of every place the document writes it."""
+        self._left()
+        for aggregate in self._sections.map.every_aggregate:
+            aggregate.consumed_events = [each for each in aggregate.consumed_events if each != self._name]
+
+    def _left(self) -> None:
+        """Take it off the aggregate that publishes it, its card too."""
+        card, listed, root = self.card, self._listed, self.producer.root
+        if listed is not None:
+            root.properties = [each for each in root.properties if each is not listed]
+        if card is not None:
+            self.producer.classes.remove(card)
+
+    def published_by(self, other: Aggregate) -> None:
+        """Have other publish it in place of the aggregate that does."""
+        card, listed = self.card, self._listed
+        self._left()
+        if listed is not None:
+            consumers = [each for each in listed.consumers if each is not other]
+            listed.emitted_by(other)
+            listed.consumers = consumers
+            other.root.properties.append(listed)
+        other.consumed_events = [each for each in other.consumed_events if each != self._name]
+        if card is not None:
+            other.put_card(card)
+
+    def told_to(self, taken_out: Aggregate | None, put_in: Aggregate | None) -> None:
+        """Have put_in react to it, in the place of taken_out when that is named; either may be none."""
+        if self._listed is None:
+            self.producer.publish(self._name)
+        consumers = self._listed.consumers
+        at = next((index for index, each in enumerate(consumers) if each is taken_out), len(consumers))
+        kept = [each for each in consumers if each is not taken_out and each is not put_in]
+        self._listed.consumers = [*kept[:at], *([put_in] if put_in is not None else []), *kept[at:]]
+        if taken_out is not None:
+            taken_out.consumed_events = [each for each in taken_out.consumed_events if each != self._name]
+        if put_in is not None and self._name not in put_in.consumed_events:
+            put_in.consumed_events.append(self._name)

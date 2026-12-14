@@ -62,21 +62,27 @@ aggregate:
       - is: property
       - name: string
       - belongsTo: aggregate
+      - producer?: aggregate
+      - consumers?: [aggregate]
+      - payload?: [property]
   - domainService:
       - fidelity: tactics
       - is: class
       - name: string
       - belongsTo: aggregate
+      - worksOn?: [aggregate]
   - factory:
       - fidelity: tactics
       - is: class
       - name: string
       - belongsTo: aggregate
+      - creates?: entityRoot
   - specification:
       - fidelity: tactics
       - is: class
       - name: string
       - belongsTo: aggregate
+      - judges?: entity | valueObject
 
 # Tactical DDD rules (CE rules still inherited via is: above).
 # An aggregate is named for its folder and holds that folder's domain classes.

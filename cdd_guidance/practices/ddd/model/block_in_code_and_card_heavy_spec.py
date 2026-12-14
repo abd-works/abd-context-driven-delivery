@@ -1,0 +1,107 @@
+"""A building block that code declares and the domain model draws a card of, edited in a session that writes both files:
+each edit is written in both, and the knowledge graph then holds what a read of the files gives it."""
+
+import json
+
+from expects import be_empty, contain, equal, expect
+from mamba import context, description, it
+
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns a graph applies as overlays
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ddd.model.domain_on_graph import _CONTEXT_FILES, BOOKSHOP, CODE, DOCUMENT, ORDER_PY
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.mcp.mcp_server import ProjectToolsets
+from space.session.spec_support.throwaway_project import ThrowawayProject
+
+_TOOLSETS = (
+    "space.session.sessions:Sessions",
+    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.graph.graph:Graph",
+    "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
+)
+_ORDER, _LINE = "ordering/order/order", "ordering/order/order-line"
+
+
+class _Bookshop:
+    """A throwaway project of the bookshop's domain model and the code of its orders, its formats markdown and python."""
+
+    def __init__(self) -> None:
+        self.root = ThrowawayProject().root
+        (self.root / ".git").mkdir()
+        session = self.root / ".sessions" / "bookshop"
+        session.mkdir(parents=True)
+        (session / "session.json").write_text(json.dumps({"name": "bookshop"}), encoding="utf-8")
+        for path, written in {DOCUMENT: BOOKSHOP, CODE: ORDER_PY, **_CONTEXT_FILES}.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(written, encoding="utf-8")
+        self.server = ProjectToolsets(project=self.root)
+        self.server.start([ToolsetReference.parsed(reference) for reference in _TOOLSETS])
+        self.server.invoke("sessions.switch", {"name": "bookshop", "create": True})
+        for fidelity, format in {"model": "markdown", "tactics": "python"}.items():
+            self.server.invoke("fidelity-session-output.choose_format", {
+                "session": ".sessions/bookshop/session.json", "practice": "ddd", "fidelity": fidelity, "format": format, "is_chosen": True})
+
+    def edited(self, tool: str, file: str, path: str, **arguments: object) -> "_Bookshop":
+        called = ToolCall({"file": file, "read_path": path, **arguments}, self.root, ToolRequest(tool=tool, answers_a_chat=True))
+        self.server.answer(tool, called)
+        return self
+
+    def text(self, file: str) -> str:
+        return (self.root / file).read_text(encoding="utf-8")
+
+    def drift(self) -> list:
+        """What the graph holds after the edit that a read of the files does not give, and the other way round."""
+        held = self._nodes()
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in (DOCUMENT, CODE)], apart=False, checks=False)
+        read = self._nodes()
+        return [each for each in (*held, *read) if each not in held or each not in read]
+
+    def _nodes(self) -> list:
+        nodes = ToolCall({}, self.root).session.graph.practices.opened["ddd"].reading.in_graph
+        return [
+            (node.path, node.type, sorted((each.file, each.line, each.end_line) for each in node.places.values()),
+             [(kind, edge.child.path) for kind in nodes.edge_index.kinds for edge in nodes.edge_index.from_parent(kind, node)])
+            for node in nodes.nodes() if node.source is not None and node.type != "File"
+        ]
+
+
+def edited_from_each(tool: str, path: str, **arguments: object) -> list:
+    """The bookshop once tool edited the block at path named by its code, and another once named by its card."""
+    return [_Bookshop().edited(tool, file, path, **arguments) for file in (CODE, DOCUMENT)]
+
+
+with description("a building block code declares and the domain model draws"):
+    with context("edited by its tools, named by its code or by its card"):
+        with it("should set its identity in both files"):
+            for shop in edited_from_each("domain-class.set_identity", _ORDER, declaration="number: OrderNumber"):
+                expect(shop.text(DOCUMENT)).to(contain("+ number: OrderNumber"))
+                expect(shop.text(CODE)).to(contain("    number: OrderNumber"))
+                expect(shop.drift()).to(be_empty)
+
+        with it("should link it to another block in both files"):
+            for shop in edited_from_each("domain-class.link", _ORDER, relation="associates", target="ordering/basket/basket"):
+                expect((": Basket" in shop.text(DOCUMENT), ": Basket" in shop.text(CODE))).to(equal((True, True)))
+                expect(shop.drift()).to(be_empty)
+
+        with it("should declare a member again in both files"):
+            for shop in edited_from_each("domain-class.edit_member", _ORDER, member=f"{_ORDER}/order-id", declaration="orderNumber: OrderNumber"):
+                expect(("orderNumber: OrderNumber" in shop.text(DOCUMENT), "orderId" not in shop.text(CODE))).to(equal((True, True)))
+                expect(shop.drift()).to(be_empty)
+
+        with it("should become another kind of block where it stood"):
+            for shop in edited_from_each("domain-class.set_stereotypes", _LINE, stereotypes=["Entity"]):
+                expect(shop.text(DOCUMENT)).to(contain("#### OrderLine <<Entity>>"))
+                expect(shop.drift()).to(be_empty)
+
+        with it("should have a block added beside it drawn after its card"):
+            for shop in edited_from_each("domain-class.new_class_after", _ORDER, name="Parcel", stereotypes=["Entity"], description="What is sent."):
+                expect(shop.text(DOCUMENT)).to(contain("#### Parcel <<Entity>>\n\nWhat is sent."))
+                expect(shop.drift()).to(be_empty)
+
+    with context("with a member added on its card"):
+        with it("should declare the member in its code"):
+            shop = _Bookshop().edited("domain-class.new_member", DOCUMENT, _ORDER, declaration="+ ship(): void")
+            expect(shop.text(CODE)).to(contain("def ship(self) -> None:"))
+            expect(shop.drift()).to(be_empty)

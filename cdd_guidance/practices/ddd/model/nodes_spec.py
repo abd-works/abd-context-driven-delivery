@@ -171,20 +171,18 @@ with description("a module holding a value object"):
             expect([item.name for item in self.cloned.operations]).to(equal(["add"]))
 
 
-# DDD relates its contexts by mappings and its aggregates by integrations, in its own model, so neither publishes the
-# module card's dependencies edit it inherits; what a context or an aggregate keeps true is still edited (card
-# 7022039e02d6).
+# The tools a context and an aggregate publish of what a module card says: what it keeps true, and what it depends on.
 with description("the tools of a DDD section"):
     with context("that is an aggregate"):
-        with it("should offer no edit of a module card's dependencies"):
-            expect(ToolsetMembers.of(Aggregate).tool_names).not_to(contain("set_dependencies"))
+        with it("should edit the aggregates it depends on"):
+            expect(ToolsetMembers.of(Aggregate).tool_names).to(contain("set_dependencies"))
 
         with it("should edit what it keeps true"):
             expect(ToolsetMembers.of(Aggregate).tool_names).to(contain("edit_description"))
 
     with context("that is a bounded context"):
-        with it("should offer no edit of a module card's dependencies"):
-            expect(ToolsetMembers.of(BoundedContext).tool_names).not_to(contain("set_dependencies"))
+        with it("should edit the contexts it depends on"):
+            expect(ToolsetMembers.of(BoundedContext).tool_names).to(contain("set_dependencies"))
 
         with it("should edit what it keeps true"):
             expect(ToolsetMembers.of(BoundedContext).tool_names).to(contain("edit_description"))

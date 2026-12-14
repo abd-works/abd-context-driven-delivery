@@ -169,7 +169,7 @@ node.persist(change)
 | edit | node | named | was | decorators | heading |
 |------|------|-------|-----|------------|---------|
 | makes an entity of | value object *OrderLine* | `.context/domain-model.md` | `@value_object` | `@entity` | `#### OrderLine <<Entity>>` |
-| makes a value object of | root *Order* | `.context/domain-model.md` | `@aggregate_root @entity` | `@value_object` | `#### Order <<Value Object>>` |
+| makes a domain service of | repository *OrderRepository* | `.context/domain-model.md` | `@repository` | `@domain_service` | `#### OrderRepository <<Domain Service>>` |
 | makes an entity of | value object *OrderLine* | `ordering/order/order.py` | `@value_object` | `@entity` | `#### OrderLine <<Entity>>` |
 
 #### Scenario Outline: A tactical building block code declares is edited by rendering its declaration through the code format's adapter

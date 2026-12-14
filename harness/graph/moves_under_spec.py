@@ -240,7 +240,7 @@ with description("a persistent node that cannot move where it is asked to"):
     with context("under a parent that holds a node of its name"):
         with it("should refuse the move, naming the node there"):
             self.on.card("ordering/order/note").moved_under(self.on.aggregate("ordering/basket"))
-            self.on.card("catalog/book/book").rename.__wrapped__(self.on.card("catalog/book/book"), "Note")
+            self.on.card("catalog/book/book").rename("Note")
             expect(lambda: self.on.card("catalog/book/note").moved_under(self.on.aggregate("ordering/basket"))).to(raise_error(NodeNotMovable, contain("ordering/basket/note")))
 
 
@@ -284,5 +284,5 @@ with description("the formats a move under another parent is written in"):
     with it("should have each drawing draw it again"):
         expect(self.card.writes_edit_in("drawio", "move_under")).to(equal(EditWrite.DRAWN_AGAIN))
 
-    with it("should have code say it cannot write it yet"):
-        expect(self.card.writes_edit_in("python", "move_under")).to(equal(EditWrite.NOT_YET))
+    with it("should have code write nothing of a block no code declares"):
+        expect(self.card.writes_edit_in("python", "move_under")).to(equal(EditWrite.NOTHING))

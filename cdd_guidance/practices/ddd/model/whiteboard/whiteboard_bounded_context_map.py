@@ -11,7 +11,9 @@ each bounded context a larger section round its aggregates' sections, titled wit
 
 from __future__ import annotations
 
-from harness.whiteboard import Whiteboard
+from dataclasses import replace
+
+from harness.whiteboard.whiteboard import Block, Section, Whiteboard
 
 from cdd_guidance.practices.clean_engineering.model import Module
 from cdd_guidance.practices.clean_engineering.model import module_path_in
@@ -21,6 +23,7 @@ from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_
     WhiteboardModule,
 )
 from cdd_guidance.practices.ddd.model.drawn.drawn_map import MODULES_TITLE_ENDING, AggregateCell, ContextCell, DrawnBoundedContextMap
+from cdd_guidance.practices.ddd.model.drawn.kept_frames import AggregateFrame, FrameRoom, KeptFrames
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
 from harness.guidance.practice_formats import Written
 
@@ -80,11 +83,48 @@ class WhiteboardBoundedContextMap(DrawnBoundedContextMap, WhiteboardCleanEnginee
     aggregate_cell_type = WhiteboardAggregateCell
     module_cell_types = (WhiteboardContextCell, WhiteboardAggregateCell, WhiteboardModule)
     class_board_type = AggregateViewBoard
+    # Whether the last render made a frame of the board it drew over larger, and so placed every element itself.
+    has_moved_frames = False
 
     def render(self, canonical: BoundedContextMap, written: Written = Written()) -> str:
         """The aggregate view when the map's aggregates hold class cards (model fidelity); otherwise the map."""
+        self.has_moved_frames = False
         self.draw(canonical)
-        return WhiteboardCleanEngineeringModel.render(self, self, written)
+        rendered = WhiteboardCleanEngineeringModel.render(self, self, written)
+        if not written.previous or not any(module.classes for module in self.modules):
+            return rendered
+        return self._frames_kept(Whiteboard.from_text(str(written.previous)), rendered)
+
+    def board(self) -> Whiteboard:
+        """The map drawn, and each block kept as the layout placed it, before it is drawn over another board."""
+        board = super().board()
+        self._drawn = {element.id: element for element in board.elements if isinstance(element, Block)}
+        return board
+
+    def _frames_kept(self, previous: Whiteboard, rendered: str) -> str:
+        """rendered, the aggregate view drawn over previous, with each card new to an aggregate's frame standing in it
+        and the frame made taller for it (*KeptFrames*)."""
+        drawn = self._drawn
+        held = {element.id: element.box for element in previous.elements if isinstance(element, Block)}
+        sections = [element for element in drawn.values() if isinstance(element, Section)]
+        contexts = [each for each in sections if each.id.startswith(f"{AggregateViewBoard.group_role}.")]
+        frames = [
+            AggregateFrame(
+                each.id,
+                next((context.id for context in contexts if context.holds(each)), ""),
+                tuple(card.id for card in drawn.values() if not isinstance(card, Section) and each.holds(card)),
+            )
+            for each in sections if each not in contexts
+        ]
+        inset = AggregateViewBoard.page_inset
+        moved = KeptFrames(frames, held, {name: element.box for name, element in drawn.items()}, FrameRoom(inset, inset, 2 * inset)).moved()
+        self.has_moved_frames = bool(moved)
+        if not moved:
+            return rendered
+        places = Whiteboard()
+        for name, box in moved.items():
+            places.add(replace(drawn[name], box=box))
+        return Whiteboard.from_text(rendered).keep_places(places).save()
 
     def take_board(self, board: Whiteboard) -> "WhiteboardBoundedContextMap":
         """Read the board's modules or classes, and the map's own name from the title label drawn over the map; a
