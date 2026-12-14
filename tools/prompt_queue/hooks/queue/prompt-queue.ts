@@ -1247,7 +1247,7 @@ async function askForReview($: EngineInterface, agentId: string): Promise<void> 
   }
   await update($, reviewAsked, asked => [...asked, card])
   const words = await queueInstructions($)
-  const text = words.of("Review a robot's card", { robot, card, chat: await $.session.id(), 'write for the person': words.of('Write for the person') })
+  const text = words.of("Review a robot's card", { robot, card, chat: await $.session.id(), 'write for the person': words.of('Write for the person'), 'size each card': words.of('Size each card') })
   await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Asking for a review of ${robot}'s card [${card}]`))
 }
 
@@ -1537,6 +1537,7 @@ function standingWords(words: QueueInstructions): Record<string, string | number
     'check robot alive': words.of('Check robot alive'),
     'hand off past half': words.of('Hand off past half'),
     'write for the person': words.of('Write for the person'),
+    'size each card': words.of('Size each card'),
     'restart once per robot': restart,
     'most robots at once': MOST_ROBOTS_AT_ONCE,
     'robot grouping rules': words.of('Robot grouping rules', { 'restart once per robot': restart, 'most robots at once': MOST_ROBOTS_AT_ONCE }),

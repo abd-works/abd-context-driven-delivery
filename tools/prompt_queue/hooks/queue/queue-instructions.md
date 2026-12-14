@@ -20,6 +20,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
 - {give each task its direction}
 - Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.
+- {size each card}
 - Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with item.set_steps and take its own card off with item.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.
 - Keep the order done, then being worked, then not started.
 - {plan on the queue}
@@ -54,6 +55,10 @@ Write every review summary, decision and question that goes to the person so the
 3. Then the choices, the one you recommend first, each with why in a few words.
 4. Last, after "References:", the file names, class names, commit ids and line numbers, for whoever opens the code.
 Such as: "Safe: the cleanup only removes folders each test made itself. Three small risks, being fixed on the Graph robot's next card: (1) a folder made by a shared helper during a test would be removed with it; (2) in two test files a failed setup shows a cleanup error instead of the real one. References: d45a6d8e9; spec_folders.py." Write it in plain English, using none of the words the writing guidelines ban: a commit id, class name or file and line ahead of the verdict makes the person read the code to learn what is at stake.
+
+## Size each card
+
+Size each card so it is about an hour of work that ends in one piece of feedback the person gives: one thing to look at, then accept or send back. When a practice is in use, as it almost always is, cut cards along what that practice shows the person for review: one fidelity's output for one part of the map (the scenarios of one story, the model of one aggregate, the screens of one sub-epic), its validate result, or its drawing. Work of days becomes several cards, each with its own review; work of minutes folds into the card beside it. For example, scenarios for a whole sub-epic, a day's work, become one card for each of its stories' scenarios, each validated and reviewed on its own, and a one-word change to a guide goes on the card that already changes that guide. A robot's card gives its goal, what done looks like and its code area; any steps on it are a draft the robot rewrites once it has read the code. Cards this size let the person steer after every hour instead of reading a day's work at once.
 
 ## Plan on the queue
 
@@ -119,7 +124,7 @@ The person sent this message in chat "{chat}"; it is on no card of the queue. Pl
 
 Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with item.add_interruption; or give it to a robot as a new item: bot.new with the robot's name and the item, its text and steps, in one call, so it stands in that robot's queue alone. Take it off this goal when it goes elsewhere, then call queue.show and check each card stands once, in the robot's queue you meant.
 
-Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.
+Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards. {size each card}
 
 Examine every robot card's plan before it is handed out, and give each step of practice work its CDD direction: the practices, fidelities, formats and actions it uses, as the step's direction fields, chosen from the robots' official CDD tool list, robot-cdd-tools.md beside the robot brief. {give each task its direction} A step whose card or plan already has a direction keeps it. Name on the card's first step the pattern overlays that fit the architecture of the code it changes, such as cdd_claude_mod for the queue's band. A robot left to choose its own tools does the same work a different way on every card, and the person cannot check it against one list.
 
@@ -166,6 +171,7 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 - Read each card's plan to choose its agent. A strategic card goes to the strategic-robot agent, on the strongest model: code and practice work that designs something new, crosses more than one practice, or changes the shared graph, line or render code that every practice goes through, where a fix in the wrong place breaks other practices. A tactical card goes to the tactical-robot agent, on a cheaper one: research, review, a mechanical change, or a small fix that stays in one file or one practice's own code, names its failing case (a failing example or the steps that reproduce it), and needs no new design; it hands back any step that needs a CDD practice tool. When a card is unclear, it is strategic: a cheap model is more likely to patch the symptom where it shows than fix the cause where it is.
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
+- Before you hand a card out, check its size, and split or join cards that are not: {size each card}
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
 - When a robot passes on a question or a decision for the person, put it to them in this form, whatever form the robot wrote it in. {write for the person}
 - When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area with SendMessage, or keep it until that robot is done; never tell the reporting robot to fix it, since the owner may be editing that test and a fix from outside overwrites its uncommitted work.
@@ -278,6 +284,6 @@ You are given a JSON array of prompts a person queued for a coding agent. Group 
 
 ## Review a robot's card
 
-{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found, written in the form below. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>", title="<the verdict, in one line>"), its words in the form below, rewritten by you when the reviewer's are not, which leaves the card done and lists the summary among the decisions waiting until the person ticks or answers it. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it.
+{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found, written in the form below. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>", title="<the verdict, in one line>"), its words in the form below, rewritten by you when the reviewer's are not, which leaves the card done and lists the summary among the decisions waiting until the person ticks or answers it. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it; small problems go together on one card. {size each card}
 
 {write for the person}

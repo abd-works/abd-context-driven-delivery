@@ -2104,6 +2104,51 @@ with describe("the words the lead is told to write for the person"):
             expect([name for name in ("Queue", "Sub-agent mode", "Hand out") if "{write for the person}" not in self.sections[name]]).to(equal([]))
 
 
+# Card 0b97ea5540f5 (the person, 2026-12-14): "size items in queue so an individual item is done in about an hour ...
+# shape items so there are discrete units of feedback and review ... focus around the feedback the practice can provide".
+with describe("the size of each card the lead and robots make"):
+
+    with context("that the queue's instructions say how big a card is"):
+
+        with before.all:
+            words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
+            self.sections = {section.split("\n", 1)[0]: section for section in words.split("\n## ")[1:]}
+            self.rule = self.sections.get("Size each card", "")
+
+        with it("makes each card about an hour of work"):
+            expect(self.rule).to(contain("about an hour of work"))
+
+        with it("shapes each card around one piece of feedback the person gives"):
+            expect(self.rule).to(contain("one piece of feedback"))
+
+        with it("cuts cards along what the practice in use shows the person for review"):
+            expect(self.rule).to(contain("what that practice shows the person for review"))
+
+        with it("makes work of days several cards and folds work of minutes into the card beside it"):
+            expect(self.rule).to(match(r"(?s)days becomes several cards.*minutes folds into the card beside it"))
+
+        with it("shows a worked split"):
+            expect(self.rule).to(contain("For example"))
+
+        with it("has the lead give a robot's card its goal, what done looks like and its code area, its steps only a draft"):
+            expect(self.rule).to(contain("any steps on it are a draft"))
+
+        with it("is given with the queue's rules, in sub-agent mode, at each hand-out and when a review queues fixes"):
+            expect([name for name in ("Queue", "Sub-agent mode", "Hand out", "Review a robot's card") if "{size each card}" not in self.sections[name]]).to(equal([]))
+
+    with context("that the tools making cards say it"):
+
+        with it("tells queue.new_item, bot.new and item.split to make each card about an hour"):
+            from tools.prompt_queue.prompt_queue import Bot, Item
+            expect([tool.__qualname__ for tool in (Queue.new_item, Bot.new, Item.split) if "about an hour" not in (tool.__doc__ or "")]).to(equal([]))
+
+    with context("that the robot brief says what a robot does with a card far bigger"):
+
+        with it("has the robot split it into cards of its own and tell the lead"):
+            brief = (Path(__file__).parent / "hooks" / "queue" / "robot-brief.md").read_text(encoding="utf-8")
+            expect(brief).to(contain("much bigger than about an hour"))
+
+
 with describe("the words a robot is told to write for the person"):
 
     with context("that the global robot instructions give the plain form for a question, a decision and a report"):
@@ -2129,8 +2174,14 @@ with describe("the robot brief every robot reads"):
         with it("tells the robot to put its own task list on its card with item.set_steps before it starts"):
             expect(self.brief).to(contain("item.set_steps"))
 
-        with it("tells a robot whose card already has steps to work them, changing them as it learns"):
-            expect(self.brief).to(contain("When a card already has steps, work them"))
+        with it("tells a robot that steps the lead wrote are a draft it rewrites once it has read the code"):
+            expect(self.brief).to(contain("Steps the lead wrote are a draft"))
+
+        with it("keeps the card as the robot's only task list"):
+            expect(self.brief).to(contain("The card is your only task list"))
+
+        with it("tells a robot to add a step it finds along the way with item.add_step"):
+            expect(self.brief).to(contain("Add a step you find along the way with item.add_step"))
 
         with it("tells the robot to report a failing test in another robot's area to the lead, never fix it"):
             expect(self.brief).to(contain("A failing test in another robot's area is that robot's: never fix it, and report it to the lead"))
@@ -2139,7 +2190,7 @@ with describe("the robot brief every robot reads"):
             expect(self.brief).to(contain("item-step.done"))
 
         with it("tells the robot to write what it found and decided into its step's text, so a robot after a reload picks up from it"):
-            expect(self.brief).to(contain("write it into that step's text with item.set_steps"))
+            expect(self.brief).to(contain("Write what you find or decide into that step with item-step.edit"))
 
         with it("tells the robot to commit each finished step's files before ticking it"):
             expect(self.brief).to(contain("commit that step's files"))
