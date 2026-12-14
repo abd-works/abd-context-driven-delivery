@@ -411,7 +411,7 @@ now uses 705 MB inside Python's allocator (2.9 times the file) and 847 MB of pri
 - After each order: garbage collected, then private bytes, their peak, and the memory in use and free inside Python's
   allocator (`sys._debugmallocstats`). At the end, the memory in use before and after letting go of the worker's last
   answer: what the answer holds alone.
-- Before is commit 42810392d, after is 80aa367fb; two runs each. Other robots used the machine at the same time.
+- Before is the code just before 80aa367fb, after is 80aa367fb; two runs each. Other robots used the machine at the same time.
 
 ## Before and after
 
@@ -437,7 +437,7 @@ itself, the parsed nodes a refresh keeps, and Clean Engineering's code index and
 
 ## What is left in the answer
 
-| What stays | Size | Why |
+| What stays | Size, estimated from the counts | Why |
 |---|---|---|
 | The id each node was answered under, by the node object's identity (`_id_of`) | about 15 MB | A node renamed in place is found gone from under its old id |
 | A fingerprint of each node's record, by its id | about 10 MB | Tells whether a node the refresh touched changed |
