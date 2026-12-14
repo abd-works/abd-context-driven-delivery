@@ -53,6 +53,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
     from harness.graph.graph import Graph, Node
+    from harness.graph.graph_practices import GraphPractices
     from harness.guidance.guidance import PracticeGuidance
 
 _LOG = logging.getLogger(__name__)
@@ -425,6 +426,28 @@ class BuildOrder:
             self._state_document = json.loads(self._state_read(Path(file)))
         saved = SavedGraph.from_document(self._state_document, file)
         return saved.of_practices(self.held_keys) if self.names_saved_file else saved
+
+    def held_in(self, practices: GraphPractices) -> None:
+        """Have practices hold the graph before the step: the one written into the order, else the one its state file
+        holds, each node and edge made as its record is read (``GraphPractices.hold_file``), so a worker's start never
+        holds the whole file's records beside the graph, 1.2 GB at the peak for main's graph (card b9425cd866d9). The
+        graph's own saved file is read from a copy made while it holds what it held when the order was made, else the
+        order's answer is gone (*AnswerGone*); only the practices the graph holds are taken from it."""
+        embedded = self._document.get("state")
+        if embedded is not None:
+            practices.hold(SavedGraph.from_document(embedded))
+            return
+        file = Path(self._document["state_file"])
+        if not self.names_saved_file:
+            practices.hold_file(file)
+            return
+        copy = file.with_name(f"{file.name}.order-{os.getpid()}")
+        if not SavedGraphFile(file.parent, report_progress, file).copied_at(tuple(self._document["state_stamp"]), copy):
+            raise AnswerGone(str(file), "was written again since the order was made, or another holder keeps it")
+        try:
+            practices.hold_file(copy)
+        finally:
+            copy.unlink(missing_ok=True)
 
     def _state_read(self, file: Path) -> bytes:
         """The bytes of the state file: of the graph's saved file only while it holds what it held when the order was
@@ -873,9 +896,7 @@ class WorkerBuild:
             if not answer.is_file() or self._graph.practices.takes_in_place(changes):
                 self._take(changes)
                 return
-        saved = SavedGraph.from_file(answer)
-        self._graph.practices.hold(saved)
-        saved.let_go()
+        self._graph.practices.hold_file(answer)
 
     def _take(self, changes: GraphChanges) -> None:
         """Change what the open practices hold as a worker's changes say (*GraphPractices* ``take``): the graph then
@@ -1255,7 +1276,7 @@ class GraphBuild:
     def hold_sent(self, order: BuildOrder) -> None:
         """Hold the graph order sent, before carrying the order out on it."""
         self._take_up(order)
-        self._hold(order.state)
+        order.held_in(self.graph.practices)
 
     def carry_out_held(self, order: BuildOrder) -> None:
         """Carry order out on what the graph holds, save it and write the checked files' nodes when the order says. The

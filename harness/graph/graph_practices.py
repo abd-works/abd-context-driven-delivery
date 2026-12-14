@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -13,7 +13,8 @@ from harness.guidance.practice_catalogue import UnknownPractice
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
-    from harness.graph.saved_graph import GraphChanges, SavedGraph
+    from harness.graph.records_restored import RecordsRestored
+    from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedGraphFile
     from harness.guidance.guidance import PracticeGuidance
 
 
@@ -144,13 +145,56 @@ class GraphPractices:
         for practice in self.chosen:
             self._open(practice, practice.reading.in_graph.source_root_path)
 
-    def reopen(self, saved: SavedGraph) -> None:
-        """Choose and hold every practice saved keeps of those the graph holds, each on the source root it was saved
-        with, under the folder of the graph's scope."""
-        folder = self._graph.scope.folder
-        kept = saved.of_practices(list(self.held))
-        self.choose({self.held[key]: record.root_in(folder) for key, record in kept.practices.items()})
-        self.hold(kept)
+    def reopen_from(self, file: SavedGraphFile, copy: Path | None = None) -> SavedGraph:
+        """Choose and hold every practice file keeps of those the graph holds, each on the source root it was saved
+        with, under the folder of the graph's scope, each node and edge made as its record is read
+        (``SavedGraphFile.restored_into``), the file copied to copy when named; the saved graph, without its records. ``SavedGraphUnusable`` when the file cannot be used, the graph then
+        holding each chosen practice open with no node."""
+        return self._held_from(lambda taker: file.restored_into(taker, copy), chooses=True)
+
+    def hold_file(self, path: Path) -> SavedGraph:
+        """Hold exactly the practices the saved graph at path keeps, of those the graph holds, as ``hold`` holds a saved
+        graph's, each node and edge made as its record is read (*SavedGraphRecords*); the saved graph, without its
+        records. Fails as the read does, the graph then holding each chosen practice open with no node."""
+        from harness.graph.saved_graph import SavedGraphRecords
+
+        return self._held_from(SavedGraphRecords(path).restored_into, chooses=False)
+
+    def _held_from(self, restored_into: Callable[[RecordsRestored], SavedGraph], chooses: bool) -> SavedGraph:
+        """Hold the practices a saved graph keeps as restored_into hands their records over, as ``hold`` holds them,
+        choosing them when chooses; on a failure, every chosen practice open with no node."""
+        from harness.graph.records_restored import RecordsRestored
+
+        with self._trees_lock:
+            self._close_all()
+            self._graph.schema_edges.syncs = False
+            taker = RecordsRestored(self._graph, self.held, self._graph.scope.folder, self._open)
+            try:
+                with SETTLED_HEAP.paused():
+                    saved = restored_into(taker)
+                    taker.finished()
+            except BaseException:
+                self.open_chosen()
+                raise
+            if chooses:
+                self.choose(taker.roots)
+            self.rebuild_trees()
+        return saved
+
+    def node_finder(self) -> Callable[[str], Node | None]:
+        """What finds the node a saved id names, as ``Graph.node`` finds it: an id starts with the key of the practice
+        that holds it (``clean_engineering:OoadClass:...``), so that practice is asked first, and every practice in turn
+        only when it does not hold it. Asking every practice in turn for both ends of each of 396 000 edges took 4 s of
+        the cdd server's start on this repository (#207)."""
+        graph = self._graph
+        by_key = {key: practice.reading.in_graph.node for key, practice in self.held.items()}
+
+        def found(node_id: str) -> Node | None:
+            named = by_key.get(node_id.partition(":")[0])
+            node = named(node_id) if named is not None else None
+            return node if node is not None else graph.node(node_id)
+
+        return found
 
     def restore(self, saved: SavedGraph) -> None:
         """Hold every practice saved keeps, with the overlays it was saved with: each practice's nodes first, then the

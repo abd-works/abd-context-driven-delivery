@@ -285,11 +285,10 @@ class GraphReads:
         with self.taken(), SETTLED_HEAP.paused():
             copy = graph.build.copy_for_open() if answers_a_chat() else None
             try:
-                saved = graph.saved_file.read(copy)
+                saved = graph.practices.reopen_from(graph.saved_file, copy)
             except SavedGraphUnusable:
                 return
             graph.overlays = list(saved.overlays)
-            graph.practices.reopen(saved)
             graph.build.heap_settled_unwalked(held_before)
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
@@ -298,7 +297,6 @@ class GraphReads:
                 self._stand_on_opened(copy)
             elif copy is not None:
                 copy.unlink(missing_ok=True)
-            saved.let_go()
 
     def _stand_on_opened(self, copy: Path | None) -> None:
         """The graph holds what the file it was opened from holds, so the first build in a worker names that file: the
