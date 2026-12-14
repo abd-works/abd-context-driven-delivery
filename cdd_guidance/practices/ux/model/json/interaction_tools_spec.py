@@ -309,15 +309,15 @@ with description("an interaction given its When→Then pair through a node tool"
 
     with context("added where the graph does not take it"):
         with before.all:
-            from cdd_guidance.practices.ux.model.graph_reading import UxPartsAsRead
+            from cdd_guidance.practices.ux.model.graph_reading import UxRecordAsRead
 
             self.shop = _Shop()
-            taken = UxPartsAsRead.recorded
+            taken = UxRecordAsRead.recorded
 
             def refused(parts, part, parent):
                 raise AttributeError("the graph took no part")
 
-            UxPartsAsRead.recorded = refused
+            UxRecordAsRead.recorded = refused
             try:
                 self.failed = None
                 try:
@@ -325,7 +325,7 @@ with description("an interaction given its When→Then pair through a node tool"
                 except AttributeError as failure:
                     self.failed = failure
             finally:
-                UxPartsAsRead.recorded = taken
+                UxRecordAsRead.recorded = taken
 
         with it("should raise what stopped it"):
             expect(str(self.failed)).to(equal("the graph took no part"))

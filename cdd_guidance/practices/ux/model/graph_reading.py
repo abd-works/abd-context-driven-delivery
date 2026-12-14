@@ -163,13 +163,11 @@ class UxReading(PracticeReading):
         except map_files.not_a_map_failures:
             return False
 
-    def parts_as_read(self, file: str) -> "UxPartsAsRead | None":
-        """file, a UX map file, as it reads now, once an edit put a new screen, region or control's record in it
-        (*UxPartsAsRead*); none for a file no format reads as a map holding screens, such as the UX context."""
-        # Read from the text the graph keeps of it, so a batch of edits keeps its writes held until its last edit.
-        path = self.root / file
-        found = _UxMapFiles(self).map_file_reading(path, "".join(self.graph.file_texts.of(path)))
-        return UxPartsAsRead(self, found) if found is not None and found.format.holds_screens else None
+    def record_as_read(self, holder: Node, read: UxNode, lines: list[str], first: int, format: UxMap) -> "UxRecordAsRead":
+        """The record of holder, a node of a UX map, as its file now writes it on lines, from line first of the file on,
+        and as format read it from those lines alone, read (*UxRecordAsRead*): so an edit takes or places what one
+        record holds without reading the rest of the map, which took most of the time of an edit of a large map."""
+        return UxRecordAsRead(self, holder, read, _UxMapFile(holder.source.file, "\n".join(lines), format, first))
 
     def lines_moved(self, node: Node, file: str, line_after: Callable[[int], int]) -> None:
         """Move the line each reference node makes to a screen is named on (``reference_facts``), as line_after moves a
@@ -181,31 +179,6 @@ class UxReading(PracticeReading):
             named = edge.facts.get(NAMED_ON_FACT)
             if named:
                 edge.facts[NAMED_ON_FACT] = [str(line_after(int(line))) for line in named]
-
-    def placed_again(self, relative: str, text: str, holder: Node, format: UxMap) -> None:
-        """Place each node under holder, read from the file at relative by format, at the line of text, the file as it
-        now reads, that a read places the part at its path on (``_UxMapFile.lines_by_path``), once an edit wrote holder's
-        record again with what it holds in another order or took in a new one (placed for the first time), and each
-        reference one of them makes at the line that names the screen it refers to (``reference_facts``). A node is
-        found by its path, never by its name from the node placed before it, so a part the graph took in after its
-        siblings is still placed on its own record. The map's context stays on the whole file, as a read places it."""
-        file = _UxMapFile(relative, text, format)
-        lines = file.lines_by_path()
-        edges = self.in_graph.edge_index
-        pending = list(reversed(edges.direct_children(holder)))
-        placed: list[Node] = []
-        while pending:
-            node = pending.pop()
-            if node.type == "UxContext" or (node.source is not None and node.source.file != relative):
-                continue
-            held = lines.get(node.path)
-            if held:
-                node.place(held.pop(0))
-            placed.append(node)
-            pending.extend(reversed(edges.direct_children(node)))
-        for node, edge in ((node, edge) for node in placed for kind in SCREEN_REFERENCE_KINDS for edge in edges.from_parent(kind, node)):
-            edge.facts.pop(NAMED_ON_FACT, None)
-            edge.keep_facts(file.reference_facts(node, edge.child) or {})
 
     def read_working_copy(self) -> None:
         """Read each UX map file under the root, or among the edited files, onto the graph, then link every screen and
@@ -303,31 +276,19 @@ class UxReading(PracticeReading):
 class _UxMapFile:
     """One file a UX map is written in: where it is, its text, and the format that reads it."""
 
-    def __init__(self, relative: str, text: str, format: UxMap) -> None:
+    def __init__(self, relative: str, text: str, format: UxMap, first: int = 1) -> None:
         self.relative = relative
         self.text = text
         self.format = format
         self._lines = text.splitlines()
+        # The lines of the file above text, when text is one record of it: none for the whole file.
+        self._above = first - 1
         # The line the node placed last is on: the file writes its nodes in the map's order, so the next is after it.
         self._placed = 0
-
-    def placed_after(self, line: int) -> None:
-        """Look for the next node from line on, as though the node placed before it were there."""
-        self._placed = line
 
     def parsed(self) -> UxMap:
         """The map the file holds, read by its format: detached, as every parsed map is."""
         return self.format.parse(self.text)
-
-    def lines_by_path(self) -> dict[str, list[Location]]:
-        """The line each part of the map is placed on, as a read places them (``place_of``, in the map's order), by the
-        part's path on the knowledge graph, in the order the file writes the parts at one path."""
-        ux_map = self.parsed()
-        self.placed_after(0)
-        found: dict[str, list[Location]] = {}
-        for part in ux_map.subtree()[1:]:
-            found.setdefault(f"{ux_map.local_name}/{part.path}", []).append(self.place_of(part.name))
-        return found
 
     @property
     def whole(self) -> Location:
@@ -357,8 +318,9 @@ class _UxMapFile:
 
     def _line_holding(self, spellings: list[str], after: int) -> int:
         """The number of the first line past line number after that holds one of spellings; 0 when none does."""
+        start = max(after - self._above, 0)
         return next(
-            (number for number, line in enumerate(self._lines[after:], start=after + 1) if any(spelling in line for spelling in spellings)),
+            (number for number, line in enumerate(self._lines[start:], start=self._above + start + 1) if any(spelling in line for spelling in spellings)),
             0,
         )
 
@@ -533,37 +495,42 @@ class _RecordedMap:
         return []
 
 
-class UxPartsAsRead:
-    """*UxPartsAsRead* is one UX map file as it reads now, once an edit put a new node's record in it (*PartsAsRead*):
-    the part its map writes at a path on the knowledge graph, and that part, with what it holds, recorded under the
-    graph's node it is written under, each node named, placed and joined to the screens it refers to as a read of the
-    file does (*_RecordedMap*), so the graph takes the addition without reading the file again."""
+class UxRecordAsRead:
+    """*UxRecordAsRead* is the record of one node of a UX map, its holder, as its file writes it now, once an edit changed
+    what it holds (*PartsAsRead*): the part written at a path on the knowledge graph or on a line, a new part, with what it
+    holds, recorded under the holder, each node named, placed and joined to the screens it refers to as a read of the
+    file does (*_RecordedMap*), and every part the graph holds under the holder placed again at the line that names it.
+    Only the holder's own record is read, every other node of the file having moved by the lines the edit put in or took
+    out (*NodeLines*); the map itself is the record of the whole document."""
 
-    def __init__(self, reading: UxReading, file: _UxMapFile) -> None:
+    def __init__(self, reading: UxReading, holder: Node, read: UxNode, file: _UxMapFile) -> None:
         self._reading = reading
+        self._holder = holder
+        self._read = read
         self._file = file
-        self._map = file.parsed()
 
     def part_at_line(self, line: int) -> UxNode | None:
         """The part whose own line, the one that names it, is line."""
-        return next((node for node, at in self._placed_parts if at == line), None)
+        return next((node for node, at in self._placed_parts if at.line == line), None)
 
     def line_of(self, path: str) -> int:
-        """The line that names the part the map writes at path, as a read places it; 0 when the map writes none there."""
-        return next((at for node, at in self._placed_parts if self._graph_path(node) == path), 0)
+        """The line that names the part the record writes at path, as a read places it; 0 when it writes none there."""
+        return next((at.line for node, at in self._placed_parts if self._graph_path(node) == path), 0)
 
     @cached_property
-    def _placed_parts(self) -> list[tuple[UxNode, int]]:
-        """Each part of the map, in the order a read places them, with the line that names it, found once for both the
-        line a path is named on and the part named on a line."""
-        file = _UxMapFile(self._file.relative, self._file.text, self._file.format)
-        return [(node, file.place_of(node.name).line) for node in self._map.subtree()[1:]]
+    def _placed_parts(self) -> list[tuple[UxNode, Location]]:
+        """Each part of the record, in the order a read places them, with the line that names it, found once for the line
+        a path is named on, the part named on a line and the parts placed again."""
+        if self._read.type != "UxMap":
+            # The record's own name comes before the names of what it holds, as a read of the file places it.
+            self._file.place_of(self._read.name)
+        return [(node, self._file.place_of(node.name)) for node in self._read.subtree()[1:]]
 
     def recorded(self, part: UxNode, parent: Node) -> None:
         """Record part, with what it holds, under parent, in the list of parent that holds parts of its kind; each named
         as a read names it, placed at the line that names it, and joined to each screen of the graph it refers to. Only
         part is placed: writing its lines in moved every other node of the file by as many lines (*NodeLines*)."""
-        named_on = {id(node): line for node, line in self._placed_parts}
+        named_on = {id(node): at for node, at in self._placed_parts}
         held = next(children for children in part.parent._child_lists if children.holds(part))
         above = [] if parent.type == "UxMap" else [str(parent.node_id).split(":", 3)[-1]]
         for node in part.subtree():
@@ -575,20 +542,46 @@ class UxPartsAsRead:
         # Each node of part was held before its edge to parent was recorded, so the path it was held at is forgotten.
         self._reading.graph.paths.placed(part)
         for node in part.subtree():
-            node.place(Location(self._file.relative, named_on[id(node)], named_on[id(node)]))
+            node.place(named_on[id(node)])
         self._linked(part)
+
+    def placed_again(self) -> None:
+        """Place each node the graph holds under the holder, read from this file, at the line that names the part at its
+        path, and each reference one of them makes at the line that names the screen it refers to (``reference_facts``).
+        A node is found by its path, never by its name from the node placed before it, so a part the graph took in after
+        its siblings is still placed on its own record. The map's context stays on the whole file, as a read places it."""
+        lines: dict[str, list[Location]] = {}
+        for part, at in self._placed_parts:
+            lines.setdefault(self._graph_path(part), []).append(at)
+        edges = self._reading.in_graph.edge_index
+        pending = list(reversed(edges.direct_children(self._holder)))
+        placed: list[Node] = []
+        while pending:
+            node = pending.pop()
+            if node.type == "UxContext" or (node.source is not None and node.source.file != self._file.relative):
+                continue
+            held = lines.get(node.path)
+            if held:
+                node.place(held.pop(0))
+            placed.append(node)
+            pending.extend(reversed(edges.direct_children(node)))
+        for node, edge in ((node, edge) for node in placed for kind in SCREEN_REFERENCE_KINDS for edge in edges.from_parent(kind, node)):
+            edge.facts.pop(NAMED_ON_FACT, None)
+            edge.keep_facts(self._file.reference_facts(node, edge.child) or {})
 
     def _linked(self, part: UxNode) -> None:
         """Join each node of part to each screen of the graph it refers to, under the relationship the schema names."""
         recorded = _RecordedMap(self._reading, self._file)
+        above = self._holder.path.split("/", 1)[0]
         for node in part.subtree():
             for kind, target in recorded._links_of(node):
-                screen = next((each for each in self._reading.in_graph.nodes_at_path(self._graph_path(target)) if each.source is not None and each.source.file == self._file.relative), None)
+                screen = next((each for each in self._reading.in_graph.nodes_at_path(f"{above}/{target.local_name}") if each.source is not None and each.source.file == self._file.relative), None)
                 if screen is not None:
                     self._reading.graph.edges.relate(kind, node, screen, self._file.reference_facts(node, screen))
 
     def _graph_path(self, node: UxNode) -> str:
-        return f"{self._map.local_name}/{node.path}"
+        """The path on the knowledge graph of node, a part of the record, whose own path starts under the record."""
+        return f"{self._holder.path}/{node.path}"
 
     def _names_down_to(self, node: UxNode, part: UxNode) -> list[str]:
         """The names of the nodes from part down to node, as a read keys a node's id by its names from the map down."""
