@@ -1,0 +1,36 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:24:36.446369+00:00",
+  "prompts": [
+    {
+      "id": "b0a8c5b2016b",
+      "text": "The person, 2026-12-13: memory holds only Claude's behaviour across every project and pointers to where guidance lives. The lead moved 69 project memories out of the loaded memory into C:\\Users\\jeffa\\.claude\\projects\\C--dev-abd-context-driven-delivery\\memory\\to-move\\. For each file there, decide its home and put it there in the words that home already uses: (a) how robots and the lead work in this repository -> .cdd/robot-brief.md (or .cdd/global-robot-brief.md when it holds for every repository); (b) a practice's rule -> that practice's guidance in cdd_guidance/practices/ or cdd_guidance/rules/, beside the rule it extends, never duplicating one already there; (c) deterministic behaviour a program should do -> queue an item for the bot that owns that code, naming the behaviour and the code; (d) a durable fact about this project (lanes, design decisions) -> the module's .context; (e) already said where it belongs, or out of date (dated lane assignments, finished release flows) -> nothing. Write the table of every file, its home and what was done to .sessions/main/memory-moves.md for the person's review before deleting any memory file; once the person agrees, delete the moved files. Reinstall (python scripts/install.py --ide Claude) after changing cdd_guidance.",
+      "steps": [
+        {
+          "text": "Read all 69 memory files in to-move\\ and the homes they could go to (robot briefs, practices, rules, module .context); decide each one's home (a-e)",
+          "state": "in_progress"
+        },
+        {
+          "text": "Move (a) items into .cdd/robot-brief.md or .cdd/global-robot-brief.md, (b) into cdd_guidance practices or rules, (d) into module .context; commit each with git commit --only",
+          "state": "pending"
+        },
+        {
+          "text": "Queue (c) items with bot.new to the robot whose theme owns the code",
+          "state": "pending"
+        },
+        {
+          "text": "Write .sessions/main/memory-moves.md with every file, its home and what was done; reinstall with python scripts/install.py --ide Claude if cdd_guidance changed; commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] The person reads .sessions/main/memory-moves.md and says whether the moved memory files in to-move\\ can be deleted",
+          "state": "pending",
+          "title": "Delete the moved memory files?"
+        }
+      ],
+      "robot": "Guidance",
+      "title": "Every old project memory is moved to where it belongs and taken out of memory",
+      "is_open": true
+    }
+  ]
+}

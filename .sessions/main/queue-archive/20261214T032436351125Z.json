@@ -1,0 +1,26 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:24:36.351125+00:00",
+  "prompts": [
+    {
+      "id": "0bcc019a72b3",
+      "text": "From card 0ac705f75cda (5e8e980f2): once, the check after a story.rename still took 18.6 s. The rename landed while another build's worker ran with the reads let go, so ChangedMeanwhile put story-map.md and thin-slice.md into read_again_after_build and a worker read them again. Record such files as node edits against the answer the build took (EditedNodes, as 5e8e980f2 does for an ordinary refresh) instead of reading them again, when the worker's answer changed none of their nodes; read them again only when it did. Test first: a rename made while another build runs leaves story-map.md out of read_again_after_build. The clone and scripts in the lead's scratchpad (C:\\Users\\jeffa\\AppData\\Local\\Temp\\claude\\s\\135986053646\\scratchpad: clone, drive_server.py) reproduce it.",
+      "steps": [
+        {
+          "text": "Red example: a rename made while another build runs is not read again",
+          "state": "pending"
+        },
+        {
+          "text": "Record its files as node edits unless the worker's answer touched their nodes",
+          "state": "pending"
+        },
+        {
+          "text": "Measure on the clone; run the touched unit specs; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Speed",
+      "title": "A node edit made while another build's worker runs is not read again from its files"
+    }
+  ]
+}
