@@ -22,6 +22,12 @@ _MODULES = {
     "markdown": "{module}/.context/module-context.md",
     "drawio": ".context/modules.drawio",
 }
+# UX's information architecture, read from its UX map in json, a format in no group (CDR 0006).
+_INFORMATION_ARCHITECTURE = {
+    "drawio": "{epic}/.context/information-architecture.drawio",
+    "claude_artifact": "{epic}/.context/information-architecture.whiteboard",
+    "json": ["{epic}/ux-map.json", "ux/ux.json"],
+}
 _CLASS_MODEL = {
     "python": "{module}/",
     "markdown": "{module}/.context/{module}-model.md",
@@ -97,6 +103,18 @@ with description("the file a fidelity declares for a render of one of its files"
 
         with it("should place the drawing in that same folder"):
             expect(self.declared.file_beside("docs/.context/story-map.md", "drawio")).to(equal("docs/.context/story-map.drawio"))
+
+    # Card 8afad96f3637: json is a format of its own, not an output named for what it holds, so the information
+    # architecture's UX map named the whiteboard nothing and a render saved it beside the map as ux-map.whiteboard.
+    with context("with a main file in a format that is a group of its own, such as a UX map in json"):
+        with before.each:
+            self.declared = _declared(_INFORMATION_ARCHITECTURE)
+
+        with it("should place the whiteboard where the fidelity declares it, in the epic's .context"):
+            expect(self.declared.file_beside("bookshop/ux-map.json", "claude_artifact")).to(equal("bookshop/.context/information-architecture.whiteboard"))
+
+        with it("should place the drawing where the fidelity declares it, in the epic's .context"):
+            expect(self.declared.file_beside("bookshop/ux-map.json", "drawio")).to(equal("bookshop/.context/information-architecture.drawio"))
 
     with context("with a source that is none of the fidelity's files"):
         with before.each:

@@ -296,10 +296,16 @@ class DeclaredOutputs:
         labels = list(dict.fromkeys(label for label, _, _ in holding))
         written = Format(format)
         candidates = [declared for label in labels for declared in self._files[label] if declared._is_written_in(written)]
-        if all(Format(label).is_offered for label in labels):
+        if all(self._names_a_format(label) for label in labels):
             candidates += self._files.get(format, [])
         named = (declared.named_with(parts) for declared in candidates)
         return next((path for path in named if path), "")
+
+    def _names_a_format(self, output: str) -> bool:
+        """Whether output is named for the format its files are written in, a format a person picks or one that is a
+        group of its own, such as UX's ``json``, rather than for what it holds, such as the story map's ``thin_slice``,
+        whose files are written in markdown and drawings."""
+        return Format(output).is_offered or self.formats_written_in(output) == [Format(output)]
 
     @functools.cached_property
     def placement(self) -> RenderPlacement:
