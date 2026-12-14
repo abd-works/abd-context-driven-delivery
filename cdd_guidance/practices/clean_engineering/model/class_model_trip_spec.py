@@ -420,7 +420,7 @@ with description("a class model rendered to markdown") as self:
             expect(self.back).to(contain("+ recall(): None"))
 
         with it("should keep the note and the call the drawing does not hold on the operations it had"):
-            expect(self.back).to(contain("+ dispatch(): None\n\t-> Order.total\n\t// an order whose payment is not authorised is refused"))
+            expect(self.back).to(contain("+ dispatch(): None\n\t// an order whose payment is not authorised is refused\n\t-> Order.total"))
 
         with it("should keep the front matter and the module's description"):
             expect(self.back).to(contain("---\nfidelity: [model]"))
@@ -440,7 +440,7 @@ with description("a class model rendered to markdown") as self:
             expect(self.back).to(contain("+ customer_id: str\n\t// who is filling the cart"))
 
         with it("should keep the class each call is made on, and the note under the operation"):
-            expect(self.back).to(contain("+ add(book: Book, quantity: int): CartLine\n\t-> Book.is_in_stock\n\t// a book out of stock is refused"))
+            expect(self.back).to(contain("+ add(book: Book, quantity: int): CartLine\n\t// a book out of stock is refused\n\t-> Book.is_in_stock"))
 
         with it("should write the constructor with its own parameters, and no __init__ operation"):
             expect(self.back).to(contain("+ Cart(customer_id: str)\n"))

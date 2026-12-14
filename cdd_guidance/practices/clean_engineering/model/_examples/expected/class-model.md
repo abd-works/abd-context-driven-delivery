@@ -60,8 +60,6 @@ Paradise *Customer* (++MyParadiseCustomer++ in session, ++PMLCustomer++ on Midti
 	// 0..1
 ----
 + confirmIdentity(): Customer
-	-> ProfileRequirements.missing
-	-> PortalGateway.patchProfile
 	// AccountToken already on the wrap
 	// maps Identity / Address onto EngagedParty + ContactMedium
 	// uses Customer.personaInquiry internally
@@ -70,6 +68,8 @@ Paradise *Customer* (++MyParadiseCustomer++ in session, ++PMLCustomer++ on Midti
 	// inquiryId on Mavenir from PersonaInquiry.inquiryId when present
 	// duplicate Identity.idNumber or patch failure throws CustomerException with operation confirmIdentity
 	// auto-apply voucher after success is Cart.applyVoucher
+	-> ProfileRequirements.missing
+	-> PortalGateway.patchProfile
 
 ### **CustomerRepository** <<Repository>>
 
@@ -79,17 +79,17 @@ Paradise *Customer* (++MyParadiseCustomer++ in session, ++PMLCustomer++ on Midti
 + << association >> midtierCustomerService: MidtierCustomerService
 ----
 + create(accountCredentials: AccountCredentials): Customer | null
-	-> AccountCredentials.verified
-	-> MidtierCustomerService.create
 	// existing CognitoUser.customerId: returns null without MidtierCustomerService.create
 	// missing CognitoUser.customerId: submits Create Customer Request to Midtier
 	// failure throws CustomerException with operation create, AccountCredentials and cause
 	// returns the new Customer; Cart.setupAccount stores its id on the Cognito user
+	-> AccountCredentials.verified
+	-> MidtierCustomerService.create
 + load(accountCredentials: AccountCredentials): Customer
-	-> MidtierCustomerService.read
-	-> AccountCredentials.signOut
 	// failure throws CustomerException with operation load, AccountCredentials and cause
 	// terminated billing or load failure signs out
+	-> MidtierCustomerService.read
+	-> AccountCredentials.signOut
 
 ### **MidtierCustomerService** <<Service>>
 
@@ -178,32 +178,32 @@ Paradise wrap of ++CognitoUser++. Own aggregate: constructed through `AccountRep
 	// empty: credentials meet all requirements
 	// otherwise the unmet AccountCredentialRequirement rows
 + register(): void
-	-> AccountRepository.persistNewAccount
 	// missingRequirements must be empty
 	// already-registered email fails
 	// writes CognitoUser onto these credentials; verified stays false until activate
+	-> AccountRepository.persistNewAccount
 + activate(validationCode: ValidationCode): void
-	-> AccountRepository.confirmAccount
-	-> AccountRepository.authenticateAccount
 	// requires validationCodeWasSent
 	// unusable ValidationCode fails
 	// reads CognitoUser.confirmed into verified
 	// signs in after confirmation
-+ authenticateAccount(): void
+	-> AccountRepository.confirmAccount
 	-> AccountRepository.authenticateAccount
++ authenticateAccount(): void
 	// email required, email format, and password required must be met — otherwise no Cognito call
 	// existing account holder signs in
 	// writes signed-in CognitoUser, account token, and customerId onto these credentials
 	// wrong password and unknown email fail with the same NotAuthorizedException
 	// unconfirmed account returns CONFIRM_SIGN_UP
+	-> AccountRepository.authenticateAccount
 + resendValidationCode(): void
-	-> AccountRepository.resendAccountCode
 	// throws ValidationCodeResendWaitException when 60 seconds have not elapsed
+	-> AccountRepository.resendAccountCode
 + signOut(): void
 	-> AmplifyService.signOut
 + storeCustomerId(customerId: string): CognitoUser
-	-> AmplifyService.updateUserAttributes
 	// failure throws CustomerException with operation storeCustomerId, these AccountCredentials and cause
+	-> AmplifyService.updateUserAttributes
 
 ### **AccountRepository** <<Repository>>
 
@@ -218,19 +218,19 @@ Wraps the Cognito agent. Credentials exist before a Customer. `newAccount` is th
 	// constructs AccountCredentials('') when none given
 	// wires the repository onto the returned aggregate
 + persistNewAccount(accountCredentials: AccountCredentials): CognitoUser | AccountCredentialsErrors
-	-> AmplifyService.signUp
 	// called by AccountCredentials.register
+	-> AmplifyService.signUp
 + confirmAccount(accountCredentials: AccountCredentials): CognitoUser | AccountCredentialsErrors
-	-> AmplifyService.confirmSignUp
 	// called by AccountCredentials.activate
+	-> AmplifyService.confirmSignUp
 + authenticateAccount(accountCredentials: AccountCredentials): CognitoUser | AccountCredentialsErrors
-	-> AmplifyService.signIn
 	// called by AccountCredentials.authenticateAccount and by activate after confirm
 	// unverified: no AccountToken
 	// wrong password or unknown email fails
+	-> AmplifyService.signIn
 + resendAccountCode(accountCredentials: AccountCredentials): CognitoUser | null
-	-> AmplifyService.resendSignUpCode
 	// called by AccountCredentials.resendValidationCode
+	-> AmplifyService.resendSignUpCode
 
 ### **AccountCredentialsErrors**
 
@@ -523,11 +523,10 @@ Paradise Cart is the customer's selection. `CartRepository` talks to `PortalGate
 	// derived property recalculated from Cart bundle, number/portability, SIM and Customer identity/billing
 	// preserves journey order so returning customers resume at the earliest incomplete step
 + setupAccount(): Customer | null
-	-> CustomerRepository.create
 	// existing Cognito customer id: CustomerRepository.load through Midtier
 	// missing Cognito customer id: CustomerRepository.create through Midtier, then AccountCredentials.storeCustomerId
+	-> CustomerRepository.create
 + pickPlan(plan: Plan): Cart | CartErrors    //applyPlan
-	-> PortalGateway.patchBundle
 	// copies Plan onto Cart.bundle
 	// Cart.bundle.plan is that Plan
 	// first Select writes bundle onto empty cart
@@ -537,19 +536,17 @@ Paradise Cart is the customer's selection. `CartRepository` talks to `PortalGate
 	// when the same Plan is already on cart: no patch
 	// when portability is present: portability.planSelected is the Plan name
 	// when patch fails: CartErrors.patch
+	-> PortalGateway.patchBundle
 + pickNumber(availableNumber: AvailableNumber): Cart | CartErrors
-	-> MsisdnInventoryRepository.reserve
-	-> PortalGateway.patchMsisdn
 	// previousId is always the current msisdn
 	// portin is always false
 	// premium selected id uses the same patchMsisdn hop
 	// portability stays null
 	// when reserve fails: CartErrors.reserve
 	// when patch fails: CartErrors.patch
-+ bringNumber(portability: Portability): Cart | CartErrors
-	-> MsisdnInventoryRepository.list
 	-> MsisdnInventoryRepository.reserve
-	-> PortalGateway.patchPortability
+	-> PortalGateway.patchMsisdn
++ bringNumber(portability: Portability): Cart | CartErrors
 	// always list size 1
 	// previousId is always the current msisdn
 	// portin is always true
@@ -561,9 +558,10 @@ Paradise Cart is the customer's selection. `CartRepository` talks to `PortalGate
 	// when porting-2fa is on: Twilio after patch
 	// Portability.verified is false
 	// Line.portability is the link to that Portability
+	-> MsisdnInventoryRepository.list
+	-> MsisdnInventoryRepository.reserve
+	-> PortalGateway.patchPortability
 + applyVoucher(code: string): Cart | VoucherErrors
-	-> Vouchera.read
-	-> PortalGateway.patchVoucher
 	// POST /customer/voucher
 	// sets Cart.voucher
 	// skip when voucher is present
@@ -577,23 +575,22 @@ Paradise Cart is the customer's selection. `CartRepository` talks to `PortalGate
 	// intended: expired and redeemed are typed; live 400 has no body
 	// other request failure: VoucherErrors.request
 	// auto-apply rejection: VoucherErrors.notWorking
+	-> Vouchera.read
+	-> PortalGateway.patchVoucher
 + removeVoucher(): Cart | VoucherErrors
-	-> PortalGateway.removeVoucher
 	// DELETE /customer/voucher
 	// voucher always null after success
+	-> PortalGateway.removeVoucher
 + checkout(payment: Payment): Cart | PaymentErrors
-	-> FAC.read
-	-> createOrder
 	// payment is on the cart (Authorize Card)
 	// Payment is not on the order
 	// always GET /customer/payment/status/:transactionId
 	// when completed: PortalGateway.createBilling on the Customer then Cart.createOrder
 	// when failed and attempts under PAYMENT_ATTEMPTS: PaymentErrors.unverified; Payment.enter again
 	// when failed and attempts equal PAYMENT_ATTEMPTS: Payment.recordFailed then Cart.createOrder
+	-> FAC.read
+	-> createOrder
 + createOrder(customer: Customer): Cart
-	-> PortalGateway.createProductOrder
-	-> CaseRepository.open
-	-> storeOrderResult
 	// writes MavenirProductOrder (lives on Subscription after cook)
 	// always POST /customer/order
 	// no body
@@ -601,6 +598,9 @@ Paradise Cart is the customer's selection. `CartRepository` talks to `PortalGate
 	// Apply Credit when cook: Billing / PortalGateway.applyCredit
 	// Create Order Ticket: CaseRepository.open in # Care
 	// Then hop Store Order Result
+	-> PortalGateway.createProductOrder
+	-> CaseRepository.open
+	-> storeOrderResult
 + storeOrderResult(customer: Customer, success: boolean, payUpFront: boolean | null, verified: boolean): Cart
 	// always defaultPayment true
 	// orderSuccess = success
@@ -690,18 +690,18 @@ Owns `Collection<Cart>`. Associates to `PortalGateway` to read and create ++Mave
 + << association >> customerRepository: CustomerRepository
 ----
 + load(customer: Customer): Cart | null
-	-> PortalGateway.read
 	// always sets Customer.cart when a Cart exists
 	// customer.id is always the MavenirCustomer id
 	// when none: null
 	// when Mavenir is unreachable: throws CartException with operation load, Customer and cause
+	-> PortalGateway.read
 + create(customer: Customer): Cart
-	-> PortalGateway.create
 	// always sets Customer.cart
 	// customer.id is always the MavenirCustomer id
 	// when find is null
 	// never when a cart already exists for that Customer
 	// when a Cart already exists or Mavenir is unreachable: throws CartException with operation create, Customer and cause
+	-> PortalGateway.create
 
 ### **CartException** <<Exception>>
 
@@ -787,7 +787,6 @@ Mavenir `portalGateway` shopping cart.
 	// always lineCount 1, empty cartItem, ON-BOARDING channel
 	// never when a cart already exists for that MavenirCustomer
 + patchBundle(mavenirCustomerId: string, bundleId: string): MavenirShoppingCart | Error
-	-> PortalGateway.list
 	// always fetches the catalog bundle
 	// always builds the bundle cartItem
 	// always PATCH shopping cart
@@ -796,6 +795,7 @@ Mavenir `portalGateway` shopping cart.
 	// Get Data Freedom Upgrade is later Select
 	// Get Review Plan is later Select
 	// when portability is present: planName is the bundle name
+	-> PortalGateway.list
 + patchMsisdn(mavenirCustomerId: string, msisdn: string): MavenirShoppingCart | Error
 	// always writes MSISDN ProductCharacteristic on the bundle cartItem
 	// premium ++MSISDN++ is the same MSISDN ProductCharacteristic (no premium variant)
@@ -869,7 +869,6 @@ Maps `PortalGateway` catalog rows to Paradise *Plan*. Midtier maps; it is not a 
 + << association >> portalGateway: PortalGateway
 ----
 + list(): Plan[]
-	-> PortalGateway.list
 	// Midtier maps
 	// Get Data Freedom Upgrade uses the same list
 	// Get Review Plan uses the same list
@@ -880,6 +879,7 @@ Maps `PortalGateway` catalog rows to Paradise *Plan*. Midtier maps; it is not a 
 	// name without the PROMO token
 	// list order: price descending
 	// Ace Best value is presentation
+	-> PortalGateway.list
 
 ## Mavenir
 
@@ -922,24 +922,24 @@ Paradise collection of ++AvailableNumber++. Mavenir builds the wrap target. List
 + << association >> inventoryGateway: InventoryGateway
 ----
 + list(size: number, category: string): AvailableNumber[]
-	-> InventoryGateway.list
 	// always size 5 when picking a new number
 	// always size 1 when bringing a number
 	// new-number category always standard
 	// listing premium inventory category always premium
 	// always available to locked
+	-> InventoryGateway.list
 + search(searchTerm: SearchTerm): AvailableNumber[]
-	-> InventoryGateway.search
 	// when SearchTerm.converted is the pattern
 	// always available to locked
+	-> InventoryGateway.search
 + reserve(id: string, previousId: string | null, portin: boolean): void | Error
-	-> InventoryGateway.reserve
 	// always locked to reserved
 	// premium selected id: always locked to reserved
 	// premium portin always false
 	// category is always on list
 	// when previousId is present, previousId must go reserved to available
 	// when portin: kv_tempNumber
+	-> InventoryGateway.reserve
 
 ### **IccidInventoryRepository** <<Repository>>
 
@@ -951,9 +951,9 @@ Paradise collection of ++AvailableSim++. Mavenir builds the wrap target. Availab
 + << association >> inventoryGateway: InventoryGateway
 ----
 + read(id: string): AvailableSim | Error
-	-> InventoryGateway.read
 	// available only
 	// empty or not-available is miss
+	-> InventoryGateway.read
 
 ### **AvailableNumber**
 
@@ -1057,17 +1057,17 @@ Donor / account / device / verified live here. Cart **links** this type (`<< ass
 	// true after Portability.verify
 ----
 + verify(portingSmsCode: PortingSmsCode): Portability | PortingErrors
-	-> TwilioService.check
-	-> PortalGateway.patchPhoneVerified
 	// always Twilio check against portNumber
 	// verified is always true after success
 	// when Twilio is not approved: PortingErrors.portingSmsCode; verified stays false
 	// when no portNumber: fails
+	-> TwilioService.check
+	-> PortalGateway.patchPhoneVerified
 + resendSms(): void
-	-> TwilioService.start
 	// always Twilio send to portNumber
 	// waits 30 seconds before another resend
 	// when no portNumber: fails
+	-> TwilioService.start
 
 ### **TwilioService** <<Service>> <<System>>
 
@@ -1112,9 +1112,6 @@ Card authorisation on the cart. Nico: Payments (FAC / PowerTranz). Tokenized met
 + << composition >> paymentErrors: PaymentErrors
 ----
 + enter(cart: Cart): Payment | PaymentErrors
-	-> GrowthBook.evaluate
-	-> GrowthBook.value
-	-> FAC.create
 	// always GET /customer/payment/auth (Authorize Card)
 	// always sets Payment.paymentIframe from html + transactionId
 	// when PAY_UP_FRONT is off: invoicePayment title Time to add your payment; submit Checkout
@@ -1124,6 +1121,9 @@ Card authorisation on the cart. Nico: Payments (FAC / PowerTranz). Tokenized met
 	// when flag on and chargedValue <= 0 and voucher discount >= 0: heads-up add credit
 	// when load fails: PaymentErrors.load
 	// PAYMENT_ATTEMPTS is always 3 on the scenario; live default is always 1
+	-> GrowthBook.evaluate
+	-> GrowthBook.value
+	-> FAC.create
 + recordFailed(): Payment | PaymentErrors
 	// always POST /customer/payment/failed with transactionId
 	// always Then Cart.createOrder
@@ -1254,18 +1254,18 @@ Paradise view of the party's billing account. Onboarding keeps `{ id, defaultPay
 + <<represents>> MavenirBillingAccount
 ----
 + create(customer: Customer): Billing | Error
-	-> PortalGateway.createBilling
 	// after Payment approved
 	// POST /customer/billing
 	// body transactionId ignored
 	// 409 when customer.account already present
 	// 201 empty body
+	-> PortalGateway.createBilling
 + applyCredit(): Billing
-	-> PortalGateway.applyCredit
 	// posts onto this account; uses Customer, Cart voucher, and VoucherRedemption already on the graph
 	// cook after Vouchera.redeem, before productOrderFromCart
 	// skip when VoucherRedemption.success false
 	// then appears as Transaction / ArTransaction
+	-> PortalGateway.applyCredit
 
 ### **BillingRepository** <<Repository>>
 
@@ -1277,9 +1277,9 @@ Owns `Collection<Billing>`. Associates to `PortalGateway` to create and read ++M
 + << association >> portalGateway: PortalGateway
 ----
 + find(customer: Customer): Billing | null
-	-> PortalGateway.read
 	// Customer.account[0]
 	// assembles invoices, transactions, defaultPayment, balance
+	-> PortalGateway.read
 + create(customer: Customer): Billing | Error
 	-> PortalGateway.createBilling
 
@@ -1422,22 +1422,22 @@ The phone line on a Cart or Subscription. Owns number, SIM type, ICCID, and port
 + << association >> portability: Portability | null
 ----
 + selectSim(simType: SimType): void | Error
-	-> ShoppingCartGateway.patchCartWithSim
 	// when the line already has that SIM type: no patch
 	// Request a Paradise SIM card: SimType.Psim, no ICCID
 	// when patch fails: Error
-+ attachIccid(iccid: string): void | Error
-	-> MsisdnRepository.read
 	-> ShoppingCartGateway.patchCartWithSim
++ attachIccid(iccid: string): void | Error
 	// always SimType.Psim
 	// when whitespace: Error; no inventory or patch
 	// when read miss: Error
+	-> MsisdnRepository.read
+	-> ShoppingCartGateway.patchCartWithSim
 + activateSim(iccid: string): void | Error
-	-> Line.attachIccid
-	-> PortalGateway.createPsimDeliveredOrder
 	// waiting pSIM must already be Active
 	// absent waiting pSIM: Error
 	// waiting pSIM Cleared: Error
+	-> Line.attachIccid
+	-> PortalGateway.createPsimDeliveredOrder
 
 ### **Subscription** <<Aggregate Root>> <<Entity>>
 
@@ -1491,12 +1491,12 @@ Owns `Collection<Subscription>`. Associates to `PortalGateway` for agreements / 
 + << association >> ccsGateway: CcsGateway
 ----
 + list(customer: Customer): Subscription[]
-	-> PortalGateway.listAgreements
-	-> CcsGateway.readUsage
 	// sets Customer.subscriptions
 	// active and suspended
 	// bundle from latest agreementItem.product
 	// number / simType from characteristics
+	-> PortalGateway.listAgreements
+	-> CcsGateway.readUsage
 
 ## Mavenir
 
@@ -1553,13 +1553,6 @@ Agreements and product order on the Mavenir party. Party create / read / profile
 + listAgreements(mavenirCustomerId: string): MavenirAgreement[]
 	// GET agreementManagement/agreement
 + createProductOrder(mavenirCustomerId: string): MavenirProductOrder | Error
-	-> GrowthBook.evaluate
-	-> Vouchera.redeem
-	-> Billing.applyCredit
-	-> PortalGateway.createProductOrder
-	-> PortalGateway.patchSubmitOrder
-	-> patchDone
-	-> patchWaitingPsim
 	// Create Product Order
 	// always POST /customer/order
 	// no body
@@ -1570,6 +1563,13 @@ Agreements and product order on the Mavenir party. Party create / read / profile
 	// always patchDone
 	// waitingPsim true when pSIM no iccid
 	// 201 { payUpFront, verified }
+	-> GrowthBook.evaluate
+	-> Vouchera.redeem
+	-> Billing.applyCredit
+	-> PortalGateway.createProductOrder
+	-> PortalGateway.patchSubmitOrder
+	-> patchDone
+	-> patchWaitingPsim
 + changePlan(mavenirCustomerId: string, plan: Plan): MavenirAgreement | Error
 
 ### **CcsGateway** <<Service>> <<System>>
@@ -1620,10 +1620,10 @@ Paradise *Case* `<<represents>>` a Zendesk ++Ticket++. One subject per open. Not
 + << association >> zendesk: Zendesk
 ----
 + open(customer: Customer, subject: string): Case
-	-> Zendesk.create
 	// Create Order Ticket
 	// requesterName Identity.fullName
 	// requesterEmail Identity.email
+	-> Zendesk.create
 
 ## System
 
