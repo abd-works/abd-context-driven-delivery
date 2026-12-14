@@ -462,6 +462,7 @@ class Node:
         return self.local_name_by(self.schema if self.practice is not None else None)
 
     @property
+    @data_field
     def path(self) -> str:
         """The node's full identity, by its practice's schema (``path_by``): worked out once, and kept until the node
         or a node above it is renamed, let go of or moved (``HeldPaths``)."""
