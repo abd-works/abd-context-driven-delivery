@@ -1,0 +1,249 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T00:16:06.731792+00:00",
+  "prompts": [
+    {
+      "id": "cfed10d7d049",
+      "text": "From card a963a4743e81 (b7b1b37eb), open questions 1 and 2: when a kept worker saves the graph (the idle stop's REFRESH saves=True, or a whole READ saves=True apart), the server's PutOffSave stays waiting and SavedGraphFile keeps the old stamp, so before the file is next read, or as the process ends, the server still writes the whole graph once in its own interpreter, holding other chats' calls; and the server's HeldAnswer is never told about a whole read the worker saved. Decided by the lead: when a worker answers that it saved, at the save itself, tell HeldAnswer (saved_as with the file's stamp and revision), clear PutOffSave's waiting save for that revision, and update the stamp SavedGraphFile holds; then the idle stop's saved_before_stop needs no refresh of no files for that case. Edits made after the save still leave the save waiting. Test first: a unit example that a worker save leaves no save waiting and a later read writes nothing; one that an edit after the worker save keeps a save waiting; one that HeldAnswer stands on a whole read's worker save.",
+      "steps": [
+        {
+          "text": "Read b7b1b37eb, PutOffSave, SavedGraphFile, WorkerBuild and the worker's order lines: found the worker saves in its own process (GraphBuild._finish -> save_json, which also trims the shared change log there) and answers nothing about it; the server's WorkerBuild.carry_out passes [order, answer, changes, errors] and learns of no save. Plan: the worker writes a saved note (GraphFileWritten: path, stamp, practices) to a fifth file of the order line; GraphBuild._run_apart, when the build saved and nothing changed meanwhile or waits to be read again, tells SavedGraphFile (written_elsewhere), HeldAnswer (saved_as at the revision) and PutOffSave (clears its waiting save).",
+          "state": "done"
+        },
+        {
+          "text": "Red: New harness/graph/graph_file_written.py (GraphFileWritten, the note); order line now 5 files (saved.json). idle_worker_spec: _KeptWorkerSaving fake kept worker replaces the patched run; new describe 'a graph whose kept worker saved it...' 4 red; graph_worker_spec 'a kept graph worker's order that saves the graph' 2 red.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Green: GraphBuild._saved sets saved_to; KeptGraph.save_noted_at writes the note; WorkerBuild reads it; GraphBuild._worker_saved tells SavedGraphFile.written_elsewhere, HeldAnswer.saved_as, PutOffSave.written_by_worker; _saved_by_worker no longer compares stamps; module-context.md says it",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran idle_worker, graph_worker, graph_build, saved_graph, put_off_reads, build_order specs: 286 examples, 6/6 files pass. Committed e998e3cbc with --only, pushed, on origin/main.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A save the worker made counts as the server's save"
+    },
+    {
+      "id": "a963a4743e81",
+      "text": "From card e16432afb63d (cf67e7c14), open question 1: the answer file is now deleted once read, so after the 2-minute idle stop (68001919c) the next order starts from the saved graph only if that file holds the graph's current revision. Saves are put off until something reads the file or the process ends, so after edits the order instead writes the whole graph in the server's interpreter, which takes seconds and holds other chats' calls (as in #217 and card 2f5349326f11). Decided by the lead: before IdleWorkers stops a worker, save the graph if its saved file is behind, outside the server's interpreter-holding path (in the worker or a background thread), so the next order always starts a worker from the saved file. Never stop a worker whose graph could not be saved (for example on a full disk: keep it and try again at the next look). Test first: a unit example that an idle stop with unsaved edits saves first and the next order carries no graph; and one that a failed save keeps the worker.",
+      "steps": [
+        {
+          "text": "Read the code. Found: a worker's save (BuildTask saves=True) runs Graph.save_json in the worker, whose _finish swallows an OSError, and the server's HeldAnswer is never told; every REFRESH lets the graph's reads go (ChangedMeanwhile).",
+          "state": "done"
+        },
+        {
+          "text": "Red unit examples in idle_worker_spec.py: IdleWorkerStop saves first while the worker runs, keeps the worker on a failed save (ENOSPC) and on no file accounting, retries at the next look; HeldAnswer.saved_holds_graph. 7 red before the fix.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Green: IdleWorkerStop(saved_first) called before the worker's turn; GraphBuild.saved_before_stop (reads only if free, REFRESH of edited files saves=True checks=False stays_apart in the worker, saved_as on the new stamp, False when nothing written or changed meanwhile); module-context.md updated. GraphBuild examples with a faked run in idle_worker_spec.py.",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran idle_worker_spec and graph_build_spec (139 examples, pass); committed b7b1b37eb, pushed, on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Save the graph before an idle worker stops, so the next order starts from the saved file"
+    },
+    {
+      "id": "23709ac57233",
+      "text": "From the review of card 1f2603fee628 (d3a927248): ValidationReports.drop_older (space/session/validation/validation_report.py:265-274) keeps only reports newer than the one saved and the single one before it (earlier[:-1]), so with two older validates still running, or a finished report beside a running one, it removes a running validate's report and can remove the finished report meant to be compared with. Skip every report that is not finished (is_finished), and count only finished reports when keeping the one before. Also add an example that fidelities sharing a prefix (clean-engineering-code and clean-engineering-code-something) are kept apart. Test first: two older running validates and a finished one; drop_older removes only finished reports older than the one before.",
+      "steps": [
+        {
+          "text": "Red examples: running reports kept; the finished one before kept; prefix-sharing fidelities apart",
+          "state": "pending"
+        },
+        {
+          "text": "Skip unfinished reports in drop_older",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit specs; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "A running validate's report is never removed"
+    },
+    {
+      "id": "f4bcfb46ef3b",
+      "text": "From the review of card c315b67b6bde (db38ddcbb): ValidationReport._delete (space/session/validation/validation_report.py:128) runs os.chmod after a first failed unlink; when the file vanishes in between (another validate removed it), chmod raises FileNotFoundError, which remove catches as an OSError and logs as a failed removal though the file is gone. Treat a file no longer there at the chmod or the second unlink as removed, logging nothing. Test first: a fake file whose first unlink raises PermissionError and which is gone before the chmod; nothing is logged.",
+      "steps": [
+        {
+          "text": "Red example: a file gone before the chmod logs nothing",
+          "state": "pending"
+        },
+        {
+          "text": "Treat a file gone at the retry as removed",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit spec; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "A report gone during the retry is not logged as a failed removal"
+    },
+    {
+      "id": "4facaad25434",
+      "text": "From the review of card c315b67b6bde (db38ddcbb): ValidationReport.remove logs nothing for a report file that is already missing (unlink missing_ok), which is right, but no example in space/session/validation/validation_reports_spec.py guards it, so a later change could start logging every missing .json. Add an example: a report whose .json was never written is dropped with no warning logged. Show it would fail if the missing file were logged (for example with missing_ok removed).",
+      "steps": [
+        {
+          "text": "Add the example and show it fails with missing_ok removed",
+          "state": "pending"
+        },
+        {
+          "text": "Run the touched unit spec; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "An example guards that a missing report is not logged"
+    },
+    {
+      "id": "c72051e28691",
+      "text": "From card cfed10d7d049 (e998e3cbc), open questions 1 and 2. (1) A kept worker's save trims the shared change log inside the worker, but the server's own trim runs in save_json, which now runs less often since a worker's save counts as the server's; decided by the lead: when the server counts a worker's save (GraphBuild._worker_saved), it trims the change log as its own save would. (2) A save made inside the server process (an in-process build with saves on) still leaves PutOffSave's save waiting, so the server writes the graph again; decided by the lead: it clears the waiting save and holds the file's stamp, as a worker's save now does. Test first: a counted worker save trims the change log up to that save; an in-process build's save leaves no save waiting and a later read writes nothing.",
+      "steps": [
+        {
+          "text": "Read e998e3cbc and the trim: found Graph.save_json trims with log.trim_to(min(position, held_by each active format, held_positions, _changes_kept)); trim_to takes only ChangeLog._lock (a leaf lock, file IO only), which save_json already takes under the graph's reads, so trimming in _worker_saved (reads held, worker's turn let go) keeps the lock order. GraphFileWritten carried no log position: added log_position (SavedGraphFile keeps one GraphFileWritten as it reads/writes). In-process: GraphBuild._saved never cleared PutOffSave",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples written: idle_worker_spec (counted worker save drops the change it holds, keeps one after; in-process read leaves no save waiting, writes nothing more) and change_log_spec (a log kept in memory trimmed keeps later changes and its last position: found ChangeLog.trim_to forgot an in-memory log whole); 5 red before the fix",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed: Graph.trim_changes_to shared by save_json and GraphBuild._worker_saved; GraphBuild._saved calls PutOffSave.written (renamed from written_by_worker); ChangeLog.trim_to reads again only a log with a file; module-context.md updated",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs run and passing; committed 4c516df25 and pushed, on origin/main. drawn_again_spec fails now and then on HEAD too (a race, not this change): reported to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Every save of the graph, wherever it runs, counts as the server's save and trims the change log"
+    },
+    {
+      "id": "65469c78e525",
+      "text": "Found by the lead in ~/.cdd/server.log, 2026-12-13 19:3x: a validate failed in os.walk with FileNotFoundError: [WinError 3] The system cannot find the path specified: 'C:\\\\dev\\\\abd-context-driven-delivery\\\\.sessions\\\\main\\\\.context\\\\checked-graphs\\\\clean-engineering-code-20261214T001136'. A checked-graph folder was removed (likely by another validate's clean-up) while this walk read it. Find the walk (grep checked-graphs under cdd_guidance/actions/validate and space/session), give os.walk an onerror that skips a folder gone since it was listed (a missing folder is nothing there, not a failure), and test first with a fake folder removed mid-walk. Also say whether checked-graphs folders pile up like validation reports did, with their count and size in .sessions/main/.context/checked-graphs.",
+      "steps": [
+        {
+          "text": "Find the walk: ReportFiles._drop_older_checked_graphs rmtree onexc handler",
+          "state": "done"
+        },
+        {
+          "text": "Red example in report_files_spec.py, red before fix",
+          "state": "done"
+        },
+        {
+          "text": "Fix handler, spec passes, committed and pushed",
+          "state": "done"
+        },
+        {
+          "text": "Measure checked-graphs: 16 folders, 165M",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cleanup",
+      "title": "A validate's walk never fails on a checked-graph folder removed while it walks"
+    }
+  ]
+}

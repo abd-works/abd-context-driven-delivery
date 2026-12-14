@@ -200,3 +200,6 @@
 2026-12-11T10:32:59Z graph rebuilt the whole graph: the saved graph is in shape 8, not 9 b6003b9b-c013-4a5e-b856-9fde4965befa
 2026-12-11T17:37:15Z graph rebuilt the whole graph: the saved graph is in shape 9, not 10 b6003b9b-c013-4a5e-b856-9fde4965befa
 2026-12-12T05:30:15Z graph rebuilt the whole graph: the saved graph is in shape 10, not 12 b6003b9b-c013-4a5e-b856-9fde4965befa
+2026-12-13T23:27:49Z tool session.close 675abeb0-44f6-4741-a14b-1c2fc4eb4354 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\675abeb0-44f6-4741-a14b-1c2fc4eb4354.jsonl 1-13116
+2026-12-13T23:43:11Z error session graph warm C:\dev\abd-context-driven-delivery\.sessions\story-explorer-class-boxes-docked-below-with-examples\session.err 117 b6003b9b-c013-4a5e-b856-9fde4965befa
+2026-12-14T00:03:02Z graph rebuilt the whole graph: no graph is saved yet b6003b9b-c013-4a5e-b856-9fde4965befa

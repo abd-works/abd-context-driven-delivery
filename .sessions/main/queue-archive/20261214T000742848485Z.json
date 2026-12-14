@@ -1,0 +1,21 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T00:07:42.848485+00:00",
+  "prompts": [
+    {
+      "id": "759c3d91e4a6",
+      "text": "From the memory breakdown (.sessions/main/memory-breakdown.md, card bb9f39384f6b): the main session and two sessions whose worktrees are gone (comment-on-violations-and-tickets-from-the-board, story-explorer-class-boxes-docked-below-with-examples) all work on C:\\dev\\abd-context-driven-delivery, and each keeps its own graph in the cdd server (about 1 GB each) and a kept graph worker (1.6 GB each), and saves its own 250 MB graph.json. Share one SessionGraph's Graph and its kept worker among the sessions on the same folder. Saves about 2 GB in the server and 3.2 GB of workers today. First recorded in card e7b35642083b.",
+      "steps": [
+        {
+          "text": "[lead] Held, 2026-12-13. The person chose stopping idle workers (c890c6a84557) over one graph and worker per folder. The two other sessions on this folder had lost their worktrees, so the lead closed them, which frees their graphs and workers without a code change. Work this card only if the person asks for sharing again.",
+          "state": "pending",
+          "title": "Held: the person chose stopping idle workers"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Keep one graph and one worker per folder, not per session",
+      "is_open": true
+    }
+  ]
+}
