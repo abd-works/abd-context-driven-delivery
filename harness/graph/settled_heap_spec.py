@@ -6,7 +6,7 @@ import weakref
 from expects import be_above, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, describe, it
 
-from harness.graph.settled_heap import FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, SettledHeap
+from harness.graph.settled_heap import FROZEN_GROWTH_FORCING_WALK, FROZEN_GROWTH_WORTH_SETTLING, SETTLED_HEAP, WHOLE_WALK_QUIET_TIMES, SettledHeap
 
 
 class Held:
@@ -182,12 +182,23 @@ with describe("the heap settled after a graph is built"):
                 self.walks = True
                 expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
 
+        # Card 594188cee54d: on a busy server the walk made at the first moment between two calls held the call that
+        # came next for the whole walk, about 10 s on the live heap, so board.overview and a ping took 12 to 24 s.
         with describe("then no quiet moment comes for the longest wait, though at moments no call is answered"):
 
-            with it("walks the whole heap at such a moment"):
+            with it("walks nothing at such a moment"):
                 self._settled_by_a_heap_looking_often(longest_wait_seconds=0.0)
                 self.walks_without_quiet = True
-                expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
+                expect(_eventually(lambda: "collect" in self.collector.calls, seconds=0.05)).to(be_false)
+
+            with describe("with more objects frozen since the last whole settle than force a walk"):
+
+                with it("walks the whole heap at such a moment"):
+                    self._settled_by_a_heap_looking_often(longest_wait_seconds=0.0)
+                    self.collector.young = FROZEN_GROWTH_FORCING_WALK + 1
+                    self.heap.settle_new()
+                    self.walks_without_quiet = True
+                    expect(_eventually(lambda: "collect" in self.collector.calls)).to(be_true)
 
         def _settled_by_a_heap_looking_often(self, longest_wait_seconds: float) -> None:
             self.heap.stop_waiting()
@@ -197,6 +208,33 @@ with describe("the heap settled after a graph is built"):
 
         def _walks(self, quiet_seconds: float | None = None) -> bool:
             return self.walks or (quiet_seconds == 0.0 and self.walks_without_quiet)
+
+    # Card 594188cee54d: a walk of the whole heap no call can come between took 1.3 s on a clone's server and about 10 s
+    # on the live one, and a quiet moment of 2 s before it did not keep the next call from arriving part way.
+    with describe("after a whole settle that walked the heap for seconds"):
+
+        with before.each:
+            self.collector = _Collector()
+            self.now = 100.0
+            self.quiets_asked: list[float | None] = []
+            self.collector.collect = self._collected_in_five_seconds
+            self.heap = SettledHeap(self.collector, self._walks_asked, clock=lambda: self.now)
+            self.heap.settle()
+            self.quiets_asked.clear()
+
+        with it("walks the heap again only after no call was answered for several times as long"):
+            self.heap.settle()
+            expect(self.quiets_asked).to(equal([5.0 * WHOLE_WALK_QUIET_TIMES]))
+
+        def _collected_in_five_seconds(self, generation: int = 2) -> int:
+            self.collector.calls.append("collect" if generation == 2 else f"collect {generation}")
+            if generation == 2:
+                self.now += 5.0
+            return 0
+
+        def _walks_asked(self, quiet_seconds: float | None = None) -> bool:
+            self.quiets_asked.append(quiet_seconds)
+            return True
 
     # Issue #210: settling after a warm read restored a 214 MB saved graph walked every object of the cdd server, over a
     # second in which every call waited for the interpreter.
