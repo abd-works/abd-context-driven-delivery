@@ -1,0 +1,221 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T18:50:53.786835+00:00",
+  "prompts": [
+    {
+      "id": "589cbdc36d95",
+      "text": "Found by the lead's whole unit run at 67b6364a4 (825/825 files passed): test.ps1 reported 'Left in its temporary folder: 177 (cdd-s-0cqt6i4_, cdd-s-0wu9chyj, cdd-s-1fhvnjtw, cdd-s-1hp97n0p, cdd-s-1rw8gd77, and 172 more)' for batch b38, and 'Left in its temporary folder: 1 (elsewhere)' for batches b24 and b8; the run removed them, but a spec run without test.ps1 leaves them in %TEMP%, as filled the drive before. The b38 batch's output just before it holds the fidelity-file-lists and session-branch examples (cdd-s-fidelity-file-lists-below-*, .sessions/alpha-2). Find which spec files make cdd-s-* projects without removing them (the batch's file list is in test.ps1's run output; or grep for the cdd-s- prefix in the session spec support), make each remove its own project or share one per describe, and find what b24 and b8 leave 'elsewhere'. Reproduce: powershell -NoProfile -File scripts/test.ps1 -Path <the files> and read what the run names as left.",
+      "steps": [
+        {
+          "text": "Find which space/session spec files leave cdd-s-* projects: traced every SPEC_FOLDERS folder to its spec line; session_spec (154), session_log_spec, handoff_spec, idea_file_spec, session_graph_spec (45), validation_reports_spec, and RefundOrderSession (practice_session_output_spec, proposed_roots_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Make each spec remove its own projects: SPEC_FOLDERS.since() / FoldersMadeSince.remove() in each describe's before/after.each; RefundOrderSession.close removes its project",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Find what b24 and b8 leave 'elsewhere': ShownStoryMap wrote elsewhere/far.dc.html beside its RuleFixture root, i.e. in TEMP (drawio_story_map_spec, whiteboard_story_map_spec); now made within a folder of its own (RuleFixture within=)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Ran the 11 changed spec files through test.ps1: all passed, nothing left; committed d45a6d8e9, on origin/main",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Safe: the cleanup only removes folders each test made itself. Three small risks, being fixed by the Graph robot:\n1. A folder made by a shared helper or another thread during a test would be removed with it.\n2. In two test files a failed setup shows a cleanup error instead of the real one.\n3. One story map test helper's folder is removed only when Python frees it.\n(A fourth point, how long the cleanup takes, needs no change: every changed test stayed within its time budget.)\nNothing to decide: tick it to accept.\nReferences: d45a6d8e9; fix card 34fea16350ee; spec_folders.py; session_spec.py, session_log_spec.py; shown_story_map.py. \u2014 answered 2026-12-14: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: the cleanup only removes folders each test made; three small risks being fixed"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Unit specs remove the session projects they make"
+    },
+    {
+      "id": "1007893c108e",
+      "text": "The person's decision (2026-12-14): turn on Windows' LongPathsEnabled and drop LongPathReach (harness/graph/file_lines.py, 11bb16d6c), which sets the undocumented PEB IsLongPathAwareProcess flag on import. Remove LongPathReach and every caller and spec of it (no alias left). In its place, when a read of a path over 260 characters fails on Windows because LongPathsEnabled is 0, raise a named failure that names the path and gives the command that turns the setting on (Set-ItemProperty -Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem\" -Name LongPathsEnabled -Value 1, then restart Windows), so a machine without it is told how to fix it rather than missing files silently. Starts only once the person says the setting is on and Windows has restarted: check with (Get-ItemProperty HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem).LongPathsEnabled first.",
+      "steps": [
+        {
+          "text": "[human review] The person turns on LongPathsEnabled and restarts Windows \u2014 answered 2026-12-14: \"Accepted\"",
+          "state": "done"
+        },
+        {
+          "text": "Confirm the setting reads 1 and a 262-character story file reads without the switch: LongPathsEnabled 1, RtlAreLongPathsEnabled 1, the 262-character show_only_chosen_stages... story test exists and reads in python -I without importing file_lines",
+          "state": "done"
+        },
+        {
+          "text": "Remove LongPathReach and its specs; add the named failure with the command: LongPathReach, LONG_PATH_REACH, LongPathsNotReached gone; FileLines reads the plain path and raises LongPathsSwitchedOff (LongPathsSetting, LONG_PATHS, registry read once) for a missing file of 248+ characters on a machine with long paths off",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering",
+              "bdd"
+            ],
+            "fidelities": [
+              "clean-engineering-code",
+              "bdd-development"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran file_lines_spec, violation_spec, node_source_spec, graph_reads_spec, file_texts_spec, test_ps1_heavy_spec, scenario_file_long_path_heavy_spec: all passed; committed 3e24edfd6, on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "CDD relies on the Windows long-path setting instead of its own switch"
+    },
+    {
+      "id": "34fea16350ee",
+      "text": "Review of card 589cbdc36d95 (d45a6d8e9) found: (1) space/session/spec_support/spec_folders.py (remove_from, _made) removes by position in one process-wide list, so a shared fixture built lazily through SPEC_FOLDERS mid-example, or a folder another thread makes, is removed by the next after.each; record the thread that made each folder and remove only that thread's, with an example. (2) space/session/session_spec.py lines 91-98 and session_log_spec.py lines 47-54, 281-288, 325-334 set self.made = SPEC_FOLDERS.since() after ExampleHome(), so when ExampleHome() raises, after.each fails on a missing self.made and hides the real error; set since() first. (3) cdd_guidance/practices/stories/model/fixtures/shown_story_map.py line 60 leaves its folder to garbage collection; give it close() and call it in an after.all in drawio_story_map_spec.py (~736) and whiteboard_story_map_spec.py (~139). Spec code only.",
+      "steps": [
+        {
+          "text": "Make SPEC_FOLDERS remove only folders made by the calling thread, with an example",
+          "state": "in_progress"
+        },
+        {
+          "text": "Set since() before ExampleHome() in session_spec and session_log_spec",
+          "state": "pending"
+        },
+        {
+          "text": "Give ShownStoryMap close() and call it in after.all of the drawio and whiteboard story map specs",
+          "state": "pending"
+        },
+        {
+          "text": "Run touched specs, commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "[review summary] Safe and done: the test cleanup now removes only folders its own test made, and a failed setup shows its real error. Small leftovers, queued for Graph:\n1. Two threads cleaning up at the same moment could lose track of a folder, so it stays until the test run ends.\n2. Python can reuse a finished thread's number, so a new thread could remove a dead thread's leftover folder. Very unlikely.\n3. The story map tests still hide a failed setup behind a cleanup error.\n4. Many other session tests still make projects with no cleanup at all, so the temp folder still fills.\n(A fifth point, closing an old project twice, is harmless and needs no change.)\nReferences: bb755a1bd, 265347d7a; spec_folders.py; drawio_story_map_spec.py, whiteboard_story_map_spec.py; checkout_worktrees_spec.py, current_session_spec.py. \u2014 answered 2026-12-14: \"Accepted\"",
+          "state": "done",
+          "title": "Safe and done; four small leftovers queued for Graph"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Spec folder cleanup removes only what the example made, and says why it failed"
+    },
+    {
+      "id": "53dbd3b2912d",
+      "text": "The person (2026-12-14): \"accept messages and decision messages aren't clear \u2014 improve guidance for the queue bots; this needs to be readable by a person!\" Example of the problem, the review summary the lead put on card 589cbdc36d95: \"d45a6d8e9: spec code only; FoldersMadeSince.remove() deletes only cdd-s- folders made after its start point\u2026 Risks: (1) spec_folders.py removes by position in one process-wide list\u2026\" \u2014 commit ids, class names and file:line numbers before the person learns what is at stake or what to decide. Change the guidance where it comes from: the prompt queue's text that tells the lead to add a \"[review summary]\" step and the decision steps (tools/prompt_queue, the hook and queue tool docstrings that write those instructions), and the robot briefs (.cdd/global-robot-brief.md) for how a robot words an open question, a decision and its done report. What each must say, in plain English the person reads without opening the code: first line, the verdict or the question in a sentence (is the work safe, what needs deciding); then each problem as one short line saying what could go wrong for whom, in plain words; the choices with the recommended one first; file names, class names, commit ids only after that, as references. No AI jargon, the banned words list applies. Add a failing then passing example to the spec of the text that writes these instructions, and update the existing summary on card 589cbdc36d95 to the new form as the worked example.",
+      "steps": [
+        {
+          "text": "Find every place that tells the lead or a robot how to word a review summary, a decision and a done report: found queue-instructions.md (sections Queue, Sub-agent mode, Hand out, No answer to a decision, Review a robot's card, filled by standingWords and the calls in prompt-queue.ts), prompt_queue.py docstrings (item.add_step, item.wait_on_person, item-step.set_title), robot-brief.md (human review bullet, Report form), .cdd/global-robot-brief.md",
+          "state": "done"
+        },
+        {
+          "text": "Write a failing then passing example in prompt_queue_spec.py for the plain-English form of the review summary and decision instructions: 6 examples failed for the right reason, then passed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Rewrite the instructions to the plain-English form: new section 'Write for the person' in queue-instructions.md, filled into Queue, Sub-agent mode, Hand out, No answer to a decision and Review a robot's card; docstrings of item.add_step, item.wait_on_person, item-step.set_title; global brief section 'Writing what the person reads'; robot-brief.md human review bullet and Open questions line",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit and push: prompt_queue_spec.py, robot_brief_spec.py and claude plugin test (562 pass) green; commit 6750349e7 on origin/main",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite the [review summary] on card 589cbdc36d95 in the new form with item-step.edit, as the worked example",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Review summaries and decisions a person can read at a glance"
+    },
+    {
+      "id": "cafed8deebfe",
+      "text": "Review of card 34fea16350ee: space/session/spec_support/spec_folders.py remove_from (about lines 60-66) rewrites the shared list of made folders in two steps with no lock, so a folder another thread adds in between is dropped from the list and left behind until the process ends. Also the thread is recorded by its number, which Python reuses, so a new thread could remove a dead thread's folder (`_kept`, `since`). Guard the list with a lock and record the thread object (or a counter of its own) instead of its number. Example for each.",
+      "steps": [
+        {
+          "text": "Add examples for lost folder and reused thread number",
+          "state": "in_progress"
+        },
+        {
+          "text": "Guard list with lock, record thread object",
+          "state": "pending"
+        },
+        {
+          "text": "Run spec_folders_spec, commit",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Folder records kept safely when threads clean up at once"
+    },
+    {
+      "id": "b7dfe5f0c7a7",
+      "text": "Review of card 34fea16350ee: drawio_story_map_spec.py (~743) and whiteboard_story_map_spec.py (~148) call self.shown_map.close() in after.all; when before.all fails, after.all fails on the missing attribute and hides the real error. Close only when it was made (getattr), as the session specs now do.",
+      "steps": [
+        {
+          "text": "Guard both after.all hooks",
+          "state": "pending"
+        },
+        {
+          "text": "Run both specs through test.ps1; commit --only, push, verify on origin/main",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Story map tests show a failed setup's own error"
+    }
+  ]
+}

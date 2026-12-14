@@ -1,0 +1,228 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T20:22:17.388721+00:00",
+  "prompts": [
+    {
+      "id": "5e25bd03c722",
+      "text": "Issue https://github.com/abd-works/abd-context-driven-delivery/issues/228, report .sessions/main/debug/debug-20261214T204500.md. The server's thread 'read-rest-of-graph' (harness/graph/graph_reads.py _read_rest/_rest_read, line 475 on) held the interpreter 17 s taking the whole graph's answer from its worker, so board.overview and server-health.report held their threads past 10 s. The 2026-12-11 plan measured 'server taking the whole answer 7.5 s'. Fix: take the answer in slices letting go of the interpreter between them, or keep nodes in the worker and take only what a call asks; failing heavy spec first on a small throwaway project (another chat's call answers within 1 s while the rest is taken; no server thread holds the interpreter over 1 s). Review for the person: the server log after a whole read, with no hold warning.",
+      "steps": [
+        {
+          "text": "Reproduced for real (scratchpad probe.py): taking the rest's whole answer was already mostly sliced (JsonPartsRead, edge.record_all through BACKGROUND_RUNS.through); 49 MB TS project: 0.72 s Python in all, partial repo copy 29,000 nodes: 0.99 s. Live 17 s coincides with issue 227's 14 GB heavy spec (server.log: heartbeat stale 19:51-19:53Z right after the views-first read at line 1013), which inflated every thread's held seconds. Two unpaused parts that grow with the graph: RecordsRestored.finished's violations and waited edges, and SettledHeap._freeze_counting_young listing every young object (gc.get_objects(0)) after the take",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec rest_answer_taken_heavy_spec.py on a generated 24 MB project (ProcessTreeMemory budget 2 GB): calls beside the take answer within 1 s; no thread holds the interpreter over 1 s; the rest never runs Python 0.1 s without a pause. Red at 0.11 s (settle's listing), and red when BACKGROUND_RUNS.through is turned off (0.36 s)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Fixed: RecordsRestored.finished pauses between violations and waited edges; SettledHeap counts the youngest generation by gc.get_count()[0] (exact after a paused restore), never listing it; settled_heap_spec red-then-green example; HeapCollector fake given get_count; module-context.md updated. Heavy spec green, longest run 26-59 ms",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs green (settled_heap, saved_graph, graph_reads, rest_answer_taken_heavy); bbbd6e038 pushed, on origin/main; comment and close issue 228, report Status: resolved",
+          "state": "done"
+        },
+        {
+          "text": "(Lead, first) graph_reads_spec examples failing since d5cf3d47a: spec out of date (graph stands on a hard link to its saved file, #225); compared by identity; 766ce477f pushed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Warmup",
+      "title": "Taking a whole read's answer never holds every chat's calls"
+    },
+    {
+      "id": "108ae869df48",
+      "text": "The person: \"I see a lot of issues with the profiler going through stories But what about going through modules I go through a module and change it to a new file what happens if I go and change a class What happens does it go through every single story scenario to find out the edge changes I'm very suspect that all you found were problems in the story area but nothing in the bounded context Domain Aggregate User Experience or module area\". The first sweep (card d2c445eabbdd) profiled a slice of story_tests, harness/graph and tools/prompt_queue with the main session's practices (DDD, UX and BDD are off there), so it could only find Stories and code passes. Profile, on a throwaway project with EVERY practice and overlay switched on and real content for each (module cards, class cards and drawio, domain model and bounded-context map, ux.json and screens, BDD specs, story map, scenarios, story tests), each kind of change both by node tool and by hand, one at a time, and the refresh after it: Clean Engineering: a module renamed, a module's dependency changed, a class moved to a new file, a class renamed, a member added, a method body changed, a code file added and deleted; DDD: a bounded context renamed, an aggregate added and moved, a domain class's property renamed; UX: a screen renamed, a control moved, an interaction added; BDD: a describe renamed, an it added; Stories: a scenario step renamed. For each: time, what it reads, what it re-links across practices (does a class change re-link every story step, every scenario, every screen?), and whether it walks the whole of any practice. Report a table ordered by time, with the whole passes found and a one-line fix each; the lead files the fixes.",
+      "steps": [
+        {
+          "text": "Built the throwaway project (scratchpad sweep-108ae869df48, own CDD_HOME): 821 files, story map + thin slice, all story_tests, harness/graph, markdown, process with cards and drawio, harness ux.json, trip domain model + context map; every practice on, cdd_architecture + tdd overlays. Whole read 98 s; 29,789 nodes (Stories 12,033, CE 12,018, BDD 5,198, UX 458, DDD 82)",
+          "state": "done"
+        },
+        {
+          "text": "Profiled 18 change kinds by tool and by hand, in process with cProfile. Node tools 0.03-0.35 s and the refresh after them reads nothing (0.25 s manifest check). Hand refreshes 0.46-8.2 s. A code or DDD change re-runs Stories and UX link passes over every step (8,307) and every interaction (1,544). Tool failures: module.rename and module.set_dependencies (format ''), ooad-class.rename of CappedLogFile (OwnLinesNotWritten)",
+          "state": "done"
+        },
+        {
+          "text": "Wrote the section \"Sweep 2: every practice's edits, by node tool and by hand\" at the end of .sessions/main/performance-plan-20261211.md (uncommitted, for the lead to commit): the coverage table, 10 whole passes with file:line and fix, 3 failing node tools, and 5 proposed heavy budget specs, one per practice",
+          "state": "done"
+        },
+        {
+          "text": "Report the table and every whole pass found, ordered by time, to the lead; remove the scratch folder",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sweep",
+      "title": "Every practice's edits are profiled, not only the story map's",
+      "is_open": true
+    },
+    {
+      "id": "db076cdd44df",
+      "text": "Follow-on of card 89dfd44e949c (taken off the queue, so the step could not be added there). The person accepted it: \"yes as well as ovelays\". Extend node-tools-first to the overlays: the TDD supplement's and every pattern's instructions (CDD architecture, Claude Code mod, LERN, MERN, OSS portal) name the node tools of each practice the overlay works on, say to use them first, write by hand only what no tool writes, and report a missing or failing tool. Failing example where the guidance is generated, then the code.",
+      "steps": [
+        {
+          "text": "Read: TDD (PracticeSupplement) builds its instructions from its overview, guidance and fidelity sections; a pattern from PracticeGuidance.instructions. TDD works on the practices its front matter's supplements: names; a pattern on the practices its practices/ folders name, where its graph overlay keeps its rules.",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples written and seen failing: tdd_spec 'whose own instructions an agent reads' (names ooad-class, story, description and domain-class tools; says first and mcp-fail-loud) and cdd_architecture_spec 'whose instructions an agent reads' (CDD architecture names ooad-class.new_member and epic.new_story; Claude Code mod names domain-class.new_member)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Built: NodeToolsSection (node_tools.py) writes the Node tools section for a fidelity and an overlay alike; PracticeGuidance.worked_practice_keys (none for a practice), PracticeSupplement's from supplements:, Pattern's from practices/ folders; PracticeGuidance.worked_node_tools ends a pattern's and a supplement's instructions",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Specs pass: tdd_spec, cdd_architecture_spec, cdd_claude_mod_spec, lern, mern, oss_portal specs, guidance_spec, practice_supplement_spec, guidance_instructions_spec, model_files_spec. Commit 2bbad8ff0 pushed, on origin/main. A reinstall carries it into the IDE rules (lead's)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Guidance",
+      "title": "Overlays tell their user to use the node tools first"
+    },
+    {
+      "id": "09f8b595fdf9",
+      "text": "Found by the Stories robot on card 9dd645c9121d. epic.edit_description(file=\"story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose_and_hand_off_session_story.test.md\", read_path=\"interact-with-generated-content-using-guidance-panel/choose-and-hand-off-session\", ...) answered \"StoryNodeNotFound: no Epic 'interact-with-generated-content-using-guidance-panel/choose-and-hand-off-session' on its story map\". The map holds Choose And Hand Off Session as an empty sub-epic (.context/story-map.md line 1280, a conforms-to-schema violation), while its scenarios file sits in the work-in-a-session folder; graph.return_nodes gives it no children. Find how the graph reads a sub-epic whose scenarios file sits in another sub-epic's folder; failing example; then move the file with epic.move_story_tests so the folder matches the map. Also fix the old-folder pointer in the docstring of space/kanban/session_board_examples.py line 13.",
+      "steps": [
+        {
+          "text": "[interruption] The chat bar editor apps' story file: its six stories are on no map line, retired on 2026-12-07 (Open Any UI and Select Parent UI To Drive Synchronization replace them); the map's own folder already has its scenarios file (Open UX Design In Claude Design), so no move applies. Lead chose 1: the areas behaviour lives in Open Any UI (done) and Select Parent UI To Drive Synchronization; the retired file and its four story tests are left alone, deleting them waits on the person's word (lead asking). Session robot a8e636eefbb998333 told it need not rewrite the three chat-bar scenarios",
+          "state": "done",
+          "title": "First: the chat bar editor apps' story file the map does not reach",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Read how the graph places it: no read defect. The folder gives a story's path (story_path_in), so the file's Switch Session and Restrict Actions To Active Session are read, rightly, as Work In A Session's stories; its heading '# Sub-epic: Choose And Hand Off Session' was stale text, and the map's Choose And Hand Off Session was an empty leftover sub-epic (conforms-to-schema). Lead approved: merge and remove",
+          "state": "done"
+        },
+        {
+          "text": "epic.remove took the empty Choose And Hand Off Session sub-epic off the map (markdown and drawio; whiteboard unchanged)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "Merged the two stories' scenarios into work_in_a_session_story.test.md by hand (no node tool moves a story's section between two scenarios files); graph reads them there. Story tests renamed work-in-a-session.story.*; map Replaces links via story.edit_description; sub-epic description via epic.edit_description (it replaced the Domain terms block too, put back by hand); session_board_examples.py docstring. validate.validate edited_only hung past a minute (still_running), reported; the graph's rule statuses on the moved scenarios pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "repair"
+            ]
+          }
+        },
+        {
+          "text": "work-in-a-session.story.domain.spec.py passed (1 example); 3835c007b pushed, on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "A sub-epic whose scenarios sit in another sub-epic's folder is reached by node tools"
+    }
+  ]
+}

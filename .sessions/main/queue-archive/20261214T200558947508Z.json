@@ -1,0 +1,951 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T20:05:58.947508+00:00",
+  "prompts": [
+    {
+      "id": "00ac0115993a",
+      "text": "The person (about card ddcb27ec9427): research online best practice for keeping a persistent task list in step with independent sub-agents (how agent frameworks and Claude Code's own task tools let a sub-agent plan, add and tick its own steps, versus a lead fixing them up front), compare with how the queue's cards and steps work today (robot-brief.md, item.set_steps, item.add_step, item-step.done), and answer: should a robot have more room to build its steps as it goes, terser instructions, or both. Write a short recommendation, verdict first, with sources, in .sessions/main/task-steps-sync.md; change no code.",
+      "steps": [
+        {
+          "text": "Research best practice online: Claude Code's Track todos page (newer models get no to-do tool by default), Anthropic's multi-agent research system (lead gives objective, format, limits; sub-agents plan and re-plan; plan kept in memory), Magentic-One (task and progress ledgers, re-plan after stalls)",
+          "state": "done"
+        },
+        {
+          "text": "Compare with the queue today: two lists kept, whole-list rewrites to record findings, the wrong item-step.on mechanics (fixed), lead-written steps before the robot reads the code, long step rules",
+          "state": "done"
+        },
+        {
+          "text": "Wrote .sessions/main/task-steps-sync.md, verdict first, sources last; commit 0e80f57f5 on origin/main",
+          "state": "done"
+        },
+        {
+          "text": "[answered] The person (about card ddcb27ec9427): research online best practice for keeping a persistent task list in step with independent sub-agents (how agent frameworks and Claude Code's own task tools let a sub-agent plan, add and tick its own steps, versus a lead fixing them up front), compare with how the queue's cards and steps work today (robot-brief.md, item.set_steps, item.add_step, item-step.done), and answer: should a robot have more room to build its steps as it goes, terser instructions, or both. Write a short recommendation, verdict first, with sources, in .sessions/main/task-steps-sync.md; change no code. \u2014 answered 2026-12-14: \"Iagree wihti please comsolidatesth itsm with my commnts on queu sizing guidabce\"",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Recommend how robots keep their card's steps in step with their work"
+    },
+    {
+      "id": "d1966d5d81a2",
+      "text": "Defect https://github.com/abd-works/abd-context-driven-delivery/issues/224 (read it and its comment in full), blocking the Performance overlay chat (chat 3ee2a546-513c-4343-adf5-0e7b6fa5efd3; worktree C:\\dev\\abd-context-driven-delivery-worktrees\\performance-overlay-d2f0df, branch cdd/performance-overlay-d2f0df, session performance-overlay). Reproduce: ticket.create \"Performance overlay\" made a new worktree and session; after sessions.switch the first node tool call, story-map.new_epic {file: \".context/story-map.md\", name: \"Measure Work Against Targets\"}, answered still_running for over ten minutes while the graph worker (harness.graph.graph_worker --kept) rose past 1.5 GB. The session folder holds no graph.json while main's .sessions/main/graph.json (252 MB) was saved that day, so the new session read the whole repository from scratch. Nothing was written and the calls were not in session.log.\n\nThe person's direction, word for word: \"send a bug to graph nodes epics - this is likely better session guidance as well as code defect\n* when starting a session ai determnins not only where new stuff is going but what existing *stuff is impacted*\n* that determines the root(s) of your session and practices\n* in a complex repo like CDD, you will need the overall story map, and the stroies ddertails of epics sub epics  scenarios impacted!\n* te same goes for every opther model being used!Q eg modules and models code of the areas that are inpaced\n* you dont create NEW empty models! you add to the existing!@\n* The KG you create is really a filter of the overall one; what is easier / less confusing for AI ? one KG er repo thatis reop-filterd to what we want or a n created just for session?)\"\n\nTwo parts. (1) Session guidance: opening a session decides where new work goes AND which existing nodes it changes in every practice on (the story map with the epics, sub-epics, stories and scenarios touched; the modules, models and code of the areas touched), and those set the session's roots; new work is added to the existing models, never to new empty ones. (2) Code: a session's graph is a filter of the repository's one graph, or one per session; decide which is clearer for an agent, build it, so a new ticket worktree never reads from scratch: it starts from the saved graph of the commit it branched from and refreshes only the files git says differ, reporting progress while it loads. Also: prompt-queue.add is not published by the cdd server (\"ToolNotEnrolled: prompt-queue.add is not a tool the cdd server publishes\"); check whether issue 223's fix touches it and queue it if not. When shipped, reply to chat 3ee2a546-513c-4343-adf5-0e7b6fa5efd3 and comment on issue 224.",
+      "steps": [
+        {
+          "text": "Find why a new ticket worktree reads from scratch: found GraphReads.open_saved reads only the session's own graph.json (kept_in); none there, so current() read the whole repository. A saved graph names its checkout only in each practice's source_root and the manifest (project, graph key); overlays name the CDD code's pattern folders and stay",
+          "state": "done"
+        },
+        {
+          "text": "CDR written: harness/graph/.context/cdr/0007-one-graph-per-checkout-started-from-the-repository-graph.md (one graph per checkout, started from the repository's saved graph; session a filter by three areas: primary area of change, areas impacted, areas depended on)",
+          "state": "done"
+        },
+        {
+          "text": "Fix shipped in 107852800 (needs cdd restart, no install): SeedGraph/CheckoutMove/MovedRecords (harness/graph/seed_graph.py), GraphReads.open_saved(folder, seed) starts from main's .sessions/main/graph.json moved under the checkout and saves it, SessionGraph._repository_graph names it; seed_graph_spec.py passes. Real run on a scratch worktree: open from seed + save 6.2 s. Then current() in process took 131 s (336 s profiled) refreshing only the ~50 differing files: the refresh itself is costly here, Clean Engineering call_links.link relinks every call (84 s) and a story map change rereads every story test (67 s) - Graph robot's area, reported to lead. Issue 224 commented, chat 3ee2a546 told",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "HANDED OFF, resume here. Session three areas in place of roots (primary area of change, areas impacted, areas depended on), kept in session.json as node paths; remove every session root with no legacy API (51 files name session_roots/set_up_roots/propose_roots/add_root/choose_root/use_default_root: harness/guidance/guidance.py PracticeGuidance.session_roots, harness/graph/practice_reading.py folders_read, harness/graph/graph_reads.py, space/session/practices/practice_session_output.py and proposed_roots.py, space/session/session.py, space/kanban/ticket.py, session_board_tiers.py, knowledge_graph_examples.py, tools/error_display/failure.py, harness/.context/editor-apps/*, tdd module_tiers_examples.py, plus specs and docs). Removing roots also makes every session's graph key match main's, so every seed is usable. Guidance for sessions.switch and session.set_up_roots: read the repository graph to set the areas (impacted = nodes linking to the primary area, depended on = nodes it links to), confirm with the person, add to existing models. Names are the person's own; split into several cards",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "prompt-queue.add checked: not a defect and not issue 223's (223 is $.model.fork nothing-to-fork). The prompt-queue.* toolset was replaced by queue.*/bot.*/item.*/item-step.*; no source names prompt-queue.add any more (only the generated .claude/diagnostics.json history). The calling chat used the old name; its tool is queue.new_item. Not queued",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "A new ticket's session starts from the repository's graph, rooted in the work it changes",
+      "is_open": true
+    },
+    {
+      "id": "f96533aacb4a",
+      "text": "Review of card 34fea16350ee: many specs still make an ExampleHome or project with no SPEC_FOLDERS.since() cleanup, such as space/session/checkout_worktrees_spec.py:37 and current_session_spec.py:32, so the temp folder still fills. Find every unit spec that makes an ExampleHome or cdd-s- project without removing it (grep, then the tracer used on card 589cbdc36d95), and give each the since() / remove() pair, since() before ExampleHome(), with after.each guarded. Report the folders left per run before and after.",
+      "steps": [
+        {
+          "text": "List the specs that leave projects, with counts",
+          "state": "pending"
+        },
+        {
+          "text": "Add the cleanup pair to each",
+          "state": "pending"
+        },
+        {
+          "text": "Run each touched spec through test.ps1 with nothing left; commit --only, push, verify on origin/main",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "Every session test removes the project it makes"
+    },
+    {
+      "id": "ddcb27ec9427",
+      "text": "The Queue robot followed the robot brief, which says item-step.on(step=N) marks step N under way, but the tool marks step N done and starts the step after it, so it ticked its own step 2 by mistake and had to undo it with item.set_steps. Make the brief and the tool agree: either the brief names the call that only marks a step under way, or item-step.on is changed so step=N marks N under way. Choose the one that keeps the fewest tools, change every caller and doc in one pass, with an example seen failing first. Also find why card 53dbd3b2912d showed is_waiting true with nothing waiting on the person. References: tools/prompt_queue/hooks/queue/robot-brief.md, 'Work the card', second bullet; item-step.on in tools/prompt_queue/prompt_queue.py.\n\ncan we consider tebest way to synch wit  how the agents manage their tasks steps? does t e bo needmore leeway to build stesp as they go? or is it terserinstructins ? before doing th s pelae analyze using iknlnie researxh best praxctice for syncinh a persitennt taks list wit  independnant sub nbaenbt",
+      "steps": [
+        {
+          "text": "Find why 53dbd3b2912d showed is_waiting true: Item.is_waiting means 'waits to be done' (open, not asking the person, not waiting on a chat), the queue pointer's to-do flag, not 'waits on the person'; so true was right for an open card. The name misleads; report, no change here",
+          "state": "pending"
+        },
+        {
+          "text": "Failing examples first: item-step.done marks the step done and puts the next pending step under way; the band's down arrow calls item-step.done; the robot brief names no item-step.on. 5 examples failed for the right reason",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Remove item-step.on (fewest tools): ItemSteps.done starts the first step not done when pending, step 0 = pointer; band down arrow calls item-step.done; robot brief, prompt-queue.ts comment, story-map.md and tools module context updated in one pass",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Ran prompt_queue_spec, robot_session_spec, robot_brief_spec, bot_pause_spec (507 passed) and claude plugin test (562 passed); commit 369e9d98e on origin/main",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Robots can mark a step under way without ticking it"
+    },
+    {
+      "id": "3bab2c4443e3",
+      "text": "Item.is_waiting in tools/prompt_queue/prompt_queue.py means 'still to be done', and every open card shows true, so the lead read card 53dbd3b2912d as waiting on the person when nothing was. Rename it to is_to_do everywhere in one pass with no alias: prompt_queue.py, types/index.d.ts, the band code, the page data, register.test.tsx (~line 75) and every spec and doc. Example seen failing first.",
+      "steps": [
+        {
+          "text": "Find every use of the queue's is_waiting: prompt_queue.py, prompt_queue_spec.py, types/index.d.ts, prompt-queue.ts, register.test.tsx, band-speed.test.tsx, stop_at_human_step story test, tools module-context.md, tools-model.md and .drawio. Not the queue's: harness/agent_tools/thread_waits.py, harness/graph (other classes), canvas graph.js copies of them; cdd_guidance/catalog html is generated",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples first: the specs and story test read is_to_do (19 failed with AttributeError)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Rename Item.is_waiting to is_to_do in one pass, no alias; also: item-step.done no longer starts a human step it reaches (regression from ddcb27ec9427 caught by the stop-at-human-step story test), with a spec example",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "prompt_queue specs, bot specs, queue_page_spec and the story test passed (515); plugin test 562 passed; commit 89b52bdc6 on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "A card's 'waiting' flag says what it means: still to be done"
+    },
+    {
+      "id": "ae91dbd23c4f",
+      "text": "Follow-up of card f96533aacb4a: 220 folders are still left at the end of a run by 49 unit specs that make folders in helper functions, inside an it, or at module level (drawn_map_spec.py 48, code_measures_spec.py 15, simultaneous_node_edits_spec.py 14, story_map_replay_spec.py 9, catalog_examples_spec.py, thin_slice_render_spec.py, links_followed_spec.py, drawio_scanner_spec.py, architecture_rules_spec.py 8 each, 40 more with 7 or fewer), plus the story tests under story_tests and tools/prompt_queue/prompt_queue_spec.py. Fix each by hand so it removes what it makes (move the making into a before hook with the since()/remove() pair, or remove in the it), then measure again with the per-file runner. Report folders left before and after.",
+      "steps": [
+        {
+          "text": "Recreate per-file runner, measure the 49 remaining specs",
+          "state": "in_progress"
+        },
+        {
+          "text": "Fix the 49 remaining specs by hand, biggest first, run and commit",
+          "state": "pending"
+        },
+        {
+          "text": "Fix story tests under story_tests, measure, run, commit",
+          "state": "pending"
+        },
+        {
+          "text": "Fix tools/prompt_queue/prompt_queue_spec.py alone (re-read first), commit, push, verify, delete runner",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Lead, 2026-12-14: harness/installation/installer_heavy_spec.py passed, but test.ps1 reported \"1 spec batches left folders in their temporary folder (listed under each batch): this run removed them, a run without test.ps1 leaves them in %TEMP%\". Give it the same cleanup once the unit specs are done.",
+          "state": "pending",
+          "title": "The installer heavy spec leaves folders too"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "The last 49 specs and the story tests remove the folders they make",
+      "is_open": true
+    },
+    {
+      "id": "0b97ea5540f5",
+      "text": "The person (2026-12-14), word for word: \"add to queue bot as well items have very little granularity guidance some asre quick and some take days; please size items in queue so an individual item is done in about an hour - with an eye to what specific feedback can be provided to the human - shape items so there are descree units of feedback and review; if practices being used (and there shoulds al,most always be - focu arounbd hte feedback the pracxtice can proivide\"\n\nAdd sizing guidance where items are made: the queue's instructions to the lead (queue-instructions.md: Queue, Hand out, Review a robot's card), the descriptions of queue.new_item, bot.new and item.split in tools/prompt_queue/prompt_queue.py, and the robot brief (a robot that finds its card is much bigger splits it with item.split and says so). What it must say, in plain English: size each item so one robot finishes it in about an hour; shape it around one discrete piece of feedback the person can review (a story map's new epics, a scenario file, a model drawing, a passing story test, a measured figure), not around a code change; when a practice is in use, which is almost always, cut the item along what that practice shows for review: one fidelity's output for one part of the map, its validate result, its rendered drawing; an item that would take days becomes several, each with its own review; an item of a few minutes is folded into its neighbour. Give a worked example of a too-big card split this way. Add a spec example of the new wording, seen failing first.",
+      "steps": [
+        {
+          "text": "Read where items are made. item.split splits only [interruption] steps, so a robot splits a too-big card with bot.new for its own name and item.move (written that way in the brief and in item.split's description)",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec examples first: 8 sizing examples failed for the right reason (section Size each card, its fills, tool descriptions), then passed; brief examples for the step rules updated",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Sizing guidance and the five short step rules (from card 00ac0115993a) written: queue-instructions.md 'Size each card' filled into Queue, Sub-agent mode, Hand out, Review a robot's card (prompt-queue.ts standingWords and askForReview); queue.new_item, bot.new, item.split descriptions; robot-brief.md 'Work the card' as five numbered rules plus Size. Commit c2124a9ae on origin/main; prompt_queue_spec + robot_brief_spec 480 passed, plugin test 562 passed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Stall check shipped: startAgentTurn schedules a progress check after 20 minutes on the robotChecks counter (the turn's end cancels it), rescheduled while the robot works; when the card's steps (text and state) are unchanged and the lead is in no turn, the lead gets queue-instructions.md 'Check on a stalled robot'. robotOfAgent replaces seven copies of the robot lookup. 7 new examples failed first, then passed; robotStopped drops the turn's progress wait. Plugin test 570 passed, prompt_queue_spec 446 passed; commit a1b283520 on origin/main",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Mark cards 0b97ea5540f5 and 00ac0115993a done once the stall check ships",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Queue items sized to about an hour, each ending in feedback the person can review"
+    },
+    {
+      "id": "28cdd357a536",
+      "text": "The person (2026-12-14), about cdd_guidance/agents/robots/ (strategic-robot.md, tactical-robot.md): \"shouldbe with the queue anbd bots package  not in cdd_guidance\". Move them into tools/prompt_queue (beside the robot brief, e.g. tools/prompt_queue/robots/), and change the installer so it still installs them as the strategic-robot and tactical-robot agents into .claude/agents (and the other IDEs it installs agents for). One pass, no copy or redirect left in cdd_guidance: every caller, spec, doc (AGENTS.md layout, module-context.md) and reference changes. Reinstall into a throwaway folder to show both agents still install with the same names.",
+      "steps": [
+        {
+          "text": "Read how agents install: Installer._install_agents copied every *.md under RepositoryToolsets.agents_folder (cdd_guidance/agents), named by front matter; only installer_heavy_spec and robot_agents_spec named the folder",
+          "state": "done"
+        },
+        {
+          "text": "Failing example first in repository_toolsets_spec.py (AttributeError: no agents_folders), then RepositoryToolsets.AGENT_FOLDERS = cdd_guidance/agents, tools/prompt_queue/robots and Installer._install_agents over each; git mv the two robots and robot_agents_spec.py (ROBOTS = its own folder) into tools/prompt_queue/robots. Not named agents: plugin validate showed a plugin's agents folder loads as prompt-queue:strategic-robot, a second copy",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "References and docs: AGENTS.md layout, root and tools and cdd_guidance/agents module contexts, .context/config.json instruction_files, installer docstring, installer_heavy_spec (also checks strategic-robot installs). Throwaway install for Claude and Cursor: both list strategic-robot.md and tactical-robot.md, identical to .claude/agents' copies; folder deleted",
+          "state": "done"
+        },
+        {
+          "text": "repository_toolsets_spec, robot_agents_spec (in its new folder) and installer_spec passed (40); plugin validate passed and lists no plugin agents; commit a23083311 on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "The robot agent definitions live with the prompt queue"
+    },
+    {
+      "id": "c7fe0ee2eb6e",
+      "text": "[decision required] From card d1966d5d81a2 step 4 and CDR 0007 (harness/graph/.context/cdr/0007-one-graph-per-checkout-started-from-the-repository-graph.md). A session holds three areas in session.json, each a list of node paths across every practice on: primary area of change (the new code, or the packages, stories and epics the work changes), areas impacted (code and stories that use the primary area, to change a little and test again), areas depended on (what the primary area's code uses). Add them with tools to set and edit each area as the work goes on. Paths, never names. Review for the person: a session.json holding three areas and the tool calls that set them.",
+      "steps": [
+        {
+          "text": "Read how session.json keeps typed fields (SessionFields, TestTiers and its tool) and how a node path is found (PracticeNodes.nodes_at_path, by practice): the filter goes in session.json as \"filter\": {area: {practice: [node paths]}}, kept by a SessionFilter part beside TestTiers",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec first: session_filter_spec.py (22 examples) failed on the missing module, then passed; the graph faked at GraphNodePaths.missing. Real run in process on a throwaway story map: a sub-epic path kept, a story's name refused; kept as session_filter_heavy_spec.py for the lead",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Built space/session/session_filter.py (SessionFilter, GraphNodePaths, UnknownAreaError, NotANodePathError, MisshapenFilterError), SessionFields.filter, tools session.areas, set_area, add_to_area, remove_from_area (SessionFilterTools); module-context.md and session-model.md updated",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "session_filter_spec, session_record_spec, test_tiers_spec passed (67); commit 32f6429b5 on origin/main",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does a session.json holding the three areas, set by these tool calls, read the way you meant the filter?",
+          "state": "pending",
+          "title": "Do the session's three areas read as you meant?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "A session keeps three areas of node paths that it can edit",
+      "is_open": true
+    },
+    {
+      "id": "0306b7f9302d",
+      "text": "[decision required] From card d1966d5d81a2 step 4. When a session starts, it reads the repository's knowledge graph to work out the three areas before assuming any: the primary area from what the work adds and changes, areas impacted from nodes that link to it, areas depended on from nodes it links to. It sets them and asks the person to confirm. New work is added to the existing models, never new empty ones. The areas narrow the explorer, instructions, generate's context and validate's default reach; rules and links still run on the whole graph, and validate reaches the whole repository with one switch. Write the guidance of sessions.switch and session.set_up_roots' replacement to say so. Review for the person: opening a real session shows its three areas worked out from the graph, for a yes.",
+      "steps": [
+        {
+          "text": "Failing spec first: 6 unit examples (work out the areas from a primary area, refuse a name, the published tool) failed on GraphNodePaths having no reach, then passed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Built: SessionFilter.work_out and session.work_out_areas; GraphNodePaths.reach walks each practice's edge index (tree edges direct/gathered are no link; containers of the primary area left out; a node under another reached node said by it). Real run on a throwaway shop package: primary shop/cart gave impacted shop/checkout, depended on shop/payment (in session_filter_heavy_spec.py). Commit e612c71b3 on origin/main",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Guidance: session.set_up_areas (read the graph first, find each named or changed node by path, work_out_areas, confirm with the person, add to existing models); switch note 'Areas to set' (SwitchedSession.areas_unset) in place of 'Default roots'; Ticket.set_up_areas prompt, new chat's prompt and the board's 'Set up with the chat' (fillSetUpAreas). session.set_up_roots stays only until card 8844b586850b removes every root API with it; the areas' narrowing of explorer, instructions, generate and validate moves there too, since roots narrow them today",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "set_up_areas_spec, session_log_spec, set_up_roots_spec, session_filter_spec, kanban_spec passed; commit 58d0efabe on origin/main. Not run: ticket-client.spec.ts (vitest) needs the reinstalled adapter (prompts.set_up_areas)",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Opening a session now works out its three areas from the graph and asks you to confirm: is that the conversation you want at the start of a session?",
+          "state": "pending",
+          "title": "Is working out the areas at session start what you want?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "Opening a session works out the three areas from the graph and confirms them"
+    },
+    {
+      "id": "8844b586850b",
+      "text": "From card d1966d5d81a2 step 4, which lists the 51 files. Remove every session's roots with no legacy name kept (no alias, no shim): each caller, spec, tool, doc and the session.set_up_roots tool move to the three areas in one pass. Split by area of code if it is over an hour, each part ending green. Review for the person: no 'roots' left on sessions, and the suite of touched specs green.",
+      "steps": [
+        {
+          "text": "Callers grouped (grep session_roots|set_up_roots|propose_roots|add_root|choose_root|use_default_root, leaving out .sessions, generated catalog html and canvas graph.js copies). Roots do two jobs today: where a practice writes (its folder) and which files the session lists, deletes, validates and reads into its graph. (A) Session outputs: space/session/practices/practice_session_output.py (choose_root, add_root, use_default_root, propose_roots, keep_root), proposed_roots.py, their specs, practices-model.md/.drawio, session.py (set_up_roots, all_files in_roots, delete_file PathOutsideRootsError, check_changed_artifact), files/session_files(_heavy)_spec, session_spec, set_up_roots_spec, spec_support/session_roots_examples.py, session-sketch.md. (B) Graph and guidance, other robots' code: harness/guidance/guidance.py PracticeGuidance.session_roots and session_roots_spec, cdr 0002, practice-guidance-model.md; harness/graph/practice_reading.py folders_read, graph_reads.py, graph module-context and graph-populate-model.md. (C) Board: space/kanban/ticket.py (root_files), session_board_tiers.py, knowledge_graph_examples.py, kanban_tools_spec, kanban-model, the roots dialog (app root-choice-client.ts, root-choice-view.tsx, board-store.ts). (D) Files app: harness/files_app files-page.ts, file-menu.ts, failure-fixes.ts. (E) Others: tools/error_display/failure.py, tdd module_tiers_examples.py and spec, ux_spec, generate_spec, format_alignment_heavy_spec, editor-apps docs. (F) Stories: 'Choose Session And Practice Roots' and 'Choose Ticket Workpath And Roots' on the story map, their scenarios and story tests, open-ticket-sessions shared steps, act_on_files_from_file_menu and send-a-dev-lane story tests",
+          "state": "done"
+        },
+        {
+          "text": "HANDED OFF, resume here. Split into cards of about an hour (bot.new for Session), in this order: (1) Stories: rewrite 'Choose Session And Practice Roots' and 'Choose Ticket Workpath And Roots' as setting the session's areas, scenarios for the person's review; (2) where a practice writes moves from session roots to the repository's .context/config.json (ContextConfig already names each practice's folder; the person: 'add that to the repo'), removing choose_root, add_root, use_default_root, propose_roots, proposed_roots.py and set_up_roots in one pass; (3) the session's listing, delete, after-edit check and graph read narrowed by the three areas in place of roots (needs harness/guidance and harness/graph, Panel's and Graph's code: ask the lead); (4) the board's roots dialog and the Files app become the areas; (5) the rest (E) and docs, install into a throwaway folder",
+          "state": "pending"
+        },
+        {
+          "text": "Install into a throwaway folder to show the tools; commit --only, push, verify",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "Sessions keep no roots: every caller moves to the three areas",
+      "is_open": true
+    },
+    {
+      "id": "9c6171c3491f",
+      "text": "Card ddcb27ec9427 removed ItemStep.on, but two story tests still call it and fail with \"AttributeError: 'ItemStep' object has no attribute 'on'\": story_tests/queue-prompts-for-later/share-queue-among-robots/open-session-for-robot/open_session_for_robot_story.test.py and .../start-and-pause-robot/start_and_pause_robot_story.test.py. Move them to item-step.done (or the steps API that replaced it), and search every story test and spec for any other caller of the old call. Review for the person: both story tests green.",
+      "steps": [
+        {
+          "text": "Find every caller of the removed ItemStep.on / ItemSteps.on: only the two story tests (open_session_for_robot steps.on(1), start_and_pause_robot step(1).on()); the old on(N) marked N done and worked the next",
+          "state": "done"
+        },
+        {
+          "text": "Open Session For Robot: steps.done(1) (code step done, the card then waits on the person's review). Start And Pause Robot: the given's call removed, since a new card's pointer already stands at WRITE_THE_SCENARIOS, as the given says",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Both story tests and prompt_queue_spec passed through test.ps1 (460); commit 5345fc7f8 on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Two robot story tests pass again after item-step.on was removed"
+    },
+    {
+      "id": "668e0259fb4f",
+      "text": "Follow-up of card ae91dbd23c4f: 6 folders remain in 5 specs (model_files_spec.py 2, made in a helper; spec_files_spec.py 1, made at module level on import; production_code_rules_spec.py 1; maps_as_read_spec.py 1; stories_formats_spec.py 1); tools/prompt_queue specs bot_kind_spec.py 14, bot_pause_spec.py 20, bot_rename_spec.py 13, robot_session_spec.py 19, queue_page_spec.py 9; and harness/installation/installer_heavy_spec.py, whose test.ps1 run reported one batch left folders. Fix each by hand, and tidy the doubled hooks the script left (two before.all in model_files_spec.py). Review for the person: folders left per file before and after, all zero.",
+      "steps": [
+        {
+          "text": "Measured folders left per file at HEAD (runner counting SPEC_FOLDERS folders still there at exit): model_files 2, spec_files 1, production_code_rules 1, maps_as_read 0, stories_formats 1; bot_kind 14, bot_pause 20, bot_rename 13, robot_session 19, queue_page 9. Root cause: Mamba turns each hook into a method named before_all/after_all, so a second hook of one kind in one group replaces the first; the cleanup script's doubled hooks dropped since(), remove(), close_all() or ThrowawayMachine.leave() in 9 files",
+          "state": "done"
+        },
+        {
+          "text": "Fixed the 5 practice specs (projects made in the describe's before.all, not at import) and the 5 prompt_queue specs (since() in before.each, remove() in after.each): all 10 leave 0 folders",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Merged every doubled hook into one in render, validate, class_named_by_its_card, both whiteboard, maps_as_read, session_files (my hunk only) and installer_heavy specs (story_map_edits_spec's merge went in with commit 599ca4068 of another chat); ReplacedHooks (space/session/spec_support/replaced_hooks.py) and replaced_hooks_spec.py, seen failing first, now refuse any spec with a hook another replaces",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "installer_heavy_spec: its two describes never ran ThrowawayMachine.leave() (replaced after.all); merged, so the machine's folders go. Heavy: left for the lead's run",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "18 unit spec files passed through test.ps1 (745 examples), none over budget; commit 849a38410 on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "The last specs that leave temp folders remove them"
+    },
+    {
+      "id": "df7bb91f261d",
+      "text": "The person asked why only Stories shows on the session-roots cards, and whether Clean Engineering is done as well. It is: the session module's Clean Engineering model and module cards change with the code. Update, through Clean Engineering's guidance and node tools: space/session/.context/module-context.md and the module cards of space/session, space/kanban and harness/guidance where roots appear (modules fidelity); space/session/.context/session-model.md and its drawing, with SessionFilter and its three areas in place of the root classes and operations (model fidelity); then validate clean-engineering-modules and clean-engineering-model on them. Do this before card 96705a014845's code changes, so the code follows the model. Review for the person: the session model drawing with the three areas.",
+      "steps": [
+        {
+          "text": "Module cards updated (prose and seam lines by direct edit: no node tool writes a card's paragraphs or seam): space/session (a practice's folder is config.json practice_folders, session.json keeps the three areas, set_up_roots gone), space/session/practices (ProposedRoots, OutputRootRefused, root tools gone), space/session/files (file manager roots = workpath and the config's practice folders), space/kanban (session.json keeps the three areas). Validate clean-engineering-modules: no finding about roots; 15 earlier findings stand (session/files/practices import cycles, deep-module on files and practices, practice_session_output.py maintainability, files card names StoryTestCode, kanban card names ViolationPrompts), reported, not fixed",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-modules"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Models updated: practices-model.md through ooad-class.remove_member (PracticeSessionOutput choose_root, root_named, keep_root, use_default_root; FidelitySessionOutput choose_root, add_root, keep_roots) and ooad-class.remove (OutputRootRefused); properties root, is_root_chosen, root_paths, the raises edge and the seam by direct edit (remove_member refuses properties: MemberNotOnClass, reported). Rendered practices-model.drawio (render wrote edges 5 and 14 twice with one id: duplicates removed by hand, reported; kept cells of other modules' classes stay, the md still holds those links). session-model.md intro names the config's practice folders and SessionFilter; kanban-model.md/.drawio practice root = config.json, set_up_areas; practice-guidance-model.md session_roots comment. Validate clean-engineering-model: no finding about roots; earlier code findings stand",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown",
+              "drawio"
+            ],
+            "actions": [
+              "generate",
+              "render",
+              "validate"
+            ]
+          }
+        },
+        {
+          "text": "Commit --only, push, verify on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Session",
+      "title": "The session module's model and module cards show the three areas, not roots"
+    },
+    {
+      "id": "9bd5bf51cdea",
+      "text": "[decision required] Issue https://github.com/abd-works/abd-context-driven-delivery/issues/225, report .sessions/main/debug/debug-20261214T192731.md. After the cdd server restarted (19:22:40Z), the log said \"sending the worker the whole graph for a refresh: the worker holds no answer of this graph\", and the next node call, story.rename, held a server thread past 10 s, holding the interpreter every chat shares. Fix: after a restart the worker warms itself from the saved graph file on disk (in the worker process), never by the server sending the whole graph from a call's thread, and a node call answers from the server's graph without waiting for that warm-up. Also: StoryNodeNotFound should name the paths the map does hold under the named parent, so a caller corrects the path in one step. Review for the person: the first node edit after a real restart timed, and the server log showing no hold.",
+      "steps": [
+        {
+          "text": "Find what sends the worker the whole graph after a restart. Found: logged in GraphBuild._order (harness/graph/graph_build.py) when HeldAnswer._kept_file is None. A graph opened for a chat's call stands on a private copy (#217 fix, working: the new server pid 47088's answers folders under %TEMP%\\cdd-graph-answers-47088-* each show the copy made, then replaced by the first answer). Every other way a graph comes to stand on its shared saved file (HeldAnswer.saved_as: after its own save, a seeded open's save_whole, an open outside a chat's call where copy is None, IdleWorkerStop's worker_stopped) names the shared .sessions/<s>/graph.json itself, which another server (the one a restart replaces, saving as it ends, PROCESS_ENDING -> UNSAVED_GRAPHS.save_all) can write again, leaving the worker no answer. The server.log line 533 sits among the old server's cut-off calls, before it ended at 19:23:27Z, so it may have been logged by the old server; story.rename's 10 s wait may instead be the new server still restoring main's 252 MB graph (copy written 19:22:54, replaced 19:23:16). Not run on a full-size throwaway server: 4.6 GB of memory free, a server plus worker on main's graph takes about 3 GB.",
+          "state": "done"
+        },
+        {
+          "text": "StoryNodeNotFound names the paths the map holds under the nearest parent it holds (PathsUnderNearest in story_map.py): done in d04edb097; its two examples in story_map_edits_spec.py were swept into another chat's commit 599ca4068. story_map_edits_spec.py passed (389 examples).",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Theme 1, failing spec first: restart_hand_over_heavy_spec.py gains 'a session's graph standing on its shared saved file, which the server a restart replaced saves again as it stops', opened outside a chat's call, and saved by its own server since it was opened; both failed for the right reason ('sending the worker the whole graph for a refresh: the worker holds no answer of this graph')",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Theme 1 fix (d5cf3d47a, 3b5e5cf93, pushed): HeldAnswer._stand_on_saved, from saved_as and worker_stopped, stands on a hard link of the saved file in the graph's answers folder; no link where linking fails (another drive) or in a graph worker (SAVED_FILE_LINKS); the replaced link is removed at once (else at the next build if a worker still reads it). Issue 227 (same card): restart_warms_several_sessions_heavy_spec.py copied each later session's seeded copies again (14 GB); now saves all sessions first, 150 copies, ProcessTreeMemory budget 1024 MB: 5/5, peak 552 MB. restart_hand_over_heavy_spec 5/5; graph_build, idle_worker, graph_worker specs 206 pass",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Issues 225 and 227 commented with the commits and closed; both debug reports (debug-20261214T192731.md, debug-20261214T203000.md) set to Status: resolved through session.write_file",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Time the first node edit after a real restart and read the server log for a hold",
+          "state": "pending",
+          "title": "Does the first node edit after a restart answer at once?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Warmup",
+      "title": "The first node edit after a restart answers without waiting on the whole graph"
+    },
+    {
+      "id": "6a6aacceabe8",
+      "text": "Issue https://github.com/abd-works/abd-context-driven-delivery/issues/226, report .sessions/main/debug/debug-20261214T194500.md. Failure, word for word: \"claude_artifact could not write change 121 (rename on interact-with-generated-content-using-guidance-panel/track-changes-in-git) to .context/story-map.whiteboard: claude_artifact cannot write one Epic's own lines yet; the change waits in the log, and graph.synch writes it once claude_artifact can\". Raised in harness/graph/persistent_node.py (~1345) when the whiteboard's writer answers no lines for an Epic. Give the whiteboard story map's writer an Epic's own lines (as drawio does), failing example first beside issue #218's in story_map_edits_spec.py; then graph.synch writes change 121. Report each stage with failure-fix.report (failure = the words above): fixing with root_cause once found, then fixed (or reload) once served. Comment the commit on issue 226 and close it. Review for the person: the whiteboard showing the renamed epic.",
+      "steps": [
+        {
+          "text": "Find why the whiteboard answers no lines for an epic rename: change 121 kept the board's cells under the format's old name whiteboard, and the board's place (1901) too; claude_artifact stood at 120 and found nothing kept. An epic rename today writes the board.",
+          "state": "done"
+        },
+        {
+          "text": "Failing examples: change_log_spec, a log kept while the format was named whiteboard (red first); story_map_edits_spec, an epic below the top renamed with the whiteboard on writes its cell (passes at HEAD, kept as a guard)",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "claude_artifact"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The change log reads the whiteboard format's old name as claude_artifact (RemovalPlaces.format_named_now, ChangeLog position and taken lines; UX mockup's whiteboard left out); on a copy of the live log claude_artifact stands at 1901 and waits on 1902-1906 only. 599ca4068",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "claude_artifact"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Commit --only, push, verify; comment issue 226, report Status resolved, close it; failure-fix.report fixed or reload",
+          "state": "done"
+        },
+        {
+          "text": "Lead, after the cdd restart on 599ca4068: graph.synch writes the board's changes 1902-1906 (121 passes, already on the board); failure-fix.report fixed",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "An epic rename reaches the story map whiteboard"
+    },
+    {
+      "id": "13ae4a805e89",
+      "text": "Found by the Session robot on card 1249f42c1626: the story map's top epic is \"Move Work Forward On Board\", while its story_tests folder is move-work-forward-on-session-board. The graph reads scenarios under an epic \"Move Work Forward On Session Board\" the map does not hold, reads only the .py and .story.shared.py story tests there and not the scenarios markdown (open_ticket_sessions_story.test.md), so story.rename changed only the map heading and scenario.remove refused both paths with StoryNodeNotFound (file=story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md, read_path=move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/choose-ticket-workpath-and-areas/choose-a-tickets-root). Fix: move the folder to the map's epic with epic.move_story_tests (or find why the folder name differs), make the graph read the scenarios markdown there, and make a story rename carry its scenarios file's heading and the map's link anchor. Failing example first. Then tell the Session robot it can rewrite the scenarios with node tools. Review for the person: scenario.remove and story.rename reach Open Ticket Sessions' scenarios.",
+      "steps": [
+        {
+          "text": "Find why the epic's folder and name differ and why the scenarios markdown is not reached: ce3e17b10 renamed the top epic on the map by hand, leaving story_tests/move-work-forward-on-session-board; the graph reads that folder's stories under an epic the map does not hold, so node tools at the map's path find nothing",
+          "state": "done"
+        },
+        {
+          "text": "Example in story_map_edits_spec: a top epic whose story files sit in the folder another name names, brought to its path by epic.move_story_tests, then scenario.remove reaches a scenario there. Passes at HEAD: the tools handle it; the defect is this repository's folder left by the hand rename in ce3e17b10",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-scenarios"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Moved this repository's folder with epic.move_story_tests (114 files, map links rewritten), 12 descriptions naming the old folder edited by graph.batch, 6 walk screenshots the tool leaves moved with them; committed the move alone (Session robot's edits left uncommitted). The graph now reads Open Ticket Sessions' scenarios at the map's path. db2729e11",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "A story rename carries its scenarios heading (already did) and now the map's link anchor: OutlineLines._linked gives the link the renamed heading's anchor (red first). aa7eee4cd",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "story_map_edits_spec, map_reading_spec, outline_node_lines_spec pass; aa7eee4cd and db2729e11 on origin/main; told the lead (for the Session robot)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Scenarios under the board epic are read and reached by node tools"
+    },
+    {
+      "id": "107def056707",
+      "text": "Blocks every node tool for every chat. Word for word: \"GraphBuildFailed: the graph build's worker process exited with 1: ... UnicodeDecodeError: 'utf-8' codec can't decode byte 0x97 in position 520: invalid start byte\", raised in cdd_guidance/practices/bdd/model/graph_reading.py:486 _setup_code -> harness/graph/graph.py:345 _read -> harness/graph/file_lines.py:281 _read (read_text utf-8). The file: the untracked cdd_guidance/practices/kanban/.context/legacy-assets-do-not-use-in-production/apps/abd-delivery-agent-kanban/tests/domain/operate_board_in_manual_mode/assign_team_member_agent_to_ticket/assign_team_member_agent_to_ticket.test.tsx (a Windows-1252 em dash at byte 520). Reproduce: any node tool on the live server, e.g. story-map.new_epic (server.log line 92) or epic.move_story_tests, answers still_running and the build fails. Fix: a file the graph cannot decode raises a named failure (refuse-unreadable-input) that the build records as a problem on that file and reads past, so the rest of the graph builds; and a folder under .context named as legacy assets is not read as production or test code. Failing spec first. Do not edit or delete the untracked legacy folder: it is another chat's. Review for the person: a node tool answering while that file is still there, and the problem listed on it.",
+      "steps": [
+        {
+          "text": "Find where the build reads the non-UTF-8 file strictly and why a file under a practice's .context is read as a spec: found that the BDD reading reads a spec with replacement characters but node source text reads strict UTF-8 (FileLines._read); and a refresh names files under .context, which the BDD reading takes as specs though a whole read never enters .context for code (Clean Engineering already filters this with _is_scanned)",
+          "state": "done"
+        },
+        {
+          "text": "Write the failing specs: a non-UTF-8 file refused by name (file_lines_spec), a non-UTF-8 spec read beside code finishes and records it, a spec in .context not read, a folder named external skipped at any depth",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "bdd"
+            ],
+            "fidelities": [
+              "bdd-development"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Raise FileNotUtf8 from FileLines; the BDD linking records it on the spec and reads past; the BDD reading takes edited specs only where a whole read would; skip any folder named external (person's request) and note it in harness/graph module-context",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched unit specs, commit only my paths, push and verify on origin/main: file_lines_spec, BDD graph_reading_spec and working_copy_scan_spec pass (81 examples); graph_build_heavy_spec passes as the lead asked; 4cd6f3c4f is on origin/main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Reading",
+      "title": "A file that is not UTF-8 is reported, never a failed graph build"
+    },
+    {
+      "id": "d2c445eabbdd",
+      "text": "The person: \"how are we styill finding full reads! you weere supposed to have scanbne dthe ENTIRE code base foir this shit\". Sweep the whole codebase once, read only: every code path that runs when some files changed (graph refresh, each practice reading's read and link passes, persistent node writes, renders after an edit, put-off reads, session graph warm-up, file watchers, board and windows sync) and that reads, parses, links or renders more than the changed files and what links to them. For each: file and function, what it walks (every file, every node, every call, every story test), what triggers it, and a one-line fix. Already known and on cards: call_links.py re-linking every call, project_story_files.story_map_of re-reading every story test (card f872a04f3ef5), the whole graph sent to the worker after restart (card 9bd5bf51cdea), config.json making ux.json read twice (card 8a8c449edcd5). Report a list ordered by time it costs, and confirm the top ones with a profile on a small throwaway project, never the live server.",
+      "steps": [
+        {
+          "text": "Map every entry point that runs when files change. Lead: the 2026-12-11 audit and plan (.sessions/main/performance-audit-20261211.md, performance-plan-20261211.md) cover most; report only passes they never measured (above all a refresh of many files at once) and those left unfixed with their plan line. Not in the plan: Files app calls (graph_trees, graph_branch, graph_fix_prompt, graph_node_ranges, file reaches with cross_file) each list every candidate file by 9 walks of the tree (GraphSources.files, 0.7 s on this repository, no cache); session_file.reaches and _in_session_graph walk every node to find one file's. No file watcher in production code.",
+          "state": "done"
+        },
+        {
+          "text": "Read what each walks. Found: a batch holding the story map and anything else makes Stories' read_with (stories/model/graph_reading.py:319, StoriesReadAgain.files_with answers None) widen the refresh to every story file, so Clean Engineering parses every story test and scenarios file too (292 parses for 41 files named), BDD and DocumentLinks re-run; GraphPracticeNodes.nodes_read_now walks every node once a refresh names over 200 files; StoryMap._same_stories matches each story test against every story (144,000 path lookups for 165 files).",
+          "state": "done"
+        },
+        {
+          "text": "Profiled in one process (cProfile) on a throwaway slice (story_tests, harness/graph, tools/prompt_queue, the story map; 31,700 nodes): one code file 2.5 s; story map alone 3.9 s; story map plus one code file 41 s; 25 code files + 10 story tests + 5 scenarios files 58 s; the same with the story map 72 s. Files app listing timed on the repository itself (read only): 3,145 files, 0.7 s each call. Scratch folder removed.",
+          "state": "done"
+        },
+        {
+          "text": "Report the list to the lead, ordered by cost, verdict first",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sweep",
+      "title": "Every place a partial refresh still reads or re-links the whole repository, found in one sweep"
+    }
+  ]
+}

@@ -32,5 +32,7 @@
   },
   "guidance": {
     "version": 6
-  }
+  },
+  "stage": "Hardening",
+  "stage_mark": "in-progress"
 }
