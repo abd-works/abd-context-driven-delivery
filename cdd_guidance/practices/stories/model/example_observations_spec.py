@@ -87,8 +87,7 @@ class _StoryMap:
 class _EveryStep:
     """A whole read, which links every step to the examples it observes."""
 
-    def links_observations_of(self, step) -> bool:
-        return True
+    links_every_observation = True
 
 
 _EVERY_STEP = _EveryStep()
