@@ -5,6 +5,7 @@ its own, written as module cards, model documents, Python and TypeScript, which 
 from __future__ import annotations
 
 import inspect
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from harness.markdown.format import Format
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
+DESK_CARD = "desk/.context/desk-model.md"
+DESK = "desk/desk.py"
 SHOP_CARD = "shop/.context/shop-model.md"
 TILL_CARD = "till/.context/till-model.md"
 LEDGER = "shop/ledger.py"
@@ -102,6 +105,67 @@ class Shelf:
 
 def audit(ledger: Ledger) -> int:
     return len(ledger.entries)
+''',
+    "desk/.context/module-context.md": "# desk\n\n- **Purpose:** Hand lines over.\n- **Seam (terms):** Desk\n",
+    DESK_CARD: """# desk
+
+## Desk
+
+Where lines are handed over.
+
++ Desk(lines: list[Line])
+------
++ lines: list[Line]
++ taken: int
+----
++ count(): int
++ take(amount: int): None
+	// the amount is never negative
+
+## Line
+
+------
++ price: int
+----
+
+## Runner
+
+------
+----
++ run(): None
++ stop(): None
+""",
+    DESK: '''from dataclasses import dataclass
+
+
+class Desk:
+    """Where lines are handed over."""
+
+    lines: list["Line"]
+    taken: int = 0
+
+    def __init__(self, lines: list["Line"]) -> None:
+        self.lines = lines
+
+    @property
+    def count(self) -> int:
+        return len(self.lines)
+
+    async def take(self, amount: int, *, loud: bool = False) -> None:
+        # the amount is never negative
+        assert amount >= 0
+
+        self.taken += amount
+
+
+@dataclass
+class Line:
+    price: int = 0
+
+
+class Runner:
+    def run(self) -> None:
+        """Run."""
 ''',
     TILL_CARD: """# till
 
@@ -191,8 +255,8 @@ class ShopOnGraph(FileOnGraph):
             # The tool only says what another of the node's tools is to write, the one the change log keeps.
             node.edit_member = lambda member, declaration: self.edited(kind, path, file, "edit_member", {"member": member, "declaration": declaration})
             return getattr(node, tool)(**arguments)
-        change = node.change(tool, arguments)
-        change.named_before.update(node.names_before_edit(tool, arguments) if hasattr(node, "names_before_edit") else {})
+        change = node.change(tool, {name: value if isinstance(value, str) else json.dumps(value) for name, value in arguments.items()})
+        change.named_before.update(node.names_before_edit(tool, change.arguments) if hasattr(node, "names_before_edit") else {})
         answered = inspect.unwrap(getattr(kind, tool))(node, **arguments)
         others = [format for format, place in node._graph_node.places.items() if format != node.lines_format]
         for format in [*([node.lines_format] if Format(node.lines_format).is_code else []), *others]:

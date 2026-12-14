@@ -6,11 +6,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Optional
 
+from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
 from cdd_guidance.practices.clean_engineering.model.concepts import concept_in
 from cdd_guidance.practices.clean_engineering.model.member_declaration import DeclaredParameter, MemberDeclaration
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
-from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from harness.annotations.name import Name
 
 if TYPE_CHECKING:
@@ -19,17 +19,6 @@ if TYPE_CHECKING:
 
 # How a line above a member's declaration starts when it is the member's: a decorator, or a comment.
 _OF_THE_MEMBER_BELOW = ("@", "#", "//", "/*", "*")
-
-
-def members_called(oclass: "OoadClass", name: str) -> list:
-    """Each member of oclass, as a format reads it, called name: by that very name, else as its format spells it,
-    `lastEntry` for `last_entry`; the constructor by the class's name or a code language's."""
-    members = [*oclass.properties, *oclass.operations]
-    constructors = {oclass.name, *CONSTRUCTOR_NAMES}
-    if name in constructors:
-        return [each for each in members if each.name in constructors]
-    exact = [each for each in members if each.name == name]
-    return exact or [each for each in members if Name(each.name).kebab == Name(name).kebab]
 
 
 class MemberNotMovable(ValueError):

@@ -5,9 +5,10 @@ line as a person wrote it, and leaves the knowledge graph holding what a read of
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
+_DESK = "desk/desk"
 _TILL, _DRAWER = "till/till", "till/drawer"
 
 # Each member declared again, moved, handed over, added, renamed and removed, in the order they are made.
@@ -55,12 +56,34 @@ MEMBERS = (
     Fact("a TypeScript field its constructor sets removed", _TILL, "remove_member", {"member": "keeper"}, {TILL: "  constructor() {\n  }\n"}, {TILL_CARD: "keeper", TILL: "keeper"}),
 )
 
-FACTS = MEMBERS
+# What the class says of its members besides declaring them, and the classes it acts on.
+PARTS = (
+    Fact("a property marked a relationship", _DESK, "new_relationship", {"member": f"{_DESK}/lines", "kind": "composition", "cardinality": "1..*"},
+         {DESK_CARD: "+ << composition >> lines: list[Line]\n\t// 1..*\n", DESK: '    # << composition >>\n    # 1..*\n    lines: list["Line"]\n'}),
+    Fact("a relationship of another kind", _DESK, "edit_relationship", {"member": f"{_DESK}/lines", "kind": "aggregation"},
+         {DESK_CARD: "+ << aggregation >> lines: list[Line]\n\t// 1..*\n", DESK: '    # << aggregation >>\n    # 1..*\n    lines: list["Line"]\n'}),
+    Fact("an invariant of a property added", _DESK, "new_invariant", {"member": f"{_DESK}/lines", "text": "a line is handed over once"},
+         {DESK_CARD: "\t// 1..*\n\t// a line is handed over once\n", DESK: '    # 1..*\n    # a line is handed over once\n    lines: list["Line"]\n'}),
+    Fact("a relationship taken off", _DESK, "remove_relationship", {"member": f"{_DESK}/lines"},
+         {DESK_CARD: "+ lines: list[Line]\n\t// a line is handed over once\n", DESK: '    # a line is handed over once\n    lines: list["Line"]\n'}),
+    Fact("an invariant reworded", _DESK, "edit_invariant", {"member": f"{_DESK}/lines", "invariant": "a line is handed over once", "text": "a line is handed over whole"},
+         {DESK_CARD: "\t// a line is handed over whole\n", DESK: "    # a line is handed over whole\n"}, {DESK_CARD: "over once", DESK: "over once"}),
+    Fact("the first concepts of a class", _DESK, "new_concept", {"name": "Money", "members": ["taken", f"{_DESK}/take"], "rest": "Lines"},
+         {DESK_CARD: "// Lines\n+ lines: list[Line]\n\t// a line is handed over whole\n+ count(): int\n\n// Money\n+ taken: int\n+ take(amount: int): None\n", DESK: "    # concept: Money\n    taken: int = 0\n"}),
+    Fact("a concept renamed", _DESK, "rename_concept", {"concept": f"{_DESK}/money", "name": "Takings"}, {DESK_CARD: "// Takings\n+ taken", DESK: "# concept: Takings\n"}, {DESK_CARD: "// Money", DESK: "concept: Money"}),
+    Fact("a member moved to another concept", _DESK, "group_member", {"concept": "Takings", "member": "count"}, {DESK_CARD: "// Takings\n+ taken: int\n+ count(): int\n+ take("}),
+    Fact("a concept taken off", _DESK, "remove_concept", {"concept": f"{_DESK}/takings"}, {DESK_CARD: "+ taken: int\n----\n+ count(): int\n"}, {DESK_CARD: "Takings", DESK: "concept:"}),
+    Fact("a dependency added", _DESK, "link", {"relation": "dependsOn", "target": "[hands over through](#desk/runner)"}, {DESK_CARD: "---<<hands over through>>--> Runner\n"}),
+    Fact("a dependency on another class", _DESK, "relink", {"relation": "dependsOn", "old": "desk/runner", "new": _SHELF}, {DESK_CARD: "---<<uses>>--> Shelf\n"}, {DESK_CARD: "---<<hands"}),
+    Fact("a dependency taken off", _DESK, "unlink", {"relation": "dependsOn", "target": _SHELF}, {}, {DESK_CARD: "---<<"}),
+)
+
+FACTS = (*MEMBERS, *PARTS)
 
 with description("the facts of a class's card and its code"):
     with context("each edited by its tool, named by the class's card"):
         with before.all:
-            self.edited = FactsEdited(FACTS, {"shop": SHOP_CARD, "till": TILL_CARD})
+            self.edited = FactsEdited(FACTS, {"shop": SHOP_CARD, "till": TILL_CARD, "desk": DESK_CARD})
 
         with it("should each be written on the card and in the code"):
             expect(self.edited.unwritten).to(equal({}))
@@ -70,7 +93,7 @@ with description("the facts of a class's card and its code"):
 
     with context("each edited by its tool, named by the code that declares the class"):
         with before.all:
-            self.edited = FactsEdited(FACTS, {"shop": LEDGER, "till": TILL})
+            self.edited = FactsEdited(FACTS, {"shop": LEDGER, "till": TILL, "desk": DESK})
 
         with it("should each be written in the code and on the card"):
             expect(self.edited.unwritten).to(equal({}))

@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
+from cdd_guidance.practices.clean_engineering.model.class_parts import members_called
 from cdd_guidance.practices.clean_engineering.model.member_declaration import MemberDeclaration, default_apart
 from cdd_guidance.practices.clean_engineering.model.member_head import MemberNotRedeclarable
-from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines, MemberNotMovable, members_called
+from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines, MemberNotMovable
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from harness.annotations.name import Name

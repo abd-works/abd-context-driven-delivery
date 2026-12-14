@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable, List, Optional
 
@@ -15,6 +16,7 @@ from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_links import LINK_EDITS
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph, Node
@@ -22,6 +24,7 @@ from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
 
 from cdd_guidance.practices.source_code import CodeBody
+from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleContext, PublicSources
@@ -313,6 +316,127 @@ class OoadClass(OoadNode):
         declaring the operation again without it (``edit_member``), and answer the class. The body is written by hand."""
         return self.edit_member(member, self.member_edits.without_parameter(self._member_at(member), parameter))
 
+    @mcp
+    @agent_tool
+    @persisted
+    def new_relationship(self, member: str, kind: str, cardinality: str = "") -> OoadClass:
+        """Mark the property at member, its path as the knowledge graph holds it, as the relationship kind,
+        `composition`, `aggregation` or `association`, to the class its type names, with cardinality, such as `1..*`:
+        `+ << composition >> lines: list[Line]` on the class's card, and a comment above the property in code; answer the
+        class. To lead it to another class, declare the property's type again (``edit_member``). An operation, and a
+        property already marked, are refused before any line is written (*ClassPartNotEditable*)."""
+        return self._part_rendered("new_relationship", member=member, kind=kind, cardinality=cardinality)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_relationship(self, member: str, kind: str = "", cardinality: str = "") -> OoadClass:
+        """Mark the property at member, one already marked a relationship, as kind and with cardinality in place of what
+        it has, what is left empty staying as it is; answer the class (``new_relationship``)."""
+        return self._part_rendered("edit_relationship", member=member, kind=kind, cardinality=cardinality)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_relationship(self, member: str) -> OoadClass:
+        """Take the relationship mark and the cardinality off the property at member, which stays a property of its type;
+        answer the class (``new_relationship``)."""
+        return self._part_rendered("remove_relationship", member=member)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_invariant(self, member: str, text: str) -> OoadClass:
+        """Write text as a rule the property or operation at member, its path as the knowledge graph holds it, keeps,
+        after those it has: a `//` line under it on the class's card and a comment in code; answer the class. A rule it
+        keeps already is refused before any line is written (*ClassPartNotEditable*)."""
+        return self._part_rendered("new_invariant", member=member, text=text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_invariant(self, member: str, invariant: str, text: str) -> OoadClass:
+        """Write text in place of invariant, the words of a rule the property or operation at member keeps; answer the
+        class (``new_invariant``)."""
+        return self._part_rendered("edit_invariant", member=member, invariant=invariant, text=text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_invariant(self, member: str, invariant: str) -> OoadClass:
+        """Take invariant, the words of a rule the property or operation at member keeps, off it; answer the class
+        (``new_invariant``)."""
+        return self._part_rendered("remove_invariant", member=member, invariant=invariant)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_concept(self, name: str, members: list[str], rest: str = "") -> OoadClass:
+        """Gather members, the paths of properties and operations of this class, under a new concept called name, the
+        part of its responsibility they serve: a `// Name` line above them on the card, and a `concept: Name` comment in
+        code; answer the class. A class writes its concepts once its members serve two, so on one that has none yet,
+        rest names the concept its other members serve; left out there, the edit is refused before any line is written
+        (*ClassPartNotEditable*)."""
+        return self._part_rendered("new_concept", name=name, members=members, rest=rest)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def rename_concept(self, concept: str, name: str) -> OoadClass:
+        """Call concept, a concept of this class by its path or its name, name, over the members it gathers; answer the
+        class (``new_concept``)."""
+        return self._part_rendered("rename_concept", concept=concept, name=name)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def group_member(self, concept: str, member: str) -> OoadClass:
+        """Move the property or operation at member under concept, a concept of this class by its path or its name, and
+        off the one it serves; answer the class (``new_concept``)."""
+        return self._part_rendered("group_member", concept=concept, member=member)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_concept(self, concept: str) -> OoadClass:
+        """Take concept, a concept of this class by its path or its name, off it: the members it gathers stay, serving
+        none. A class left with one concept writes none. Answer the class (``new_concept``)."""
+        return self._part_rendered("remove_concept", concept=concept)
+
+    def _part_rendered(self, operation: str, **arguments: Any) -> OoadClass:
+        """Make operation, an edit of what the class says of its members (*ClassParts*), in each format, once the class
+        its own file writes takes it."""
+        arguments["named_before"] = self.names_before_edit(operation, arguments)
+        self._refused_in_a_body(operation, arguments)
+        ClassParts(self.as_written()).made(operation, arguments)
+        return self.rendered(operation, **arguments)
+
+    def _refused_in_a_body(self, operation: str, arguments: dict[str, Any]) -> None:
+        """Refuse an invariant of an operation code declares (*ClassPartNotEditable*): it is a comment among the lines of
+        the operation's body, which no edit of the class writes yet (card d0fcc70b5ec0)."""
+        if operation not in INVARIANT_EDITS:
+            return
+        member = self._member_at(arguments["member"])
+        if member.type == "Operation" and any(Format(format).is_code for format in member.places):
+            raise ClassPartNotEditable(self, operation, f"code declares {member.name}, and its invariants are comments in its body, which no tool writes yet")
+
+    def on_its_card(self) -> OoadClass | None:
+        """This class named by its card; none for a class only code declares."""
+        return self.member_edits.class_at(self._graph_node.path, "markdown")
+
+    def as_written(self) -> OoadClass:
+        """This class as the file its tools named it by writes it, read from its lines there by its format's adapter."""
+        lines = self.span_lines_edited(self.persisted_on.file_texts, self._own_place, "edit_member")
+        read = self.span_read(lines.text, self._formats_writing(self.lines_format).adapter_class(self.lines_format)) if lines is not None else None
+        if read is None:
+            raise OwnLinesNotWritten(self, "read")
+        return read
+
+    def linked_by_name(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """arguments of an edit of a dependency, each class it names by a path or a link named as the arrow names it."""
+        links = self.editable_links[arguments["relation"]]
+        return {name: links.by_name(self, value) if name in ("target", "old", "new") else value for name, value in arguments.items()}
+
     def _member_rendered(self, operation: str, **arguments: str) -> OoadClass:
         """Make operation, an edit of a member this class holds, in each format (``PersistentNode.rendered``), each
         member it names kept by the name it has before the edit."""
@@ -338,9 +462,14 @@ class OoadClass(OoadNode):
     def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
         """The name of each member a member edit names by its path, as this class holds it before the edit; refused when
         the class holds no member at that path (*MemberNotOnClass*)."""
-        if operation not in _HELD_MEMBER_EDITS:
+        if operation not in _HELD_MEMBER_EDITS and operation not in PART_EDITS:
             return {}
-        return {name: self._member_at(arguments[name]).name for name in ("member", "other") if name in arguments}
+        named = {name: self._member_at(arguments[name]).name for name in ("member", "other") if name in arguments}
+        if "members" in arguments:
+            # A change keeps a list as JSON, and the edit itself is handed the list.
+            members = json.loads(arguments["members"]) if isinstance(arguments["members"], str) else arguments["members"]
+            named["members"] = members_named([self._member_at(path).name for path in members])
+        return named
 
     @staticmethod
     def _renamed_to(arguments: dict[str, Any]) -> str:
@@ -368,7 +497,7 @@ class OoadClass(OoadNode):
         graph reading the class's members again from it (``_members_read_again``)."""
         if edit in _MEMBER_EDITS and Format(format).is_code:
             return EditWrite.RENDERED
-        if edit in _CLASS_EDITS_RENDERED:
+        if edit in _CLASS_EDITS_RENDERED or edit in PART_EDITS:
             return self._renders_in(format, edit)
         return super().writes_edit_in(format, edit)
     # Whether its own span in the file its tools named it by is its card, a heading and the lines under it, which the
@@ -394,6 +523,12 @@ class OoadClass(OoadNode):
             self._member_edited(read, operation, arguments)
         elif operation in (*_KEPT_MEMBER_EDITS, *_HANDED_OVER):
             self.member_edits.made_on(read, operation, arguments)
+        elif operation in PART_EDITS:
+            ClassParts(read).made(operation, arguments)
+        elif operation in LINK_EDITS and read.span_is_card:
+            super().span_edited(read, operation, self.linked_by_name(arguments))
+        elif operation in LINK_EDITS:
+            return
         else:
             super().span_edited(read, operation, arguments)
 
@@ -479,7 +614,9 @@ class OoadClass(OoadNode):
         longer, which no read of the code takes off the graph (issue #230). Any other edit gives its node the fact a read
         of the span gives it."""
         node = self._graph_node
-        if operation not in _MEMBER_EDITS:
+        if operation in PART_EDITS or operation in LINK_EDITS:
+            self._read_from_files_again([self.change_file])
+        elif operation not in _MEMBER_EDITS:
             super().span_taken(moved, operation, arguments)
         elif node.source.file == self.change_file and self.span_is_card:
             self.read_again_from_span(moved)
@@ -546,6 +683,10 @@ class OoadClass(OoadNode):
         (``_member_carded``); and from either, the class a member moved to (``MemberEdits.target_taken``)."""
         node = self._graph_node
         is_code = place.file == node.source.file
+        if operation in PART_EDITS or operation in LINK_EDITS:
+            # Read with the file the edit was named by, since a concept or an arrow is held by the two together.
+            self._read_from_files_again([self.change_file, place.file])
+            return
         if is_code and operation in _HELD_MEMBER_EDITS:
             self._members_read_again(MovedInGraph(node.practice.reading.in_graph, node.source.file), arguments)
         elif is_code and operation == "new_member" and self.change_file != node.source.file:
@@ -557,6 +698,15 @@ class OoadClass(OoadNode):
         elif operation == "move_member_to":
             for format in dict.fromkeys((Format.from_extension(Path(place.file).suffix).name, self.lines_format)):
                 self.member_edits.target_taken(arguments, format)
+
+    def _read_from_files_again(self, files: list[str]) -> None:
+        """Have the graph read files, just written, again, and this class stand on the node it then holds."""
+        node = self._graph_node
+        node_id, graph = node.node_id, self.persisted_on
+        graph.reads.refresh([str(self._source_root / file) for file in files], apart=False, checks=False)
+        held = graph.node(node_id)
+        if held is not None and held is not self:
+            self.standing_on(held)
 
     def _card_member_coded(self, name: str, arguments: dict) -> None:
         """Have the graph take the member called name, added on this class's card and just rendered in the code that
@@ -670,11 +820,19 @@ class OoadClass(OoadNode):
     # it a class; it edits its operations', properties' and parameters' facts through its member tools; and the tool
     # each fact the naming convention does not give is edited by, or why no tool edits it.
     schema_types = ("class",)
-    part_types = ("operation", "property", "parameter")
+    part_types = ("operation", "property", "parameter", "relationship", "concept", "invariant")
+    editable_links = {"dependsOn": DependencyLinks()}
+    tool_details = {
+        "link": "It is an arrow to a class this one acts on as it runs, `---<<runs>>--> Git` on its card: the link's words are what the arrow says, `[runs](#space/repo/git)`, and a path alone says `uses`.",
+    }
     fact_tools = {
         "baseClass": "set_bases", "participants": "new_member",
         "operation.name": "rename_member", "property.name": "rename_member",
         "operation.returnType": "edit_member", "property.type": "edit_member", "property.value": "edit_member",
+        "relationships": "new_relationship", "relationship.kind": "edit_relationship", "relationship.cardinality": "edit_relationship",
+        "relationship.target": "edit_member",
+        "concepts": "new_concept", "concept.name": "rename_concept", "concept.groups": "group_member",
+        "operation.invariants": "new_invariant", "property.invariants": "new_invariant", "invariant.text": "edit_invariant",
         "operation.parameters": "new_parameter", "parameter.name": "edit_member", "parameter.type": "edit_member",
     }
     facts_not_edited = {
@@ -684,6 +842,8 @@ class OoadClass(OoadNode):
         "operation.invokedBy": "derived: read from the calls other bodies make",
         "property.invokes": "derived: read from the calls its value makes",
         "property.hasType": "derived: read from the class its type names",
+        "concept.belongsTo": "a concept is the part of one class's responsibility its members serve",
+        "invariant.belongsTo": "a rule is kept by the one member whose state it is about",
         "parameter.belongsTo": "a parameter is one operation's alone: it is taken off that one and added to another",
     }
 
