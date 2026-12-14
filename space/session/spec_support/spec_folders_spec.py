@@ -52,6 +52,28 @@ with description("the temporary folders a spec makes for itself") as self:
         with it("should be held for the reaper"):
             expect(self.held.held).to(equal([self.folder]))
 
+    # Card 816e2b407085: the cdd home `python -m harness.mcp.spec_support install` prints for a spec in another language
+    # was removed by the install process's reaper as soon as the command returned; the spec's stop command removes it.
+    with description("a folder made to outlive this process, for another process to remove"):
+        with before.each:
+            self.folder = Path(self.folders.made_to_outlive("home-"))
+
+        with after.each:
+            remove_folder(self.folder)
+
+        with it("should be named as spec support names the folders its reaper removes, then the spec's prefix"):
+            expect(self.folder.name).to(start_with("cdd-s-home-"))
+
+        with it("should not be held for the reaper"):
+            expect(self.held.held).to(equal([]))
+
+        with it("should be left by a removal of the folders made since before it was made"):
+            since = self.folders.since()
+            folder = Path(self.folders.made_to_outlive("home-"))
+            since.remove()
+            expect(folder.is_dir()).to(be_true)
+            remove_folder(folder)
+
     with description("a temporary folder whose with block has ended"):
         with before.each:
             # Mamba reads a with block on an attribute of an attribute as its own, so the folder is named first.

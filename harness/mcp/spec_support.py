@@ -250,11 +250,12 @@ def main(arguments: list[str]) -> None:
 
     ``install`` sets up a throwaway ``~/.cdd`` serving this checkout and prints its folder, port and chats folder as
     JSON; the spec then names them in ``CDD_HOME``, ``CDD_SERVER_PORT`` and ``CDD_CHATS_FOLDER``, and its first call starts the server. ``stop FOLDER PORT``
-    stops that server and removes the folder."""
+    stops that server and removes the folder, which nothing else removes: the spec runs it once it is done."""
     import json
 
     if arguments[:1] == ["install"]:
-        server = SpecServer()
+        # The home outlives this command, whose process ends at once: the spec's stop command removes it.
+        server = SpecServer(home=SPEC_FOLDERS.made_to_outlive(prefix="home-"))
         server.install()
         print(json.dumps({"home": str(server.home.folder), "port": server.daemon.port, "chats": os.environ[CHATS_FOLDER_ENV]}))
     elif arguments[:1] == ["stop"] and len(arguments) == 3:

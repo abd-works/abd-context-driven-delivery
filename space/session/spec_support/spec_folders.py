@@ -47,6 +47,12 @@ class SpecFolders:
         self._kept(Path(folder))
         return folder
 
+    def made_to_outlive(self, prefix: str = "") -> str:
+        """A new folder this process hands to another process, which removes it, such as the cdd home the spec support
+        command installs for a spec in another language and its stop command removes. It is not held for this process's
+        reaper, which would remove it as soon as this process ends, before the other process has used it."""
+        return tempfile.mkdtemp(prefix=f"{SPEC_FOLDER_PREFIX}{prefix}")
+
     def temporary(self, prefix: str = "", dir: str | Path | None = None) -> tempfile.TemporaryDirectory:
         """A new folder, as ``tempfile.TemporaryDirectory`` makes it, removed when its ``with`` block ends or its
         ``cleanup()`` is called, or by the reaper once the process ends."""
