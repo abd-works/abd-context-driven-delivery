@@ -22,7 +22,6 @@ from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLog
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
-from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
@@ -170,8 +169,8 @@ class SessionGraph(WriteFailuresTold):
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
         reading, write the changes its file does not hold yet (``PutOffSave``), and end its worker: it is saved in the
         work folder, and the next ask opens it from there again. Its practices, the session's, then hold none of it, and
-        the heap is settled whole, since the graph was frozen out of the collector's reach (``_let_go_of``,
-        ``_settled_once_let_go``)."""
+        nothing settles the heap whole: its practices cut the graph's ties, so reference counting frees it at once
+        (``_let_go_of``)."""
         with self._practices.lock:
             graph = self._graph
             if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
@@ -180,27 +179,15 @@ class SessionGraph(WriteFailuresTold):
         graph.reads.put_off.stop()
         graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
-        worth_settling = self._let_go_of(graph)
-        del graph
-        self._settled_once_let_go(worth_settling)
+        self._let_go_of(graph)
 
-    def _let_go_of(self, graph: Graph) -> bool:
+    def _let_go_of(self, graph: Graph) -> None:
         """Have the session's practices hold nothing of graph, which it no longer holds, once no call reads or changes
         it (``GraphReads.let_go``): it keeps them for its next graph, and their readings held the one let go of whole
         (card e7b35642083b). A call that began on graph finishes on it first, and one that reaches it after stops with
-        *GraphLetGo* (card ef3fb5c98c36). Whether graph was worth settling the heap for, asked before its nodes are
-        forgotten."""
-        worth_settling = graph.build.worth_settling
+        *GraphLetGo* (card ef3fb5c98c36). Letting go cuts each node's ties, so the graph is freed at once and asks no
+        whole walk of the settled heap (card f1085a819f66)."""
         graph.reads.let_go()
-        return worth_settling
-
-    def _settled_once_let_go(self, worth_settling: bool) -> None:
-        """Settle the heap whole once the session no longer holds its graph, when the graph was worth settling for: a
-        graph is frozen out of the collector's reach (*SettledHeap*), so one let go of stayed in the cdd server whole,
-        about 750 MB of this repository's, until the next whole read (card e7b35642083b). The collection walks every
-        object the server holds, 1 to 3 s with this repository's graphs, once for each graph let go of."""
-        if worth_settling:
-            SETTLED_HEAP.settle()
 
     def let_go(self) -> None:
         """Let go of the session, such as a spec's project being removed: stop the graph, once it is made, reading the
@@ -474,8 +461,7 @@ class SessionGraph(WriteFailuresTold):
 
     def forget(self) -> None:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
-        for; its practices hold none of it, and the heap is settled whole, once it is let go of (``_let_go_of``,
-        ``_settled_once_let_go``). The files a catch-up put off are not read into it: the one under way is read on it,
+        for; its practices hold none of it once it is let go of (``_let_go_of``). The files a catch-up put off are not read into it: the one under way is read on it,
         then the catch-up ends (``PutOffReads.stop``), since a catch-up that went on read a graph its practices had let
         go of (card ef3fb5c98c36). Its changes not saved are not written either, as the old work folder may be going."""
         with self._practices.lock:
@@ -485,9 +471,7 @@ class SessionGraph(WriteFailuresTold):
             return
         graph.reads.put_off.stop()
         graph.build.stop_worker()
-        worth_settling = self._let_go_of(graph)
-        del graph
-        self._settled_once_let_go(worth_settling)
+        self._let_go_of(graph)
 
     @property
     def saved_file(self) -> Path:
