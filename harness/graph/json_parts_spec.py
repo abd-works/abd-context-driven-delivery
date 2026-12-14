@@ -188,6 +188,50 @@ with description("a JSON document read a part at a time"):
             data = "\ufeff".encode("utf-8") + json.dumps(self.document, separators=_SEPARATORS, ensure_ascii=False).encode("utf-8")
             expect(JsonPartsRead.of_bytes(data, 4, piece=5).document()).to(equal(self.expected))
 
+    # Card b9425cd866d9: a saved graph read whole held every record of the file at once, 1 GB at the peak of a server's
+    # and a worker's start, before the graph was made from them.
+    with context("read from its file in small pieces"):
+        with before.each:
+            self.folder = Path(SPEC_FOLDERS.made())
+            self.file = self.folder / "graph.json"
+            self.file.write_bytes("\ufeff".encode("utf-8") + json.dumps(self.document, separators=_SEPARATORS, ensure_ascii=False).encode("utf-8"))
+
+        with after.each:
+            shutil.rmtree(self.folder, ignore_errors=True)
+
+        with it("should hold what json.loads reads, a character cut between two pieces read whole"):
+            expect(JsonPartsRead.of_file(self.file, 4, piece=5).document()).to(equal(self.expected))
+
+        with it("should let go of the file once read, so it can be written again"):
+            JsonPartsRead.of_file(self.file, 4, piece=5).document()
+            self.file.unlink()
+            expect(self.file.exists()).to(equal(False))
+
+    with context("with its arrays of records handed on as each is read"):
+        with before.each:
+            self.handed: list = []
+            self.holders: list = []
+
+            def nodes_handed(path: tuple, within: list) -> object:
+                if path[-1:] != ("nodes",):
+                    return None
+                self.holders.append(dict(within[-1]))
+                return self.handed.append
+
+            self.read = JsonPartsRead.of_text(self.text, 4, piece=7, sinks=nodes_handed).document()
+
+        with it("should hand on each record in the order the array holds them"):
+            expect(self.handed).to(equal(self.expected["practices"]["stories"]["nodes"]))
+
+        with it("should keep none of them in the document it answers"):
+            expect(self.read["practices"]["stories"]["nodes"]).to(equal([]))
+
+        with it("should keep the rest of the document"):
+            expect(self.read["practices"]["stories"]["edges"]).to(equal(self.expected["practices"]["stories"]["edges"]))
+
+        with it("should show what the object holding the array held before it"):
+            expect(self.holders).to(equal([{"source_root": "C:/repo", "root_facts": self.expected["practices"]["stories"]["root_facts"]}]))
+
     with context("its parts decoded"):
         with before.each:
             self.decoder = _CountedDecoder()

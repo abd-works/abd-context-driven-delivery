@@ -23,6 +23,10 @@ _DECODER = json.JSONDecoder()
 # The white space JSON allows between its tokens, as characters and as a run of them.
 _WHITE_SPACE = " \t\n\r"
 _SPACE = re.compile(r"[ \t\n\r]*")
+# Where a read hands the items of an array on instead of keeping them (``JsonPartsRead`` sinks): given the keys down to
+# an object's array, and the objects being read from the document's own down to the one holding it, as far as each is
+# read, what takes each item as it is read; none keeps the items in the array.
+Sinks = Callable[[tuple[str, ...], list[dict]], Callable[[Any], None] | None]
 
 
 class JsonParts:
@@ -90,74 +94,97 @@ class JsonPartsRead:
     (#210). A part decodes in microseconds, so the interpreter changes threads between parts as it does between any
     two lines of Python, and the read goes through the turns ``through`` gives it after each part, which a run in the
     background pauses in (``BackgroundRuns.through``). It holds what ``json.loads`` holds, and refuses with ``ValueError``
-    what ``json.loads`` refuses."""
+    what ``json.loads`` refuses.
 
-    def __init__(self, pieces: Iterable[str], depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter) -> None:
+    With sinks, the items of an array of an object that sinks names are handed on as each is read, and the array is
+    answered empty: a saved graph's records are each made into the node or edge they keep as they are read, so the read
+    never holds the whole file's records, 1 GB at a server's and a worker's start (card b9425cd866d9)."""
+
+    def __init__(self, pieces: Iterable[str], depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, sinks: Sinks | None = None) -> None:
         self._pieces = iter(pieces)
         self._depth = depth
         self._turns = iter(through(itertools.count()))
+        self._sinks = sinks
         # The text taken so far and not yet read, and where the read is in it.
         self._text = ""
         self._at = 0
         self._ended = False
 
     @classmethod
-    def of_text(cls, text: str, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE) -> "JsonPartsRead":
+    def of_text(cls, text: str, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
         """The document text holds, taken a piece of piece characters at a time."""
-        return cls((text[start:start + piece] for start in range(0, len(text), piece)), depth, through)
+        return cls((text[start:start + piece] for start in range(0, len(text), piece)), depth, through, sinks)
 
     @classmethod
-    def of_bytes(cls, data: bytes, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE) -> "JsonPartsRead":
+    def of_bytes(cls, data: bytes, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
         """The document data holds as UTF-8, with or without a byte order mark, decoded a piece of piece bytes at a time."""
-        return cls(_decoded(data, piece), depth, through)
+        return cls(_decoded(data, piece), depth, through, sinks)
+
+    @classmethod
+    def of_file(cls, path: Path, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE, sinks: Sinks | None = None) -> "JsonPartsRead":
+        """The document the file at path holds as UTF-8, with or without a byte order mark, read and decoded a piece of
+        piece bytes at a time, so its bytes are never held whole; the file is let go of once the document is read."""
+        return cls(_read_from(path, piece), depth, through, sinks)
 
     def document(self) -> Any:
-        """The whole document; ``ValueError`` when it is not one JSON value with nothing after it."""
-        value = self._value(self._depth)
-        if self._has_more():
-            raise json.JSONDecodeError("Extra data", self._text, self._at)
-        return value
+        """The whole document; ``ValueError`` when it is not one JSON value with nothing after it. The file read from, if
+        any, is let go of once it is read, or fails to be."""
+        try:
+            value = self._value(self._depth, (), [])
+            if self._has_more():
+                raise json.JSONDecodeError("Extra data", self._text, self._at)
+            return value
+        finally:
+            closed = getattr(self._pieces, "close", None)
+            if closed is not None:
+                closed()
 
-    def _value(self, depth: int) -> Any:
+    def _value(self, depth: int, path: tuple[str, ...] | None, within: list[dict]) -> Any:
+        """The value at the read's place; path is the keys down to it through objects alone, none under an array."""
         if not self._has_more():
             raise json.JSONDecodeError("Expecting value", self._text, self._at)
         opening = self._text[self._at]
         if depth > 0 and opening == "{":
-            return self._object(depth)
+            return self._object(depth, path, within)
         if depth > 0 and opening == "[":
-            return self._array(depth)
+            sink = self._sinks(path, within) if self._sinks is not None and path is not None else None
+            return self._array(depth, sink)
         return self._part()
 
-    def _object(self, depth: int) -> dict:
+    def _object(self, depth: int, path: tuple[str, ...] | None, within: list[dict]) -> dict:
         self._at += 1
         found: dict = {}
         if self._closes("}"):
             return found
+        holders = [*within, found]
         while True:
             if not self._has_more() or self._text[self._at] != '"':
                 raise json.JSONDecodeError("Expecting property name enclosed in double quotes", self._text, self._at)
             key = self._part()
             self._expect(":")
-            found[key] = self._value(depth - 1)
+            found[key] = self._value(depth - 1, None if path is None else (*path, key), holders)
             if self._closes("}"):
                 return found
             self._expect(",")
 
-    def _array(self, depth: int) -> list:
+    def _array(self, depth: int, sink: Callable[[Any], None] | None = None) -> list:
+        """The array at the read's place; with sink, each item is handed to it as it is read, and the array answered
+        empty."""
         self._at += 1
         found: list = []
+        kept = found.append if sink is None else sink
         if self._closes("]"):
             return found
         while True:
-            if depth == 1 and self._parts_until_closed(found):
+            if depth == 1 and self._parts_until_closed(kept):
                 return found
-            found.append(self._value(depth - 1))
+            kept(self._value(depth - 1, None, []))
             if self._closes("]"):
                 return found
             self._expect(",")
 
-    def _parts_until_closed(self, found: list) -> bool:
-        """Read the items of an array that are each decoded whole onto found, while the text holds each one whole and
+    def _parts_until_closed(self, kept: Callable[[Any], None]) -> bool:
+        """Read the items of an array that are each decoded whole, handing each to kept, while the text holds each one whole and
         followed by its comma or by the array's closing bracket, in one loop: a saved graph's 500,000 records went
         through four calls each, a third of opening it (card 2f5349326f11). White space around an item, as
         ``json.dumps`` writes with its own separators or indented, is stepped over in the loop: an item that starts with
@@ -182,7 +209,7 @@ class JsonPartsRead:
                 end = space(text, end).end()
             if end >= length or text[end] not in ",]":
                 break
-            found.append(value)
+            kept(value)
             next(self._turns)
             at = end + 1
             if text[end] == "]":
@@ -254,4 +281,18 @@ def _decoded(data: bytes, piece: int) -> Iterator[str]:
     view = memoryview(data)
     for start in range(0, len(data), piece):
         yield decoder.decode(view[start:start + piece], final=False)
+    yield decoder.decode(b"", final=True)
+
+
+def _read_from(path: Path, piece: int) -> Iterator[str]:
+    """The UTF-8 text of the file at path a piece at a time, read from disk a piece of piece bytes at a time, a character
+    cut between two pieces decoded whole, a byte order mark left out; the file is closed once it is read, or the read is
+    closed before."""
+    decoder = codecs.getincrementaldecoder("utf-8-sig")()
+    with open(path, "rb") as file:
+        while True:
+            data = file.read(piece)
+            if not data:
+                break
+            yield decoder.decode(data, final=False)
     yield decoder.decode(b"", final=True)
