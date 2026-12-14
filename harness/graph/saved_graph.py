@@ -186,7 +186,9 @@ NO_JUDGMENT = SavedJudgment()
 
 class SavedNode:
     """One node as the saved graph keeps it, read from its record: what it is, where it sits in its file, its stage,
-    and its facts. A record that leaves out its place sits on the first line of no file."""
+    and its facts. A record that leaves out its place, or saves its line as 0, sits at no line: a node its read placed
+    at none is kept at none, never at the first line of its file, where an edit of it would write over another node's
+    lines (card e48b9d7f40ab)."""
 
     def __init__(self, record: NodeRecord) -> None:
         self.node_id = str(record["node_id"])
@@ -194,8 +196,8 @@ class SavedNode:
         self.type = str(record["type"])
         self.practice = str(record["practice"])
         self.file = str(record.get("file") or "")
-        self.line = int(record.get("line") or 1)
-        self.end_line = int(record.get("end_line") or 1)
+        self.line = int(record.get("line") or 0)
+        self.end_line = int(record.get("end_line") or 0)
         self.stage = str(record.get("stage") or "")
         self.facts = dict(record.get("facts") or {})
 

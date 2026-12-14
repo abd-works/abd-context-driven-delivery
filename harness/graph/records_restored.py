@@ -70,13 +70,14 @@ class RecordsRestored:
         return True
 
     def node(self, record: NodeRecord) -> None:
-        """Make the node record keeps, once, a plain node holding its saved facts at the lines it was saved at."""
+        """Make the node record keeps, once, a plain node holding its saved facts at the lines it was saved at; a node
+        saved at line 0 is held at no line, as it was saved."""
         from harness.graph.graph import Node, Source
 
         part = self._part
         if part.holds(record["node_id"]):
             return
-        node = Node(part.practice, record, Source.from_root(part.source_root, Location(str(record.get("file") or ""), int(record.get("line") or 1), int(record.get("end_line") or 1))))
+        node = Node(part.practice, record, Source.from_root(part.source_root, Location(str(record.get("file") or ""), int(record.get("line") or 0), int(record.get("end_line") or 0))))
         part.hold(node, counted=False)
         node.stage = str(record.get("stage") or "")
         node.data = record.get("facts") or {}

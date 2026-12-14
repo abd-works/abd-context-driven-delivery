@@ -52,6 +52,12 @@ def _dependency_facts(graph: Graph) -> dict:
     return next((edge.facts for edge in practice.reading.in_graph.edge_index.of("dependsOn") if edge.parent.name == "Till" and edge.child.name == "Cart"), {})
 
 
+def _cart_lines(graph: Graph) -> tuple:
+    """The first and last line the Cart class is held at in its file."""
+    cart = next(node for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Cart")
+    return cart.source.start_line, cart.source.end_line
+
+
 def _violations(graph: Graph) -> list[tuple]:
     practice = graph.practices.named("clean_engineering")
     found = [violation for node in practice.reading.in_graph.nodes() for violation in node.rules.violations]
@@ -90,6 +96,26 @@ with description("a saved graph"):
             expect(self.restored.practices.named("clean_engineering").reading.in_graph.root.data).to(
                 equal(self.graph.practices.named("clean_engineering").reading.in_graph.root.facts)
             )
+
+    # Card e48b9d7f40ab: a node saved at line 0, a node no line of its file writes, was read back at line 1, so an edit
+    # of it was written over the first line of its file.
+    with context("that holds a node at no line of its file, read back"):
+        with before.all:
+            held = Graph()
+            held.practices.restore(SavedGraph.from_text(self.text))
+            cart = next(node for node in held.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass") if node.name == "Cart")
+            cart.source.start_line = cart.source.end_line = 0
+            saved = SavedGraph.from_graph(held)
+            self.from_text = Graph()
+            self.from_text.practices.restore(SavedGraph.from_text(saved.text))
+            self.from_file = Graph()
+            self.from_file.practices.hold_file(saved.written_at(self.root / "graph-at-no-line.json"))
+
+        with it("should hold the node at no line, read from the saved text"):
+            expect(_cart_lines(self.from_text)).to(equal((0, 0)))
+
+        with it("should hold the node at no line, read from the saved file a record at a time"):
+            expect(_cart_lines(self.from_file)).to(equal((0, 0)))
 
     # A cdd server restarted holds its graph from the file before it answers the first show, which reads no explorer
     # tree: each practice's tree is placed the first time a node's place in it is read, not while the file is held.

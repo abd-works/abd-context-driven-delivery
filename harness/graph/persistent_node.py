@@ -407,7 +407,7 @@ class PersistentNode(ModelNode):
         on in its file's format (``references_renamed``), every other line as it was, and the knowledge graph calls it
         name; answer the node."""
         node = self._graph_node
-        self.renamed_on_own_lines(self._lines_in_change_file, name)
+        self.renamed_on_own_lines(self._lines_in_change_file("rename"), name)
         self.references_renamed(self.lines_format, self.name, name)
         NodeNames(node.practice.reading.in_graph).call(node, name)
         if node is not self:
@@ -569,7 +569,10 @@ class PersistentNode(ModelNode):
         read from (``span_lines``), read by format's adapter into the one node it writes there (``span_read``), rendered
         by the adapter (``span_render``) before and after the edit is made on that node (``span_edited``), and only the
         lines the edit changed written over the span (*NodeLines* ``rendered_over``), every other line of the file as it
-        was; whether format's kind of node has a span there that writes each line the edit changed."""
+        was; whether format's kind of node has a span there that writes each line the edit changed. A node at no line
+        has no span (``_has_lines``)."""
+        if not self._has_lines(place):
+            return False
         written = self._written_by(format)
         lines = written.span_lines(self.persisted_on.file_texts, place)
         read = written.span_read(lines.text, self._graph_node.practice.formats.adapter_class(format)) if lines is not None else None
@@ -673,7 +676,7 @@ class PersistentNode(ModelNode):
         place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
         if self.lines_format != "markdown" or (place is None and self.change_file != node.source.file):
             raise OwnLinesNotWritten(self, edit)
-        if not (place.line if place is not None else node.source.start_line):
+        if not self._has_lines(place):
             raise OwnLinesNotWritten(self, edit)
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
         if lines.level > MARKED_LEVELS:
@@ -1001,12 +1004,21 @@ class PersistentNode(ModelNode):
                     found.setdefault(self._source_root / parent.source.file, set()).update(edge.named_on)
         return found
 
-    @property
-    def _lines_in_change_file(self) -> NodeLines:
-        """Its lines in the file its tools named it by: its place there, when that is not the file it was read from."""
+    def _lines_in_change_file(self, edit: str) -> NodeLines:
+        """Its lines in the file its tools named it by: its place there, when that is not the file it was read from. A
+        node at no line there refuses edit (*OwnLinesNotWritten*), since no line of the file is its own."""
         node = self._graph_node
         place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        if not self._has_lines(place):
+            raise OwnLinesNotWritten(self, edit)
         return NodeLines(node, self.persisted_on.file_texts, place)
+
+    def _has_lines(self, place: Location | None) -> bool:
+        """Whether it is written at a line of its file: of place, its place in a file other than the one it was read
+        from, else of the lines it was read from. A node at no line, such as one a saved graph keeps at line 0 because
+        its read placed it at none, has no lines of its own, and an edit of it would write over the file's first or last
+        lines (card e48b9d7f40ab)."""
+        return bool(place.line if place is not None else self._graph_node.source.start_line)
 
     @property
     def _source_root(self) -> Path:
