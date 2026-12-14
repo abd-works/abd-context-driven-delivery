@@ -10,7 +10,7 @@ type ElementTable = ReturnType<EngineInterface['ui']['resolve']>
 // another plugin, so the band keeps its own copy; a mark the chat bar has none for shows a dot, as there.
 const STAGE_ICONS: Record<string, string> = { discovery: '⌕', specification: '▤', implementation: '⚙', hardening: '⛨' }
 const ACTION_ICONS: Record<string, string> = { generate: '▶', validate: '✓', iterate: '↻', sketch: '✎', render: '↗', document: '▯', partition: '⊞' }
-const FORMAT_GLYPHS: Record<string, string> = { markdown: 'M↓', drawio: '◇', diagram: '◇', code: '</>', python: '</>', typescript: '</>', canvas: '▦' }
+const FORMAT_GLYPHS: Record<string, string> = { markdown: 'M↓', drawio: '◇', diagram: '◇', code: '</>', python: '</>', typescript: '</>' }
 const NO_MARK = '•'
 
 /** A task's CDD direction beside its text, drawn from the direction the cdd server keeps on the step, never from its
