@@ -579,12 +579,15 @@ it fires.
 
 ## GraphRulesCollection
 
-A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child.
+A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child. It keeps only the rules made by slug (`of_slug`, `entries`) and those that found something: every rule is given to a rules run or a view made now, and a rules run lets go of those that found nothing (card b60121333034).
 ------
 + node: Node
 + slugs: list[str]
+	// the slug of every rule, making none
++ made: list[GraphRule]
+	// the rules kept: those that found something, and those asked for by slug since
 + shown: list[GraphRule]
-	// every rule, or only the failing chosen ones when the graph's filter asks for violations
+	// every rule, those not made yet made now and not kept, or only the failing chosen ones when the graph's filter asks for violations
 + violations: list[Violation]
 + failed_slugs: list[str]
 + passing_slugs: list[str]
@@ -592,6 +595,10 @@ A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that ap
 + chosen(violations_only, selected): list[GraphRule]
 + record(check: PracticeGraphRule, finding: Finding): None
 	// the rule check's slug names on this node keeps the finding; a check the node has no rule for records nothing
++ found(rule: GraphRule, finding: Finding): None
+	// keeps the finding on rule, one of these rules, and keeps the rule
++ keep_only_failing(): None
+	// lets go of each rule made that found nothing, as Node.let_rules_go_unless_found does on a node they found something on
 + restore(violation): None
 
 ## GraphRule
