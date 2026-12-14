@@ -31,7 +31,7 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 + << composition >> format_settings: FormatSettings
 	// (proposed, CDR 0006) the current format each fidelity is read from, and the formats each group is written in
 + << composition >> render_stamps: RenderStamps
-	// (proposed, CDR 0006) all it keeps of each render-format file it wrote
+	// (CDR 0006) all it keeps of each drawing its nodes' edits drew; synch takes each one changed by hand as it is first
 ----
 + Graph(practices=None)
 	// holds practices, each of which then holds this graph and its PracticeNodes; with none, a set of its own from PRACTICE_CATALOGUE.create_all(fidelity=None)
@@ -365,7 +365,8 @@ node of the file by as many lines as it added or took out, so the graph names th
 ## FileTexts
 
 The text of each file the graph's nodes are written in, kept once (`file_texts.py`), so a node edits its lines without
-reading or rendering its whole file. Before a write it compares the file's modification time and size with what it
+reading or rendering its whole file. Those are current-format files only: a drawing is a render format, read and written
+through *RenderStamps*, which keep no text of it (CDR 0006). Before a write it compares the file's modification time and size with what it
 kept, and reads that one file again when another hand changed it; it never reads the files related to it. A stamp
 taken within a clock tick of the file's modification time is unsure, since a save of the same size in that tick leaves
 the time and size as they were: such a file is compared by its text until a stamp is taken once the tick is past, as
@@ -701,7 +702,10 @@ A pattern's `GraphOverlay` declares `direct_kinds`, the relationship kinds of it
 **Status: accepted on 2026-12-14 (card fc90b51a4923). FormatSettings and CurrentFormat are built
 (`format_settings.py`), and the readings read only the current format (UX's `_UxMapFiles` reads ux.json alone, Stories
 reads its story map from markdown alone, Clean Engineering and DDD keep no model of a drawing, and
-`PracticeFormats.graph_reads_drawings` is gone); RenderFormat and RenderStamps are still to come.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
+`PracticeFormats.graph_reads_drawings` is gone). RenderStamps are built (`render_stamps.py`, card e0901c7829f5): every
+drawing a node edit draws again (*DrawnAgain*) is read from disk only while it is drawn, written, stamped and let go,
+and *RendersKept* is gone. RenderFormat, as a class of its own that the Render action writes through, is still to
+come: the Render action still writes its files itself.** The decision is `cdr/0006-the-graph-reads-one-current-format.md`.
 
 Every fidelity of every practice has one **current format**: the one format group the knowledge graph reads that
 fidelity's nodes from and writes their edits to. A **format group** is the kind of format a person picks, as
@@ -767,9 +771,12 @@ What goes, since each kept or read a second form:
 - (gone) `PracticeFormats.graph_reads_drawings` and the readings of drawings it allowed: Clean Engineering's and DDD's
   *DrawingsRead*, which kept a parsed model of every drawing beside a model document; the Stories reading of a story map
   drawn in draw.io; UX's reading of its map from `.drawio`, `.whiteboard`, `.md` and `.html` files beside `ux.json`.
-- *RendersKept*, the last render of each drawing; a render that needs the drawing reads it from disk.
-- *DrawnBefore* outlives no edit: it is made before the graph takes an edit and let go once the drawings are drawn again.
-- *FileTexts* keeps the text of current-format files only.
+- (gone) *RendersKept*, the last render of each drawing, with the shortcuts it allowed (a render skipped when the
+  drawing stood as drawn, one part of a story map or one renamed node drawn alone, the ids before an edit taken from
+  the last render): a draw reads the drawing from disk and renders the model each time.
+- (done) *DrawnBefore* outlives no edit: it is made before the graph takes an edit, kept on the change, and let go once
+  the drawings are drawn again.
+- (done) *FileTexts* keeps the text of current-format files only: drawings are read and written through *RenderStamps*.
 - Each fidelity's `default_format`, replaced by `current`; `ContextConfig.default_formats` and
   `FidelityFormats.default_formats`, replaced by *FormatSettings*.
 - The `whiteboard` and `claude_design` formats and the `canvas` group, replaced by the one diagram format
@@ -865,12 +872,24 @@ The *RenderStamps* keep, for each render-format file the graph wrote, only its *
 modification time and a hash of what was written, never its text or a model of it. A stamp that no longer matches the
 file says a person changed it since the last write.
 
-+ RenderStamps()
+A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
+the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
+tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through it.
+
++ RenderStamps(written: Callable[[Path], None], clock: Callable[[], int])
 ------
 ----
++ read(file: Path): str
+	// the file's text from disk for one write, kept nowhere; refused (FileChangedOutside) when changed by hand
++ as_it_is(file: Path): str
+	// the file's text, a hand edit included: what the cells before an edit are found on, which writes nothing
++ write(file: Path, written: str): RenderStamp
+	// staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when changed by hand
 + stamp(file: Path, written: str): RenderStamp
 + changed_by_hand(file: Path): bool
 	// a file with no stamp has not been written by the graph, so it is read over as it is
++ taken_as_they_are(): list[Path]
+	// each file changed by hand restamped as it is now, for graph.synch, so the next write draws over it
 ---<<keeps>>--> RenderStamp
 
 ## RenderStamp
@@ -879,15 +898,17 @@ A *RenderStamp* is what is left in memory of one write of a render-format file: 
 from a person's, about a hundred bytes for each file.
 
 ------
-+ file: Path
 + size: int
 + modified: int
-+ written_hash: str
++ written_hash: bytes
+	// 16 bytes of blake2b over what was written
++ unsure: bool
+	// taken within a clock tick of the file's time, so compared by its hash, as FileTexts judges a racily clean file
 ----
-+ {static} from_written(file: Path, written: str): RenderStamp
++ {static} from_written(file: Path, written: str, clock: Callable[[], int]): RenderStamp
 	// the file's size and modification time as it stands after the write, and the hash of written
 + matches(file: Path): bool
-	// size and modified compared first; the hash only when either differs, as GraphManifest does
+	// size and modified compared first; the hash only when either differs or the stamp is unsure
 
 # Clean Engineering
 
