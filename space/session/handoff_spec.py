@@ -203,9 +203,13 @@ _HANDOFF = """# Handoff
 
 with description("a handoff a session wrote") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made(prefix="handoff-"))
         (self.folder / "handoff-20261121T000000.md").write_text(_HANDOFF, encoding="utf-8")
         self.handoff = Handoffs(self.folder).latest
+
+    with after.each:
+        self.made.remove()
 
     with it("should read the numbered steps of its Approach for Next Agent, each with the lines that continue it"):
         expect(self.handoff.next_steps).to(equal(["Read this handoff", "Run the unit tier in the background", "Fix what it finds"]))

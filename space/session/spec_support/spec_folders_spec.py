@@ -68,6 +68,31 @@ with description("the temporary folders a spec makes for itself") as self:
         with it("should be gone"):
             expect(self.folder.exists()).to(be_false)
 
+    # Card 589cbdc36d95: an example that makes its project in a before.each, and a describe with many such examples,
+    # removes them all with one line in its after.each, instead of one rmtree for each context.
+    with description("the folders made since an example began, once it ends"):
+        with before.each:
+            self.earlier = Path(self.folders.made("shelf-"))
+            self.since = self.folders.since()
+            self.made = [Path(self.folders.made("cart-")), Path(self.folders.temporary("till-").name)]
+            (self.made[0] / "receipt.txt").write_text("paid\n", encoding="utf-8")
+            self.since.remove()
+
+        with after.each:
+            remove_folder(self.earlier)
+
+        with it("should each be gone, with what it held"):
+            expect([folder.exists() for folder in self.made]).to(equal([False, False]))
+
+        with it("should leave a folder made before it began"):
+            expect(self.earlier.is_dir()).to(be_true)
+
+        with it("should let the next example remove the folders it made, and only those"):
+            after = self.folders.since()
+            made = Path(self.folders.made("box-"))
+            after.remove()
+            expect([self.earlier.is_dir(), made.exists()]).to(equal([True, False]))
+
 
 with description("the spec files of a repository that make temporary folders"):
     with before.all:

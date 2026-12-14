@@ -47,9 +47,11 @@ def _append_as_another_process(log: Path) -> None:
 with description("a session loop"):
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
 
     with after.each:
         self.home.close()
+        self.made.remove()
 
     with context("whose log line points at a chat"):
         with it("should place the transcript text under that line"):
@@ -201,6 +203,7 @@ with description("a session loop"):
 
         with after.all:
             self.marking_home.close()
+            shutil.rmtree(self.repo, ignore_errors=True)
 
         with it("should answer the number of the loop it marked"):
             expect(self.number).to(equal("2"))
@@ -278,9 +281,11 @@ with description("a log timestamp"):
 with description("a hook log"):
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
 
     with after.each:
         self.home.close()
+        self.made.remove()
 
     with context("of a session that two hooks append to"):
         with before.each:
@@ -320,11 +325,13 @@ with description("a hook log"):
 with description("a session a chat switches to"):
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
         self.repo = Path(SPEC_FOLDERS.made())
         (self.repo / ".git").mkdir()
 
     with after.each:
         self.home.close()
+        self.made.remove()
 
     with context("whose practices write under their default folders"):
         with it("should tell the chat to point each practice at where its artifacts already are"):

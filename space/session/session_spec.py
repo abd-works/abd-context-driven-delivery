@@ -88,11 +88,14 @@ def read_beside_branch(spec, branch: str):
 
 
 with description("a session"):
+    # Most examples make a project of their own, so each removes what it made once its sessions are let go.
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
 
     with after.each:
         self.home.close()
+        self.made.remove()
 
     # (S) Session --> Persist Hook Session
     with context("that a hook event reads"):
@@ -204,6 +207,8 @@ with description("a session"):
                 os.environ.pop("CDD_CHATS_FOLDER", None)
             else:
                 os.environ["CDD_CHATS_FOLDER"] = self.chats_folder
+            SERVED_SESSIONS.forget_under(self.repo)
+            shutil.rmtree(self.repo, ignore_errors=True)
 
     # (S:system) Cdd Server --> Keep Queue Across Handoff
     with context("that a chat writes a handoff while its prompt queue holds cards"):
@@ -1069,9 +1074,11 @@ with description("a session"):
 with description("a loop"):
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
 
     with after.each:
         self.home.close()
+        self.made.remove()
 
     with context("that is opened"):
         with before.each:
@@ -1143,9 +1150,11 @@ with description("a loop"):
 with description("an action"):
     with after.each:
         self.home.close()
+        self.made.remove()
 
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
         self.repo = Path(SPEC_FOLDERS.made())
         self.called = self.repo
         self.work = self.repo / "work"
@@ -1253,9 +1262,11 @@ with description("an action"):
 with description("a practice"):
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
 
     with after.each:
         self.home.close()
+        self.made.remove()
 
     # One project for every example here, made once: each reads what the session and the calls after it answered and
     # changes nothing, and making a project on disk and switching to its session for each example took one of them past
@@ -2252,6 +2263,7 @@ with description("a session's guidance selection") as self:
 with description("a session on an MCP host whose CDD_REPO is the CDD checkout, not the project"):
     with before.each:
         self.home = ExampleHome()
+        self.made = SPEC_FOLDERS.since()
         self._prior_repo = os.environ.get("CDD_REPO")
         self._prior_project = os.environ.get("CDD_PROJECT")
         self.cdd = Path(SPEC_FOLDERS.made(prefix="checkout-"))
@@ -2269,6 +2281,7 @@ with description("a session on an MCP host whose CDD_REPO is the CDD checkout, n
             else:
                 os.environ[key] = prior
         self.home.close()
+        self.made.remove()
 
     with context("with a session named on the project"):
         with before.each:

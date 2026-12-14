@@ -8,8 +8,10 @@ from pathlib import Path
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
+from space.session.sessions import SERVED_SESSIONS
 from space.session.practices.practice_session_output import FidelitySessionOutput
 from space.session.session import Session
+from space.session.spec_support.folder_reaper import remove_folder
 from space.session.spec_support.throwaway_project import ExampleHome
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -85,4 +87,7 @@ class RefundOrderSession:
         return [self.repo / file for file in files]
 
     def close(self) -> None:
+        """Let go of the session and its cdd home, and remove the project, so an example leaves no folder behind."""
         self.home.close()
+        SERVED_SESSIONS.forget_under(self.repo)
+        remove_folder(self.repo)

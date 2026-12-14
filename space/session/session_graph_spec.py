@@ -335,11 +335,16 @@ with description("a session's graph"):
     # The first graph a process reads imports every practice's graph reading, which later reads use as it is; read
     # once here, so the first example does not pay for that import.
     with before.all:
+        # Most contexts read a project of their own, made once for their examples; each is removed once they all ran.
+        self.made = SPEC_FOLDERS.since()
         warmed_home = ExampleHome()
         _session_with_code().graph_trees([TICKET_FILE, BOARD_FILE])
         # The first graph made current in a process loads what every later one uses.
         _session_with_code().session_graph.current()
         warmed_home.close()
+
+    with after.all:
+        self.made.remove()
 
     with context("asked for the trees of both code files"):
         with before.all:

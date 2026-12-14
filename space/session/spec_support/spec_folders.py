@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from typing import Protocol
 
-from space.session.spec_support.folder_reaper import HELD_FOLDERS, SPEC_FOLDER_PREFIX
+from space.session.spec_support.folder_reaper import HELD_FOLDERS, SPEC_FOLDER_PREFIX, remove_folder
 
 
 class FolderHolder(Protocol):
@@ -29,20 +29,52 @@ class SpecFolders:
 
     def __init__(self, held: FolderHolder) -> None:
         self._held = held
+        # Each folder made, in order, until a removal of the folders made since a point lets go of them (*FoldersMadeSince*).
+        self._made: list[Path] = []
 
     def made(self, prefix: str = "", dir: str | Path | None = None) -> str:
         """A new folder, as ``tempfile.mkdtemp`` makes it: the spec removes it, or the reaper does once the process
         ends."""
         folder = tempfile.mkdtemp(prefix=f"{SPEC_FOLDER_PREFIX}{prefix}", dir=dir)
-        self._held.hold(Path(folder))
+        self._kept(Path(folder))
         return folder
 
     def temporary(self, prefix: str = "", dir: str | Path | None = None) -> tempfile.TemporaryDirectory:
         """A new folder, as ``tempfile.TemporaryDirectory`` makes it, removed when its ``with`` block ends or its
         ``cleanup()`` is called, or by the reaper once the process ends."""
         folder = tempfile.TemporaryDirectory(prefix=f"{SPEC_FOLDER_PREFIX}{prefix}", dir=dir)
-        self._held.hold(Path(folder.name))
+        self._kept(Path(folder.name))
         return folder
+
+    def since(self) -> FoldersMadeSince:
+        """The folders made from now on, for an example's ``after.each`` to remove together once its ``before.each``
+        took them, as ``self.made = SPEC_FOLDERS.since()``: a spec whose examples each make a project and remove none
+        leaves a folder for each example until the process ends, and a run killed first leaves them all."""
+        return FoldersMadeSince(self, len(self._made))
+
+    def remove_from(self, start: int) -> None:
+        """Remove each folder made from the start'th on, with all it holds, and let go of them."""
+        for folder in self._made[start:]:
+            remove_folder(folder)
+        del self._made[start:]
+
+    def _kept(self, folder: Path) -> None:
+        self._held.hold(folder)
+        self._made.append(folder)
+
+
+class FoldersMadeSince:
+    """The folders *SpecFolders* made since a point, such as the start of an example, removed together by ``remove``.
+    A folder made before that point, such as one a ``before.all`` made for every example, stays."""
+
+    def __init__(self, folders: SpecFolders, start: int) -> None:
+        self._folders = folders
+        self._start = start
+
+    def remove(self) -> None:
+        """Remove each folder made since this point, with all it holds: in an ``after.each``, after the sessions that
+        hold its project are let go (``ExampleHome.close``)."""
+        self._folders.remove_from(self._start)
 
 
 # The folders the specs of this process make for themselves.

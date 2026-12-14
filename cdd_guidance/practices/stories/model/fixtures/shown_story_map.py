@@ -7,7 +7,10 @@ it does not; and Far Screen, whose prototype is a file outside the folder. Activ
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from harness.graph.rule_fixture import RuleFixture
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.stories import Stories
@@ -52,7 +55,11 @@ class ShownStoryMap:
     the graph's Stories nodes hold (``story_map``), each story carrying the screens its node is shown on."""
 
     def __init__(self) -> None:
-        self._fixture = RuleFixture(Stories, {MAP_FILE: SHOWN_MAP, UX_MAP: _ux_map_text(), PORTED_SCREEN: "<div></div>\n"}, beside=(Ux,))
+        # Far Screen's file sits beside the folder, so the folder is made in one of the fixture's own, which takes the
+        # file with it: beside a folder made in the temporary folder, it was left there by every run.
+        self._beside = SPEC_FOLDERS.temporary(prefix="shown-map-")
+        files = {MAP_FILE: SHOWN_MAP, UX_MAP: _ux_map_text(), PORTED_SCREEN: "<div></div>\n"}
+        self._fixture = RuleFixture(Stories, files, beside=(Ux,), within=Path(self._beside.name))
         self.root = self._fixture.root
         outside = self.root.parent / OUTSIDE_SCREEN
         outside.parent.mkdir(parents=True, exist_ok=True)

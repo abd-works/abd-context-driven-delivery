@@ -3,7 +3,7 @@
 What a spec works in; only specs import it.
 
 - **Purpose:** Give every spec that runs actions a project and a cdd home of its own.
-- **Seam (terms):** ThrowawayProject, ExampleHome, OPEN_PROJECTS, HeldFolders, FolderReaper, SpecFolders, SPEC_FOLDERS, FoldersMadeAlone
+- **Seam (terms):** ThrowawayProject, ExampleHome, OPEN_PROJECTS, HeldFolders, FolderReaper, SpecFolders, SPEC_FOLDERS, FoldersMadeSince, FoldersMadeAlone
 - **Dependencies (one-way):** harness/mcp
 
 ## ThrowawayProject
@@ -39,6 +39,16 @@ A spec's own temporary folders, made as tempfile makes them, each named `cdd-s-`
 ----
 + made(prefix: str = '', dir: str | Path | None = None): str
 + temporary(prefix: str = '', dir: str | Path | None = None): TemporaryDirectory
++ since(): FoldersMadeSince
++ remove_from(start: int): None
+
+## FoldersMadeSince
+
+The folders *SpecFolders* made since a point, such as the start of an example, removed together; a folder made before that point stays.
+
++ FoldersMadeSince(folders: SpecFolders, start: int)
+----
++ remove(): None
 
 ## FoldersMadeAlone
 

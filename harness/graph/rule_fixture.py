@@ -15,10 +15,11 @@ class RuleFixture:
     copy: its language model parses each file and every node loads its own facts. A practice that extends another,
     such as DDD reading Clean Engineering's classes, is read with that practice, as a live load reads them, and so is
     each practice of ``beside``, for a rule that reads the edges from one practice's nodes to another's. The fixture
-    keeps the folder, which goes when the fixture does."""
+    keeps the folder, which goes when the fixture does; made ``within`` a folder of the caller's, it leaves the files
+    the caller writes beside it there, so they go with that folder."""
 
-    def __init__(self, practice_class: type, files: dict[str, str], beside: tuple[type, ...] = ()) -> None:
-        self._folder = SPEC_FOLDERS.temporary()
+    def __init__(self, practice_class: type, files: dict[str, str], beside: tuple[type, ...] = (), within: Path | None = None) -> None:
+        self._folder = SPEC_FOLDERS.temporary(dir=within)
         self.root = Path(self._folder.name)
         for relative, text in files.items():
             path = self.root / relative

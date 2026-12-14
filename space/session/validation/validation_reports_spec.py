@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from space.kanban.report import ReportFile
 from space.session.validation import validation_report
@@ -119,12 +119,16 @@ with description("a session's validation reports folder holding many reports") a
     with before.each:
         counts.clear()
         opened.clear()
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made()) / "validation-reports"
         self.folder.mkdir()
         for slug in SLUGS:
             for number in range(1, REPORTS_PER_FIDELITY + 1):
                 _report(self.folder, slug, number)
         _settled(self.folder)
+
+    with after.each:
+        self.made.remove()
 
     with context("that nothing is added to between readings"):
         with it("should list the folder once for every fidelity that reads it"):
@@ -359,6 +363,7 @@ class _NamedWhileAnotherReadingAsks(Path):
 
 with description("the report readings kept for the board, while another reading asks about a report as the removed ones are forgotten") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.readings = validation_report.ReportReadings()
         self.removed = _NamedWhileAnotherReadingAsks(_report(self.folder, "stories-scenarios", 1))
@@ -368,6 +373,9 @@ with description("the report readings kept for the board, while another reading 
         self.removed.asking = (self.readings, self.asked)
         self.removed.unlink()
         self.forgetting = lambda: self.readings.forget_gone(self.folder, [self.asked.name])
+
+    with after.each:
+        self.made.remove()
 
     with it("should forget the removed report without failing"):
         self.forgetting()
