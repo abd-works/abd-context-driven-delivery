@@ -1,5 +1,5 @@
 """The person's time limits for an edit, held for every link between a UX map and the story map, and for a rename, a
-field edit and a new control of the UX map: one second for one node or up to five, three for up to twenty, five for up to
+field edit, a new control, a control moved to another region and a new region of the UX map: one second for one node or up to five, three for up to twenty, five for up to
 fifty (2026-12-14), counted from the call until every format but the drawings wrote it. Each combination of kind of node,
 edit, way in and number of nodes (*EditCell*) is timed once and its figure recorded for the commit as a measured fact
 under the cell's identity, the name ``.context/performance/combinations.md`` lists it by. A link joins two practices, so

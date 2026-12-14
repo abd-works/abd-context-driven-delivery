@@ -1,8 +1,8 @@
 """A UX map of forty screens beside a story map of eight hundred stories, for timing how long an edit of it takes to be
 written: the map kept nested or as the knowledge graph's slice, with its mockup's page beside it, and each
 combination of kind of node, edit, way in and number of nodes to time on it (*EditCell*): every link between the two
-maps, and a rename, a field edit and a new control, which show whether what holds for a link holds for the map's other
-edits. Its drawing and its board are left out, as a drawing has no time limit."""
+maps, and a rename, a field edit, a new control (last, and before another), a control moved to another region and a new
+region, which show whether what holds for a link holds for the map's other edits. Its drawing and its board are left out, as a drawing has no time limit."""
 
 from __future__ import annotations
 
@@ -138,5 +138,14 @@ def edit_cells(keeping: str) -> Iterator[EditCell]:
             {"tool": "control.edit_field", "arguments": {**_at(f"{region}/control-{region[-1]}-0"), "field": "label", "text": f"Labelled {size}"}} for region in regions))
         yield EditCell("region", "new-control", keeping, tuple(
             {"tool": "region.new_control", "arguments": {**_at(region), "name": f"Added {size}", "control_type": "button"}} for region in regions))
+        put_first = [(region, f"Put First {size} {region[-1]}") for region in regions]
+        yield EditCell("region", "new-control-before", keeping, tuple(
+            {"tool": "region.new_control", "arguments": {**_at(region), "name": name, "control_type": "button", "before": f"{region}/control-{region[-1]}-0"}}
+            for region, name in put_first))
+        yield EditCell("control", "move-under", keeping, tuple(
+            {"tool": "control.move_under", "arguments": {**_at(f"{region}/{name.lower().replace(' ', '-')}"), "parent": f"{region[:-1]}2"}}
+            for region, name in put_first))
+        yield EditCell("screen", "new-region", keeping, tuple(
+            {"tool": "screen.new_region", "arguments": {**_at(region.rpartition("/")[0]), "name": f"Aside {size} {region[-1]}", "area": "side"}} for region in regions))
         yield EditCell("control", "rename", keeping, tuple(
             {"tool": "control.rename", "arguments": {**_at(f"{region}/added-{size}"), "name": f"Renamed {size}"}} for region in regions))

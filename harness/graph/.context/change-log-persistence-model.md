@@ -71,6 +71,8 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 	-> MovedInGraph.made_under(node, parent, before)
 + lines_moved_under(move: NodeMove): bool
 	// a markdown heading moves with every node headed under it; another format says how it moves a node's lines
++ added(kind: str, name: str, before: str, fields: Mapping[str, Any]): PersistentNode
++ child_written(add: NodeAdd): Node
 
 // Keeping the Change
 + persist(change: NodeChange): PersistentNode
@@ -156,6 +158,24 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 ----
 + checked(): NodeMove
 
+## NodeAdd
+
+*NodeAdd* is one new node put under a parent, just before a child the parent holds or last, with the facts it is given. It refuses an add the graph cannot hold (*NodeNotAddable*), saying why, before any line is written: a type the practice's schema does not put under the parent (`PracticeSchema.holds_under`) or no tool adds there (`PersistentNode.child_kinds`), a fact the type does not take, no name or one a child already has, or a place no child of the parent is at.
+
+------
++ parent: Node
++ sibling: Node | None
+----
++ checked(): NodeAdd
+------
+
+## DeclaredTools
+
+*DeclaredTools* is the node tools one kind of node gets from what its class says is edited of it: `edit_field` from `PersistentNode.editable_fields`, `link`, `unlink` and `relink` from `editable_links`, `move_under` from `movable_under`, and `new_<type>` for each type of `child_kinds`. They are made once, on the class that declares them, each calling the base edit of *PersistentNode*; a class that writes one of these tools itself keeps its own.
+
+------
+----
++ made(): Iterator[Callable]
 ## NodeChange
 
 A *NodeChange* is one edit to the model, as the node tool that made it was called, such as `story.rename` on `sell-books/fill-cart/add-book-to-cart`, from Add Book, to Add One Book. The NodeChange keeps its place in the log, the node path it was made on and the node's name before it, the operation with its arguments, and where it came from: the UI, a chat, or the chat applying a hand edit.

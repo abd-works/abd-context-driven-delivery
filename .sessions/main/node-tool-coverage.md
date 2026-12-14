@@ -10,6 +10,13 @@ moving before a sibling are covered in every practice. Missing in every practice
 name, moving a node under another parent, and linking or unlinking a relation. Clean Engineering has no tool for a
 member's signature (parameters, types, return type, visibility, decorators), for a class's file or module, or for imports.
 
+**What is missing now is read from the code, not from this table.** `NodeToolCoverage(practice).missing()`
+(`harness/guidance/node_tool_coverage.py`, card beaf0683a530) names each edit no tool makes: a fact changed; a link added,
+changed and removed; a child added, moved under another parent and removed.
+`cdd_guidance/patterns/cdd_architecture/node_tools_cover_the_schema_spec.py` is red with that list until it is empty. The
+tables below are pass 2's reading of 2026-12-14, with UX's tools as they are since ce8fde004; they also name what no schema
+says, such as a class's file, an operation's visibility and the formats an edit is not written in, which the check does not ask.
+
 How to read the cells:
 
 - a tool name: the tool that makes that change.
@@ -133,17 +140,17 @@ file and the story test code. No tool is built to write a node into a format tha
 | UX map | name | - | ux-map.rename | - | - | |
 | UX map | scope, theme, theme tokens, prototype screen, production views | - | ux-map.edit_field | - | - | |
 | UX map | position settings, story and object references | - | **MISSING** | - | - | |
-| UX map | screens | ux-map.new_screen | - | - | - | md when the map is json, json when it is md |
+| UX map | screens | ux-map.new_screen (last, or before another) | - | - | - | md when the map is json, json when it is md |
 | UX map | transitions, content types, nav components, UX context | **MISSING** (no toolsets for these four kinds) | **MISSING** | **MISSING** | **MISSING** | |
 | Screen | name, description | - | screen.rename, screen.edit_description | - | - | |
 | Screen | slug, layout, image, prototype, view, state | - | screen.edit_field | - | - | html |
 | Screen | inactive tabs, domain concepts, domainTerms, chromeOf | - | **MISSING** | - | - | |
 | Screen | the screen itself | (ux-map.new_screen) | - | screen.move_before | screen.remove | html |
-| Screen, Control | shows, showsScenarios, showsSteps | screen.add_shown | screen.relink_shown | screen.move_shown_to | screen.remove_shown | the twin md or json, html |
+| Screen, Control | shows, showsScenarios, showsSteps | screen.link, control.link | screen.relink, control.relink | screen.move_shown_to | screen.unlink, control.unlink | the twin md or json, html |
 | Screen, Control | steps served alone | - | relink_step_served_alone | - | remove_step(s)_served_alone | |
-| Screen | regions | screen.new_region | | | | |
+| Screen | regions | screen.new_region (last, or before another) | | | | |
 | Region | name, area, view | - | region.rename, region.edit_field | region.move_before, region.move_under | region.remove | |
-| Region | controls | region.new_control | | | | |
+| Region | controls | region.new_control (last, or before another) | | | | |
 | Control | name, control type, label, bound field, bound property | - | control.rename, control.edit_field | control.move_before, control.move_under | control.remove | |
 | Control | states | - | **MISSING** | - | - | |
 | Story demo control | set input, item value, item label | - | **MISSING** | - | - | |
@@ -173,9 +180,13 @@ file and the story test code. No tool is built to write a node into a format tha
 
 ## Overlays and supplements
 
-- **cdd_architecture, cdd_claude_mod, lern_domain_driven**: their node types (`ArchPractice`, `AccessRoute`, ...) are Clean
-  Engineering classes the overlay recognises; they have no facts of their own to edit, so the Clean Engineering class tools
-  cover them, with the gaps above.
+- **cdd_architecture, cdd_claude_mod, lern_domain_driven, oss_portal_domain_driven**: most of their node types
+  (`ArchPractice`, `AccessRoute`, ...) are a practice's type by their schema's `is:`, such as a Clean Engineering class, a
+  DDD aggregate, a story or a spec, so that practice's tools edit them, with the gaps above. `NodeToolCoverage` reads only
+  the practices' own schemas, so it does not check what an overlay's schema adds: relations such as a client root's
+  `calls`, an aggregate's `route` or an architecture practice's `reading`, and the types its schema says are no
+  practice's type (`jsonStore`, `service`, `proxy`, `migration`). Whether each relation is read from the code, and so
+  needs no tool, has not been checked one by one.
 - **TDD**: reads tiers and coverage from Clean Engineering and Stories; it holds no node a person edits.
 
 ## What pass 2 added to pass 1
@@ -201,6 +212,7 @@ through the format's adapter), so one operation per kind covers every fact the s
 
 1. A coverage spec that fails for every schema fact and relation with no tool and no *derived* mark: the table above,
    checked by code (`node-tools-cover-the-schema` in the CDD architecture pattern).
-2. On the base node: `edit_field(field, text)` driven by the schema's facts, `move_under(parent, before="")` for every
+   Done (dabd9f44e).
+2. Done (3e8105552), with one add of a child, each tool made from what a kind declares. On the base node: `edit_field(field, text)` driven by the schema's facts, `move_under(parent, before="")` for every
    kind, and `link(relation, target)` / `unlink(relation, target)` for relations.
 3. Per practice, the kinds and formats above wired to those operations, one card each.

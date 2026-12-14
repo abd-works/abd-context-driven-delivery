@@ -181,8 +181,10 @@ graph.active_formats = ["markdown"]
 
 ```realization
 node.persist(change)
-  -> node.put_under(lines, path) | node.put_after(lines, path)
-    -> HeadingNodeLines.put_after_with_under(lines) | HeadingNodeLines.put_after(lines)
+  -> node.added(kind, name, before, fields) | node.put_after(lines)
+    -> NodeAdd.checked()
+    -> node.child_written(add)
+    -> HeadingNodeLines.put_after_with_under(lines) | HeadingNodeLines.put_before(lines) | HeadingNodeLines.put_after(lines)
     -> MovedInGraph.added(path, parent)
       -> PracticeReading.parts_as_read(file).part_at(path)
       -> PracticeReading.parts_as_read(file).recorded(part, parent)
