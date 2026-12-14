@@ -502,6 +502,22 @@ class BuildOrder:
         return JsonParts(self._document, depth).written_at(file)
 
 
+class SavedFileLinks:
+    """Whether a graph standing on its saved file stands on a hard link to it (``HeldAnswer._stand_on_saved``): in a
+    cdd server, whose builds a worker carries out from that file, but not in a graph worker, which sends no order, and
+    whose answers folder the stop that ends it would leave behind, a link in it holding a whole saved graph on disk."""
+
+    def __init__(self) -> None:
+        self.made = True
+
+    def stop_making(self) -> None:
+        """Stand on the saved file itself from now on in this process, as a graph worker does."""
+        self.made = False
+
+
+SAVED_FILE_LINKS = SavedFileLinks()
+
+
 def _one_at_a_time(method: Callable[..., Any]) -> Callable[..., Any]:
     """Run a method of *HeldAnswer* under its lock, so a thread never reads or changes its state half changed by
     another: the idle thread telling it a worker stopped (*IdleWorkerStop*) holds only the worker's turn, while edits,
@@ -699,6 +715,9 @@ class HeldAnswer:
         file in under its name, and the link still holds the bytes this server saved or opened, so the next order names
         the link rather than holding the whole graph written in on the server's thread (#225). Where the folder cannot
         link to the file, as on another drive, the saved file itself stands while it holds what it held."""
+        if not SAVED_FILE_LINKS.made:
+            self._stand_on(file, stamp, revision)
+            return
         replaced = self._file if self._owned and self._saved_stamp is not None else None
         link = self.next_file()
         self._handed.discard(link)
