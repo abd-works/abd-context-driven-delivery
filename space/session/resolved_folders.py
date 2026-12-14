@@ -30,7 +30,14 @@ class ResolvedFolders:
         except OSError:
             # Not there yet, or gone: its folder resolved, which is kept, with its name, which no link can turn while
             # nothing of that name is there; at the top of the drive, resolved as named.
-            return folder.resolve() if folder.parent == folder else self.of(folder.parent) / folder.name
+            if folder.parent == folder:
+                return folder.resolve()
+            # A ".." named under a folder not there leads to the resolved parent's own parent, as resolving does.
+            parent = self.of(folder.parent)
+            return parent.parent if folder.name == ".." else parent / folder.name
+        if not status.st_ino:
+            # A file system that gives no file numbers cannot tell one folder from another: nothing is kept.
+            return folder.resolve()
         reached = (status.st_dev, status.st_ino)
         with self._lock:
             kept = self._resolved.get(folder)

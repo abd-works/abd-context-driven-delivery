@@ -104,7 +104,7 @@ class KeptHeadings:
         not there."""
         try:
             status = path.stat()
-        except (FileNotFoundError, NotADirectoryError):
+        except OSError:
             return ""
         stamp = (status.st_mtime_ns, status.st_size)
         with self._lock:

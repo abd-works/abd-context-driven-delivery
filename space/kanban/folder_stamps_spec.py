@@ -2,8 +2,10 @@
 only once its modification time changed, as a deletion in it changes it, so a board read that finds nothing changed
 asks the disk once for each folder, never once for each file (#206, #222)."""
 
+import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 from expects import equal, expect
@@ -146,3 +148,44 @@ with description("the folder stamps of the files a report names"):
 
         with it("should see a file deleted at once"):
             expect(self.stamps.gone(self.folder, ["src/a.py", "src/b.py"])).to(equal(["src/a.py"]))
+
+    # A folder untouched for longer than the racy window is trusted: its stamp moves with the next change in it, so the
+    # next ask looks into it again only because that stamp moved.
+    with context("on the real disk, in a folder settled for longer than the racy window"):
+        with before.each:
+            self.folder = Path(SPEC_FOLDERS.made(prefix="folder-stamps-"))
+            self.src = self.folder / "src"
+            self.src.mkdir()
+            for name in ("a.py", "b.py"):
+                (self.src / name).write_text("x\n", encoding="utf-8")
+            self._settle()
+            self.stamps = FolderStamps()
+            self.stamps.gone(self.folder, ["src/a.py", "src/b.py", "src/c.py"])
+
+        with after.each:
+            shutil.rmtree(self.folder, ignore_errors=True)
+
+        def _settle(self):
+            long_ago = time.time_ns() - 10 * RACY_NANOSECONDS
+            os.utime(self.src, ns=(long_ago, long_ago))
+
+        with it("should see a file deleted from the trusted folder"):
+            (self.src / "a.py").unlink()
+            expect(self.stamps.gone(self.folder, ["src/a.py", "src/b.py", "src/c.py"])).to(equal(["src/a.py", "src/c.py"]))
+
+        with it("should see a file added to the trusted folder"):
+            (self.src / "c.py").write_text("x\n", encoding="utf-8")
+            expect(self.stamps.gone(self.folder, ["src/a.py", "src/b.py", "src/c.py"])).to(equal([]))
+
+    with context("asked about more folders than it keeps"):
+        with before.each:
+            self.disk = CountingDisk(NAMED)
+            self.stamps = FolderStamps(self.disk, clock=lambda: NOW)
+            self.stamps._KEPT_FOLDERS = 1
+            self.stamps.gone(ROOT, ["src/a.py"])
+            self.stamps.gone(ROOT, ["docs/map.md"])
+            self.disk.asked_nothing_yet()
+            self.stamps.gone(ROOT, ["src/a.py"])
+
+        with it("should let go of what it saw before, so look for the file again"):
+            expect(self.disk.files_asked).to(equal(1))

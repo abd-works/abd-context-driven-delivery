@@ -321,7 +321,7 @@ class SessionListing:
         try:
             with os.scandir(self._sessions.closed_folder) as entries:
                 return sorted(Path(entry.path) for entry in entries if entry.is_dir())
-        except (FileNotFoundError, NotADirectoryError):
+        except OSError:
             return []
 
     def _listed_open(self) -> list[Path]:
@@ -338,7 +338,6 @@ class HeldSessions:
         self._sessions = sessions
         self._held: dict[Path, Session] = {}
         self._held_lock = threading.Lock()
-        # Each record folder as asked for, resolved.
         # When the held sessions' idle graphs were last let go of.
         self._swept_at = time.monotonic()
 
