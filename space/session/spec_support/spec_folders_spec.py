@@ -106,6 +106,69 @@ with description("the temporary folders a spec makes for itself") as self:
             finally:
                 remove_folder(made[0])
 
+    with description("a folder another thread makes while this thread's folders are removed"):
+        with it("should not be dropped from the list, so the next removal still finds it"):
+            folders = SpecFolders(_HeldFolders())
+            since = folders.since()
+            first = Path(folders.made("one-"))
+            made = []
+            release = threading.Event()
+            started = threading.Event()
+
+            def other() -> None:
+                started.set()
+                release.wait()
+                made.append(Path(folders.made("other-")))
+
+            maker = threading.Thread(target=other)
+            maker.start()
+            started.wait()
+            since.remove()
+            release.set()
+            maker.join()
+            try:
+                expect(folders._made[-1][1]).to(equal(made[0]))
+            finally:
+                remove_folder(made[0])
+                remove_folder(first)
+
+        with it("should keep every folder two threads make together in the list"):
+            folders = SpecFolders(_HeldFolders())
+            threads = [threading.Thread(target=lambda: [folders.made("t-") for _ in range(20)]) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            made = [folder for _maker, folder in folders._made]
+            try:
+                expect(len(made)).to(equal(80))
+            finally:
+                for folder in made:
+                    remove_folder(folder)
+
+    with description("a thread that ended before another began"):
+        with it("should not have its folders removed by the thread that came after it"):
+            folders = SpecFolders(_HeldFolders())
+            since = folders.since()
+            made = []
+            old = threading.Thread(target=lambda: made.append(Path(folders.made("old-"))))
+            old.start()
+            old.join()
+            removed = []
+
+            def newer() -> None:
+                folders.remove_from(0, threading.current_thread())
+                removed.append(made[0].exists())
+
+            thread = threading.Thread(target=newer)
+            thread.start()
+            thread.join()
+            try:
+                expect(removed).to(equal([True]))
+            finally:
+                since.remove()
+                remove_folder(made[0])
+
 
 with description("the spec files of a repository that make temporary folders"):
     with before.all:

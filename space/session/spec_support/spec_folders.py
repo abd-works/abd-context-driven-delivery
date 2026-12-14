@@ -32,7 +32,11 @@ class SpecFolders:
         self._held = held
         # Each folder made with the thread that made it, in order, until a removal of the folders that thread made since a
         # point lets go of them (*FoldersMadeSince*).
-        self._made: list[tuple[int, Path]] = []
+        # The thread is the object, not its number: Python gives a finished thread's number to the next thread, which
+        # would then remove the folders of one that is gone.
+        self._made: list[tuple[threading.Thread, Path]] = []
+        # The list is changed by every thread that makes or removes a folder.
+        self._lock = threading.Lock()
 
     def made(self, prefix: str = "", dir: str | Path | None = None) -> str:
         """A new folder, as ``tempfile.mkdtemp`` makes it: the spec removes it, or the reaper does once the process
@@ -52,20 +56,23 @@ class SpecFolders:
         """The folders made from now on, for an example's ``after.each`` to remove together once its ``before.each``
         took them, as ``self.made = SPEC_FOLDERS.since()``: a spec whose examples each make a project and remove none
         leaves a folder for each example until the process ends, and a run killed first leaves them all."""
-        return FoldersMadeSince(self, len(self._made), threading.get_ident())
+        with self._lock:
+            return FoldersMadeSince(self, len(self._made), threading.current_thread())
 
-    def remove_from(self, start: int, thread: int) -> None:
+    def remove_from(self, start: int, thread: threading.Thread) -> None:
         """Remove each folder the thread made from the start'th folder on, with all it holds, and let go of them. A folder
         another thread made stays: it is that thread's example's to remove, and removing it here takes it from under
         the example still using it."""
-        mine = [folder for maker, folder in self._made[start:] if maker == thread]
-        self._made[start:] = [made for made in self._made[start:] if made[0] != thread]
+        with self._lock:
+            mine = [folder for maker, folder in self._made[start:] if maker is thread]
+            self._made[start:] = [made for made in self._made[start:] if made[0] is not thread]
         for folder in mine:
             remove_folder(folder)
 
     def _kept(self, folder: Path) -> None:
         self._held.hold(folder)
-        self._made.append((threading.get_ident(), folder))
+        with self._lock:
+            self._made.append((threading.current_thread(), folder))
 
 
 class FoldersMadeSince:
@@ -73,7 +80,7 @@ class FoldersMadeSince:
     A folder made before that point, such as one a ``before.all`` made for every example, stays, as does one another
     thread made."""
 
-    def __init__(self, folders: SpecFolders, start: int, thread: int) -> None:
+    def __init__(self, folders: SpecFolders, start: int, thread: threading.Thread) -> None:
         self._folders = folders
         self._start = start
         self._thread = thread
