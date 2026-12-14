@@ -82,3 +82,13 @@ SERVED_LINKS = (ServedLinks("Story", "shows", "story_keys"), ServedLinks("Scenar
 """The stories and the scenarios a screen or a control serves, as every format writes them."""
 SHOWN_LINKS: dict[str, WrittenLinks] = {links.relation: links for links in (*SERVED_LINKS, ShownStepLinks())}
 """Each relation a screen or a control shows something by, with how its links are written."""
+
+SHOWN_LINK_DETAILS = {
+    "link": "``shows`` leads to a story, ``showsScenarios`` to a scenario and ``showsSteps`` to a step, and the story or scenario records "
+            "shownOn it. A step, such as shop/browse-books/pick-a-book/step-3, is shown only once an interaction of it, or of a control on "
+            "it, carries the step out, and only in a map kept as the knowledge graph's slice: a nested map refuses it, and a drawing, a "
+            "board or a mockup's page leaves it out. Send several in one graph.batch.",
+    "unlink": "A link whose path names nothing on the story map (``shown-links-name-a-node``) is taken out so too, and a step link left "
+              "stale (``step-links-reach-a-step``) by the old id the finding gives.",
+}
+"""What the link tools of a screen and a control say of the stories, scenarios and steps they link to."""

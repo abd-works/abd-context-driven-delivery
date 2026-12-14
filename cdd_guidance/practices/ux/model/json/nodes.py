@@ -24,6 +24,7 @@ from harness.annotations.name import Name
 from harness.markdown.format import Format
 from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_add import NodeAdd
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.node_lines import NodeLines
@@ -193,7 +194,7 @@ class JsonRecordNode:
             "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
             "take_out": lambda: self._held_taken_out(record, arguments["path"]),
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
-            "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
+            "put_in": lambda: self._part_put_in_record(record, read.records_read, arguments["add"]),
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
             "set_interaction_example_states": lambda: setattr(self._interaction_in(record, arguments["interaction"], operation), "example_states",
                                                               dict(arguments["example_states"])),
@@ -222,16 +223,18 @@ class JsonRecordNode:
                 return
         raise OwnLinesNotWritten(self, "take_out")
 
-    def _part_put_in_record(self, read: Any, written_by: Any, arguments: dict[str, Any]) -> None:
-        """Put a new record of the kind arguments name, as written_by, the map that read it, writes that kind, called by
-        its name and with its other fields, last among the records of that kind read holds."""
-        node_type, name = arguments.pop("type"), arguments.pop("name")
-        held = getattr(read, _HELD_IN[node_type])
+    def _part_put_in_record(self, read: Any, written_by: Any, add: NodeAdd) -> None:
+        """Put the new record add names, as written_by, the map that read it, writes its kind, called by its name and
+        with its other fields, among the records of that kind read holds: just before the one it goes before, else
+        last."""
+        held = getattr(read, _HELD_IN[add.kind])
         # An interaction is written inside the record of the screen or control it is carried out on, not as one of its own.
-        part = Interaction(name, len(held)) if node_type == "Interaction" else written_by.record_kind(node_type).named(name)
-        for field, value in arguments.items():
+        part = Interaction(add.name, len(held)) if add.kind == "Interaction" else written_by.record_kind(add.kind).named(add.name)
+        for field, value in add.fields.items():
             setattr(part, field, value)
         held.append(part)
+        if add.sibling is not None:
+            self._held_put_before(read, add.path, add.sibling.path)
 
     def _interaction_pair_written(self, read: Any, arguments: dict[str, Any]) -> None:
         """Write the pair and the state arguments name on the interaction of read, the screen or control's record,
@@ -415,63 +418,66 @@ class JsonRecordNode:
         self._placed_again(holder)
         return self
 
-    def part_put_in(self, node_type: str, name: str, **fields: str) -> Any:
-        """Put a new node of node_type, called name and with fields, last among its kind in its record, rendered through
-        the adapter with it, and have the knowledge graph take it as a read of the file takes it, at the line that names
-        it (*MovedInGraph* ``added_from``, from *UxPartsAsRead*), every node of the map placed again at the line that names it; answer this
-        node. A name a node of that kind under it already has, or a record the adapter cannot write it in, is refused
-        (*OwnLinesNotWritten*)."""
-        node = self._graph_node
-        in_graph = node.practice.reading.in_graph
-        path = f"{node.path}/{Name(name).kebab}"
-        if any(each.source is not None and each.source.file == self.change_file for each in in_graph.nodes_at_path(path)):
-            raise OwnLinesNotWritten(self, f"new {node_type}")
+    def child_written(self, add: NodeAdd) -> Node:
+        """Write the new node add puts under this one as a record in its record, among those of its kind: just before
+        the one it goes before, else last, rendered through the adapter with it; have the knowledge graph take it as a
+        read of the file takes it, at the line that names it (*MovedInGraph* ``added_from``, from *UxPartsAsRead*), every
+        node of the map placed again at the line that names it; answer the graph's new node. A record of another kind
+        to go before, or a record the adapter cannot write it in, is refused (*OwnLinesNotWritten*)."""
+        node, sibling = self._graph_node, add.sibling
+        if sibling is not None and _HELD_IN.get(sibling.type) != _HELD_IN[add.kind]:
+            raise OwnLinesNotWritten(self, f"new {add.kind} before a {sibling.type}")
         if self._in_slice(self.change_file):
-            self._put_in_slice(node_type, name, fields)
-            return self
-        file = Path(in_graph.source_root) / node.source.file
+            return self._put_in_slice(add)
+        file = Path(node.practice.reading.in_graph.source_root) / node.source.file
         before = list(self.persisted_on.file_texts.of(file))
-        if not self._span_rendered(self.lines_format, None, "put_in", {"type": node_type, "name": name, **fields}):
-            raise OwnLinesNotWritten(self, f"new {node_type}")
+        if not self._span_rendered(self.lines_format, None, "put_in", {"add": add}):
+            raise OwnLinesNotWritten(self, f"new {add.kind}")
         try:
-            self._taken_in(node, path, node_type)
+            return self._taken_in(node, add.path, add.kind)
         except Exception:
             # The graph did not take the new part, so its lines come out again: a part written but never taken is
             # written twice by the next try, under one name.
             self.persisted_on.file_texts.write(file, before)
             raise
-        return self
 
-    def _put_in_slice(self, node_type: str, name: str, fields: dict[str, Any]) -> None:
-        """Put a new node of node_type, called name and with fields, last among its kind under this node on the graph,
-        an interaction linked to its When→Then pair as a read of the slice links it, and write the slice again from the
-        graph (*UxGraphSlice*)."""
+    def _put_in_slice(self, add: NodeAdd) -> Node:
+        """Put the new node add puts under this one on the graph, among its kind where add puts it, an interaction
+        linked to its When→Then pair as a read of the slice links it, and write the slice again from the graph
+        (*UxGraphSlice*); answer the graph's new node."""
         node = self._graph_node
-        kind = _HELD_IN[node_type]
-        held = len(node.practice.reading.in_graph.edge_index.from_parent(kind, node))
-        part = Interaction(name, held) if node_type == "Interaction" else self._adapter_of(self.change_file)().record_kind(node_type).named(name)
-        for field, value in fields.items():
+        in_graph = node.practice.reading.in_graph
+        kind = _HELD_IN[add.kind]
+        held = len(in_graph.edge_index.from_parent(kind, node))
+        part = Interaction(add.name, held) if add.kind == "Interaction" else self._adapter_of(self.change_file)().record_kind(add.kind).named(add.name)
+        for field, value in add.fields.items():
             setattr(part, field, value)
+        sibling = add.sibling
         UxGraphSlice(node.practice.reading.graph).part_recorded(part, node, kind)
-        if node_type == "Interaction":
+        if sibling is not None:
+            MovedInGraph(in_graph, node.source.file).made(part.path, sibling.path)
+        if add.kind == "Interaction":
             node.practice.reading.pair_linked(part)
         self._placed_again(self._map_holding(node))
+        return part
 
-    def _taken_in(self, node: Node, path: str, node_type: str) -> None:
+    def _taken_in(self, node: Node, path: str, node_type: str) -> Node:
         """Have the graph take the part just written at path under node, at the line that names it, the file read as it
         now reads once, which records and places only the new part (*UxPartsAsRead*), every other node of the file
         moved by the lines it put in; then each node holding it placed on the line that names it, as a read of the file
-        places every node of a map, though taking the part in had each end on the part's lines. Refused when the file
-        names no part there (*OwnLinesNotWritten*)."""
+        places every node of a map, though taking the part in had each end on the part's lines; answer the graph's new
+        node. Refused when the file names no part there (*OwnLinesNotWritten*)."""
         in_graph = node.practice.reading.in_graph
         parts = node.practice.reading.parts_as_read(node.source.file)
         line = parts.line_of(path) if parts is not None else 0
-        if not line or MovedInGraph(in_graph, node.source.file).added_from(parts, line, node) is None:
+        taken = MovedInGraph(in_graph, node.source.file).added_from(parts, line, node) if line else None
+        if taken is None:
             raise OwnLinesNotWritten(self, f"new {node_type}")
         holder, edges = node, in_graph.edge_index
         while holder is not None and holder.type != "UxMap":
             holder.place(Location(holder.source.file, holder.source.start_line, holder.source.start_line))
             holder = edges.direct_parent(holder)
+        return taken
 
     def _placed_again(self, holder: Node) -> None:
         """Place each node under holder, and each reference it makes, at the line of its file that now names it

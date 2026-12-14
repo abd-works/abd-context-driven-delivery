@@ -6,6 +6,7 @@ from typing import Any, List, Optional
 
 from harness.graph.edit_write import EditWrite
 from harness.markdown.format import Format
+from harness.graph.node_add import NodeAdd
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
 
@@ -57,10 +58,10 @@ class UxNode(PersistentNode):
             return EditWrite.NOTHING
         return super().writes_edit_in(format, edit)
 
-    def part_put_in(self, node_type: str, name: str, **fields: str) -> "UxNode":
-        """Put a new node of node_type, called name and with fields, under this node in its file: a format that writes
-        each node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
-        raise OwnLinesNotWritten(self, f"new {node_type}")
+    def child_written(self, add: NodeAdd) -> Any:
+        """Write the new node add puts under this one in its file: a format that writes each node's record on lines of
+        its own, as the JSON document does, says how; any other refuses it."""
+        raise OwnLinesNotWritten(self, f"new {add.kind}")
 
     def holds_screens_in(self, format: str) -> bool:
         """Whether format's file holds the map's screens and their parts, as every format but the UX context does."""

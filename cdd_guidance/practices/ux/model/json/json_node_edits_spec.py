@@ -16,6 +16,7 @@ from harness.graph.field_text import FieldNotEditable, FieldTextUnreadable
 from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.change_log import NodeChange
 from harness.graph.edge import NAMED_ON_FACT
+from harness.graph.node_add import NodeNotAddable
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.graph.rule_fixture import RuleFixture
 
@@ -271,7 +272,7 @@ with description("a node of a UX map edited in its JSON document"):
     with context("a control added to a region"):
         with before.all:
             self.map = _EditedMap()
-            self.map.node("Region", "product list").part_put_in("Control", "Checkout Now", control_type="button")
+            self.map.node("Region", "product list").added("Control", "Checkout Now", fields={"control_type": "button"})
 
         with it("should write the control's record last among the region's"):
             expect(self.map.names_in_order("Control")).to(equal(["Browse", "Checkout Now"]))
@@ -285,7 +286,7 @@ with description("a node of a UX map edited in its JSON document"):
     with context("a region added to a screen that holds none"):
         with before.all:
             self.map = _EditedMap()
-            self.map.node("Screen", "Cart").part_put_in("Region", "Summary", area="side")
+            self.map.node("Screen", "Cart").added("Region", "Summary", fields={"area": "side"})
 
         with it("should write the region's record in the screen's"):
             expect(self.map.node("Region", "Summary").area).to(equal("side"))
@@ -296,7 +297,7 @@ with description("a node of a UX map edited in its JSON document"):
     with context("a region added to a screen whose empty regions list has its interactions after it, under a name a later screen's region has"):
         with before.all:
             self.map = _EditedMap(_regions_before_interactions())
-            self.map.node("Screen", "Catalog").part_put_in("Region", "Summary", area="side")
+            self.map.node("Screen", "Catalog").added("Region", "Summary", fields={"area": "side"})
 
         with it("should take the region onto the graph at the line that names it on its own screen"):
             region = next(node for node in self.map.nodes.nodes() if node.type == "Region" and node.path.endswith("catalog/summary"))
@@ -324,7 +325,7 @@ with description("a node of a UX map edited in its JSON document"):
             self.map = _EditedMap()
 
         with it("should be refused, since the two would have one path"):
-            expect(lambda: self.map.node("Region", "product list").part_put_in("Control", "Browse")).to(raise_error(OwnLinesNotWritten))
+            expect(lambda: self.map.node("Region", "product list").added("Control", "Browse")).to(raise_error(NodeNotAddable))
 
         with it("should leave the file as it was"):
             expect(self.map.lines).to(equal(_LINES))

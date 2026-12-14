@@ -20,6 +20,7 @@ from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LinkText, links_relinked
 from harness.markdown.format import Format
+from harness.graph.node_add import NodeAdd
 from harness.graph.persistent_node import persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
@@ -28,7 +29,7 @@ from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
-from .shown_links import SERVED_LINKS, SHOWN_LINKS
+from .shown_links import SERVED_LINKS, SHOWN_LINK_DETAILS, SHOWN_LINKS
 from .story_link import SERVED_KINDS, SHOWS_STEPS, StepPair, StepPlaceOutOfRange, StepServedAlone, StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
 
@@ -395,7 +396,8 @@ class ServesStories(UxNode):
         taken = next((each for each in self._interactions() if Name(name).kebab in (each.local_name, Name(each.name).kebab)), None)
         if taken is not None:
             raise InteractionNameTaken(self, name, taken)
-        self.part_put_in("Interaction", name, step_pair=pair.as_record(), **({"state": dict(state)} if state else {}))
+        fields = {"step_pair": pair.as_record(), **({"state": dict(state)} if state else {})}
+        self.child_written(NodeAdd(self, "Interaction", name, fields=fields).named_apart())
         reading.pair_linked(self.interaction_named(Name(name).kebab))
         return self
 
@@ -573,6 +575,8 @@ class Control(ServesStories):
     graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "steps_served_alone")
     editable_fields = {"control_type": str, "label": str, "bound_field": str, "bound_property": str}
     editable_links = SHOWN_LINKS
+    movable_under = ("Region",)
+    tool_details = SHOWN_LINK_DETAILS
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:
@@ -587,29 +591,10 @@ class Control(ServesStories):
     @mcp
     @agent_tool
     @persisted
-    def edit_field(self, field: str, text: str) -> Control:
-        """Write text as the control's field, one of control_type, label, bound_field and bound_property, in its record,
-        and answer the control (``PersistentNode.field_edited``)."""
-        return self.field_edited(field, text)
-
-    @mcp
-    @agent_tool
-    @persisted
     def move_before(self, other: Control) -> Control:
         """Move this control to just before other, a control of the same region, in its record, and answer it
         (``moved_before``)."""
         return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_under(self, parent: Region, before: str = "") -> Control:
-        """Move this control, with its fields, the stories and scenarios it shows and its interactions with their pairs
-        and states, under parent, a region of this or another screen of the map, which may be its own and need hold no
-        control yet: just before the control of parent at the path before, or last when before is empty; answer the
-        control (``PersistentNode.moved_under``). A region already holding another control of its name is refused before
-        any line is written (*NodeNotMovable*)."""
-        return self.moved_under(parent, before)
 
     @mcp
     @agent_tool
@@ -662,42 +647,6 @@ class Control(ServesStories):
         the control. interaction names it by the path of the When that sets it off, or a markdown link to that When,
         else by its name; *InteractionNotFound* answers for none."""
         return self.interaction_example_states_set(interaction, example_states)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def link(self, relation: str, target: str) -> Control:
-        """Show one story (relation ``shows``), scenario (``showsScenarios``) or step (``showsSteps``) on this control,
-        after those it shows by that relation and once for each path: written on its record and on the knowledge graph,
-        the story or scenario recording shownOn it; answer the control. target is the node's path, such as
-        shop/browse-books/pick-a-book, or a markdown link to it, ``[Browse Books › Pick a book](#shop/browse-books/pick-a-book)``,
-        written as it is given. Send several in one graph.batch. A step, such as shop/browse-books/pick-a-book/step-3, is
-        shown only once an interaction of the control carries it out, and only in a map kept as the knowledge graph's slice; a
-        nested map refuses it, and a drawing, a board or a mockup's page leaves it out. A path no node of the relation's
-        kind is at is refused before any line is written (*LinkNotWritable*)."""
-        return self.linked(relation, target)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def unlink(self, relation: str, target: str) -> Control:
-        """Take one story (relation ``shows``), scenario (``showsScenarios``) or step (``showsSteps``) this control shows
-        off it: written on its record and on the knowledge graph; answer the control. target is the path the link names, or
-        the link as the record writes it: a link whose path names nothing on the story map (``shown-links-name-a-node``)
-        is taken out so too, and a step link left stale (``step-links-reach-a-step``) by the old id the finding gives. A
-        link it does not show is refused before any line is written (*LinkNotHeld*)."""
-        return self.unlinked(relation, target)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def relink(self, relation: str, old: str, new: str) -> Control:
-        """Point the link to old, a story (relation ``shows``), scenario (``showsScenarios``) or step (``showsSteps``) this
-        control shows, at new in its place, such as at the path a rename or a move gave a scenario: written on its record and
-        on the knowledge graph; answer the control. Each is named as link and unlink name one. A link it does not show
-        (*LinkNotHeld*), and a path no node of the relation's kind is at (*LinkNotWritable*), are refused before any line
-        is written."""
-        return self.relinked(relation, old, new)
 
     @mcp
     @agent_tool
@@ -799,6 +748,9 @@ class Region(UxNode):
     _semantic_type_name = "Region"
     graph_facts = ("area", "view")
     editable_fields = {"area": str, "view": str}
+    child_kinds = {"Control": {"control_type": str}}
+    movable_under = ("Screen",)
+    tool_details = {"edit_field": "The view is the path of the view component it draws, from the UX map's folder."}
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -808,37 +760,10 @@ class Region(UxNode):
     @mcp
     @agent_tool
     @persisted
-    def edit_field(self, field: str, text: str) -> Region:
-        """Write text as the region's field, its area or its view (the path of the view component it draws, from the UX
-        map's folder), in its record, and answer the region (``PersistentNode.field_edited``)."""
-        return self.field_edited(field, text)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def new_control(self, name: str, control_type: str = "") -> Region:
-        """Add a control called name, of control_type when one is given, after this region's controls, in its record,
-        and answer the region (``part_put_in``)."""
-        return self.part_put_in("Control", name, control_type=control_type)
-
-    @mcp
-    @agent_tool
-    @persisted
     def move_before(self, other: Region) -> Region:
         """Move this region to just before other, a region of the same screen, in its record, and answer it
         (``moved_before``)."""
         return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_under(self, parent: Screen, before: str = "") -> Region:
-        """Move this region, with its fields and its controls, each with the stories and scenarios it shows and its
-        interactions, under parent, a screen of the map, which may be its own and need hold no region yet: just before
-        the region of parent at the path before, or last when before is empty; answer the region
-        (``PersistentNode.moved_under``). A screen already holding another region of its name is refused before any line
-        is written (*NodeNotMovable*)."""
-        return self.moved_under(parent, before)
 
     @mcp
     @agent_tool
@@ -893,6 +818,8 @@ class Screen(ServesStories):
     view_component = "{name}View"
     editable_fields = {"slug": str, "layout": str, "image": str, "prototype": str, "view": str, "state": dict}
     editable_links = SHOWN_LINKS
+    child_kinds = {"Region": {"area": str}}
+    tool_details = {**SHOWN_LINK_DETAILS, "edit_field": "The state is where the screen opens for its story before any interaction's pair runs, such as {\"page\": \"plans\"}."}
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a screen: its description too is written by rendering its record through each
@@ -905,24 +832,6 @@ class Screen(ServesStories):
     def edit_description(self, description: str) -> Screen:
         """Write description as what the screen is for in its record, and answer the screen."""
         return self.rendered("edit_description", description=description)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def edit_field(self, field: str, text: str) -> Screen:
-        """Write text as the screen's field, one of slug, layout, image, prototype, view and state, in its record, and
-        answer the screen (``PersistentNode.field_edited``). The state is where the screen opens for its story before any
-        interaction's pair runs, written as a JSON object, such as {"page": "plans"}; text that is no JSON object is
-        refused before any line is written (*FieldTextUnreadable*)."""
-        return self.field_edited(field, text)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def new_region(self, name: str, area: str = "") -> Screen:
-        """Add a region called name, filling area when one is given, after this screen's regions, in its record, and
-        answer the screen (``part_put_in``)."""
-        return self.part_put_in("Region", name, area=area)
 
     @mcp
     @agent_tool
@@ -968,42 +877,6 @@ class Screen(ServesStories):
         the screen. interaction names it by the path of the When that sets it off, or a markdown link to that When,
         else by its name; *InteractionNotFound* answers for none."""
         return self.interaction_example_states_set(interaction, example_states)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def link(self, relation: str, target: str) -> Screen:
-        """Show one story (relation ``shows``), scenario (``showsScenarios``) or step (``showsSteps``) on this screen,
-        after those it shows by that relation and once for each path: written on its record and on the knowledge graph,
-        the story or scenario recording shownOn it; answer the screen. target is the node's path, such as
-        shop/browse-books/pick-a-book, or a markdown link to it, ``[Browse Books › Pick a book](#shop/browse-books/pick-a-book)``,
-        written as it is given. Send several in one graph.batch. A step, such as shop/browse-books/pick-a-book/step-3, is
-        shown only once an interaction of the screen or of a control on it carries it out, and only in a map kept as the knowledge graph's slice; a
-        nested map refuses it, and a drawing, a board or a mockup's page leaves it out. A path no node of the relation's
-        kind is at is refused before any line is written (*LinkNotWritable*)."""
-        return self.linked(relation, target)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def unlink(self, relation: str, target: str) -> Screen:
-        """Take one story (relation ``shows``), scenario (``showsScenarios``) or step (``showsSteps``) this screen shows
-        off it: written on its record and on the knowledge graph; answer the screen. target is the path the link names, or
-        the link as the record writes it: a link whose path names nothing on the story map (``shown-links-name-a-node``)
-        is taken out so too, and a step link left stale (``step-links-reach-a-step``) by the old id the finding gives. A
-        link it does not show is refused before any line is written (*LinkNotHeld*)."""
-        return self.unlinked(relation, target)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def relink(self, relation: str, old: str, new: str) -> Screen:
-        """Point the link to old, a story (relation ``shows``), scenario (``showsScenarios``) or step (``showsSteps``) this
-        screen shows, at new in its place, such as at the path a rename or a move gave a scenario: written on its record and
-        on the knowledge graph; answer the screen. Each is named as link and unlink name one. A link it does not show
-        (*LinkNotHeld*), and a path no node of the relation's kind is at (*LinkNotWritable*), are refused before any line
-        is written."""
-        return self.relinked(relation, old, new)
 
     @mcp
     @agent_tool

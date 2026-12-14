@@ -228,11 +228,27 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
         with it("should write the control's shows edge to the story, named from the Stories practice's folder"):
             expect(self.shop.slice_edges("shows", "Open")).to(equal(["stories:Story:.context/story-map.md:Browse Book List"]))
 
+    with context("a control added to a region, before a control there"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Region", "Books"), "new_control", "Search", "input", "shop/book-list/books/open")
+
+        with it("should give each drawing the map with that control to draw"):
+            formats = self.shop.graph.practices.named("ux").formats
+            drawn = formats.drawn_in(self.shop.graph, [self.shop.root / _MAP_FILE])
+            expect([control.name for screen in drawn.screens for region in screen.regions for control in region.controls]).to(contain("Search"))
+
+        with it("should hold it, with its type, before that control once the slice is read again"):
+            shop = self.shop.read_again()
+            held = [edge.child for edge in self.shop.graph.edges.from_parent("controls", shop.node("Region", "Books"))]
+            expect(held[0].get_fact("control_type")).to(equal("input"))
+            expect([each.name for each in held]).to(equal(["Search", "Open"]))
+
     with context("a region moved to another screen"):
         with before.all:
             self.shop = _SlicedShop()
 
-            _tool(self.shop.tool_node("Region", "Books"), "move_under", self.shop.tool_node("Screen", "Book Details"))
+            _tool(self.shop.tool_node("Region", "Books"), "move_under", "shop/book-details")
 
         with it("should write it, and the control it holds, under that screen in the slice"):
             expect([node["node_id"].split(":", 3)[-1] for kind in ("Region", "Control") for node in self.shop.slice_nodes(kind)]).to(

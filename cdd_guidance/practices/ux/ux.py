@@ -19,6 +19,7 @@ from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import long_call, mcp
 
 from cdd_guidance.practices.ux.model.graph_reading import UxReading
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
@@ -95,13 +96,18 @@ class UxFormats(PracticeFormats):
     keeps_target_by_graph = True
 
     def drawn_in(self, graph: Any, files: list[Path]) -> UxMap | None:
-        """The map graph's UX reading holds of the one UX map file among files; none when graph reads no UX, or the
-        file holds no UX map."""
+        """The map graph's UX reading holds of the one UX map file among files; for a map kept as the knowledge graph's
+        slice, which the reading holds only as nodes, the map they make (``UxGraphSlice.ux_map_of``); none when graph
+        reads no UX, or the file holds no UX map."""
         loaded = graph.practices.loaded(type(self._practice))
         if loaded is None or len(files) != 1:
             return None
         reading = loaded.reading
-        return reading.maps.of(os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/"))
+        file = os.path.relpath(Path(files[0]).resolve(), reading.root.resolve()).replace("\\", "/")
+        held = reading.maps.of(file)
+        if held is not None or not any(node.source is not None and node.source.file == file for node in reading.in_graph.nodes("UxMap")):
+            return held
+        return UxGraphSlice(graph).ux_map_of(file)
 
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one UX map file in a current format, whose whole map the reading keeps as it read it
