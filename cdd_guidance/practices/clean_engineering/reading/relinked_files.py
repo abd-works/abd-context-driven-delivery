@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterable
 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
@@ -59,7 +59,7 @@ class RelinkedFiles:
     the rules, weighs every refresh since it last read rather than only the last: a refresh with no rules changed what
     a class declares, and the refresh with the rules after it read the same file as it was (card 2f5349326f11)."""
 
-    def __init__(self, reading: "GraphReading", earlier: "RelinkedFiles | None" = None) -> None:
+    def __init__(self, reading: "GraphReading", earlier: "RelinkedFiles | None" = None, added: "Iterable[Node]" = ()) -> None:
         in_graph = reading.in_graph
         read_now = in_graph.nodes_read_now()
         self._files: set[str] | None = None
@@ -71,6 +71,9 @@ class RelinkedFiles:
         # The kinds of edge each node the read kept lost that it led to a node the read dropped, by the node's id.
         self.lost_leading: dict[int, set[str]] = {}
         self._reading = reading
+        # The ids of the nodes the read added from files it did not read again: a member the code no longer declares is
+        # its model document's alone from then on, added without the document being read again, and nothing linked it yet.
+        self._added_past_read: set[int] = set()
         # The ids of the members and of the classes of files not linked whole whose calls the read links again.
         self._calls_apart: tuple[set[int], set[int]] | None = None
         # The names a file must use to be linked again for what it names, on a refresh.
@@ -93,7 +96,9 @@ class RelinkedFiles:
         worded = declared.names_found_by_word
         naming = {file for file in held - files if names_any(text_of(file), worded)} if worded else set()
         looking_up = declared.files_looking_up() & held
-        self._past_read = (loading.unlinked_files & held) | looking_up | naming
+        past_read = [node for node in added if node.source.file and node.source.file not in files]
+        self._added_past_read = {id(node) for node in past_read}
+        self._past_read = (loading.unlinked_files & held) | looking_up | naming | {node.source.file for node in past_read}
         self._files = files | self._past_read
         self._whole_files = files | looking_up | naming
         self.lost_leading = loading.lost_leading
@@ -113,7 +118,8 @@ class RelinkedFiles:
     def links_calls_of(self, node: "Node") -> bool:
         """Whether the read links again the calls node makes, a member, or every member of node, a class, and so the
         dependencies node, a class, has on other classes: each of a file it links whole; of any other file it links,
-        each member that lost a call it made to a node the read dropped, and each class that lost a call its own
+        each node the read added (``_added_past_read``), each member that lost a call it made to a node the read dropped,
+        and each class that lost a call its own
         statements made or a dependency so, or holds such a member, every member of it with it, so the calls the class could not join are counted over all its
         members again. A member that only lost an edge into it, as the edge back to the observation of a spec the read
         dropped, calls what it called, and the spec's read makes that edge again."""
@@ -123,7 +129,7 @@ class RelinkedFiles:
         if self.links_every_member_of(file):
             return True
         members, classes = self._linked_apart()
-        return id(node) in (classes if node.type == _CLASS_TYPE else members)
+        return id(node) in self._added_past_read or id(node) in (classes if node.type == _CLASS_TYPE else members)
 
     def links_statements_of(self, file: str, folder: "Node") -> bool:
         """Whether the read links again what the module statements of file reach, made by folder, the folder that holds

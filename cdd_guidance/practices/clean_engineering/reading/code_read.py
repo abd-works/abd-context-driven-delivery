@@ -123,7 +123,7 @@ class CodeRead:
         # read under their identities again, so only the files whose node lost one link again.
         self._reading.in_graph.loading.carry_edges()
         # The files it links again are known (*RelinkedFiles*).
-        self._reading.relinked_files = RelinkedFiles(self._reading, self._reading.relinked_files)
+        self._reading.relinked_files = RelinkedFiles(self._reading, self._reading.relinked_files, classes.added)
         classes.link_types(self._reading.relinked_files)
         self._folders.forget_unreadable({file.relative_to(self._root).as_posix() for file in self._decided})
         for file, reason in self._unreadable.items():
@@ -450,6 +450,8 @@ class ClassNodes:
         self._index = reading.code_index
         # Each relationship a person wrote on a property, as (the class's node, its kind, the class it names).
         self._written: "list[tuple[Node, str, str]]" = []
+        # The classes, properties and operations the graph did not hold before this read.
+        self.added: "list[Node]" = []
 
     def add(self, relative: str, folder: "Node", cls: OoadClass) -> None:
         """Add the class, its properties, and its operations; each is the object the parser built."""
@@ -458,6 +460,8 @@ class ClassNodes:
         for member in [*cls.public_properties, *cls.operations]:
             member.keep_owner()
         node = self._in_graph.add(cls, f"clean_engineering:OoadClass:{relative}:{cls.name}", Location(relative, cls.line, cls.end_line))
+        if node is cls:
+            self.added.append(node)
         # The fidelity the class is read at goes by what it holds, in any format: code once an operation has a body,
         # else model. Its operations, properties and parameters answer the class's.
         node.read_at(CODE_FIDELITY if any(operation.has_body for operation in cls.operations) else MODEL_FIDELITY)
@@ -572,6 +576,8 @@ class ClassNodes:
         are read as an operation's are; a field's spans its line."""
         start, end = prop.source_lines if isinstance(prop, Operation) else (prop.line or 1, prop.line or 1)
         node = self._in_graph.add(prop, f"clean_engineering:Property:{relative}:{prop.name}:{cls.name}", Location(relative, start, end))
+        if node is prop:
+            self.added.append(node)
         self._graph.edges.group("properties", cls, node)
         return node
 
@@ -586,6 +592,8 @@ class ClassNodes:
         start, end = operation.source_lines
         operation.source_facts.load()
         node = self._in_graph.add(operation, f"clean_engineering:Operation:{relative}:{operation.name}:{cls.name}", Location(relative, start, end))
+        if node is operation:
+            self.added.append(node)
         self._graph.edges.link("owns", cls, node)
         for parameter in operation.parameters:
             param_id = f"clean_engineering:Parameter:{relative}:{parameter.name}:{cls.name}.{operation.name}"
