@@ -294,6 +294,15 @@ with description("a session's validation reports folder holding many reports") a
                 self.logged.during(self.dropping)
                 expect(self.logged.messages).to(equal([]))
 
+        with context("with an older report whose file is already gone"):
+            with it("should drop it and log no warning"):
+                gone = validation_report.ValidationReport(self.folder / "ddd-model-20261204T000001.md", self.ddd)
+                gone.file.unlink()
+                gone.saved_graph.unlink()
+                logged = _LoggedRecords()
+                logged.during(gone.remove)
+                expect(logged.messages).to(equal([]))
+
         with context("with two older reports validates still running have claimed, beside finished ones"):
             with before.each:
                 self.running = [f"ddd-model-20261204T{number:06d}_2.md" for number in (REPORTS_PER_FIDELITY - 3, REPORTS_PER_FIDELITY - 1)]
