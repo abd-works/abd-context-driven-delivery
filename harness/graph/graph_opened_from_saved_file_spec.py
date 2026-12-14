@@ -12,6 +12,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.graph import Graph
+from harness.graph.graph_rules_collection import GraphRule
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedNode, SavedPractice
 from harness.graph.violation import Violation
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -48,8 +49,14 @@ def _saved(folder: Path) -> SavedGraph:
 def _opened(folder: Path) -> tuple[Graph, int, int]:
     """A graph opened on folder from the graph saved there, with how many saved nodes and how many edges between ids
     were made of the file's records as it was read."""
-    nodes_made, edges_made = [], []
-    node_made, edge_made = SavedNode.__init__, Edge.from_record.__func__
+    graph, nodes_made, edges_made, _ = _opened_counting(folder)
+    return graph, nodes_made, edges_made
+
+
+def _opened_counting(folder: Path) -> tuple[Graph, int, int, int]:
+    """A graph opened on folder as ``_opened`` opens it, with how many rule objects the opening made as well."""
+    nodes_made, edges_made, rules_made = [], [], []
+    node_made, edge_made, rule_made = SavedNode.__init__, Edge.from_record.__func__, GraphRule.__init__
 
     def node_counted(node: SavedNode, record: dict) -> None:
         nodes_made.append(record)
@@ -59,11 +66,15 @@ def _opened(folder: Path) -> tuple[Graph, int, int]:
         edges_made.append(record)
         return edge_made(cls, record)
 
+    def rule_counted(rule: GraphRule, *made: object) -> None:
+        rules_made.append(made)
+        rule_made(rule, *made)
+
     graph = Graph()
     graph.kept_in = folder
-    with patch.object(SavedNode, "__init__", node_counted), patch.object(Edge, "from_record", classmethod(edge_counted)):
+    with patch.object(SavedNode, "__init__", node_counted), patch.object(Edge, "from_record", classmethod(edge_counted)), patch.object(GraphRule, "__init__", rule_counted):
         graph.reads.open_saved(folder)
-    return graph, len(nodes_made), len(edges_made)
+    return graph, len(nodes_made), len(edges_made), len(rules_made)
 
 
 def _children(graph: Graph, node_id: str, kind: str) -> list[str]:
@@ -110,6 +121,13 @@ with description("a graph opened from the graph saved for its folder"):
         with it("should hold one copy of a fact two nodes keep, its name and its value"):
             (cart_name, cart_value), (order_name, order_value) = (next(iter(self.graph.node(node_id).data.items())) for node_id in (_CART, _ORDER))
             expect((cart_name is order_name, cart_value is order_value)).to(equal((True, True)))
+
+        with it("should make on a node holding a violation the rule of that violation alone, not every rule its type carries"):
+            _, _, _, rules_made = _opened_counting(self.folder)
+            expect(rules_made).to(equal(1))
+
+        with it("should still give a node holding a violation every rule its type carries once they are asked for"):
+            expect(len(self.graph.node(_CART).rules.graph_rules) > 1).to(be_true)
 
         with it("should make each node straight from its record, never a saved node beside it"):
             expect(self.nodes_made).to(equal(0))

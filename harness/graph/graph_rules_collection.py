@@ -170,25 +170,55 @@ class GraphRule:
 
 
 class GraphRulesCollection:
-    """Schema rules for one node, by slug. Violations live on each GraphRule entry."""
+    """Schema rules for one node, by slug. Violations live on each GraphRule entry.
 
-    def __init__(self, node: Node, entries: dict[str, GraphRule] | None = None, kept: list[GraphRule] | None = None) -> None:
-        self.entries: dict[str, GraphRule] = dict(entries or {})
+    A rule is made the first time it is asked for, by its slug or with every other (``entries``): a restore gives each
+    node holding a violation the rules of those violations, never the other twenty its type carries, which held 262,000
+    rule objects for 12,000 nodes of main's graph (card aef258b862b9). A rule not made yet has found nothing here, so
+    what the violations ask reads only the rules made."""
+
+    def __init__(self, node: Node, entries: dict[str, GraphRule] | None = None, kept: list[GraphRule] | None = None, slugs: tuple[str, ...] | None = None, checks: dict[str, PracticeGraphRule] | None = None) -> None:
+        # The rules made so far, by slug; every rule once ``entries`` was asked for, in the order of the slugs.
+        self._made: dict[str, GraphRule] = dict(entries or {})
+        # The slug of each rule the node's type carries, in order, while some are still to be made; none once all are.
+        self._slugs = slugs
+        self._checks = checks
         self.node = node
         # The rules a node filter kept under the node, when one did; otherwise the graph's own filter decides.
         self._kept = kept
-        # The rules that run over the whole working copy, once asked for: which they are never changes, and a save asks
-        # every node holding a violation (``holds_violation_over_all``).
-        self._over_all: list[GraphRule] | None = None
 
     @classmethod
     def from_node(cls, node: Node) -> GraphRulesCollection:
         """The rules node's schema gives its type, with the overlays that add their rules to node, each with its prose,
         the check that runs it when one exists, and whether that check applies to node: the checks of node's practice,
         of the practice it extends, and of each pattern overlay its graph applies."""
-        checks = node.practice.reading.checks()
-        schema = node.schema
-        return cls(node, {slug: GraphRule(node, slug, checks.get(slug), schema) for slug in schema.for_node(node).slugs_for(node.type)})
+        return cls(node, slugs=node.schema.for_node(node).slugs_for(node.type), checks=node.practice.reading.checks())
+
+    @property
+    def entries(self) -> dict[str, GraphRule]:
+        """Every rule the node's type carries, by slug, in order, each made now when it was not yet."""
+        slugs = self._slugs
+        if slugs is not None:
+            made, schema = self._made, self.node.schema
+            self._made = {slug: made.get(slug) or self._made_rule(slug, schema) for slug in slugs}
+            self._slugs = None
+        return self._made
+
+    def of_slug(self, slug: str) -> GraphRule | None:
+        """The rule of slug on the node, made now when it was not yet; none when its type carries no such rule."""
+        rule = self._made.get(slug)
+        if rule is None and self._slugs is not None and slug in self._slugs:
+            rule = self._made[slug] = self._made_rule(slug, self.node.schema)
+        return rule
+
+    def _made_rule(self, slug: str, schema: PracticeSchema) -> GraphRule:
+        return GraphRule(self.node, slug, self._checks.get(slug), schema)
+
+    def _made_in_order(self) -> list[GraphRule]:
+        """The rules made so far, in the order of the slugs: every rule that can hold a violation here."""
+        if self._slugs is None:
+            return list(self._made.values())
+        return [self._made[slug] for slug in self._slugs if slug in self._made]
 
     @property
     def shown(self) -> list[GraphRule]:
@@ -207,7 +237,7 @@ class GraphRulesCollection:
         """Every rule; with violations_only, the violating ones, and of those only the selected slugs when any are."""
         if not violations_only:
             return self.graph_rules
-        return [rule for rule in self.graph_rules if rule.is_failing and (not selected or rule.slug in selected)]
+        return [rule for rule in self._made_in_order() if rule.is_failing and (not selected or rule.slug in selected)]
 
     @property
     def slugs(self) -> list[str]:
@@ -216,19 +246,17 @@ class GraphRulesCollection:
     @property
     def violations(self) -> list[Violation]:
         """Every violation on this node, rule by rule."""
-        return [violation for rule in self.graph_rules for violation in rule.violations]
+        return [violation for rule in self._made_in_order() for violation in rule.violations]
 
     @property
     def holds_violation_over_all(self) -> bool:
         """Whether a rule that runs over the whole working copy found a violation here: each violation a rule holds runs
         where its rule runs (``NodeViolation.scope``), so no violation is copied to ask it."""
-        if self._over_all is None:
-            self._over_all = [rule for rule in self.entries.values() if rule.scope == SCOPE_ALL]
-        return any(rule.is_failing for rule in self._over_all)
+        return any(rule.is_failing and rule.scope == SCOPE_ALL for rule in self._made.values())
 
     @property
     def failed_slugs(self) -> list[str]:
-        return [rule.slug for rule in self.graph_rules if rule.is_failing]
+        return [rule.slug for rule in self._made_in_order() if rule.is_failing]
 
     @property
     def passing_slugs(self) -> list[str]:
@@ -248,17 +276,17 @@ class GraphRulesCollection:
     def record(self, check: PracticeGraphRule, finding: Finding) -> None:
         """Keep finding as a violation of check's rule on this node. A check this node has no rule for records nothing,
         since the rule does not apply to it."""
-        entry = self.entries.get(check.slug)
+        entry = self.of_slug(check.slug)
         if entry is not None:
             entry.record(finding)
 
     def forget_found(self, slugs: set[str]) -> None:
         """Forget every violation the rules of slugs found on this node, so their checks find each again; the other
         rules keep theirs."""
-        for slug in slugs & self.entries.keys():
-            self.entries[slug].forget_found()
+        for slug in slugs & self._made.keys():
+            self._made[slug].forget_found()
 
     def restore(self, violation: Violation) -> None:
-        entry = self.entries.get(violation.rule)
+        entry = self.of_slug(violation.rule)
         if entry is not None:
             entry.restore(violation)

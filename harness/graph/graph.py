@@ -1286,7 +1286,7 @@ class GraphExplorer:
     def correction_prompt(self, node_id: str, rule: str) -> str:
         """Return what Correct on the Graph app's banner sends the chat about rule broken on the node node_id: how to fix it test first, the node, its file and lines, the rule, the code, and what is wrong. Empty when the node does not break rule, or the graph holds no such node."""
         node = self.node(node_id)
-        broken = node.rules.entries.get(rule) if node is not None else None
+        broken = node.rules.of_slug(rule) if node is not None else None
         return broken.correction.prompt if broken is not None and broken.is_failing else ""
 
     def fix_prompt(self, filter: FilterRequest | None = None, node_id: str = "") -> str:
