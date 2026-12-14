@@ -27,7 +27,7 @@ with description("the test tiers TDD records for a module's tests") as self:
         _written(self.project, f"{MODULE}/.context/module-context.md", "# shop/orders\n")
         self.session = Sessions(self.project).current()
         self.development = self.session.practice("bdd").guidance.fidelities.called("development")
-        self.development.session_output.choose_root(MODULE)
+        self.session.context_config.update(practice_folders={"bdd": MODULE})
 
     with after.each:
         self.throwaway.close()
@@ -72,7 +72,7 @@ with description("the test tiers TDD records for a module's tests") as self:
 
     with context("for a test file under no module's folder"):
         with before.each:
-            self.development.session_output.choose_root("story_tests")
+            self.session.context_config.update(practice_folders={"bdd": "story_tests"})
             self.said = self.development.supplement_records([_written(self.project, "story_tests/buy/pay.story.server.spec.py")])
 
         with it("should record no module"):
@@ -94,7 +94,7 @@ with description("the test tiers TDD records for a module's tests") as self:
     with context("for Clean Engineering code, whose section of the supplement holds no tier rule"):
         with before.each:
             code = self.session.practice("clean_engineering").guidance.fidelities.called("code")
-            code.session_output.choose_root(MODULE)
+            self.session.context_config.update(practice_folders={"clean_engineering": MODULE})
             self.said = code.supplement_records([_written(self.project, f"{MODULE}/orders_spec.py")])
 
         with it("should say nothing"):

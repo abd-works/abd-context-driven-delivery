@@ -23,7 +23,7 @@ function longQueue() {
     is_open: false,
     robot: '',
     steps: Array.from({ length: 7 }, (_, step) => ({ text: `${step === 6 ? '[human review] ' : ''}${words(60)}`, state: step < 3 ? 'done' : 'pending' })),
-    is_waiting: true,
+    is_to_do: true,
     step_pointer: 3,
     human_steps: [7],
   }))

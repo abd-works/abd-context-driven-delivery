@@ -48,7 +48,8 @@ class SessionPaths:
         return found
 
     def folder_under_root(self, relative: str) -> Path:
-        """The folder relative names under the session's root, such as a practice's chosen root, resolved."""
+        """The folder relative names under the session's root, such as the folder the project's config names for a practice,
+        resolved."""
         return self.resolved(self._session.work_root / relative)
 
     def context_folder(self, module: str = "") -> Path:

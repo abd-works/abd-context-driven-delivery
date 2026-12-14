@@ -13,7 +13,7 @@ for _cat in ("tools", "cdd_guidance/practices", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 from expects import be_true, contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import AgentInstructions
 from cdd_guidance.actions.grill_context.grill_context import GrillContext
@@ -66,9 +66,15 @@ with description("GrillContext toolset"):
 
     with context("explore_context_files tool"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.gc = GrillContext()
             self.tmp = SPEC_FOLDERS.temporary()
             self.root = self.tmp.name
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with context("that names no folder"):
             with it("should scan the session's root"):
@@ -145,8 +151,14 @@ with description("GrillContext toolset"):
     # A served call always works in a session, which reads the path from its project and refuses one that is not there.
     with context("read_context_file tool"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.tmp = SPEC_FOLDERS.temporary()
             self.gc = GrillContext(_session_at(Path(self.tmp.name)))
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with context("that reads a file that exists"):
             with it("should return the file path"):
@@ -177,9 +189,15 @@ with description("GrillContext toolset"):
             _import_format_adapters()
 
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.tmp = SPEC_FOLDERS.temporary()
             self.root = self.tmp.name
             self.gc = GrillContext(_session_at(Path(self.root)))
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with context("with a session whose root is inside a .context folder"):
             with it("should write grill-answers.md in that .context folder, not the session's root"):

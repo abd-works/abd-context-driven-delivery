@@ -38,6 +38,7 @@ from space.session.session_hierarchy import SessionHierarchy
 from space.session.session_log import SessionLog
 from space.session.session_paths import SessionPaths
 from space.session.session_record import SESSION_FILE, SessionFields, SessionRecord
+from space.session.session_filter import Area, SessionFilter
 from space.session.test_tiers import TestTiers
 from space.session.validation.accepted_violations import ACCEPTED_VIOLATIONS_FILE, AcceptedViolations
 from space.session.validation.changed_artifact import ChangedArtifact, PutOffChecks
@@ -115,7 +116,7 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def all_files(self) -> list[FileEntry]:
-        """List every file in this session's folders, the folder it works in and each file or folder a person added to its practices as a root, each once with its path from the project, its format and where it is published: what the Files app's All files button lists. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.root_files) and Changed, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether it is the session's own work, changed by the branch. What git ignores, such as node_modules, is left out."""
+        """List every file in this session's folders, the folder it works in and the folder each of its practices writes in, each once with its path from the project, its format and where it is published: what the Files app's All files button lists. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.root_files) and Changed, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether it is the session's own work, changed by the branch. What git ignores, such as node_modules, is left out."""
         files = self.session_files
         return files.every_one_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
 
@@ -201,17 +202,15 @@ class SessionGuidanceTools:
     @mcp
     @skill
     @agent_instructions
-    def set_up_roots(self, ticket: str = "") -> str:
-        """Set up this session's roots so they cover exactly the pieces its ticket {{ticket}} works on, in every practice the session has on: for each practice and fidelity, the narrowest folders that hold those pieces (an aggregate's folder, the package that implements it, the sub-epics whose stories cover it), and no folder beside them. Run it when a session is created, switched to with roots nobody set, or found to miss files it works on. Pass the same session argument to every session tool this calls."""
-        """Step 1 - Read what the ticket works on: its text (session.show, and the title and description its session.json keeps), the story map nodes it names (epics, sub-epics, stories), and the domain names it uses (bounded contexts, aggregates, modules, screens). Write them down as the names to look for."""
-        """Step 2 - Read what the branch changed: `git diff --name-only <default branch>...HEAD` plus the uncommitted files in the session's worktree. Each changed file is evidence of a piece the ticket works on."""
-        """Step 3 - For each practice the session has on (session.guidance_selection), and each of its fidelities, read where it writes: the `outputs` each fidelity declares in the practice's guidance (its `{practice}.md`), such as a path through a context and an aggregate, a folder per module, or a path through an epic and a sub-epic. Practices keep their pieces in different areas of the project, so look in every area each one declares, not only beside the others."""
-        """Step 4 - Ask each fidelity for the folders it proposes: fidelity-session-output.propose_roots with the names from Step 1. It answers the narrowest folder holding each piece the branch changed and each piece a name names, as its declared outputs place them."""
-        """Step 5 - Dig further where the proposals miss or overreach. Scan each declared location across the project (Glob, Grep) for the names from Step 1: the domain folder of each aggregate, the module and package that implement it, the epic and sub-epic folders whose stories cover it, its screens and its specs. Go down to the narrowest folder that holds the piece; never propose a parent that also holds siblings the ticket does not touch."""
-        """Step 6 - Propose the roots to the person: a short table of practice, fidelity, and folders, each with its evidence (the name it matches, or the changed file it holds), and the folders left out on purpose. Ask the person to confirm or correct it; set nothing before they answer."""
-        """Step 7 - Set what the person confirmed: practice-session-output.choose_root for a practice's own root (where its documents go when no fidelity keeps its own); fidelity-session-output.choose_root for a fidelity's first folder, and fidelity-session-output.add_root for each further folder beside it. Leave a default root that already holds the pieces."""
-        """Step 8 - Check: session.show and ticket.root_files list the files under the new roots; every file Step 2 found that a practice writes must be among them. Whenever a later step finds another piece of the ticket outside the roots, such as a story test in another sub-epic, add its folder with fidelity-session-output.add_root, telling the person."""
-        return "Session roots set up and confirmed."
+    def set_up_areas(self, ticket: str = "") -> str:
+        """Set up the three areas this session narrows its checkout's knowledge graph to, for its ticket {{ticket}}, from the repository's graph, never from a guess: the primary area of change (the nodes the work adds to and changes), the areas impacted (the nodes that use them, which may change a little and are tested again) and the areas depended on (the nodes they use), in every practice the session has on, then confirm them with the person. Run it when a session opens with no primary area of change, and again when the work turns out to reach further. Pass the same session argument to every session tool this calls."""
+        """Step 1 - Read what the ticket works on: its text (session.show, and the title and description its session.json keeps) and the names it uses: epics, sub-epics, stories and scenarios, bounded contexts, aggregates, modules, classes and screens. Write them down as the names to look for."""
+        """Step 2 - Read what the branch changed: `git diff --name-only <default branch>...HEAD` plus the uncommitted files in the session's worktree. Each changed file is evidence of a node the work changes."""
+        """Step 3 - Read the repository's knowledge graph before assuming anything: for each name, find its node with graph.return_nodes (filter name, practice, type) or session.graph_trees, and for each changed file the nodes read from it; take each node's path, as the explorer's row ends with it (id:<path>), never its name. Look in every practice the session has on (session.guidance_selection): the story map's epics, sub-epics, stories and scenarios, the domain model, the modules, packages and classes of the code, and the screens. In a large repository the work almost always changes nodes that are already there: find them, even when the ticket asks for something new."""
+        """Step 4 - Work the areas out: session.work_out_areas with the primary area of change, the node paths by practice key that Step 3 found the work adds to and changes, such as {"stories": ["sell-books/fill-cart"], "clean_engineering": ["shop/cart"]}. It sets the primary area and works out from the graph's links the areas impacted and the areas depended on."""
+        """Step 5 - Show the person the three areas: for each, the nodes by practice, each by its path with its name, and the evidence for each node of the primary area (the name the ticket uses, or the file the branch changed). Ask them to confirm or correct them, and correct them as they say with session.set_area, session.add_to_area and session.remove_from_area; generate nothing before they answer."""
+        """Step 6 - Add new work to the models that are already there, under the nodes of the primary area of change: a new story under its sub-epic on the story map, a new class in its module, a new screen in the UX map. Never start a new, empty story map, model or module beside the ones the repository keeps. Whenever a later step reaches a node outside the areas, add it with session.add_to_area and tell the person."""
+        return "Session areas worked out from the graph and confirmed."
 
     @idempotent
     @waits_for_news
@@ -237,6 +236,45 @@ class SessionTestTierTools:
         """Record in session.json that the tests of module use tier, written with the test tool named, beside the tiers the module already holds, and return the module's tiers. module: the module's folder, named from the project's root, such as space/kanban. tier: unit, which every module uses; server, for a module that publishes operations through the cdd server or another server; or web, for a module that shows a page. tool: the test tool of that tier, such as mamba, vitest, or playwright. A generate or a render that writes tests records the tiers it can tell; call this for a tier it asks you to decide. A story of a module whose record names the server or web tier needs a test at that tier. Another tier, or an empty tool, is refused and nothing is recorded."""
         tiers = self.test_tiers.record(module, {tier: tool})
         return {self.test_tiers.path_of(module): tiers}
+
+
+@hosted_only
+class SessionFilterTools:
+    """The tools that read and edit the three areas a session narrows its checkout's graph to, which the session holds
+    (*SessionFilter*)."""
+
+    filter: SessionFilter
+
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def areas(self) -> dict[str, Area]:
+        """Return the three areas this session narrows its checkout's knowledge graph to, each with the node paths it holds by practice: primary_area_of_change, the new code or the packages, epics, sub-epics, stories, scenarios and model nodes the work changes; areas_impacted, the nodes that use the primary area, which may change a little and are tested again; areas_depended_on, the nodes the primary area uses. An area nothing was put in holds none."""
+        return self.filter.areas
+
+    @mcp
+    @agent_tool
+    def set_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
+        """Make paths the nodes of practice (its key, such as stories or clean_engineering) that area holds, in place of those it held, keep it in session.json, and return every area. area is primary_area_of_change, areas_impacted or areas_depended_on. Each path is a node's path in the session's knowledge graph, as the explorer's row ends with it (id:<path>), such as sell-books/fill-cart/add-book-to-cart, never its name: a path no node of the practice is at is refused, naming it, and nothing is kept."""
+        return self.filter.set(area, practice, paths)
+
+    @mcp
+    @agent_tool
+    def work_out_areas(self, primary_area_of_change: dict[str, list[str]]) -> dict[str, Area]:
+        """Set primary_area_of_change, the node paths by practice key the work adds to and changes, such as {"stories": ["sell-books/fill-cart"], "clean_engineering": ["shop/cart"]}, and work out from the session's knowledge graph the other two areas in place of what they held: areas_impacted, the nodes whose links (calls, a step's invoked operation, a story's realizing class) reach a node in it or under it, and areas_depended_on, the nodes its links reach. Keep them in session.json and return every area, for the person to confirm or correct with set_area, add_to_area and remove_from_area. A path no node is at is refused, naming it, and nothing is kept."""
+        return self.filter.work_out(primary_area_of_change)
+
+    @mcp
+    @agent_tool
+    def add_to_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
+        """Add paths, node paths of practice as set_area takes them, to those area holds, each once, as the work reaches further; keep it in session.json and return every area. A path no node of the practice is at is refused, naming it, and nothing is kept."""
+        return self.filter.add(area, practice, paths)
+
+    @mcp
+    @agent_tool
+    def remove_from_area(self, area: str, practice: str, paths: list[str]) -> dict[str, Area]:
+        """Take paths, node paths of practice, out of area, such as a story the work no longer touches or a node renamed or removed since; keep it in session.json and return every area."""
+        return self.filter.remove(area, practice, paths)
 
 
 @hosted_only
@@ -402,7 +440,7 @@ class SessionDecisionTools:
 @identity("session_file")
 @language_adapter(language="typescript")
 @agent_toolset
-class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionLogTools, SessionDecisionTools):
+class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionFilterTools, SessionLogTools, SessionDecisionTools):
     """One named piece of work in a project. Its record, the session.json the board reads, is kept on main in
     ``.sessions/{name}/`` (``record_folder``); everything else it writes goes to its work folder, the same folder in the
     worktree it works in when that is not the main clone (``work_folder``). It holds where it works, the practices it
@@ -439,6 +477,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         self.hierarchy = SessionHierarchy(self)
         self.guidance = GuidanceSelection(self)
         self.test_tiers = TestTiers(self)
+        self.filter = SessionFilter(self)
         self.decision_records = DecisionRecords(self.work_root / CONTEXT_FOLDER / _DECISION_RECORDS_FOLDER)
         self.handoffs: Handoffs | None = None
         self.log = SessionLog(self)
@@ -596,8 +635,8 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     @property
     def session_file(self) -> Path:
-        """The ``session.json`` in this session's record folder, which holds its title, workpath, practice roots, and
-        practices."""
+        """The ``session.json`` in this session's record folder, which holds its title, workpath, practices and
+        filter."""
         return self.record_folder / SESSION_FILE
 
     @property
@@ -833,16 +872,9 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @noSessionLog
     def choose_workpath(self, path: str = "") -> Session:
         """Make path, a folder in the repository, this session's workpath: the folder its practices write under and its graph loads from. An empty path is the whole repository."""
-        # A practice root a person chose is kept relative to the workpath, so each is saved again against the new one
-        # and still names the same folder.
-        # The practices on the new workpath are kept again with it, so each root is kept by the practice that works there.
-        chosen = {key: practice.folder for key, practice in self.practices.items() if practice.is_root_chosen}
         checkout = self.checkout.root
         self.workpath = self._sessions.worktrees.in_checkout(checkout, checkout / path)
         self.record.save()
-        moved = self.practices
-        for key, root in chosen.items():
-            moved[key].keep_root(root)
         return self
 
     @mcp

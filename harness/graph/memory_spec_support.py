@@ -126,6 +126,104 @@ class ProcessMemory:
         raise LookupError(f"/proc/{self._pid or 'self'}/status gives no {field}")
 
 
+class ProcessTreeMemory:
+    """The most memory this process and every process it started, and they started in turn, such as the graphs' kept
+    workers, held at once while a block runs: their working sets added up, sampled on a thread of its own. A heavy spec
+    that warms several graphs holds it to a budget, since one run of it took 14 GB and starved the live cdd server (#227)."""
+
+    _SAMPLED_EVERY_SECONDS = 0.05
+
+    def __init__(self) -> None:
+        self._sampling = False
+        self.highest = 0.0
+
+    def __enter__(self) -> ProcessTreeMemory:
+        self.highest = self.working_sets()
+        self._sampling = True
+        self._sampler = threading.Thread(target=self._sampled, name="process-tree-memory-sampler", daemon=True)
+        self._sampler.start()
+        return self
+
+    def __exit__(self, *_exception) -> None:
+        self._sampling = False
+        self._sampler.join()
+
+    def working_sets(self) -> float:
+        """The MB the working sets of this process and every process below it add up to now; a process that ended
+        while it was read counts nothing."""
+        total = 0.0
+        for pid in [os.getpid(), *self._descendants()]:
+            try:
+                total += ProcessMemory(pid if pid != os.getpid() else None).working_set()
+            except (OSError, LookupError):
+                continue
+        return total
+
+    def _sampled(self) -> None:
+        while self._sampling:
+            self.highest = max(self.highest, self.working_sets())
+            time.sleep(self._SAMPLED_EVERY_SECONDS)
+
+    def _descendants(self) -> list[int]:
+        parents = self._parents()
+        below: list[int] = []
+        reached = {os.getpid()}
+        grew = True
+        while grew:
+            grew = False
+            for pid, parent in parents.items():
+                if parent in reached and pid not in reached:
+                    reached.add(pid)
+                    below.append(pid)
+                    grew = True
+        return below
+
+    def _parents(self) -> dict[int, int]:
+        """Each running process's parent, by pid."""
+        if os.name != "nt":
+            parents: dict[int, int] = {}
+            for status in Path("/proc").glob("[0-9]*/stat"):
+                try:
+                    fields = status.read_text(encoding="utf-8").rsplit(")", 1)[1].split()
+                except OSError:
+                    continue
+                parents[int(status.parent.name)] = int(fields[1])
+            return parents
+        return _windows_parents()
+
+
+def _windows_parents() -> dict[int, int]:
+    """Each running Windows process's parent, by pid, from a snapshot of every process."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
+            ("szExeFile", ctypes.c_char * 260),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel.Process32First.argtypes = kernel.Process32Next.argtypes = [wintypes.HANDLE, ctypes.POINTER(Entry)]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    # TH32CS_SNAPPROCESS: a snapshot of every process.
+    snapshot = kernel.CreateToolhelp32Snapshot(0x00000002, 0)
+    parents: dict[int, int] = {}
+    try:
+        entry = Entry()
+        entry.dwSize = ctypes.sizeof(Entry)
+        found = kernel.Process32First(snapshot, ctypes.byref(entry))
+        while found:
+            parents[entry.th32ProcessID] = entry.th32ParentProcessID
+            found = kernel.Process32Next(snapshot, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(snapshot)
+    return parents
+
+
 def interpreter_of(pid: int) -> int:
     """The process that runs Python for the process pid started: a venv's python.exe on Windows starts the interpreter
     as a child of its own, so a kept worker started through it is that child; elsewhere, pid itself."""

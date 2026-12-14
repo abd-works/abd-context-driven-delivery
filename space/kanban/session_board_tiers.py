@@ -175,7 +175,6 @@ class CddTools:
             "file-comments.on",
             "file-comments.show",
             "file-comments.about",
-            "practice-session-output.propose_roots",
             "ticket.show",
             "ticket.close_choices",
             "ticket.format_choices",
@@ -395,7 +394,7 @@ class SessionHandle:
 
 
 class PracticeHandle:
-    """One practice in a ticket's session: its practice-session-output tools, such as enable and choose_root."""
+    """One practice in a ticket's session: its practice-session-output tools, such as enable."""
 
     def __init__(self, session: SessionHandle, name: str) -> None:
         self._session = session

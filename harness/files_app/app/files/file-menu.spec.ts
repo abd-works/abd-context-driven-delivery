@@ -1,9 +1,9 @@
 // The Files app's acceptance tests for what only the page shows of the file menu's actions and the All files scope, story by
 // story as story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/open-violations-window/open_violations_window_story.test.md
 // and filter-files-in-files-app/filter_files_in_files_app_story.test.md write them. What the session answers, which
-// paths may be deleted, what a root is, and which files are in the session's folders, is proved by the Python specs
-// (space/session/files/session_files_spec.py, space/session/practices/practice_session_output_spec.py,
-// space/session/validation/changed_artifact_spec.py, space/kanban/kanban_tools_spec.py).
+// paths may be deleted and which files are in the session's folders, is proved by the Python specs
+// (space/session/files/session_files_spec.py, space/session/validation/changed_artifact_spec.py,
+// space/kanban/kanban_tools_spec.py).
 import { render } from '@testing-library/react'
 import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -14,14 +14,10 @@ import { FilesLink } from './files-link'
 import { FilesPage } from './files-page'
 import { FilesPageView } from './files-page-view'
 
-// Seed: the session's practices as session.show answers them, Stories having a file a person added as a root.
-const practiceOf = (name: string, short_name: string, added_roots: string[] = []) => ({ name, session_file: '.sessions/release-2/session.json', short_name, colour: '#c0392b', added_roots })
-const STORIES = practiceOf('stories', 'Stories', ['c/vb/hr/e/story-1.md'])
-const DDD = practiceOf('ddd', 'DDD')
 // Seed: the files under the session's root, as ticket.root_files answers them: two the selection lists, one it does not.
 const fileOf = (path: string, is_listed = true) => ({ path, exists: true, is_changed: false, link: '', format: 'markdown', fidelities: [], is_listed, is_session_work: false, hidden_by_formats: [] })
 const ROOT_FILES = [fileOf('.context/story-map.md'), fileOf('docs/notes.md'), fileOf('docs/plain.txt', false)]
-// Seed: every file in the session's folders, as session.all_files answers them, a root a person added among them.
+// Seed: every file in the session's folders, as session.all_files answers them.
 const ALL_FILES = [...ROOT_FILES, fileOf('c/vb/hr/e/story-1.md'), fileOf('scratch/todo.txt')]
 // Seed: the story map's violation of verb-noun-format at line 12, as ticket.violations_of answers it.
 const VIOLATION = { rule: 'verb-noun-format', practice: 'stories', node_id: 'node-1', subject: '', location: '.context/story-map.md', line: 12, end_line: 12, message: 'Name the story with a verb', severity: 'violation', scope: '', source: [] }
@@ -32,7 +28,6 @@ const LINK = '?files=release-2&fidelity=stories-story-map&chat=chat-1'
 // The Files app's page against a fake of its own server: each post answers what the route would, and is kept in order.
 class FakeFilesServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = []
-  practices = [STORIES, DDD]
   refused: Record<string, string> = {}
   // Why session.check_changed_artifact puts the check off, as it answers while another call changes the session's graph.
   putOff = ''
@@ -41,7 +36,7 @@ class FakeFilesServer implements CddApi {
     this.posts.push({ path, body })
     const refusal = Object.entries(this.refused).find(([ending]) => path.endsWith(ending))
     if (refusal) throw new Error(refusal[1])
-    if (path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2', practices: Object.fromEntries(this.practices.map(each => [each.name, each])) } as Result
+    if (path.endsWith('/show')) return { name: 'release-2', repo_name: 'abd-cdd', branch: 'release-2', root: 'C:/dev/abd-cdd-2' } as Result
     if (path.endsWith('/guidance-selection')) return { version: 1, stages: [], practices: [], formats: [], fidelities: ['stories-story-map'] } as Result
     if (path.endsWith('/guidance-selection-after')) return new Promise(() => undefined)
     if (path.endsWith('/fidelity-files')) return { 'stories-story-map': { markdown: [fileOf('.context/story-map.md')] } } as Result
@@ -50,16 +45,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/delete-file')) return body.path as Result
     if (path.endsWith('/check-changed-artifact')) return (this.putOff ? { path: body.path, checked: [], put_off: this.putOff } : { path: body.path, checked: String(body.path).startsWith('docs') ? [] : ['stories-story-map'], put_off: '' }) as Result
     if (path.endsWith('/violations-of')) return (String(body.path).startsWith('docs') ? { ...VIOLATIONS, rules: [] } : VIOLATIONS) as Result
-    if (path.endsWith('/add-root')) return this.added(path, String(body.path)) as Result
     return null
-  }
-
-  // practice-session-output.add_root: the path kept among the practice's added roots.
-  private added(path: string, root: string) {
-    const practice = this.practices.find(each => path.includes(`/${each.name}/`))!
-    const changed = { ...practice, added_roots: [...practice.added_roots, root] }
-    this.practices = this.practices.map(each => (each === practice ? changed : each))
-    return changed
   }
 
   posted(ending: string): { path: string; body: Record<string, unknown> }[] {
@@ -198,34 +184,6 @@ describe('Display Violations Of File Or Folder', () => {
   })
 })
 
-describe('Add File Or Folder To Practice', () => {
-  it("should offer the session's practices", async () => {
-    const { page } = await rightClicked('src/orders/refund')
-    expect(page.state.practices.map(practice => practice.short_name)).toEqual(['Stories', 'DDD'])
-  })
-
-  describe('with the Person choosing DDD', () => {
-    async function added() {
-      const opened = await rightClicked('src/orders/refund')
-      await opened.page.menu.addToPractice(opened.page.state.practices[1]!)
-      return opened
-    }
-
-    it("should ask DDD's practice to add the folder as a root", async () => {
-      const { server } = await added()
-      expect(server.posted('/add-root').map(post => [post.path, post.body.path])).toEqual([['/practice-session-output/.sessions%2Frelease-2%2Fsession.json/ddd/add-root', 'src/orders/refund']])
-    })
-
-    it('should show the root the practice now has', async () => {
-      expect((await added()).page.fileBar.addedRoots).toEqual(['c/vb/hr/e/story-1.md', 'src/orders/refund'])
-    })
-
-    it('should say what was added', async () => {
-      expect((await added()).page.state.toasts).toContain('src/orders/refund added to DDD')
-    })
-  })
-})
-
 describe('List Every File In Session Folders', () => {
   async function everything() {
     const page = new FilesPage(new FakeFilesServer(), new FilesLink(LINK))
@@ -238,11 +196,6 @@ describe('List Every File In Session Folders', () => {
 
   it('should list every file in the session\'s folders, the session says the selection shows', async () => {
     expect((await everything()).fileBar.entries.map(entry => entry.path)).toEqual(ALL_FILES.filter(file => file.is_listed).map(file => file.path))
-  })
-
-  it('should show a root a person added at the top of the folder tree, under its own name', async () => {
-    const page = await everything()
-    expect(page.fileBar.tree.files.map(entry => entry.path)).toEqual(['c/vb/hr/e/story-1.md'])
   })
 
   // Found by the e2e twin (act-on-files-from-file-menu.story.ui_e2e_spec.py): a session whose formats chosen leave out

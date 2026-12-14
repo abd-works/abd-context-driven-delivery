@@ -40,6 +40,7 @@ import anyio
 from expects import be_above, be_below, contain, equal, expect
 from mamba import after, before, description, _it, it
 
+from harness.installation.context_config import ContextConfig
 from harness.mcp.spec_support import SpecServer
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.copied_tree import copy_tree
@@ -94,31 +95,9 @@ def _counted_as_refreshed(results: list[str]) -> list[str]:
 # The Bookshop project the Stories specs read: a story map, story tests in markdown, Python and TypeScript, the DDD
 # tactics code of the Order aggregate under ordering/, and the Clean Engineering code under src/. Copied as files only.
 _BOOKSHOP = _REPO_ROOT / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
-# The folder each practice of the session works in, and the second folder a person added to DDD's tactics.
-_SESSION_ROOTS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
-_TACTICS_ROOTS = ["ordering", "catalogue"]
+# The folder each practice works in, as the project's .context/config.json names it.
+_PRACTICE_FOLDERS = {"stories": "story_tests", "ddd": "ordering", "clean_engineering": "src"}
 _TURNED_OFF = ("ux", "bdd")
-_CATALOGUE_BOOK = """from __future__ import annotations
-
-
-@aggregate_root
-@entity
-class Book:
-    \"\"\"Module: Catalogue | custom · Book\"\"\"
-
-    bookId: BookId
-
-    def __init__(self, bookId: BookId) -> None:
-        self.bookId = bookId
-
-
-@repository
-class BookRepository:
-    \"\"\"Module: Catalogue | custom · Book\"\"\"
-
-    def create(self, bookId: BookId) -> Book:
-        raise NotImplementedError
-"""
 # What the server answers a call that outlives the seconds it waits for it.
 _STILL_RUNNING = "is still running after"
 
@@ -266,7 +245,7 @@ class ValidatesWhilePinging(RefreshesWhilePinging):
 
 
 class PracticeRootsLoad:
-    """A session in a copy of the Bookshop project whose practices work in three different folders, its graph loaded
+    """A session in a copy of the Bookshop project whose practices work in three different folders, as the project's config names them, its graph loaded
     from those roots as the Graph app loads it, and then from the same files named to ``graph.load_files``: the node
     ids each load saved, by practice."""
 
@@ -274,14 +253,10 @@ class PracticeRootsLoad:
         self.server = server
         self.project = Path(SPEC_FOLDERS.made(prefix="practice-roots-")) / "bookshop"
         copy_tree(_BOOKSHOP, self.project)
-        book = self.project / "catalogue" / "book" / "book.py"
-        book.parent.mkdir(parents=True)
-        book.write_text(_CATALOGUE_BOOK, encoding="utf-8")
+        ContextConfig(self.project).update(practice_folders=_PRACTICE_FOLDERS)
         record = self.project / ".sessions" / "main"
         record.mkdir(parents=True)
-        outputs = {key: {"root": root} for key, root in _SESSION_ROOTS.items()}
-        outputs["ddd"]["tactics"] = {"roots": _TACTICS_ROOTS}
-        fields = {"name": "main", "outputs": outputs, "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
+        fields = {"name": "main", "practices": {key: {"enabled": False} for key in _TURNED_OFF}}
         (record / "session.json").write_text(json.dumps(fields), encoding="utf-8")
         self.loaded = ""
         self.again = ""
@@ -297,8 +272,8 @@ class PracticeRootsLoad:
             # The Graph app opened again, with nothing changed under the roots since.
             self.again = (await chat.call_tool("graph.load_practice_roots", arguments={})).content[0].text
             self.from_roots = await self._saved_nodes(chat)
-            files = sorted({*_SESSION_ROOTS.values(), *_TACTICS_ROOTS})
-            arguments = {"folder": str(self.project), "practices": list(_SESSION_ROOTS), "files": files}
+            files = sorted(set(_PRACTICE_FOLDERS.values()))
+            arguments = {"folder": str(self.project), "practices": list(_PRACTICE_FOLDERS), "files": files}
             await chat.call_tool("graph.load_files", arguments=arguments)
             self.from_files = await self._saved_nodes(chat)
 
@@ -539,9 +514,6 @@ with description("the Graph app's whole load of a session whose practices work i
 
     with it("should read the DDD root's own tactics code, naming each file from the project's root"):
         expect(self.load.nodes_of("ddd", "EntityRoot", self.load.from_roots)).to(contain("ddd:EntityRoot:ordering/order/order.py:Order"))
-
-    with it("should read the folder added to DDD's tactics"):
-        expect(self.load.nodes_of("ddd", "EntityRoot", self.load.from_roots)).to(contain("ddd:EntityRoot:catalogue/book/book.py:Book"))
 
     # Ryder-3 (card e9f4527ff5f0): each open of the Graph app read every root again, minutes on a whole repository.
     with it("should read nothing again when the Graph app loads it again with nothing changed under the roots"):

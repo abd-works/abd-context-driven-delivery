@@ -34,7 +34,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KEPT_WORKER_FLAG
 from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.graph import Graph
-from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildStep
+from harness.graph.graph_build import ANSWER_GONE_EXIT, NO_SPACE_EXIT, AnswerGone, BuildOrder, BuildStep, SAVED_FILE_LINKS
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 from harness.installation.project_guidelines import PACKAGE_PREFIX, PROJECT_GUIDELINES
 from harness.mcp.tool_calls import ThrottledReporter
@@ -341,6 +341,8 @@ def _serve_orders(collection: CollectedBetweenOrders) -> None:
 
 
 def main(arguments: list[str]) -> None:
+    # A worker sends no order of its own, so its graph stands on its saved file without a link left behind at its stop.
+    SAVED_FILE_LINKS.stop_making()
     if arguments == [KEPT_WORKER_FLAG]:
         _serve_kept()
         return

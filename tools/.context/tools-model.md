@@ -165,7 +165,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + is_message_note_due: bool
 	// whether a message the person sends in the chat is noted with the queue's goals: the queue is on and holds a card; a chat that handed its queue off has it off and empty, so its messages go out with no note; the band reads it from queue.show_whole and decides nothing itself
 + next: Item | None
-	// the first item that waits (Item.is_waiting), where the queue's pointer stands
+	// the first item still to do (Item.is_to_do), where the queue's pointer stands
 + waiting_decisions: list[WaitingDecision]
 	// every decision waiting on the person, in queue order: each [human review] step not done on an open item, and each open item asking a decision ([decision required]) that has no such step and does not wait at a human step; and each [review summary] step not ticked, on an open or a done item; each {item, step (0 for the item itself), question}; the band lists them in one place
 + stage_counts: dict[str, StageCounts]
@@ -309,7 +309,7 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	// strategic or tactical, as the lead started it; empty when nobody gave it one
 + items: list[Item]
 + next_item: Item | None
-	// its first item that waits (Item.is_waiting): never done, asking a decision, or waiting on another chat
+	// its first item still to do (Item.is_to_do): never done, asking a decision, or waiting on another chat
 + is_lead: bool
 	// whether it stands for the lead chat itself (LEAD_ROBOT), which works its cards and starts no robot for them
 + session: RobotSession | None
@@ -387,7 +387,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + is_done: bool
 + robot: str
 + waits_on_chat: str
-+ is_waiting: bool
++ is_to_do: bool
 	// neither done, nor asking a decision ([decision required]), nor waiting on the person by its steps (ItemSteps.waits_on_person) whatever its text now says, nor waiting on another chat; so the queue's pointer, the hand-out and the check on a stopped robot pass over a card at a human step or with a review summary not ticked
 + waiting_decisions: list[WaitingDecision]
 	// while open: each [human review] step reached and each [review summary] step not ticked, with its question; with none, and not waiting at a human step, itself when it asks a decision, as step 0; done: only each [review summary] step not ticked

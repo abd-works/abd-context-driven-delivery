@@ -27,6 +27,7 @@ def record_folders(transcript: Path, *folders: Path) -> None:
 # (E) Record Session Log
 with description("a chat pointer"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.config = Path(SPEC_FOLDERS.made())
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
@@ -37,6 +38,9 @@ with description("a chat pointer"):
             os.environ.pop("CLAUDE_CONFIG_DIR", None)
         else:
             os.environ["CLAUDE_CONFIG_DIR"] = self.prior_config
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("taken from a tool call that names only its Claude Code chat"):
         with context("with the chat's transcript in the Claude projects folder"):

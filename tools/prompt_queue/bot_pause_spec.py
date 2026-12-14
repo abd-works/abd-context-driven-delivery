@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from mamba import before, context, describe, it
+from mamba import after, before, context, describe, it
 from expects import be_false, be_true, equal, expect, raise_error
 
 from harness.installation.data_class import data_of
@@ -10,12 +10,16 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 with describe("a robot the person pauses"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
         self.queue.switch_sub_agent_mode_on()
         self.queue.new_bot("Bolt", "The queue band", [{"text": "Add the pause button", "title": "Add the pause button", "steps": ["Write the scenarios", "Write the code"]}])
         self.queue.new_bot("Sparky", "Graph models", [{"text": "Write the hand-out rule", "title": "Write the hand-out rule"}])
         self.card = self.queue.bot("Bolt").next_item.id
+
+    with after.each:
+        self.made.remove()
 
     with it("is not paused until the person pauses it"):
         expect(self.queue.bot("Bolt").is_paused).to(be_false)

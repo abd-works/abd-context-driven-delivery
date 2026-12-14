@@ -73,8 +73,8 @@ with story("Send A Dev-Lane Chat's Calls To The Dev Lane"):
             self.calling = lambda: self.stable_host.dispatch(LOCKED_LEDGER_TOOL, {}, self.worktree)
         with then("the chat sees LEDGER_IS_LOCKED from the dev lane"):
             expect(self.calling).to(raise_error(LaneCallFailed, contain(LEDGER_IS_LOCKED)))
-    # Seen 2026-11-17: a dev-lane chat could not call fidelity-session-output.add_root, which only the served feature
-    # has, because the stable lane listed its own tools to every chat.
+    # Seen 2026-11-17: a dev-lane chat could not call a tool that only the served feature had, because the stable lane
+    # listed its own tools to every chat.
     with scenario("List the served feature's tools to a dev-lane chat"):
         with given("the dev lane serves checkout-flow's worktree seed_ticket_worktree on a feature that adds FEATURE_TOOL"):
             root = Path(SPEC_FOLDERS.made())

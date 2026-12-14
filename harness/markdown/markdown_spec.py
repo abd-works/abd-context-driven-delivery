@@ -11,7 +11,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
         sys.path.insert(0, _p)
 
 from expects import be, be_none, contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.guidance.fixtures.other_tool.other_tool_host import OtherTool
 from harness.guidance.fixtures.sample_tool.sample_tool_host import (
@@ -210,9 +210,15 @@ prose
 
 with description("a markdown file with a settings block"):
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         folder = Path(SPEC_FOLDERS.made(prefix="markdown-file-"))
         self.path = folder / "agent.md"
         self.path.write_text("---\nname: reviewer\n---\n# Reviewer\n", encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with it("should answer its settings"):
         expect(FrontMatter.of_file(self.path).fields).to(equal({"name": "reviewer"}))

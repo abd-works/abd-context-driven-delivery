@@ -129,9 +129,10 @@ class TicketPrompts:
 
     @property
     @data_field
-    def set_up_roots(self) -> str:
-        """Propose roots for the pieces the ticket works on, in every practice, and set them once the person confirms."""
-        return self._in_session(f"Set up the roots of ticket {self._ticket}'s session with session.set_up_roots")
+    def set_up_areas(self) -> str:
+        """Work out, from the repository's graph, the three areas of the ticket's session (the primary area of change,
+        the areas impacted and the areas depended on), and confirm them with the person."""
+        return self._in_session(f"Set up the areas of ticket {self._ticket}'s session with session.set_up_areas")
 
     @property
     @data_field
@@ -148,8 +149,9 @@ class TicketPrompts:
         return (
             f'Title this session "{name}". You are the chat of the session board\'s ticket {name}; work on that '
             f"ticket. First call sessions.switch with name {name}, so every tool works on its session, then read the "
-            "session's latest handoff. When the switch says the session's roots are unchecked, set them up with "
-            "session.set_up_roots before generating anything, so they cover exactly the pieces the ticket works on."
+            "session's latest handoff. When the switch says the session has no primary area of change, set up its "
+            "areas with session.set_up_areas before generating anything, from the repository's graph, and confirm "
+            "them with the person."
         )
 
     @property

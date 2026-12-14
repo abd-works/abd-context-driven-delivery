@@ -7,7 +7,8 @@ import time
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -20,7 +21,7 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -211,11 +212,20 @@ def _failure(call) -> Exception | None:
 
 
 with description("A scenario folded into a Scenario Outline through its node tools") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("made an outline"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = BoardsProject()
             self.steps_before = [step["read_path"] for step in self.project.scenario(self.project.shown())["steps"]]
             self.answered = self.project.call("scenario.make_outline", file=SCENARIOS_FILE, read_path=SCENARIO)
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should write its heading as a Scenario Outline's, at the level it was written"):
             expect(self.project.text().splitlines()).to(contain("#### Scenario Outline: Open a whiteboard's board"))
@@ -430,3 +440,9 @@ with description("A scenario folded into a Scenario Outline through its node too
 
                 with it("should write the row in its story test"):
                     expect((self.project.root / SHARED_STORY_TEST).read_text(encoding="utf-8")).to(contain("    # examples: this checkout, another project, a third project\n"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

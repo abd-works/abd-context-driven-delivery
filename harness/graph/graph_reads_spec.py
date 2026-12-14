@@ -956,9 +956,11 @@ with description("a graph opened from the graph saved for its folder, whose next
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
+    # The order names a hard link to the saved file in the graph's answers folder, which keeps the bytes this server
+    # opened when another server saves the shared file again (#225).
     with it("should send the worker its saved file rather than the graph written into the order"):
         graph = opened_again(self.folder)
-        expect(first_order_starts_from(graph)).to(equal(str(graph.saved_file.path)))
+        expect(os.path.samefile(first_order_starts_from(graph), graph.saved_file.path)).to(equal(True))
 
     with context("that changed since it was opened, by a change no file read again accounts for"):
         with it("should send the worker the graph written into the order"):
@@ -971,7 +973,7 @@ with description("a graph opened from the graph saved for its folder, whose next
             graph = opened_again(self.folder)
             graph.build.changed()
             graph.save_json()
-            expect(first_order_starts_from(graph)).to(equal(str(graph.saved_file.path)))
+            expect(os.path.samefile(first_order_starts_from(graph), graph.saved_file.path)).to(equal(True))
 
 
 def warm_refreshes(graph: Graph) -> list[tuple[BuildTask, list[Path]]]:
@@ -1390,6 +1392,9 @@ class HeapCollector:
     def __init__(self, young: int) -> None:
         self.young = young
         self.calls: list[str] = []
+
+    def get_count(self) -> tuple[int, int, int]:
+        return self.young, 0, 0
 
     def get_objects(self, generation: int) -> list[object]:
         return [object()] * self.young if generation == 0 else []

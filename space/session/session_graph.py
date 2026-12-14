@@ -22,12 +22,16 @@ from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLog
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
+from harness.graph.seed_graph import SeedGraph
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
 # runs, and each graph held keeps its nodes in the server and a copy in its worker process.
 IDLE_GRAPH_SECONDS = 30 * 60
+# The session of the main clone whose saved graph is the repository's: every other session starts from it.
+REPOSITORY_GRAPH_SESSION = "main"
 # The turn the sessions' graphs warm their kept workers in, one session at a time: each warmed worker holds a whole graph
 # in a process of its own, and several made at once as a server starts filled a nearly full disk's page file.
 _WORKER_WARMS = WaitedTurn()
@@ -211,13 +215,26 @@ class SessionGraph(WriteFailuresTold):
         session = self._session
         graph = Graph(output.guidance for output in self._practices.every.values())
         graph.practices.switched_on_by = self._practices
+        graph.practices.narrowed_by = session.filter
         graph.kept_in = session.work_folder
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
-        graph.reads.open_saved(session.work_root)
+        graph.reads.open_saved(session.work_root, self._repository_graph())
         if session.overlays:
             graph.overlays = session.overlays
         return graph
+
+    def _repository_graph(self) -> SeedGraph | None:
+        """The repository's saved graph, the main clone's main session's, which the session's graph starts from when it
+        has none of its own (CDR 0007): a new ticket worktree or a new session then reads again only the files that
+        differ from it, never the whole repository. None for a session working on a folder of its checkout, whose graph
+        is read from that folder alone, so a graph of the whole checkout cannot be moved onto it."""
+        session = self._session
+        checkout = Path(session.checkout.root)
+        if Path(session.work_root).resolve() != checkout.resolve():
+            return None
+        main_clone = Path(session.repo.main_clone.root)
+        return SeedGraph(main_clone / SESSIONS_FOLDER / REPOSITORY_GRAPH_SESSION / GRAPH_FILE_NAME, main_clone)
 
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
@@ -435,8 +452,9 @@ class SessionGraph(WriteFailuresTold):
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node
         filter's choices, kept to the practices switched on for the session (of those the node filter chooses, when it
         chooses any), to the files listed, each named from the project, which the filter names as the graph names its
-        files, from its folder, a file above it with ``..``, and to the format groups the session's guidance selection
-        chose, so a view shows only what those formats hold (*Filter* ``formats``). None when the view keeps no node: no
+        files, from its folder, a file above it with ``..``, to the format groups the session's guidance selection
+        chose, so a view shows only what those formats hold (*Filter* ``formats``), and to the session's areas when it
+        holds any (*Filter* ``areas``). None when the view keeps no node: no
         file is listed, or no practice it would show is switched on."""
         practices = self._shown_practices(node_filter or {})
         if not listed or not practices:
@@ -445,7 +463,7 @@ class SessionGraph(WriteFailuresTold):
         paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
         formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
-        return {**chosen, "practices": practices, "paths": paths, "formats": formats}
+        return self.graph.practices.narrowed({**chosen, "practices": practices, "paths": paths, "formats": formats})
 
     def _shown_practices(self, node_filter: FilterRequest) -> list[str]:
         """The practices a view shows: those the graph's views show, the ones switched on (``graph.practices.shown``),

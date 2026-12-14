@@ -19,6 +19,7 @@ from pathlib import Path
 
 from expects import be_false, contain, equal, expect, have_key, have_length, match, raise_error
 from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -40,7 +41,7 @@ from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
@@ -122,6 +123,9 @@ with story("Open Story UI Side Panel From Chat Bar"):
 # The board's story test in TypeScript, a Playwright spec of the sub-epic's story, importing the shared story test steps.
 BOARD_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open-story-ui-side-panel-from-chat-bar.story.ui.spec.ts"
 BOARD_STORY_TEST = 'import { story } from "../../../story-test";\n\nstory("Open Story UI Side Panel From Chat Bar", () => {});\n'
+# A screenshot a walk of the story keeps beside its story tests, a file no format or language of Stories reads.
+WALK_SCREENSHOT_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/walks/press/1-given-chat-bar.png"
+WALK_SCREENSHOT = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR walk screenshot"
 HEADED_STORY_TEST = 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n'
 # Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
 FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
@@ -722,7 +726,14 @@ def _again(failure: Exception | None) -> None:
 # Each context makes its project and runs its tool calls once, in before.all; its examples read what came of them.
 with description("a story map edited through its tools") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.read_only = ReadOnlyProject()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     # (S) Deploy Story UI App With Board State: the editor follows the session open in the project.
     with context("opened on the session open in the project"):
@@ -1088,6 +1099,31 @@ with description("a story map edited through its tools") as self:
         with it("should leave no card of the story on the story map's board"):
             expect([element for element in self.map_board["elements"].values() if "Open Kanban Side Panel" in element.get("text", "")]).to(equal([]))
 
+    # Issue #226: the whiteboard failed an epic's rename below the top epic, "claude_artifact cannot write one Epic's own
+    # lines yet": an epic below the top is drawn on the board as its own cell, which the rename writes its new name on.
+    with context("whose epic below the top is renamed, with the whiteboard chosen and the map drawn"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.choose("claude_artifact", True)
+            self.project.write(".context/story-map.whiteboard", '{"elements": {}}')
+            graph = ToolCall({}, self.project.root).session.graph
+            graph.render_stamps.taken_as_they_are()
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "claude_artifact"):
+                graph.changes.passed(chosen, graph.changes.last_position)
+            self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            self.project.call_from_chat("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
+            self.changes = ToolCall({}, self.project.root).session.graph.changes
+            self.board = json.loads(self.project.text(".context/story-map.whiteboard"))
+
+        with it("should fail on the whiteboard for nothing"):
+            expect(self.changes.failure_of("claude_artifact")).to(equal(""))
+
+        with it("should write the epic's new name on its cell"):
+            expect([element for element in self.board["elements"].values() if element.get("text", "") == "Integrate Editor Apps In Chat Bar"]).not_to(equal([]))
+
+        with it("should leave no cell of the epic's old name"):
+            expect([element for element in self.board["elements"].values() if "Integrate Practice Content Editor Apps" in element.get("text", "")]).to(equal([]))
+
     # The Story UI shows an edit the agent made through the tools: the next read takes the file as it is.
     with context("renamed by the agent through the story map's tools"):
         with before.all:
@@ -1253,6 +1289,19 @@ with description("a story map edited through its tools") as self:
 
             with it("should refuse, naming the node it could not find"):
                 expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("move-work-forward-from-chat-bar/nosuch")))
+
+            # GitHub #225: a robot renamed a story by a path it assumed, and was told only that the map holds no such
+            # story, so it had to read the graph to find the path it meant.
+            with it("should name the paths the map holds under the nearest parent it holds"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain(f"under move-work-forward-from-chat-bar the map holds {CHAT_BAR_FOLDER}")))
+
+        with context("that renames a story under a sub-epic the map does not hold"):
+            with before.all:
+                project = self.read_only.project
+                self.renaming = _failure(lambda: project.call("story.rename", file=MAP_FILE, read_path="move-work-forward-from-chat-bar/nosuch/nostory", name="Anything"))
+
+            with it("should name the paths the map holds under the nearest parent it holds"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain(f"under move-work-forward-from-chat-bar the map holds {CHAT_BAR_FOLDER}")))
 
         # Files are read and written through Windows' long path form, so a story test path of any length is kept.
         with context("that adds a story whose story test path passes 260 characters with the checkout's folder"):
@@ -1979,6 +2028,21 @@ with description("a story map edited through its tools") as self:
 
         with it("should leave the scenarios file's other lines as they were"):
             expect(_changed_lines(self.scenarios, self.project.text(SCENARIO_FILE))).to(equal(1))
+
+    # Card 13ae4a805e89: a story linked on the map to its heading in its scenarios file kept the link's anchor on the old
+    # heading once renamed, so the link led to no heading.
+    with context("whose story is renamed on the map, the map linking it to its heading in its scenarios file"):
+        with before.all:
+            linked = HAND_WRITTEN_MAP.replace("### (S) Person --> Trace Story Through Artifacts", f"### (S) Person --> [Trace Story Through Artifacts](../{SCENARIO_FILE}#story-trace-story-through-artifacts)")
+            self.project = StoryMapProject.fresh(linked)
+            self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
+
+        with it("should rename the story's heading in its scenarios file"):
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts")).to(equal(1))
+
+        with it("should link the story on the map to its renamed heading"):
+            expect(self.project.text(MAP_FILE)).to(contain(f"[Follow Story Through Artifacts](../{SCENARIO_FILE}#story-follow-story-through-artifacts)"))
 
     with context("whose story is renamed on the map, then its scenarios file shown"):
         with before.all:
@@ -2794,6 +2858,31 @@ with description("a story map edited through its tools") as self:
             with it("should leave nothing in the folder its old path names"):
                 expect((self.project.root / "story_tests" / "left-behind").exists()).to(be_false)
 
+        # Card 9dd645c9121d: the move took each story file of every language Stories reads, so the screenshots a walk of
+        # the story keeps beside them stayed in the folder its old path names.
+        with context("with a sub-epic whose story files a move left in the folder its old path names, a walk's screenshot among them, brought to its path"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.left = lambda file: file.replace("move-work-forward-from-chat-bar/", "left-behind/")
+                self.project.write(self.left(SCENARIO_FILE), "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(self.left(STORY_TEST_FILE), HEADED_STORY_TEST)
+                (self.project.root / self.left(WALK_SCREENSHOT_FILE)).parent.mkdir(parents=True, exist_ok=True)
+                (self.project.root / self.left(WALK_SCREENSHOT_FILE)).write_bytes(WALK_SCREENSHOT)
+                with _files_read_again() as self.read_again:
+                    self.answer = self.project.call_from_chat("epic.move_story_tests", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), old_path="left-behind/integrate-practice-content-editor-apps-in-chat-bar")
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should move the walk's screenshot to the folder its path names, byte for byte"):
+                expect((self.project.root / WALK_SCREENSHOT_FILE).read_bytes()).to(equal(WALK_SCREENSHOT))
+
+            with it("should leave nothing in the folder its old path names"):
+                expect((self.project.root / "story_tests" / "left-behind").exists()).to(be_false)
+
+            with it("should read the screenshot again at neither place"):
+                expect([place for pair in self.read_again for place in pair if place.endswith(".png")]).to(equal([]))
+
         # Card eadf8b9128b7: a story map links each story to the file that writes its scenarios, so a move of that file
         # leaves the link on the old folder unless the move rewrites it.
         with context("with a sub-epic whose story files a move left in the folder its old path names, the story map linking a story to its scenarios file there, brought to its path"):
@@ -2839,6 +2928,39 @@ with description("a story map edited through its tools") as self:
 
             with it("should link the story on the story map to its scenarios file in the folder its path names"):
                 expect(self.project.map.read_text(encoding="utf-8")).to(contain(f"[Open Story UI Side Panel From Chat Bar](../{SCENARIO_FILE}#story-open-story-ui-side-panel-from-chat-bar)"))
+
+        # Card 13ae4a805e89: this repository's top epic Move Work Forward On Board was renamed on the map by hand, its
+        # story files left in move-work-forward-on-session-board, so the graph read their stories under an epic the map
+        # does not hold, and scenario.remove found none of them at the map's path. The move brings the whole epic's folder,
+        # its sub-epics' folders inside it, to the path the map gives it.
+        with context("with a top epic whose story files sit in the folder another name of it names, a sub-epic of a sub-epic among them, brought to its path"):
+            with before.all:
+                old, new = "story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md", "story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md"
+                self.moved = new
+                board_map = f"# (E) Move Work Forward On Board\n## (E) Steer Ticket Sessions\n### (E) [Open Ticket Sessions](../{old})\n#### (S) Person --> [Open Ticket Session](../{old}#story-open-ticket-session)\n"
+                self.project = StoryMapProject.fresh(board_map)
+                self.project.write(old, "# Sub-epic: Open Ticket Sessions\n\n## Story: Open Ticket Session\n\n#### Scenario: Open a new ticket\n\n*When* the Person opens a new ticket\n\n#### Scenario: Keep the ticket button off with no chat\n\n*When* the Person opens the board with no chat\n")
+                self.answer = self.project.call_from_chat("epic.move_story_tests", **self.project.named("Move Work Forward On Board"), old_path="move-work-forward-on-session-board")
+                self.removed = _failure(lambda: self.project.call_from_chat("scenario.remove", **self.project.named("Keep the ticket button off with no chat", new)))
+                self.map_path = _part_named(self.project.call("story-map.show", file=new), "Open a new ticket")["read_path"]
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should move the sub-epic's scenarios file into the folder the map's path names"):
+                expect((self.project.root / self.moved).exists()).to(equal(True))
+
+            with it("should leave nothing in the folder the other name names"):
+                expect((self.project.root / "story_tests" / "move-work-forward-on-session-board").exists()).to(be_false)
+
+            with it("should link the sub-epic and its story on the map to the moved scenarios file"):
+                expect(self.project.map.read_text(encoding="utf-8")).not_to(contain("move-work-forward-on-session-board"))
+
+            with it("should hold the scenarios at the map's path"):
+                expect(self.map_path).to(equal("move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open-ticket-session/open-a-new-ticket"))
+
+            with it("should let scenario.remove take a scenario out of the moved file"):
+                expect((self.removed, "Keep the ticket button off" in self.project.text(self.moved))).to(equal((None, False)))
 
         # Card d5c47813ab39: story.new_scenario on the story map failed on 2026-12-12 for Switch Format On And Synch It,
         # whose scenarios sit in its own folder's file headed by the story alone. The cause was a put-off read after a

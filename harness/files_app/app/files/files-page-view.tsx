@@ -197,31 +197,10 @@ function FileMenuChoicesView({ page, path }: { page: FilesPage; path: string }) 
       <button role="menuitem" title={`${path}: the rules the latest reports find broken in it`} onClick={() => void page.menu.showViolations()}>
         Display violations
       </button>
-      <PracticeSubmenuView page={page} path={path} />
       <button role="menuitem" className="file-menu-delete" title={`${path}: asks first, since it cannot be undone`} onClick={() => page.menu.askToDelete()}>
         Delete…
       </button>
     </>
-  )
-}
-
-// Add to practice ▸: the session's practices, opening beside the menu while the pointer is on it.
-function PracticeSubmenuView({ page, path }: { page: FilesPage; path: string }) {
-  const { practices } = useFilesState(page)
-  if (!practices.length) return null
-  return (
-    <div className="file-submenu-holder" role="none">
-      <button role="menuitem" aria-haspopup="menu" title={`${path}: a root of every fidelity of the practice chosen`}>
-        Add to practice <span className="file-submenu-mark">▸</span>
-      </button>
-      <div className="file-menu file-submenu" role="menu" aria-label="Add to practice">
-        {practices.map(practice => (
-          <button key={practice.name} role="menuitem" style={{ borderLeftColor: practice.colour }} onClick={() => void page.menu.addToPractice(practice)}>
-            {practice.short_name}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }
 

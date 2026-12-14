@@ -9,7 +9,8 @@ import json
 import time
 
 from expects import be_below, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -22,7 +23,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
 
 TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
@@ -89,12 +90,21 @@ class BoardsProject:
 
 
 with description("a scenario's steps edited from a chat, its story test a shared story file") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("with a Then added"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = BoardsProject()
             started = time.monotonic()
             self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=SCENARIO, step_type="then", text="the board shows its cards")
             self.took = time.monotonic() - started
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should write the Then as a function under its decorator after the last step"):
             expect(self.project.steps).to(equal(['given("the session holds a board")', 'when("the Person presses the board")', 'then("the board opens")', 'then("the board shows its cards")']))
@@ -145,3 +155,9 @@ with description("a scenario's steps edited from a chat, its story test a shared
 
         with it("should write the step's decorator again with its new words, its body kept"):
             expect(self.project.shared).to(contain('    @s.when("the Person double-clicks the board")\n    def _(world):\n        world.press()\n'))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

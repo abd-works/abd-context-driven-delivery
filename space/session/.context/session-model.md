@@ -1,6 +1,6 @@
 # space/session
 
-A *Session* is one named piece of work in `.sessions/{name}/`; *Sessions* are all of a checkout's sessions; its *SessionLog* records each action, a *PracticeSessionOutput* is what one practice has in it, and its *FileManager* lists and reads the files under its roots.
+A *Session* is one named piece of work in `.sessions/{name}/`; *Sessions* are all of a checkout's sessions; its *SessionLog* records each action, a *PracticeSessionOutput* is what one practice has in it, its *FileManager* lists and reads the files under the folder it works in and the folder the project's `.context/config.json` names for each practice, and its *SessionFilter* holds the three areas it narrows its checkout's one graph to.
 
 - **Purpose:** Keep the state of one piece of work — where it works, which practices it uses and where they write, the files it works with, the log of what was done, the handoff the next agent resumes from, and the reasons behind hard-to-reverse choices — so any chat or tool can pick the work up from its folder.
 - **Seam (terms):** Sessions, Session, CallSessions, SessionLog, ChatLog, LogLine, HookLog, SessionsRead, SessionFolderHeldError
@@ -121,7 +121,8 @@ One switch of a chat to a session: the session opened, what the modules listenin
 + told_on_opening: str
 + opened_in_worktree_of: str
 + outside_worktree: Path | None
-+ default_roots: list[str]
++ areas_unset: bool
+	// a ticket's session with no primary area of change yet, told to run session.set_up_areas
 + instructions: str
 	-> SessionLog.instructions
 
@@ -155,6 +156,8 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + << association >> repo: Repo
 + << composition >> checkout: SessionCheckout
 + << composition >> record: SessionRecord
++ << composition >> filter: SessionFilter
+	// the three areas it narrows its checkout's graph to
 + << composition >> context_config: ContextConfig
 	// the config.json of its checkout, made again when it is placed in another
 + workpath: Path | None
@@ -295,6 +298,55 @@ Mixed into *Session*: the published tools that read and change its guidance sele
 ----
 + guidance_selection(): GuidanceSelection
 	// the selection's parts change themselves: a stage, a practice, a fidelity, a format group, a collection of rules or one rule, each by its own tool, so the session has no toggle that takes a part and a name
+
+## SessionFilterTools
+
+Mixed into *Session*: the published tools that read and edit the three areas the session narrows its checkout's one graph to (CDR 0007 of harness/graph), which the session holds (`session.filter`).
+------
+----
++ areas(): dict[str, dict[str, list[str]]]
+	-> SessionFilter.areas
++ set_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
+	-> SessionFilter.set
++ work_out_areas(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]
+	-> SessionFilter.work_out
++ add_to_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
+	-> SessionFilter.add
++ remove_from_area(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
+	-> SessionFilter.remove
+
+## SessionFilter
+
+The three areas one session narrows its checkout's one knowledge graph to, in the person's words: the primary area of change (the new code, or the packages, epics, sub-epics, stories, scenarios and model nodes the work changes), the areas impacted (the nodes that use it, which may change a little and are tested again) and the areas depended on (the nodes it uses). Each area holds, by practice key, the paths of its nodes, kept in session.json as `filter`, such as `{"primary_area_of_change": {"stories": ["sell-books/fill-cart"]}}`; an empty area is left out of the file. A path put in an area must be a node's of the graph now, so a name is refused; a path taken out need not be, since the node may have been renamed or removed. The graph stays whole: rules and links still run on every node.
+------
++ SessionFilter(session: Session)
+----
++ areas: dict[str, dict[str, list[str]]]
+	// every area, primary area of change first; one nothing was put in holds none
++ of(area: str): dict[str, list[str]]
++ set(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
+	// refuses an unknown area (UnknownAreaError) and a path no node of the practice is at (NotANodePathError)
++ add(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
+	// each path once, after those held
++ work_out(primary_area_of_change: dict[str, list[str]]): dict[str, dict[str, list[str]]]
+	-> GraphNodePaths.reach
+	// sets the primary area as given and the other two from the graph's links, in place of what they held
++ remove(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
++ << composition >> node_paths: GraphNodePaths
+
+## GraphNodePaths
+
+The session's knowledge graph asked whether a path is a node's: the one place the filter reads the graph.
+------
++ GraphNodePaths(session: Session)
+----
++ missing(practice: str, paths: list[str]): list[str]
+	-> PracticeNodes.nodes_at_path
++ reach(primary: dict[str, list[str]]): tuple[dict[str, list[str]], dict[str, list[str]]]
+	-> EdgeIndex.reaching
+	-> EdgeIndex.leaving
+	// the nodes outside primary and its tree whose links reach it (impacted) and those its links reach (depended on); a tree edge (direct, gathered) is no link, a container of the primary area is not reached, and a node under another reached node is said by that node
+	// a practice the graph does not hold is refused (UnknownPractice)
 
 ## SessionLogTools
 

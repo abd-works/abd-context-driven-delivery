@@ -13,7 +13,7 @@ from enum import Enum
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
-from harness.graph.removal_places import RemovalPlaces
+from harness.graph.removal_places import NAMED_BEFORE_CLAUDE_ARTIFACT, RemovalPlaces, format_named_now
 from harness.annotations.name import Name
 from harness.installation.data_class import data_field
 
@@ -54,6 +54,20 @@ def _position_line(key: str, at: int) -> str:
     if len(parts) != 3:
         return json.dumps({"format": key, "passed": at})
     return json.dumps({"practice": parts[0], "fidelity": parts[1], "format": parts[2], "passed": at})
+
+
+# The fidelities, by practice, whose Claude artifact is the design canvas: a whiteboard a log kept for one stood for a
+# board the fidelity no longer draws, so its place is not the design canvas's (as SessionRecord reads a session's choice).
+_DESIGN_CANVAS_FIDELITIES = frozenset({("ux", "mockup")})
+
+
+def _fidelity_format_kept(said: dict) -> FidelityFormat | None:
+    """The fidelity's format a position or taken line of the log names, its format by its name now
+    (``format_named_now``); none for a whiteboard kept for a fidelity whose Claude artifact is the design canvas."""
+    practice, fidelity, format = str(said["practice"]), str(said["fidelity"]), str(said["format"])
+    if format in NAMED_BEFORE_CLAUDE_ARTIFACT and (practice, fidelity) in _DESIGN_CANVAS_FIDELITIES:
+        return None
+    return FidelityFormat(practice, fidelity, format_named_now(format))
 
 
 def _taken_line(key: str, at: int) -> str:
@@ -625,9 +639,14 @@ class ChangeLog:
         elif "last" in said:
             self._last = max(self._last, int(said["last"]))
         elif "took" in said:
-            self._taken.setdefault(FidelityFormat(str(said["practice"]), str(said["fidelity"]), str(said["format"])).key, set()).add(int(said["took"]))
+            written = _fidelity_format_kept(said)
+            if written is not None:
+                self._taken.setdefault(written.key, set()).add(int(said["took"]))
         elif "fidelity" in said:
-            self._positions[FidelityFormat(str(said["practice"]), str(said["fidelity"]), str(said["format"])).key] = int(said["passed"])
+            written = _fidelity_format_kept(said)
+            if written is not None:
+                # A fidelity's format kept under its name before CDR 0006 and under its name now stands at the further.
+                self._positions[written.key] = max(int(said["passed"]), self._positions.get(written.key, 0))
         elif "format" in said:
             self._positions[str(said["format"])] = int(said["passed"])
         else:

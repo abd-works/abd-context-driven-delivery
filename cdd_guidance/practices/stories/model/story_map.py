@@ -6,6 +6,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 from __future__ import annotations
 
 import copy
+import operator
 from contextlib import nullcontext
 import os
 import re
@@ -165,14 +166,47 @@ class StoryNodeNotFound(LookupError):
     each scenarios file that holds the scenarios of the story the path lies under in a folder the story's path on the
     map does not lead to (*ScenariosFileAstray*), so the graph reads them as a story no map holds."""
 
-    def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None, astray: "List[ScenariosFileAstray] | None" = None) -> None:
+    def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None, astray: "List[ScenariosFileAstray] | None" = None,
+                 nearest: "PathsUnderNearest | None" = None) -> None:
         held = ", ".join(held_in or [])
         told = [f"{held} holds it: name it by {held}"] if held else []
-        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or [])]))
+        near = [nearest.said] if nearest is not None and nearest.paths else []
+        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or []), *near]))
         self.node = node
         self.kind = kind
         self.held_in = list(held_in or [])
         self.astray = list(astray or [])
+        self.nearest = nearest
+
+
+class PathsUnderNearest:
+    """The paths a story map holds right under the nearest parent of a path it does not hold: the deepest part of the
+    path the map holds, or the map's top when it holds none of it, so a caller that named a node by a path it assumed
+    corrects the path in one step instead of reading the graph to find it (GitHub #225)."""
+
+    # The most paths a refusal names; a parent holding more says how many it leaves out.
+    MOST_NAMED = 30
+
+    def __init__(self, parent: str, paths: List[str]) -> None:
+        self.parent = parent
+        self.paths = list(paths)
+
+    @classmethod
+    def of(cls, read_path: str, held: List[str]) -> "PathsUnderNearest":
+        """The paths of held right under the deepest parent of read_path that held holds, or under the map's top."""
+        known = set(held)
+        segments = read_path.split("/")[:-1]
+        parent = next(("/".join(segments[:count]) for count in range(len(segments), 0, -1) if "/".join(segments[:count]) in known), "")
+        depth = parent.count("/") + 2 if parent else 1
+        under = [path for path in held if path.count("/") + 1 == depth and (not parent or path.startswith(f"{parent}/"))]
+        return cls(parent, under)
+
+    @property
+    def said(self) -> str:
+        named = ", ".join(self.paths[:self.MOST_NAMED])
+        more = f" and {len(self.paths) - self.MOST_NAMED} more" if len(self.paths) > self.MOST_NAMED else ""
+        where = f"under {self.parent}" if self.parent else "at its top"
+        return f"{where} the map holds {named}{more}"
 
 
 @hosted_only
@@ -281,7 +315,7 @@ class StoryNode(PersistentNode, ABC):
             found = None
         if not isinstance(found, cls):
             opened = shown.opened
-            raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path))
+            raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path))
         return found
 
     @property
@@ -668,14 +702,15 @@ class StoryNode(PersistentNode, ABC):
         """Warn, once every format wrote the rename of an epic, sub-epic or story, of the scenarios and story tests still
         kept in the folder its old path names (``OpenedStoryMap.folders_disagree``): a rename changes the node at its
         own fidelity only, so those folders keep the old name until the next fidelity is generated. Once every format
-        moved its own story files for a move of the node's folder (``_story_folder_moved_from``), move the story tests
-        written in a language no active format writes, such as the board's story test in TypeScript, so the folder
-        still gives each its path (card b96239eac850)."""
+        moved its own story files for a move of the node's folder (``_story_folder_moved_from``), move every other file
+        left in the old folder, the story tests written in a language no active format writes, such as the board's
+        story test in TypeScript, and the screenshots a walk keeps beside them, so the folder still gives each its path
+        (``OpenedStoryMap.story_folder_moved_whole``, cards b96239eac850 and 9dd645c9121d)."""
         if change.operation == "rename":
             self.story_map.opened.folders_disagree(self, change.node_path)
         moved_from = self._story_folder_moved_from(change)
         if moved_from is not None:
-            self.story_map.opened.story_tests_moved_in_other_languages(moved_from, self.read_path, self.formats_active)
+            self.story_map.opened.story_folder_moved_whole(moved_from, self.read_path, self.formats_active)
 
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
         """The path whose folder under story_tests change moved this node's story files from; none for a change that
@@ -756,6 +791,9 @@ class Example(StoryNode):
     """
 
     _semantic_type_name = "Example"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"row": "edit_field"}
+    facts_not_edited = {"decomposedInto": "an example holds no nodes under it"}
     on_the_thin_slice = False
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
@@ -1004,6 +1042,12 @@ class Increment(StoryNode):
     stay on the map as its spine until this increment replaces them."""
 
     _semantic_type_name = "Increment"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"stories": "add_story"}
+    facts_not_edited = {
+        "belongsTo": "an increment sits under its story map, the only one",
+        "decomposedInto": "an increment lists stories (stories), it holds no nodes under it",
+    }
     on_the_thin_slice = False
 
     def drawn_before_kept(self, before: DrawnBefore) -> DrawnBefore:
@@ -1096,6 +1140,16 @@ class Increment(StoryNode):
 @agent_toolset
 class Step(CodeHeld):
     _semantic_type_name = "Step"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    schema_types = ("step", "given", "when", "then", "storyNode")
+    fact_tools = {
+        "text": "rename", "step_type": "edit_keyword", "ands": "new_continuation", "decomposedInto": "new_continuation",
+        "pairedOn": "screen.set_interaction_pair",
+    }
+    facts_not_edited = {
+        "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
+        "then.observes": "derived: read from the examples its step test checks",
+    }
     on_the_thin_slice = False
     # A step is at the path its place among its scenario's steps gives it, `step-2`, which a rename leaves as it was.
     path_names_it = False
@@ -1553,6 +1607,9 @@ class Scenario(CodeHeld):
     """
 
     _semantic_type_name = "Scenario"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.add_shown"}
+    facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     on_the_thin_slice = False
     step_class = Step
     background_class = Background
@@ -1912,6 +1969,9 @@ class Headings(list):
 @agent_toolset
 class Story(CodeHeld):
     _semantic_type_name = "Story"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"story_type": "change_kind", "decomposedInto": "new_scenario", "shownOn": "screen.add_shown"}
+    facts_not_edited = {"invokes": "derived: the union of its steps' invokes"}
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
     scenario_class = Scenario
@@ -2228,6 +2288,10 @@ class Epic(CodeHeld):
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    schema_types = ("epic", "subEpic", "storyNode")
+    fact_tools = {"decomposedInto": "new_story"}
+    facts_not_edited = {"uses": "derived: the home modules of what its stories demonstrate and invoke"}
     story_class = Story
     """The story class this format's epics hold; an epic copied into this format makes its stories of it, and its
     story map makes a new story of it."""
@@ -2495,6 +2559,9 @@ class StoryMap(StoryNode, FormatAdapter):
     # roots.
 
     _semantic_type_name = "StoryMap"
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"decomposedInto": "new_epic"}
+    facts_not_edited = {"belongsTo": "the story map is the root"}
     epic_class = Epic
     """The epic class this format's maps are made of; a map copied into this format makes its epics of it."""
     increment_class = Increment
@@ -2777,6 +2844,10 @@ class StoryMap(StoryNode, FormatAdapter):
             raise StoryNodeNotFound(read_path, StoryNode)
         return found
 
+    def paths_under_nearest(self, read_path: str) -> PathsUnderNearest:
+        """The paths this map holds right under the nearest parent of read_path it holds (*PathsUnderNearest*)."""
+        return PathsUnderNearest.of(read_path, [part.read_path for part in self.written_parts if part.read_path])
+
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._increments if isinstance(part, Increment) else self._epics
 
@@ -2888,6 +2959,8 @@ class StoryTestScenarios:
 
     def __init__(self, story_map: "StoryMap") -> None:
         self._story_map = story_map
+        # The map's stories by path, with the stories it was made from (``_stories_by_path``).
+        self._by_path: tuple[List["Story"], Dict[str, List["Story"]]] | None = None
 
     def take(self, stories: List["Story"], file: str) -> None:
         """Merge the scenarios of each of stories, read from the story test file, into every Story of the same name,
@@ -2923,31 +2996,33 @@ class StoryTestScenarios:
         return held
 
     def _same_stories(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map at its path (``same_story``); its scenarios placed in file at
+        """Each read story beside each Story of the map at its path (``story_path_in``); its scenarios placed in file at
         the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
-        by_path: Dict[str, List["Story"]] = {}
-        for story in self._story_map.descendants.stories():
-            by_path.setdefault(story.path_by(None), []).append(story)
-        # Each read story is at one path, so it is looked up there rather than compared with every story of the map
-        # (``same_story``), which a whole read did once for each story of each story test.
+        # Each read story is at one path, so it is looked up there rather than compared with every story of the map.
+        by_path = self._stories_by_path()
         return [(read, story) for read in stories if (path := story_path_in(file, read.name)) for story in by_path.get(path, [])]
+
+    def _stories_by_path(self) -> Dict[str, List["Story"]]:
+        """The map's stories by their path, worked out again only when the map holds other stories than when it was last
+        worked out: a whole read takes every story test's scenarios onto one map, and working out every story's path for
+        each story test was 143 walks of about 800 stories on this repository (card f872a04f3ef5)."""
+        stories = self._story_map.descendants.stories()
+        if self._by_path is not None and len(self._by_path[0]) == len(stories) and all(map(operator.is_, self._by_path[0], stories)):
+            return self._by_path[1]
+        by_path: Dict[str, List["Story"]] = {}
+        for story in stories:
+            by_path.setdefault(story.path_by(None), []).append(story)
+        self._by_path = (stories, by_path)
+        return by_path
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:
     """Whether scenario was read from a markdown file: a story map or a scenarios file, not a story file in code."""
     return scenario.source is not None and Path(scenario.source.file or "").suffix.lower() in MARKDOWN_SUFFIXES
-
-
-def same_story(own: "Story", written_again: "Story", file: str) -> bool:
-    """Whether written_again, a story read from the story file in code file, writes own again: it is at own's path,
-    which the file's folders under ``story_tests`` and the story's name give (``story_path_in``), since the file writes
-    none of the epics above it. A story file outside ``story_tests`` names no path, and writes no story of the map."""
-    path = story_path_in(file, written_again.name)
-    return bool(path) and path == own.path_by(None)
 
 
 def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:

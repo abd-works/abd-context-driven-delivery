@@ -10,7 +10,7 @@ import { botAcceptReviews, botFlush, botPause, botStart, botLeaveSession, botNew
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
-import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
+import { itemStepBack, itemStepDone, itemStepEdit, itemStepMove, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { askOverConversation } from './ask-over-conversation'
 import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard } from './queue-client'
 
@@ -22,6 +22,10 @@ const DECISION_WAIT_MS = 60_000
 const ROBOT_FIRST_CHECK_MS = 60_000
 // How often the queue checks again on a robot that stays stopped with its card not done.
 const ROBOT_CHECK_MS = 600_000
+// How long a robot's sub-agent works with its card's steps unchanged before this chat is asked to check on it: a card is
+// about an hour, so twenty minutes without a step marked, edited or added means the robot drifted from its plan or is stuck.
+const ROBOT_STALL_MS = 1_200_000
+const MS_PER_MINUTE = 60_000
 // A notice the chat gives the agent, such as a background task finishing, which arrives as a prompt but is not the
 // person's: it is never queued.
 const SYSTEM_NOTICE = /^\s*<(task-notification|system-reminder)>/
@@ -1211,10 +1215,72 @@ async function isPastHalfFull($: EngineInterface): Promise<boolean> {
   return true
 }
 
-/** A robot's sub-agent started a turn: it is working, so no check on it is due. */
+/** A robot's sub-agent started a turn: it is working, so no check that it stopped is due; instead its card's steps are
+ * checked twenty minutes on, so a robot whose steps stop moving is noticed while it still works. */
 export async function startAgentTurn($: EngineInterface, agentId: string): Promise<void> {
   await update($, workingAgents, working => [...working.filter(id => id !== agentId), agentId])
-  await update($, robotChecks, checks => ({ ...checks, [agentId]: (checks[agentId] ?? 0) + 1 }))
+  const worked = await workedCardOf($, agentId)
+  await scheduleStallCheck($, agentId, worked ? stepsSeenOf(worked.card) : '')
+}
+
+/** The robot whose sub-agent agentId is, by this chat's Agent call that started it; none for a sub-agent that is no robot's. */
+async function robotOfAgent($: EngineInterface, agentId: string): Promise<string | undefined> {
+  return Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
+}
+
+/** The robot a working sub-agent is and the card it was handed, as the queue last held it; none for a sub-agent that is
+ * no robot's. */
+async function workedCardOf($: EngineInterface, agentId: string): Promise<{ robot: string; card: QueuedPrompt } | undefined> {
+  const robot = await robotOfAgent($, agentId)
+  const sent = robot ? (await read($, sentCards))[robot] : undefined
+  const card = sent ? (await heldQueue($)).prompts.find(prompt => prompt.id === sent) : undefined
+  return robot && card ? { robot, card } : undefined
+}
+
+/** A card's steps as one value, their words and states, which changes when a step is marked, edited or added. */
+function stepsSeenOf(card: QueuedPrompt): string {
+  return JSON.stringify((card.steps ?? []).map(step => [step.text, step.state]))
+}
+
+/** The check on a working robot's progress becomes the sub-agent's current check, so the turn's end, which sets the
+ * check that it stopped, makes this one end quietly. A sub-agent that is no robot's gets no check. */
+async function scheduleStallCheck($: EngineInterface, agentId: string, stepsSeen: string): Promise<void> {
+  const check = ((await read($, robotChecks))[agentId] ?? 0) + 1
+  await update($, robotChecks, checks => ({ ...checks, [agentId]: check }))
+  if (stepsSeen !== '') {
+    $.clock.after(ROBOT_STALL_MS, () => void checkStalledRobot($, agentId, check, stepsSeen))
+  }
+}
+
+/** The progress check falls due while the robot still works its card: it is checked again twenty minutes on, and when
+ * its card's steps are as they were, this chat is asked to have it say where it stands and re-plan its card. While the
+ * main chat is in a turn nobody is asked, so it never breaks into the lead's work; the next check asks. */
+async function checkStalledRobot($: EngineInterface, agentId: string, check: number, stepsSeen: string): Promise<void> {
+  if (check !== ((await read($, robotChecks))[agentId] ?? 0) || !(await read($, workingAgents)).includes(agentId)) {
+    return
+  }
+  if (!(await isSubAgentModeOn($)) || !(await isQueueOn($))) {
+    return
+  }
+  await refreshQueue($)
+  const worked = await workedCardOf($, agentId)
+  if (!worked || worked.card.is_done) {
+    return
+  }
+  const stepsNow = stepsSeenOf(worked.card)
+  await scheduleStallCheck($, agentId, stepsNow)
+  if (stepsNow !== stepsSeen || (await read($, isTurnRunning))) {
+    return
+  }
+  await askAboutStalledRobot($, worked.robot, agentId, worked.card.id)
+}
+
+/** This chat is asked to check on a robot whose card's steps stayed unchanged while it worked. */
+async function askAboutStalledRobot($: EngineInterface, robot: string, agentId: string, card: string): Promise<void> {
+  const minutes = ROBOT_STALL_MS / MS_PER_MINUTE
+  const text = (await queueInstructions($)).of('Check on a stalled robot', { robot, agent: agentId, card, minutes, chat: await $.session.id() })
+  $.prompt.submit({ text, asUser: true }).catch(thrown =>
+    showFailure($, `Not sent: ${reasonOf(thrown)}`, `Checking on ${robot}, whose card [${card}] kept the same steps for ${minutes} minutes of work`))
 }
 
 /** A robot's sub-agent ended its turn: nothing it started runs any more, so the queue checks on its card a minute later,
@@ -1232,11 +1298,12 @@ export async function finishAgentTurn($: EngineInterface, agentId: string, isAbo
 
 /** A robot's sub-agent ended a turn with the card it was handed done: before the card counts as done, this chat is
  * asked, once for that card, to have a short-lived reviewer read only that card's commits and to put its summary on
- * the card as a [review summary] step, which leaves the card done and lists the summary among the decisions waiting
+ * the card as a [review summary] step, written as the instructions' Write for the person says (the verdict first, the
+ * references last), which leaves the card done and lists the summary among the decisions waiting
  * until the person ticks or answers it; the cdd server puts no [decision required] mark on the card for it, and a flush
  * keeps the card until the summary is ticked. */
 async function askForReview($: EngineInterface, agentId: string): Promise<void> {
-  const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
+  const robot = await robotOfAgent($, agentId)
   const card = robot ? (await read($, sentCards))[robot] : undefined
   if (!robot || !card || (await read($, reviewAsked)).includes(card)) {
     return
@@ -1246,13 +1313,14 @@ async function askForReview($: EngineInterface, agentId: string): Promise<void> 
     return
   }
   await update($, reviewAsked, asked => [...asked, card])
-  const text = (await queueInstructions($)).of("Review a robot's card", { robot, card, chat: await $.session.id() })
+  const words = await queueInstructions($)
+  const text = words.of("Review a robot's card", { robot, card, chat: await $.session.id(), 'write for the person': words.of('Write for the person'), 'size each card': words.of('Size each card') })
   await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Asking for a review of ${robot}'s card [${card}]`))
 }
 
 /** The robot whose sub-agent was stopped on purpose, its turn interrupted, is no longer meant to work. */
 async function noteRobotStopped($: EngineInterface, agentId: string): Promise<void> {
-  const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
+  const robot = await robotOfAgent($, agentId)
   if (robot !== undefined) {
     await update($, stoppedRobots, stopped => [...stopped.filter(name => name !== robot), robot])
   }
@@ -1274,7 +1342,7 @@ async function noteRobotWorking($: EngineInterface, robot: string): Promise<void
 /** The run a robot's sub-agent just ended a turn of, kept on the cdd server: its robot, the card it was handed, the
  * tokens the engine counts for it and the seconds since it started. A sub-agent that is no robot's keeps no run. */
 async function recordRobotRun($: EngineInterface, agentId: string): Promise<void> {
-  const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
+  const robot = await robotOfAgent($, agentId)
   const card = robot ? (await read($, sentCards))[robot] : undefined
   if (!robot || !card) {
     return
@@ -1317,7 +1385,7 @@ async function checkOnRobot($: EngineInterface, agentId: string, check: number):
     return
   }
   await scheduleRobotCheck($, agentId, ROBOT_CHECK_MS)
-  const card = stopped.cards.find(prompt => prompt.is_waiting)
+  const card = stopped.cards.find(prompt => prompt.is_to_do)
   if (!card || (await read($, isTurnRunning))) {
     return
   }
@@ -1332,7 +1400,7 @@ async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ ro
   if (!(await isSubAgentModeOn($)) || !(await isQueueOn($)) || (await read($, workingAgents)).includes(agentId)) {
     return undefined
   }
-  const robot = Object.entries(await read($, robotAgents)).find(([, id]) => id === agentId)?.[0]
+  const robot = await robotOfAgent($, agentId)
   if (robot === undefined || (await read($, stoppedRobots)).includes(robot)) {
     return undefined
   }
@@ -1468,7 +1536,8 @@ async function decisionTimedOut($: EngineInterface, wait: number): Promise<void>
   if (!(await isQueueOn($)) || asked === '') {
     return
   }
-  const text = (await queueInstructions($)).of('No answer to a decision', { card: asked })
+  const words = await queueInstructions($)
+  const text = words.of('No answer to a decision', { card: asked, 'write for the person': words.of('Write for the person') })
   $.prompt.submit({ text, asUser: true }).catch(thrown =>
     showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Waiting a minute for an answer, then moving play on'))
 }
@@ -1496,7 +1565,7 @@ export async function sendNextPrompt($: EngineInterface): Promise<void> {
  * its place. */
 async function promptsToDo($: EngineInterface): Promise<QueuedPrompt[]> {
   const edited = await editedCardOf($)
-  return (await heldQueue($)).prompts.filter(prompt => prompt.id !== edited && prompt.is_waiting)
+  return (await heldQueue($)).prompts.filter(prompt => prompt.id !== edited && prompt.is_to_do)
 }
 
 /** The id of the card whose text box is open, which waits in its place until it is saved; empty while none is. */
@@ -1534,6 +1603,8 @@ function standingWords(words: QueueInstructions): Record<string, string | number
     'test only what changed': words.of('Test only what changed'),
     'check robot alive': words.of('Check robot alive'),
     'hand off past half': words.of('Hand off past half'),
+    'write for the person': words.of('Write for the person'),
+    'size each card': words.of('Size each card'),
     'restart once per robot': restart,
     'most robots at once': MOST_ROBOTS_AT_ONCE,
     'robot grouping rules': words.of('Robot grouping rules', { 'restart once per robot': restart, 'most robots at once': MOST_ROBOTS_AT_ONCE }),
@@ -2256,7 +2327,7 @@ export async function followRobotMessage($: EngineInterface, call: Record<string
   if (typeof call.message !== 'string') {
     return
   }
-  const known = Object.entries(await read($, robotAgents)).find(([, id]) => id === to)?.[0]
+  const known = await robotOfAgent($, to)
   const robot = known ?? (SUB_AGENT_ID.test(to) ? await robotOfCardNamedIn($, call.message) : undefined)
   if (robot === undefined) {
     return
@@ -2378,7 +2449,7 @@ function reasonOf(thrown: unknown): string {
 /** The queue's pointer in a stack of cards: the place of the first card that waits, as the cdd server says each card
  * does (neither done nor asking a decision), past the last card when none waits. Play takes the card it points at. */
 export function pointerOf(prompts: QueuedPrompt[]): number {
-  const next = prompts.findIndex(prompt => prompt.is_waiting)
+  const next = prompts.findIndex(prompt => prompt.is_to_do)
   return next === -1 ? prompts.length : next
 }
 
@@ -2413,11 +2484,11 @@ export async function moveStepPointerUp($: EngineInterface, prompt: QueuedPrompt
 }
 
 /** ▼ on a card's step pointer: its step is done and the next step is the one worked. On a human step, the cdd server's
- * human_steps say which, it is the person's tick of their review, which the agent's item-step.on is refused. */
+ * human_steps say which, it is the person's tick of their review, which the agent's item-step.done is refused. */
 export async function moveStepPointerDown($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
   const pointed = (prompt.step_pointer ?? 0) + 1
   if (!isHumanStep(prompt, pointed)) {
-    await changeStepsBy($, prompt, () => itemStepOn($, prompt.id))
+    await changeStepsBy($, prompt, () => itemStepDone($, prompt.id))
     return
   }
   await reviewStepDone($, prompt, pointed - 1)

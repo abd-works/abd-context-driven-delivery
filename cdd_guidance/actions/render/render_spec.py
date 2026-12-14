@@ -41,7 +41,7 @@ from harness.mcp.spec_support import UserHome
 from harness.guidance.practice_formats import UNLINKED
 from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
-from space.session.spec_support.throwaway_project import ThrowawayProject
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 from harness.whiteboard import UnreadableBoard, Whiteboard
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.copied_tree import copy_tree
@@ -105,8 +105,17 @@ _CART_SPEC = """from mamba import description, it
 
 
 with description("a cart"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with it("should total its lines"):
         pass
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 """
 _FINISHED_SPEC = """from expects import equal, expect
 from mamba import description, it
@@ -115,8 +124,17 @@ from shop.cart import Cart
 
 
 with description("a cart"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with it("should total its lines"):
         expect(Cart().total).to(equal(0))
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 """
 _CART_SPEC_IN_TYPESCRIPT = """describe('a cart', () => {
   it('should total its lines', () => {
@@ -239,6 +257,12 @@ _CLASS_MODEL = """# Ordering
 
 
 with description("Render"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with it("should convert python on a Guidance ref string when source is python"):
         results = Render().render(
             _REF,
@@ -298,6 +322,7 @@ with description("Render"):
     # A render draws the story tests on their map from the knowledge graph of the session its practice works in.
     with context("rendering the story tests in a folder under their story map"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             folder = Path(SPEC_FOLDERS.made(prefix="render-story-tests-"))
             (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
             story_test = folder / "story_tests" / "manage-customer-orders" / "place-new-order" / "browse-product-catalog"
@@ -306,6 +331,11 @@ with description("Render"):
             stories = Stories(fidelity="scenarios")
             stories.work_in(Sessions(folder).named("main").practice("stories"))
             self.story_tests_rendered = stories.fidelities.current.render_files("markdown", "story_tests", "python")
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should read the story tests in a folder under their story map"):
             expect(str(self.story_tests_rendered.content)).to(contain("Scenario: Show the products in stock"))
@@ -321,9 +351,24 @@ with description("Render"):
         results = Render().render(_STORIES, format="drawio", paths=[str(story_map)], source="markdown")
         expect((results[0].unlinked, 'link="' in (folder / "story-map.drawio").read_text(encoding="utf-8"))).to(equal((UNLINKED, False)))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("Render publishing a whiteboard file to its board in Claude") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.folder = Path(SPEC_FOLDERS.made(prefix="render-board-"))
         self.file = self.folder / "story-map.whiteboard"
         self.file.write_text(Whiteboard("Story Map").save(), encoding="utf-8")
@@ -435,6 +480,17 @@ with description("Render publishing a whiteboard file to its board in Claude") a
             expect(text).to(contain("db_list", "board_writes", "ifVersion", "db_write", "at most 50"))
             expect(text).not_to(contain("ArtifactData"))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 def _card_holding(drawio: str, name: str) -> ET.Element:
     """The cell drawing name in a draw.io story map: the cell itself, or the one inside the link that carries it."""
@@ -468,15 +524,25 @@ def _folder_with_story_map() -> Path:
 
 
 with description("Render saving what it makes beside its source") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.folder = _folder_with_story_map()
         self.story_map = self.folder / "story-map.md"
 
     with context("a story map rendered to drawio from its markdown"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.own_folder = _folder_with_story_map()
             self.results = Render().render(_STORIES, format="drawio", paths=[str(self.own_folder / "story-map.md")], source="markdown")
             self.drawing = self.own_folder / "story-map.drawio"
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should save the drawing beside the markdown, under the name the story map fidelity writes it to"):
             expect(self.drawing.read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
@@ -718,14 +784,34 @@ with description("Render saving what it makes beside its source") as self:
             results = Render().render(_STORIES, format="drawio", paths=[], content=_STORY_MAP, source="md")
             expect(results[0].unlinked).to(equal(UNLINKED))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 with description("A render whose worker process failed"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with it("should say what failed in one line, the worker's own last word"):
         failure = RenderFailed(1, _WORKER_TRACEBACK)
         expect(str(failure)).to(equal("the render's worker process exited with 1: MarkdownParseError: Not a valid Markdown story map: no recognised structure found"))
 
     with it("should keep the worker's whole error output for whoever debugs it"):
         expect(RenderFailed(1, _WORKER_TRACEBACK).errors).to(equal(_WORKER_TRACEBACK))
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
 
 def _render_mockup(project: ThrowawayProject) -> list:
@@ -769,20 +855,31 @@ class _SessionProject:
 
 
 with description("Render asked for a path, in a session") as self:
-    # The first story map a process renders to a drawing imports the drawing's format adapter and every practice's
-    # graph reading, which each later render uses as it is; rendered once here, so no example pays for that first import.
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        # The first story map a process renders to a drawing imports the drawing's format adapter and every practice's
+        # graph reading, which each later render uses as it is; rendered once here, so no example pays for that first import.
         warmed = ThrowawayProject()
         (warmed.root / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         Render().for_call(ToolCall({}, warmed.root)).render("stories-story-map", format="drawio", paths=["story-map.md"], source="markdown")
         warmed.close()
 
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.made = _SessionProject()
         self.project, self.folder, self.action = self.made.project, self.made.folder, self.made.action
 
     with after.each:
         self.made.close()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with context("that is outside the session's root"):
         with before.each:
@@ -1538,9 +1635,13 @@ def _project_with_whiteboard() -> _SessionProject:
 
 
 with description("A comment a person left on a board in Claude") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Each context publishes its board once, in a project of its own, and its examples read the answer.
     with context("on the board the story map's whiteboard file was published to"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.own = _project_with_whiteboard()
             self.own.action.record_board(str(self.own.folder / "story-map.whiteboard"), "https://claude.ai/artifact/StoryMapBoard")
             answer = AgentInstructions.for_callable(Render.answer_board_comment, self.own.action)
@@ -1548,6 +1649,9 @@ with description("A comment a person left on a board in Claude") as self:
 
         with after.all:
             self.own.close()
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should hand the agent the rules of the fidelity that draws the board"):
             expect(self.text).to(contain("verb-noun-format"))
@@ -1594,6 +1698,12 @@ with description("A comment a person left on a board in Claude") as self:
         with it("should refuse, naming the board, rather than let the agent answer without the guidance"):
             expect(self.refusal).to(be_a(RecipeLineFailed))
             expect(str(self.refusal)).to(contain(BoardNotKept.__name__, "keeps the board https://claude.ai/artifact/Elsewhere"))
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
 
 _CANVAS_LINK = "https://claude.ai/artifact/StoryCanvas"
@@ -1672,6 +1782,7 @@ def _canvas_project() -> ThrowawayProject:
 
 with description("A comment a person left on a published design canvas") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -1679,6 +1790,10 @@ with description("A comment a person left on a published design canvas") as self
 
     with after.all:
         self.project.close()
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     with context("anchored to a step's row of the story explorer, as the comment shows it"):
         with before.all:
@@ -1819,6 +1934,7 @@ with description("A comment a person left on a published design canvas") as self
 # new wording.
 with description("A comment on a published design canvas, after the scenarios file it names changed on disk") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -1833,6 +1949,10 @@ with description("A comment on a published design canvas, after the scenarios fi
 
     with after.all:
         self.project.close()
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     with it("should name the step by its new wording, at the line that holds it now"):
         expect(self.reworded).to(contain(f"change {_CANVAS_STORY_FILE}#L6"))
@@ -1846,6 +1966,7 @@ with description("A comment on a published design canvas, after the scenarios fi
 # comment was refused.
 with description("A comment on a published design canvas quoting a step reworded since it was published") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -1863,6 +1984,10 @@ with description("A comment on a published design canvas quoting a step reworded
 
     with after.all:
         self.project.close()
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     with it("should name the step as it is worded now, at the line that holds it now"):
         expect(self.text).to(contain(
@@ -1881,6 +2006,7 @@ with description("A comment on a published design canvas quoting a step reworded
 # its steps are read from it whatever shape it was saved in.
 with description("A comment on a published design canvas whose graph was saved in an older shape") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.project = _canvas_project()
         self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
@@ -1897,6 +2023,10 @@ with description("A comment on a published design canvas whose graph was saved i
 
     with after.all:
         self.project.close()
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     with it("should hold a graph saved in the shape before this code's"):
         expect(self.older).to(be_true)

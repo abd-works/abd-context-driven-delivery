@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.rendered_file import RenderedFile
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
@@ -136,10 +136,19 @@ def _written(spec) -> None:
 
 # Each context writes its project and renders once; the examples only read what was drawn.
 with description("a thin slice written in thin-slice.md beside its story map") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("that is rendered to drawio"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             _written(self)
             self.drawn = self.fidelity.render_files("drawio", [str(self.context / "thin-slice.md")], "markdown").content
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should draw each increment as a lane of the stories it delivers"):
             read = DrawIOStoryMap().copy_of(self.story_map).load_thin_slice(self.drawn)
@@ -247,3 +256,8 @@ with description("a thin slice written in thin-slice.md beside its story map") a
 
         with it("should lay no card over another"):
             expect(_overlapping_cards(self.drawn)).to(be_empty)
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

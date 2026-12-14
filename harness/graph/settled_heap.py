@@ -16,8 +16,8 @@ from harness.agent_tools.thread_waits import BACKGROUND_RUNS, QUIET_SECONDS_BEFO
 # which only a whole settle frees (card e7b35642083b). This many is about 75 MB, settled whole every 20 or so edits, for
 # a collection of 1 to 3 s.
 FROZEN_GROWTH_WORTH_SETTLING = 500_000
-# The collector's generations, which hold only the objects made since the last freeze.
-_YOUNG_GENERATIONS = (0, 1, 2)
+# The collector's two older generations, which hold, beside the youngest, the objects made since the last freeze.
+_OLDER_YOUNG_GENERATIONS = (1, 2)
 # How many more objects may be frozen since the last whole settle before a whole settle left to do, having waited its
 # longest for a quiet moment, walks the heap at the first moment no call is answered: about 750 MB, some 200 edits of a
 # busy day. Below it the walk waits for a quiet moment however long that takes, since a walk made between two calls held
@@ -139,7 +139,12 @@ class SettledHeap:
             self._freeze_counting_young()
 
     def _freeze_counting_young(self) -> None:
-        young = sum(len(self._collector.get_objects(generation)) for generation in _YOUNG_GENERATIONS)
+        """Freeze every object held, counting those made since the last freeze: the youngest generation by the count the
+        collector keeps of it, the objects made less those let go of since it last ran, never by listing them, since a
+        list of them is made in one call no other thread can come between, and after a worker's whole answer is taken
+        with the collector paused every object of the answer is in it (#228); the two older generations, which hold only
+        what survived a collection since the last freeze, by listing them."""
+        young = self._collector.get_count()[0] + sum(len(self._collector.get_objects(generation)) for generation in _OLDER_YOUNG_GENERATIONS)
         self._frozen_since_settle += young
         self._collector.freeze()
 

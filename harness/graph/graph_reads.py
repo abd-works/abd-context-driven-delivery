@@ -27,7 +27,8 @@ from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
 from harness.graph.rules_not_run import RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesNotRun
-from harness.graph.saved_graph import SavedGraph, SavedGraphUnusable, SavedPractice
+from harness.graph.saved_graph import SavedGraph, SavedGraphFile, SavedGraphUnusable, SavedPractice
+from harness.graph.seed_graph import CheckoutMove, SeedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.views_first import ViewsFirst
 
@@ -266,7 +267,7 @@ class GraphReads:
             graph.practices.choose({practice: folder for practice in graph.practices.held.values()})
             graph.practices.open_chosen()
 
-    def open_saved(self, folder: Path) -> None:
+    def open_saved(self, folder: Path, seed: SeedGraph | None = None) -> None:
         """Open the graph on folder, then read back the graph saved in its ``.context`` when there is one, each saved
         practice on the source root it was read from, with the violations it was saved with: a session opened again
         shows what was loaded in it before. Its rules run again on the next load or refresh, which a call makes and
@@ -278,8 +279,14 @@ class GraphReads:
 
         For a chat's call, whose builds go to a worker, the bytes read are kept in a file of the graph's own as well
         (``GraphBuild.copy_for_open``), which the first build in a worker names: the cdd server a restart replaces saves
-        the shared file again as it stops, after this one opened it (#217)."""
+        the shared file again as it stops, after this one opened it (#217).
+
+        A graph with no saved file of its own starts from seed, the repository's saved graph, when one is named and
+        there (``_open_seeded``, CDR 0007), so a new ticket worktree or a new session never reads the whole repository."""
         graph = self._graph
+        if seed is not None and self._starts_from(seed):
+            self._open_seeded(folder, seed)
+            return
         held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.open(folder)
         with self.taken(), SETTLED_HEAP.paused():
@@ -299,6 +306,52 @@ class GraphReads:
                 self._stand_on_opened(copy)
             elif copy is not None:
                 graph.build.let_go(copy)
+
+    def _starts_from(self, seed: SeedGraph) -> bool:
+        """Whether the graph starts from seed: it keeps no saved file of its own, and seed is another file, there."""
+        own = self._graph.saved_file.path
+        return not long_path(own).is_file() and seed.is_there() and seed.path.resolve() != own.resolve()
+
+    def _open_seeded(self, folder: Path, seed: SeedGraph) -> None:
+        """Open the graph on folder holding seed's graph moved under folder (*CheckoutMove*), its manifest with it, then
+        save it as the graph's own file, which the first build in a worker names and the next open reads; the next
+        ``current`` hashes every file and reads again only those whose content differs from what seed was read from.
+        A seed that cannot be used, was saved by another checkout than it names, or holds other practices, roots or
+        overlays, leaves the graph open holding no node, as a folder with nothing saved opens, and says why."""
+        graph = self._graph
+        held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
+        self.open(folder)
+        move = seed.move_to(folder)
+        report_progress(f"Starting from the repository's saved graph {seed.path}, then reading only the files that differ")
+        with self.taken(), SETTLED_HEAP.paused():
+            try:
+                kept = graph.practices.reopen_from(SavedGraphFile(folder, report_progress, seed.path), move=move)
+            except SavedGraphUnusable as unusable:
+                _LOG.warning("the repository's saved graph %s cannot be started from: %s", seed.path, unusable.rebuilt.reason)
+                return
+            saved = move.saved(kept)
+            graph.overlays = list(saved.overlays)
+            graph.build.heap_settled_unwalked(held_before)
+            unusable_because = self._seed_differences(kept, saved, move)
+            if not unusable_because:
+                graph.scope = LoadScope(folder)
+                self._take_manifest_of(saved)
+                self._unchecked = set(graph.practices.roots_by_key)
+        if unusable_because:
+            _LOG.warning("the repository's saved graph %s cannot be started from: %s", seed.path, "; ".join(unusable_because))
+            self.open(folder)
+            return
+        self.save_whole()
+
+    def _seed_differences(self, kept: SavedGraph, saved: SavedGraph, move: CheckoutMove) -> list[str]:
+        """Each reason a seed's graph, kept as the file keeps it and saved as move moved it, is not the graph this one
+        would read: no manifest, a manifest of another checkout than the one move moves from, or other practices, roots
+        or overlays; none when it can be started from."""
+        if kept.manifest is None:
+            return ["it keeps no manifest of the files it was read from"]
+        if kept.manifest.project != move.made_in:
+            return [f"it was saved by {kept.manifest.project}, not {move.made_in}"]
+        return saved.differences_from(self._graph.practices.roots_by_key, self._graph.overlays)
 
     def _take_manifest_of(self, saved: SavedGraph) -> None:
         """Hold the manifest saved keeps as the graph's, the graph now holding what it says, and the render stamps it
@@ -1265,11 +1318,31 @@ class GraphReads:
         """Read again the files at paths, as ``_refreshed_once`` does, then the files other calls changed while its worker
         built (``GraphBuild.read_again_after_build``), each time in a build of their own, as task builds (``BuildTask.reading_again``),
         until none was changed meanwhile: one after another, never one refresh inside another, and for a chat's call
-        never on a server thread (card b1069f11a6e8)."""
-        loaded = self._refreshed_once(paths, task, manifest, keeps_stale)
+        never on a server thread (card b1069f11a6e8). The files a practice reads faster alone (``reads_apart``) are read
+        first, in a build of their own as the files changed meanwhile are: a story map read with a few story tests read
+        every story test again, 25 s of a refresh of 50 files (card f872a04f3ef5)."""
+        first, rest = self._read_apart_first(paths)
+        if first:
+            self._refreshed_once(first, task.reading_again(), keeps_stale=keeps_stale)
+        loaded = self._refreshed_once(rest, task, manifest, keeps_stale)
         while again := sorted(str(file) for file in self._graph.build.read_again_after_build()):
             self._refreshed_once(again, task.reading_again(), keeps_stale=keeps_stale)
         return loaded
+
+    def _read_apart_first(self, paths: list[str]) -> tuple[list[str], list[str]]:
+        """Those of paths a chosen practice reads faster alone (``PracticeReading.reads_apart``), and the rest; none
+        first when they are all of paths, or the graph is stale or holds no practice, as its refresh reads them all as
+        one then."""
+        graph = self._graph
+        if self._stale_because is not None or graph.scope.folder is None or not graph.practices.chosen:
+            return [], paths
+        folder = Path(graph.scope.folder)
+        absolute = {path: (folder / path).resolve() for path in paths}
+        apart = {found for practice in graph.practices.chosen for found in practice.reading.reads_apart(sorted(set(absolute.values())))}
+        first = [path for path, full in absolute.items() if full in apart]
+        if not first or len(first) == len(paths):
+            return [], paths
+        return first, [path for path in paths if absolute[path] not in apart]
 
     def _refreshed_once(self, paths: list[str], task: BuildTask, manifest: GraphManifest | None = None, keeps_stale: bool = False) -> GraphLoaded:
         """Read again the files at paths in the graph's folder, and the files a practice reads together with them; when

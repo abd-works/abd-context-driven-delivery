@@ -14,6 +14,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+# The names a change kept the Claude artifact format by before CDR 0006 made the whiteboard and the design canvas one
+# format, read as the format is named now, so a change logged before the rename is written by it (issue #226).
+CLAUDE_ARTIFACT = "claude_artifact"
+NAMED_BEFORE_CLAUDE_ARTIFACT = frozenset({"whiteboard", "claude_design"})
+
+
+def format_named_now(format: str) -> str:
+    """format as it is named now: the Claude artifact for a name it had before CDR 0006, any other as it is."""
+    return CLAUDE_ARTIFACT if format in NAMED_BEFORE_CLAUDE_ARTIFACT else format
+
 
 @dataclass(frozen=True)
 class RemovalPlaces:
@@ -56,12 +66,12 @@ class RemovalPlaces:
 
     @classmethod
     def from_said(cls, said: dict[str, Any]) -> RemovalPlaces:
-        """The places a change kept in the log (``said``)."""
+        """The places a change kept in the log (``said``), each drawing by its format's name now (``format_named_now``)."""
         return cls(
-            {str(format): dict(drawn) for format, drawn in said.get("drawings", {}).items()},
+            {format_named_now(str(format)): dict(drawn) for format, drawn in said.get("drawings", {}).items()},
             {str(format): [str(file) for file in files] for format, files in said.get("code", {}).items()},
             {str(format): str(card) for format, card in said.get("cards", {}).items()},
-            {str(name): {str(format): dict(drawn) for format, drawn in kept.items()} for name, kept in said.get("other_drawings", {}).items()},
+            {str(name): {format_named_now(str(format)): dict(drawn) for format, drawn in kept.items()} for name, kept in said.get("other_drawings", {}).items()},
         )
 
 

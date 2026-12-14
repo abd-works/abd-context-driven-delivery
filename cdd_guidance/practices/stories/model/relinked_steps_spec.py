@@ -13,7 +13,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, BookshopWorkingCopy
 from cdd_guidance.practices.stories.model.graph_reading import StoryLinks
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations
-from cdd_guidance.practices.stories.model.term_links import TermLinks
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
 
@@ -156,6 +156,28 @@ class _ObservationsLinked:
         ExampleObservations._link_step = self._kept
 
 
+class _Counted:
+    """How many times a method of a class is called while it holds, such as each step whose term links are read."""
+
+    def __init__(self, owner: type, name: str) -> None:
+        self.calls = 0
+        self._owner, self._name = owner, name
+        self._kept = getattr(owner, name)
+
+    def __enter__(self) -> "_Counted":
+        counted, kept = self, self._kept
+
+        def counting(*arguments, **named):
+            counted.calls += 1
+            return kept(*arguments, **named)
+
+        setattr(self._owner, self._name, counting)
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        setattr(self._owner, self._name, self._kept)
+
+
 def _whole_read(project: BookshopWorkingCopy) -> dict:
     """The state a whole read of project's files as they are now leaves, from nothing."""
     graph = Graph()
@@ -169,6 +191,11 @@ def _story_tests_reaching(project: BookshopWorkingCopy, file: str) -> set[str]:
     steps = [node for kind in ("Given", "When", "Then") for node in project.stories.nodes(kind)]
     tests = {step.source.file for step in steps for edge in project.graph.edges.from_parent("invokes", step) if (edge.child.source.file or "").replace("\\", "/") == file}
     return {step.node_id for step in steps if step.source.file in tests}
+
+
+def _thens_of(project: BookshopWorkingCopy, file: str) -> int:
+    """How many Thens Stories holds read from file."""
+    return len([node for node in project.stories.nodes("Then") if node.source.file == file])
 
 
 def _steps(project: BookshopWorkingCopy) -> int:
@@ -187,7 +214,8 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
     with context("that adds a field to a class no step names"):
         with before.all:
-            self.counted = _edited(self.project, _ORDER_PAID, "    deliveryAddress: Address\n", "    deliveryAddress: Address\n    paidAt: Instant\n")
+            with _Counted(ModelHeadings, "links_of") as self.term_links_read:
+                self.counted = _edited(self.project, _ORDER_PAID, "    deliveryAddress: Address\n", "    deliveryAddress: Address\n    paidAt: Instant\n")
             self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
 
         with it("should link no step to the code again"):
@@ -195,6 +223,11 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should link no step to the model documents again"):
             expect(self.counted.terms).to(equal([]))
+
+        # Card 6a49c46a2354: every step's domain-term links were read on every refresh of Stories to learn none leads to
+        # a model document the refresh read, 18,164 links and about 0.07 s of a code file or story map edited by hand.
+        with it("should read no step's domain-term links when it read no model document"):
+            expect(self.term_links_read.calls).to(equal(0))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
@@ -275,12 +308,17 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
     # and about a second of a story test edited by hand, though a kept step observes what it observed.
     with context("that rewords a Then of one story test"):
         with before.all:
-            with _ObservationsLinked() as self.observing, _FoldersAsked(self.project) as self.folders:
+            with _ObservationsLinked() as self.observing, _FoldersAsked(self.project) as self.folders, _Counted(ExampleObservations, "_givens_of") as self.givens_found:
                 self.counted = _edited(self.project, _SUBMIT_ORDER, 'with then("the Bookshop refuses with \\"the cart is empty\\"")', 'with then("the Bookshop refuses, saying \\"the cart is empty\\"")')
             self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
 
         with it("should link only that story test's steps to the examples they observe"):
             expect(sorted(set(self.observing))).to(equal([_SUBMIT_ORDER]))
+
+        # Card 6a49c46a2354: the Givens of every Then of every story were found to learn none was read again, about
+        # 0.04 s of every refresh of Stories on this repository.
+        with it("should find the Givens only of the Thens of the story test it read again"):
+            expect(self.givens_found.calls).to(be_below(_thens_of(self.project, _SUBMIT_ORDER) + 1))
 
         # Card a9d45fb6a011: whether the refresh read a step's model document again was worked out from the document's
         # folders for every link of every step, about 0.1 s of a story test edited by hand on this repository.

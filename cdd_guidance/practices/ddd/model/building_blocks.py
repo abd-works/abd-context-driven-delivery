@@ -108,6 +108,12 @@ class DomainClass(DomainNode, OoadClass):
     # A tool OoadClass declares, such as move_before, loads the other class it names as a building block, from the DDD
     # graph, where the block it acts on is.
     stands_in_for = (OoadClass,)
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``): it is each of the
+    # domain's building blocks, and a domain event is one of its properties, renamed through its member tools.
+    schema_types = ("entityRoot", "entity", "valueObject", "repository", "domainService", "factory", "specification")
+    part_types = ("domainEvent",)
+    fact_tools = {"domainEvent.name": "rename_member"}
+    facts_not_edited = {}
 
     def __init__(self, name: str = "", sequential_order: int = 0, **kwargs) -> None:
         super().__init__(name, sequential_order, intent=kwargs.get("intent", ""))

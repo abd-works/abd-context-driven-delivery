@@ -14,8 +14,8 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
+from harness.installation.context_config import ContextConfig
 from space.session import Session, Sessions
-from harness.agent_tools.tool_call import ToolCall
 from space.session.files.file_manager import FileManager, PathOutsideRootsError
 from space.session.files.working_copy_files import WorkingCopyFiles
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -64,11 +64,12 @@ with description("a session's file manager"):
         with before.each:
             folder = self.workpath / ".sessions" / "orders"
             folder.mkdir(parents=True)
-            (folder / "session.json").write_text(json.dumps({"name": "orders", "outputs": {"stories": {"root": "src"}}}), encoding="utf-8")
+            ContextConfig(self.workpath).update(practice_folders={"stories": "src"})
+            (folder / "session.json").write_text(json.dumps({"name": "orders"}), encoding="utf-8")
             self.session = Session(Sessions(self.workpath), folder)
             self.session.workpath = self.workpath
 
-        with it("should read under the root session.json records for a practice"):
+        with it("should read under the folder the project's config names for a practice"):
             expect(self.session.session_files.file_manager.roots).to(contain(self.workpath / "src"))
 
         with it("should be the same file manager each time the session is asked"):

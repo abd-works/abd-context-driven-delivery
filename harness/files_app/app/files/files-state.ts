@@ -1,7 +1,6 @@
 import type { FilterChoicesData, NodeSourceData } from '@cdd/harness/graph/graph'
 import { NO_CHOICES, NO_FILTER, type FilterSelection } from '@graph-app/filter/filter-selection'
 import type { ReportData } from '@cdd/space/kanban/ticket'
-import type { PracticeSessionOutputData } from '@cdd/space/session/practices/practice-session-output'
 import type { ExplorerEntryData, FileEntryData, GuidanceSelectionData, RangeData, SessionFileData } from '@cdd/space/session/session'
 
 import type { ShownFailure } from './failure-fixes'
@@ -55,8 +54,6 @@ export type FilesState = {
   scope: FilesScope
   // Every file in the session's folders, as the session answers them for All files; none until read.
   everyFile: FileEntryData[] | null
-  // The session's practices as it answers them, each with the roots a person added to it, which the file menu adds to.
-  practices: PracticeSessionOutputData[]
   // The rules the reports find broken in the file or folder the file menu displayed the violations of; none while none
   // is displayed.
   violations: { path: string; report: ReportData } | null
@@ -109,7 +106,6 @@ export const NO_FILES: FilesState = {
   place: '',
   scope: 'session',
   everyFile: null,
-  practices: [],
   violations: null,
   rootFiles: null,
   reads: { rules: false, crossFile: false },

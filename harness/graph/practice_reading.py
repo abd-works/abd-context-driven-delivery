@@ -324,6 +324,13 @@ class PracticeReading:
         candidates = self.candidate_files(root)
         return [path for path in candidates if lies_under(_absolute(path), folders)] if folders else candidates
 
+    def reads_apart(self, files: list[Path]) -> list[Path]:
+        """Those of files a refresh of them all reads first, in a refresh of their own, because this practice reads
+        them alone faster than with the rest: a story map with a few story tests, read together, has Stories read every
+        story file again, while the map alone and then the story tests alone read only the stories they change. None by
+        default: a practice that reads each file by itself reads them as fast together."""
+        return []
+
     def reads_whole_for(self, files: list[Path]) -> bool:
         """Whether a refresh of files has this practice read its whole working copy again, not just those files, so the
         refresh takes seconds however few they are. A practice that reads each file by itself never does."""

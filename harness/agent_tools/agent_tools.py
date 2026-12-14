@@ -1388,6 +1388,11 @@ class AgentToolSetAnnotation(_ClassJoiningAnnotation):
     def annotate(self, toolset_class: type) -> type:
         if self.flag in toolset_class.__dict__:
             return toolset_class
+        if type(self).annotates(toolset_class):
+            # A subclass of a toolset annotated again, as DDD's DomainClass is of OoadClass, is a toolset of its own:
+            # it carries the flag itself, so a reader can tell it from a format's subclass that only inherits it.
+            setattr(toolset_class, self.flag, self)
+            return toolset_class
         joined = self._joined(toolset_class, AgentToolSet)
         ToolsetValidator(joined).validate()
         return joined

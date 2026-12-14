@@ -4,7 +4,7 @@ tools named it by (card b3e79d76700a), and the fidelities that write it in a for
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_again import DrawnAgain
@@ -82,6 +82,7 @@ def _renamed(kept: dict | None) -> NodeChange:
 
 with description("a persistent node drawn in the drawing beside its file") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         self.file, self.drawing = self.root / "cart.md", self.root / "cart.drawio"
         self.file.write_text("# Cart\n", encoding="utf-8")
@@ -90,6 +91,11 @@ with description("a persistent node drawn in the drawing beside its file") as se
         DrawnAgain(self.graph.render_stamps, self.drawing, Format("drawio")).drawn_from_graph(self.formats, self.graph, [self.file])
         self.kept = DrawnAgain(self.graph.render_stamps, self.drawing, Format("drawio")).before(self.formats, self.graph, self.file, self.root, "m/order").said()
         self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that is renamed, its change keeping what the drawing drew before"):
         with before.each:
@@ -195,12 +201,18 @@ def _class_written_in(root: Path, files: list[str]) -> OoadNode:
 # drawing and holding a server thread for over a minute.
 with description("the drawing a persistent node's edit draws again, in the module its code sits in") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made())
         context_folder = self.root / "m" / ".context"
         context_folder.mkdir(parents=True)
         for name in ("m-model.drawio", "m-model.md", "other-model.md"):
             (context_folder / name).write_text("", encoding="utf-8")
         (self.root / "m" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("whose module's model document holds no card of it"):
         with it("should be none, since that drawing draws nothing of it"):

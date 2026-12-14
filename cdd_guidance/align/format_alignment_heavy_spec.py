@@ -17,6 +17,7 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.actions  # noqa: F401 - registers the actions with the action catalogue
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.installation.context_config import ContextConfig
 from harness.mcp.spec_support import SpecChat, SpecServer
 from space.session import Sessions
 from cdd_guidance.align.format_alignment import SessionAlignment
@@ -149,7 +150,7 @@ with description("a session's story map with its markdown, drawing and whiteboar
     with context("whose practice writes under the project's .context folder, with only the markdown written"):
         with before.all:
             _open(self)
-            self.session.practice("stories").choose_root(".context")
+            ContextConfig(self.project).update(practice_folders={"stories": ".context"})
 
         with after.all:
             self.home.close()

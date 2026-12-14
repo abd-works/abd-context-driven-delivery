@@ -9,7 +9,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from expects import contain, equal, expect, have_key, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.rendered_code import RenderedCode, RenderHasNoDeclaredPlace
 from cdd_guidance.actions.render.reshaped_code import RenderWouldLoseContent
@@ -51,7 +51,13 @@ def _placement(outputs: dict[str, list[str]]) -> RenderPlacement:
 
 with description("a render to code that is saved") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.root = Path(SPEC_FOLDERS.made(prefix="rendered-code-"))
+
+    with after.each:
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("with one text holding a section for each aggregate"):
         with before.each:

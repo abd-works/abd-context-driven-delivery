@@ -45,6 +45,7 @@ def refusal(close) -> str:
 
 with description("a ticket's branch and worktree, as its card shows them") as self:
     with before.each:
+        self.made = SPEC_FOLDERS.since()
         self.world = _TIER.open()
         project = self.world.project
         project.seed_git_checkout()
@@ -54,6 +55,9 @@ with description("a ticket's branch and worktree, as its card shows them") as se
 
     with after.each:
         _TIER.close(self.world)
+        made = getattr(self, "made", None)
+        if made is not None:
+            made.remove()
 
     with context("that another ticket's record names the branch named as it"):
         with before.each:

@@ -66,3 +66,7 @@ class ShownStoryMap:
         outside.write_text("<div></div>\n", encoding="utf-8")
         tree = self._fixture.practice.reading.story_tree
         self.story_map = GraphStoryMap(tree, [self.root / MAP_FILE], self.root).story_map()
+
+    def close(self) -> None:
+        """Remove the folder, and Far Screen's file beside the story map's folder in it."""
+        self._beside.cleanup()

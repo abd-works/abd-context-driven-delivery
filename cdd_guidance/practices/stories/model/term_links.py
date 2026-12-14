@@ -144,11 +144,12 @@ class TermLinks:
     def link(self) -> None:
         """Link every step and example on a whole read, and on a refresh those whose links lead to a document it read
         again (*RelinkedSteps*); every other one keeps the links the graph holds."""
+        headings = [self.headings]
         for step in self.tree.every_step():
-            if self.relinked.links_terms_of(step, self.headings.links_of(step)):
+            if self.relinked.links_terms_of(step, headings, lambda: self.headings.links_of(step)):
                 self._link_step(step)
         for example in self.tree.examples():
-            if self.relinked.links_terms_of(example, self._row_links(example)):
+            if self.relinked.links_terms_of(example, headings, lambda: self._row_links(example)):
                 self._link_row(example)
 
     def _row_links(self, example: "Node") -> Iterator[TermLink]:

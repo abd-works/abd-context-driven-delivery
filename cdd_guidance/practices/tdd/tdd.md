@@ -172,6 +172,9 @@ globs: "**/*spec.py,**/*_spec.py,**/*spec.ts,**/*.spec.shared.ts,**/*spec.js,**/
 
 Whenever you create, alter, or delete acceptance tests or BDD specs. Follow these rules.
 
+**Structure**
+- **`test-structure-through-node-tools`** — Add, rename, move and remove a story test's scenarios, steps and examples through Stories' node tools, and a spec's `describe`, `that`, `with` and `it` through BDD's, as `node-tools-first` says at the acceptance tests and development fidelities; write by hand only the test bodies. A test tree written by hand leaves the scenarios, the knowledge graph and every rule that reads them behind the test.
+
 **Tiers**
 - **`suffix-names-the-tier`** — `*_spec` is unit, `*_heavy_spec` is heavy, and `*_e2e_spec` / `*_agent_spec` / `*.story.ui.spec.ts` is e2e; a story test's tier file follows the same suffixes. A suffix that names the wrong tier puts a slow test in the run that must stay fast.
 - **`unit-tier-fakes-every-boundary`** — A unit spec reaches no real resource: a fake sits at every architecture boundary. {{decided.unit_tier_fakes_every_boundary}}

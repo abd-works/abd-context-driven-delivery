@@ -19,6 +19,7 @@ from cdd_guidance.actions.generate.generate import Generate
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.tool_call import ToolCall
+from harness.installation.context_config import ContextConfig
 from harness.guidance.fixtures.sample_tool.sample_tool_host import (
     SamplePracticeGuidance,
 )
@@ -53,11 +54,15 @@ def _generate_line(project):
 
 with description("a generate action on practice guidance") as self:
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.throwaway = ThrowawayProject()
         self.action = Generate()
 
     with after.each:
         self.throwaway.close()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     # Satisfy names this step after asking for validate; a step that expands to nothing leaves the agent no fixes to apply.
     with context("whose fixes step is expanded"):
@@ -233,13 +238,13 @@ with description("a generate action on practice guidance") as self:
                 prose = _expanded_generate(self.action, {"guidance": "stories-scenarios"}).instructions
                 expect(prose).not_to(contain("on its board in Claude"))
 
-        # Seen 2026-11-17: a session overlaying a pattern, whose roots name harness/**/.context, failed Generate while
-        # recording the pattern in that path taken as a folder.
+        # Seen 2026-11-17: a session overlaying a pattern, whose practice folder names harness/**/.context, failed
+        # Generate while recording the pattern in that path taken as a folder.
         with context("that overlays a pattern, its fidelity writing under a folder pattern with a wildcard"):
             with before.each:
+                ContextConfig(self.project).update(practice_folders={"stories": "harness/**/.context"})
                 session = Sessions(self.project).current()
                 session.choose_overlays(["lern_domain_driven"])
-                session.practice("stories").choose_root("harness/**/.context")
 
             with it("should still answer, leaving the patterns of that folder to the agent"):
                 prose = _expanded_generate(_made_for(self.project), {"guidance": ["stories-story-map"]}).instructions
@@ -336,8 +341,8 @@ with description("a generate action on practice guidance") as self:
                 sessions.opened.open(sessions.create("alpha", self.tiers_project), "")
                 (self.tiers_project / "shop" / ".context").mkdir(parents=True)
                 (self.tiers_project / "shop" / ".context" / "module-context.md").write_text("# shop\n", encoding="utf-8")
+                ContextConfig(self.tiers_project).update(practice_folders={"bdd": "shop"})
                 self.session = Sessions(self.tiers_project).current()
-                self.session.practice("bdd").guidance.fidelities.called("development").session_output.choose_root("shop")
                 self.prose = _expanded_generate(_made_for(self.tiers_project), {"guidance": ["bdd-development"]}).instructions
 
             with after.all:

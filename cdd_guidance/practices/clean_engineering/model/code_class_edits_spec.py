@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from expects import contain, equal, expect, raise_error
-from mamba import description, it
+from mamba import after, before, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
@@ -84,6 +84,9 @@ def _spanned(language: str, lines: list[str], line: int) -> list[str]:
 
 
 with description("a class's declaration rendered again for one edit of its class"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("in Python"):
         with description("that renames the class"):
             with it("should write the new name on the declaration's line, its bases kept"):
@@ -149,7 +152,15 @@ with description("a class's declaration rendered again for one edit of its class
                 _before, after = _edited("typescript", TYPESCRIPT_FIELDS, "remove_member", member="change-log/count", named_before={"member": "count"})
                 expect([line for line in after if "count" in line]).to(equal([]))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 with description("the lines a class's declaration spans in its file"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("in TypeScript, with a doc comment above the class"):
         with it("should begin with the doc comment"):
             expect(_spanned("typescript", TYPESCRIPT, 4)).to(equal(TYPESCRIPT))
@@ -157,6 +168,11 @@ with description("the lines a class's declaration spans in its file"):
     with description("in Python, under a decorator"):
         with it("should begin with the decorator"):
             expect(_spanned("python", PYTHON, 2)).to(equal(PYTHON))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
 
 def _read_alone(language: str, lines: list[str]) -> object:
@@ -166,6 +182,9 @@ def _read_alone(language: str, lines: list[str]) -> object:
 
 
 with description("a class's declaration read on its own"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("that declares the class"):
         with it("should be read as the class it declares"):
             expect(_read_alone("python", PYTHON).name).to(equal("ChangeLog"))
@@ -178,6 +197,11 @@ with description("a class's declaration read on its own"):
         with it("should be refused, naming where it does not parse"):
             expect(lambda: _read_alone("python", ["class ChangeLog(:", "    pass"])).to(raise_error(UnreadableSource, contain("line 1")))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 def _named_by(file: str) -> object:
     """The class ChangeLog of the format that reads file, its tools naming it by file."""
@@ -188,6 +212,9 @@ def _named_by(file: str) -> object:
 
 
 with description("a class its tools name by the code that declares it"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with description("in Python"):
         with it("should take a new member"):
             expect(_named_by("harness/graph/change_log.py").takes_new_member).to(equal(True))
@@ -198,3 +225,8 @@ with description("a class its tools name by the code that declares it"):
     with description("in TypeScript"):
         with it("should write the new member on the code's own lines as the edit is made"):
             expect(_named_by("harness/graph/change-log.ts")._writes_own_lines("new_member")).to(equal(True))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.drawio.scanners.stereotype_above_class_name_scanner import (
     StereotypeAboveClassNameScanner,
@@ -53,6 +53,9 @@ class _ScannerExample(StereotypeAboveClassNameScanner):
 
 
 with description("stereotype-above-class-name scanner"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with context("a class title that puts the stereotype inside the bold name"):
         with it("should report a violation"):
             violations = _ScannerExample("stereotype-above-class-name").scan_xml(_FAULTY)
@@ -77,3 +80,8 @@ with description("stereotype-above-class-name scanner"):
 
         with it("should not put stereotypes inside the bold name"):
             expect("<b>Catalog &lt;&lt;Aggregate Root&gt;&gt;" in self.html).to(equal(False))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

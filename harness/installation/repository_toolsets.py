@@ -65,6 +65,10 @@ class RepositoryToolsets:
     )
     # The folder that holds the guidance CDD ships: its practices, actions, agents, always-on rules and references.
     GUIDANCE_FOLDER = "cdd_guidance"
+    # The folders of agent definitions an install publishes: the delivery roles, then the robots the prompt queue starts,
+    # kept beside the queue that starts them. The robots' folder is not named agents, since a plugin's agents folder is
+    # loaded as that plugin's own agents, and the prompt queue is a plugin.
+    AGENT_FOLDERS = ("cdd_guidance/agents", "tools/prompt_queue/robots")
     # The packages under these folders import by their own names (``from validate.validate import ...``). This is the one
     # list of a checkout's import folders: the installer, the hook server, the cdd server's environment (CddHome), and
     # the catalog generator all read it through ``pythonpath``; ``pyproject.toml`` repeats it, since it cannot read code.
@@ -86,9 +90,9 @@ class RepositoryToolsets:
         self.unloadable: list[ToolsetUnloadable] = []
 
     @property
-    def agents_folder(self) -> Path:
-        """The agent definitions the repository ships, which an install copies into the IDE's agents folder."""
-        return self.root / self.GUIDANCE_FOLDER / "agents"
+    def agents_folders(self) -> list[Path]:
+        """The folders of agent definitions the repository ships, which an install copies into the IDE's agents folder."""
+        return [self.root / folder for folder in self.AGENT_FOLDERS]
 
     @property
     def standing_rules_folder(self) -> Path:

@@ -47,15 +47,28 @@ class ExampleObservations:
         """Relate each step the read links again (*RelinkedSteps*) to the examples it observes, and each Then one of
         whose Givens it links again. An example a Then observes through its Givens alone keeps on its edge the name of
         each Given that names it (``through_givens``); one the step's own links name keeps none."""
+        relinked = self._relinked
+        every = relinked.links_every_observation
+        under_givens = set() if every else self._thens_under_givens_kept_apart()
         for step in [step for step in self.tree.every_step() if self.tree.step_phase(step)]:
-            if self._relinks(step):
+            if every or relinked.links_observations_of(step) or id(step) in under_givens:
                 self._link_step(step)
 
-    def _relinks(self, step: "Node") -> bool:
-        relinked = self._relinked
-        if relinked.links_observations_of(step):
-            return True
-        return self.tree.step_phase(step) == "then" and any(relinked.links_observations_of(given) for given in self._givens_of(step))
+    def _thens_under_givens_kept_apart(self) -> set[int]:
+        """The Thens one of whose Givens the read links whatever it names: each Then of every scenario of the story of
+        such a Given, found from the Givens down, since a Then observes through the Givens of its scenario and of its
+        story's Background. Finding the Givens of every Then of every story instead took about 0.04 s of every refresh
+        of Stories on this repository (card 6a49c46a2354)."""
+        tree = self.tree
+        found: set[int] = set()
+        for given in self._relinked.kept_apart_nodes():
+            if not tree.is_step(given) or tree.step_phase(given) != "given":
+                continue
+            story = tree.story_of(given)
+            scenarios = tree.scenarios(story) if story is not None else [held for held in [tree.scenario_of(given)] if held is not None]
+            for scenario in scenarios:
+                found.update(id(step) for step in tree.written_steps(scenario) if tree.step_phase(step) == "then")
+        return found
 
     def _link_step(self, step: "Node") -> None:
         own = self._examples.of(step)

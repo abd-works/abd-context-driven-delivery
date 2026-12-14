@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, List, Optional
 from harness.graph.heading_node_lines import without_blank_end
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.guidance.rewritten_lines import RewrittenLines
+from harness.markdown.markdown import heading_anchor
 
 
 from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
@@ -279,7 +280,8 @@ class OutlineLines:
 
     def _linked(self, heading: str) -> str:
         """heading with the link the heading read carried around its name, when it carried one and heading says the
-        same words around it: a renamed story keeps its link to its scenarios file."""
+        same words around it: a renamed story keeps its link to its scenarios file, at the heading that names it there
+        under its new name (``_anchor_renamed``)."""
         read = self.heading.strip()
         links = list(LINK.finditer(read))
         if len(links) != 1:
@@ -289,7 +291,20 @@ class OutlineLines:
         if not heading.startswith(before) or not heading.endswith(after) or len(heading) <= len(before) + len(after):
             return heading
         name = heading[len(before):len(heading) - len(after)]
-        return f"{read[:link.start()]}[{name}]({link.group(2)}){read[link.end():]}"
+        return f"{read[:link.start()]}[{name}]({_anchor_renamed(link.group(2), link.group(1), name)}){read[link.end():]}"
+
+
+def _anchor_renamed(target: str, old: str, new: str) -> str:
+    """target, a link a heading named old carried, leading to the heading that names it new: an anchor that names the
+    heading by old, such as ``#story-trace-story`` for ``Story: Trace Story``, names it by new, which the rename writes
+    on that heading too, so the link does not lead to a heading no longer there (card 13ae4a805e89); the number GitHub
+    gives a second heading of one name (``-1``) is kept. Any other target is as it was."""
+    file, hash_mark, anchor = target.partition("#")
+    words = heading_anchor(old)
+    named = re.fullmatch(rf"(?P<head>.*?){re.escape(words)}(?P<number>-\d+)?", anchor) if hash_mark and words else None
+    if named is None:
+        return target
+    return f"{file}#{named.group('head')}{heading_anchor(new)}{named.group('number') or ''}"
 
 
 class ReplacedOutline:

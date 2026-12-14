@@ -343,7 +343,9 @@ class SessionFile:
             self._session.session_graph.current()
         else:
             self._graph_holds_this_file
-        held = [node for node in self._session.graph.member_nodes() if node.source is not None and self._holds(node.source)]
+        practices = self._session.graph.practices.opened.values()
+        members = {kind for practice in practices for kind in (*practice.reading.class_types, *practice.reading.member_types)}
+        held = [node for node in self._held_here() if node.type in members]
         reached = LinesReached(held)
         return [reach for named in dict.fromkeys(node.source.file for node in held) for reach in reached.within(named, 1, last_line)]
 
@@ -452,8 +454,21 @@ class SessionFile:
         A file's own read reads every file its practices link it to, such as a story test's whole story map, so folds
         never make one."""
         self._graph_holds_this_file
+        return [SavedNode.from_node(node) for node in self._held_here()]
+
+    def _held_here(self) -> list[Node]:
+        """Each node the session's graph holds that is read from this file, found by the files each practice's nodes
+        name (*NodesByFile*), never by reading every node: a graph of the whole working copy holds tens of thousands,
+        and reading each practice's every one to find the few of one file was most of a view's time (card
+        2f59d5e59009)."""
         practices = self._session.graph.practices.opened.values()
-        return [SavedNode.from_node(node) for practice in practices for node in practice.reading.in_graph.nodes() if node.source is not None and self._holds(node.source)]
+        named = (node for practice in practices for node in practice.reading.in_graph.naming_lines_where(self._may_be_this_file))
+        return [node for node in named if node.source is not None and self._holds(node.source)]
+
+    def _may_be_this_file(self, named: str) -> bool:
+        """Whether named, a file as a practice names it from its root, ends in this file's own name, so its nodes are
+        worth comparing with this file (``_holds``)."""
+        return named.replace("\\", "/").rpartition("/")[2].lower() == self._located.name.lower()
 
     def _own_violations(self) -> list[Violation]:
         """What reading the file on its own finds broken, and what the session's last validate saved, which can hold a

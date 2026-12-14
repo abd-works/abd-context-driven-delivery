@@ -37,7 +37,7 @@
 ### session
 
 - Has the work that is done. It knows its past work by reading its own log, and it finds the files that work produced by asking the knowledge graph.
-- Works in one folder of the repository, its *workpath*; the whole repository until a person chooses one. Each practice writes under its own folder, its *practice root*: the folder a person chose for that practice, or else the workpath plus the practice's default folder.
+- Works in one folder of the repository, its *workpath*; the whole repository until a person chooses one. Each practice writes under its own folder, its *practice root*: the folder the repository's `.context/config.json` names for it (`practice_folders`), or else the workpath plus the practice's default folder; a session chooses none, and narrows what it shows by its three areas instead.
 - Its *work required* is every fidelity of its active practices. A practice is active until a person turns it off for this session, so tickets can work on different practices on one board.
 - Each fidelity goes through Generate, then Validate. Each action on a fidelity is to do, in progress, or done.
 - A fidelity is done once Generate and Validate are done. Validate is done when its latest activity on that fidelity names no graph-rule violations and the judgment the validating agent added to its latest report fails no rule.
@@ -133,7 +133,7 @@ A `@tool_subject` loader or class tool that takes `project` is handed the projec
 + show(): Board
 	// `board.show`
 + folders(path: str): list[str]
-	// `board.folders`: the folders inside one folder of the repository, as paths from the project; installed packages, caches, and hidden folders other than `.context` are left out, so a person can choose a `.context` folder as a practice root
+	// `board.folders`: the folders inside one folder of the repository, as paths from the project; installed packages, caches, and hidden folders other than `.context` are left out, so a person can choose a `.context` folder as the workpath
 	-> Sessions.file_manager
 	-> FileManager.list
 	-> Folder.folder_paths
@@ -416,7 +416,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 + is_active: bool
 	// data field: its session is the one saved as open
 + << composition >> prompts: TicketPrompts
-	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_roots, close_session, new_chat), each naming its session, and comment_subject, what a comment on the ticket is on (its anchor, ticket {name}) and what the chat is told it is (its name, title, stage, and text); the page sends them as Python worded them
+	// data field: what the ticket asks its chat to do for it (split, handoff, set_up_areas, close_session, new_chat), each naming its session, and comment_subject, what a comment on the ticket is on (its anchor, ticket {name}) and what the chat is told it is (its name, title, stage, and text); the page sends them as Python worded them
 + can_edit: bool
 	// data field: whether its text and tags may be edited: false for main, which `edit_text` and `tag` refuse with MainStaysOpenError
 + is_open: bool

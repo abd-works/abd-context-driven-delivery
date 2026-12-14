@@ -2,6 +2,7 @@
 of this repository make none with tempfile themselves (card 968f322736bd)."""
 
 import subprocess
+import threading
 from pathlib import Path
 
 from expects import be_false, be_true, contain, equal, expect, start_with
@@ -51,6 +52,28 @@ with description("the temporary folders a spec makes for itself") as self:
         with it("should be held for the reaper"):
             expect(self.held.held).to(equal([self.folder]))
 
+    # Card 816e2b407085: the cdd home `python -m harness.mcp.spec_support install` prints for a spec in another language
+    # was removed by the install process's reaper as soon as the command returned; the spec's stop command removes it.
+    with description("a folder made to outlive this process, for another process to remove"):
+        with before.each:
+            self.folder = Path(self.folders.made_to_outlive("home-"))
+
+        with after.each:
+            remove_folder(self.folder)
+
+        with it("should be named as spec support names the folders its reaper removes, then the spec's prefix"):
+            expect(self.folder.name).to(start_with("cdd-s-home-"))
+
+        with it("should not be held for the reaper"):
+            expect(self.held.held).to(equal([]))
+
+        with it("should be left by a removal of the folders made since before it was made"):
+            since = self.folders.since()
+            folder = Path(self.folders.made_to_outlive("home-"))
+            since.remove()
+            expect(folder.is_dir()).to(be_true)
+            remove_folder(folder)
+
     with description("a temporary folder whose with block has ended"):
         with before.each:
             # Mamba reads a with block on an attribute of an attribute as its own, so the folder is named first.
@@ -92,6 +115,103 @@ with description("the temporary folders a spec makes for itself") as self:
             made = Path(self.folders.made("box-"))
             after.remove()
             expect([self.earlier.is_dir(), made.exists()]).to(equal([True, False]))
+
+        with it("should leave a folder another thread made meanwhile, for that thread to remove"):
+            since = self.folders.since()
+            made = []
+            maker = threading.Thread(target=lambda: made.append(Path(self.folders.made("other-"))))
+            maker.start()
+            maker.join()
+            since.remove()
+            try:
+                expect(made[0].is_dir()).to(be_true)
+            finally:
+                remove_folder(made[0])
+
+    with description("a helper function that makes folders and is cleaned"):
+        with it("should remove them once it answers, and answer what it answered"):
+            folders = SpecFolders(_HeldFolders())
+
+            @folders.cleaned
+            def helper() -> Path:
+                return Path(folders.made("helped-"))
+
+            folder = helper()
+            expect(folder.exists()).to(be_false)
+
+    with description("a block that removes the folders made inside it"):
+        with it("should remove them when the block ends, and leave one made before it"):
+            folders = SpecFolders(_HeldFolders())
+            before = Path(folders.made("before-"))
+            with folders.removing_those_made():
+                inside = Path(folders.made("inside-"))
+            try:
+                expect([before.is_dir(), inside.exists()]).to(equal([True, False]))
+            finally:
+                remove_folder(before)
+
+    with description("a folder another thread makes while this thread's folders are removed"):
+        with it("should not be dropped from the list, so the next removal still finds it"):
+            folders = SpecFolders(_HeldFolders())
+            since = folders.since()
+            first = Path(folders.made("one-"))
+            made = []
+            release = threading.Event()
+            started = threading.Event()
+
+            def other() -> None:
+                started.set()
+                release.wait()
+                made.append(Path(folders.made("other-")))
+
+            maker = threading.Thread(target=other)
+            maker.start()
+            started.wait()
+            since.remove()
+            release.set()
+            maker.join()
+            try:
+                expect(folders._made[-1][1]).to(equal(made[0]))
+            finally:
+                remove_folder(made[0])
+                remove_folder(first)
+
+        with it("should keep every folder two threads make together in the list"):
+            folders = SpecFolders(_HeldFolders())
+            threads = [threading.Thread(target=lambda: [folders.made("t-") for _ in range(20)]) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            made = [folder for _maker, folder in folders._made]
+            try:
+                expect(len(made)).to(equal(80))
+            finally:
+                for folder in made:
+                    remove_folder(folder)
+
+    with description("a thread that ended before another began"):
+        with it("should not have its folders removed by the thread that came after it"):
+            folders = SpecFolders(_HeldFolders())
+            since = folders.since()
+            made = []
+            old = threading.Thread(target=lambda: made.append(Path(folders.made("old-"))))
+            old.start()
+            old.join()
+            removed = []
+
+            def newer() -> None:
+                folders.remove_from(0, threading.current_thread())
+                removed.append(made[0].exists())
+
+            thread = threading.Thread(target=newer)
+            thread.start()
+            thread.join()
+            try:
+                expect(removed).to(equal([True]))
+            finally:
+                since.remove()
+                remove_folder(made[0])
 
 
 with description("the spec files of a repository that make temporary folders"):

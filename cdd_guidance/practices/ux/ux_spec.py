@@ -257,10 +257,10 @@ with description("Ux ensure_javascript tool"):
                 (self.project / "design" / "design-canvas").mkdir(parents=True)
                 expect(self.session.practices["ux"].folder).to(equal(self.session.work_root / "design"))
 
-            with it("should write under the root the session chose, wherever the UX map is"):
+            with it("should write under the folder the project's config names, wherever the UX map is"):
                 (self.project / "design" / "design-canvas").mkdir(parents=True)
                 (self.project / "screens").mkdir()
-                self.session.practices["ux"].choose_root("screens")
+                self.session.context_config.update(practice_folders={"ux": "screens"})
                 expect(self.session.practices["ux"].folder).to(equal(self.session.work_root / "screens"))
 
             # A ticket's worktree is not there until it is opened, and not after it is removed, yet the board reads the

@@ -8,7 +8,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph import file_lines
 from harness.graph.file_lines import (
-    WINDOWS_PATH_LIMIT, BuildReads, FileLines, LongPathsSetting, LongPathsSwitchedOff, PathKind, extended_length_form, plain_form,
+    WINDOWS_PATH_LIMIT, BuildReads, FileLines, FileNotUtf8, LongPathsSetting, LongPathsSwitchedOff, PathKind, extended_length_form, plain_form,
 )
 from harness.graph.graph import Source
 from harness.graph.location import Location
@@ -23,6 +23,16 @@ with description("the lines a graph build reads of a file") as self:
 
     with it("should be the file's lines"):
         expect(FileLines(self.file).lines).to(equal(["story('one', () => {", "  scenario('a');", "});"]))
+
+    with context("that is saved in another code page than UTF-8"):
+        with before.each:
+            self.file.write_bytes(b"story('caf\xe9 \x97 menu');\n")
+
+        with it("should refuse the read, naming the file"):
+            expect(lambda: FileLines(self.file).lines).to(raise_error(FileNotUtf8, contain(str(self.file))))
+
+        with it("should name the byte that is not UTF-8 and where it sits"):
+            expect(lambda: FileLines(self.file).lines).to(raise_error(FileNotUtf8, contain("byte 0xe9 at position 10")))
 
     with context("that the file changes under"):
         with before.each:

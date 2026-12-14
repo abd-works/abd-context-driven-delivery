@@ -1,0 +1,56 @@
+"""The session's filter asks its real knowledge graph whether a path is a node's: a throwaway project's story map read into
+the session's graph, a sub-epic's path kept in an area, and a story's name refused (CDR 0007 of harness/graph). The unit
+examples in session_filter_spec.py fake the graph at *GraphNodePaths*; this crosses it."""
+import json
+
+from expects import contain, equal, expect, raise_error
+from mamba import after, before, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices the session's graph reads with
+from space.session import Sessions
+from space.session.session_filter import NotANodePathError
+from space.session.spec_support.throwaway_project import ThrowawayProject
+
+_STORY_MAP = """\
+# (E) Sell Books
+
+## (E) Take Orders
+
+### (S) Customer --> Place Order
+"""
+_TAKE_ORDERS = "sell-books/take-orders"
+# A package of three classes: the checkout uses the cart, and the cart uses the payment.
+_SHOP = {
+    "__init__.py": "",
+    "payment.py": "class Payment:\n    def charge(self, amount: int) -> bool:\n        return amount > 0\n",
+    "cart.py": "from shop.payment import Payment\n\n\nclass Cart:\n    def pay(self) -> bool:\n        return Payment().charge(3)\n",
+    "checkout.py": "from shop.cart import Cart\n\n\nclass Checkout:\n    def finish(self) -> bool:\n        return Cart().pay()\n",
+}
+
+
+with description("the areas of a session whose graph holds a story map") as self:
+    with before.all:
+        self.project = ThrowawayProject()
+        (self.project.root / ".context").mkdir()
+        (self.project.root / ".context" / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
+        (self.project.root / "shop").mkdir()
+        for name, text in _SHOP.items():
+            (self.project.root / "shop" / name).write_text(text, encoding="utf-8")
+        self.session = Sessions(self.project.root).current()
+        self.session.session_graph.current()
+        self.session.filter.set("primary_area_of_change", "stories", [_TAKE_ORDERS])
+
+    with after.all:
+        self.session.session_graph.let_go()
+        self.project.close()
+
+    with it("should keep a sub-epic's path the graph holds"):
+        saved = json.loads(self.session.session_file.read_text(encoding="utf-8"))
+        expect(saved["filter"]).to(equal({"primary_area_of_change": {"stories": [_TAKE_ORDERS]}}))
+
+    with it("should refuse a story's name, which no node is at"):
+        expect(lambda: self.session.filter.add("areas_impacted", "stories", ["Place Order"])).to(raise_error(NotANodePathError, contain("Place Order")))
+
+    with it("should work out, from the code's calls, the class that uses the primary area and the class it uses"):
+        worked_out = self.session.filter.work_out({"clean_engineering": ["shop/cart"]})
+        expect((worked_out["areas_impacted"], worked_out["areas_depended_on"])).to(equal(({"clean_engineering": ["shop/checkout"]}, {"clean_engineering": ["shop/payment"]})))

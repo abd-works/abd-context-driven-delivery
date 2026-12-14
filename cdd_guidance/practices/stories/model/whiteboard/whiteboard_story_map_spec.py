@@ -6,7 +6,7 @@ do for drawio and miro."""
 from pathlib import Path
 from unittest.mock import patch
 from expects import be_a, be_below, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.guidance.practice_formats import Rendered, Written
 from harness.markdown.format import Format
@@ -20,6 +20,9 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 
 with description("a story map drawn on a Claude whiteboard") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with before.each:
         self.story_map = WhiteboardStoryMap().copy_of(round_trip_story_map())
         self.read = WhiteboardStoryMap().parse(self.story_map.save())
@@ -80,6 +83,11 @@ with description("a story map drawn on a Claude whiteboard") as self:
         with it("should refuse the board"):
             expect(lambda: WhiteboardStoryMap().parse(Whiteboard("Empty").save())).to(raise_error(UnreadableBoard))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 _LINKED_MAP = """# (E) Onboard A Customer
 ## (E) Get Sim
@@ -113,12 +121,18 @@ def _checkout_of(root: Path) -> Path:
 
 with description("a story map drawn from the knowledge graph on a Claude whiteboard in a folder of a git checkout") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         checkout = _GraphCheckout({
             "story-map.md": _LINKED_MAP,
             "story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
         })
         self.text = WhiteboardStoryMap().render(checkout.story_map, Written(folder=checkout.root))
         self.cards = {line.splitlines()[-1]: line for line in (element.text for element in Whiteboard.from_text(self.text).elements if element.role == "story")}
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     # A board opens only a web address, so a story's file is linked where its checkout's origin shows it.
     with it("should link a story's name on its card to its scenario file where the checkout's origin shows it"):
@@ -137,11 +151,18 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
             from cdd_guidance.practices.stories.model.fixtures.shown_story_map import ShownStoryMap
 
             shown = ShownStoryMap()
+            self.shown_map = shown
             _checkout_of(shown.root)
             self.shown = WhiteboardStoryMap().render(shown.story_map, Written(folder=shown.root))
             elements = Whiteboard.from_text(self.shown).elements
             self.screens = [element for element in elements if element.role == "screen"]
             self.select_card = next(element for element in elements if element.role == "story" and "Select Sim" in element.text)
+
+        with after.all:
+            # Closed only when before.all made it, so a failing before.all shows its own error.
+            shown_map = getattr(self, "shown_map", None)
+            if shown_map is not None:
+                shown_map.close()
 
         # A card's name links to its story's file already, so each screen that shows the story is a card of its own.
         with it("should draw a card under a story for each screen with a prototype in the checkout, linked where the origin shows it"):
@@ -158,6 +179,9 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
 
 
 with description("a story map's thin slice drawn on a Claude whiteboard") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with before.each:
         self.story_map = WhiteboardStoryMap().copy_of(round_trip_story_map())
         stories = self.story_map.descendants.stories()
@@ -195,6 +219,11 @@ with description("a story map's thin slice drawn on a Claude whiteboard") as sel
             [(increment.name, [story.name for story in increment.stories]) for increment in self.story_map.increments]
         ))
 
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+
 
 def _saved_as(name: str, text: str) -> Whiteboard:
     """text saved by a render as the whiteboard file called name, read back."""
@@ -205,6 +234,9 @@ def _saved_as(name: str, text: str) -> Whiteboard:
 
 
 with description("a story map's board saved as its file") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with it("should be titled with the file's name, story-map"):
         expect(_saved_as("story-map.whiteboard", WhiteboardStoryMap().copy_of(round_trip_story_map()).save()).title).to(equal("story-map"))
 
@@ -213,3 +245,8 @@ with description("a story map's board saved as its file") as self:
 
     with it("should title the thin slice with its file's name, thin-slice"):
         expect(_saved_as("thin-slice.whiteboard", WhiteboardStoryMap().copy_of(round_trip_story_map()).save_thin_slice()).title).to(equal("thin-slice"))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

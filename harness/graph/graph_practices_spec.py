@@ -148,3 +148,40 @@ with description("a graph's practices letting go of their nodes"):
 
         with it("should answer that it holds no violation"):
             expect(self.total.violations).to(equal([]))
+
+
+class _SessionAreas:
+    """A session's areas as the graph's views ask for them (*NarrowedBy*): the node paths of every area, by practice."""
+
+    def __init__(self, shown_areas: dict[str, list[str]]) -> None:
+        self.shown_areas = shown_areas
+
+
+_FILL_CART = {"stories": ["sell-books/fill-cart"]}
+
+
+with description("a graph's practices narrowing a view's request to the session's areas"):
+    with context("on a graph no session narrows"):
+        with it("should leave the request as it is"):
+            expect(Graph().practices.narrowed({"types": ["Story"]})).to(equal({"types": ["Story"]}))
+
+    with context("on a graph a session holding areas narrows"):
+        with before.each:
+            self.practices = Graph().practices
+            self.practices.narrowed_by = _SessionAreas(_FILL_CART)
+
+        with it("should add the session's areas to the request"):
+            expect(self.practices.narrowed({"types": ["Story"]})).to(equal({"types": ["Story"], "areas": _FILL_CART}))
+
+        with it("should narrow a view that asks for nothing to the session's areas"):
+            expect(self.practices.narrowed(None)).to(equal({"areas": _FILL_CART}))
+
+        with it("should keep the areas a request names itself"):
+            own = {"areas": {"stories": ["sell-books/pay"]}}
+            expect(self.practices.narrowed(own)).to(equal(own))
+
+    with context("on a graph a session holding no area narrows"):
+        with it("should leave the request as it is, so the view shows the whole graph"):
+            practices = Graph().practices
+            practices.narrowed_by = _SessionAreas({})
+            expect(practices.narrowed(None)).to(be_none)

@@ -1,0 +1,222 @@
+"""The session's filter of its checkout's one graph (CDR 0007 of harness/graph): three areas, each the node paths of a
+practice the work touches, kept in its session.json and edited as the work goes on. The graph itself is faked at the
+one class the filter asks whether a path is a node's (*GraphNodePaths*), since a unit example reads no graph; the real
+graph answers it in session_filter_heavy_spec.py."""
+import json
+from unittest.mock import patch
+
+from expects import contain, equal, expect, raise_error
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices a published session tool makes its session with
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.guidance.practice_catalogue import UnknownPractice
+from space.session import Session, Sessions
+from space.session.session_filter import AREAS, GraphNodePaths, MisshapenFilterError, NotANodePathError, UnknownAreaError
+from space.session.spec_support.throwaway_project import ThrowawayProject
+
+# The node paths the faked graph holds, by practice: a sub-epic and a story of the story map, and a package of the code.
+HELD_PATHS = {
+    "stories": {"sell-books/fill-cart", "sell-books/fill-cart/add-book-to-cart", "sell-books/pay"},
+    "clean_engineering": {"shop/cart", "shop/payment"},
+}
+FILL_CART = "sell-books/fill-cart"
+ADD_BOOK = "sell-books/fill-cart/add-book-to-cart"
+PAY = "sell-books/pay"
+
+
+# What the faked graph's links say of the primary area: the story that uses the cart, and the code the cart uses.
+LINKED = {"impacted": {"stories": [PAY]}, "depended_on": {"clean_engineering": ["shop/payment"]}}
+
+
+def reach_in_faked_graph(node_paths: GraphNodePaths, primary: dict) -> tuple[dict, dict]:
+    return (LINKED["impacted"], LINKED["depended_on"]) if primary else ({}, {})
+
+
+def missing_from_faked_graph(node_paths: GraphNodePaths, practice: str, paths: list[str]) -> list[str]:
+    if practice not in HELD_PATHS:
+        raise UnknownPractice(practice, tuple(HELD_PATHS))
+    return [path for path in paths if path not in HELD_PATHS[practice]]
+
+
+with description("the three areas a session filters its graph by") as self:
+    with before.each:
+        self.faked_graph = patch.object(GraphNodePaths, "missing", missing_from_faked_graph)
+        self.faked_graph.start()
+        self.faked_links = patch.object(GraphNodePaths, "reach", reach_in_faked_graph)
+        self.faked_links.start()
+        self.project = ThrowawayProject()
+        folder = self.project.root / ".sessions" / "fill-cart"
+        folder.mkdir(parents=True)
+        self.file = folder / "session.json"
+        self.file.write_text(json.dumps({"name": "fill-cart", "title": "Fill the cart"}), encoding="utf-8")
+        self.session = Sessions(self.project.root).named("fill-cart")
+
+    with after.each:
+        self.project.close()
+        self.faked_graph.stop()
+        self.faked_links.stop()
+
+    def saved(self) -> dict:
+        return json.loads(self.file.read_text(encoding="utf-8"))
+
+    with context("in a session.json that holds no filter"):
+        with it("should name the three areas in the person's words, primary area of change first"):
+            expect(AREAS).to(equal(("primary_area_of_change", "areas_impacted", "areas_depended_on")))
+
+        with it("should read each area as holding nothing yet"):
+            expect(self.session.filter.areas).to(equal({area: {} for area in AREAS}))
+
+        with it("should leave the file without a filter when something else is saved"):
+            self.session.record.update(lambda fields: setattr(fields, "title", "Fill the whole cart"), "title")
+            expect("filter" in self.saved()).to(equal(False))
+
+        with it("should narrow its views to no area, so they show the whole graph"):
+            expect(self.session.filter.shown_areas).to(equal({}))
+
+    with context("with the primary area of change set to a sub-epic and a story of the story map"):
+        with before.each:
+            self.session.filter.set("primary_area_of_change", "stories", [FILL_CART, ADD_BOOK])
+
+        with it("should keep the area in session.json's filter, its node paths under the practice"):
+            expect(self.saved()["filter"]).to(equal({"primary_area_of_change": {"stories": [FILL_CART, ADD_BOOK]}}))
+
+        with it("should keep the fields the file already held"):
+            expect(self.saved()["title"]).to(equal("Fill the cart"))
+
+        with it("should read the area back from the file in another process's sessions"):
+            again = Sessions(self.project.root).named("fill-cart")
+            expect(again.filter.of("primary_area_of_change")).to(equal({"stories": [FILL_CART, ADD_BOOK]}))
+
+        with context("then the code it changes added to the same area"):
+            with it("should hold each practice's paths apart"):
+                self.session.filter.add("primary_area_of_change", "clean_engineering", ["shop/cart"])
+                expect(self.session.filter.of("primary_area_of_change")).to(equal({"stories": [FILL_CART, ADD_BOOK], "clean_engineering": ["shop/cart"]}))
+
+        with context("then a path added that the area already holds"):
+            with it("should keep it once, in its first place"):
+                self.session.filter.add("primary_area_of_change", "stories", [PAY, FILL_CART])
+                expect(self.session.filter.of("primary_area_of_change")["stories"]).to(equal([FILL_CART, ADD_BOOK, PAY]))
+
+        with context("then a story removed from it"):
+            with it("should keep the rest"):
+                self.session.filter.remove("primary_area_of_change", "stories", [ADD_BOOK])
+                expect(self.session.filter.of("primary_area_of_change")).to(equal({"stories": [FILL_CART]}))
+
+        with context("then every path of the practice removed"):
+            with it("should leave the practice out of the area and the empty area out of the file"):
+                self.session.filter.remove("primary_area_of_change", "stories", [FILL_CART, ADD_BOOK])
+                expect("filter" in self.saved()).to(equal(False))
+
+        with context("then a path removed that the graph no longer holds, such as one renamed since"):
+            with it("should remove it without asking the graph"):
+                self.session.filter.add("areas_impacted", "stories", [PAY])
+                HELD_PATHS["stories"].discard(PAY)
+                try:
+                    self.session.filter.remove("areas_impacted", "stories", [PAY])
+                finally:
+                    HELD_PATHS["stories"].add(PAY)
+                expect(self.session.filter.of("areas_impacted")).to(equal({}))
+
+        with context("then the area set again"):
+            with it("should hold only the paths set last for that practice"):
+                self.session.filter.set("primary_area_of_change", "stories", [PAY])
+                expect(self.session.filter.of("primary_area_of_change")).to(equal({"stories": [PAY]}))
+
+        with context("then the areas impacted and the areas depended on set"):
+            with it("should keep each area apart"):
+                self.session.filter.set("areas_impacted", "stories", [PAY])
+                self.session.filter.set("areas_depended_on", "clean_engineering", ["shop/payment"])
+                expect(self.session.filter.areas).to(equal({
+                    "primary_area_of_change": {"stories": [FILL_CART, ADD_BOOK]},
+                    "areas_impacted": {"stories": [PAY]},
+                    "areas_depended_on": {"clean_engineering": ["shop/payment"]},
+                }))
+
+        with context("then a story the primary area holds also set as an area impacted, and the code it uses as an area depended on"):
+            with before.each:
+                self.session.filter.set("areas_impacted", "stories", [ADD_BOOK, PAY])
+                self.session.filter.set("areas_depended_on", "clean_engineering", ["shop/payment"])
+
+            with it("should narrow its views to every area's paths by practice, each once, in the order the areas come"):
+                expect(self.session.filter.shown_areas).to(equal({
+                    "stories": [FILL_CART, ADD_BOOK, PAY],
+                    "clean_engineering": ["shop/payment"],
+                }))
+
+    with context("with the areas worked out from the graph for a primary area of change"):
+        with before.each:
+            self.session.filter.set("areas_impacted", "clean_engineering", ["shop/cart"])
+            self.answered = self.session.filter.work_out({"stories": [FILL_CART]})
+
+        with it("should set the primary area of change as given"):
+            expect(self.session.filter.of("primary_area_of_change")).to(equal({"stories": [FILL_CART]}))
+
+        with it("should set the areas impacted to the nodes whose links reach the primary area, in place of those held"):
+            expect(self.session.filter.of("areas_impacted")).to(equal({"stories": [PAY]}))
+
+        with it("should set the areas depended on to the nodes the primary area's links reach"):
+            expect(self.session.filter.of("areas_depended_on")).to(equal({"clean_engineering": ["shop/payment"]}))
+
+        with it("should answer every area"):
+            expect(self.answered).to(equal(self.session.filter.areas))
+
+    with context("asked to work out the areas from a name, not a node's path"):
+        with it("should refuse it, naming the path, and keep nothing"):
+            expect(lambda: self.session.filter.work_out({"stories": ["Fill Cart"]})).to(raise_error(NotANodePathError, contain("Fill Cart")))
+
+    with context("asked to set an area that is none of the three"):
+        with it("should refuse it, naming the area and the three there are"):
+            expect(lambda: self.session.filter.set("roots", "stories", [FILL_CART])).to(
+                raise_error(UnknownAreaError, contain("roots", "primary_area_of_change, areas_impacted, areas_depended_on"))
+            )
+
+    with context("asked to set a name, not a node's path"):
+        with it("should refuse it, naming each path no node of the practice is at"):
+            expect(lambda: self.session.filter.set("primary_area_of_change", "stories", [FILL_CART, "Add Book To Cart"])).to(
+                raise_error(NotANodePathError, contain("Add Book To Cart", "stories"))
+            )
+
+        with it("should keep nothing"):
+            try:
+                self.session.filter.set("primary_area_of_change", "stories", [FILL_CART, "Add Book To Cart"])
+            except NotANodePathError:
+                pass
+            expect(self.session.filter.of("primary_area_of_change")).to(equal({}))
+
+    with context("asked to add paths of a practice the graph does not hold"):
+        with it("should refuse it, naming the practice"):
+            expect(lambda: self.session.filter.add("areas_impacted", "astrology", ["stars"])).to(raise_error(UnknownPractice, contain("astrology")))
+
+    with context("in a session.json whose filter is wrongly shaped"):
+        with it("should refuse an area that is a list, naming the filter"):
+            self.file.write_text(json.dumps({"name": "fill-cart", "filter": {"areas_impacted": [PAY]}}), encoding="utf-8")
+            session = Sessions(self.project.root).named("fill-cart")
+            expect(lambda: session.filter.areas).to(raise_error(MisshapenFilterError, contain("filter", PAY)))
+
+    with context("set and read by calls to the published tools, naming the session's session.json"):
+        with before.each:
+            self.tools = ToolsetReference.of(Session).made().tools
+            self.named = {"session": ".sessions/fill-cart/session.json"}
+
+        with it("should set an area and answer every area"):
+            answered = self.tools["set_area"].invoke({**self.named, "area": "areas_impacted", "practice": "stories", "paths": [PAY]}, project=self.project.root)
+            expect(answered).to(equal({"primary_area_of_change": {}, "areas_impacted": {"stories": [PAY]}, "areas_depended_on": {}}))
+
+        with it("should add to an area and keep it in session.json"):
+            self.tools["add_to_area"].invoke({**self.named, "area": "areas_depended_on", "practice": "clean_engineering", "paths": ["shop/payment"]}, project=self.project.root)
+            expect(self.saved()["filter"]).to(equal({"areas_depended_on": {"clean_engineering": ["shop/payment"]}}))
+
+        with it("should remove from an area"):
+            self.session.filter.set("areas_impacted", "stories", [PAY, FILL_CART])
+            self.tools["remove_from_area"].invoke({**self.named, "area": "areas_impacted", "practice": "stories", "paths": [PAY]}, project=self.project.root)
+            expect(self.saved()["filter"]).to(equal({"areas_impacted": {"stories": [FILL_CART]}}))
+
+        with it("should work out the areas from the primary area of change"):
+            answered = self.tools["work_out_areas"].invoke({**self.named, "primary_area_of_change": {"stories": [FILL_CART]}}, project=self.project.root)
+            expect(answered["areas_depended_on"]).to(equal({"clean_engineering": ["shop/payment"]}))
+
+        with it("should read the areas"):
+            self.session.filter.set("primary_area_of_change", "stories", [FILL_CART])
+            answered = self.tools["areas"].invoke(self.named, project=self.project.root)
+            expect(answered["primary_area_of_change"]).to(equal({"stories": [FILL_CART]}))

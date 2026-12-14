@@ -137,13 +137,20 @@ def _expanded_validate(action, arguments):
 
 
 with description("a validate action on practice guidance") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
         self.project = ThrowawayProject()
         self.guidance = SamplePracticeGuidance(format="markdown")
         self.action = Validate(session=ToolCall(project=self.project.root).session)
 
     with after.each:
         self.project.close()
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
 
     with context("with no rule passed"):
         with it("should document graph JSON in validate instructions"):
@@ -286,6 +293,7 @@ with description("a validate action on practice guidance") as self:
     # examples read what that left; a context whose examples change what the next would see makes files of its own.
     with context("with the edited files"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.edited_project = ThrowawayProject()
             self.edited = Path(SPEC_FOLDERS.made(prefix="validate-"))
             _write(self.edited, "src/orders/order.ts", _OVER_LIMIT.format(name="Order"))
@@ -296,6 +304,9 @@ with description("a validate action on practice guidance") as self:
         with after.all:
             self.edited_project.close()
             shutil.rmtree(self.edited, ignore_errors=True)
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should report the rule violations in those files as they are now"):
             expect(self.edited_report).to(contain("limit-operation-parameters"))
@@ -877,13 +888,17 @@ with description("a validate action on practice guidance") as self:
             with it("should save each call's graph beside its own report"):
                 expect([report.with_suffix(".json").is_file() for report in self.same_second_reports]).to(equal([True, True]))
 
-
-with description("two validate calls running at once on one cdd server") as self:
     with after.all:
         OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
-    # Actions log to the open session, so the calls work on a project of their own rather than this repository's.
+
+with description("two validate calls running at once on one cdd server") as self:
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        # Actions log to the open session, so the calls work on a project of their own rather than this repository's.
         project = ThrowawayProject().root
         served = Validate()
         self.wrong = []
@@ -902,6 +917,12 @@ with description("two validate calls running at once on one cdd server") as self
             call.start()
         for call in calls:
             call.join()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     with it("should check each call against the rules of its own guidance"):
         expect(self.wrong).to(equal([]))

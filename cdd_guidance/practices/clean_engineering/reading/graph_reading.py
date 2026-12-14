@@ -107,6 +107,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self._chosen_tools: tuple[object, ChosenTools] | None = None
         # Each member the last refresh linked again that now calls other members than it did; none after a whole read.
         self.calls_changed: list[Node] | None = None
+        # What each member of the files the refresh under way reads again called before it dropped them, with the scope
+        # of that refresh (``refresh_begins``).
+        self._calls_before: tuple[object, dict[str, set[str]]] | None = None
         # The files the last read links, worked out once for its linking passes.
         self.relinked_files: RelinkedFiles | None = None
         # The attributes each class's own body assigns, by the class's id with the class and the text they were read
@@ -130,10 +133,30 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         else a code file (*CodeFileAsRead*)."""
         return ClassModelAsRead(self, file) if file.endswith(".md") else CodeFileAsRead(self, file)
 
+    def refresh_begins(self, files: list[Path]) -> None:
+        """Note what each operation and property read from files calls, by its identity and theirs, before the refresh
+        drops them: a member read again that calls what it called before drives what it drove, so the specs reaching
+        code through it need not be linked again (``CallLinks.link``)."""
+        read_from = self.in_graph.loading.from_root(files)
+        edges = self.in_graph.edge_index
+        calls = {
+            node.node_id: {edge.child.node_id for edge in edges.from_parent("invokes", node)}
+            for node in self.in_graph.naming_lines_where(read_from.__contains__)
+            if node.type in ("Operation", "Property") and node.source.file in read_from
+        }
+        self._calls_before = (self.graph.scope, calls)
+
+    def calls_before_refresh(self) -> dict[str, set[str]]:
+        """What each member the refresh under way reads again called before it, by the member's identity; none on any
+        other read."""
+        held = self._calls_before
+        return held[1] if held is not None and held[0] is self.graph.scope else {}
+
     def refresh_ends(self) -> None:
         """Have each part that compares the operations keep, of the nodes touched since it last read them, only those its
         next record reads (``KeptOperations.settle``), so the nodes the refresh replaced are freed now (card
         8ec20655334b)."""
+        self._calls_before = None
         for kept in self.kept_operations.values():
             kept.settle(self.in_graph)
 

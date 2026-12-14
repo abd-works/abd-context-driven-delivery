@@ -407,7 +407,7 @@ test.describe('Choose Session Root', () => {
     await roots.getByRole('button', { name: 'Change the root of Session' }).click()
     await expect(roots.getByRole('listitem').filter({ hasText: 'app/' })).toBeVisible()
     await roots.getByRole('button', { name: 'Cancel' }).click()
-    await expect(roots.getByRole('button', { name: 'Change the root of Stories' })).toBeVisible()
+    await expect(roots.getByRole('button', { name: 'Change the root of Session' })).toBeVisible()
   })
 })
 

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from expects import equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
 
 from harness.graph.change_log import NodeChange
 from harness.graph.removal_places import RemovalPlaces
@@ -23,8 +23,14 @@ class _Drawn:
 
 with description("the places a removal's change keeps of a node besides its own file"):
     with before.all:
+        self.made_all = SPEC_FOLDERS.since()
         root = Path(SPEC_FOLDERS.made())
         self.places = RemovalPlaces.of(root, drawings={"drawio": _Drawn()}, code={"python": [root / "shop/ledger.py"], "typescript": []}, cards={"markdown": root / "shop/.context/shop-model.md"}, other_drawings={"thin slice": {"drawio": _Drawn()}, "nothing drawn": {}})
+
+    with after.all:
+        made = getattr(self, "made_all", None)
+        if made is not None:
+            made.remove()
 
     with it("should keep each code format's files that declared the node, from the project's root"):
         expect(self.places.code).to(equal({"python": ["shop/ledger.py"]}))

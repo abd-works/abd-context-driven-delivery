@@ -115,6 +115,9 @@ def _failing_worker(worker: WorkerProcess, arguments: list[str], errors: IO[str]
 
 
 with description("a ContextSetup"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("that the cdd server builds with no arguments"):
         with before.each:
             self.setup = ContextSetup()
@@ -163,6 +166,7 @@ with description("a ContextSetup"):
     with context("whose smoke_test is given a capture repository and an unreachable app"):
         # Every example here only reads the one result, so the smoke test runs once for them all.
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.throwaway = ThrowawayProject()
             self.app = Path(SPEC_FOLDERS.made())
             self.capture = Path(SPEC_FOLDERS.made())
@@ -176,6 +180,9 @@ with description("a ContextSetup"):
 
         with after.all:
             self.throwaway.close()
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should write the stub inventory under the capture repository"):
             expect(Path(self.result.inventory_path).resolve().is_relative_to(self.capture.resolve())).to(equal(True))
@@ -260,8 +267,16 @@ with description("a ContextSetup"):
             finally:
                 throwaway.close()
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a LiveAppCapture"):
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("that is given no capture repository"):
         with it("should write under the app's own repository"):
             app = Path(SPEC_FOLDERS.made())
@@ -278,6 +293,7 @@ with description("a LiveAppCapture"):
         # Each page is written to a folder named from its path, so a path's query string, fragment, and the characters
         # Windows refuses in a folder name must not reach that name: mkdir would refuse it and stop the capture there.
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.app = Path(SPEC_FOLDERS.made())
             self.long_path = "/reports/" + "quarterly-sales-" * 20
             capture = LiveAppCapture(
@@ -287,6 +303,11 @@ with description("a LiveAppCapture"):
             )
             with patch("playwright.sync_api.sync_playwright", _ScriptedPlaywright()):
                 self.result = capture.scout()
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should name a page's folder from its path without the query string"):
             expect(self.result.page_slugs[1]).to(equal("02-voucher-validate"))
@@ -316,3 +337,8 @@ with description("a LiveAppCapture"):
             capture = LiveAppCapture(repo_path=str(app), surface="desktop")
             with patch("cdd_guidance.context_setup.live_app_capture.subprocess.check_output", side_effect=OSError("no process list here")):
                 expect(capture.smoke_test).to(raise_error(CaptureFailed, contain("Could not list running processes", "no process list here")))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()

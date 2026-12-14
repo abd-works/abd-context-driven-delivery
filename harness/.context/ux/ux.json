@@ -226,8 +226,8 @@
         "[Open Any UI \u203a Open a whiteboard's board in Claude](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open-a-whiteboard-s-board-in-claude)",
         "[Open Any UI \u203a The story-map row's editor widget opens the Story UI editor on the ticket's stories](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-story-map-row-s-editor-widget-opens-the-story-ui-editor-on-the-ticket-s-stories)",
         "[Open Any UI \u203a The person turns the ticket's scope off to see the whole map](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-person-turns-the-ticket-s-scope-off-to-see-the-whole-map)",
-        "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots)",
-        "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph)",
+        "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph)",
+        "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph)",
         "[Open Any UI \u203a The explorer plays the active ticket's stories on their design canvas screens](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-explorer-plays-the-active-ticket-s-stories-on-their-design-canvas-screens)",
         "[Open Any UI \u203a Another ticket's explorer plays that ticket's stories](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-explorer-plays-that-ticket-s-stories)",
         "[Send Error To Chat To Fix \u203a Send a file that cannot be shown to be fixed](#interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-a-file-that-cannot-be-shown-to-be-fixed)",
@@ -2668,10 +2668,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots \u203a the Person opens the knowledge graph from ++checkout-flow++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots/step-2)",
+            "when": "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph \u203a the Person opens the knowledge graph from ++checkout-flow++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph/step-2)",
             "thens": [
-              "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots \u203a the Graph app opens on ++checkout-flow++'s practice roots: harness/.context/stories, harness/.context/ux and harness/.context](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots/step-3)",
-              "[Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots \u203a no folder of ++billing-report++ is loaded, so its story map is not on the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-opens-the-graph-on-the-ticket-s-practice-roots/step-3/step-1)"
+              "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph \u203a the Graph app's Stories tree shows the epic Move Work Forward From Chat Bar](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph/step-3)",
+              "[Open Any UI \u203a The ticket's graph widget shows the ticket's areas of the graph \u203a it shows no node of Report Billing, which is outside ++checkout-flow++'s areas](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/the-ticket-s-graph-widget-shows-the-ticket-s-areas-of-the-graph/step-3/step-1)"
             ]
           },
           "state": {
@@ -2685,10 +2685,10 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph \u203a the Person opens the knowledge graph from ++billing-report++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph/step-2)",
+            "when": "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph \u203a the Person opens the knowledge graph from ++billing-report++'s graph widget](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph/step-2)",
             "thens": [
-              "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph \u203a the Graph app shows ++billing-report++'s practice roots: billing/.context/stories and billing/.context](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph/step-3)",
-              "[Open Any UI \u203a Another ticket's graph widget rescopes the open graph \u203a no folder of ++checkout-flow++ is loaded, so its story map is not on the graph](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-rescopes-the-open-graph/step-3/step-1)"
+              "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph \u203a the Graph app's Stories tree shows the epic Report Billing](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph/step-3)",
+              "[Open Any UI \u203a Another ticket's graph widget shows that ticket's areas of the graph \u203a it shows no node of Move Work Forward From Chat Bar, which is outside ++billing-report++'s areas](#interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/another-ticket-s-graph-widget-shows-that-ticket-s-areas-of-the-graph/step-3/step-1)"
             ]
           },
           "state": {

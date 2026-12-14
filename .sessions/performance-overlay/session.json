@@ -7,6 +7,7 @@
   ],
   "practices": {
     "stories": {
+      "enabled": true,
       "fidelities": {
         "story_map": {
           "formats": [
@@ -15,6 +16,18 @@
           ]
         }
       }
+    },
+    "ddd": {
+      "enabled": true
+    },
+    "ux": {
+      "enabled": false
+    },
+    "clean_engineering": {
+      "enabled": true
+    },
+    "bdd": {
+      "enabled": true
     }
   },
   "guidance": {

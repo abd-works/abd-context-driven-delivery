@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
+from harness.graph.file_lines import FileNotUtf8
 from harness.annotations.name import Name
 from harness.graph.graph import Node
 from harness.graph.location import Location
@@ -20,6 +21,7 @@ from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
 from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
+from harness.graph.skipped_folders import skips_folder
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
@@ -53,6 +55,9 @@ _SCRIPT_TEARDOWN = re.compile(r"^\s*after(?:Each|All)\s*\(")
 _REALIZED_SPEC = re.compile(r"^\s*<!--\s*spec:\s*(\S+?)\s*-->")
 # The fidelity a BDD realization is written at.
 _REALIZATION = "realization"
+# The fact a spec keeps when its file is not UTF-8, the failure that names the file and the byte: its describe tree is
+# read with the byte replaced, but its blocks' own lines cannot be, so none of them is linked to the code it drives.
+NOT_UTF8_FACT = "not_utf8"
 
 
 class BddNodeTypes(PracticeNodeTypes):
@@ -120,7 +125,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         code it drives, when the graph reads Clean Engineering too."""
         root = Path(self.in_graph.source_root)
         self._realizations = None
-        specs = [file for file in self.scope.source_files(root, self.practice.formats.suffixes) if self.test_code.is_spec(file)]
+        specs = [file for file in self.scope.source_files(root, self.practice.formats.suffixes) if self.test_code.is_spec(file) and _read_as_code(file, root)]
         with schema_sync_paused():
             for index, file in enumerate(specs, start=1):
                 relative = file.relative_to(root).as_posix()
@@ -365,7 +370,10 @@ class ObservationLinks:
             nodes.sort(key=lambda node: node.source.start_line)
             spec = specs[file]
             imports = [ClassReference(*pair) for pair in spec.get_fact("imported_classes") or []]
-            _SpecLinks(self, nodes, self.clean.code_index.file(file, imports), spec.file_language == _PYTHON).link()
+            try:
+                _SpecLinks(self, nodes, self.clean.code_index.file(file, imports), spec.file_language == _PYTHON).link()
+            except FileNotUtf8 as unreadable:
+                spec.set_fact(NOT_UTF8_FACT, str(unreadable))
 
 
     def _forget_links_of(self, blocks: set[int]) -> None:
@@ -495,6 +503,13 @@ class _SpecCode:
         self.tools = [(toolset, operation) for _transport, toolset, operation in named]
         self.transports = {transport for transport, _toolset, _operation in named}
         self.code = _SPEC_STATE.sub(r"\1", _QUOTED.sub('""', CodeSpan.code_of(text)))
+
+
+def _read_as_code(file: Path, root: Path) -> bool:
+    """Whether a read of the whole working copy under root reads file as code: one named by a refresh, such as a file in
+    a ``.context`` folder, where a practice keeps documents, or in an ``external`` folder, is read only where a whole
+    read would read it, so the two reads hold the same specs."""
+    return not any(skips_folder(name) for name in file.parent.relative_to(root).parts)
 
 
 def _names_spec(lines: list[str], spec: str) -> bool:

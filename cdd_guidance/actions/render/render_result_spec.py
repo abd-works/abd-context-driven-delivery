@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from expects import contain, equal, expect
-from mamba import context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.rendered_file import RenderedFile
 from cdd_guidance.actions.render.render_result import (
@@ -25,6 +25,9 @@ _FILE = Path("docs/story-map.drawio")
 
 
 with description("a render's result") as self:
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with it("should answer a render it saved nothing of with its format and content"):
         expect(data_of(AnsweredContent(Rendered(Format("json"), "{}")))).to(equal({"format": "json", "unlinked": "", "content": "{}"}))
 
@@ -109,8 +112,16 @@ with description("a render's result") as self:
         with it("should say the entry stays where it is until it is decided"):
             expect(DECIDE_EACH).to(contain("Until you have decided an entry, it stays where it is"))
 
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()
+
 
 with description("a render that joined one of the nodes it wrote to no node of the file it was saved over") as self:
+    with before.each:
+        self.made_in_example = SPEC_FOLDERS.since()
+
     with context("saved onto that file"):
         with it("should name the node in migrate as unjoined, with the file"):
             file = Path(SPEC_FOLDERS.made(prefix="render-unjoined-")) / "story-map.md"
@@ -125,3 +136,8 @@ with description("a render that joined one of the nodes it wrote to no node of t
         with it("should read back the nodes it joined to nothing"):
             answered = Rendered("markdown", "text", unjoined=("Pay For Order",)).answer
             expect(Rendered.from_data(answered).unjoined).to(equal(("Pay For Order",)))
+
+    with after.each:
+        made = getattr(self, "made_in_example", None)
+        if made is not None:
+            made.remove()

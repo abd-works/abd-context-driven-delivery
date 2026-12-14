@@ -509,6 +509,23 @@ class OoadClass(OoadNode):
         "bold_invariant_lines",
         "description",
     )
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``): the schema calls
+    # it a class; it edits its operations', properties' and parameters' facts through its member tools; and the tool
+    # each fact the naming convention does not give is edited by, or why no tool edits it.
+    schema_types = ("class",)
+    part_types = ("operation", "property", "parameter")
+    fact_tools = {
+        "baseClass": "set_bases", "participants": "new_member",
+        "operation.name": "rename_member", "property.name": "rename_member",
+    }
+    facts_not_edited = {
+        "demonstratedThrough": "derived: read from the story tests and specs that link the class",
+        "operation.body": "a body is written by hand, by design (node-tools-first)",
+        "operation.invokes": "derived: read from the calls its body makes",
+        "operation.invokedBy": "derived: read from the calls other bodies make",
+        "property.invokes": "derived: read from the calls its value makes",
+        "property.hasType": "derived: read from the class its type names",
+    }
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order)
@@ -880,6 +897,9 @@ class Module(OoadNode):
         moved.fact_given(self._graph_node, fact, arguments[field])
     # The kind of class this module holds; a format's module names its own.
     class_type: type = OoadClass
+    # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    fact_tools = {"dependsOn": "set_dependencies"}
+    facts_not_edited = {"usedBy": "derived: read from the modules that depend on it"}
     graph_facts = (
         "has_module_context",
         "card_purpose",

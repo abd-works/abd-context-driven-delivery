@@ -5,7 +5,7 @@ The outline holds epics, stories, their kind, and their actors; each story's sce
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
@@ -25,8 +25,14 @@ with description("a story map saved as story-map.md") as self:
 
     with context("that has no story map structure on disk"):
         with before.each:
+            self.made = SPEC_FOLDERS.since()
             self.folder = Path(SPEC_FOLDERS.made())
             (self.folder / "story-map.md").write_text("plain prose with no headings\n", encoding="utf-8")
+
+        with after.each:
+            made = getattr(self, "made", None)
+            if made is not None:
+                made.remove()
 
         with it("should fail naming the file rather than read as no story map"):
             expect(lambda: MarkdownStoryMap().read_folder(self.folder, self.folder)).to(raise_error(MarkdownParseError))

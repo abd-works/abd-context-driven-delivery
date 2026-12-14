@@ -72,8 +72,8 @@ function answered(prompt: Prompt) {
   const human_steps = steps.flatMap((step, place) => step.text.startsWith('[human review]') ? [place + 1] : [])
   const isAtHumanStep = pointer !== -1 && /^\[(human review|review summary)\]/.test(steps[pointer]!.text)
   const awaitsReviewTick = steps.some(step => step.text.startsWith('[review summary]') && step.state !== 'done')
-  const is_waiting = !prompt.is_done && !prompt.text.startsWith('[decision required]') && !isAtHumanStep && !awaitsReviewTick && !prompt.waits_on_chat
-  return { ...prompt, is_waiting, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
+  const is_to_do = !prompt.is_done && !prompt.text.startsWith('[decision required]') && !isAtHumanStep && !awaitsReviewTick && !prompt.waits_on_chat
+  return { ...prompt, is_to_do, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
 }
 
 /** The decisions a card waits on the person for, as Queue.waiting_decisions answers them: each human step not ticked on
@@ -179,7 +179,7 @@ function promptQueueTools(prompts: Prompt[]) {
       const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
       const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
       const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot && prompt.robot !== 'lead' && !paused.includes(prompt.robot) ? [prompt.robot] : [])))]
-      const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_waiting)
+      const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_to_do)
       const lead = next('lead')
       const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
@@ -396,13 +396,14 @@ function promptQueueTools(prompts: Prompt[]) {
       if (above >= 0) steps.forEach((step, place) => { if (place >= above) step.state = place === above ? 'in_progress' : 'pending' })
       return ok
     },
-    'item-step.on': args => {
+    'item-step.done': args => {
       const steps = stepsOf(args)
-      const pointed = answered(itemOf(args)).step_pointer
+      const pointed = Number(args.step) ? Number(args.step) - 1 : answered(itemOf(args)).step_pointer
       if (steps[pointed]?.text.startsWith('[human review]')) throw new Error(`step ${steps[pointed]!.text} is a human step`)
       if (pointed < steps.length) {
         steps[pointed]!.state = 'done'
-        if (pointed + 1 < steps.length) steps[pointed + 1]!.state = 'in_progress'
+        const next = steps[answered(itemOf(args)).step_pointer]
+        if (next?.state === 'pending' && !/^\[(human review|review summary)\]/.test(next.text)) next.state = 'in_progress'
       }
       return ok
     },
@@ -5362,6 +5363,8 @@ async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT
   on('turn.start', (_, e) => e)
   on('turn.complete', () => ({ text: 'Done.' }))
   await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId } as never)
+  // The turn's progress check, which its end makes stale: these examples are about the waits set once it stopped.
+  waits.splice(0, waits.length)
   await $.turn.complete({ ...FINISHED_TURN, agentId } as never)
   await unawaitedWorkSettled()
   return { asked, waits, seeded }
@@ -5547,6 +5550,109 @@ test('a robot whose sub-agent started again before the check is not checked on',
   await unawaitedWorkSettled()
 
   expect(asked).toEqual([])
+})
+
+// Card 0b97ea5540f5 (the stall check of .sessions/main/task-steps-sync.md): a robot that works on and on with its card's
+// steps unchanged has drifted from its plan, or is stuck, and the person reads a band that no longer says what it does.
+const STALL_MS = 1_200_000
+const SPARKY_PLANNED = ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, steps: [{ text: 'Read the stories', state: 'in_progress' }, { text: 'Write the scenarios', state: 'pending' }] } : card)) as Prompt[]
+
+/** A robot's sub-agent starts a turn on its card while this chat plays in sub-agent mode, and is still working. */
+async function robotWorking($: TestEngine, on: TestOn, prompts: Prompt[] = SPARKY_PLANNED) {
+  const seeded = seedQueue(on, true, '', prompts)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.isPlaying = { value: true, version: 1 }
+  seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1', Bolt: 's2' }, version: 1 }
+  const waits = heldClock(on)
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.start', (_, e) => e)
+  on('turn.complete', () => ({ text: 'Done.' }))
+  await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+  return { asked, waits, seeded }
+}
+
+test("a robot's sub-agent that starts a turn on its card is checked for progress twenty minutes later", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  expect([asked, waits.map(wait => wait.ms)]).toEqual([[], [STALL_MS]])
+})
+
+test("a robot working twenty minutes with its card's steps unchanged has this chat ask it where it stands and to re-plan its card", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.length, asked[0]?.includes('Sparky'), asked[0]?.includes('[a]'), asked[0]?.includes('SendMessage to s1'), asked[0]?.includes('item.set_steps')]).toEqual([1, true, true, true, true])
+})
+
+test("a robot that marked, edited or added a step of its card in the twenty minutes is not asked about", async ($, on) => {
+  const { asked, waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.steps![0]!.state = 'done'
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test('a robot still working is checked for progress again every twenty minutes', async ($, on) => {
+  const { waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.steps![0]!.text = 'Read the stories: found three to change'
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(waits.map(wait => wait.ms)).toEqual([STALL_MS, STALL_MS])
+})
+
+test("a robot whose steps stay unchanged after it was asked about is asked about again at the next check", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+  waits[1]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked.length).toEqual(2)
+})
+
+test('a robot whose turn ended before its progress check falls due is not asked about as working', async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  await $.turn.complete({ ...FINISHED_TURN, agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked.filter(text => text.includes('item.set_steps'))).toEqual([])
+})
+
+test("a robot whose card is done before its progress check falls due is not asked about", async ($, on) => {
+  const { asked, waits, seeded } = await robotWorking($, on)
+
+  seeded.prompts.find(prompt => prompt.id === 'a')!.is_done = true
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test("a working robot's unchanged card is not asked about while the lead is in a turn, and is checked again later", async ($, on) => {
+  const { asked, waits } = await robotWorking($, on)
+
+  await $.turn.start({ text: 'Plan the next card', turnId: 'l1' })
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([asked.filter(text => text.includes('SendMessage to s1')), waits.map(wait => wait.ms)]).toEqual([[], [STALL_MS, STALL_MS]])
 })
 
 // Reported 2026-12-07 (#154): the graph-fixes lead chat restarted and its robot Sparky died partway through its cards,
@@ -6096,6 +6202,14 @@ test("the review's summary goes on the card as a [review summary] step the perso
 
   const review = asked.join('\n')
   expect([review.includes('"[review summary] '), review.includes('[human review]')]).toEqual([true, false])
+})
+
+// Card 53dbd3b2912d (the person, 2026-12-14): "this needs to be readable by a person!"
+test("the review's summary is asked for with its verdict first and its commit ids and file names last, after References", async ($, on) => {
+  const { asked } = await robotStopped($, on, CARD_A_DONE)
+
+  const review = asked.find(text => text.includes('Reviewer: card a')) ?? ''
+  expect([review.indexOf('the verdict or the question, in one sentence') > -1, review.indexOf('the verdict or the question') < review.indexOf('References:')]).toEqual([true, true])
 })
 
 test('a problem the reviewer found is queued as a card on the same robot', async ($, on) => {

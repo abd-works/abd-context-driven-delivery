@@ -636,10 +636,17 @@ class ItemSteps:
         """Whether there are steps and every one of them is done."""
         return bool(self._steps) and all(step["state"] == "done" for step in self._steps)
 
-    def done(self, number: int) -> None:
-        """Mark step number done; a human step not done yet is the person's, and is refused."""
-        self._refuse_human_step(number)
-        self._step(number)["state"] = "done"
+    def done(self, number: int = 0) -> None:
+        """Step number is done, and the first step not done, when not started and not a human step, is the one worked;
+        with no number, the step the pointer stands on, and with every step done, nothing changes. A human step not
+        done yet is the person's, and is refused, and is never started for them."""
+        place = number - 1 if number else self.pointer
+        if not number and place == len(self._steps):
+            return
+        self._refuse_human_step(place + 1)
+        self._steps[place]["state"] = "done"
+        if self.pointer < len(self._steps) and self._steps[self.pointer]["state"] == "pending" and not self.is_at_human_step:
+            self._steps[self.pointer]["state"] = "in_progress"
 
     def edit(self, number: int, text: str) -> None:
         """Change the text of step number to the person's words of text; text with no words changes nothing."""
@@ -681,14 +688,6 @@ class ItemSteps:
         for place, step in enumerate(self._steps):
             if place >= above:
                 step["state"] = "in_progress" if place == above else "pending"
-
-    def on(self, number: int = 0) -> None:
-        """Step number is done, and the step after it is the one worked; with no number, the step the pointer stands
-        on. With every step done, nothing changes. A human step not done yet is the person's, and is refused."""
-        pointed = number - 1 if number else self.pointer
-        if pointed < len(self._steps):
-            self._refuse_human_step(pointed + 1)
-        self._go_on(pointed)
 
     def review_done(self, number: int = 0) -> None:
         """The person's tick: step number, a human step they looked at or decided, is done, and the step after it is the
@@ -994,11 +993,12 @@ class Item:
 
     @property
     @data_field
-    def is_waiting(self) -> bool:
-        """Whether it waits to be done: not done, asking no decision of the person, which an item whose text starts
-        with [decision required] does, waiting on the person by its steps (its pointer on a human step, or a [review
-        summary] not ticked), whatever its text now says, and waiting on no other chat. The queue's pointer stands on
-        the first item that waits, and a bot's stopped sub-agent is checked on only for an item that waits to be done."""
+    def is_to_do(self) -> bool:
+        """Whether it is still to be done, work an agent can take now: not done, asking no decision of the person,
+        which an item whose text starts with [decision required] does, not waiting on the person by its steps (its
+        pointer on a human step, or a [review summary] not ticked), whatever its text now says, and waiting on no other
+        chat. The queue's pointer stands on the first item to do, and a bot's stopped sub-agent is checked on only for an
+        item still to do."""
         return (not self.is_done and not self._text.startswith(DECISION_MARK) and not self.steps.waits_on_person
                 and not self._waits_on_chat)
 
@@ -1057,7 +1057,7 @@ class Item:
     @mcp
     @agent_tool
     def wait_on_person(self) -> dict:
-        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat. An item with a [review summary] step not ticked gets no mark: it waits on the person's tick already and asks nothing, so it is never listed as a decision. Answers only that it worked."""
+        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. Give the item, with item.edit, the question after the mark, written for the person: the question in one sentence first, then the choices with the one you recommend first, and file names, class names and commit ids last. It waits on no other chat. An item with a [review summary] step not ticked gets no mark: it waits on the person's tick already and asks nothing, so it is never listed as a decision. Answers only that it worked."""
         return self._held_queue.change(self._id, Item._wait_on_person)
 
     @mcp
@@ -1110,14 +1110,14 @@ class Item:
     @mcp
     @agent_tool
     def add_step(self, text: str, title: str = "", direction: DirectionRecord | None = None) -> dict:
-        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, and with direction, the CDD guidance the step's work uses: its practices (such as Stories, Clean Engineering), their fidelities (scenarios, code), the formats it writes (markdown, python) and the actions it runs (generate, validate), as typed fields the band draws the step's CDD marks from, never words in its text. Give every step of practice work its direction. A direction naming a practice, fidelity, format or action CDD does not have is refused, naming what CDD has, and nothing is added. Every step the item had keeps its state: a done item opens again, since it has work again, except for a reviewer's [review summary], which leaves it done and waits among the decisions for the person's tick. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
+        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, and with direction, the CDD guidance the step's work uses: its practices (such as Stories, Clean Engineering), their fidelities (scenarios, code), the formats it writes (markdown, python) and the actions it runs (generate, validate), as typed fields the band draws the step's CDD marks from, never words in its text. Give every step of practice work its direction. A direction naming a practice, fidelity, format or action CDD does not have is refused, naming what CDD has, and nothing is added. Every step the item had keeps its state: a done item opens again, since it has work again, except for a reviewer's [review summary], which leaves it done and waits among the decisions for the person's tick. Text that is only spaces adds nothing and opens nothing. Write a [human review] or [review summary] step for the person, who reads it without opening the code: first the verdict or the question in one sentence, then each problem as what could go wrong and for whom, then the choices with the recommended one first, and the file names, class names and commit ids last, after "References:". Answers only that it worked."""
         checked = CddDirection.from_record(direction or {}).record
         return self._held_queue.change(self._id, lambda found: found._add_step(text, title, checked))
 
     @mcp
     @agent_tool
     def split(self) -> dict:
-        """Split this item when it has gathered the person's interruptions: each [interruption] step not done yet becomes an item of its own, in order, right after it and given its bot, and comes off its steps. It keeps its own steps and the interruptions already done. An item with no interruption still to do changes nothing. Answers only that it worked."""
+        """Split this item when it has gathered the person's interruptions: each [interruption] step not done yet becomes an item of its own, in order, right after it and given its bot, and comes off its steps. It keeps its own steps and the interruptions already done. An item with no interruption still to do changes nothing. Each item it makes should be about an hour of work ending in one piece of feedback for the person; to split an item's own steps, queue the parts with bot.new and move them after it with item.move. Answers only that it worked."""
         return self._held_queue.split_item(self._id)
 
     @mcp
@@ -1362,7 +1362,7 @@ class ItemStep:
     @mcp
     @agent_tool
     def done(self) -> dict:
-        """Mark this step done. Its item stays on the queue until it is marked done with item.done, even once every step is done. Answers only that it worked."""
+        """Mark this step done as you finish it, as the step pointer's ▼ does: the first step not done, when not started, is then the one worked, so one call ticks a step and starts the next; with step 0, the step the pointer stands on. A [human review] or [review summary] step is the person's, and is refused. Its item stays on the queue until it is marked done with item.done, even once every step is done. Answers only that it worked."""
         return self._changing(lambda steps: steps.done(self._number))
 
     @mcp
@@ -1374,7 +1374,7 @@ class ItemStep:
     @mcp
     @agent_tool
     def set_title(self, title: str) -> dict:
-        """Give this step title, a short statement in plain words: for a [human review] or [review summary] step, its question in one line, which the queue band shows as the decision's title with the whole question folded under it. A title of no words takes its title off. Answers only that it worked."""
+        """Give this step title, a short statement in plain words: for a [human review] step, its question in one line, and for a [review summary], its verdict in one line, such as "Safe: the cleanup only removes what each test made", never a commit id or class name, which the queue band shows as the decision's title with the whole question folded under it. A title of no words takes its title off. Answers only that it worked."""
         return self._changing(lambda steps: steps.set_title(self._number, title))
 
     @mcp
@@ -1394,12 +1394,6 @@ class ItemStep:
     def back(self) -> dict:
         """Work this step again, as the step pointer's ▲ does, and every step after it is not started; with step 0, the done step above the pointer. Answers only that it worked."""
         return self._changing(lambda steps: steps.back(self._number))
-
-    @mcp
-    @agent_tool
-    def on(self) -> dict:
-        """Mark this step done and work the step after it, as the step pointer's ▼ does; with step 0, the step the pointer stands on. Answers only that it worked."""
-        return self._changing(lambda steps: steps.on(self._number))
 
     @mcp
     @agent_tool
@@ -1432,7 +1426,7 @@ class Bot:
     @mcp
     @agent_tool
     def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", *, call: ToolCall) -> dict:
-        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title a real title you write, a short statement of the card's goal in plain words, never its text's first sentence, which the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Answers only that it worked, with the ids of the new items."""
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title a real title you write, a short statement of the card's goal in plain words, never its text's first sentence, which the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. Answers only that it worked, with the ids of the new items."""
         return Queue.load(chat, call=call).new_bot(name, theme, items or [], kind)
 
     @property
@@ -1458,7 +1452,7 @@ class Bot:
     def next_item(self) -> Item | None:
         """Its card to work: its first item that waits to be done, never a done item, one asking the person a decision
         or one waiting on another chat; none when no item of it waits, and then its robot is not started."""
-        return next((item for item in self.items if item.is_waiting), None)
+        return next((item for item in self.items if item.is_to_do), None)
 
     @property
     def asks_person(self) -> str:
@@ -1941,7 +1935,7 @@ class Queue:
     def next(self) -> Item | None:
         """The item to do next, where the queue's pointer stands: the first that waits, neither done nor asking a
         decision of the person; none when no item waits."""
-        return next((prompt for prompt in self.prompts if prompt.is_waiting), None)
+        return next((prompt for prompt in self.prompts if prompt.is_to_do), None)
 
     @property
     @data_field
@@ -2052,7 +2046,7 @@ class Queue:
     @mcp
     @agent_tool
     def new_item(self, text: str, title: str, steps: list[str | NewStep] | None = None) -> dict:
-        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started, each its words or its words with its direction ({"text": ..., "direction": {"practices": [...], "fidelities": [...], "formats": [...], "actions": [...]}}), the CDD guidance the step uses, which every step of practice work is given: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A direction naming guidance CDD does not have is refused, naming what CDD has, and nothing is queued. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started, each its words or its words with its direction ({"text": ..., "direction": {"practices": [...], "fidelities": [...], "formats": [...], "actions": [...]}}), the CDD guidance the step uses, which every step of practice work is given: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A direction naming guidance CDD does not have is refused, naming what CDD has, and nothing is queued. A slash command queued runs as that command. Text that is only spaces is refused. Size each item at about an hour of work that ends in one piece of feedback the person reviews, cut along what the practice in use shows for review (one fidelity's output for one part of the map, its validate result, its drawing): work of days is several items, work of minutes goes on the item beside it. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
         if not persons_words(text):
             raise ItemTextEmpty(self._chat)
         made = Item.new(text, steps, title=title)

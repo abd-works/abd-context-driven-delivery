@@ -13,7 +13,8 @@ import json
 import time
 
 from expects import contain, equal, expect
-from mamba import before, description, it
+from mamba import after, before, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -23,7 +24,7 @@ from harness.markdown.format import Format
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNodeNotFound
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
-from space.session.spec_support.throwaway_project import ThrowawayProject
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
 _MODEL = "tools/.context/tools-model.md"
 _FILES = {
@@ -106,7 +107,14 @@ class _ToolsProject:
 
 with description("a class of a module's model markdown that code declares too, named by its card"):
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.project = _ToolsProject()
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     with description("at a path the graph holds no class of the card at"):
         with before.all:
@@ -130,9 +138,16 @@ with description("a class of a module's model markdown that code declares too, n
 
 with description("a member the code of a class already declares, added on the class's card with its code and drawing active"):
     with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
         self.project = _ToolsProject(("markdown", "python", "drawio"))
         self.project.drawn()
         self.project.call("ooad-class.new_member", file=_MODEL, read_path=_QUEUE, declaration="accept_reviews(): dict")
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
 
     with it("should write the member on the class's card"):
         expect(self.project.text(_MODEL)).to(contain("+ accept_reviews(): dict"))
@@ -163,14 +178,23 @@ with description("a member the code of a class already declares, added on the cl
 
 
 with description("a class added just after a class card of a module's model markdown"):
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
     # Card 68ad8c8d44f3: ooad-class.new_class_after after GivenAnswer in tools/.context/tools-model.md was refused with
     # OwnLinesNotWritten, since every class of a module's model markdown is held under the module it describes.
     with description("that only the card declares"):
         with before.all:
+            self.made_all = SPEC_FOLDERS.since()
             self.project = _ToolsProject()
             started = time.perf_counter()
             self.project.call("ooad-class.new_class_after", file=_MODEL, read_path=_GIVEN_ANSWER, name="NewItem", description="An item a call creates whole.")
             self.seconds = time.perf_counter() - started
+
+        with after.all:
+            made = getattr(self, "made_all", None)
+            if made is not None:
+                made.remove()
 
         with it("should write the new class's card, its description under it, after that card"):
             expect(self.project.text(_MODEL)).to(contain("## GivenAnswer\n\nAn answer waiting to be sent.\n\n## NewItem\n\nAn item a call creates whole.\n"))
@@ -230,3 +254,9 @@ with description("a class added just after a class card of a module's model mark
 
         with it("should leave the markdown as it was"):
             expect(self.project.text(_MODEL)).to(equal(self.before))
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()

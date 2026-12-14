@@ -543,6 +543,11 @@ class Context(DescribeBlock):
 @agent_toolset
 class Observation(BehaviorNode):
     _semantic_type_name = "Observation"
+    # The schema facts no node tool edits, read by NodeToolCoverage (``node-tools-cover-the-schema``).
+    facts_not_edited = {
+        "demonstrates": "derived: read from the classes its body reaches",
+        "invokes": "derived: read from the calls its body makes",
+    }
 
     def __init__(self, name: str, sequential_order: int = 1, graph: Graph | None = None) -> None:
         super().__init__(name=name, sequential_order=sequential_order, graph=graph)

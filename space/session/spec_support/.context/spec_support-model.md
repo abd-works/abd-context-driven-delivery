@@ -3,7 +3,7 @@
 What a spec works in; only specs import it.
 
 - **Purpose:** Give every spec that runs actions a project and a cdd home of its own.
-- **Seam (terms):** ThrowawayProject, ExampleHome, OPEN_PROJECTS, HeldFolders, FolderReaper, SpecFolders, SPEC_FOLDERS, FoldersMadeSince, FoldersMadeAlone
+- **Seam (terms):** ThrowawayProject, ExampleHome, OPEN_PROJECTS, HeldFolders, FolderReaper, SpecFolders, SPEC_FOLDERS, FoldersMadeSince, FoldersMadeAlone, ReplacedHooks
 - **Dependencies (one-way):** harness/mcp
 
 ## ThrowawayProject
@@ -57,3 +57,11 @@ The spec files of a repository that make a temporary folder with tempfile themse
 + FoldersMadeAlone(root: Path)
 ----
 + files(): list[str]
+
+## ReplacedHooks
+
+The hooks of a repository's spec files that Mamba never runs: each hook of a describe or a context becomes a method named for its kind, so a second hook of one kind in the same group replaces the first.
+
++ ReplacedHooks(root: Path)
+----
++ hooks(): list[str]
