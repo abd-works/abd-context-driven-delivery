@@ -771,14 +771,16 @@ class PersistentNode(ModelNode):
         whether that class could write it there. A node with no place in format has nothing to write there when format
         is on only for fidelities other than the one that writes the node's own file, such as a screen of the
         information architecture no html mockup shows; on for that fidelity, the node should be written in it, and
-        cannot be yet."""
+        cannot be yet. A node placed at no line of format's file refuses the rename (*OwnLinesNotWritten*, at line 0),
+        which ``write_in`` tells as the format's failure."""
         node = self._graph_node
         place = node.places.get(format)
         if place is None:
             return self._nothing_to_write_in(format)
         kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
+        lines = self.plain_lines_edited(node, place, "rename")
         try:
-            kind.named(change.node_name).standing_on(node).renamed_on_own_lines(self.plain_lines_edited(node, place, "rename"), self.name)
+            kind.named(change.node_name).standing_on(node).renamed_on_own_lines(lines, self.name)
         except OwnLinesNotWritten:
             return False
         return True
@@ -1268,6 +1270,9 @@ class PersistentNode(ModelNode):
             return
         except OSError as error:
             self._told_failed(FailedWrite(change, format, getattr(error, "filename", "") or self.file_in(format), str(error)), log)
+            return
+        except OwnLinesNotWritten as refused:
+            self._told_failed(FailedWrite(change, format, self.file_in(format), str(refused)), log)
             return
         if not written:
             self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)

@@ -794,15 +794,19 @@ def _card_renamed_at(line: int) -> object:
 
 
 # A rename in a format besides the node's own file's built the lines of its place there by hand, so a card the graph
-# places at no line of its document was renamed at the file's first or last line (card 96a5592f7576).
+# places at no line of its document was renamed at the file's first or last line.
 with description("a persistent node renamed in a format it is written in besides its own file's"):
     with context("whose place there is at no line of the file"):
         with before.each:
             self.node = _card_renamed_at(0)
-            self.written = self.node._place_renamed("markdown", NodeChange("CardedClass", "cart", "cart.py", "rename", {"name": "Basket"}, node_name="Cart"))
+            self.refused = None
+            try:
+                self.node._place_renamed("markdown", NodeChange("CardedClass", "cart", "cart.py", "rename", {"name": "Basket"}, node_name="Cart"))
+            except OwnLinesNotWritten as refused:
+                self.refused = refused
 
-        with it("should answer that format could not write the rename"):
-            expect(self.written).to(equal(False))
+        with it("should refuse the rename, naming the line the card is held at, so the format's failure says why"):
+            expect(self.refused.line).to(equal(0))
 
         with it("should write no rename there"):
             expect(self.node.renamed).to(be_empty)

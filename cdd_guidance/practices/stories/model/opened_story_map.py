@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, NoReturn
+from typing import TYPE_CHECKING, Callable, NamedTuple, NoReturn
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
@@ -335,12 +335,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if nodes and others and self._is_scenario_here(moved):
             return self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.move_before(self._lines_of(others[0])) is None, lambda in_graph: in_graph.made(moved.read_path, before.read_path)))
         if nodes and others and self._is_step_here(moved):
-            return self._save_step_moved(moved, (nodes[0], before, others[0]))
+            return self._save_step_moved(moved, StepMove(nodes[0], before, others[0]))
         if not nodes or not others or not is_story_map_file(self._path):
             self._refused_off_own_lines()
         old_path, new_path = moved.read_path, self._path_under(before.read_path.rpartition("/")[0], moved)
         kind = EditKind.MOVE if new_path == old_path else None
-        self._sections_held_at_lines(moved, old_path, new_path)
+        self._sections_left_held_at_lines(moved, old_path, new_path)
         shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path), kind=kind))
         folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
@@ -367,15 +367,19 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
         return isinstance(part, Step) and isinstance(part.parent, Scenario) and part in part.parent.steps and self._is_scenario_here(part.parent)
 
-    def _save_step_moved(self, moved: StoryNode, to: tuple[Node, StoryNode, Node]) -> StoryMap:
+    def _save_step_moved(self, moved: StoryNode, to: StepMove) -> StoryMap:
         """Move the line moved, held at to's node, opens with, and the lines of the steps chained onto it, to just before
         the line of to's step, held at to's other node, in its scenario (``_step_lines``), and have the knowledge graph
         read the scenario's steps again in their new order (*MovedInGraph* ``steps_read_in_order``), each keeping the
         places its story tests write it at. Either step held at no line of the file refuses the move
         (*OwnLinesNotWritten*), every line as it was."""
-        node, before, other = to
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import StoryNode as Edited
+
+        node, before, other = to.node, to.before, to.other
         target = Location(other.source.file, other.source.start_line, other.source.end_line)
-        write = lambda: self._step_lines(moved, node, "move").move_before(before.plain_lines_edited(other, target, "move_before"))  # noqa: E731 - the write of one edit
+        edit = Edited.move_before.__name__
+        write = lambda: self._step_lines(moved, node, edit).move_before(before.plain_lines_edited(other, target, edit))  # noqa: E731 - the write of one edit
         return self._save_steps_again(moved, node, write)
 
     def _save_step_removed(self, removed: StoryNode, node: Node) -> StoryMap:
@@ -391,7 +395,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 
-        lines = self._step_lines(removed, node, "remove")
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import StoryNode as Edited
+
+        lines = self._step_lines(removed, node, Edited.remove.__name__)
         if scenario is None or scenario.source is None:
             lines.take_out()
             return
@@ -497,7 +504,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         under the folder its new path names, with what the shared file writes above its stories that the section links
         (*StorySectionMoved*), and have the knowledge graph take the move in place (*StorySectionMovedInGraph*); whether
         any section moved. Refused (*StoryMapEditRefused*) when the story's own file is already there."""
-        if old_path == new_path:
+        if not self._leaves_sub_epic(old_path, new_path):
             return False
         shared, old_parent = self._sections_shared(new_path, old_path), old_path.rpartition("/")[0]
         for file, line in shared:
@@ -517,11 +524,16 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         markdown = Format("markdown").extension
         return [(file, line) for file, line in node.get_fact("headed_in") or [] if file.endswith(markdown) and (root / file).resolve().parent == folder]
 
-    def _sections_held_at_lines(self, moved: StoryNode, old_path: str, new_path: str) -> None:
+    def _leaves_sub_epic(self, old_path: str, new_path: str) -> bool:
+        """Whether a story moved from old_path to new_path leaves the sub-epic it was in, taking its section out of the
+        scenarios files it shared there (``story_sections_moved``)."""
+        return old_path != new_path
+
+    def _sections_left_held_at_lines(self, moved: StoryNode, old_path: str, new_path: str) -> None:
         """Refuse the move of moved from old_path to new_path, another sub-epic, before any line is written, when a
-        scenarios file it shares heads its section at no line (*OwnLinesNotWritten*, at line 0): its section has no
-        lines there to move (``story_sections_moved``)."""
-        if old_path != new_path and any(not line for _, line in self._sections_shared(old_path, old_path)):
+        scenarios file the story leaves, one it shares in its old sub-epic, heads its section at no line
+        (*OwnLinesNotWritten*, at line 0): its section has no lines there to move (``story_sections_moved``)."""
+        if self._leaves_sub_epic(old_path, new_path) and any(not line for _, line in self._sections_shared(old_path, old_path)):
             raise OwnLinesNotWritten(moved, "move", 0)
 
     def _story_section_moved(self, story: StoryNode, heading: tuple[str, int], paths: tuple[str, str, str]) -> None:
@@ -1524,6 +1536,15 @@ class UnopenedStoryMap:
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+
+class StepMove(NamedTuple):
+    """A step moved before another: the node the step is held at, the step it goes before, and the node that step is
+    held at."""
+
+    node: Node
+    before: StoryNode
+    other: Node
 
 
 def _first_and_last(block: NodeLines) -> tuple[int, int]:
