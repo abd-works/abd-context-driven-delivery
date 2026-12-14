@@ -35,6 +35,24 @@ def _where_built(graph: Graph) -> list[str]:
     return places
 
 
+def _checking_while_read(graph: Graph, checks: bool) -> list[bool]:
+    """Whether graph's build says it runs the rules, asked while a refresh that runs them as checks says reads its files,
+    and once it is done; the read is stood in for, so no file is read."""
+    said: list[bool] = []
+    with patch.object(graph.build, "_carry_out", lambda step, checks, rules_batch: said.append(graph.build.checking)):
+        graph.build._build(BuildTask(BuildStep.REFRESH, checks=checks), None)
+    return [*said, graph.build.checking]
+
+
+# Card 4cf85933af2c: a body changed by hand measured every file of its module, though no rule was to read the measures.
+with describe("a graph build asked, while it reads, whether it then runs the rules"):
+    with it("should say so of a refresh that runs them, and no longer once it is done"):
+        expect(_checking_while_read(Graph(), checks=True)).to(equal([True, False]))
+
+    with it("should say it does not of a refresh that runs none"):
+        expect(_checking_while_read(Graph(), checks=False)).to(equal([False, False]))
+
+
 # Defect #113: a caller that did not say its call answers a chat built the whole working copy on the cdd server's own
 # thread, holding the interpreter for minutes, so every other chat's call timed out. The build now finds out for itself.
 with describe("a graph build that does not ask for a worker process"):

@@ -1053,6 +1053,7 @@ class GraphBuild:
         self._reach: RuleReach | None = None
         # Whether the build under way warms the caches a later check reads with (``BuildTask.warms``).
         self._warming = False
+        self._checking = False
         # How many changes to which nodes and edges the graph holds were counted, facts set on a node left out (``shape``).
         self._shape = 0
         # The overlays the last builds read, kept while the graph has not changed since (*OverlaysRead*).
@@ -1171,6 +1172,12 @@ class GraphBuild:
         """Whether the build under way warms the caches a later check reads with (``BuildTask.warms``): a reading that
         keeps answers from one refresh to the next, and works out only what a refresh changed, works them all out."""
         return self._warming
+
+    @property
+    def checking(self) -> bool:
+        """Whether the build under way runs the rules once it has read (``BuildTask.checks``): a reading that works out
+        what only a rule reads, such as the measures of every file of a module, works it out then alone."""
+        return self._checking
 
     def change_so_far(self, practice: PracticeGuidance) -> ChangeSoFar | None:
         """What the refresh under way changed in practice so far (*ChangeSoFar*); none for a whole read, which changes
@@ -1452,12 +1459,13 @@ class GraphBuild:
         if state is not None:
             self._hold(state)
         self._warming = task.warms
+        self._checking = task.checks
         try:
             self._carry_out(task.step, task.checks, task.rules_batch)
             self._warming = False
             self._finish(task)
         finally:
-            self._warming = False
+            self._warming = self._checking = False
             self._reach_let_go()
 
     def _reach_let_go(self) -> None:
