@@ -160,6 +160,11 @@ with shared_context("a render written onto the story test already there"):
             marked = [line for line in self.reshaped.text.splitlines() if _NO_LONGER in line]
             expect([_KEEPS in line for line in marked]).to(equal([True]))
 
+        with it("should write the mark on the dropped step itself, never in the body of the step before it"):
+            lines = self.reshaped.text.splitlines()
+            at = next(index for index, line in enumerate(lines) if _NO_LONGER in line)
+            expect(lines[at + 1].lstrip().startswith(("}).and(", ".and("))).to(equal(False))
+
         with it("should keep the step in its scenario, with its code"):
             expect(self.story_test.steps_read_from(self.reshaped.text, _REFUSE)).to(contain(_KEEPS))
 

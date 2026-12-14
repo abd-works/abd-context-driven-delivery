@@ -138,9 +138,16 @@ class ReshapedStoryFile:
         its line."""
         self._kept.append(name)
         line = block.opening_line
-        if line > 0 and KEPT_MARK.marks(self._lines[line - 1]):
-            return
         indent = self._indent_of(block)
+        if block.is_chained:
+            # The line above a chained step's call closes the step before it, so the mark goes first in the dropped
+            # step's own body, on the line after its call.
+            line += 1
+            indent += self._language.indent
+            if KEPT_MARK.marks(self._lines[line]):
+                return
+        elif line > 0 and KEPT_MARK.marks(self._lines[line - 1]):
+            return
         marking = KEPT_MARK.line_for(member, "Move its code into the member that replaced it, then delete it.")
         self._markings.setdefault(line, []).append(f"{indent}{self._language.comment(marking)}")
 
