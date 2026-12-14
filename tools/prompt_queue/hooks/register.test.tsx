@@ -639,8 +639,9 @@ test("the chat's start shows the failure once the cdd server has not answered on
 const LONG_QUEUE = Array.from({ length: 53 }, (_, place) => ({ id: `long-${place}`, text: `Card ${place}: "quoted" ${'words '.repeat(500)}`, title: `Card ${place}` }))
 
 /** The band drawn over a chat whose queue was never read, the cdd server holding queued and, after each answer, acting. */
-async function bandReads($: TestEngine, on: TestOn, queued: Prompt[], acting?: (seeded: ReturnType<typeof seedQueue>, tool: string, args: Record<string, unknown>) => void) {
+async function bandReads($: TestEngine, on: TestOn, queued: Prompt[], acting?: (seeded: ReturnType<typeof seedQueue>, tool: string, args: Record<string, unknown>) => void, isSubAgentMode = false) {
   const seeded = seedQueue(on, false, '', queued)
+  if (isSubAgentMode) seeded.setSubAgentMode(true)
   seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
   if (acting) seeded.onAnswered.push((tool, args) => acting(seeded, tool, args))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -654,6 +655,18 @@ test('a queue longer than one answer may be is read whole, in segments, and draw
   const { queue } = await bandReads($, on, LONG_QUEUE)
 
   expect([queue.is_on, queue.prompts.map(prompt => prompt.text)]).toEqual([true, LONG_QUEUE.map(card => card.text)])
+})
+
+test('a queue longer than one answer may be, on 12 bots, is drawn with every bot once read', async ($, on) => {
+  const bots = Array.from({ length: 12 }, (_, place) => `Proof bot ${place + 1}`)
+  const { seeded } = await bandReads($, on, LONG_QUEUE.map((card, place) => ({ ...card, robot: bots[place % bots.length]! })), undefined, true)
+  seeded.stored.isExpanded = { value: true, version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = JSON.stringify((await ui.find({ type: 'Box', key: 'prompt-queue' }))?.children ?? null)
+  await ui.unmount()
+
+  expect(bots.filter(bot => !drawn.includes(`${bot}"`))).toEqual([])
 })
 
 test('a queue changed between two of its segments is read again, never joined from two queues', async ($, on) => {
