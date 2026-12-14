@@ -816,6 +816,11 @@ with description("Render asked for a path, in a session") as self:
         with it("should save the drawing beside it"):
             expect((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
 
+        # Card e7b9a3baf139: the graph never reads a drawing in a render format, so its stamp says whose it is.
+        with it("should stamp the drawing in the session's graph as written by the story map's render"):
+            stamped = self.own.action.session.graph.render_stamps.rendered_by("stories")
+            expect(stamped).to(equal({(self.own.folder / "story-map.drawio").resolve(): "story_map"}))
+
     with context("that is under the session's root, with a story file at its story's path beside the story map"):
         with before.all:
             self.own = _SessionProject()

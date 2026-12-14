@@ -23,15 +23,24 @@ class PracticeFiles:
     nodes, such as a drawing of a story map beside the markdown map it reads, or when the graph has not read it yet; such
     a file is not the graph's to decide, and a session still finds it by the pattern its fidelity declares, unless the
     reading says it holds none of the practice's model (``holds_none_of``). Worked out once, from the nodes the practice
-    holds when it is made, so a reader asking about many files reads the nodes once."""
+    holds when it is made, so a reader asking about many files reads the nodes once.
+
+    For a practice whose files are placed by what they hold (``PracticeReading.places_files_by_content``), such as UX, a
+    file in a render format the graph read no node from is at the fidelity whose render wrote it, as the graph's render
+    stamps say (*RenderStamps* ``rendered_by``), never read to find out (CDR 0006). The stamps are asked again only once
+    whose render wrote a file has changed (``RenderStamps.revision``), so an edit that draws a drawing again leaves the
+    nodes' placing as it was worked out."""
 
     def __init__(self, reading: PracticeReading) -> None:
         self._reading = reading
         self._order = [fidelity.name for fidelity in reading.practice.fidelities]
         self._fidelity_by_file: dict[Path, str] = {}
+        self._folder: Path | None = None
+        # Every file placed, by its nodes or by the render that wrote it, with the stamps' revision it was worked out at.
+        self._rendered: tuple[int, dict[Path, str]] | None = None
         if reading.graph is None or reading.in_graph is None:
             return
-        folder = Path(reading.in_graph.source_root or reading.graph.folder)
+        self._folder = folder = Path(reading.in_graph.source_root or reading.graph.folder)
         for node in reading.in_graph.nodes():
             if node.type == FILE_NODE_TYPE:
                 continue
@@ -40,24 +49,43 @@ class PracticeFiles:
 
     def __iter__(self) -> Iterator[Path]:
         """Every file placed at a fidelity, sorted."""
-        return iter(sorted(self._fidelity_by_file, key=Path.as_posix))
+        return iter(sorted(self._placed(), key=Path.as_posix))
 
     def __contains__(self, file: Path) -> bool:
         """Whether the graph placed file, a path in the checkout, at a fidelity of the practice."""
-        return file in self._fidelity_by_file
+        return file in self._placed()
 
     def at(self, fidelity: str) -> list[Path]:
         """The files written at fidelity, sorted: what ``FidelityGuidance.files`` answers."""
-        return sorted((file for file, written_at in self._fidelity_by_file.items() if written_at == fidelity), key=Path.as_posix)
+        return sorted((file for file, written_at in self._placed().items() if written_at == fidelity), key=Path.as_posix)
 
     def fidelity_of(self, file: Path) -> str:
-        """The fidelity file, a path in the checkout, is written at; empty when the practice read no node from it."""
-        return self._fidelity_by_file.get(file, "")
+        """The fidelity file, a path in the checkout, is written at; empty when the practice read no node from it and
+        no render of the practice's wrote it."""
+        return self._placed().get(file, "")
 
     def holds_none_of(self, file: Path) -> bool:
         """Whether file, a path in the checkout the graph placed at no fidelity, holds none of the practice's model, as
         its reading reads it (``PracticeReading.holds_none_of_its_model``): no fidelity of the practice lists or holds it."""
-        return file not in self._fidelity_by_file and self._reading.holds_none_of_its_model(file)
+        return file not in self._placed() and self._reading.holds_none_of_its_model(file)
+
+    def _placed(self) -> dict[Path, str]:
+        """Each file placed at a fidelity: by the nodes read from it, else by the render that wrote it, worked out
+        again only once the stamps' revision moved, since a page asks it of every file of the session."""
+        graph = self._reading.graph
+        if self._folder is None or graph is None or not self._reading.places_files_by_content:
+            return self._fidelity_by_file
+        stamps = graph.render_stamps
+        if self._rendered is None or self._rendered[0] != stamps.revision:
+            rendered = self._in_checkout(stamps.rendered_by(self._reading.practice.key))
+            self._rendered = (stamps.revision, {**rendered, **self._fidelity_by_file})
+        return self._rendered[1]
+
+    def _in_checkout(self, rendered: dict[Path, str]) -> dict[Path, str]:
+        """rendered, each file a resolved path, as paths under the folder the practice is read from, as its nodes name
+        their files; a file outside that folder is none of the practice's here."""
+        folder = self._folder.resolve()
+        return {self._folder / file.relative_to(folder): fidelity for file, fidelity in rendered.items() if file.is_relative_to(folder)}
 
     def _raise_to(self, file: Path, fidelity: str) -> None:
         """Hold file at fidelity when that is higher, in the practice's order, than the fidelity it holds it at."""

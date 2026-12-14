@@ -1,6 +1,6 @@
-"""RenderStamps, RenderStamp. All the knowledge graph keeps of a render-format file it wrote, such as a drawing beside a
-model document: the file's size, its modification time and a hash of what was written, never its text or a model of it
-(CDR 0006). A render reads the file from disk only while it writes it, so a person's layout is kept, then lets the text
+"""RenderStamps, RenderStamp, RenderedBy. All the knowledge graph keeps of a render-format file it wrote, such as a drawing
+beside a model document: the file's size, its modification time, a hash of what was written and the practice and
+fidelity whose render wrote it, never its text or a model of it (CDR 0006). A render reads the file from disk only while it writes it, so a person's layout is kept, then lets the text
 go; a stamp that no longer matches the file says a person changed it since, and the next write is refused rather than
 written over (*FileChangedOutside*)."""
 
@@ -27,20 +27,33 @@ _HASH_BYTES = 16
 
 
 @dataclass(frozen=True, slots=True)
+class RenderedBy:
+    """The practice, by its key such as ``ux``, and the fidelity, such as ``mockup``, whose render wrote a file: what
+    tells a fidelity's own drawing from another practice's drawing that the fidelity's declared paths name too, such as
+    a story map's drawing in an epic's .context, without reading the drawing."""
+
+    practice: str
+    fidelity: str
+
+
+@dataclass(frozen=True, slots=True)
 class RenderStamp:
     """What is left in memory of one write of a render-format file: enough to tell the graph's own write from a
-    person's, about a hundred bytes for each file. Unsure when it was taken within a clock tick of the file's time."""
+    person's, and the practice and fidelity whose render wrote it (by; none when the writer did not say), about a
+    hundred bytes for each file. Unsure when it was taken within a clock tick of the file's time."""
 
     size: int
     modified: int
     written_hash: bytes
     unsure: bool = False
+    by: RenderedBy | None = None
 
     @classmethod
-    def from_written(cls, file: Path, written: str, clock: Callable[[], int] = time.time_ns) -> RenderStamp:
-        """The file's size and modification time as it stands after the write, and the hash of written."""
+    def from_written(cls, file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int] = time.time_ns) -> RenderStamp:
+        """The file's size and modification time as it stands after the write, the hash of written, and by, whose render
+        wrote it."""
         status = os.stat(long_path(file))
-        return cls(status.st_size, status.st_mtime_ns, _hash_of(written), 0 <= clock() - status.st_mtime_ns < _CLOCK_TICK_NS)
+        return cls(status.st_size, status.st_mtime_ns, _hash_of(written), 0 <= clock() - status.st_mtime_ns < _CLOCK_TICK_NS, by)
 
     def matches(self, file: Path) -> bool:
         """Whether the file still holds what was written: its size and time compared first, its text's hash only when
@@ -66,7 +79,16 @@ class RenderStamps:
         # The time now in nanoseconds, which a stamp is judged against; a spec fixes it.
         self._clock = clock
         self._stamps: dict[Path, RenderStamp] = {}
+        # Counted up each time a file is stamped by a render that did not write it before, or its stamp is let go:
+        # what tells a reader of ``rendered_by`` that its answer changed, without asking it again (*PracticeFiles*).
+        self._revision = 0
         self._guard = threading.Lock()
+
+    @property
+    def revision(self) -> int:
+        """How many times whose render wrote a stamped file has changed: the same number answers the same
+        ``rendered_by``, the files still being there."""
+        return self._revision
 
     def read(self, file: Path) -> str:
         """The file's text as it is on disk, empty for a file that is not there, read for one write and kept nowhere;
@@ -82,25 +104,39 @@ class RenderStamps:
         resolved = Path(file).resolve()
         return _read(resolved) if long_path(resolved).is_file() else ""
 
-    def write(self, file: Path, written: str) -> RenderStamp:
-        """Write written as the whole file and keep its stamp, the text let go; refused when the file changed by hand
-        since the graph last wrote it (*FileChangedOutside*), so a person's edit is never written over. The file is
-        staged beside and swapped in (*FileSwap*), as *FileTexts* writes, then told to written."""
+    def write(self, file: Path, written: str, by: RenderedBy | None = None) -> RenderStamp:
+        """Write written as the whole file and keep its stamp, the text let go, with by, whose render wrote it (none
+        keeps whose the file's stamp already says); refused when the file changed by hand since the graph last wrote it
+        (*FileChangedOutside*), so a person's edit is never written over. The file is staged beside and swapped in
+        (*FileSwap*), as *FileTexts* writes, then told to written."""
         resolved = Path(file).resolve()
         if self.changed_by_hand(resolved):
             raise FileChangedOutside(resolved, [], _lines_of(resolved))
         FileSwap(long_path(resolved)).write_text(written, newline="")
-        stamp = self.stamp(resolved, written)
+        stamp = self.stamp(resolved, written, by)
         self._written(resolved)
         return stamp
 
-    def stamp(self, file: Path, written: str) -> RenderStamp:
-        """Keep the stamp of written, just written as the file."""
+    def stamp(self, file: Path, written: str, by: RenderedBy | None = None) -> RenderStamp:
+        """Keep the stamp of written, just written as the file, by whose render, by, wrote it: none keeps the practice
+        and fidelity the file's stamp already names, so a drawing a render wrote stays that render's when an edit draws
+        it again."""
         resolved = Path(file).resolve()
-        stamp = RenderStamp.from_written(resolved, written, self._clock)
         with self._guard:
+            held = self._stamps.get(resolved)
+            stamp = RenderStamp.from_written(resolved, written, by or (held.by if held is not None else None), self._clock)
             self._stamps[resolved] = stamp
+            if held is None or held.by != stamp.by:
+                self._revision += 1
         return stamp
+
+    def rendered_by(self, practice: str) -> dict[Path, str]:
+        """Each file still there that a render of the practice keyed practice wrote, with the fidelity whose render it
+        was: what places a drawing in a render format at a fidelity without reading it (CDR 0006). A file whose stamp
+        names no practice, or another, is not the practice's."""
+        with self._guard:
+            stamped = [(file, stamp.by) for file, stamp in self._stamps.items()]
+        return {file: by.fidelity for file, by in stamped if by is not None and by.practice == practice and long_path(file).is_file()}
 
     def changed_by_hand(self, file: Path) -> bool:
         """Whether the file no longer holds what the graph last wrote in it; a file with no stamp has not been written
@@ -123,6 +159,7 @@ class RenderStamps:
             else:
                 with self._guard:
                     self._stamps.pop(file, None)
+                    self._revision += 1
         return taken
 
 

@@ -60,7 +60,7 @@ def _node(graph: _Graph, formats: DrawingFormats, drawn: tuple[Path, Path] | Non
     on standing, written by fidelities, BDD's by default."""
     kind = type("DrawnNode", (OoadNode,), {
         "persisted_on": property(lambda self: graph),
-        "_practice": property(lambda self: type("Practice", (), {"formats": formats})()),
+        "_practice": property(lambda self: type("Practice", (), {"formats": formats, "key": "bdd", "fidelities": ()})()),
         "change_file": property(lambda self: "cart.md"),
         "_source_root": property(lambda self: drawn[1].parent if drawn else Path()),
         "_drawn_in": lambda self, format: drawn,

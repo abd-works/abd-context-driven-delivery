@@ -6,7 +6,8 @@ drawn again instead, through the practice's formats, from the model the graph ho
 (``PracticeFormats.drawn_for``), over the drawing as it is, so every cell a person placed, and every cell only the drawing
 holds, stays where it was (*KeptDocument*). A whiteboard keeps its
 title and the address it was published to, as the Render action saves it. The drawing is read from disk only while it
-is drawn, then written and stamped (*RenderStamps*): the graph keeps no text or render of it, and a drawing changed by
+is drawn, then written and stamped (*RenderStamps*), with the practice and fidelity whose render it is when the edit
+says (*RenderedBy*): the graph keeps no text or render of it, and a drawing changed by
 hand since the graph wrote it is refused (*FileChangedOutside*) (CDR 0006).
 
 A rename or a removal changes the ids the practice's adapter gives the cells of the node and of every node under it
@@ -33,7 +34,7 @@ from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
 
 if TYPE_CHECKING:
-    from harness.graph.render_stamps import RenderStamps
+    from harness.graph.render_stamps import RenderedBy, RenderStamps
 
 @dataclass(frozen=True)
 class DrawnBefore:
@@ -115,10 +116,12 @@ class DrawnAgain:
     of it but its size, time and a hash of what was written (CDR 0006): a drawing changed by hand since the graph wrote
     it is refused (*FileChangedOutside*) rather than drawn over."""
 
-    def __init__(self, stamps: RenderStamps, drawing: Path, format: Format) -> None:
+    def __init__(self, stamps: RenderStamps, drawing: Path, format: Format, by: RenderedBy | None = None) -> None:
         self._stamps = stamps
         self._drawing = drawing
         self._format = format
+        # The practice and fidelity whose render the drawing is, kept on its stamp; none keeps whose its stamp says.
+        self._by = by
 
     def drawn(self, formats: Any, drawn: object, graph: Any) -> None:
         """Draw drawn, a model graph holds, over the drawing through formats, the practice's, keeping what only the
@@ -290,9 +293,9 @@ class DrawnAgain:
         """Write text as the drawing when it differs from held, the drawing as it was read for this draw, keeping only
         its stamp; stamp the drawing as it is otherwise, so a hand edit made after this draw is refused too."""
         if text != held:
-            self._stamps.write(self._drawing, text)
+            self._stamps.write(self._drawing, text, self._by)
         elif text:
-            self._stamps.stamp(self._drawing, text)
+            self._stamps.stamp(self._drawing, text, self._by)
 
 
 def _over_drawing(formats: Any, parts: tuple[DrawnPart, ...] | None) -> bool:

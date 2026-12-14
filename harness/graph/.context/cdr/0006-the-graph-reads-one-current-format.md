@@ -36,8 +36,11 @@ artifacts, the diagram tool to render chosen in the CDD config just as the langu
 2. **Every other switched-on format is a render format.** *RenderFormat* writes its file from the model the graph holds,
    reading the file from disk only while it writes it, so a person's layout and the cells only a drawing holds are kept
    (`KeptDocument`), then lets the text and the model go. The graph keeps only a *RenderStamp* of each (size,
-   modification time, a hash of what it wrote, about a hundred bytes), so a person's edit of a render file is still
-   refused rather than written over (`FileChangedOutside`). A person's change made in a render format reaches the graph
+   modification time, a hash of what it wrote, and the practice and fidelity whose render wrote it, about a hundred
+   bytes), so a person's edit of a render file is still refused rather than written over (`FileChangedOutside`), and a
+   fidelity lists a file in a render format only when a stamp says that fidelity's render wrote it, never by reading
+   it: a story map's drawing that UX mockup's `{epic}/.context/{screen}.drawio` names is no UX fidelity's (the lead,
+   card e7b9a3baf139). A person's change made in a render format reaches the graph
    only by being brought into the current format: by the Render action when every change joins a node by its identity,
    else by the Generate action.
 3. **Settings come in layers** (*FormatSettings*), each later one overriding the earlier for what it names: CDD's own

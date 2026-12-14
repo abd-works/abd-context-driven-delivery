@@ -869,8 +869,16 @@ Generate action, and only then does the graph read it.
 ## RenderStamps
 
 The *RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*: its size, its
-modification time and a hash of what was written, never its text or a model of it. A stamp that no longer matches the
-file says a person changed it since the last write.
+modification time, a hash of what was written and whose render wrote it (*RenderedBy*), never its text or a model of
+it. A stamp that no longer matches the file says a person changed it since the last write. Whose render wrote a file
+is how a fidelity tells its own drawing from another practice's drawing that its declared paths name too, such as a
+story map's drawing in an epic's `.context` under UX mockup's `{epic}/.context/{screen}.drawio`, without reading it
+(card e7b9a3baf139): *PracticeFiles* places each file a render of a practice that places its files by what they hold
+(UX) wrote at the fidelity whose render it was (`rendered_by`), and `UxReading.holds_none_of_its_model` answers that a
+drawing in a render format no UX render stamped holds none of UX's model. The Render action stamps each drawing or board
+it saves in a render format of the fidelity it renders at; a node edit's drawing is stamped with the fidelity whose
+declared outputs name it, and an edit that says no fidelity keeps whose its stamp already says. Stamps are kept in
+memory with the graph, so a drawing is no fidelity's after a server restart until a render or an edit draws it again.
 
 A drawing changed by hand is refused until `graph.synch` takes it as it is (`taken_as_they_are`), as the refusal tells
 the chat. *Graph* holds one (`render_stamps`), told each write so the manifest keeps the file as it is, as *FileTexts*
@@ -883,9 +891,14 @@ tells it; *DrawnAgain* and *RemovalWritten* read and write every drawing through
 	// the file's text from disk for one write, kept nowhere; refused (FileChangedOutside) when changed by hand
 + as_it_is(file: Path): str
 	// the file's text, a hand edit included: what the cells before an edit are found on, which writes nothing
-+ write(file: Path, written: str): RenderStamp
++ revision: int
+	// counted up when whose render wrote a stamped file changes, or a stamp is let go: when rendered_by is worth asking again
++ write(file: Path, written: str, by: RenderedBy | None): RenderStamp
 	// staged beside and swapped in (FileSwap), stamped, told to written; refused (FileChangedOutside) when changed by hand
-+ stamp(file: Path, written: str): RenderStamp
++ stamp(file: Path, written: str, by: RenderedBy | None): RenderStamp
+	// by none keeps whose render the file's stamp already says
++ rendered_by(practice: str): dict[Path, str]
+	// each file still there a render of practice wrote, with the fidelity whose render it was
 + changed_by_hand(file: Path): bool
 	// a file with no stamp has not been written by the graph, so it is read over as it is
 + taken_as_they_are(): list[Path]
@@ -904,11 +917,21 @@ from a person's, about a hundred bytes for each file.
 	// 16 bytes of blake2b over what was written
 + unsure: bool
 	// taken within a clock tick of the file's time, so compared by its hash, as FileTexts judges a racily clean file
++ by: RenderedBy | None
+	// whose render wrote the file; none when the writer did not say
 ----
-+ {static} from_written(file: Path, written: str, clock: Callable[[], int]): RenderStamp
++ {static} from_written(file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int]): RenderStamp
 	// the file's size and modification time as it stands after the write, and the hash of written
 + matches(file: Path): bool
 	// size and modified compared first; the hash only when either differs or the stamp is unsure
+
+## RenderedBy
+
+The practice, by its key, and the fidelity whose render wrote a render-format file, kept on its *RenderStamp*.
+
+------
++ practice: str
++ fidelity: str
 
 # Clean Engineering
 

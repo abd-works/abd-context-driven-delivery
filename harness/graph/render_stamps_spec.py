@@ -10,7 +10,7 @@ from expects import be_false, be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.render_stamps import RenderStamps
+from harness.graph.render_stamps import RenderedBy, RenderStamps
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # A clock a full second after any file's time, so no stamp a spec takes is unsure.
@@ -106,6 +106,41 @@ with description("a render-format file the graph wrote"):
             expect(self.stamps.changed_by_hand(self.drawing)).to(be_true)
 
 
+with description("a render-format file a practice's render wrote"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        self.drawing = self.root / "book-details.drawio"
+        self.stamps = RenderStamps(clock=_LATE)
+        self.stamps.write(self.drawing, _DRAWN, RenderedBy("ux", "mockup"))
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should be answered as that practice's, at the fidelity whose render wrote it"):
+        expect(self.stamps.rendered_by("ux")).to(equal({self.drawing.resolve(): "mockup"}))
+
+    with it("should be none of another practice's"):
+        expect(self.stamps.rendered_by("stories")).to(equal({}))
+
+    with context("that an edit drew it again without saying whose render it is"):
+        with before.each:
+            self.revision = self.stamps.revision
+            self.stamps.write(self.drawing, _DRAWN.replace('id="0"', 'id="1"'))
+
+        with it("should still be the render's that wrote it"):
+            expect(self.stamps.rendered_by("ux")).to(equal({self.drawing.resolve(): "mockup"}))
+
+        with it("should leave the stamps' revision as it was, so nobody asks whose it is again"):
+            expect(self.stamps.revision).to(equal(self.revision))
+
+    with context("that it is gone"):
+        with before.each:
+            self.drawing.unlink()
+
+        with it("should be no practice's"):
+            expect(self.stamps.rendered_by("ux")).to(equal({}))
+
+
 with description("a render-format file the graph never wrote"):
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
@@ -124,3 +159,6 @@ with description("a render-format file the graph never wrote"):
 
     with it("should read as empty when it is not there"):
         expect(self.stamps.read(self.root / "none.drawio")).to(equal(""))
+
+    with it("should be no practice's, without being read"):
+        expect(self.stamps.rendered_by("ux")).to(equal({}))

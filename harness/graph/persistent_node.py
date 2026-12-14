@@ -25,6 +25,7 @@ from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.render_stamps import RenderedBy
 from harness.graph.removal_places import RemovalPlaces
 from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
@@ -889,7 +890,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).removed(self._formats_drawing(drawing), self.persisted_on, [file], before)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing)).removed(self._formats_drawing(drawing), self.persisted_on, [file], before)
 
     def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
         """What the drawing in format beside a file this node is written in draws before operation, an edit the graph has
@@ -898,7 +899,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return None
         drawing, file = drawn
-        again = DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format))
+        again = DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing))
         kept = again.before_removal if operation == "remove" else again.before
         return kept(self._formats_drawing(drawing), self.persisted_on, file, root, self.graph_path)
 
@@ -916,7 +917,7 @@ class PersistentNode(ModelNode):
         if kept is None:
             return False
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).renamed(self._formats_drawing(drawing), self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing)).renamed(self._formats_drawing(drawing), self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of
@@ -927,7 +928,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).drawn_from_graph(self._formats_drawing(drawing), self.persisted_on, [file])
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format), self._rendered_by(drawing)).drawn_from_graph(self._formats_drawing(drawing), self.persisted_on, [file])
 
     def _rendered_in(self, format: str, change: NodeChange) -> bool:
         """Write change, an edit this kind renders, in format, a format the node is written in besides its own file's,
@@ -1110,9 +1111,21 @@ class PersistentNode(ModelNode):
         """The practice's formats as the fidelity whose file drawing is draws them (``PracticeFormats.writing``), so a
         format each fidelity draws with an adapter of its own, such as UX's Claude artifact, is drawn by that
         fidelity's."""
+        return self._practice.formats.writing(self._from_source_root(drawing))
+
+    def _rendered_by(self, drawing: Path) -> RenderedBy | None:
+        """The practice and fidelity whose render drawing is, kept on its stamp as it is drawn again (*RenderedBy*): the
+        fidelity whose declared outputs name the drawing, as it is chosen to draw it (``_formats_drawing``); none when no
+        fidelity names it, which keeps whose its stamp already says."""
+        practice = self._practice
+        relative = self._from_source_root(drawing)
+        fidelity = next((fidelity for fidelity in practice.fidelities if fidelity.declared.includes(relative)), None) if practice is not None else None
+        return RenderedBy(practice.key, fidelity.name) if fidelity is not None else None
+
+    def _from_source_root(self, drawing: Path) -> str:
+        """drawing as a path from the folder the practice is read from, or as it is when it is outside that folder."""
         root = self._source_root.resolve()
-        relative = drawing.resolve().relative_to(root).as_posix() if drawing.resolve().is_relative_to(root) else str(drawing)
-        return self._practice.formats.writing(relative)
+        return drawing.resolve().relative_to(root).as_posix() if drawing.resolve().is_relative_to(root) else str(drawing)
 
     def _drawing_beside(self, file: Path, format: str) -> Path | None:
         """The drawing in format beside file, where a render of it saves it: the file a fidelity format is chosen for

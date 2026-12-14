@@ -13,7 +13,7 @@ from harness.graph.change_log import ChangeLog, NodeChange
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.drawn_ids import DrawnKeys
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.render_stamps import RenderStamps
+from harness.graph.render_stamps import RenderedBy, RenderStamps
 from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, KeepingFormats, PartDrawingFormats
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.markdown.format import Format
@@ -45,6 +45,14 @@ with description("a drawing the graph drew from its model") as self:
 
     with it("should keep the stamp of what it wrote"):
         expect(self.stamps.changed_by_hand(self.drawing)).to(equal(False))
+
+    with context("drawn again for an edit that says whose render the drawing is"):
+        with before.each:
+            graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift")))
+            DrawnAgain(self.stamps, self.drawing, _DRAWIO, RenderedBy("clean_engineering", "model")).drawn_from_graph(self.formats, graph, [self.file])
+
+        with it("should keep on its stamp the practice and fidelity whose render it is"):
+            expect(self.stamps.rendered_by("clean_engineering")).to(equal({self.drawing.resolve(): "model"}))
 
     with context("drawn again with the graph changed in nothing it draws"):
         with it("should render it again from the model, keeping no render of it"):

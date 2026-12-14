@@ -139,19 +139,23 @@ class UxReading(PracticeReading):
         return files_read_under(root, _UxMapFiles(self).suffixes)
 
     def holds_none_of_its_model(self, file: Path) -> bool:
-        """Whether file, a drawing or a board under the root, holds no UX map, as the map the reading keeps of it says
-        (``maps``), read again once it was written since: every practice draws its model in those formats, so a drawing
-        or board that draws no UX screen is another practice's, such as a story map in an epic's ``.context``. A page,
-        a canvas or a document is UX's by where it is written, since a story canvas or a hand-written mockup page holds
-        no map. A drawing that holds a map the format cannot read is not answered so, since it is kept among the files
-        that could not be read."""
+        """Whether file, a drawing or a board under the root, holds no UX map: every practice draws its model in those
+        formats, so a drawing or board that draws no UX screen is another practice's, such as a story map in an epic's
+        ``.context``. In a format UX's current group is written in, the map the reading keeps of it says (``maps``),
+        read again once it was written since; a drawing that holds a map the format cannot read is not answered so,
+        since it is kept among the files that could not be read. In a render format, which the graph never reads (CDR
+        0006), it holds none unless a render of UX's wrote it, as the graph's render stamps say (*RenderStamps*
+        ``rendered_by``), so it is told without reading it. A page, a canvas or a document is UX's by where it is
+        written, since a story canvas or a hand-written mockup page holds no map."""
         map_files = _UxMapFiles(self)
         drawn = Format.from_extension(file.suffix).group in Format.WRITTEN_TOGETHER
-        if self.in_graph is None or not drawn or file.suffix.lower() not in map_files.suffixes:
+        if self.in_graph is None or not drawn:
             return False
         root, resolved = self.root.resolve(), file.resolve()
         if root not in resolved.parents:
             return False
+        if file.suffix.lower() not in map_files.suffixes:
+            return resolved not in self.graph.render_stamps.rendered_by(self.practice.key)
         try:
             return self.maps.of(resolved.relative_to(root).as_posix()) is None
         except map_files.not_a_map_failures:

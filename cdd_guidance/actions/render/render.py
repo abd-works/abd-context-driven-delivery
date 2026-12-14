@@ -13,6 +13,7 @@ from harness.guidance_actions import GuidanceArg, GuidanceAction, WorkedGuidance
 from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
+from harness.graph.render_stamps import RenderedBy
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
 from harness.installation.published_links import ArtifactAddress
 from itertools import chain
@@ -93,7 +94,7 @@ class Render(GuidanceAction):
                 return worked
             if not paths:
                 return AnsweredContent(worked.render(format, content, source))
-            return self._with_supplement_records(worked, self._render_files(worked, format, paths, source))
+            return self._with_supplement_records(worked, self._stamped(worked, self._render_files(worked, format, paths, source)))
 
         if paths:
             self.work.each(lambda worked: self._refuse_undeclared(worked, Format(format)))
@@ -145,6 +146,23 @@ class Render(GuidanceAction):
         if not isinstance(worked, FidelityGuidance):
             return saved.save(worked.render_files(format, paths, source, saved.previous))
         return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)))
+
+    def _stamped(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
+        """result, with each drawing or board it saved in a render format of worked, a fidelity in a session, stamped in
+        the session's knowledge graph as written by that fidelity's render (*RenderStamps*, *RenderedBy*): the graph
+        never reads a render format (CDR 0006), so the stamp is how a fidelity tells its own drawing from another
+        practice's that its declared paths name too, such as a story map's drawing in an epic's .context. A drawing in
+        the fidelity's current format is read by the graph instead, and a design canvas is kept in versions of its own."""
+        session = worked.practice_guidance.session if isinstance(worked, FidelityGuidance) else None
+        if session is None:
+            return result
+        current = set(session.format_settings.current_of(worked).formats)
+        drawn = [file for file in result.saved if Format.from_extension(file.suffix).is_written_with_its_group and Format.from_extension(file.suffix) not in current]
+        stamps = session.graph.render_stamps
+        by = RenderedBy(worked.practice_guidance.key, worked.name)
+        for file in (file for file in drawn if file.is_file()):
+            stamps.stamp(file, stamps.as_it_is(file), by)
+        return result
 
     def _with_supplement_records(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
         """result, a render of files at worked, naming what the supplements of the fidelity keep in the session about
