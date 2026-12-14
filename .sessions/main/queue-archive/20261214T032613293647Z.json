@@ -1,0 +1,26 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:26:13.293647+00:00",
+  "prompts": [
+    {
+      "id": "ec5646dd2a51",
+      "text": "From the review of card 40166414f33d (7ad3eb299): in harness/graph/settled_heap.py, _leave_whole_settle sets self._waiting under the lock but starts the thread after releasing it, so a stop_waiting in that gap fails with 'cannot join thread before it is started'. Start the thread inside the lock. Test first by calling stop_waiting between the set and the start (a fake thread that records the order).",
+      "steps": [
+        {
+          "text": "Red example: stop_waiting between the set and the start",
+          "state": "pending"
+        },
+        {
+          "text": "Start the thread inside the lock",
+          "state": "pending"
+        },
+        {
+          "text": "Run settled_heap_spec; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Graph",
+      "title": "The heap walk thread starts inside the lock"
+    }
+  ]
+}

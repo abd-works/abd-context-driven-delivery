@@ -266,3 +266,52 @@ the answer's edges the nodes' ids as it restores them.
 | Free memory Python's allocator keeps | 200-520 MB | Python keeps an arena while any block in it is used; only a worker started again gives it back. The idle stop (card c890c6a84557) does that after 10 minutes with no order |
 | The last answer's edges, ids decoded from the file | about 48 MB until the first whole answer | With card b9425cd866d9 |
 | A check of one code file | 22-25 s in the worker | A defect of its own: `harness/graph/node_lines.py` with one line added; queued for the lead |
+
+# Restoring the saved graph straight into nodes, measured before and after — 2026-12-13
+
+Card b9425cd866d9, robot Graph. Code changed: commits 63508686a and 013199011.
+
+**Short answer.** A server start and a worker start no longer hold the saved graph's records beside the graph. The file
+is read from disk a piece at a time, each node is made once straight from its record, and each edge is recorded as the
+link between the two nodes it names, so the peak is the graph itself plus the record being read. Opening main's graph
+peaks at 761 MB instead of 1,298 MB, and the worker's restore at 943 MB instead of 1,231 MB. The file is unchanged: it
+keeps every node's whole id, readable by a person.
+
+## How it was measured
+
+- A copy of main's saved graph (`.sessions/main/graph.json`, 247 MB: 105,799 nodes, 450,082 edges) in the chat's
+  scratchpad, read in a Python process of its own with nothing else in it, so the live server's file was never held.
+- **Server start:** the server's own open path, `GraphReads.open_saved`, on a graph of every practice. **Worker
+  start:** a kept worker's start on a refresh order naming that file with its time and size, as `KeptGraph._built_anew`
+  runs it: the graph held from the order (`GraphBuild.hold_sent`), then the answer it keeps (*AnsweredGraph*).
+- Peak private bytes are Windows' peak commit of the process (`PeakPagefileUsage`); held is the private bytes after a
+  collection. Each figure is two runs; runs varied by under 5 %.
+- **Not measured:** a whole throwaway cdd server (`python -m harness.mcp`) on a clone. The two code paths above are the
+  whole of what changed, measured alone; a server's own peak also counts everything else it holds, which this change
+  does not touch.
+- The restored graph was saved again before and after the change and compared: the same nodes, edges and violations,
+  and each parent's edges of one kind in the same order. Only the order of one kind's edges across different parents
+  changed: an edge reaching a node of a practice later in the file is recorded once every node is made, so those edges
+  come last in their kind's list. The next save writes them there, and restores after it keep that order.
+
+## Before and after
+
+| Step | Before | After | Change |
+|---|---|---|---|
+| Server start: open the saved graph, time | 2.9 s | 2.8 s | <span style="color:gray">about the same</span> |
+| Server start: peak private bytes | 1,298 MB | 761 MB | <span style="color:green">better</span>, 537 MB less |
+| Server start: held once open | 960 MB | 755 MB | <span style="color:green">better</span>, 205 MB less |
+| Worker start: hold the order's graph, time | 4.2 s | 3.1-3.2 s | <span style="color:green">better</span> |
+| Worker start: hold the order's graph, peak | 1,193 MB | 765 MB | <span style="color:green">better</span>, 428 MB less |
+| Worker start: with the answer it keeps, time | 6.7-6.9 s | 6.2-6.6 s | <span style="color:gray">about the same</span> |
+| Worker start: with the answer it keeps, peak | 1,231 MB | 943 MB | <span style="color:green">better</span>, 288 MB less |
+| Worker start: held once ready | 1,216 MB | 939 MB | <span style="color:green">better</span>, 277 MB less |
+| Copies of node ids in the worker's last answer's edges | one decoded copy of each end, about 48 MB | none: the nodes' own ids | <span style="color:green">better</span> |
+
+**Why less is held after, not only at the peak.** Decoding the whole file left Python's allocator holding the memory
+the records used, about 200 MB, which it keeps for reuse rather than handing back. A record at a time leaves no such
+heap behind. The worker also no longer keeps the order's decoded file while it works out the answer it keeps.
+
+**What is left.** The worker's answer (*AnsweredGraph*) is still a second, saved copy of every node's record and every
+edge, about 180 MB, kept so a refresh answers only what changed; its ids are now the nodes' own. The server's reading of
+a worker's whole answer goes the same way as the open (`GraphPractices.hold_file`).

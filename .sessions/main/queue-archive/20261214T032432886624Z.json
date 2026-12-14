@@ -1,0 +1,26 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:24:32.886624+00:00",
+  "prompts": [
+    {
+      "id": "fe0ae5526113",
+      "text": "From card 0ac705f75cda: ComparedFacts.record is about 0.36 s of a plain one-file code check in the kept worker. Profile it on the clone in the lead's scratchpad and cut what it records beyond the changed file's operations. Before and after in the performance plan.",
+      "steps": [
+        {
+          "text": "Profile ComparedFacts.record on a one-file check",
+          "state": "pending"
+        },
+        {
+          "text": "Red budget example; cut it",
+          "state": "pending"
+        },
+        {
+          "text": "Before and after; run the touched unit specs; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Speed",
+      "title": "ComparedFacts.record in the worker takes less of a check"
+    }
+  ]
+}

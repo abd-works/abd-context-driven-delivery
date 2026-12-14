@@ -24,7 +24,8 @@ from harness.graph import graph_worker
 from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, FROZEN_GROWTH_BEFORE_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.load_scope import LoadScope
-from harness.graph.saved_graph import GRAPH_FILE_NAME, GraphChanges, SavedGraph, file_stamp
+from harness.graph.edge import Edge, EdgeType
+from harness.graph.saved_graph import GRAPH_FILE_NAME, GraphChanges, SavedGraph, SavedNode, SavedPractice, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.project_guidelines import PACKAGE_PREFIX
@@ -472,6 +473,37 @@ with description("a kept graph worker's order that saves the graph"):
     with context("that does not save it"):
         with it("should note no save"):
             expect(_kept_worker_note_of_its_order(saves=False)[0]).to(equal(None))
+
+
+def _kept_worker_restored_from_the_saved_file() -> list[bool]:
+    """Have a kept worker carry out a refresh whose order names a graph's saved file, holding a class that owns two
+    operations, that reads no file again; whether each edge of the answer it keeps names its ends by the very id objects its nodes are named by."""
+    folder = Path(SPEC_FOLDERS.made())
+    saved = folder / GRAPH_FILE_NAME
+    cart, total, count = "clean_engineering:OoadClass:src/shop.py:Cart", "clean_engineering:Operation:src/shop.py:total:Cart", "clean_engineering:Operation:src/shop.py:count:Cart"
+    nodes = [SavedNode({"node_id": node_id, "name": node_id.rpartition(":")[2], "type": kind, "practice": "clean_engineering", "file": "src/shop.py", "line": 1, "end_line": 1, "stage": "", "facts": {}}) for node_id, kind in [(cart, "OoadClass"), (total, "Operation"), (count, "Operation")]]
+    owns = EdgeType("owns", 2, "direct")
+    SavedGraph([], {"clean_engineering": SavedPractice.from_fields("clean_engineering", str(folder), {}, nodes, [Edge(owns, cart, total), Edge(owns, cart, count)], [])}).written_at(saved)
+    try:
+        graph = Graph()
+        graph.scope = LoadScope(folder).refreshing([])
+        graph.practices.choose({graph.practices.held["clean_engineering"]: folder})
+        order = BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), saved, file_stamp(saved))
+        (folder / "order.json").write_text(order.text, encoding="utf-8")
+        kept = KeptGraph()
+        kept.carry_out(str(folder / "order.json"), str(folder / "answer.json"), str(folder / "changes.json"))
+        answered = kept.last_answer.practices["clean_engineering"]
+        ids = {node.node_id: node.node_id for node in answered.nodes}
+        return [edge.parent is ids[edge.parent] and edge.child is ids[edge.child] for edge in answered.edges]
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# Card b9425cd866d9: a worker restored from the saved file kept its last answer's edges with the ids of their ends as
+# decoded from the file, about 620,000 copies of 106,000 ids, 48 MB, until its first whole answer made them again.
+with description("a kept graph worker that restored the graph its order names from the saved file"):
+    with it("should keep each edge of its answer by the ids its nodes hold, never a copy of them"):
+        expect(_kept_worker_restored_from_the_saved_file()).to(equal([True, True]))
 
 
 _STORY_MAP_FILE = ".context/story-map.md"

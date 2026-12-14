@@ -1,0 +1,91 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:22:18.435818+00:00",
+  "prompts": [
+    {
+      "id": "f5e130434d52",
+      "text": "The person, 2026-12-13: Take on the guidance panel and the Knowledge Graph app refactor for Increment 1. Read the whole brief first: .sessions/main/brief-guidance-panel-increment-1.md. It names the 13 stories, the agreed file tree, and six mistakes already made on this work that you must not repeat. Start by moving GuidanceSelection from space/session/practices/guidance_selection.py into harness/guidance/selection.py as it is, update every caller, and leave no alias. Keep your answers to the person short: a file tree or a list, not an essay.",
+      "steps": [
+        {
+          "text": "Move GuidanceSelection (with StageSelection, PracticeSelection, FormatGroup) from space/session/practices/guidance_selection.py to harness/guidance/selection.py as is; update every caller, no alias; run touched specs; commit --only and push",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Domain methods named in the brief's tree: FidelityGuidance is_selected/select, Rule is_on/turn_on/violation_count, Session version/after/select, fix_sending chat/choose_chat, panes.py, graph set_filter/toggle_show_rules, model_node adapter; red examples first (overlay cdd_architecture)",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Views beside their classes (harness/guidance/app, space/session/app, harness/panes/app, space/guidance_panel/app), moved from files-page-view.tsx toggles; KG App.tsx mounts GuidancePanelView for real (Flow A), then stop for the person",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "ux"
+            ],
+            "fidelities": [
+              "ux-front-end-code"
+            ],
+            "formats": [
+              "typescript"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[human review] The person verifies the guidance panel mounted across the top of the Knowledge Graph app",
+          "state": "pending",
+          "title": "Does the KG app show the guidance panel across its top and filter by it?"
+        },
+        {
+          "text": "Story tests for the 13 stories in their story_tests folders and the stubbed unit specs; run touched specs; commit --only and push",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-acceptance-tests"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        }
+      ],
+      "robot": "Panel",
+      "title": "The guidance panel, and the KG app mounting it (Increment 1)"
+    }
+  ]
+}

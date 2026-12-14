@@ -1,11 +1,11 @@
 # Graph rule validation
 
-**Generated:** 2026-12-14 03:16:19 UTC
+**Generated:** 2026-12-14 03:20:38 UTC
 **Project:** abd-context-driven-delivery
 **Action:** validate (graph JSON + AI rules)
 
 **Graph sources:**
-- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T031619\graph.json`
+- `C:\dev\abd-context-driven-delivery\.sessions\main\.context\checked-graphs\clean-engineering-code-20261214T032038\graph.json`
 
 **The session's graph also held, and practice-wide rules compared against:**
 - `.`
@@ -90,7 +90,9 @@
 
 ## Summary
 
-**No graph rule violations.** All scanned graph rules passed.
+**Total graph violations:** 1
+**Rules with graph hits:** 1
+**Candidates for the judge to read:** 15. A rule that requires a judge listed each; none is a violation until the judge reads it and fails it.
 **AI rules in scope:** 40
 
 ## Rules
@@ -241,6 +243,14 @@ Rule text: [clean_engineering/clean_engineering.md:431](C:\dev\abd-context-drive
 
 Rule text: [tdd/tdd.md:227](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\tdd\tdd.md#L227)
 
+**Candidates for the judge to read:** 5
+
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L54): Operation `practice`: No observation or step reaches the public operation 'practice', directly or through an operation it invokes: add a test that invokes it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L72): Operation `node`: No observation or step reaches the public operation 'node', directly or through an operation it invokes: add a test that invokes it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L85): Operation `edge`: No observation or step reaches the public operation 'edge', directly or through an operation it invokes: add a test that invokes it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L99): Operation `violation`: No observation or step reaches the public operation 'violation', directly or through an operation it invokes: add a test that invokes it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L103): Operation `finished`: No observation or step reaches the public operation 'finished', directly or through an operation it invokes: add a test that invokes it.
+
 ### `class-demonstrated-by-a-test`
 
 Rule text: [tdd/tdd.md:228](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\tdd\tdd.md#L228)
@@ -256,3 +266,35 @@ Rule text: [tdd/tdd.md:230](C:\dev\abd-context-driven-delivery\cdd_guidance\prac
 ### `every-branch-taken-by-a-test`
 
 Rule text: [tdd/tdd.md:231](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\tdd\tdd.md#L231)
+
+### `check-use-the-graph-cannot-see`
+
+Rule text: [clean_engineering/clean_engineering.md:312](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\clean_engineering.md#L312)
+
+**Candidates for the judge to read:** 5
+
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L54): Operation `practice`: Operation 'practice': no use the graph can see, but 1 calls in the files that could reach it are made on values no type says, and one may reach it. Read them, and delete it with its specs if none reaches it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L72): Operation `node`: Operation 'node': no use the graph can see, but 1 calls in the files that could reach it are made on values no type says, and one may reach it. Read them, and delete it with its specs if none reaches it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L85): Operation `edge`: Operation 'edge': no use the graph can see, but 1 calls in the files that could reach it are made on values no type says, and one may reach it. Read them, and delete it with its specs if none reaches it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L99): Operation `violation`: Operation 'violation': no use the graph can see, but 1 calls in the files that could reach it are made on values no type says, and one may reach it. Read them, and delete it with its specs if none reaches it.
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L103): Operation `finished`: Operation 'finished': no use the graph can see, but 1 calls in the files that could reach it are made on values no type says, and one may reach it. Read them, and delete it with its specs if none reaches it.
+
+### `limit-operation-parameters`
+
+Rule text: [clean_engineering/clean_engineering.md:285](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\clean_engineering.md#L285)
+
+**Graph violations:** 1
+
+- [X] **ERROR** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L39): Operation `__init__`: Operation '__init__' takes 4 parameters (maximum 3, excluding self).
+
+### `put-logic-on-the-owning-resource`
+
+Rule text: [clean_engineering/clean_engineering.md:275](C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\clean_engineering.md#L275)
+
+**Candidates for the judge to read:** 5
+
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L31): OoadClass `RecordsRestored`: Class 'RecordsRestored' looks up a 'EdgeType' by name (in edge). Read whether 'RecordsRestored' should hold the EdgeType it means, handed to it (association), or own it as a part it builds once and keeps (composition).
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L31): OoadClass `RecordsRestored`: Class 'RecordsRestored' builds a 'Node' on each call (in node), from strings or dicts. Read whether 'RecordsRestored' should own it: a part it builds once and keeps (composition), or a Node handed to it and held (association).
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L31): OoadClass `RecordsRestored`: Class 'RecordsRestored' looks up a 'PracticeGuidance' by name (in __init__, _held, practice). Read whether 'RecordsRestored' should hold the PracticeGuidance it means, handed to it (association), or own it as a part it builds once and keeps (composition).
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L31): OoadClass `RecordsRestored`: Class 'RecordsRestored' looks up a 'Source' by name (in node). Read whether 'RecordsRestored' should hold the Source it means, handed to it (association), or own it as a part it builds once and keeps (composition).
+- [?] **CANDIDATE** **[graph rule]** - [harness/graph/records_restored.py](C:\dev\abd-context-driven-delivery\harness\graph\records_restored.py#L31): OoadClass `RecordsRestored`: Class 'RecordsRestored' looks up a 'Violation' by name (in _restore_violations, _violations, violation). Read whether 'RecordsRestored' should hold the Violation it means, handed to it (association), or own it as a part it builds once and keeps (composition).

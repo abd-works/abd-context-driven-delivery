@@ -80,6 +80,17 @@ class EdgeType:
             order = _DIRECT_KIND_ORDER if display == "direct" else _RELATIONSHIP_KIND_ORDER
         return cls(kind, order, display)
 
+    @classmethod
+    def from_record(cls, record: EdgeRecord) -> EdgeType:
+        """The type of the kind, place and display a saved edge record names, the one every record naming them shares:
+        a restore of this repository's graph reads 400,000 edges of a few dozen types, and made a type for each (card
+        2f5349326f11)."""
+        written = (record["kind"], record.get("order") or 0, record.get("display") or "direct")
+        edge_type = _TYPES_RECORDED.get(written)
+        if edge_type is None:
+            edge_type = _TYPES_RECORDED[written] = cls(str(written[0]), int(written[1]), str(written[2]))
+        return edge_type
+
 
 # The type of each kind, place and display a saved edge record names, made once: no edge changes the type it holds.
 _TYPES_RECORDED: dict[tuple, EdgeType] = {}
@@ -104,14 +115,9 @@ class Edge(Generic[End]):
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> Edge[str]:
-        """The edge a saved record keeps, its ends by their ids. Its type is the one every record of the same kind, place
-        and display shares: a restore of this repository's graph reads 400,000 edges of a few dozen types, and made a
-        type for each (card 2f5349326f11)."""
-        written = (record["kind"], record.get("order") or 0, record.get("display") or "direct")
-        edge_type = _TYPES_RECORDED.get(written)
-        if edge_type is None:
-            edge_type = _TYPES_RECORDED[written] = EdgeType(str(written[0]), int(written[1]), str(written[2]))
-        return Edge(edge_type, str(record["parent"]), str(record["child"]), record.get("facts"))
+        """The edge a saved record keeps, its ends by their ids, of the type every record of the same kind, place and
+        display shares (``EdgeType.from_record``)."""
+        return Edge(EdgeType.from_record(record), str(record["parent"]), str(record["child"]), record.get("facts"))
 
     def compared_as(self) -> tuple:
         """What tells the edge apart when a refresh compares edges: its ends by their identities, its kind and its facts.

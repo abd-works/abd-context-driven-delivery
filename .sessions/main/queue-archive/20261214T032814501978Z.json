@@ -1,0 +1,37 @@
+{
+  "chat": "675abeb0-44f6-4741-a14b-1c2fc4eb4354",
+  "taken_off": "2026-12-14T03:28:14.501978+00:00",
+  "prompts": [
+    {
+      "id": "a6d28f57b549",
+      "text": "The person's order, 2026-12-13, memory 4. From the memory breakdown (.sessions/main/memory-breakdown.md): practices a session has switched off are read, held and saved anyway, about 150-200 MB a graph. Read, hold and save only the practices the session has switched on; switching one on reads it in. Test first: a session with BDD off holds no BDD nodes and its saved graph names none.",
+      "steps": [
+        {
+          "text": "Red example: a practice switched off is neither held nor saved",
+          "state": "pending"
+        },
+        {
+          "text": "Read, hold and save only switched-on practices; read one in when it is switched on",
+          "state": "pending"
+        },
+        {
+          "text": "Measure before and after; run the touched unit specs; commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-13: start by checking the problem is real. The 150-200 MB is an estimate from the memory breakdown, never measured on its own. First measure, on a copy of the saved graph and a session with a practice switched off: does the server or worker read, hold or save that practice's nodes, and how many MB? If it holds none, report that and close the card with no code change. Only if it does, fix it as the card says.",
+          "state": "pending",
+          "title": "Check the problem is real before fixing it"
+        },
+        {
+          "text": "[interruption] From .sessions/main/memory-breakdown.md: the main session switches on only Stories and Clean Engineering, yet its graph holds BDD (83 MB of nodes and edges, 212 MB restored alone), DDD and UX (about 70 MB each). It also says Clean Engineering's rules read BDD's calls, so BDD cannot simply be left out: find what those rules need from BDD and keep only that, or decide with the lead.",
+          "state": "pending",
+          "title": "What the breakdown already says about switched-off practices"
+        }
+      ],
+      "is_done": false,
+      "robot": "Graph",
+      "title": "Hold only the practices a session switches on"
+    }
+  ]
+}

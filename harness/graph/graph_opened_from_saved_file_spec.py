@@ -1,0 +1,119 @@
+"""A graph opened from the graph saved for its folder, as the cdd server opens a session's graph when it starts: each
+node made once, straight from its record as the file is read, and each edge between the two nodes it joins, so the
+read never holds the whole file's records beside the graph. Opened from the file read whole, main's graph of 247 MB
+peaked at 1.3 GB of private bytes before its records were let go (card b9425cd866d9)."""
+
+import shutil
+from pathlib import Path
+from unittest.mock import patch
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.edge import Edge, EdgeType
+from harness.graph.graph import Graph
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedNode, SavedPractice
+from harness.graph.violation import Violation
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+_STORY = "stories:Story:.:Fill Cart"
+_SCENARIO = "stories:Scenario:.:Fill Cart:Add one book"
+_CART = "clean_engineering:OoadClass:src/shop.py:Cart"
+_ORDER = "clean_engineering:OoadClass:src/shop.py:Order"
+_TOTAL = "clean_engineering:Operation:src/shop.py:total:Cart"
+_HAS = EdgeType("has", 2, "direct")
+_REALIZED = EdgeType("realizedBy", 12, "relationship")
+_OWNS = EdgeType("owns", 2, "direct")
+
+
+def _node(node_id: str, node_type: str, practice: str, facts: dict | None = None) -> SavedNode:
+    return SavedNode({"node_id": node_id, "name": node_id.rpartition(":")[2], "type": node_type, "practice": practice, "file": "src/shop.py", "line": 3, "end_line": 9, "stage": "", "facts": facts or {}})
+
+
+def _saved(folder: Path) -> SavedGraph:
+    """Stories, then Clean Engineering, as a saved graph keeps them: a story realized by two classes of the practice
+    after it and a scenario of its own between them, and a class owning an operation with a violation on it."""
+    stories = SavedPractice.from_fields("stories", str(folder), {}, [_node(_STORY, "Story", "stories", {"description_text": "Fill a cart."}), _node(_SCENARIO, "Scenario", "stories")], [
+        Edge(_HAS, _STORY, _SCENARIO),
+        Edge(_REALIZED, _STORY, _CART, {"named_on": ["4"]}),
+        Edge(_REALIZED, _STORY, _SCENARIO),
+        Edge(_REALIZED, _STORY, _ORDER),
+    ], [])
+    hit = Violation.from_data({"rule": "hide-inner-details", "practice": "clean_engineering", "node_id": _CART, "subject": "Cart", "location": "src/shop.py", "line": 3, "end_line": 9, "message": "Cart shows its insides.", "severity": "error", "scope": "paths", "source": []})
+    engineering = SavedPractice.from_fields("clean_engineering", str(folder), {}, [_node(_CART, "OoadClass", "clean_engineering"), _node(_ORDER, "OoadClass", "clean_engineering"), _node(_TOTAL, "Operation", "clean_engineering")], [Edge(_OWNS, _CART, _TOTAL)], [hit])
+    return SavedGraph([], {"stories": stories, "clean_engineering": engineering})
+
+
+def _opened(folder: Path) -> tuple[Graph, int, int]:
+    """A graph opened on folder from the graph saved there, with how many saved nodes and how many edges between ids
+    were made of the file's records as it was read."""
+    nodes_made, edges_made = [], []
+    node_made, edge_made = SavedNode.__init__, Edge.from_record.__func__
+
+    def node_counted(node: SavedNode, record: dict) -> None:
+        nodes_made.append(record)
+        node_made(node, record)
+
+    def edge_counted(cls: type, record: dict) -> Edge:
+        edges_made.append(record)
+        return edge_made(cls, record)
+
+    graph = Graph()
+    graph.kept_in = folder
+    with patch.object(SavedNode, "__init__", node_counted), patch.object(Edge, "from_record", classmethod(edge_counted)):
+        graph.reads.open_saved(folder)
+    return graph, len(nodes_made), len(edges_made)
+
+
+def _children(graph: Graph, node_id: str, kind: str) -> list[str]:
+    parent = graph.node(node_id)
+    return [edge.child.node_id for edge in graph.edges.from_parent(kind, parent)]
+
+
+with description("a graph opened from the graph saved for its folder"):
+    with before.each:
+        self.folder = Path(SPEC_FOLDERS.made())
+        self.file = self.folder / GRAPH_FILE_NAME
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that keeps two practices, the first linked to nodes of the second"):
+        with before.each:
+            _saved(self.folder).written_at(self.file)
+            self.graph, self.nodes_made, self.edges_made = _opened(self.folder)
+
+        with it("should hold every node the file keeps"):
+            expect(sorted(node.node_id for node in [*self.graph.practices.named("stories").reading.in_graph.nodes(), *self.graph.practices.named("clean_engineering").reading.in_graph.nodes()])).to(equal(sorted([_STORY, _SCENARIO, _CART, _ORDER, _TOTAL])))
+
+        with it("should hold each node's facts as the file keeps them"):
+            expect(self.graph.node(_STORY).data).to(equal({"description_text": "Fill a cart."}))
+
+        with it("should hold an edge from the first practice to a node of the second, with its facts"):
+            edge = self.graph.edges.from_parent("realizedBy", self.graph.node(_STORY))[0]
+            expect((edge.child.node_id, edge.facts)).to(equal((_CART, {"named_on": ["4"]})))
+
+        with it("should keep a node's edges of one kind in the order the file keeps them, those reaching the second practice among them"):
+            expect(_children(self.graph, _STORY, "realizedBy")).to(equal([_CART, _SCENARIO, _ORDER]))
+
+        with it("should hold the edges within the second practice"):
+            expect(_children(self.graph, _CART, "owns")).to(equal([_TOTAL]))
+
+        with it("should hold the violations the file keeps on each node"):
+            expect([violation.message for violation in self.graph.node(_CART).violations]).to(equal(["Cart shows its insides."]))
+
+        with it("should make each node straight from its record, never a saved node beside it"):
+            expect(self.nodes_made).to(equal(0))
+
+        with it("should make each edge between the nodes it joins, never an edge between their ids beside it"):
+            expect(self.edges_made).to(equal(0))
+
+    with context("that ends inside a record"):
+        with before.each:
+            _saved(self.folder).written_at(self.file)
+            self.file.write_text(self.file.read_text(encoding="utf-8")[:-200], encoding="utf-8")
+            self.graph, _, _ = _opened(self.folder)
+
+        with it("should hold no node of the file"):
+            expect(self.graph.node(_STORY)).to(equal(None))

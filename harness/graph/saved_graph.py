@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import threading
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable, NotRequired, TypeAlias, TypedDict
+from typing import TYPE_CHECKING, Any, Callable, NotRequired, Protocol, TypeAlias, TypedDict
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.save_turns import SAVE_TURNS
@@ -120,6 +122,23 @@ class PracticeChangesRecord(TypedDict):
     edges: list[EdgeRecord]
     violations: dict[str, list[ViolationData]]
     root_facts: NodeFacts | None
+
+
+class SavedRecordsTaker(Protocol):
+    """What a graph file's records are handed to as each is read (*SavedGraphRecords*), such as the graph that holds
+    them: each practice as the file names it, then that practice's nodes, edges and violations, one record at a time,
+    so no record outlives its own taking."""
+
+    def practice(self, key: str, source_root: str, root_facts: NodeFacts) -> bool:
+        """Begin taking the practice called key, read from source_root, with the facts about it as a whole; whether its
+        records are taken, the others being read past."""
+        ...
+
+    def node(self, record: NodeRecord) -> None: ...
+
+    def edge(self, record: EdgeRecord) -> None: ...
+
+    def violation(self, record: ViolationData) -> None: ...
 
 
 class SavedGraphOutdated(Exception):
@@ -267,13 +286,6 @@ class SavedPractice:
             [edge.saved for edge in SAVE_TURNS.through(edges)],
             [violation for node in nodes for violation in node.violations],
         )
-
-    def let_go(self) -> None:
-        """Let go of the nodes, edges and violations this saved practice holds, one at a time, giving way between them
-        on a run in the background (``BACKGROUND_RUNS.through``), once a graph holds what it keeps of them."""
-        for records in (self.nodes, self.edges, self.violations):
-            for _ in BACKGROUND_RUNS.through(range(len(records))):
-                records.pop()
 
     @classmethod
     def from_record(cls, name: str, record: PracticeRecord) -> SavedPractice:
@@ -513,13 +525,6 @@ class SavedGraph:
         it was loaded with: what a validation report keeps beside it, so the board shows each violation on its node."""
         return SavedGraph(self.overlays, {name: practice.violated for name, practice in self.practices.items()})
 
-    def let_go(self) -> None:
-        """Let go of every practice's nodes, edges and violations, a record at a time (``SavedPractice.let_go``), once a
-        graph holds what it keeps of them: a saved graph of 97 000 nodes and 400 000 edges let go of at once held the
-        interpreter for 200 ms after a warm read had restored it (#210). It holds none of them after."""
-        for practice in self.practices.values():
-            practice.let_go()
-
     def of_practices(self, keys: list[str]) -> SavedGraph:
         """This saved graph holding only the practices keys names."""
         return SavedGraph(self.overlays, {key: self.practices[key] for key in keys if key in self.practices})
@@ -712,6 +717,48 @@ class SavedFiles:
         return sorted({"/".join(folder.split("/")[:2]) or "." for folder in beside})
 
 
+class SavedGraphRecords:
+    """A graph file read a record at a time into what takes its records (*SavedRecordsTaker*): each practice's nodes,
+    edges and violations are handed on as each is read from disk, a piece at a time (``JsonPartsRead.of_file``), and
+    let go of once taken, so the read holds no more than the record it is on beside what takes them. Main's graph of
+    247 MB read whole, then restored, held 1.3 GB of private bytes at the peak of every server and worker start (card
+    b9425cd866d9). What it answers is what the file says of itself, its practices with their roots and no records."""
+
+    # Which of a practice's arrays hands its records to which of the taker's operations.
+    _TAKEN_BY = {"nodes": "node", "edges": "edge", "violations": "violation"}
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def restored_into(self, taker: SavedRecordsTaker) -> SavedGraph:
+        """Hand each record of the file to taker as it is read; the saved graph the file holds, without its records.
+        A graph of this process saved there writes the changes it holds first (*UnsavedGraphs*). ``SavedGraphOutdated``
+        for a file of another shape, before any record is taken; ``ValueError`` for one that is not JSON, and
+        ``GraphManifestUnreadable`` for a manifest that cannot be read, once taker took what was read before it."""
+        UNSAVED_GRAPHS.save_before_reading(self.path)
+        begun: dict[str, bool] = {}
+
+        def sink(path: tuple[str, ...], within: list[dict]) -> Callable[[Any], None] | None:
+            if len(path) != 3 or path[0] != "practices" or path[2] not in self._TAKEN_BY:
+                return None
+            if within[0].get("version") != SAVED_SHAPE_VERSION:
+                raise SavedGraphOutdated(str(self.path), within[0].get("version"))
+            key, holder = path[1], within[-1]
+            if key not in begun:
+                begun[key] = taker.practice(key, str(holder.get("source_root") or ""), dict(holder.get("root_facts") or {}))
+            return getattr(taker, self._TAKEN_BY[path[2]]) if begun[key] else _read_past
+
+        with SETTLED_HEAP.paused():
+            document = JsonPartsRead.of_file(self.path, _RECORDS_DEPTH, BACKGROUND_RUNS.through, sinks=sink).document()
+        if not isinstance(document, dict):
+            raise SavedGraphOutdated(str(self.path), type(document).__name__)
+        return SavedGraph.from_document(document, str(self.path))
+
+
+def _read_past(_record: Any) -> None:
+    """Take nothing of a record of a practice not taken."""
+
+
 def _let_go(document: GraphDocument) -> None:
     """Let go of the records of a graph document read here, one at a time, giving way between them on a run in the
     background (``BACKGROUND_RUNS.through``), once the saved graph made from it holds what it keeps of them: a document
@@ -746,29 +793,69 @@ class SavedGraphFile:
         # The file as this object last read or wrote it: its time and size then, its practices and its log position.
         self._held: GraphFileWritten | None = None
 
-    def read(self, copy: Path | None = None) -> SavedGraph:
+    def read(self) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
         or it is not a saved graph of the shape this code writes, with a manifest that can be read. The file is a copy
         of what a load reads from the folder, so a load reads the folder again instead, and says why: also when another
         holder keeps the file past the wait, whether for the changes this process's graph holds for it, written first,
         or for the read itself. The file is held only while its text is copied, never while that text is parsed, which
         takes seconds for a graph of a hundred megabytes, so no other reader queues behind the parse (card
-        09397f680bfb).
-
-        With copy named, the bytes read are written there too, a file no other holder writes, so a worker can be given
-        the graph read even once another holder, such as the cdd server a restart replaces, saves the file again (#217).
-        The bytes are written in one call, which lets the interpreter go while the disk writes them."""
+        09397f680bfb). A graph opened from the file is restored from it a record at a time instead (``restored_into``)."""
         try:
             UNSAVED_GRAPHS.save_before_reading(self.path)
             with self._file.held():
                 data, stamp = self._copied()
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
-        if copy is not None:
-            copy.write_bytes(data)
         saved = self._parsed(data)
         self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
         return saved
+
+    def restored_into(self, taker: SavedRecordsTaker, copy: Path | None = None) -> SavedGraph:
+        """Hand each record of the saved graph to taker as it is read (*SavedGraphRecords*); the saved graph, without
+        its records, as ``read`` answers it. The file is held only while it is copied to a file of this read's own, by
+        the system, never while that copy is read: copy when named, a file no other holder writes, kept so a worker can be
+        given the graph read even once another holder, such as the cdd server a restart replaces, saves the file again
+        (#217); else one beside the file, removed once read. ``SavedGraphUnusable`` naming the reason as ``read`` does, once taker
+        took what was read before the reason was found."""
+        try:
+            UNSAVED_GRAPHS.save_before_reading(self.path)
+            with self._file.held():
+                reading, stamp = self._copied_to(copy)
+        except JsonFileBusy as busy:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
+        try:
+            saved = self._restored(reading, taker)
+        finally:
+            if copy is None:
+                reading.unlink(missing_ok=True)
+        self._held = None if stamp is None else GraphFileWritten(self.path, stamp, frozenset(saved.practices), saved.log_position)
+        return saved
+
+    def _copied_to(self, copy: Path | None) -> tuple[Path, tuple[int, int] | None]:
+        """A copy of the file, at copy when named, else beside it under a name of this read's own, with the file's time
+        and size; ``SavedGraphUnusable`` when no graph is saved, or the file cannot be copied."""
+        if not self._file.exists():
+            raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
+        self._report_progress("Reading the saved graph")
+        reading = copy if copy is not None else self.path.with_name(f"{self.path.name}.reading-{os.getpid()}-{threading.get_ident()}")
+        try:
+            shutil.copyfile(self.path, reading)
+        except OSError as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
+        return reading, self._stamp()
+
+    def _restored(self, reading: Path, taker: SavedRecordsTaker) -> SavedGraph:
+        """The saved graph the copy at reading holds, its records handed to taker; ``SavedGraphUnusable`` naming why
+        when it cannot be used."""
+        try:
+            return SavedGraphRecords(reading).restored_into(taker)
+        except GraphManifestUnreadable as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
+        except SavedGraphOutdated as outdated:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
+        except ValueError as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
 
     def _copied(self) -> tuple[bytes, tuple[int, int] | None]:
         """The file's bytes and its time and size, read while this holder has the file; ``SavedGraphUnusable`` when no
@@ -856,6 +943,19 @@ class SavedGraphFile:
         if written.path != self.path:
             return
         self._held = written
+
+    def copied_at(self, stamp: tuple[int, int], copy: Path) -> bool:
+        """Copy the file to copy while it still holds what it held at stamp, its time and size then, while this holder
+        has the file; whether it did: not once it was written again since, is gone, or another holder keeps it past the
+        wait, as ``bytes_at`` answers none."""
+        try:
+            with self._file.held():
+                if self._stamp() != stamp:
+                    return False
+                shutil.copyfile(self.path, copy)
+                return True
+        except JsonFileBusy:
+            return False
 
     def bytes_at(self, stamp: tuple[int, int]) -> bytes | None:
         """The file's bytes while it still holds what it held at stamp, its time and size then, read while this holder

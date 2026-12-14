@@ -116,6 +116,11 @@ class KeptGraph:
             self._built_anew(order, result, changes_file)
         self._answer = result
 
+    @property
+    def last_answer(self) -> SavedGraph | None:
+        """The graph as this worker answered it last, written whole; none before its first order."""
+        return None if self._answered is None else self._answered.saved
+
     def save_noted_at(self, note: str) -> None:
         """Write at note what the last order's save of the graph wrote, when it saved it, so the cdd server counts the
         save as its own rather than writing the whole graph again in its interpreter (card cfed10d7d049)."""
@@ -146,10 +151,11 @@ class KeptGraph:
             built.written_at(result)
             self._answered = AnsweredGraph(self._graph, built)
             return
-        # A refresh is answered from the graph as the order sent it, read apart from the one the graph holds, whose
-        # facts the refresh changes.
+        # A refresh is answered from the graph as the order sent it, kept apart from the one the graph holds, whose
+        # facts the refresh changes: written from the graph as held, so its edges name their ends by the nodes' own ids,
+        # not by a second copy of each decoded from the order's file (card b9425cd866d9).
         self._graph.build.hold_sent(order)
-        self._answered = AnsweredGraph(self._graph, order.state)
+        self._answered = AnsweredGraph(self._graph, SavedGraph.from_graph(self._graph))
         self._edits_taken(order)
         self._carried_out_held(order, result, changes_file)
         if Path(changes_file).is_file():

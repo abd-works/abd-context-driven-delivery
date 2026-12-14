@@ -2220,7 +2220,7 @@ class PracticeRestore:
         the build that saved them held. Then give each node its saved violations in place of those it held. A run in the
         background, such as the server's warm-up, gives way to the calls beside it as it goes (``BACKGROUND_RUNS``)."""
         graph = self._part.graph
-        held = self._finder()
+        held = graph.practices.node_finder()
         ends = [(kept.type, parent, child, kept.facts) for kept in BACKGROUND_RUNS.through(saved.edges) if (parent := held(kept.parent)) is not None and (child := held(kept.child)) is not None]
         graph.edges.record_all(ends)
         for node_id, hits in BACKGROUND_RUNS.through(saved.violations_by_node.items()):
@@ -2229,21 +2229,6 @@ class PracticeRestore:
                 node.forget_rules()
                 for violation in hits:
                     node.rules.restore(violation)
-
-    def _finder(self) -> Callable[[str], Node | None]:
-        """What finds the node a saved id names, as ``Graph.node`` finds it: an id starts with the key of the practice
-        that holds it (``clean_engineering:OoadClass:...``), so that practice is asked first, and every practice in turn
-        only when it does not hold it. Asking every practice in turn for both ends of each of 396 000 edges took 4 s of
-        the cdd server's start on this repository (#207)."""
-        graph = self._part.graph
-        by_key = {key: practice.reading.in_graph.node for key, practice in graph.practices.held.items()}
-
-        def found(node_id: str) -> Node | None:
-            named = by_key.get(node_id.partition(":")[0])
-            node = named(node_id) if named is not None else None
-            return node if node is not None else graph.node(node_id)
-
-        return found
 
 
 class HeldPaths:
