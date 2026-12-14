@@ -1,6 +1,6 @@
 """Arrange Board And Ticket Details: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md and story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md; Restrict Actions To Active Session is in story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md.
+Scenarios: story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md and story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md; Restrict Actions To Active Session is in story_tests/move-work-forward-on-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md.
 Map: .context/story-map.md#e-see-work-on-session-board. Model: .context/kanban-model.md.
 
 Steps reach the board only through the namespace a tier hands them (`world.Board`, `world.Ticket`), so the domain spec
@@ -12,7 +12,7 @@ operation: Arrange Board And Details (all three); Arrange Side Panel (all four);
 when an older read answers late", "Announce a ticket that moved", "Announce a fidelity done"; Display Board Server
 Health "Say the cdd server is not connected", "Show a failing tool in a toast" and Update Board And CDD "Install the
 board again", "Say why the board's install failed", whose scenarios are in
-story_tests/move-work-forward-on-session-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md;
+story_tests/move-work-forward-on-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md;
 Display Ticket Card "Draw the card's title, age, and fidelity segments", "Name the active ticket on the chat's status
 line"; Display Ticket Details "Show the active ticket with no card pressed", "Show main when no other ticket is
 opened", "Say another session must be activated to act on a locked ticket"; Expand Ticket From Empty Area "Expand one

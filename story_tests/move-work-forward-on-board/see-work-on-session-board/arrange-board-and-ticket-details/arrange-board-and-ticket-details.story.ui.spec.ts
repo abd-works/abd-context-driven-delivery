@@ -1,7 +1,7 @@
 /**
  * Arrange Board And Ticket Details at the browser tier: the scenarios whose behaviour lives only in the board app.
  *
- * Scenarios: story_tests/move-work-forward-on-session-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md. The Python tiers replay the rest from arrange-board-and-ticket-details.story.shared.py.
+ * Scenarios: story_tests/move-work-forward-on-board/see-work-on-session-board/arrange-board-and-ticket-details/arrange_board_and_ticket_details_story.test.md. The Python tiers replay the rest from arrange-board-and-ticket-details.story.shared.py.
  *
  * Each scenario runs against the board app built and served on the throwaway fixture project
  * (space/kanban/app/test-utils/fixture-repo.ts) with its real cdd server, as the board app's own Playwright specs do.

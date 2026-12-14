@@ -1,7 +1,7 @@
 /**
  * Maintain Tickets at the browser tier: what a person does on the board page to keep a ticket up to date.
  *
- * Scenarios: story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md,
+ * Scenarios: story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md,
  * the stories Edit Ticket Text, Reorder Tickets In Column, Delete Ticket, Comment On Ticket, and Tag Ticket Session. The Python tiers
  * replay them from maintain-tickets.story.shared.py; here each scenario is one test, done on the page.
  *

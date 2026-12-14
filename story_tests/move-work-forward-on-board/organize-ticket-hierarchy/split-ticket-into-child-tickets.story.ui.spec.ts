@@ -2,7 +2,7 @@
  * Split Ticket Into Child Tickets at the browser tier: the scenarios, and the Thens of the Python tiers' scenarios, that only the
  * board app's page shows.
  *
- * Scenarios: story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md. The Python tiers replay the rest from organize-ticket-hierarchy.story.shared.py.
+ * Scenarios: story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md. The Python tiers replay the rest from organize-ticket-hierarchy.story.shared.py.
  *
  * Each scenario runs against the board app built and served on the throwaway fixture project
  * (space/kanban/app/test-utils/fixture-repo.ts) with its real cdd server. A Given seeds the fixture project's

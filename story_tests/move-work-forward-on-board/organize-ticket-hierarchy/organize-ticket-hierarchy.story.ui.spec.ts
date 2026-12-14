@@ -1,7 +1,7 @@
 /**
  * Organize Ticket Hierarchy at the browser tier: what a person does on the board page to arrange tickets under parents.
  *
- * Scenarios: story_tests/move-work-forward-on-session-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md,
+ * Scenarios: story_tests/move-work-forward-on-board/organize-ticket-hierarchy/organize_ticket_hierarchy_story.test.md,
  * the stories Add Child Ticket, Display Child Tickets In Parent, Expand Parent Ticket, Detach Child Ticket, Reassign
  * Ticket Parent, and Place Parent At Leftmost Child Stage. The Python tiers replay them from
  * organize-ticket-hierarchy.story.shared.py; here each scenario is one test, done on the page.

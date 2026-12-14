@@ -108,8 +108,8 @@ The guidance panel names the open session and lets the Person create, choose and
 |--------|------|
 | `.context/story-map.md`, Choose Session Root And Practice Roots | Requested 2026-12-10 (design canvas comment): the panel chooses the session's root and each practice's root, as the CDD Kanban does today |
 | `space/kanban/app/src/kanban/ticket/root-choice-view.tsx` | Observed: the roots dialog shows the Session root and, under PRACTICES, each practice's root marked chosen or default, each with Change, a chosen one with Use default; Change browses folders with Up, Cancel and Use; Set up with the chat asks the chat to propose roots; Done closes it |
-| `story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md`, Choose Ticket Workpath And Roots | the scenarios brought here, with the panel as the place they run |
-| `story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md`, Choose Session And Practice Roots | the chat proposes roots for the pieces the session works on, set once the Person confirms; a file or an empty path is refused as the folder a practice writes under |
+| `story_tests/move-work-forward-on-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md`, Choose Ticket Workpath And Roots | the scenarios brought here, with the panel as the place they run |
+| `story_tests/move-work-forward-on-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md`, Choose Session And Practice Roots | the chat proposes roots for the pieces the session works on, set once the Person confirms; a file or an empty path is refused as the folder a practice writes under |
 | `.context/story-map.md`, Choose Session Folders From Chat Bar | requested 2026-11-10: a session created, or switched to, with its roots not set opens the roots dialog |
 
 #### Scenario: Choose the session's root
@@ -229,7 +229,7 @@ Carried from Display Session Card; Intended for the guidance panel, which has no
 |--------|------|
 | `.context/story-map.md`, Hand Off Session | replaces Write Session Handoff, Display Latest Session Handoff and Write Ticket Handoff, whose scenarios move here |
 | `.context/story-map.md` before 5a3313a68, Write Session Handoff | Observed: the ⇥ handoff icon adds the handoff request to the prompt (`chat-bar-client.ts` `runHandoff`) |
-| `story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md`, Write Ticket Handoff and Display Latest Handoff | the request in the prompt, its toast, the hold until the chat's turn ends, Handoff off with no chat; the latest handoff named in the details, No handoff yet |
+| `story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md`, Write Ticket Handoff and Display Latest Handoff | the request in the prompt, its toast, the hold until the chat's turn ends, Handoff off with no chat; the latest handoff named in the details, No handoff yet |
 | `story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md`, Display Latest Session Handoff | opening a session shows its latest handoff's next step and open violations, and offers Open handoff; none with no handoff |
 | `space/session/session.py` `Session.handoff_session`, `Session.latest_handoff` | the handoff is written in the session's work folder, committed and pushed; the latest is named from the project |
 | `space/guidance_panel/.context/guidance-panel-model.md`, SessionView | the panel draws Hand off beside the open session |

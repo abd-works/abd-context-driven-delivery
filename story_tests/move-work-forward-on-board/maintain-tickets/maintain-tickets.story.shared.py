@@ -1,6 +1,6 @@
 """Maintain Tickets: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/move-work-forward-on-session-board/maintain-tickets/maintain_tickets_story.test.md.
+Scenarios: story_tests/move-work-forward-on-board/maintain-tickets/maintain_tickets_story.test.md.
 Map: .context/story-map.md. Model: .context/kanban-model.md.
 
 Only the stories of ticket maintain-tickets-on-board are here; the sub-epic's built stories stay in

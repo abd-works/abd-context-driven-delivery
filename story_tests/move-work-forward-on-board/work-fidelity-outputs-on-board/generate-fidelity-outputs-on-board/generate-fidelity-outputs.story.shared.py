@@ -1,6 +1,6 @@
 """Generate Fidelity Outputs: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md.
+Scenarios: story_tests/move-work-forward-on-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md.
 Map: .context/story-map.md#e-generate-fidelity-outputs. Model: .context/kanban-model.md.
 
 Steps reach the board and the session only through the namespace a tier hands them (`world.Ticket`, `world.Generate`,

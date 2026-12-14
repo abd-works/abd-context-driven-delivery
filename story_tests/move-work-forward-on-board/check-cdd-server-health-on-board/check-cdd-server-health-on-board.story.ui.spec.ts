@@ -1,7 +1,7 @@
 /**
  * Check CDD Server Health On Board at the browser tier: the scenarios whose behaviour lives only in the board app.
  *
- * Scenarios: story_tests/move-work-forward-on-session-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md.
+ * Scenarios: story_tests/move-work-forward-on-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md.
  *
  * Each scenario runs against the board app built and served on the throwaway fixture project
  * (space/kanban/app/test-utils/fixture-repo.ts) with its real cdd server, as the board app's own Playwright specs do.

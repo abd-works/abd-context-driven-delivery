@@ -1,7 +1,7 @@
 /**
  * Show Tickets On Board at the browser tier: the scenarios whose behaviour lives only in the board app.
  *
- * Scenarios: story_tests/move-work-forward-on-session-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md. The Python tiers replay the rest from show-tickets-on-board.story.shared.py.
+ * Scenarios: story_tests/move-work-forward-on-board/see-work-on-session-board/show-tickets-on-board/show_tickets_on_board_story.test.md. The Python tiers replay the rest from show-tickets-on-board.story.shared.py.
  *
  * Each scenario runs against the board app built and served on the throwaway fixture project
  * (space/kanban/app/test-utils/fixture-repo.ts) with its real cdd server, as the board app's own Playwright specs do.

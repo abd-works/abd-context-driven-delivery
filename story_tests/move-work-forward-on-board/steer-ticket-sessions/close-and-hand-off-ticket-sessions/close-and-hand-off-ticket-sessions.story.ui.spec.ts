@@ -2,7 +2,7 @@
  * Close And Hand Off Ticket Sessions at the browser tier: the scenarios, and the Thens of the Python tiers' scenarios, that only the
  * board app's page shows.
  *
- * Scenarios: story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md. The Python tiers replay the rest from close-and-hand-off-ticket-sessions.story.shared.py.
+ * Scenarios: story_tests/move-work-forward-on-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md. The Python tiers replay the rest from close-and-hand-off-ticket-sessions.story.shared.py.
  *
  * Each scenario runs against the board app built and served on the throwaway fixture project
  * (space/kanban/app/test-utils/fixture-repo.ts) with its real cdd server. A Given seeds the fixture project's
