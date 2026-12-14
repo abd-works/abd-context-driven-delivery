@@ -14,6 +14,7 @@ boundedContext:
   - fidelity: bounded_context
   - is: module
   - name: string
+  - belongsTo?: boundedContext
   - [boundedContext | aggregate]
   - mappedTo:
     [
@@ -26,6 +27,7 @@ aggregate:
   - fidelity: bounded_context
   - is: module
   - name: string
+  - belongsTo?: boundedContext
   - root: entityRoot
   - participants:
     [

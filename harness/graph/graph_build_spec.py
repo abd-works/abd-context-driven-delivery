@@ -1247,6 +1247,50 @@ def _loaded(root: Path) -> Graph:
     return graph
 
 
+def _answered_while_decoded(graph: Graph, checked: Path) -> list[str]:
+    """The calls on graph, each made on another thread, answered while a build that lets its reads go decodes its worker's
+    answer, the decoding held back until they are: an edit of its class, a refresh of its file, and the check of it."""
+    file = str(Path(graph.scope.folder) / "src" / "cart.ts")
+    reads, decode = graph.reads, GraphChanges.from_text
+    answered: list[str] = []
+
+    def edited() -> None:
+        with reads.unchanging(["clean_engineering"]):
+            graph.practices.held["clean_engineering"].reading.in_graph.nodes("OoadClass")[0].set_fact("description", "Holds the books.")
+
+    def called() -> None:
+        for name, call in (("edit", edited), ("refresh", lambda: reads.refresh([file], apart=False, checks=False)), ("check", lambda: reads.refreshed([file], checked, joins=True))):
+            call()
+            answered.append(name)
+
+    def held_back(text: str) -> GraphChanges:
+        calls = threading.Thread(target=called, daemon=True)
+        calls.start()
+        calls.join(2)
+        while_decoded.extend(answered)
+        return decode(text)
+
+    while_decoded: list[str] = []
+    with patch.object(GraphChanges, "from_text", held_back):
+        _carried_out(graph, WorkerBuild(graph, _AnsweringChanges(), graph.build._worker_turn, ChangedMeanwhile())).join(10)
+    return while_decoded
+
+
+# GitHub #237: each of these waited for the graph until the answer that fills the worker after a restart was decoded.
+with describe("the calls on a graph whose worker's answer is being decoded"):
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.graph = _loaded(self.root)
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("are answered, an edit, a refresh and a check alike"):
+        expect(_answered_while_decoded(self.graph, self.root / "checked.json")).to(equal(["edit", "refresh", "check"]))
+
+
 # Card 6f44516a7acf: a one-file check placed every practice's explorer tree still to place before its worker ran, then
 # rebuilt the tree of the practice the answer changed again as it took the answer: about 4 s of placing Stories, BDD and
 # Clean Engineering, then 2.6 s of Clean Engineering again, on this repository. Card 2f5349326f11: placing the changed

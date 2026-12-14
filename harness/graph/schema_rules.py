@@ -425,8 +425,8 @@ def _by_node_type(rules_by_key: dict[str, tuple[str, ...]]) -> dict[str, tuple[s
 
 
 def _lists_child(kind: SchemaType, node_type: str) -> bool:
-    """Whether one of kind's child lists names node_type."""
-    listed = (relationship for relationship in kind.relationships if NODE_TYPE_TABLES.is_child_list(relationship.name))
+    """Whether one of kind's child lists names node_type; the type kind belongs to is its holder, no child of it."""
+    listed = (relationship for relationship in kind.relationships if relationship.name != _BACK_EDGE and NODE_TYPE_TABLES.is_child_list(relationship.name))
     return any(node_type in SchemaKey(key).node_types for relationship in listed for key in relationship.targets)
 
 

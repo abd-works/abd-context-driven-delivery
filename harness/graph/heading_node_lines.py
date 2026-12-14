@@ -91,6 +91,19 @@ class HeadingNodeLines(NodeLines):
         self._replace(end + 1, end, put)
         return _first_written(end + 1, put)
 
+    def put_before(self, lines: list[str]) -> int:
+        """Put in lines, the own lines of a node just added beside this one, just before its heading, parted from it and
+        from the line above by a blank line. Answer the line the new node begins on."""
+        start = self._start
+        parted = start == 1 or not self._stripped[start - 2].strip()
+        put = [*([] if parted else [""]), *without_blank_end(lines), ""]
+        self._replace(start, start - 1, put)
+        return _first_written(start, put)
+
+    def of(self, other: Node) -> HeadingNodeLines:
+        """The heading and lines of other, a node written in this file."""
+        return type(self)(other, self._texts, self._place_of(other))
+
     def taken_out_with_under(self) -> None:
         """Take out its heading, the lines under it and every epic or story under it (``_span_with_under``); the last
         node of the file takes the blank lines above it with it, so the file ends as it did."""
@@ -154,7 +167,7 @@ class HeadingNodeLines(NodeLines):
         when no blank line parts its lines from those beside them."""
         lines = self._stripped
         start, end = self._span_with_under
-        held_start, held_end = type(self)(parent, self._texts, self._place_of(parent))._span_with_under
+        held_start, held_end = self.of(parent)._span_with_under
         heads = [self.level_of(lines[start - 1]), self.level_of(lines[held_start - 1])]
         if start <= held_start <= end or max(heads) > MARKED_LEVELS or self._deepest_level(lines[start - 1:end]) + heads[1] + 1 - heads[0] > MARKED_LEVELS:
             return False
