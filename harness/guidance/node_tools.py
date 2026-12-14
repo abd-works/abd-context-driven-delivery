@@ -82,6 +82,51 @@ class PracticeNodeTools:
         return [(name, f"{toolset}.{name}") for name, _ in members.annotated if name in members.tool_names]
 
 
+class NodeToolsSection:
+    """The Node tools section of a guidance's instructions: the node tools it names, and what to do with them. Guidance
+    followed while code is written, such as an implementation fidelity or an overlay laid over the practices, says to
+    change what the code declares through the tools first, writing by hand only what no tool writes and reporting a tool
+    that fails or is missing; a model fidelity says its model changes through them."""
+
+    def __init__(self, tools: list[str], declared: str = "") -> None:
+        self._tools = tools
+        # What the guidance has someone write in code, as the tools change it, such as ``what this fidelity's code
+        # declares``; empty for a model fidelity.
+        self._declared = declared
+
+    @property
+    def markdown(self) -> str:
+        """The section, headed ``#### Node tools``; empty when it names no tool."""
+        if not self._tools:
+            return ""
+        listed = "\n".join(f"- `{tool}`" for tool in self._tools)
+        return (
+            "#### Node tools\n\n"
+            f"{self._opening}\n\n"
+            f"{listed}\n\n"
+            "To make more than one edit, send them together in one call of `graph.batch`, in the order they are to be "
+            'made: `edits` is a list of `{"tool": "<one of the tools above>", "arguments": {...}}`, each taking the '
+            "arguments its tool takes. Each file is written once, after the last edit, so fifty edits take about as long "
+            "as a few. A failed edit stops the batch there and keeps the edits before it: read its failure, fix that "
+            "edit, and send the edits from it on again."
+        )
+
+    @property
+    def _opening(self) -> str:
+        if not self._declared:
+            return (
+                "Change this fidelity's model through these MCP tools, one node at a time: each edit changes the node in "
+                "the knowledge graph and only its own lines in its file, and in every other active format."
+            )
+        return (
+            f"Change {self._declared} through these MCP tools first, one node at a time: adding, renaming, "
+            "moving and removing what the knowledge graph holds of the code, such as a class, a member, a scenario or a "
+            "describe. Each edit changes the node in the graph and its own lines in the code, and in every other active "
+            "format, so the model and the drawings stay current. Write by hand only what no tool writes, such as a body; "
+            "when a tool fails, refuses or is missing, report it as `mcp-fail-loud` says."
+        )
+
+
 class HandEditRefusal:
     """Whether an agent may edit one file by hand: a model file a fidelity of the practice declares in markdown and its
     node tools write is refused, naming the file, the practice, and those tools; any other file is allowed."""
