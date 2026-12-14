@@ -46,6 +46,9 @@ MODULE_LOOKED_UP_UNREACHED_FACT = "module_looked_up_unreached"
 # each keeps the nodes it read again and those they replaced, a few files' worth; past them a reader weighs every
 # file again.
 READS_KEPT = 32
+# The edges a member's calls make: to each member it calls, and from its class to each class it reaches.
+_INVOKES, _DEPENDS_ON = "invokes", "dependsOn"
+_CALL_EDGES = frozenset((_INVOKES, _DEPENDS_ON))
 # The edges by which one class extends or satisfies another.
 _LINEAGE_EDGES = ("baseClass", "realizes")
 
@@ -62,6 +65,14 @@ class RelinkedFiles:
         self._files: set[str] | None = None
         # The files the read links for more than being read again (``links_past_its_read``); none on a whole read.
         self._past_read: set[str] | None = None
+        # The files the read links every member of: those it read again, and those naming or looking up what it changed;
+        # a file linked again only for a node that lost an edge to a node the read dropped links less (``lost_leading``).
+        self._whole_files: set[str] | None = None
+        # The kinds of edge each node the read kept lost that it led to a node the read dropped, by the node's id.
+        self.lost_leading: dict[int, set[str]] = {}
+        self._reading = reading
+        # The ids of the members and of the classes of files not linked whole whose calls the read links again.
+        self._calls_apart: tuple[set[int], set[int]] | None = None
         # The names a file must use to be linked again for what it names, on a refresh.
         self.changed_names: set[str] = set()
         # What the refresh changed that code can reach by; none on a whole read.
@@ -81,12 +92,60 @@ class RelinkedFiles:
         text_of = reading.code_index.answers.text_of
         worded = declared.names_found_by_word
         naming = {file for file in held - files if names_any(text_of(file), worded)} if worded else set()
-        self._past_read = ((loading.unlinked_files | declared.files_looking_up()) & held) | naming
+        looking_up = declared.files_looking_up() & held
+        self._past_read = (loading.unlinked_files & held) | looking_up | naming
         self._files = files | self._past_read
+        self._whole_files = files | looking_up | naming
+        self.lost_leading = loading.lost_leading
 
     def links(self, file: str | None) -> bool:
         """Whether the read links what the code of file reaches: every file on a whole read."""
         return self._files is None or file in self._files
+
+    def links_every_member_of(self, file: str | None) -> bool:
+        """Whether the read links every member of file: it read file again, or file names or looks up what the read
+        changed; every file on a whole read. A file linked only for a node that lost an edge to a node the read dropped
+        is linked for those nodes alone (``lost_leading``): a spec read again drops the edge back to it from each member
+        it calls, and taking each such member's whole file linked again 185 of the 320 files a refresh of 50 files
+        linked on this repository (card f872a04f3ef5)."""
+        return self._whole_files is None or file in self._whole_files
+
+    def links_calls_of(self, node: "Node") -> bool:
+        """Whether the read links again the calls node makes, a member, or every member of node, a class, and so the
+        dependencies node, a class, has on other classes: each of a file it links whole; of any other file it links,
+        each member that lost a call it made to a node the read dropped, and each class that lost a call its own
+        statements made or a dependency so, or holds such a member, every member of it with it, so the calls the class could not join are counted over all its
+        members again. A member that only lost an edge into it, as the edge back to the observation of a spec the read
+        dropped, calls what it called, and the spec's read makes that edge again."""
+        file = node.source.file if node.source is not None else None
+        if not self.links(file):
+            return False
+        if self.links_every_member_of(file):
+            return True
+        members, classes = self._linked_apart()
+        return id(node) in (classes if node.type == _CLASS_TYPE else members)
+
+    def links_statements_of(self, file: str, folder: "Node") -> bool:
+        """Whether the read links again what the module statements of file reach, made by folder, the folder that holds
+        file: file is one it links whole, or one it links whose folder lost a call or a dependency it made to a node the
+        read dropped (``links_calls_of``)."""
+        if not self.links(file):
+            return False
+        return self.links_every_member_of(file) or not _CALL_EDGES.isdisjoint(self.lost_leading.get(id(folder), ()))
+
+    def _linked_apart(self) -> tuple[set[int], set[int]]:
+        """The ids of the members, and of the classes, of the files the read links but not whole, whose calls it links
+        again (``links_calls_of``), worked out once."""
+        if self._calls_apart is not None:
+            return self._calls_apart
+        in_graph, lost = self._reading.in_graph, self.lost_leading
+        apart = [member for kind in _MEMBER_TYPES for member in in_graph.nodes(kind) if self.links(member.source.file) and not self.links_every_member_of(member.source.file)]
+        owners = {id(member): self._reading.code_index.class_declaring(member) for member in apart}
+        classes = {id(cls) for cls in in_graph.nodes(_CLASS_TYPE) if not _CALL_EDGES.isdisjoint(lost.get(id(cls), ()))}
+        classes |= {id(owners[id(member)]) for member in apart if owners[id(member)] is not None and _INVOKES in lost.get(id(member), ())}
+        members = {id(member) for member in apart if _INVOKES in lost.get(id(member), ()) or (owners[id(member)] is not None and id(owners[id(member)]) in classes)}
+        self._calls_apart = (members, classes)
+        return self._calls_apart
 
     def links_past_its_read(self, file: str | None) -> bool:
         """Whether the read links what the code of file reaches for more than reading file again: it lost an edge to a

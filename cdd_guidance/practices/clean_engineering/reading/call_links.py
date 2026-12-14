@@ -244,10 +244,10 @@ class CallLinks:
         refresh of 50 files (card f872a04f3ef5)."""
         in_graph = self._reading.in_graph
         relinked = self._reading.relinked_files
-        classes = [node for node in in_graph.nodes("OoadClass") if relinked.links(node.source.file)]
+        classes = [node for node in in_graph.nodes("OoadClass") if relinked.links_calls_of(node)]
         unjoined: dict[int, Counter] = {id(node): Counter() for node in classes}
         members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
-        callers = [member for member in members if relinked.links(member.source.file)]
+        callers = [member for member in members if relinked.links_calls_of(member)]
         called_before = self._forget_calls_of(callers) if relinked.is_partial else None
         for caller in callers:
             reach = self._index.file(caller.source.file).reach_of(self._index.span_of(caller))

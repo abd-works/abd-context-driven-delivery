@@ -1896,6 +1896,9 @@ class PracticeLoading:
         # The file of each node the last refresh kept that lost an edge to a node it dropped (``lost_edge``): what it
         # reached there is worked out again.
         self.unlinked_files: set[str] = set()
+        # The kinds of edge each node the last refresh kept lost that it led to a node it dropped, by the node's id: a
+        # linking pass works out again only the nodes that lost an edge of a kind it makes.
+        self.lost_leading: dict[int, set[str]] = {}
         # The edges the last refresh dropped from a node it kept to a node of this practice it dropped, each to be made
         # again to the node read again under the same identity (``carry_edges``).
         self._carried: list[CarriedEdge] = []
@@ -1940,6 +1943,7 @@ class PracticeLoading:
         self.forgotten_names = Counter((node.type, node.name) for node in forgotten)
         self.forgotten_owners = [(node.type, node.name, node.get_fact("owner")) for node in forgotten]
         self.unlinked_files = set()
+        self.lost_leading = {}
         return self._part.drop(forgotten)
 
     def holds_any_of(self, files: Iterable[Path]) -> bool:
@@ -1947,10 +1951,12 @@ class PracticeLoading:
         read_from = self.from_root(files)
         return bool(read_from) and any(node.source.file in read_from for node in self._part.nodes())
 
-    def lost_edge(self, node: Node) -> None:
-        """Keep that node, kept by the refresh, lost an edge to a node the refresh dropped."""
+    def lost_edge(self, node: Node, edge: Edge) -> None:
+        """Keep that node, kept by the refresh, lost edge, to or from a node the refresh dropped."""
         if node.source.file:
             self.unlinked_files.add(node.source.file)
+        if edge.parent is node:
+            self.lost_leading.setdefault(id(node), set()).add(edge.kind)
 
     def carry(self, holder: PracticeGuidance, edge: Edge, from_parent: bool = False) -> None:
         """Keep edge, one of holder's, which the refresh kept from a node it kept to a node of this practice it dropped,
@@ -1986,7 +1992,7 @@ class PracticeLoading:
                 continue
             holder = held.kept.practice
             if holder is not None:
-                holder.reading.in_graph.loading.lost_edge(held.kept)
+                holder.reading.in_graph.loading.lost_edge(held.kept, edge)
         for index, leads in leading.values():
             index.lead_all(leads)
         for index, edges in dropping.values():

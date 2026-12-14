@@ -10,6 +10,7 @@ from harness.graph.rule_fixture import RuleFixture
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.bdd.model import graph_reading
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
 
 _CART = "class Cart:\n    def total(self) -> int:\n        return 1\n\n    def add(self, item: str) -> None:\n        pass\n"
 _SHELF = "class Shelf:\n    def count(self) -> int:\n        total = 2\n        return total\n"
@@ -210,3 +211,33 @@ with description("the specs a refresh links when a class comes to declare a memb
 
     with it("should leave the links a fresh build of the files links"):
         expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))
+
+
+# Card f872a04f3ef5: each member a spec read again calls lost its invokedBy edge back to the spec's observation, so
+# Clean Engineering linked again every call of each file the spec reaches; 185 of the 320 files a refresh of 50 files
+# linked again on this repository were such files. The spec's own read makes those edges again.
+with description("the code a refresh of a spec links"):
+    with before.all:
+        self.fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))
+        self.graph = self.fixture.practice.reading.graph
+        self.whole_invoked_by = _invoked_by(self.graph)
+        self.reached: list[str] = []
+        self.original = CodeFile.reach_of
+        reached, original = self.reached, self.original
+
+        def counting(code_file, span):
+            reached.append(code_file.relative)
+            return original(code_file, span)
+
+        CodeFile.reach_of = counting
+        self.graph.refresh([str(self.fixture.root / "src/shop/shelf_spec.py")])
+        CodeFile.reach_of = self.original
+
+    with after.all:
+        CodeFile.reach_of = self.original
+
+    with it("should work out the reach of the spec's own code alone, the code it calls keeping its calls"):
+        expect(sorted(set(self.reached))).to(equal(["src/shop/shelf_spec.py"]))
+
+    with it("should leave each member invokedBy the blocks a whole read links"):
+        expect(_invoked_by(self.graph)).to(equal(self.whole_invoked_by))
