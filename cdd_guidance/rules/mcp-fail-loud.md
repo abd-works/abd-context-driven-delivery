@@ -17,6 +17,15 @@ Matching a problem by hiding it behind a shell path leaves MCP broken for the ne
 
 ## Node tools: send the failure to be fixed, then try again
 
-**An edit has 5 seconds, a batch 10.** One edit that takes longer than 5 seconds, or one batch longer than 10, is a hard failure, even when it ends well. Count the whole action, from the first call until the edit is finished, however many calls that takes: an edit that answers `still_running` and is called again is one action and goes on counting. The person asked for this on 2026-12-14 because slow edits were waited out instead of fixed, so every later edit stayed slow. At each one, in this order: tell the person at once (which edit, how long it took), send it to be fixed with the data below, and have its root cause found and fixed ahead of every other card; a longer wait, a retry or a raised limit is never the fix.
+**Each edit has a time limit set by its size**, at or below what that size usually took on 2026-12-14, so an edit is never allowed to become slower than it was:
+
+| Work | Limit |
+|---|---|
+| One edit, or a batch of up to 5 nodes | 1 second |
+| A batch of 6 to 20 nodes | 3 seconds |
+| A batch of 21 to 50 nodes; split a larger one | 5 seconds |
+| After a generate or a render: refreshing, rendering or checking one written file | 10 seconds each |
+
+Work that takes longer is a hard failure, even when it ends well. Count CDD's own working time for the whole action, over every call it takes: an edit that answers `still_running` and is called again is one action. Leave out the time the agent spends thinking between calls, because that says nothing about the tool. The person asked for this on 2026-12-14 because slow edits were waited out instead of fixed, so every later edit stayed slow. At each one, in this order: tell the person at once (which edit, how long it took), send it to be fixed with the data below, and have its root cause found and fixed ahead of every other card; a longer wait, a retry or a raised limit is never the fix.
 
 A node tool writes one node of a practice's content, such as `epic.new_story`, `story.rename`, `scenario.new_step`, `domain-class.new_member`, `screen.rename` or `graph.batch`. When one fails, refuses, is missing, or takes longer than its limit, never make the change by hand. Send the failure to the chat that fixes CDD's tools, with everything needed to make it happen again: the tool name, the exact arguments of the call, the error text word for word, the session, branch and commit, and the files and lines the call reads or writes. That chat reproduces it, fixes it, tests the fix, and answers when it is shipped; then run the same call again. Do this for every failure, each time it happens. A hand edit hides the failure, so the tool stays broken for every later call and the edit misses formats and rules the tool keeps; a shell script or `python -c` is never the substitute either.
