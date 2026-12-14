@@ -50,7 +50,7 @@ Map: [story-map.md](../../../../.context/story-map.md#e-filter-files-in-files-ap
 ### Domain terms
 
 - design canvas: a Claude Design canvas the UX mockup writes as files, one numbered version after another, under the UX root's `design-canvas/` folder (`design-canvas/version-N/project/canvas.json`); `design-canvas/versions.json` keeps the link each version was published at (`harness/design_canvas/versions.py` *CanvasVersions*).
-- format group: the formats a filter chip stands for (`harness/markdown/format.py` `Format.GROUPS`): canvas is `claude_design`, drawn ▦.
+- format group: the formats a filter chip stands for (`harness/markdown/format.py` `Format.GROUPS`): the diagram chip, drawn ◇, stands for `drawio`, `miro` and `claude_artifact`, and the UX mockup's design canvas is its `claude_artifact` (CDR 0006).
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 

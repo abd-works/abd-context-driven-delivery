@@ -3047,7 +3047,7 @@ Intended (draw-linked-models-on-the-canvas.md slice 1): `arrow()` in `canvas.py`
 
 ### (S) Agent --> Draw Bounded Context Map As An Artboard
 
-Intended (draw-linked-models-on-the-canvas.md slice 2): a `claude_design` format for the ddd practice draws the bounded context map with each box a separate element.
+Intended (draw-linked-models-on-the-canvas.md slice 2): the bounded context map is drawn as an artboard of the design canvas, with each box a separate element. Since CDR 0006 the design canvas is a `claude_artifact` drawing; the ddd practice's `claude_artifact` format draws the bounded context map as a Claude Whiteboard board today (`WhiteboardBoundedContextMap`), not as a canvas artboard.
 
 ### (S) Agent --> Draw Domain Model As An Artboard
 
@@ -3055,7 +3055,7 @@ Intended (draw-linked-models-on-the-canvas.md slice 3): the domain model gets it
 
 ### (S) Agent --> Draw Module Class Models As Artboards
 
-Intended (draw-linked-models-on-the-canvas.md slice 3): a `claude_design` format for clean engineering draws one artboard per module class model, sharing the layout code with the ddd format.
+Intended (draw-linked-models-on-the-canvas.md slice 3): each module class model is drawn as an artboard of the design canvas, sharing the layout code with the bounded context map's artboard. Since CDR 0006 the design canvas is a `claude_artifact` drawing; clean engineering's `claude_artifact` format draws a class model as a Claude Whiteboard board today (`WhiteboardCleanEngineeringModel`), not as a canvas artboard.
 
 ### (S:system) Design Canvas --> Mark Model Nodes That Fail Rules
 
