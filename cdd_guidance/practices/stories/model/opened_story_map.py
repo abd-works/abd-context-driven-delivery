@@ -372,13 +372,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         the line of to's step, held at to's other node, in its scenario (``_step_lines``), and have the knowledge graph
         read the scenario's steps again in their new order (*MovedInGraph* ``steps_read_in_order``), each keeping the
         places its story tests write it at. Either step held at no line of the file refuses the move
-        (*OwnLinesNotWritten*), every line as it was."""
-        # The story map's module imports this one.
-        from cdd_guidance.practices.stories.model.story_map import StoryNode as Edited
-
+        (*OwnLinesNotWritten*), every line as it was, by the name of moved's own edit."""
         node, before, other = to.node, to.before, to.other
         target = Location(other.source.file, other.source.start_line, other.source.end_line)
-        edit = Edited.move_before.__name__
+        edit = moved.move_before.__name__
         write = lambda: self._step_lines(moved, node, edit).move_before(before.plain_lines_edited(other, target, edit))  # noqa: E731 - the write of one edit
         return self._save_steps_again(moved, node, write)
 
@@ -395,10 +392,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 
-        # The story map's module imports this one.
-        from cdd_guidance.practices.stories.model.story_map import StoryNode as Edited
-
-        lines = self._step_lines(removed, node, Edited.remove.__name__)
+        lines = self._step_lines(removed, node, removed.remove.__name__)
         if scenario is None or scenario.source is None:
             lines.take_out()
             return

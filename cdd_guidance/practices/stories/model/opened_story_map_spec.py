@@ -453,6 +453,9 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should refuse the move, naming the line it is held at, no line"):
             expect(self.refused.line).to(equal(0))
 
+        with it("should refuse it by the name of the step's own edit, move_before"):
+            expect(str(self.refused)).to(contain("cannot write the move_before of"))
+
         with it("should leave its scenarios file as it was"):
             expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS))
 
