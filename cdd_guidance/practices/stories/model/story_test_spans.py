@@ -101,7 +101,9 @@ class SpanAsRead:
         put = [f"{inner}{line}" if line else line for line in block]
         if after is None and self._holds_only_empty_block(parts):
             # A block with nothing in it holds only what keeps it valid code, such as Python's pass, which the part
-            # put in replaces.
+            # put in replaces, with no blank line above it, since no part stands above to be parted from.
+            while put and not put[0]:
+                put.pop(0)
             self.put, self.replaced = (parts[0][0], put), parts[-1][1] + 1 - parts[0][0]
             return True
         self.put = (end + 1, put)
@@ -207,6 +209,11 @@ class StoryTestLines:
         the block opens no node of its kind."""
         read = self.span_read(lines.text, adapter)
         return [] if read is None else [lines.location_of(start, end) for start, end in read.span_as_read.placed]
+
+    def story_named_in(self, lines: List[str]) -> str:
+        """The name lines, its block, give its story themselves, as each scenario's decorator in a shared story file
+        does, where no block of the story holds it; empty for a block written inside its story's, which names none."""
+        return ""
 
     def _parts_moved(self, read: "StoryTestLines", arguments: Dict[str, Any]) -> None:
         """Move read's parts from the one that begins at arguments' first through the one that begins at its last

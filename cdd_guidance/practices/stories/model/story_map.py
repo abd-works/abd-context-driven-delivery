@@ -43,6 +43,7 @@ from .shown_maps import SHOWN_MAPS
 from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .story_copies import StoryCopies
 from .story_map_files import source_at
+from .story_names_in_code import StoryNamesInCode
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
 from harness.guidance.practice_formats import FormatAdapter
@@ -719,8 +720,13 @@ class StoryNode(PersistentNode, ABC):
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description
-        edit has nothing to write there (``code_edit_written``). Whether it could."""
-        return change.operation == "edit_description" or self.code_edit_written(format, change)
+        edit has nothing to write there (``code_edit_written``). Whether it could. An edit of a story, or of a node under
+        it, that a story test still names as the map did before the story's rename is refused, since nothing is found
+        there under the new name (*StoryNamesInCode* ``refuse_left``)."""
+        if change.operation == "edit_description":
+            return True
+        self.story_map.opened.story_names_in(format).refuse_left(self, change.operation)
+        return self.code_edit_written(format, change)
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format: a rename writes the node's name in the shapes its kind declares
@@ -2216,7 +2222,8 @@ class Story(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the story's edit in the story tests of format: its name on its block's opening line and the comment
-        line above it that names it, its actor on the comment line that names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after
+        line above it that names it, or on the decorator of each of its scenarios in a shared story file, which writes no
+        block of the story (*StoryNamesInCode*), its actor on the comment line that names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after
         the block of its last scenario in a story test that writes one, whether or not a scenarios file names that
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
@@ -2232,7 +2239,10 @@ class Story(CodeHeld):
         if change.operation == "remove":
             return True
         if change.operation == "rename":
-            return self.rendered_in_code(self.story_map.opened.path_now(self), format, "rename", {"name": self.name})
+            opened = self.story_map.opened
+            now = opened.path_now(self)
+            named = opened.story_names_in(format).named(now, self.name)
+            return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": " ".join(self.actors[:1])})
         if change.operation == "change_kind":
@@ -2250,21 +2260,32 @@ class Story(CodeHeld):
 
     def _scenario_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Put the scenario change added in after the block of the story's last scenario at each place a story test of
-        format writes the story (``put_in_code``), with none of its steps, then each step it has, each put at its own
+        format writes the story (``put_in_code``), or, where none writes a block of the story, in each shared story file
+        that writes its scenarios (*StoryNamesInCode* ``scenario_put``), so the scenario is written once and each later
+        edit of it finds it there, with none of its steps, then each step it has, each put at its own
         path (``steps_put_in_code``), so a change written again, as a replay writes one from the map as it now stands,
         puts no scenario or step twice. A story no story test of format writes has nothing to write there,
         and passes; a story test that writes none of its scenarios has no place for a new one."""
         opened = self.story_map.opened
         places = opened.code_places_of(self.read_path, format)
         path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
-        if not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format)):
+        beside = [] if places else opened.story_names_in(format).last_naming(self.read_path, path)
+        if not beside and (not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format))):
             return not opened.files_under(self, frozenset({Format(format).extension}))
         added = self._scenario_added_at(path, change)
-        if any(opened.lines_holding(added, format, at.file) for _, at in places):
+        if any(opened.lines_holding(added, format, file) for file in (*(at.file for _, at in places), *(block.node.places[format].file for block in beside))):
             return added.steps_put_in_code(format)
         shell = added.without_steps()
         put = all([self.put_in_code(holder, at, "scenario_put", {"scenario": shell}, shell) for holder, at in places])
+        for block in beside:
+            opened.placed_in(shell, format, opened.story_names_in(format).scenario_put(shell, block))
         return put and added.steps_put_in_code(format)
+
+    @classmethod
+    def names_left_written(cls, graph: Any, renames: List[NodeChange], format: str) -> None:
+        """Write the name each story has on its story map in each story test of format that still names it as the map did
+        before one of renames (*StoryNamesInCode* ``left_written``)."""
+        StoryNamesInCode(graph, graph.practices.named(renames[-1].practice), format).left_written(renames)
 
     def _scenario_added_at(self, path: str, change: NodeChange) -> "Scenario":
         """The scenario change added, at path under the story: the one its map holds there, else, for a story shown

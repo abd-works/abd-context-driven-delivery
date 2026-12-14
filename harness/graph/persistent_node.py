@@ -865,6 +865,12 @@ class PersistentNode(ModelNode):
         return True
 
     @classmethod
+    def names_left_written(cls, graph: Any, renames: list[NodeChange], format: str) -> None:
+        """Write the name each node of this kind has now in each file of format, a code format that has passed renames,
+        the renames of its nodes graph's change log keeps, that still names the node as it was called before one of them
+        (issue #231); nothing for a kind whose renames each format writes or tells as failed."""
+
+    @classmethod
     def removal_replayed_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> bool:
         """Write change, the removal of a node of this kind the graph no longer holds, in format, as graph holds the
         project when it replays its log: in the file that wrote the node's own lines in format besides the file its

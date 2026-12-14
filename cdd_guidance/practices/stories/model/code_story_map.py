@@ -612,8 +612,8 @@ class AdoptedCode:
 class EpicFolders:
     """*EpicFolders* place the stories of each story file a code story map reads on the epic or sub-epic its folders
     under the tests root name, made when first named: the folders above a story's own file are its epic and
-    sub-epics, and any other story file, a shared one or a screen spec, is one sub-epic's, named as the epic its
-    header names when it names one."""
+    sub-epics, and any other story file, a shared one or a screen spec, is one sub-epic's. A header that names that
+    same epic says how its name is written."""
 
     def __init__(self, story_map: "CodeStoryMap") -> None:
         self._map = story_map
@@ -654,8 +654,9 @@ class EpicFolders:
         self._take_stories(self._holder_of(parts, stem_slug, story_file), story_file)
 
     def _holder_of(self, parts: List[str], stem_slug: str, story_file: StoryFile) -> Epic:
-        """The epic or sub-epic the stories of story_file go on, at parts under the tests root, named as the epic its
-        header names when it names one."""
+        """The epic or sub-epic the stories of story_file go on, at parts under the tests root. The folders name it; a
+        header that names that same epic says how the name is written, and one that names another, as a header left from
+        before the stories moved, changes nothing, so the stories stay at the path the story map gives them."""
         epic_name = self._epic_name_in(story_file.text)
         folders = parts[:-1]
         epic_slug = (Name(epic_name).title_slug or "unnamed") if epic_name else ""
@@ -664,7 +665,7 @@ class EpicFolders:
         else:
             slugs = self._epic_slugs(folders, stem_slug, epic_slug or stem_slug)
         holder = self._epic_for(slugs[0]) if len(slugs) == 1 else self._sub_epic_for(self._epic_for(slugs[0]), slugs[1:])
-        if epic_name:
+        if epic_slug == slugs[-1]:
             holder.name = epic_name
         return holder
 

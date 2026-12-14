@@ -2624,6 +2624,7 @@ class Graph(GraphExplorer):
         log = self.changes
         self._failed_in_synch = set()
         with log.passes_held(lambda passed, position: None):
+            self._names_left_written()
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:
@@ -2632,6 +2633,29 @@ class Graph(GraphExplorer):
         behind = [(each, log.waiting_for(each)) for each in self.active_fidelity_formats]
         waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
         return FormatsSynched(written, log.last_position, waiting)
+
+    def _names_left_written(self) -> None:
+        """Have each code format write the names its files still give nodes as they were called before a rename the log
+        keeps (``PersistentNode.names_left_written``), before any change waiting is written: a change made under the new
+        name finds nothing in such a file (issue #231). A replay as the graph loads reads no file again, so it leaves
+        them to ``graph.synch``. A write that raises is told as the format's failed write of the last of those renames,
+        and the synch goes on."""
+        if self.replaying_log:
+            return
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import PersistentNode
+
+        renames: dict[tuple[str, str], list[NodeChange]] = {}
+        for change in self.changes.after(0):
+            if change.operation == "rename" and change.node_type in PersistentNode.kinds:
+                renames.setdefault((change.practice, change.node_type), []).append(change)
+        formats = dict.fromkeys((each.practice, each.format) for each in self.active_fidelity_formats if Format(each.format).is_code)
+        for (practice, node_type), changes in renames.items():
+            for format in (format for named, format in formats if named == practice):
+                try:
+                    PersistentNode.kinds[node_type].names_left_written(self, changes, format)
+                except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
+                    self.failures_told.failed(FailedWrite(changes[-1], format, changes[-1].file, f"{type(raised).__name__}: {raised}"))
 
     @mcp
     @agent_tool
@@ -2708,7 +2732,7 @@ class Graph(GraphExplorer):
                     log.passed(written, change.position)
                     continue
                 failed = self._not_found(change, format, gone)
-                log.failed(format, failed.said, self._on_disk(change), change.position)
+                log.failed(format, failed.said, self._on_disk(replace(change, file=failed.file)), change.position)
                 self.failures_told.failed(failed)
                 self._failed_in_synch.add(written.key)
                 break
@@ -2730,12 +2754,17 @@ class Graph(GraphExplorer):
         """The failed write of change in format, whose node the graph no longer holds where the change and the changes
         after it put it: for a kind of node found again, its file, changed by hand, no longer holds it, as when the person
         renamed it there while the change waited, which the format says with how to clear it (*HandEditConflict*). A
-        removal no format can write once its node is gone is no such conflict: nothing put back would write it. Nor is a
+        removal no format can write once its node is gone is no such conflict: nothing put back would write it; one a
+        code format cannot write says which code files it looked in and the path it looked for (issue #231). Nor is a
         node the replay as the graph loads did not find (``replaying_log``): the replay reads no file again, so it cannot
         know the file was changed by hand, and the change waits for graph.synch, which reads it again (issue #218)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import NodeNotReplayable
 
+        declared_in = change.written_at.code.get(format, []) if change.operation == "remove" else []
+        if declared_in and not isinstance(gone, NodeNotReplayable):
+            looked_in = declared_in[0] if len(declared_in) == 1 else f"one of {', '.join(declared_in)}"
+            return FailedWrite(change, format, declared_in[0], f"{looked_in} declares no {change.node_type.rpartition('.')[2]} at {change.node_path}, so there is no declaration there to take out")
         if isinstance(gone, NodeNotReplayable) or change.operation == "remove":
             return FailedWrite(change, format, change.file, str(gone))
         if self.replaying_log:

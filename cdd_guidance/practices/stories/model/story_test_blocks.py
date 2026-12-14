@@ -58,6 +58,21 @@ class StoryTestBlock(NodeLines):
         first, _ = self._span
         return Location(self._file, first + start, first + end)
 
+    def rendered_over(self, before: list[str], after: list[str]) -> bool:
+        """Write after over its own lines as *NodeLines* does. A block rendered as nothing is taken out with the blank
+        lines that parted it from the one above (``taken_out_apart``), so those around it stay parted as they were."""
+        if after:
+            return super().rendered_over(before, after)
+        self.taken_out_apart()
+        return True
+
+    def put_beside(self, block: list[str]) -> Location:
+        """Put block, the lines of another node beside this one, such as a story's new scenario in a shared story file,
+        in after its own, two blank lines parting them, every line below moved down; where block is written."""
+        start, end = self._span
+        self._replace(end + 1, end, ["", "", *block])
+        return Location(self._file, end + 3, end + 2 + len(block))
+
     @property
     def _at(self) -> Location:
         return self._given or self._node.places[self._format]

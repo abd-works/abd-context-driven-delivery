@@ -97,8 +97,8 @@ class FunctionDecorator:
         return cls(call.func.value.id, call.func.attr, words[0] if len(words) > 1 else None, words[-1])
 
     def named(self, name: str, writing: Any) -> str:
-        """The decorator written again naming the scenario name, the story it names as it was, each quoted as writing,
-        the story test's writing, quotes a name."""
+        """The decorator written again naming the scenario name, under the story it names, each quoted as writing, the
+        story test's writing, quotes a name."""
         words = [*([self.story] if self.story is not None else []), name]
         return f"@{self.target}.{self.call}({', '.join(writing.quoted(word) for word in words)})"
 
@@ -157,7 +157,7 @@ class PythonStep(PythonCodeLines, Step):
 class PythonScenario(PythonCodeLines, CodeScenario):
     """A scenario of a Python story test, written as a ``with scenario("...")`` block, or in a shared story file as a
     function under ``@shared_stories.scenario("Story", "...")``; a rename writes the block's opening line, or the
-    decorator, again, its examples are written over the comment lines its block carries them on, put in first in its
+    decorator, again, as does a rename of its story where the decorator names the story, its examples are written over the comment lines its block carries them on, put in first in its
     body when it carries none, a step added is
     put in after its last step and a step chained onto another just after the last step of that chain, and a removal
     takes the block out."""
@@ -191,6 +191,19 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         lines = span.opening_rendered(opening)
         return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), read._body_at()))
 
+    def story_named_in(self, lines: List[str]) -> str:
+        """The story the decorator lines open with names, as a shared story file's does; empty for any other block."""
+        decorated = FunctionDecorator.read(lines[0]) if lines else None
+        return decorated.story or "" if decorated is not None and decorated.call == "scenario" else ""
+
+    def block_beside(self, lines: List[str], scenario: "Scenario", writing: Any) -> List[str]:
+        """scenario, another of its story's, as the function a shared story file writes it as beside lines, its own block
+        there: its decorator called on what its own is, naming the story its own names, over a function taking the
+        parameter its own takes, its body as writing writes it."""
+        decorated = FunctionDecorator.read(lines[0])
+        parameter = _parameter_of(lines[decorated_through(lines, 1) - 1]) or "s"
+        return [decorated.named(scenario.name, writing), f"def _({parameter}):", *writing.scenario_block(scenario, "")[1:]]
+
     def _body_at(self) -> int:
         """The first line of its body, counted from its block's first line: the one after its decorators and its
         function's `def`, or after its `with scenario(...)` line."""
@@ -209,11 +222,14 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         return ["", f"@{target}.{_decorated_call(step)}({read.span_as_read.writing.quoted(step.text)})", f"def _({world}):", *block[1:]]
 
     def span_edited(self, read: "PythonScenario", operation: str, arguments: Dict[str, Any]) -> None:
-        """Make operation's edit on read: its name; the examples its comment lines carry, and whether it is an outline;
+        """Make operation's edit on read: its name; the name of its story its decorator gives; the examples its comment
+        lines carry, and whether it is an outline;
         a step put in after the part that begins at after, else after its last step (``_step_written``); its steps
         moved or taken out; or its block taken out."""
         if operation == "rename":
             read.name = arguments["name"]
+        elif operation == "story_renamed" and read.decorated is not None:
+            read.decorated.story = arguments["name"]
         elif operation == "examples_written":
             read.examples.clear()
             for name, value in arguments["examples"].items():

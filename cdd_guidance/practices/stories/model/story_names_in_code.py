@@ -1,0 +1,202 @@
+"""StoryNamesInCode. How the story tests of one code format name the stories of a story map where they write no block of
+a story: a shared story file (``*.story.shared.py``) names a story in the decorator of each of its scenarios,
+``@shared_stories.scenario("Open Any Board", "Open a board")``. A story's rename writes each of those decorators, a new
+scenario is put beside the story's last one, and a file still naming a story as the map did before a rename is put right
+from the change log's renames, each joined by path, never by a hand edit (issue #231)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Iterable
+
+from harness.graph.file_lines import long_path
+from harness.graph.persistent_node import OwnLinesNotWritten
+from harness.markdown.format import Format
+
+from cdd_guidance.practices.stories.model.old_path_folders import story_tests_beside
+from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER
+from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
+
+if TYPE_CHECKING:
+    from harness.graph.change_log import ChangesSince, NodeChange
+    from harness.graph.graph import Graph, Node
+    from harness.graph.location import Location
+    from harness.guidance.guidance import PracticeGuidance
+
+    from cdd_guidance.practices.stories.model.story_map import Scenario, StoryNode
+
+
+@dataclass(frozen=True)
+class LeftStoryName:
+    """A story the story tests of a format still name as the map did before a rename: the path that name gives it, and
+    the map's node of the story, at the path the renames the change log keeps since then give it."""
+
+    old_path: str
+    story: Node
+
+
+class StoryNamedAsBefore(OwnLinesNotWritten):
+    """An edit of a story, or of a node under it, that a story test still names as the map did before the story's
+    rename: nothing is found there under the new name, so the edit waits in the change log rather than pass unwritten,
+    until ``graph.synch`` writes the new name there."""
+
+    def __init__(self, node: StoryNode, edit: str, file: str, left: LeftStoryName, old_name: str) -> None:
+        Exception.__init__(self, f"{file} still names {left.story.path} as {old_name}, its name before a rename, so the {edit} of {node.name} has nothing to find there: graph.synch writes the new name in it, then this change")
+        self.node, self.edit, self.file, self.line = node, edit, file, None
+
+
+class StoryNamesInCode:
+    """*StoryNamesInCode* is how the story tests of one code format name the stories a practice's graph holds where a
+    story has no block there: the blocks of its scenarios that name it themselves (``story_named_in``), as the format's
+    kind of scenario reads them."""
+
+    def __init__(self, graph: Graph, practice: PracticeGuidance, format: str) -> None:
+        self._graph = graph
+        self._practice = practice
+        self._format = format
+
+    def named(self, path: str, name: str) -> bool:
+        """Name the story at path name in the block of each of its scenarios that names it, each rendered through the
+        format's adapter; whether each was written. A story whose scenarios name it nowhere has nothing to write."""
+        return all([self._scenario_of(block).rendered_on(block.node, block.node.places[self._format], "story_renamed", {"name": name}) for block in self._naming(path)])
+
+    def last_naming(self, path: str, but: str) -> list[StoryTestBlock]:
+        """The last block in each story test of a scenario of the story at path that names the story itself: what a new
+        scenario of the story, at but, goes after there. None in a story test that writes a block of the story."""
+        last: dict[str, StoryTestBlock] = {}
+        for block in sorted(self._naming(path), key=lambda block: block.line):
+            if block.path != but:
+                last[block.node.places[self._format].file] = block
+        return list(last.values())
+
+    def scenario_put(self, scenario: Scenario, block: StoryTestBlock) -> Location:
+        """Put scenario in beside block, the last of its story's in a story test, written as that block's own scenario
+        is (``block_beside``); where it is written."""
+        written = self._written(self._scenario_of(block), block.node)
+        return block.put_beside(written.block_beside(block.text, scenario, self._writing))
+
+    def refuse_left(self, node: StoryNode, edit: str) -> None:
+        """Refuse edit of node (*StoryNamedAsBefore*) when a story test still names its story, or node itself, as the map
+        did before a rename."""
+        path = node.read_path
+        for left in self._left():
+            if path == left.story.path or path.startswith(f"{left.story.path}/"):
+                block = self._naming(left.old_path)[0]
+                raise StoryNamedAsBefore(node, edit, block.node.places[self._format].file, left, self._story_at(left.old_path).name)
+
+    def left_written(self, renames: list[NodeChange]) -> None:
+        """Write the name each story has on its map in each story test that still names it as before one of renames, and
+        have the graph read those story tests again, so each scenario is held under its story. A story test the graph
+        read before the rename holds the old name only in its text, so one whose text still quotes a story's old name
+        is read again first."""
+        self._read_again(self._quoting_old_names(renames))
+        for left in self._left():
+            files = {block.node.places[self._format].file for block in self._naming(left.old_path)}
+            # Read again first where changed by hand since, so the edit is kept and written on.
+            self._read_again(self._changed_since_read(files))
+            self.named(left.old_path, left.story.name)
+            self._read_again(files)
+
+    def _quoting_old_names(self, renames: list[NodeChange]) -> list[str]:
+        """Each story test, in the folder a renamed story's old path or its sub-epic's names, with a scenario that names
+        the story by its old name (``story_named_in``) and which the graph holds nothing of at that path. A text that
+        only quotes the old name elsewhere, as a comment does, is not read again."""
+        root = self._root
+        found: dict[str, None] = {}
+        written = self._adapter_scenario("")
+        for change in renames:
+            folder = _story_tests_folder(root / change.file)
+            if folder is None or self._naming(change.node_path) or self._now(change.node_path) is None:
+                continue
+            quoted = self._writing.quoted(change.node_name)
+            for held_in in (folder / change.node_path.rpartition("/")[0], folder / change.node_path):
+                for file in sorted(held_in.glob(f"*{Format(self._format).extension}")):
+                    text = long_path(file).read_text(encoding="utf-8", errors="replace")
+                    if quoted in text and any(written.story_named_in([line]) == change.node_name for line in text.splitlines()):
+                        found[file.resolve().relative_to(root).as_posix()] = None
+        return list(found)
+
+    def _changed_since_read(self, files: Iterable[str]) -> list[str]:
+        """Those of files the graph does not know to hold as they are on disk, since reading one again, which reads the
+        practice's links to it again, takes seconds on a large map."""
+        manifest = self._graph.manifest
+        return [file for file in files if manifest is None or not manifest.file_key.keeps_as_is(self._root / file)]
+
+    def _left(self) -> list[LeftStoryName]:
+        """Each story the graph holds in story tests of the format alone, at a path the change log's renames have since
+        taken its map's story away from, with that story where it stands now. A path a story of the map stands at again
+        is that story's, and so is the story test."""
+        in_graph = self._practice.reading.in_graph
+        in_code = {node.path for node in in_graph.nodes("Story") if self._format in node.places}
+        left = [(path, self._now(path)) for path in sorted(in_code) if self._in_markdown(path) is None]
+        return [LeftStoryName(path, story) for path, story in left if story is not None and self._naming(path)]
+
+    def _now(self, path: str) -> Node | None:
+        """The map's node of the story once at path, where the change log's renames and moves since have taken it under
+        another name; none for a story no change renamed, or one no longer on the map."""
+        now = self._changes.path_of(path)
+        if now is None or now.rpartition("/")[2] == path.rpartition("/")[2] or self._in_markdown(path) is not None:
+            return None
+        return self._in_markdown(now)
+
+    def _in_markdown(self, path: str) -> Node | None:
+        """The node of the story at path that a story map or a scenarios file writes; none when neither does."""
+        return next((node for node in self._stories_at(path) if "markdown" in node.places), None)
+
+    def _story_at(self, path: str) -> Node:
+        return next(iter(self._stories_at(path)))
+
+    def _stories_at(self, path: str) -> Iterable[Node]:
+        return [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.type == "Story"]
+
+    def _naming(self, path: str) -> list[StoryTestBlock]:
+        """The block of each scenario directly under the story at path, in each story test, that names the story."""
+        in_graph = self._practice.reading.in_graph
+        texts = self._graph.file_texts
+        placed = [node for node in in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path and node.places.get(self._format) is not None and node.places[self._format].line]
+        blocks = [StoryTestBlock(node, texts, self._format, self._writing) for node in placed]
+        return [block for block in blocks if self._written(self._scenario_of(block), block.node).story_named_in(block.text)]
+
+    def _scenario_of(self, block: StoryTestBlock) -> Scenario:
+        """The scenario block writes, as the story map's kind of node, which renders its edits."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Scenario
+
+        return Scenario(block.node.name)
+
+    def _written(self, scenario: Scenario, node: Node) -> Any:
+        """scenario as the format's adapter writes it, standing on node."""
+        return self._adapter_scenario(scenario.name).standing_on(node)
+
+    def _adapter_scenario(self, name: str) -> Any:
+        """A scenario called name as the format's adapter writes one, standing on no node."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Scenario
+
+        return Scenario.kind_written_by(self._practice.formats.adapter_class(self._format)).named(name)
+
+    def _read_again(self, files: Iterable[str]) -> None:
+        """Have the graph read files, named from the source root, again, checking no rule."""
+        paths = [str(self._root / file) for file in files]
+        if paths:
+            self._graph.reads.refresh(paths, apart=False, checks=False)
+
+    @cached_property
+    def _changes(self) -> ChangesSince:
+        """Every change the log keeps, read once for every path followed through them."""
+        return self._graph.changes.changes_since(0)
+
+    @property
+    def _writing(self) -> Any:
+        return self._practice.formats.adapter_class(self._format)().writing
+
+    @property
+    def _root(self) -> Path:
+        return Path(self._practice.reading.in_graph.source_root).resolve()
+
+
+def _story_tests_folder(source: Path) -> Path | None:
+    """The story_tests folder of source, a story map or a scenarios file in it; none when there is none."""
+    return next((folder for folder in source.parents if folder.name == STORY_TESTS_FOLDER), None) or story_tests_beside(source)

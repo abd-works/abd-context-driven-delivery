@@ -62,6 +62,10 @@ def _changed(was: str, now: str) -> list:
 
 
 with description("the block a TypeScript story test writes a node as, rendered through the TypeScript adapter") as self:
+    with before.all:
+        # The first graph of a process makes the practices and their patterns, which no one example is to be timed for.
+        Graph().load_files("", ["stories"], [])
+
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
         (self.root / STORY_TEST).parent.mkdir(parents=True)

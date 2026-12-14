@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
     from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
     from cdd_guidance.practices.stories.model.story_map import Increment, StoryMap, StoryNode
+    from cdd_guidance.practices.stories.model.story_names_in_code import StoryNamesInCode
     from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 
@@ -771,6 +772,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         test of format, whether or not a scenarios file names the scenario, such as a scenario written only in code."""
         scenarios = [node.path for node in self._practice.reading.in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path]
         return [block for scenario in dict.fromkeys(scenarios) for block in self.story_test_blocks(scenario, format)]
+
+    def story_names_in(self, format: str) -> StoryNamesInCode:
+        """How the story tests of format, a code format, name this map's stories."""
+        # How story tests name stories is told by the story map's nodes, whose module imports this one.
+        from cdd_guidance.practices.stories.model.story_names_in_code import StoryNamesInCode
+
+        return StoryNamesInCode(self._session.graph, self._practice, format)
 
     def held_on_map(self, part: StoryNode) -> Node | None:
         """The node the knowledge graph holds of part read from a story map, at the path part's name now gives it under
