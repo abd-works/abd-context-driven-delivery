@@ -8,6 +8,8 @@ practice copies into a tree it writes, such as the Stories helpers a JavaScript 
 project's own code, their faults are reported as the project's. A `design-canvas` folder holds the design canvases the UX
 practice renders (``harness.design_canvas.versions.DESIGN_CANVAS_FOLDER``, which this module sits below): each version's
 graph data, megabytes of JSON in one script, and the design system's bundles copied in, none of it the project's code. The rule specs copy an example into a folder of its own before they read it.
+An `external` folder, at any depth and inside a `.context` too, holds context brought in from outside the project, such
+as another team's code or an older app kept for reference: none of it is the project's, so no reading reads it.
 `.examples*` folders hold example source the practices read, so they are scanned like any other folder.
 """
 
@@ -48,6 +50,7 @@ SKIPPED_FOLDERS = frozenset(
         "templates",
         "seeds",
         "design-canvas",
+        "external",
     }
 )
 

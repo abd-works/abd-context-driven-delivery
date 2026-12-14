@@ -43,6 +43,17 @@ class LongPathsSwitchedOff(Exception):
         self.path = path
 
 
+class FileNotUtf8(ValueError):
+    """Raised when a file a graph build reads is not UTF-8, such as a file saved in Windows-1252: its text cannot be
+    read as it is written, and read as empty its nodes would show lines it does not hold. Names the file, and the byte
+    that is not UTF-8 and where it sits, so a reading records it on the file and reads past it."""
+
+    def __init__(self, path: Path | str, error: UnicodeDecodeError) -> None:
+        byte = error.object[error.start : error.start + 1].hex()
+        super().__init__(f"{path} is not UTF-8: byte 0x{byte} at position {error.start} starts no UTF-8 character. Save it as UTF-8.")
+        self.path = path
+
+
 def _long_paths_enabled() -> bool:
     """Whether Windows' long paths are switched on for this machine (``LongPathsEnabled`` 1); always so elsewhere, where
     no such limit exists. Windows reads the setting as it starts, so it is read once."""
@@ -278,7 +289,10 @@ class FileLines:
     def _read(self) -> tuple[PathKind, list[str]]:
         path = Path(self.path)
         if path.is_file():
-            return PathKind.FILE, path.read_text(encoding="utf-8").splitlines()
+            try:
+                return PathKind.FILE, path.read_text(encoding="utf-8").splitlines()
+            except UnicodeDecodeError as error:
+                raise FileNotUtf8(path, error) from error
         if not path.is_dir():
             LONG_PATHS.refuse_unseen(path)
             return PathKind.MISSING, []
