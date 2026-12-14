@@ -27,7 +27,12 @@ _NO_VIOLATIONS_KEPT: frozenset[Violation] = frozenset()
 class GraphRule:
     """One schema rule on one node: its slug, its prose, the graph check that runs it when one exists, whether that
     check runs here, and the violations it found there. The check is a part it holds; a rule an agent judges has none,
-    and keeps only the prose its node's schema gives it."""
+    and keeps only the prose its node's schema gives it.
+
+    Its fields are fixed (``__slots__``), with no dictionary of its own: a restore makes every rule of each node holding
+    a violation, 262,000 of them for main's graph (card aef258b862b9)."""
+
+    __slots__ = ("_slug", "_body", "node", "_check", "executable", "_requires_judge", "_scope", "_schema", "_runs", "_violations", "_messages", "_kept")
 
     def __init__(self, node: Node, slug: str, check: PracticeGraphRule | None = None, schema: PracticeSchema | None = None) -> None:
         """The rule slug on node, with the prose node's schema gives it, run by check when one exists. schema is node's

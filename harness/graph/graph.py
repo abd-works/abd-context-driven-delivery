@@ -144,6 +144,9 @@ class Source:
     _start_line_data = attribute_data("start_line", int)
     _end_line_data = attribute_data("end_line", int)
 
+    # Fixed fields, with no dictionary of its own: every node read from a file has one (card aef258b862b9).
+    __slots__ = ("file", "start_line", "end_line", "root", "_text")
+
     def __init__(self, path: str, line_start: int, line_end: int) -> None:
         self.file = path
         self.start_line = line_start
@@ -900,7 +903,13 @@ class NodeTree:
     """One node's place in its practice's explorer tree, which the node makes once and keeps (``node.tree``): it puts
     the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes
     the node's entry with the entries below it. The node keeps its ``parent`` and ``children``; this part keeps whether
-    the node's own children are placed yet."""
+    the node's own children are placed yet.
+
+    Its fields are fixed (``__slots__``), and it holds no mapping of groups until its node has one: every node of a
+    graph has its place, 106,000 for main's graph, and a dictionary of fields and an empty mapping each held about
+    20 MB (card aef258b862b9)."""
+
+    __slots__ = ("_node", "_populated", "_in_tree", "_placed_whole", "_holders")
 
     def __init__(self, node: Node) -> None:
         self._node = node
@@ -913,7 +922,12 @@ class NodeTree:
         self._placed_whole = False
         # The group each kind of the node's relationship edges sits under, by kind, as placed since the node last left
         # the tree: a class related to thousands of others finds it at once, not along its children each time.
-        self._holders: dict[str, Node] = {}
+        self._holders: dict[str, Node] | None = None
+
+    def holder_of(self, kind: str) -> Node | None:
+        """The child named for kind that the node's grouped and relationship edges of that kind sit under, as placed
+        since the node last left the tree; none when it has none."""
+        return self._holders.get(kind) if self._holders is not None else None
 
     def populate(self, parent: Node | None = None) -> None:
         """Put the node under parent in the explorer tree, then each node its edges lead to under it, depth first, in
@@ -946,7 +960,7 @@ class NodeTree:
         self._node._parent = None
         self._populated = False
         self._in_tree = False
-        self._holders = {}
+        self._holders = None
 
     def rebuild(self) -> None:
         """Rebuild the explorer tree under the node, its practice's root, from its practice's edges after late-bound
@@ -1002,7 +1016,7 @@ class NodeTree:
                 freed.append(child)
         node._children = []
         self._populated = False
-        self._holders = {}
+        self._holders = None
         return freed
 
     def _is_direct_home(self, parent: Node) -> bool:
@@ -1026,7 +1040,7 @@ class NodeTree:
             parent = edge.parent
             if any(child is node for child in parent._children):
                 return parent
-            holder = parent.tree._holders.get(edge.kind)
+            holder = parent.tree.holder_of(edge.kind)
             if holder is not None and (found is None or _home_rank(holder) > _home_rank(found)) and any(child is node for child in holder._children):
                 found = holder
         return found
@@ -1109,7 +1123,7 @@ class NodeTree:
     def _holder_for(self, kind: str) -> Node:
         """The child named for kind that grouped and relationship edges of that kind sit under, made the first time."""
         node = self._node
-        holder = self._holders.get(kind)
+        holder = self.holder_of(kind)
         if holder is not None and holder._parent is node:
             return holder
         holder = self._holder_named(kind)
@@ -1120,6 +1134,8 @@ class NodeTree:
             holder._parent = node
             node._children.append(holder)
             node.practice.reading.in_graph.hold_group(holder)
+        if self._holders is None:
+            self._holders = {}
         self._holders[kind] = holder
         return holder
 
