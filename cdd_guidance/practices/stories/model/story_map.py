@@ -43,7 +43,7 @@ from .shown_maps import SHOWN_MAPS
 from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .story_copies import StoryCopies
 from .story_map_files import source_at
-from .story_recording import StoryRecording, StorySources, file_of
+from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
 from harness.guidance.practice_formats import FormatAdapter
 
@@ -1959,10 +1959,10 @@ class Headings(list):
         if line > 0 and all((held.file, held.start_line) != (file, line) for held in self):
             self.append(source_at(file, line))
 
-    def record_on(self, node: "Node") -> None:
-        """Keep the headings on node as its HEADED_IN_FACT, each a file and a line; a node with none keeps no fact."""
-        if self:
-            node.set_fact(HEADED_IN_FACT, [[held.file, held.start_line] for held in self])
+    @property
+    def facts(self) -> dict:
+        """The headings as the HEADED_IN_FACT of the node written under them, each a file and a line; no fact for none."""
+        return {HEADED_IN_FACT: [[held.file, held.start_line] for held in self]} if self else {}
 
 
 @language_adapter(language="typescript")
@@ -2134,16 +2134,7 @@ class Story(CodeHeld):
         backgrounds and its scenarios. A story the map does not hold has no parent: it is added under no epic and
         marked as not on the story map."""
         recording.announce(self)
-        file = file_of(self)
-        lines = recording.span_of(self, file)
-        self.load_map_facts()
-        node = recording.add(self, f"stories:Story:{file}:{self.name}", lines)
-        for fact, held in recording.source_of(file).facts.items():
-            node.set_fact(fact, held)
-        # Who the story serves and whether it is a user, system or technical story, which the scenario rules read.
-        node.set_fact(ACTORS_FACT, list(self.actors))
-        node.set_fact(STORY_KIND_FACT, self.kind)
-        self.headings.record_on(node)
+        node = recording.add_part(self)
         if parent is None:
             node.set_fact(NOT_ON_STORY_MAP, True)
         else:
@@ -2151,6 +2142,14 @@ class Story(CodeHeld):
         self.record_backgrounds(recording, node)
         for scenario in self.scenarios:
             scenario.record(recording, self, node)
+
+    def recorded_as(self, recording: StoryRecording) -> RecordedPart:
+        """This story as recording writes it: on its own heading, with the facts of the file it was read from, who it
+        serves and whether it is a user, system or technical story, which the scenario rules read."""
+        file = file_of(self)
+        self.load_map_facts()
+        facts = {**recording.source_of(file).facts, ACTORS_FACT: list(self.actors), STORY_KIND_FACT: self.kind, **self.headings.facts}
+        return RecordedPart(f"stories:Story:{file}:{self.name}", recording.span_of(self, file), facts)
 
     def record_backgrounds(self, recording: StoryRecording, node: "Node") -> None:
         """Record under node, this story's, each Background it holds that has steps, and the examples of each
@@ -2448,7 +2447,16 @@ class Epic(CodeHeld):
 
     def record(self, recording: StoryRecording, parent: "Node") -> None:
         """Add this epic or sub-epic under parent, the practice's root or its epic's node, then its sub-epics and its
-        stories. An epic sits on its own heading when it was read from the first file any story under it was read from,
+        stories."""
+        node = recording.add_part(self)
+        recording.graph.edges.link("decomposedInto", parent, node)
+        for child in self.epics:
+            child.record(recording, node)
+        for story in self.stories:
+            story.record(recording, node)
+
+    def recorded_as(self, recording: StoryRecording) -> RecordedPart:
+        """This epic as recording writes it. An epic sits on its own heading when it was read from the first file any story under it was read from,
         such as a story map's `# (E)` line; else on the line that names it in that file. Prose above the headings that
         names an epic never places it there, so the epics keep the order the map writes them in."""
         story_file = self._first_story_file() or file_of(self)
@@ -2457,15 +2465,7 @@ class Epic(CodeHeld):
         self.source = self.source if read_here else recording.name_span(story_file, self.name, folder)
         self.load_map_facts()
         self.evidence = self._evidence_in(recording, story_file)
-        node = recording.add(self, self.recorded_id, self.source)
-        if self.estimate:
-            node.set_fact(ESTIMATE_FACT, self.estimate)
-        self.headings.record_on(node)
-        recording.graph.edges.link("decomposedInto", parent, node)
-        for child in self.epics:
-            child.record(recording, node)
-        for story in self.stories:
-            story.record(recording, node)
+        return RecordedPart(self.recorded_id, self.source, {**({ESTIMATE_FACT: self.estimate} if self.estimate else {}), **self.headings.facts})
 
     @property
     def recorded_id(self) -> str:
@@ -2477,7 +2477,7 @@ class Epic(CodeHeld):
         """The folder this epic is recorded in: the one story_file sits in, and for a top epic that holds sub-epics the
         folder above that, since its first story file sits in a sub-epic's folder."""
         parts = [part for part in story_file.split("/") if part][:-1]
-        if not self.is_sub_epic and self.epics and parts:
+        if not self.is_sub_epic and self._holds_sub_epics and parts:
             parts = parts[:-1]
         return "/".join(parts) or "."
 
@@ -2519,9 +2519,14 @@ class Epic(CodeHeld):
         facts.judge(shared_verb=self._shared_opening(story_names))
         self.set_facts(facts.facts)
 
+    @property
+    def _holds_sub_epics(self) -> bool:
+        """Whether a sub-epic sits under this epic: one it holds, or one only story tests hold (``parts_held_elsewhere``)."""
+        return bool(self.epics) or any(kind != "Story" for kind, _name in self.parts_held_elsewhere)
+
     def _child_band_for_layer(self) -> ChildBand:
         """The band this node's children fit, by the layer it is (`child-count-fits-layer`, ``LAYER_BANDS``)."""
-        if self.epics:
+        if self._holds_sub_epics:
             return LAYER_BANDS.holding_sub_epics
         return LAYER_BANDS.sub_epic if self.is_sub_epic else LAYER_BANDS.flat_epic
 
@@ -2874,8 +2879,12 @@ class StoryMap(StoryNode, FormatAdapter):
         that holds Stories in a graph; on_node hears each story as it is written. The graph's schema edges are synced
         once, after the last node, not each time a node is placed: this map is not on the graph, so holding its own
         syncs holds nothing, and syncing at every node made a recording grow with the square of the map's size."""
-        with _schema_edges_held_on(practice):
-            StoryRecording(self, practice, on_node).write()
+        self.record_with(StoryRecording(self, practice, on_node))
+
+    def record_with(self, recording: StoryRecording) -> None:
+        """Write this map onto the graph as recording writes it, beside the nodes it keeps (``StoryRecording.keep``)."""
+        with _schema_edges_held_on(recording.practice):
+            recording.write()
 
     def record_stories_read_again(self, practice: "PracticeGuidance") -> None:
         """Write onto practice only the stories of this map whose parts a refresh dropped, each onto the story node the

@@ -27,6 +27,7 @@ from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
+from cdd_guidance.practices.stories.model.map_read_alone import MapReadAlone, MapsParsed
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
@@ -80,11 +81,6 @@ _MAP_LESS_TESTS_FOLDER = "tests"
 
 # A step body that does nothing: none, a pass, or an ellipsis. A story whose steps all have such bodies is not tested yet.
 _NO_BODY = re.compile(r"^(?:pass|\.\.\.)?$")
-# The facts the scenarios files and story tests of a story give the story map's nodes, which a read of the map alone
-# reads none of, so a refresh of the map alone gives them back from the nodes it dropped (``_give_back_facts_of_story_files``).
-_FACTS_STORY_FILES_GIVE = (HEADED_IN_FACT, "notes", "front_matter", "term_targets", "tier", "real_resources", "stubbed_boundaries")
-# The facts a story takes from the scenarios its story files hold.
-_FACTS_OF_A_STORY_S_SCENARIOS = ("scenario_count", "child_count")
 
 
 class StoriesReading(PracticeReading):
@@ -126,10 +122,8 @@ class StoriesReading(PracticeReading):
     _map_read: tuple[LoadScope, list[Path]] | None = None
     # The folder the nodes name their files from, and the files they were read from (``_files_held``).
     _held: tuple[Path, frozenset[Path]] | None = None
-    # The scope of a refresh that reads the story maps alone, with the facts the story files gave each node read from
-    # the maps, by its id, and the parts only story tests hold under each epic, by the epic's names from the top
-    # (``refresh_begins``).
-    _map_alone: tuple[LoadScope, dict[str, dict], dict[tuple[str, ...], tuple[tuple[str, str], ...]]] | None = None
+    # The scope of a refresh that reads the story maps alone, with what it reads (``refresh_begins``).
+    _map_alone: tuple[LoadScope, MapReadAlone] | None = None
     # The scope of the refresh under way, with what each step it drops reached in the code (``refresh_begins``).
     _links_before: tuple[LoadScope, StepLinksBefore] | None = None
     # The scope of the refresh under way, with the examples its files' scenarios use that sit in a file it keeps, such
@@ -153,8 +147,8 @@ class StoriesReading(PracticeReading):
         """Note what each step read from files reached in the code (*StepLinksBefore*), which a step read again just as
         it was takes back; the examples the files' scenarios use that sit in a file the refresh keeps, which the read
         takes back by their identity (``StoriesReadAgain.examples_placed_apart``); and whether the refresh of files reads the story maps among them alone (``reads_map_alone``),
-        of the files Stories takes something from (``_taken_from``), and if so the facts the story files gave each node the maps were read into, which the read of the maps gives
-        back."""
+        of the files Stories takes something from (``_taken_from``), and if so those maps, the nodes of them the refresh
+        keeps and what the story files gave the others (*MapReadAlone*)."""
         read_from = self.in_graph.loading.from_root(files)
         steps = [node for node in self.in_graph.naming_lines_where(read_from.__contains__) if node.type in STEP_TYPES and node.source.file in read_from]
         self._links_before = (self.graph.scope, StepLinksBefore(steps))
@@ -163,23 +157,23 @@ class StoriesReading(PracticeReading):
         self._placed_apart = (self.graph.scope, again.examples_placed_apart(files))
         # A file Stories takes nothing from, such as code no story file was read from, leaves the map read alone: read
         # with every story file for it, a map refreshed with one code file took 15 s against 1.2 s (card f872a04f3ef5).
-        if not again.reads_map_alone(self._taken_from(files, self._files_held())):
-            return
-        given: dict[str, dict] = {}
-        held_elsewhere: dict[tuple[str, ...], tuple[tuple[str, str], ...]] = {}
-        for node in again.held_from_maps(files):
-            keys = (*_FACTS_STORY_FILES_GIVE, *(_FACTS_OF_A_STORY_S_SCENARIOS if node.type == "Story" else ()))
-            held = node.facts
-            given[node.node_id] = {key: held[key] for key in keys if key in held}
-            if node.type in ("Epic", "SubEpic"):
-                held_elsewhere[again.chain_held(node)] = self._parts_held_elsewhere(node)
-        self._map_alone = (self.graph.scope, given, held_elsewhere)
+        taken = self._taken_from(files, self._files_held())
+        if again.reads_map_alone(taken):
+            self._map_alone = (self.graph.scope, MapReadAlone(self, again, taken))
 
-    def _parts_held_elsewhere(self, epic: Node) -> tuple[tuple[str, str], ...]:
-        """The sub-epics and stories under epic, a node read from a story map, that only story tests hold: a whole read
-        puts them among the epic's parts, so a read of the map alone sizes the epic with them."""
-        children = self.graph.edges.direct_children(epic)
-        return tuple((child.type, child.name) for child in children if child.type in ("Epic", "SubEpic", "Story") and not is_story_map_file(child.source.file or ""))
+    def nodes_kept(self, files: list[Path]) -> list[Node]:
+        """The nodes of the story maps that a refresh reading the maps alone keeps, each written on the map as it was."""
+        return self._map_alone[1].nodes_kept if self.carries_edges else []
+
+    def refresh_ends(self) -> None:
+        """Let go of the maps the refresh parsed and the nodes it noted as it began."""
+        self._map_alone = None
+        self.maps_parsed.forget()
+
+    @cached_property
+    def maps_parsed(self) -> MapsParsed:
+        """The story maps the refresh under way asks for, each parsed once."""
+        return MapsParsed(self)
 
     @property
     def carries_edges(self) -> bool:
@@ -452,12 +446,10 @@ class StoriesReading(PracticeReading):
         report_progress("stories · record")
         if alone:
             story_map.record_stories_read_again(self.practice)
+        elif self.carries_edges:
+            self._map_alone[1].record()
         else:
             story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
-        if self.carries_edges:
-            # The map alone was read: each story takes back its scenarios, backgrounds and examples before Stories links them.
-            self.in_graph.loading.carry_edges()
-            self._give_back_facts_of_story_files()
         if edited:
             again = StoriesReadAgain(self)
             again.drop_epics_left_empty()
@@ -492,27 +484,6 @@ class StoriesReading(PracticeReading):
         """What the steps the refresh under way dropped reached in the code; nothing on any other read."""
         held, self._links_before = self._links_before, None
         return held[1] if held is not None and held[0] is self.graph.scope else StepLinksBefore()
-
-    def _take_parts_held_elsewhere(self, epics: list, above: tuple[str, ...]) -> None:
-        """Give each of epics, and every epic under them, the parts only story tests hold under the node it is read into
-        again, by its names from the top; above, the names of the epics over them."""
-        held_elsewhere = self._map_alone[2]
-        for epic in epics:
-            chain = (*above, epic.name)
-            epic.parts_held_elsewhere = held_elsewhere.get(chain, ())
-            self._take_parts_held_elsewhere(epic.epics, chain)
-
-    def _give_back_facts_of_story_files(self) -> None:
-        """Give each node read again from the story maps alone the facts its story files gave the node the refresh
-        dropped under its identity: the map's own read reads none of those files."""
-        for node_id, given in self._map_alone[1].items():
-            node = self.in_graph.node(node_id)
-            if node is None:
-                continue
-            held = node.facts
-            for key, fact in given.items():
-                if held.get(key) != fact:
-                    node.keep_fact(key, fact)
 
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The fidelity node shows each file it is written in to be at. A story's recorded fidelity is how far its work
@@ -706,9 +677,7 @@ class StoriesReading(PracticeReading):
         edited = self._files_to_read
         story_files = self._story_files(on_file)
         if self.carries_edges:
-            read = story_files.maps_alone([path for path in edited if is_story_map_file(path)])
-            self._take_parts_held_elsewhere(read.epics, ())
-            return read
+            return self._map_alone[1].story_map
         if edited is None:
             return story_files.story_map_in(self.root)
         return story_files.stories_read_again(edited) if alone else story_files.story_map_of(edited)

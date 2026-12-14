@@ -188,8 +188,7 @@ class StoriesReadAgain:
     def _stories_written_in(self, path: Path) -> list["Story"]:
         """The stories the story map at path writes now, read from that file alone, none of the scenarios files beside
         it."""
-        read = self._reading.practice.formats.for_file(path).opened_from(path, self._reading.practice.story_files(self._root).project)
-        return read.descendants.stories()
+        return self._reading.maps_parsed.shown(path).descendants.stories()
 
     def chain_held(self, story: "Node") -> tuple[str, ...]:
         """The names of the epics above the story map node story, from the top, and its own."""

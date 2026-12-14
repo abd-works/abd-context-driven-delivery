@@ -125,15 +125,13 @@ class ProjectStoryFiles:
         self._take_stories_only_code_holds(merged, tests)
         return merged
 
-    def maps_alone(self, maps: list[Path]) -> StoryMap:
-        """The story maps at maps merged into one, each read by itself with the increments of the thin slice beside it
-        and none of the scenarios files or story tests its stories are written in (``opened_from``): what a refresh of
-        the maps alone reads, each story keeping the parts the graph holds for it (*StoriesReadAgain*)."""
+    def maps_alone(self, maps: list[StoryMap]) -> StoryMap:
+        """maps merged into one, each a story map read by itself with the increments of the thin slice beside it and none
+        of the scenarios files or story tests its stories are written in (``opened_from``): what a refresh of the maps
+        alone reads, each story keeping the parts the graph holds for it (*MapReadAlone*)."""
         merged = StoryMap()
-        for path in maps:
-            if self._on_file is not None:
-                self._on_file(path_from(self.project, path))
-            self._take_map(merged, self._formats.for_file(path).opened_from(path, self.project))
+        for story_map in maps:
+            self._take_map(merged, story_map)
         return merged
 
     def _take_stories_only_code_holds(self, merged: StoryMap, tests: list[Path]) -> None:

@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import re
 from functools import cached_property
-from typing import TYPE_CHECKING, Callable, Iterator, Optional
+from typing import TYPE_CHECKING, Callable, Iterator, NamedTuple, Optional
 from pathlib import Path, PurePosixPath
 
+from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.graph.graph import Node, Source, as_code_writes
 from harness.graph.location import Location
 
@@ -21,9 +22,10 @@ from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FI
 
 if TYPE_CHECKING:
     from harness.graph.graph import Source
+    from harness.graph.model_node import ModelChildren
     from harness.guidance.guidance import PracticeGuidance
 
-    from cdd_guidance.practices.stories.model.story_map import Background, Step, Story, StoryMap, StoryNode
+    from cdd_guidance.practices.stories.model.story_map import Background, Epic, Step, Story, StoryMap, StoryNode
 
 # The drawings a story map or thin slice is rendered to beside its markdown, which draw the nodes the markdown holds.
 _DRAWING_SUFFIXES = (".drawio", ".whiteboard")
@@ -217,6 +219,23 @@ class StorySources:
         return iter([self._by_file[file] for file in sorted(self._by_file)])
 
 
+class RecordedPart(NamedTuple):
+    """An epic, a sub-epic or a story as a recording writes it on the graph: its graph id, the lines it is written on,
+    and the facts its node is given beside those the part itself holds."""
+
+    node_id: str
+    lines: Source
+    facts: dict
+
+
+def _hold(holder: "StoryMap | Epic", parts: "ModelChildren", nodes: list[Node]) -> None:
+    """Have parts, a list of holder, hold nodes and no other, each under holder, leaving the graph's edges as they are."""
+    parts.clear()
+    parts += nodes
+    for node in nodes:
+        node.parent = holder
+
+
 class StoryRecording:
     """One writing of a story map onto the practice that holds Stories: the practice and graph it writes to, where in
     the map's own files each node sits, and how many stories it has announced. The map makes one per ``record`` and
@@ -236,14 +255,70 @@ class StoryRecording:
         # The drawings beside each markdown story map or thin slice a node was read from, by the markdown's file: its
         # drawio and its whiteboard, each while it is there.
         self._drawings: dict[str, list[str]] = {}
+        # Each epic and story as it is recorded, worked out once, by the part's ``id``.
+        self._as_recorded: dict[int, RecordedPart] = {}
+        # The node the graph keeps of each epic and story it holds as the map writes it, by the part's ``id`` (``keep``).
+        self._kept: dict[int, Node] = {}
+
+    @property
+    def nodes_kept(self) -> list[Node]:
+        """The nodes the graph keeps of the map's epics and stories."""
+        return list(self._kept.values())
+
+    def keep(self, parts: dict[int, Node]) -> None:
+        """Have the graph keep each of parts, the node it holds of an epic or story just as the map writes it but for
+        its lines, by the part's ``id``: ``write`` moves it onto its lines and writes only the others."""
+        self._kept = parts
 
     def write(self) -> None:
-        for epic in self.story_map.epics:
-            epic.record(self, self._in_graph.root)
+        if self._kept:
+            root = self._in_graph.root
+            _hold(self.story_map, self.story_map.epics, [self._write_beside_kept(epic, root, under_kept=True) for epic in self.story_map.epics])
+        else:
+            for epic in self.story_map.epics:
+                epic.record(self, self._in_graph.root)
         for story in self.story_map.unplaced_stories:
             story.record(self, None)
         for increment in self.story_map.increments:
             increment.record(self, self._in_graph.root)
+
+    def _write_beside_kept(self, part: "Epic | Story", parent: Node, under_kept: bool) -> Node:
+        """Write part under parent, then the parts under it, each the node the graph kept of it moved onto its lines, else
+        a new node. Under a node the graph kept, an edge leads to each part already, which the refresh leads to the part
+        read again in its place among its siblings (``PracticeLoading.carry_edges``); under a new one each is linked, in
+        the map's order. The node then holds the nodes of its parts, so the map read before, and the objects this one
+        made of the parts kept, are let go of."""
+        held = self._kept.get(id(part))
+        node = self._moved_to_its_lines(held, part) if held is not None else self.add_part(part)
+        if not under_kept:
+            self.graph.edges.link("decomposedInto", parent, node)
+        if node.type != "Story":
+            _hold(node, node.epics, [self._write_beside_kept(child, node, under_kept=held is not None) for child in part.epics])
+            _hold(node, node.stories, [self._write_beside_kept(story, node, under_kept=held is not None) for story in part.stories])
+        return node
+
+    def _moved_to_its_lines(self, node: Node, part: "Epic | Story") -> Node:
+        """node, which the graph kept of part, on the lines part is written on now, held by its file's node as a node read
+        again is."""
+        lines = self.recorded_as(part).lines
+        node.place(Location(lines.file or ".", lines.start_line, lines.end_line or lines.start_line))
+        self._align(node, part)
+        self.held_as(part, node)
+        self.graph.edges.relate(HOLDS, self._in_graph.add_file(FILE_NODE_TYPE, lines.file, PurePosixPath(lines.file).name), node)
+        return node
+
+    def recorded_as(self, part: "Epic | Story") -> RecordedPart:
+        """part as this recording writes it."""
+        if id(part) not in self._as_recorded:
+            self._as_recorded[id(part)] = part.recorded_as(self)
+        return self._as_recorded[id(part)]
+
+    def add_part(self, part: "Epic | Story") -> Node:
+        """part added to the graph as a node of its own, with the facts it is recorded with."""
+        recorded = self.recorded_as(part)
+        node = self.add(part, recorded.node_id, recorded.lines)
+        node.set_facts(recorded.facts)
+        return node
 
     def write_increments(self, node_of: Callable[["StoryNode"], Optional[Node]]) -> None:
         """Write only the map's increments, each related to the nodes the graph already holds for the stories it
@@ -304,10 +379,10 @@ class StoryRecording:
         rendered beside it too (``Node.written_at``, on no line, since a drawing has none): the map is read once, from
         its markdown, and a view that lists only the drawings, as one choosing only the diagram formats does, still holds
         the map's nodes, and each drawing is placed at the fidelity the markdown is."""
-        for drawing in self._drawings_of(node.source.file or ""):
+        for drawing in self.drawings_of(node.source.file or ""):
             node.written_at(Location(drawing, 0, 0))
 
-    def _drawings_of(self, file: str) -> list[str]:
+    def drawings_of(self, file: str) -> list[str]:
         """The drawings beside the markdown story map or thin slice at file, named as file is; none for any other file,
         or one with no drawing beside it."""
         if file not in self._drawings:
