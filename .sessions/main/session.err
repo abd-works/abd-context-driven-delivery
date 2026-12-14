@@ -36987,3 +36987,706 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
     raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
 tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'markdown' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T04:04:54Z ooad-class.new_member PersistentNodeNotFound: no OoadClass at 'Graph/NodeLines' in harness/graph/.context/graph-populate-model.md, as the knowledge graph reads it; the OoadClass nodes written in harness/graph/.context/graph-populate-model.md are at: harness/graph/a-practice-in-the-graph-practice-reading, harness/graph/applied-overlays, harness/graph/call, harness/graph/current-format, harness/graph/edge, harness/graph/edge-order, harness/graph/edge-type, harness/graph/edges, harness/graph/explorer-answers, harness/graph/file-texts, harness/graph/filter-request-filter-choices-filter-node-filter-py, harness/graph/finding, harness/graph/format-settings, harness/graph/graph, harness/graph/graph-build-graph-build-py, harness/graph/graph-json, harness/graph/graph-practices-graph-practices-py, harness/graph/graph-reads-graph-reads-py, harness/graph/graph-rule, harness/graph/graph-rules-collection, harness/graph/inventory, harness/graph/load-scope-load-scope-py, harness/graph/node, harness/graph/node-lines, harness/graph/nodes, harness/graph/practice-inventory, harness/graph/render-format, harness/graph/render-stamp, harness/graph/render-stamps, harness/graph/rules, harness/graph/shared-practice-graph-rule, harness/graph/views-first-views-first-py, harness/graph/what-a-practice-declares-on-its-practice-guidance
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 337, in load
+    return cls._held_at(held, file, read_path, graph.graph)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 352, in _held_at
+    raise PersistentNodeNotFound(file, read_path, cls, held_at)
+harness.graph.persistent_node.PersistentNodeNotFound: no OoadClass at 'Graph/NodeLines' in harness/graph/.context/graph-populate-model.md, as the knowledge graph reads it; the OoadClass nodes written in harness/graph/.context/graph-populate-model.md are at: harness/graph/a-practice-in-the-graph-practice-reading, harness/graph/applied-overlays, harness/graph/call, harness/graph/current-format, harness/graph/edge, harness/graph/edge-order, harness/graph/edge-type, harness/graph/edges, harness/graph/explorer-answers, harness/graph/file-texts, harness/graph/filter-request-filter-choices-filter-node-filter-py, harness/graph/finding, harness/graph/format-settings, harness/graph/graph, harness/graph/graph-build-graph-build-py, harness/graph/graph-json, harness/graph/graph-practices-graph-practices-py, harness/graph/graph-reads-graph-reads-py, harness/graph/graph-rule, harness/graph/graph-rules-collection, harness/graph/inventory, harness/graph/load-scope-load-scope-py, harness/graph/node, harness/graph/node-lines, harness/graph/nodes, harness/graph/practice-inventory, harness/graph/render-format, harness/graph/render-stamp, harness/graph/render-stamps, harness/graph/rules, harness/graph/shared-practice-graph-rule, harness/graph/views-first-views-first-py, harness/graph/what-a-practice-declares-on-its-practice-guidance
+2026-12-14T05:15:13Z item.set_steps CddGuidanceUnknown: No format 'code' in bdd-development and clean-engineering-code; bdd-development and clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in bdd-development and clean-engineering-code; bdd-development and clean-engineering-code has: python, typescript, javascript.
+2026-12-14T06:18:36Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T06:18:46Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T06:47:12Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T07:07:36Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T07:24:07Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T09:05:16Z item.answer DecisionNotWaiting: no decision waits on the person at item 'adabfcda6346': answer a decision the queue lists as waiting
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1084, in answer
+    return self._held_queue.answer_item(self._id, step, words, datetime.now().date().isoformat())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2382, in answer_item
+    decision = found.decision_at(step)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1213, in decision_at
+    raise DecisionNotWaiting(self._id, step)
+tools.prompt_queue.prompt_queue.DecisionNotWaiting: no decision waits on the person at item 'adabfcda6346': answer a decision the queue lists as waiting
+2026-12-14T10:10:15Z item.set_steps CddGuidanceUnknown: No format 'markdown' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'markdown' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T10:38:34Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: NamedPathNotFoundError: nothing at story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, read from C:\dev\abd-context-driven-delivery; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 118, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 59, in __init__
+    self._named_paths = self._from_session_root(to_check.paths)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 318, in _from_session_root
+    return [self._session.session_files.from_root(item) for item in paths or []]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\files\session_files.py", line 299, in from_root
+    path = self.existing(named)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\files\session_files.py", line 292, in existing
+    raise NamedPathNotFoundError(str(named), self._session.checkout.root)
+space.session.files.session_files.NamedPathNotFoundError: nothing at story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, read from C:\dev\abd-context-driven-delivery; name paths from the project's root, or absolute
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1220, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1224, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1242, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: NamedPathNotFoundError: nothing at story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, read from C:\dev\abd-context-driven-delivery; name paths from the project's root, or absolute
+2026-12-14T10:38:37Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: NamedPathNotFoundError: nothing at C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, read from C:\dev\abd-context-driven-delivery; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 118, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 59, in __init__
+    self._named_paths = self._from_session_root(to_check.paths)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 318, in _from_session_root
+    return [self._session.session_files.from_root(item) for item in paths or []]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\files\session_files.py", line 299, in from_root
+    path = self.existing(named)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\files\session_files.py", line 292, in existing
+    raise NamedPathNotFoundError(str(named), self._session.checkout.root)
+space.session.files.session_files.NamedPathNotFoundError: nothing at C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, read from C:\dev\abd-context-driven-delivery; name paths from the project's root, or absolute
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1220, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1224, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1242, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: NamedPathNotFoundError: nothing at C:/dev/abd-context-driven-delivery/story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, read from C:\dev\abd-context-driven-delivery; name paths from the project's root, or absolute
+2026-12-14T10:48:18Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T10:56:08Z item.set_steps CddGuidanceUnknown: No format 'code' in bdd-development; bdd-development has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in bdd-development; bdd-development has: python, typescript, javascript.
+2026-12-14T11:00:41Z item.set_steps CddGuidanceUnknown: No format 'powershell' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'powershell' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T11:26:12Z item.set_steps CddGuidanceUnknown: No format 'powershell' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'powershell' in clean-engineering-code; clean-engineering-code has: python, typescript, javascript.
+2026-12-14T12:00:09Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code and bdd-development; clean-engineering-code and bdd-development has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code and bdd-development; clean-engineering-code and bdd-development has: python, typescript, javascript.
+2026-12-14T12:10:28Z item.set_steps CddGuidanceUnknown: No format 'code' in clean-engineering-code and bdd-development; clean-engineering-code and bdd-development has: python, typescript, javascript.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 976, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 565, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2349, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1136, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1241, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1174, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 741, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 749, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'code' in clean-engineering-code and bdd-development; clean-engineering-code and bdd-development has: python, typescript, javascript.
