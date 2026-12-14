@@ -20,7 +20,7 @@ from harness.graph.graph_build import BuildOrder, BuildTask
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.graph_reads import GraphReads
 from harness.graph.saved_graph import SavedGraph, file_stamp
-from harness.guidance.practice_formats import DrawnPart, PartDrawnWhole, Rendered
+from harness.guidance.practice_formats import DrawnPart, Rendered
 from harness.markdown.format import Format
 from harness.whiteboard import Box
 
@@ -143,13 +143,10 @@ class DrawingFormats:
 
     draws_over_drawing = True
 
-    def __init__(self, misreads: bool = False) -> None:
+    def __init__(self) -> None:
         self.renders = 0
         # How many nodes its renders drew, one for each cell.
         self.nodes_drawn = 0
-        # Whether a part drawn alone reads back as another part, so it is drawn whole; and how many nodes the whole has.
-        self.misreads = misreads
-        self.whole = 0
         # The drawing each render was drawn onto, empty for one drawn onto no drawing.
         self.drawn_onto: list[str] = []
         # Whether each render was made only to say the ids it gives its cells (*DrawnPaths* ``saying_ids_only``).
@@ -169,8 +166,6 @@ class DrawingFormats:
         self.ids_only.append(DrawnPaths.is_saying_ids_only())
         drawing = DrawioFile()
         page = drawing.add_page("Model", "model")
-        if self.misreads and len(request.drawn.nodes) < self.whole:
-            raise PartDrawnWhole("the part reads back as another")
         for turn, (path, label) in zip(request.drawn.turns, request.drawn.nodes):
             cell = f"n--{path.rsplit('/', 1)[-1]}"
             DrawnPaths.drawn(cell, path)
@@ -233,21 +228,14 @@ class _RenderedApart:
 
 
 class PartDrawingFormats(DrawingFormats):
-    """*DrawingFormats* that say the parts a drawing shows, each a node by its path and its label, and draw the node
-    renamed alone."""
+    """*DrawingFormats* that say the parts a drawing shows, each a node by its path and its label, and the part of the
+    model at a path, which a removal's cells are found by rendering alone."""
 
     def drawn_parts(self, drawn: DrawnModel) -> tuple[DrawnPart, ...]:
         return tuple(DrawnPart(path, label) for path, label in drawn.nodes)
 
     def part_drawn(self, drawn: DrawnModel, path: str) -> DrawnModel:
         return DrawnModel(*[node for node in drawn.nodes if node[0] == path or node[0].startswith(path + "/")])
-
-    def part_drawn_alone(self, drawn: DrawnModel, path: str) -> DrawnModel | None:
-        """The node at path, a node at the top of the model, with every node under it, each at its turn in the whole
-        model, so its cell is placed as a render of the whole places it."""
-        self.whole = len(drawn.nodes)
-        held = [(turn, node) for turn, node in zip(drawn.turns, drawn.nodes) if node[0] == path or node[0].startswith(path + "/")]
-        return DrawnModel(*[node for _turn, node in held], turns=tuple(turn for turn, _node in held))
 
 
 class KeptWorkerSaving:

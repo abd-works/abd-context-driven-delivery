@@ -18,6 +18,7 @@ from mamba import before, description, it
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.drawn_again import DrawnAgain
+from harness.graph.render_stamps import RenderStamps
 from harness.markdown.format import Format
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNodeNotFound
 from harness.installation.data_class import data_of
@@ -96,7 +97,8 @@ class _ToolsProject:
         drawing = self.root / _DRAWING
         drawing.write_text("", encoding="utf-8")
         practice = next(each for each in graph.practices.opened.values() if each.key == "clean_engineering")
-        DrawnAgain(graph.file_texts, drawing, Format("drawio")).drawn_from_graph(practice.formats, graph, [self.root / _MODEL])
+        # Drawn as the project's own drawing was, before this graph wrote it, so it keeps no stamp of it.
+        DrawnAgain(RenderStamps(), drawing, Format("drawio")).drawn_from_graph(practice.formats, graph, [self.root / _MODEL])
         text = drawing.read_text(encoding="utf-8")
         drawing.write_text(re.sub(r'<diagram name="[^"]*" id="[^"]*"', '<diagram name="tools" id="page-tools"', text), encoding="utf-8")
         session.session_graph.read_again([drawing])

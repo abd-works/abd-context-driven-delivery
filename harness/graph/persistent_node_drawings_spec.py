@@ -3,14 +3,15 @@ tools named it by (card b3e79d76700a), and the fidelities that write it in a for
 
 from pathlib import Path
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.graph.change_log import NodeChange
 from harness.graph.drawn_again import DrawnAgain
-from harness.graph.file_texts import FileTexts
+from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.location import Location
 from harness.graph.removal_places import RemovalPlaces
+from harness.graph.render_stamps import RenderStamps
 from harness.graph.spec_support import DrawingFormats, DrawnModel, GraphOfModel
 from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.markdown.format import Format
@@ -44,11 +45,14 @@ class _Fidelity:
 
 
 class _Graph(GraphOfModel):
-    """The graph a node persists on: the model it holds of the node's file, and the text it keeps of each file."""
+    """The graph a node persists on: the model it holds of the node's file, the text it keeps of each file its nodes are
+    written in, each file it was told was written through that text, and the stamp of each drawing it drew."""
 
     def __init__(self, model: DrawnModel) -> None:
         super().__init__(model)
-        self.file_texts = FileTexts()
+        self.texts_written: list[Path] = []
+        self.file_texts = FileTexts(written=self.texts_written.append)
+        self.render_stamps = RenderStamps()
 
 
 def _node(graph: _Graph, formats: DrawingFormats, drawn: tuple[Path, Path] | None, standing: _GraphNode, fidelities: "list[_Fidelity] | None" = None) -> OoadNode:
@@ -82,8 +86,8 @@ with description("a persistent node drawn in the drawing beside its file") as se
         self.file.write_text("# Cart\n", encoding="utf-8")
         self.formats = DrawingFormats()
         self.graph = _Graph(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
-        DrawnAgain(self.graph.file_texts, self.drawing, Format("drawio")).drawn_from_graph(self.formats, self.graph, [self.file])
-        self.kept = DrawnAgain(self.graph.file_texts, self.drawing, Format("drawio")).before(self.formats, self.graph, self.file, self.root, "m/order").said()
+        DrawnAgain(self.graph.render_stamps, self.drawing, Format("drawio")).drawn_from_graph(self.formats, self.graph, [self.file])
+        self.kept = DrawnAgain(self.graph.render_stamps, self.drawing, Format("drawio")).before(self.formats, self.graph, self.file, self.root, "m/order").said()
         self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
 
     with context("that is renamed, its change keeping what the drawing drew before"):
@@ -96,6 +100,19 @@ with description("a persistent node drawn in the drawing beside its file") as se
 
         with it("should give the renamed node's cell its new id"):
             expect(self.drawing.read_text(encoding="utf-8")).to(contain('id="n--purchase"'))
+
+        # CDR 0006: the graph keeps no text of a drawing, only the stamp of what it wrote there.
+        with it("should write the drawing through its stamp, keeping no text of it"):
+            expect(self.graph.texts_written).to(equal([]))
+
+    with context("that is renamed once a person changed the drawing by hand"):
+        with before.each:
+            self.edited = self.drawing.read_text(encoding="utf-8").replace('value="Line"', 'value="Row"')
+            self.drawing.write_text(self.edited, encoding="utf-8")
+            self.node = _node(self.graph, self.formats, (self.drawing, self.file), _GraphNode("m/purchase", {}))
+
+        with it("should refuse to draw over the hand edit"):
+            expect(lambda: self.node._drawn_renamed("drawio", _renamed(self.kept))).to(raise_error(FileChangedOutside))
 
     with context("that is renamed, its change keeping nothing of the drawing"):
         with it("should not draw it, since it cannot tell the node's cells apart"):

@@ -425,16 +425,15 @@ class ChangeLog:
             self._read()
             return [change for change in self._changes if change.position > position]
 
-    def path_since(self, path: str, position: int, until: int | None = None) -> str | None:
-        """The path the node at path held when the log stood at position holds now, or once the log stood at until when
-        given (*ChangesSince* ``path_of``)."""
-        return self.changes_since(position, until).path_of(path)
+    def path_since(self, path: str, position: int) -> str | None:
+        """The path the node at path held when the log stood at position holds now (*ChangesSince* ``path_of``)."""
+        return self.changes_since(position).path_of(path)
 
-    def changes_since(self, position: int, until: int | None = None) -> ChangesSince:
-        """The changes kept after position, up to until when given, read once, that bring each of many paths to where
-        it stands: a drawing's cells read the log once, where each path part of each cell's key read it again, hundreds
-        of reads for a 44-arrow class diagram (card 3ef1344c8d83)."""
-        return ChangesSince([change for change in self.after(position) if until is None or change.position <= until])
+    def changes_since(self, position: int) -> ChangesSince:
+        """The changes kept after position, read once, that bring each of many paths to where it stands: a drawing's
+        cells read the log once, where each path part of each cell's key read it again, hundreds of reads for a 44-arrow
+        class diagram (card 3ef1344c8d83)."""
+        return ChangesSince(self.after(position))
 
     def passed(self, written: FidelityFormat, position: int) -> None:
         """Record that a fidelity's format (written) has written every change up to position; one already past it, as

@@ -6,13 +6,14 @@ import os
 from contextlib import contextmanager
 from pathlib import Path
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import ChangeLog, NodeChange
-from harness.graph.drawn_again import DrawnAgain, DrawnBefore, renders_kept
-from harness.graph.drawn_ids import DrawnIds, DrawnKeys
-from harness.graph.file_texts import FileTexts
+from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.drawn_ids import DrawnKeys
+from harness.graph.file_texts import FileChangedOutside
+from harness.graph.render_stamps import RenderStamps
 from harness.graph.spec_support import DrawingFormats, DrawnModel, EditedGraphOfModel, GraphOfModel, HeldApartFormats, KeepingFormats, PartDrawingFormats
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.markdown.format import Format
@@ -23,6 +24,62 @@ _DRAWIO = Format("drawio")
 _ACROSS = '<mxGeometry x="'
 
 
+def _saved_by_hand(path: Path, text: str) -> None:
+    """Write text to path with a modification time later than it had, as another editor's save leaves it."""
+    stamp = os.stat(path).st_mtime_ns
+    path.write_bytes(text.encode("utf-8"))
+    os.utime(path, ns=(stamp + 1_000_000_000, stamp + 1_000_000_000))
+
+
+# CDR 0006: a render format is read from disk only while it is written, so a person's layout is kept, then written,
+# stamped and let go; the graph keeps no text and no render of it, only its stamp.
+with description("a drawing the graph drew from its model") as self:
+    with before.each:
+        self.root = Path(SPEC_FOLDERS.made())
+        self.file, self.drawing = self.root / "model.md", self.root / "model.drawio"
+        self.file.write_text("# Model\n", encoding="utf-8")
+        self.formats = DrawingFormats()
+        self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
+        self.stamps = RenderStamps(clock=lambda: 2**62)
+        DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+
+    with it("should keep the stamp of what it wrote"):
+        expect(self.stamps.changed_by_hand(self.drawing)).to(equal(False))
+
+    with context("drawn again with the graph changed in nothing it draws"):
+        with it("should render it again from the model, keeping no render of it"):
+            DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+            expect(self.formats.renders).to(equal(2))
+
+    with context("that a person changed by hand"):
+        with before.each:
+            self.edited = self.drawing.read_text(encoding="utf-8").replace('value="Line"', 'value="Row"')
+            _saved_by_hand(self.drawing, self.edited)
+
+        with it("should refuse to draw over the hand edit"):
+            again = DrawnAgain(self.stamps, self.drawing, _DRAWIO)
+            expect(lambda: again.drawn_from_graph(self.formats, GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))), [self.file])).to(raise_error(FileChangedOutside))
+
+        with it("should keep the hand edit after the refused draw"):
+            try:
+                DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+            except FileChangedOutside:
+                pass
+            expect(self.drawing.read_text(encoding="utf-8")).to(equal(self.edited))
+
+        with it("should find the cells drawn before an edit on the drawing as it is, the hand edit included"):
+            DrawnAgain(self.stamps, self.drawing, _DRAWIO).before(self.formats, self.graph, self.file, self.root, "m/order")
+            expect(self.formats.drawn_onto[-1]).to(equal(self.edited))
+
+        with context("then taken as it is by a synch"):
+            with before.each:
+                self.stamps.taken_as_they_are()
+                DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))), [self.file])
+
+            with it("should draw the model over it"):
+                expect(self.drawing.read_text(encoding="utf-8")).to(contain('id="n--gift"'))
+
+
 with description("a drawing whose formats say the parts it draws") as self:
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
@@ -31,14 +88,8 @@ with description("a drawing whose formats say the parts it draws") as self:
         self.formats = PartDrawingFormats()
         self.nodes = (("m/order", "Order"), ("m/order/total", "Total"), ("m/line", "Line"))
         self.graph = GraphOfModel(DrawnModel(*self.nodes))
-        self.again = DrawnAgain(FileTexts(), self.drawing, _DRAWIO)
+        self.again = DrawnAgain(RenderStamps(), self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
-
-    with context("drawn again once the graph changed in nothing it draws"):
-        with it("should render nothing"):
-            self.graph.model = DrawnModel(*self.nodes)
-            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
-            expect(self.formats.renders).to(equal(1))
 
     with context("drawn again once the graph holds another node"):
         with it("should draw that node"):
@@ -46,10 +97,10 @@ with description("a drawing whose formats say the parts it draws") as self:
             self.again.drawn_from_graph(self.formats, self.graph, [self.file])
             expect(self.drawing.read_text(encoding="utf-8")).to(contain('id="n--gift"'))
 
-    with context("drawn again once a person changed it by hand"):
+    with context("changed by hand, then drawn again by a graph that never wrote it"):
         with it("should render the model over it"):
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('value="Line"', 'value="Row"'), encoding="utf-8")
-            DrawnAgain(FileTexts(), self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+            DrawnAgain(RenderStamps(), self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
             expect(self.formats.renders).to(equal(2))
 
     with context("before the removal of the node at m/order"):
@@ -80,13 +131,14 @@ with description("a drawing drawn again from the model the graph holds") as self
         self.file.write_text("# Model\n", encoding="utf-8")
         self.drawing = self.root / "model.drawio"
         self.formats = DrawingFormats()
-        self.texts = FileTexts()
+        self.stamps = RenderStamps()
         self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
-        self.again = DrawnAgain(self.texts, self.drawing, _DRAWIO)
+        self.again = DrawnAgain(self.stamps, self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
-        # A person's note beside the cells a render draws, which no node draws.
+        # A person's note beside the cells a render draws, which no node draws, taken as it is by a synch.
         text = self.drawing.read_text(encoding="utf-8").replace("</root>", '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>')
         self.drawing.write_text(text, encoding="utf-8")
+        self.stamps.taken_as_they_are()
 
     with context("before an edit of the node at m/order"):
         with it("should keep the drawing and the file it is beside, each from the project's folder"):
@@ -122,20 +174,6 @@ with description("a drawing drawn again from the model the graph holds") as self
         with it("should render the model only to say the ids it gives its cells"):
             self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
             expect(self.formats.ids_only[-1]).to(equal(True))
-
-    with context("drawn again over the person's note, then edited once the graph holds another node"):
-        with before.each:
-            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
-            renders = self.formats.renders
-            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"), ("m/gift", "Gift"))
-            self.next_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
-            self.renders_before = self.formats.renders - renders
-
-        with it("should keep the cells the drawing holds, as the render that wrote it drew them"):
-            expect(self.next_edit.drawn.keys).to(equal({"n--order": ("m/order", ""), "n--line": ("m/line", "")}))
-
-        with it("should render nothing to find them"):
-            expect(self.renders_before).to(equal(0))
 
     with context("that renames the node at m/order to m/purchase"):
         with before.each:
@@ -177,8 +215,7 @@ with description("a drawing drawn again from the model the graph holds") as self
             self.again.renamed(self.formats, self.graph, [self.file], kept, "m/purchase")
             self.whole = self.drawing.read_text(encoding="utf-8")
             self.drawing.write_text(whole, encoding="utf-8")
-            self.texts = FileTexts()
-            self.again = DrawnAgain(self.texts, self.drawing, _DRAWIO)
+            self.again = DrawnAgain(RenderStamps(), self.drawing, _DRAWIO)
             self.again.renamed(self.formats, self.graph, [self.file], kept.of_its_edit(), "m/purchase")
             self.text = self.drawing.read_text(encoding="utf-8")
 
@@ -190,27 +227,9 @@ with description("a drawing drawn again from the model the graph holds") as self
             kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
             self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
             self.again.renamed(self.formats, self.graph, [self.file], kept, "m/purchase")
-            renders = self.formats.renders
             self.next_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/purchase")
-            self.renders_before = self.formats.renders - renders
 
         with it("should keep the cells the rename's render drew, keyed by their paths now"):
-            expect(self.next_edit.drawn.keys).to(equal({"n--purchase": ("m/purchase", ""), "n--line": ("m/line", "")}))
-
-        with it("should render nothing again for them"):
-            expect(self.renders_before).to(equal(0))
-
-    with context("that renames the node at m/order to m/purchase, then is edited again once the graph changed"):
-        with before.each:
-            kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
-            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
-            self.again.renamed(self.formats, self.graph, [self.file], kept, "m/purchase")
-            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/total", "Total"))
-            self.next_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/purchase")
-
-        # Card 31d9b81ec20e: the cells the drawing holds are those the rename's render wrote, while the drawing is as it
-        # wrote it, whatever the graph took since; a render of the graph now finds cells the drawing does not hold yet.
-        with it("should keep the cells the drawing holds, as the rename's render wrote them"):
             expect(self.next_edit.drawn.keys).to(equal({"n--purchase": ("m/purchase", ""), "n--line": ("m/line", "")}))
 
     with context("that removes the node at m/order"):
@@ -251,7 +270,7 @@ with description("a drawing drawn again from the model the graph holds") as self
 
     with context("with no model of the file on the graph"):
         with it("should draw nothing, and say so"):
-            expect(DrawnAgain(self.texts, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(None), [self.file])).to(equal(False))
+            expect(DrawnAgain(self.stamps, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(None), [self.file])).to(equal(False))
 
 
 # Card 7d05ab79fe6c: the UX map's render onto a drawing keeps each region, control and transition only the drawing
@@ -264,7 +283,7 @@ with description("a drawing of a practice whose render onto a drawing keeps each
         self.drawing = self.root / "model.drawio"
         self.formats = KeepingFormats()
         self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
-        self.again = DrawnAgain(FileTexts(), self.drawing, _DRAWIO)
+        self.again = DrawnAgain(RenderStamps(), self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
 
     with context("that renames the node at m/order to m/purchase"):
@@ -298,8 +317,8 @@ with description("a drawing of a practice whose render onto a drawing keeps each
             expect('value="Order · total"' in self.text).to(equal(False))
 
 
-# A rename draws only the part of the model that holds the renamed node when nothing else the drawing shows changed
-# since its last render (card 2f5349326f11): each drawing comes out as a render of the whole model writes it.
+# A practice that says the parts its drawings show renders a rename onto no drawing, then writes it onto the drawing as
+# it is: each drawing comes out as a render of the whole model onto it writes it.
 with description("a drawing of a practice that says the parts its drawings show") as self:
     with before.each:
         self.root = Path(SPEC_FOLDERS.made())
@@ -310,22 +329,22 @@ with description("a drawing of a practice that says the parts its drawings show"
     def drawn_after(self, formats: DrawingFormats, after: DrawnModel, now: str, moved: bool = False) -> str:
         """The drawing formats leave once the node at m/order is renamed to now in the model after, drawn before with a
         person's note beside it, and the person moving Line's cell just before the rename when moved."""
-        texts = FileTexts()
+        stamps = RenderStamps()
         graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/order/total", "Total"), ("m/line", "Line")))
         self.drawing.unlink(missing_ok=True)
-        again = DrawnAgain(texts, self.drawing, _DRAWIO)
+        again = DrawnAgain(stamps, self.drawing, _DRAWIO)
         again.drawn_from_graph(formats, graph, [self.file])
         note = '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>'
         self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", note), encoding="utf-8")
+        stamps.taken_as_they_are()
         # Drawn again over the note, so the drawing is as a render writes it.
         again.drawn_from_graph(formats, graph, [self.file])
         kept = again.before(formats, graph, self.file, self.root, "m/order")
         if moved:
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('x="440"', 'x="700"'), encoding="utf-8")
+            stamps.taken_as_they_are()
         graph.model = after
-        self.drawn_before = formats.nodes_drawn
         again.renamed(formats, graph, [self.file], kept, now)
-        self.nodes_drawn = formats.nodes_drawn - self.drawn_before
         return self.drawing.read_text(encoding="utf-8")
 
     with context("that renames a node with a node under it"):
@@ -333,9 +352,6 @@ with description("a drawing of a practice that says the parts its drawings show"
             after = DrawnModel(("m/purchase", "Purchase"), ("m/purchase/total", "Total"), ("m/line", "Line"))
             self.whole = self.drawn_after(DrawingFormats(), after, "m/purchase")
             self.alone = self.drawn_after(PartDrawingFormats(), after, "m/purchase")
-
-        with it("should render only the renamed node and the node under it"):
-            expect(self.nodes_drawn).to(equal(2))
 
         with it("should write the drawing a render of the whole model writes"):
             expect(self.alone).to(equal(self.whole))
@@ -364,118 +380,6 @@ with description("a drawing of a practice that says the parts its drawings show"
             self.whole = self.drawn_after(DrawingFormats(), after, "m/purchase")
             self.alone = self.drawn_after(PartDrawingFormats(), after, "m/purchase")
 
-        with it("should render the whole model"):
-            expect(self.nodes_drawn).to(equal(3))
-
-        with it("should write the drawing a render of the whole model writes"):
-            expect(self.alone).to(equal(self.whole))
-
-
-with description("a drawing of a practice that draws a part at the top of its model alone") as self:
-    with before.each:
-        self.root = Path(SPEC_FOLDERS.made())
-        self.file = self.root / "model.md"
-        self.file.write_text("# Model\n", encoding="utf-8")
-        self.drawing = self.root / "model.drawio"
-
-    def drawn_after(self, formats: DrawingFormats, *models: DrawnModel | str) -> str:
-        """The drawing formats leave once the model the graph holds becomes each of models in turn, each drawn again
-        over the drawing, or once the node at each path of them is taken off it, drawn first from a model of two parts at its top, a and b, with a person's note beside it,
-        Total's cell moved by the person, and b's cells moved right, leaving room for a's to grow."""
-        texts = FileTexts()
-        graph = GraphOfModel(DrawnModel(("a", "Order"), ("a/x", "Total"), ("b", "Line"), ("b/y", "Price")))
-        self.drawing.unlink(missing_ok=True)
-        again = DrawnAgain(texts, self.drawing, _DRAWIO)
-        again.drawn_from_graph(formats, graph, [self.file])
-        note = '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>'
-        self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", note).replace('x="240"', 'x="250"').replace('x="440"', 'x="1040"').replace('x="640"', 'x="1240"'), encoding="utf-8")
-        # Drawn again over the note, so the drawing is as a render writes it.
-        again.drawn_from_graph(formats, graph, [self.file])
-        self.drawn_before = formats.nodes_drawn
-        for model in models:
-            if isinstance(model, str):
-                removed = again.before_removal(formats, graph, self.file, self.root, model)
-                graph.model = DrawnModel(*[node for node in graph.model.nodes if node[0] != model and not node[0].startswith(model + "/")])
-                again.taken_out(removed, graph)
-                continue
-            graph.model = model
-            again.drawn_from_graph(formats, graph, [self.file])
-        self.nodes_drawn = formats.nodes_drawn - self.drawn_before
-        return self.drawing.read_text(encoding="utf-8")
-
-    def both(self, *models: DrawnModel, misreads: bool = False) -> None:
-        self.whole = self.drawn_after(DrawingFormats(), *models)
-        self.alone = self.drawn_after(PartDrawingFormats(misreads=misreads), *models)
-
-    with context("once a node is added under one part at its top"):
-        with before.each:
-            self.both(DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")))
-
-        with it("should render only that part"):
-            expect(self.nodes_drawn).to(equal(3))
-
-        with it("should write the drawing a render of the whole model writes"):
-            expect(self.alone).to(equal(self.whole))
-
-    with context("once one part at its top changed, then another"):
-        with before.each:
-            added = DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price"))
-            self.both(added, DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price"), ("b/w", "Weight")))
-
-        with it("should render only each part as it changed"):
-            expect(self.nodes_drawn).to(equal(6))
-
-        with it("should write the drawing a render of the whole model writes"):
-            expect(self.alone).to(equal(self.whole))
-
-    with context("once the same part at its top changed twice"):
-        with before.each:
-            added = DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price"))
-            self.both(added, DrawnModel(("a", "Order"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")))
-
-        with it("should write the cells a render of the whole model writes"):
-            expect(sorted(DrawnIds(_DRAWIO).of(self.alone))).to(equal(sorted(DrawnIds(_DRAWIO).of(self.whole))))
-
-        with it("should keep the cell of the node taken out, which only the drawing holds now, among the cells of its part"):
-            expect(DrawnIds(_DRAWIO).of(self.alone)).to(equal(["0", "1", "n--a", "n--z", "n--x", "n--b", "n--y", "note"]))
-
-    with context("once a node is added under one part at its top that crowds the part after it"):
-        with before.each:
-            self.both(DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("a/v", "Vat"), ("a/u", "Duty"), ("a/t", "Fee"), ("b", "Line"), ("b/y", "Price")))
-
-        with it("should render the part, then the whole model"):
-            expect(self.nodes_drawn).to(equal(6 + 8))
-
-        with it("should write the drawing a render of the whole model writes"):
-            expect(self.alone).to(equal(self.whole))
-
-    with context("once a node under one part at its top is taken off, then another added there"):
-        with before.each:
-            self.both("a/x", DrawnModel(("a", "Order"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")))
-
-        with it("should render only the node taken off, to find its cells, then that part for the node added"):
-            expect(self.nodes_drawn).to(equal(1 + 2))
-
-        with it("should write the drawing a render of the whole model writes"):
-            expect(self.alone).to(equal(self.whole))
-
-    with context("once nodes under two parts at its top changed"):
-        with before.each:
-            self.both(DrawnModel(("a", "Order"), ("a/x", "Totals"), ("b", "Lines"), ("b/y", "Price")))
-
-        with it("should render the whole model"):
-            expect(self.nodes_drawn).to(equal(4))
-
-        with it("should write the drawing a render of the whole model writes"):
-            expect(self.alone).to(equal(self.whole))
-
-    with context("once a node is added under one part at its top, which drawn alone reads back as another"):
-        with before.each:
-            self.both(DrawnModel(("a", "Order"), ("a/x", "Total"), ("a/z", "Tax"), ("b", "Line"), ("b/y", "Price")), misreads=True)
-
-        with it("should render the part, then the whole model"):
-            expect(self.nodes_drawn).to(equal(3 + 5))
-
         with it("should write the drawing a render of the whole model writes"):
             expect(self.alone).to(equal(self.whole))
 
@@ -490,7 +394,7 @@ class _EditsOfADrawing:
         self.file, self.drawing = root / "model.md", root / "model.drawio"
         self.file.write_text("# Model\n", encoding="utf-8")
         self.formats = HeldApartFormats()
-        self.texts = FileTexts()
+        self.stamps = RenderStamps()
         self.graph = EditedGraphOfModel(DrawnModel(*nodes))
         self.writes = WritesAfterAnswer(self.graph.changes)
         self._again().drawn_from_graph(self.formats, self.graph, [self.file])
@@ -535,6 +439,7 @@ class _EditsOfADrawing:
         stamp = os.stat(self.drawing).st_mtime_ns
         self.drawing.write_text(text[:geometry] + str(x) + text[end:], encoding="utf-8")
         os.utime(self.drawing, ns=(stamp, stamp))
+        self.stamps.taken_as_they_are()
         self._again().drawn_from_graph(self.formats, self.graph, [self.file])
 
     def x_of(self, cell: str) -> str:
@@ -542,12 +447,6 @@ class _EditsOfADrawing:
         text = self.text
         geometry = text.index(_ACROSS, text.index(f'id="{cell}"')) + len(_ACROSS)
         return text[geometry:text.index('"', geometry)]
-
-    @property
-    def ids_of_graph_now(self):
-        """The ids the last render of the drawing gave, when the graph has changed in nothing since that render's model
-        (*RendersKept* ``keys_of``)."""
-        return renders_kept(self.graph).keys_of(self.drawing, _DRAWIO, [self.file], self.graph)
 
     def removed(self, path: str, *nodes: tuple[str, str]) -> None:
         """Remove the node at path, the graph then holding nodes, and leave its drawing to be drawn after: its own cells
@@ -558,7 +457,7 @@ class _EditsOfADrawing:
             self._logged(path, "remove", {})
             self.graph.model = DrawnModel(*nodes)
         if before.draws_its_node:
-            self._drawn_after(lambda: self._again().taken_out(before.of_its_node(), self.graph))
+            self._drawn_after(lambda: self._again().taken_out(before.of_its_node()))
         else:
             self._drawn_after(lambda: self._again().removed(self.formats, self.graph, [self.file], before))
 
@@ -574,7 +473,7 @@ class _EditsOfADrawing:
         self.writes.add(lambda: None, drawn)
 
     def _again(self) -> DrawnAgain:
-        return DrawnAgain(self.texts, self.drawing, _DRAWIO)
+        return DrawnAgain(self.stamps, self.drawing, _DRAWIO)
 
     def _logged(self, path: str, operation: str, arguments: dict[str, str]) -> None:
         """Keep the edit of the node at path in the graph's Change Log, as a node tool keeps it before the graph takes it."""
@@ -632,17 +531,6 @@ with description("a drawing edited again while the drawing of an earlier edit st
 
         with it("should keep the cell of every other node"):
             expect(self.edits.text).to(contain('id="n--line"'))
-
-    # Card 5503fe95fede: the render kept was stamped with the graph's count of changes once it was written, though it
-    # drew the model as the graph held it before the edit made while it rendered.
-    with context("that changes another node while the drawing renders"):
-        with before.each:
-            self.edits.changed(("m/purchase", "Purchase"), ("m/line", "Line"), ("m/gift", "Gift"))
-            self.edits.formats.let_render()
-            self.edits.writes.write_waiting()
-
-        with it("should not take the ids its render gave as those of the graph now"):
-            expect(self.edits.ids_of_graph_now).to(equal(None))
 
 
 # Card 10b7e773313b: the thread drawing a rename after its answer can lose the race for the Change Log's turn to the next

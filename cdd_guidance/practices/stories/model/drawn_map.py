@@ -1,5 +1,5 @@
-"""DrawnMap. A story map as its drawings show it, part by part, and the part of it that holds one node drawn alone, so a
-rename on a drawing renders that part rather than the whole map (*RenamedAlone*, card 2f5349326f11)."""
+"""DrawnMap. A story map as its drawings show it, part by part, and the part of it that holds one node drawn alone, so
+the cells a removal takes off a drawing are found by rendering that part rather than the whole map (card 2f5349326f11)."""
 
 from __future__ import annotations
 

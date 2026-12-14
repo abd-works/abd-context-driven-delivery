@@ -60,7 +60,9 @@ class RenderStamps:
     has not been written by the graph, so it is read over as it is; a file whose stamp no longer matches was changed by
     hand, and a write of it is refused until a synch takes it as it is (``taken_as_they_are``)."""
 
-    def __init__(self, clock: Callable[[], int] = time.time_ns) -> None:
+    def __init__(self, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns) -> None:
+        # Told each file written, as *FileTexts* tells the graph, which then keeps the file in its manifest as it is.
+        self._written = written
         # The time now in nanoseconds, which a stamp is judged against; a spec fixes it.
         self._clock = clock
         self._stamps: dict[Path, RenderStamp] = {}
@@ -83,12 +85,14 @@ class RenderStamps:
     def write(self, file: Path, written: str) -> RenderStamp:
         """Write written as the whole file and keep its stamp, the text let go; refused when the file changed by hand
         since the graph last wrote it (*FileChangedOutside*), so a person's edit is never written over. The file is
-        staged beside and swapped in (*FileSwap*), as *FileTexts* writes."""
+        staged beside and swapped in (*FileSwap*), as *FileTexts* writes, then told to written."""
         resolved = Path(file).resolve()
         if self.changed_by_hand(resolved):
             raise FileChangedOutside(resolved, [], _lines_of(resolved))
         FileSwap(long_path(resolved)).write_text(written, newline="")
-        return self.stamp(resolved, written)
+        stamp = self.stamp(resolved, written)
+        self._written(resolved)
+        return stamp
 
     def stamp(self, file: Path, written: str) -> RenderStamp:
         """Keep the stamp of written, just written as the file."""

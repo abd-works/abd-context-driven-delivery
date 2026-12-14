@@ -796,9 +796,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def drawn_again(self, format: str) -> None:
         """Draw the map last shown again in format, a drawing, over the drawing the session keeps beside the file
         (``_drawing_in``), through the practice's formats, keeping what only the drawing held, and the thin slice's
-        drawing in format beside it when there is one, as its increments' lanes; each written through the text the
-        graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*)."""
-        self._drawn_over(self._drawing_in(format), Format(format), self._model, self._path)
+        drawing in format beside it when there is one, as its increments' lanes; each written through the stamp the
+        graph keeps of it (*RenderStamps*), so a drawing changed by hand is refused (*FileChangedOutside*)."""
+        self._drawn_over(self._drawing_in(format), Format(format), self._model)
         self.slice_drawn_again(format)
 
     def first_drawn(self, format: str) -> bool:
@@ -818,7 +818,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
         drawing, file = self._slice_drawing(format), self._slice_path
         if drawing is not None and file is not None:
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model), file)
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model))
 
     def slice_renamed(self, format: str, before: DrawnBefore | None, now_path: str) -> None:
         """Draw a rename on the thin slice's drawing in format beside the file, when there is one, from the slice the
@@ -827,7 +827,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         stays where a person left it (*DrawnAgain* ``renamed``)."""
         drawing = self._slice_drawing(format)
         if drawing is not None and before is not None:
-            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path], before, now_path)
+            DrawnAgain(self._session.graph.render_stamps, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path], before, now_path)
 
     def slices_drawn_before(self, path: str, operation: str) -> dict[str, DrawnBefore]:
         """What the thin slice's drawing in each drawn format beside the file draws before operation, an edit the graph
@@ -837,7 +837,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         root = Path(self._practice.reading.in_graph.source_root)
         drawings = {format: self._slice_drawing(format) for format in DRAWN_FORMATS}
         graph, kept = self._session.graph, DrawnAgain.before_removal if operation == "remove" else DrawnAgain.before
-        return {format: kept(DrawnAgain(graph.file_texts, drawing, Format(format)), self._practice.formats, graph, self._slice_path, root, path) for format, drawing in drawings.items() if drawing is not None}
+        return {format: kept(DrawnAgain(graph.render_stamps, drawing, Format(format)), self._practice.formats, graph, self._slice_path, root, path) for format, drawing in drawings.items() if drawing is not None}
 
     def slice_taken_out(self, format: str, before: DrawnBefore | None) -> None:
         """Take a removal off the thin slice's drawing in format beside the file, when there is one: each lane card it
@@ -845,7 +845,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         its increments again."""
         drawing = self._slice_drawing(format)
         if drawing is not None and before is not None:
-            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).taken_out(before, self._session.graph)
+            DrawnAgain(self._session.graph.render_stamps, drawing, Format(format)).taken_out(before)
         self.slice_drawn_again(format)
 
     def _slice_drawing(self, format: str) -> Path | None:

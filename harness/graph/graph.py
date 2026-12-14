@@ -32,6 +32,7 @@ from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
+from harness.graph.render_stamps import RenderStamps
 from harness.graph.write_failures import FailedWrite, HandEditConflict, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
@@ -2517,6 +2518,9 @@ class Graph(GraphExplorer):
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
         self.file_texts = FileTexts(self._read_as_is, self._written_as_is)
+        # A stamp of each render-format file its nodes' edits drew, such as a drawing beside a model document, never its
+        # text (CDR 0006), so a drawing changed by hand since is refused rather than drawn over.
+        self.render_stamps = RenderStamps(self._written_as_is)
         # Held while a synch writes the changes the formats are behind on (``synch``), so two never write one change.
         self._synching = threading.Lock()
         # The key of each fidelity's format whose write failed in the synch running now, which its later passes skip.
@@ -2598,6 +2602,8 @@ class Graph(GraphExplorer):
         # The edit's turn first, then the synch's: a synch writes the log's changes as an edit does, into the writes and
         # passes an edit or a batch holds, and one written beside a batch broke the batch's writes (card b9cd2b3b9702).
         with self.changes.taking_turns, self._synching:
+            # A drawing changed by hand is taken as it is, as its refusal told the chat, so each change is drawn on it.
+            self.render_stamps.taken_as_they_are()
             return self._synched_all(call or ToolCall())
 
     def _synched_all(self, call: ToolCall) -> FormatsSynched:

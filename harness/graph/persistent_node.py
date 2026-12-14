@@ -805,7 +805,7 @@ class PersistentNode(ModelNode):
         if format not in DRAWN_FORMATS:
             return True
         practice = graph.practices.named(change.practice)
-        return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change, graph).written_in(format)
+        return RemovalWritten(graph.render_stamps, Path(practice.reading.in_graph.source_root), change).written_in(format)
 
     @classmethod
     def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
@@ -880,7 +880,7 @@ class PersistentNode(ModelNode):
         kept = change.written_at.drawings.get(format)
         if kept is not None and not DrawnBefore.from_said(kept).draws_its_node:
             return self._removal_drawn_again(format, DrawnBefore.from_said(kept))
-        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change, self.persisted_on).written_in(format)
+        return RemovalWritten(self.persisted_on.render_stamps, self._source_root, change).written_in(format)
 
     def _removal_drawn_again(self, format: str, before: DrawnBefore) -> bool:
         """Draw a removal of this node, which the drawing in format drew only inside another node's cell (before), by
@@ -889,7 +889,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).removed(self._practice.formats, self.persisted_on, [file], before)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).removed(self._practice.formats, self.persisted_on, [file], before)
 
     def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
         """What the drawing in format beside a file this node is written in draws before operation, an edit the graph has
@@ -898,7 +898,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return None
         drawing, file = drawn
-        again = DrawnAgain(self.persisted_on.file_texts, drawing, Format(format))
+        again = DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format))
         kept = again.before_removal if operation == "remove" else again.before
         return kept(self._practice.formats, self.persisted_on, file, root, self.graph_path)
 
@@ -916,7 +916,7 @@ class PersistentNode(ModelNode):
         if kept is None:
             return False
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).renamed(self._practice.formats, self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).renamed(self._practice.formats, self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of
@@ -927,7 +927,7 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return True
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).drawn_from_graph(self._practice.formats, self.persisted_on, [file])
+        return DrawnAgain(self.persisted_on.render_stamps, drawing, Format(format)).drawn_from_graph(self._practice.formats, self.persisted_on, [file])
 
     def _rendered_in(self, format: str, change: NodeChange) -> bool:
         """Write change, an edit this kind renders, in format, a format the node is written in besides its own file's,

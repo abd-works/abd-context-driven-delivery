@@ -38,6 +38,11 @@ with description("a render-format file the graph wrote"):
     with it("should be written as given"):
         expect(self.drawing.read_text(encoding="utf-8")).to(equal(_DRAWN))
 
+    with it("should tell the file written, which the graph then keeps in its manifest as it is"):
+        told = []
+        RenderStamps(told.append, clock=_LATE).write(self.drawing, _DRAWN)
+        expect(told).to(equal([self.drawing.resolve()]))
+
     with it("should keep a stamp of about a hundred bytes, never the text written"):
         stamp = self.stamps.stamp(self.drawing, _DRAWN)
         expect(sys.getsizeof(stamp) + sys.getsizeof(stamp.written_hash) < 200).to(be_true)
