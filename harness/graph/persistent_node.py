@@ -593,6 +593,16 @@ class PersistentNode(ModelNode):
             raise OwnLinesNotWritten(self, edit, 0)
         return self.span_lines(texts, place)
 
+    def lines_edited(self, node: Node, place: Location | None, edit: str) -> NodeLines:
+        """node's lines in its file, at place, else the lines it is read from, taken whole for edit, an edit of this node
+        that writes them itself rather than through its kind's span, such as a step moved with the steps chained onto
+        it or a name written on a card's place: the one way such an edit takes them. A node at no line has no lines of
+        its own, and refuses edit (*OwnLinesNotWritten*, at line 0) before any line is read or written, as
+        ``own_span_lines`` refuses (``_has_lines``)."""
+        if not self._has_lines(place):
+            raise OwnLinesNotWritten(self, edit, 0)
+        return NodeLines(node, self.persisted_on.file_texts, place)
+
     def own_span_lines_read(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
         """Its own span, as ``own_span_lines`` takes it, for a read that changes no line, such as a graph refresh, a
         validation or an explorer view: none for a node at no line, since no line of the file is its own, and a read
@@ -768,7 +778,7 @@ class PersistentNode(ModelNode):
             return self._nothing_to_write_in(format)
         kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
         try:
-            kind.named(change.node_name).standing_on(node).renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts, place), self.name)
+            kind.named(change.node_name).standing_on(node).renamed_on_own_lines(self.lines_edited(node, place, "rename"), self.name)
         except OwnLinesNotWritten:
             return False
         return True
@@ -1028,9 +1038,7 @@ class PersistentNode(ModelNode):
         node at no line there refuses edit (*OwnLinesNotWritten*), since no line of the file is its own."""
         node = self._graph_node
         place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
-        if not self._has_lines(place):
-            raise OwnLinesNotWritten(self, edit, 0)
-        return NodeLines(node, self.persisted_on.file_texts, place)
+        return self.lines_edited(node, place, edit)
 
     def _has_lines(self, place: Location | None) -> bool:
         """Whether it is written at a line of its file: of place, its place in a file other than the one it was read

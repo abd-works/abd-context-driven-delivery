@@ -12,6 +12,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.change_log import NodeChange
+from harness.graph.persistent_node import OwnLinesNotWritten
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
@@ -133,6 +134,15 @@ def _held_at_no_line_of(part, file: str) -> None:
         else:
             node.not_written_in(file)
     held[0].set_fact(HEADED_IN_FACT, [(file, 0)])
+
+
+def _refusal(edit) -> OwnLinesNotWritten | None:
+    """What edit, a call, was refused with for a node at no line of its file; none when it was not refused."""
+    try:
+        edit()
+    except OwnLinesNotWritten as refused:
+        return refused
+    return None
 
 
 def _map_read_again(project: _Project) -> StoryMap:
@@ -391,6 +401,84 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should read no step there, refusing nothing"):
             expect(self.scenario.step_chains_written_in_code("python", _STORY_TEST_FILE)).to(equal([]))
+
+        with it("should take no part of its block there out, refusing nothing"):
+            expect(self.scenario.parts_taken_out_in_code("python", _STORY_TEST_FILE, (8, 9))).to(equal(False))
+
+        with it("should move no part of its block there, refusing nothing"):
+            expect(self.scenario.parts_moved_in_code("python", _STORY_TEST_FILE, (8, 9), 6)).to(equal(False))
+
+    # A step move or removal built the step's lines by hand, so a step held at no line was edited at the file's first
+    # or last line (card 96a5592f7576).
+    with context("of a step the graph holds at no line of its scenarios file, moved before the step above it"):
+        with before.all:
+            self.project = _Project()
+            steps = self.project.story(_SCENARIOS_FILE, "Gift Order").scenarios[0].steps
+            _held_at_no_line_of(steps[1], _SCENARIOS_FILE)
+            self.refused = _refusal(lambda: steps[1].move_before(steps[0]))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should refuse the move, naming the line it is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should leave its scenarios file as it was"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS))
+
+    with context("of a step moved before a step the graph holds at no line of its scenarios file"):
+        with before.all:
+            self.project = _Project()
+            steps = self.project.story(_SCENARIOS_FILE, "Gift Order").scenarios[0].steps
+            _held_at_no_line_of(steps[0], _SCENARIOS_FILE)
+            self.refused = _refusal(lambda: steps[2].move_before(steps[0]))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should refuse the move, naming the line the step it goes before is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should leave its scenarios file as it was"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS))
+
+    with context("of a step the graph holds at no line of its scenarios file, removed"):
+        with before.all:
+            self.project = _Project()
+            steps = self.project.story(_SCENARIOS_FILE, "Gift Order").scenarios[0].steps
+            _held_at_no_line_of(steps[1], _SCENARIOS_FILE)
+            self.refused = _refusal(lambda: steps[1].remove())
+
+        with after.all:
+            self.project.removed()
+
+        with it("should refuse the removal, naming the line it is held at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should leave its scenarios file as it was"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS))
+
+    with context("of a story moved to another sub-epic, the scenarios file it shares heading it at no line"):
+        with before.all:
+            self.project = _Project()
+            self.map_text = _STORY_MAP + "\n## (E) Ship Orders\n\n### (S) Customer --> Track Order\n"
+            self.project.write(_MAP_FILE, self.map_text)
+            story = self.project.story(_MAP_FILE, "Gift Order")
+            _held_at_no_line_of(story, _SCENARIOS_FILE)
+            other = self.project.story(_MAP_FILE, "Track Order")
+            self.refused = _refusal(lambda: story.move_before(story.story_map.part_with(other.read_path)))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should refuse the move, naming the line its section is headed at, no line"):
+            expect(self.refused.line).to(equal(0))
+
+        with it("should leave the story map as it was"):
+            expect(self.project.text(_MAP_FILE)).to(equal(self.map_text))
+
+        with it("should leave its scenarios file as it was"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS))
 
 
 _CHAT = "c0ffee00-1111-2222-3333-444455556666"

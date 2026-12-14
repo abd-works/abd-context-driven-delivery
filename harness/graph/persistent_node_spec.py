@@ -772,3 +772,45 @@ with description("a node a tool loads from a file") as self:
 
         with it("should be refused, naming the file, the session's project and that a chat in the file's project calls it"):
             expect(str(self.failure)).to(contain(str(self.outside.resolve()), str(self.project.resolve()), "repos.open"))
+
+
+def _card_renamed_at(line: int) -> object:
+    """A node of a kind its code declares, renamed Basket from Cart, whose card in markdown the graph places at line of
+    the model document, each rename its card's kind writes there kept to be read."""
+    renamed: list[str] = []
+
+    def renamed_on_own_lines(self, lines, name: str) -> None:
+        renamed.append(name)
+
+    kind = type("CardedClass", (OoadNode,), {
+        "persisted_on": property(lambda self: SimpleNamespace(file_texts=None)),
+        "renamed_on_own_lines": renamed_on_own_lines,
+    })
+    node = kind("Basket", 1)
+    node.practice = SimpleNamespace(formats=SimpleNamespace(adapter_class=lambda format: object))
+    node.data[WRITTEN_IN_FACT] = {"markdown": ["model.md", line, line]}
+    node.renamed = renamed
+    return node
+
+
+# A rename in a format besides the node's own file's built the lines of its place there by hand, so a card the graph
+# places at no line of its document was renamed at the file's first or last line (card 96a5592f7576).
+with description("a persistent node renamed in a format it is written in besides its own file's"):
+    with context("whose place there is at no line of the file"):
+        with before.each:
+            self.node = _card_renamed_at(0)
+            self.written = self.node._place_renamed("markdown", NodeChange("CardedClass", "cart", "cart.py", "rename", {"name": "Basket"}, node_name="Cart"))
+
+        with it("should answer that format could not write the rename"):
+            expect(self.written).to(equal(False))
+
+        with it("should write no rename there"):
+            expect(self.node.renamed).to(be_empty)
+
+    with context("whose place there is at a line of the file"):
+        with before.each:
+            self.node = _card_renamed_at(3)
+            self.written = self.node._place_renamed("markdown", NodeChange("CardedClass", "cart", "cart.py", "rename", {"name": "Basket"}, node_name="Cart"))
+
+        with it("should write the rename there"):
+            expect(self.node.renamed).to(equal(["Basket"]))

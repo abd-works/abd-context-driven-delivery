@@ -583,14 +583,15 @@ class StoryNode(PersistentNode, ABC):
 
     def _parts_edited_in_code(self, format: str, file: str, line: int, operation: str, lines: Dict[str, int]) -> bool:
         """Render its block in the story test file of format that holds line with operation's edit, lines its lines in
-        the file counted from the block's first line; whether a block of it holds line and took the edit."""
+        the file counted from the block's first line; whether a block of it holds line and took the edit. A block held at
+        no line of the file takes no edit (*OwnLinesNotWritten*), and answers that none was taken."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file and place.line < line]
         if not held:
             return False
         holder, place = max(held, key=lambda each: each[1].line)
-        adapter = holder.practice.formats.adapter_class(format)
-        top = type(self).kind_written_by(adapter).named(self.name).standing_on(holder).own_span_lines(self.persisted_on.file_texts, place, operation).location_of(0, 0).line
+        written = type(self).kind_written_by(holder.practice.formats.adapter_class(format)).named(self.name).standing_on(holder)
         try:
+            top = written.own_span_lines(self.persisted_on.file_texts, place, operation).location_of(0, 0).line
             return self.rendered_on(holder, place, operation, {name: at - top for name, at in lines.items()})
         except OwnLinesNotWritten:
             return False
