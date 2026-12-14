@@ -23,6 +23,7 @@ from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestU
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.location import Location
+from harness.graph.root_facts_change import RootFactsChange, RootFactsChangeRecord
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
@@ -121,7 +122,7 @@ class PracticeChangesRecord(TypedDict):
     dropped_edges: list[list[str]]
     edges: list[EdgeRecord]
     violations: dict[str, list[ViolationData]]
-    root_facts: NodeFacts | None
+    root_facts: RootFactsChangeRecord | None
 
 
 class SavedRecordsTaker(Protocol):
@@ -1009,7 +1010,8 @@ class SavedGraphFile:
 class PracticeChanges:
     """How one practice of a graph changed in a build, by saved records: the nodes it no longer holds, the nodes it
     holds new or changed, the edges kept on it that went or changed, the edges new or changed, each node whose
-    violations changed with the violations it has now, and the facts about the practice as a whole when they changed."""
+    violations changed with the violations it has now, and how the facts about the practice as a whole changed
+    (*RootFactsChange*), never those facts whole."""
 
     def __init__(self) -> None:
         self.dropped_nodes: list[str] = []
@@ -1017,7 +1019,7 @@ class PracticeChanges:
         self.dropped_edges: list[tuple[str, str, str]] = []
         self.edges: list[Edge[str]] = []
         self.violations_by_node: dict[str, list[Violation]] = {}
-        self.root_facts: NodeFacts | None = None
+        self.root_facts: RootFactsChange | None = None
 
     @classmethod
     def from_fields(
@@ -1027,10 +1029,10 @@ class PracticeChanges:
         dropped_edges: list[tuple[str, str, str]],
         edges: list[Edge[str]],
         violations: dict[str, list[Violation]],
-        root_facts: NodeFacts | None,
+        root_facts: RootFactsChange | None,
     ) -> PracticeChanges:
         """The changes that drop dropped_nodes and dropped_edges, hold nodes and edges new or changed, give each node
-        violations names the violations it has now, and, unless root_facts is none, the practice's root those facts."""
+        violations names the violations it has now, and, unless root_facts is none, change the practice's root facts as it says."""
         changes = cls()
         changes.dropped_nodes = list(dropped_nodes)
         changes.nodes = list(nodes)
@@ -1060,7 +1062,7 @@ class PracticeChanges:
             [*edges.gone, *edges.replaced, *[key for key, _ in keyed_after if key in reordered]],
             [edge for key, edge in keyed_after if key in reordered or key in changed],
             after.violations_changed_since(before, nodes),
-            after.root_facts if after.root_facts != before.root_facts else None,
+            RootFactsChange.between(before.root_facts, after.root_facts),
         )
 
     @classmethod
@@ -1074,7 +1076,7 @@ class PracticeChanges:
             [(str(kind), str(parent), str(child)) for kind, parent, child in record.get("dropped_edges") or []],
             [Edge.from_record(item) for item in BACKGROUND_RUNS.through(record.get("edges") or [])],
             {node_id: [Violation.from_data(item) for item in hits] for node_id, hits in BACKGROUND_RUNS.through((record.get("violations") or {}).items())},
-            record.get("root_facts"),
+            None if record.get("root_facts") is None else RootFactsChange.from_record(record["root_facts"]),
         )
 
     @property
@@ -1085,7 +1087,7 @@ class PracticeChanges:
             "dropped_edges": [list(key) for key in self.dropped_edges],
             "edges": [edge.record for edge in self.edges],
             "violations": {node_id: [data_of(hit) for hit in hits] for node_id, hits in self.violations_by_node.items()},
-            "root_facts": self.root_facts,
+            "root_facts": None if self.root_facts is None else self.root_facts.record,
         }
 
     @property

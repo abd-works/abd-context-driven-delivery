@@ -2274,7 +2274,7 @@ class PracticeRestore:
         for kept in BACKGROUND_RUNS.through(changes.nodes):
             self._take(kept)
         if changes.root_facts is not None:
-            part.root.data = dict(changes.root_facts)
+            part.root.data = changes.root_facts.applied_to(part.root.data)
 
     def _ends_of(self, edges: set[tuple[str, str, str]]) -> set[int]:
         """The ``id`` of each node the graph holds at either end of edges, each named by its kind and its ends' ids, so

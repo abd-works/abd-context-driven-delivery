@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+from harness.graph.root_facts_change import RootFactsChange
 from harness.graph.saved_graph import GraphChanges, PracticeChanges, SavedNode
 from harness.installation.data_class import data_of
 
@@ -105,8 +106,8 @@ class AnsweredPractice:
         dropped_edges, edges = self._edges_changed(everything or list(parents.values()), everything is not None)
         violations = self._violations_changed(everything or list(judged.values()), gone, nodes)
         facts = in_graph.root.facts
-        root_facts = facts if facts != self._root_facts else None
-        self._root_facts = dict(facts)
+        root_facts = RootFactsChange.between(self._root_facts, facts)
+        self._root_facts = facts
         return PracticeChanges.from_fields(gone, nodes, dropped_edges, edges, violations, root_facts)
 
     def _nodes_changed(self, touched: Iterable[Node], is_every: bool) -> tuple[list[str], list[SavedNode]]:

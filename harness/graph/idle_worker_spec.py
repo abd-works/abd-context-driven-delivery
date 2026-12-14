@@ -367,7 +367,7 @@ with describe("the answer a graph stands on once its kept worker is stopped") as
     with before.each:
         self.folder = Path(SPEC_FOLDERS.made())
         self.worker = _Worker()
-        self.answer = HeldAnswer(self.worker)
+        self.answer = HeldAnswer(self.worker, lambda: {})
         self.saved = self.folder / "graph.json"
         self.saved.write_text("{}", encoding="utf-8")
         self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)

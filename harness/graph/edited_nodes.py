@@ -6,8 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
+from harness.graph.root_facts_change import RootFactsChange, RootFactsChangeRecord
 from harness.graph.rules_not_run import RulesNotRun
-from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedFiles, SavedGraph, SavedNode, SavedPractice
+from harness.graph.saved_graph import GraphChanges, GraphDocument, NodeFacts, SavedFiles, SavedGraph, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge, EdgeIndex
@@ -16,10 +17,11 @@ if TYPE_CHECKING:
 
 class EditedNodesDocument(TypedDict):
     """The edited nodes as a build order writes them for the worker: the files, each from its practice's source root,
-    and the nodes and edges the graph holds of them."""
+    the nodes and edges the graph holds of them, and how each practice's root facts changed since the worker held them."""
 
     files: list[str]
     state: GraphDocument
+    root_facts: dict[str, RootFactsChangeRecord]
 
 
 class EditedNodesOfAnotherGraph(ValueError):
@@ -38,17 +40,22 @@ class EditedNodes:
     give: the kept worker takes these nodes (``taken_into``) rather than reading the files again. Read again, a story
     map took the worker about 16 s of a 20-25 s check of one code file on this repository, the Stories and UX practices
     read again for it (card 0ac705f75cda). A node the edits changed has had no rule run on it, so the worker leaves its
-    rules to the catch-up (``left_to_check``)."""
+    rules to the catch-up (``left_to_check``). Of the facts each practice keeps on its root they carry only how they
+    changed since held_root_facts, the facts the worker holds (*RootFactsChange*): after a restart those facts name every
+    node whose rules are not yet run, and each edit's order carried them whole, 15 MB of its 24 MB on this repository (card
+    e4ac104994da)."""
 
-    def __init__(self, files: list[str], state: SavedGraph) -> None:
+    def __init__(self, files: list[str], state: SavedGraph, root_facts: dict[str, RootFactsChange]) -> None:
         self.files = list(files)
         self.state = state
+        self.root_facts = dict(root_facts)
 
     @classmethod
-    def of_graph(cls, graph: Graph, files: list[str]) -> EditedNodes:
+    def of_graph(cls, graph: Graph, files: list[str], held_root_facts: dict[str, NodeFacts] | None = None) -> EditedNodes:
         """The nodes graph holds of files, read from them (*SavedFiles* for the check after an edit), and in each
         practice every edge that leaves or reaches one of them: a story renamed is held under another id, so the edges
-        joining it to its scenarios, kept in other files, go and come with it."""
+        joining it to its scenarios, kept in other files, go and come with it; with held_root_facts, the root facts the
+        worker holds by practice, how each practice's root facts changed since."""
         named = SavedFiles(files, edited_only=True)
         opened = graph.practices.opened
         named.survey([practice.reading.in_graph for practice in opened.values()])
@@ -61,23 +68,24 @@ class EditedNodes:
             practices[key] = SavedPractice.from_fields(
                 key,
                 in_graph.source_root,
-                in_graph.root.facts,
+                {},
                 [SavedNode.from_node(node) for node in nodes],
                 [edge.saved for edge in _edges_touching(in_graph.edge_index, every)],
                 [violation for node in nodes for violation in node.violations],
             )
-        return cls(files, SavedGraph(graph.overlays, practices))
+        return cls(files, SavedGraph(graph.overlays, practices), _root_facts_changed(graph, held_root_facts))
 
     @classmethod
-    def of_paths(cls, graph: Graph, paths: list[Path]) -> EditedNodes:
-        """The nodes graph holds of paths, each named from the source root of every practice it sits under (``of_graph``)."""
+    def of_paths(cls, graph: Graph, paths: list[Path], held_root_facts: dict[str, NodeFacts]) -> EditedNodes:
+        """The nodes graph holds of paths, each named from the source root of every practice it sits under, and how its
+        root facts changed since held_root_facts (``of_graph``)."""
         roots = {Path(practice.reading.in_graph.source_root).resolve() for practice in graph.practices.opened.values() if practice.reading.in_graph.source_root}
         files: list[str] = []
         for path in paths:
             for named in _named_from(Path(path), roots):
                 if named not in files:
                     files.append(named)
-        return cls.of_graph(graph, files)
+        return cls.of_graph(graph, files, held_root_facts)
 
     def taken_into(self, graph: Graph) -> GraphChanges:
         """Have graph hold these nodes and edges in place of those it holds of the same files, as a worker's answer is
@@ -85,6 +93,8 @@ class EditedNodes:
         changes = GraphChanges.between(EditedNodes.of_graph(graph, self.files).state, self.state)
         if changes is None:
             raise EditedNodesOfAnotherGraph(self.files)
+        for key, root_facts in self.root_facts.items():
+            changes.practices[key].root_facts = root_facts
         graph.practices.take(changes)
         return changes
 
@@ -98,11 +108,22 @@ class EditedNodes:
 
     @property
     def document(self) -> EditedNodesDocument:
-        return {"files": self.files, "state": self.state.document}
+        return {"files": self.files, "state": self.state.document, "root_facts": {key: change.record for key, change in self.root_facts.items()}}
 
     @classmethod
     def from_document(cls, document: EditedNodesDocument) -> EditedNodes:
-        return cls(list(document["files"]), SavedGraph.from_document(document["state"]))
+        root_facts = {key: RootFactsChange.from_record(record) for key, record in document["root_facts"].items()}
+        return cls(list(document["files"]), SavedGraph.from_document(document["state"]), root_facts)
+
+
+def _root_facts_changed(graph: Graph, held: dict[str, NodeFacts] | None) -> dict[str, RootFactsChange]:
+    """How the root facts of each practice graph holds open changed since held, by practice; nothing without held."""
+    changed: dict[str, RootFactsChange] = {}
+    for key, practice in ([] if held is None else graph.practices.opened.items()):
+        change = RootFactsChange.between(held.get(key, {}), practice.reading.in_graph.root.facts)
+        if change is not None:
+            changed[key] = change
+    return changed
 
 
 def _named_from(path: Path, roots: set[Path]) -> list[str]:

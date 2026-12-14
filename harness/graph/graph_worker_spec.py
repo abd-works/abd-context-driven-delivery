@@ -24,6 +24,7 @@ from harness.graph import graph_worker
 from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, FROZEN_GROWTH_BEFORE_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.graph.load_scope import LoadScope
+from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.saved_graph import GRAPH_FILE_NAME, GraphChanges, SavedGraph, SavedNode, SavedPractice, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -573,11 +574,16 @@ class _StoryRenamedSinceTheAnswer:
         call = ToolCall({}, root)
         story_map = StoryMap.load(_STORY_MAP_FILE, call=call)
         self.graph = call.session.session_graph.graph
+        stories = self.graph.practices.named("stories").reading.in_graph
+        # Every node's rules not yet run, as after a restart, and one node's run after the answer (card e4ac104994da).
+        self.not_run = sorted(node.node_id for node in stories.nodes())
+        RulesNotRun(stories.root).add(set(), set(self.not_run))
         self.graph.save_json()
         self.answered = SavedGraph.from_graph(self.graph)
         self.graph.scope = self.graph.scope.refreshing([])
         self.first = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.REFRESH, checks=False), Path("answer-0.json"))
         story_map.epics[0].epics[0].stories[1].rename("Settle Order")
+        RulesNotRun(stories.root).run_for({self.not_run[0]})
         self.graph.scope = self.graph.scope.refreshing([])
         self.order = self.graph.build._order(BuildTask(BuildStep.REFRESH, checks=False), None)
 
@@ -632,3 +638,17 @@ with description("a refresh in a kept worker after a story's rename wrote the st
 
     with it("should answer the server no story it sent the worker"):
         expect([node.name for node in self.answer.practices["stories"].nodes if node.type == "Story"]).to(equal([]))
+
+    # Card e4ac104994da: after a restart the rules not yet run name every node, and each edit's order carried the facts on
+    # the practices' roots whole, 15 MB of its 24 MB on this repository.
+    with it("should send the worker none of the facts on the practices' roots whole"):
+        expect([practice.root_facts for practice in self.renamed.order.edited_nodes.state.practices.values()]).to(equal([{} for _ in self.renamed.order.edited_nodes.state.practices]))
+
+    with it("should send the worker of the rules not yet run the node whose rules ran since its answer"):
+        expect(sorted(self.renamed.order.edited_nodes.root_facts["stories"].rules_not_run.ran_nodes)).to(equal([self.renamed.not_run[0]]))
+
+    with it("should leave the worker holding that node's rules run"):
+        expect(self.renamed.not_run[0] in RulesNotRun(self.kept._graph.practices.named("stories").reading.in_graph.root).nodes).to(equal(False))
+
+    with it("should leave the worker holding the rules of the other nodes not yet run"):
+        expect(set(self.renamed.not_run[1:]) - RulesNotRun(self.kept._graph.practices.named("stories").reading.in_graph.root).nodes).to(equal(set()))
