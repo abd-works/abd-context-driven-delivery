@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.graph_manifest import GraphKey
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION
+from harness.graph.skipped_folders import WALKS
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -39,12 +40,14 @@ class GraphSources:
     @cached_property
     def files(self) -> list[Path]:
         """Every file a full read of the graph reads, once each, sorted: each chosen practice's candidate files under its
-        root, and each overlay's under the graph's folder. None when no folder is open."""
+        root, and each overlay's under the graph's folder, from one walk of each folder (``WALKS.walked_once``). None when
+        no folder is open."""
         folder = self._graph.scope.folder
         if folder is None:
             return []
-        found = {path for practice in self._graph.practices.chosen for path in self._candidates_of(practice, folder)}
-        found.update(path for overlay in self.overlays for path in overlay.candidate_files(folder))
+        with WALKS.walked_once():
+            found = {path for practice in self._graph.practices.chosen for path in self._candidates_of(practice, folder)}
+            found.update(path for overlay in self.overlays for path in overlay.candidate_files(folder))
         return sorted(found)
 
     def files_of(self, practices: list[str]) -> list[Path]:
@@ -53,14 +56,16 @@ class GraphSources:
         folder = self._graph.scope.folder
         if folder is None:
             return []
-        return sorted({path for practice in self._chosen(practices) for path in self._candidates_of(practice, folder)})
+        with WALKS.walked_once():
+            return sorted({path for practice in self._chosen(practices) for path in self._candidates_of(practice, folder)})
 
     def read_by(self, practices: list[str], files: list[Path]) -> list[Path]:
         """Those of files the chosen practices keyed practices may read (``PracticeReading.may_read``): Stories lists
         every code file a story test could be written in, and reads only the story tests among them. Asked only of
         files that changed, since asking costs a resolve of the practice's folders for each file."""
         chosen = self._chosen(practices)
-        return [path for path in files if any(practice.reading.may_read([path]) for practice in chosen)]
+        with WALKS.walked_once():
+            return [path for path in files if any(practice.reading.may_read([path]) for practice in chosen)]
 
     def _chosen(self, practices: list[str]) -> list:
         return [practice for practice in self._graph.practices.chosen if practice.key in practices]
