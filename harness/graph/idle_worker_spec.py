@@ -16,7 +16,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.graph import graph_build
 from harness.graph.change_log import ChangeSource, NodeChange
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask, HeldAnswer
+from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask, GraphBuildFailed, HeldAnswer
 from harness.graph.graph_file_written import GraphFileWritten
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.idle_worker import IDLE_WORKER_SECONDS, IdleWorkers, IdleWorkerStop
@@ -196,7 +196,7 @@ with describe("a graph's kept worker watched for having no order") as self:
             def save_while_stopped() -> bool:
                 self.idle.worker_stopped()
                 worker.stop()
-                raise OSError("the worker's process ended")
+                raise GraphBuildFailed(-1, "")
 
             self.idle = IdleWorkerStop(worker, self.turn, self.builds.running, save_while_stopped, lambda: self.stopped.append(True), self.workers)
             self.idle.order_ended(_ENDED_AT)

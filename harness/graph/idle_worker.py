@@ -95,9 +95,11 @@ class IdleWorkerStop:
     def _saved_before_stop(self) -> bool:
         """Whether the graph's saved file holds the graph. A save that fails because the worker was stopped meanwhile by
         its holder (``worker_stopped``) is no failure: there is nothing left to stop, so the answer is no."""
+        from harness.graph.graph_build import GraphBuildFailed  # graph_build imports this module, so only at the call
+
         try:
             return self._saved_first()
-        except Exception:
+        except GraphBuildFailed:
             if self._last_order_at is None:
                 return False
             raise
