@@ -45198,3 +45198,441 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 443, in _held_at
     raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held))
 harness.graph.persistent_node.PersistentNodeNotFound: no OoadClass at 'cdd-guidance/practices/clean-engineering/model/names-left' in cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md, as the knowledge graph reads it; the OoadClass nodes written in cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md are at: practices/clean-engineering/model/body-fingerprint, practices/clean-engineering/model/box-harness-whiteboard, practices/clean-engineering/model/brace-clean-engineering-model, practices/clean-engineering/model/bracket-structure, practices/clean-engineering/model/call-graph, practices/clean-engineering/model/call-graph-entry, practices/clean-engineering/model/card-bullets, practices/clean-engineering/model/cfamily-parse, practices/clean-engineering/model/checked-code-measures, practices/clean-engineering/model/chosen-tools, practices/clean-engineering/model/class-arrows, practices/clean-engineering/model/class-declaration-lines, practices/clean-engineering/model/class-head, practices/clean-engineering/model/class-heading, practices/clean-engineering/model/class-move, practices/clean-engineering/model/class-reference, practices/clean-engineering/model/class-references, practices/clean-engineering/model/class-source-facts, practices/clean-engineering/model/clean-engineering-model, practices/clean-engineering/model/code-body, practices/clean-engineering/model/code-class, practices/clean-engineering/model/code-class-source-facts, practices/clean-engineering/model/code-clean-engineering-model, practices/clean-engineering/model/code-language, practices/clean-engineering/model/code-measure, practices/clean-engineering/model/code-measure-limit, practices/clean-engineering/model/code-module, practices/clean-engineering/model/code-names, practices/clean-engineering/model/code-operation, practices/clean-engineering/model/code-property, practices/clean-engineering/model/code-scopes, practices/clean-engineering/model/code-spelling, practices/clean-engineering/model/concept, practices/clean-engineering/model/copied-object, practices/clean-engineering/model/diagram/arrow-router, practices/clean-engineering/model/diagram/card-placement, practices/clean-engineering/model/diagram/containment-forest, practices/clean-engineering/model/diagram/diagram-arrow, practices/clean-engineering/model/diagram/diagram-class, practices/clean-engineering/model/diagram/diagram-clean-engineering-model, practices/clean-engineering/model/diagram/diagram-module, practices/clean-engineering/model/diagram/diagram-node, practices/clean-engineering/model/diagram/imported-class, practices/clean-engineering/model/doc-comment, practices/clean-engineering/model/field-arrow, practices/clean-engineering/model/function-collaborators, practices/clean-engineering/model/imported-classes, practices/clean-engineering/model/inside-lines, practices/clean-engineering/model/invariant, practices/clean-engineering/model/invariant-holder, practices/clean-engineering/model/java-clean-engineering-model, practices/clean-engineering/model/javascript/java-script-clean-engineering-model, practices/clean-engineering/model/json/json-clean-engineering-model, practices/clean-engineering/model/json/json-module, practices/clean-engineering/model/json/json-ooad-class, practices/clean-engineering/model/json/json-operation, practices/clean-engineering/model/json/json-property, practices/clean-engineering/model/json/json-relationship, practices/clean-engineering/model/kept-calls, practices/clean-engineering/model/markdown/card-document, practices/clean-engineering/model/markdown/class-card, practices/clean-engineering/model/markdown/class-card-lines, practices/clean-engineering/model/markdown/markdown-clean-engineering-model, practices/clean-engineering/model/markdown/markdown-module, practices/clean-engineering/model/markdown/markdown-ooad-class, practices/clean-engineering/model/markdown/module-card-lines, practices/clean-engineering/model/markdown/module-fact-not-writable, practices/clean-engineering/model/markdown/sketch-fence, practices/clean-engineering/model/measured-body-protocol, practices/clean-engineering/model/measured-node, practices/clean-engineering/model/measuring-tool, practices/clean-engineering/model/member-already-held, practices/clean-engineering/model/member-not-renamable, practices/clean-engineering/model/member-overrides, practices/clean-engineering/model/module, practices/clean-engineering/model/module-context, practices/clean-engineering/model/module-exposure, practices/clean-engineering/model/module-meta, practices/clean-engineering/model/module-source-facts, practices/clean-engineering/model/ooad-class, practices/clean-engineering/model/ooad-node, practices/clean-engineering/model/operation, practices/clean-engineering/model/operation-shape, practices/clean-engineering/model/operation-source-facts, practices/clean-engineering/model/package-removal, practices/clean-engineering/model/parameter, practices/clean-engineering/model/property, practices/clean-engineering/model/public-routes, practices/clean-engineering/model/public-sources, practices/clean-engineering/model/python-function-body, practices/clean-engineering/model/python/python-class, practices/clean-engineering/model/python/python-clean-engineering-model, practices/clean-engineering/model/python/python-loads, practices/clean-engineering/model/python/python-module, practices/clean-engineering/model/python/python-types, practices/clean-engineering/model/relationship, practices/clean-engineering/model/script-imports, practices/clean-engineering/model/script-type-imports, practices/clean-engineering/model/sketch/sketch-clean-engineering-model, practices/clean-engineering/model/source-text, practices/clean-engineering/model/span-collaborators, practices/clean-engineering/model/span-failures, practices/clean-engineering/model/type-imports, practices/clean-engineering/model/typescript/type-script-clean-engineering-model, practices/clean-engineering/model/typescript/type-script-imports, practices/clean-engineering/model/unreadable-source, practices/clean-engineering/model/written-block
+2026-12-15T17:32:34Z fidelity-progress.accept_violation SavedGraphOutdated: C:\dev\abd-context-driven-delivery\.sessions\performance-overlay\validation-reports\clean-engineering-modules-20261214T202408.json is in shape 12, not 13; load the working copy again.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\ticket.py", line 1515, in accept_violation
+    self._latest_report_or_refuse(rule, location).accept(self._shown_as(rule, message, Location(location, line or None), node_id))
+  File "C:\dev\abd-context-driven-delivery\space\kanban\report.py", line 468, in accept
+    self._accepted_violations.accept(self._listed_as(asked).found)
+                                     ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\report.py", line 476, in _listed_as
+    graph_hits = self._graph_hits() if self._graph.is_file() else {}
+                 ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\report.py", line 555, in _graph_hits
+    return self._listed_graph_hits
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\functools.py", line 998, in __get__
+    val = self.func(instance)
+          ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\report.py", line 559, in _listed_graph_hits
+    return {name: [ListedViolation(hit, self._violation_of(hit)) for hit in hits] for name, hits in self._hits_by_rule().items()}
+                                                                                                    ^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\report.py", line 571, in _hits_by_rule
+    found = self._checked_graph.violations([self._practice.key])
+            ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\functools.py", line 998, in __get__
+    val = self.func(instance)
+          ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\report.py", line 566, in _checked_graph
+    return SavedGraph.from_file(self._graph)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 521, in from_file
+    return cls.from_read(JsonPartsRead.of_bytes(data, _RECORDS_DEPTH, BACKGROUND_RUNS.through) if data and not data.isspace() else None, str(path))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 511, in from_read
+    saved = cls.from_document(document, source)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 477, in from_document
+    raise SavedGraphOutdated(source, version)
+harness.graph.saved_graph.SavedGraphOutdated: C:\dev\abd-context-driven-delivery\.sessions\performance-overlay\validation-reports\clean-engineering-modules-20261214T202408.json is in shape 12, not 13; load the working copy again.
+2026-12-15T17:39:52Z ooad-class.remove_member MemberNotOnClass: GraphReads holds no property or operation at 'read_landed'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 94, in logged
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 509, in persist
+    answer = super().persist(change, made, replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1487, in persist
+    logged = change if replaying else log.append(self._with_places_kept(change))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 578, in _with_places_kept
+    named = self.names_before_edit(change.operation, change.arguments)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 889, in names_before_edit
+    """The name of each member a member edit names by its path, as this class holds it before the edit; refused when
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 911, in _member_at
+    """The graph's node of the property or operation of this class at path; refused when it holds none there
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+cdd_guidance.practices.clean_engineering.model.base_class_model.MemberNotOnClass: GraphReads holds no property or operation at 'read_landed'
+2026-12-15T17:45:34Z ooad-class.remove_member MemberNotOnClass: GraphReads holds no property or operation at 'read_landed'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 94, in logged
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 509, in persist
+    answer = super().persist(change, made, replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1487, in persist
+    logged = change if replaying else log.append(self._with_places_kept(change))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 578, in _with_places_kept
+    named = self.names_before_edit(change.operation, change.arguments)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 889, in names_before_edit
+    """The name of each member a member edit names by its path, as this class holds it before the edit; refused when
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 911, in _member_at
+    """The graph's node of the property or operation of this class at path; refused when it holds none there
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+cdd_guidance.practices.clean_engineering.model.base_class_model.MemberNotOnClass: GraphReads holds no property or operation at 'read_landed'
+2026-12-15T18:03:33Z item-step.edit StepNotPlanned: item '92a30153e17a' has 4 steps, so it has no step 5
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1529, in edit
+    return self._changing(lambda steps: steps.edit(self._number, text))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2523, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1529, in <lambda>
+    return self._changing(lambda steps: steps.edit(self._number, text))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 759, in edit
+    self._step(number)["text"] = words
+    ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 874, in _step
+    raise StepNotPlanned(self._prompt, number, len(self._steps))
+tools.prompt_queue.prompt_queue.StepNotPlanned: item '92a30153e17a' has 4 steps, so it has no step 5
+2026-12-15T18:05:06Z item-step.edit StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1529, in edit
+    return self._changing(lambda steps: steps.edit(self._number, text))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2523, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1529, in <lambda>
+    return self._changing(lambda steps: steps.edit(self._number, text))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 759, in edit
+    self._step(number)["text"] = words
+    ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 874, in _step
+    raise StepNotPlanned(self._prompt, number, len(self._steps))
+tools.prompt_queue.prompt_queue.StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+2026-12-15T18:05:06Z item-step.done StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1523, in done
+    return self._changing(lambda steps: steps.done(self._number))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2523, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1523, in <lambda>
+    return self._changing(lambda steps: steps.done(self._number))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 750, in done
+    self._refuse_human_step(place + 1)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 868, in _refuse_human_step
+    step = self._step(number)
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 874, in _step
+    raise StepNotPlanned(self._prompt, number, len(self._steps))
+tools.prompt_queue.prompt_queue.StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+2026-12-15T18:07:09Z item-step.edit StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1529, in edit
+    return self._changing(lambda steps: steps.edit(self._number, text))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2523, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1529, in <lambda>
+    return self._changing(lambda steps: steps.edit(self._number, text))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 759, in edit
+    self._step(number)["text"] = words
+    ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 874, in _step
+    raise StepNotPlanned(self._prompt, number, len(self._steps))
+tools.prompt_queue.prompt_queue.StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+2026-12-15T18:07:09Z item-step.done StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1523, in done
+    return self._changing(lambda steps: steps.done(self._number))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2523, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1562, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1523, in <lambda>
+    return self._changing(lambda steps: steps.done(self._number))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 750, in done
+    self._refuse_human_step(place + 1)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 868, in _refuse_human_step
+    step = self._step(number)
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 874, in _step
+    raise StepNotPlanned(self._prompt, number, len(self._steps))
+tools.prompt_queue.prompt_queue.StepNotPlanned: item 'b87917ef2e1a' has 5 steps, so it has no step 6
+2026-12-15T18:12:34Z description.new_context PersistentNodeNotFound: no Description at 'the-factories-of-an-aggregate' in cdd_guidance/practices/ddd/model/factory_edits_spec.py, as the knowledge graph reads it; the Description nodes written in cdd_guidance/practices/ddd/model/factory_edits_spec.py are at: factory-edits-spec/the-factories-of-an-aggregate
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 409, in load
+    return cls._held_at(held, file, read_path, graph.graph)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 443, in _held_at
+    raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held))
+harness.graph.persistent_node.PersistentNodeNotFound: no Description at 'the-factories-of-an-aggregate' in cdd_guidance/practices/ddd/model/factory_edits_spec.py, as the knowledge graph reads it; the Description nodes written in cdd_guidance/practices/ddd/model/factory_edits_spec.py are at: factory-edits-spec/the-factories-of-an-aggregate
+2026-12-15T18:18:32Z item.set_steps CddGuidanceUnknown: No fidelity 'code' in CDD; CDD has: stories-story-map, stories-scenarios, stories-acceptance-tests, stories-hardening, ddd-bounded-context, ddd-model, ddd-tactics, ux-ia, ux-mockup, ux-front-end-code, clean-engineering-modules, clean-engineering-model, clean-engineering-code, bdd-behavior, bdd-realization, bdd-development, bdd-hardening.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1270, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2523, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1270, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1308, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1308, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 845, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 853, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 175, in from_record
+    fidelities = [_HELD_PRACTICES.fidelity_named(named, word) for word in given.get("fidelities", [])]
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 85, in fidelity_named
+    raise CddGuidanceUnknown("fidelity", word, "CDD", [slug for practice in self.practices() for slug in practice.fidelity_slugs])
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No fidelity 'code' in CDD; CDD has: stories-story-map, stories-scenarios, stories-acceptance-tests, stories-hardening, ddd-bounded-context, ddd-model, ddd-tactics, ux-ia, ux-mockup, ux-front-end-code, clean-engineering-modules, clean-engineering-model, clean-engineering-code, bdd-behavior, bdd-realization, bdd-development, bdd-hardening.
+2026-12-15T18:36:40Z item.add_step PromptNotQueued: no prompt 'c74e2b8bd3a3' is on the queue of chat 3532605b-06b6-4975-b720-fd4b2af0d96a, which holds 1032736f2259, 5596f56e27ef, 0b14034d3d3b, 553fc9c6c837, 79d402375658, 8eb30dc466d8, d90f2705d2e3, c5873405647e, d78046b87675, 6d6f0b9bd93e, 979ae3c5dc7e; c74e2b8bd3a3 was taken off the queue at 2026-12-15T18:32:54.559208+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 964, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2120, in item
+    return handed.item(item) if handed is not None else self._found(held, item)
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2785, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt 'c74e2b8bd3a3' is on the queue of chat 3532605b-06b6-4975-b720-fd4b2af0d96a, which holds 1032736f2259, 5596f56e27ef, 0b14034d3d3b, 553fc9c6c837, 79d402375658, 8eb30dc466d8, d90f2705d2e3, c5873405647e, d78046b87675, 6d6f0b9bd93e, 979ae3c5dc7e; c74e2b8bd3a3 was taken off the queue at 2026-12-15T18:32:54.559208+00:00
+2026-12-15T18:56:49Z bot.record_run PromptNotQueued: no prompt 'd90f2705d2e3' is on the queue of chat 3532605b-06b6-4975-b720-fd4b2af0d96a, which holds 0b14034d3d3b, 553fc9c6c837, 8eb30dc466d8, c5873405647e, d78046b87675, 6d6f0b9bd93e, e483c43b84bf, 73aa30d325d5, 61dc55ac7e6a; d90f2705d2e3 was taken off the queue at 2026-12-15T18:55:00.235337+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1706, in record_run
+    return self._queue.keep_robot_run(self._name, card, tokens, seconds)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2134, in keep_robot_run
+    run = {"robot": robot, "card": card, "tokens": tokens, "seconds": seconds, "outcome": self._run_outcome(card), "at": datetime.now(timezone.utc).isoformat()}
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2157, in _run_outcome
+    return self.item(card).run_outcome
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2120, in item
+    return handed.item(item) if handed is not None else self._found(held, item)
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2785, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt 'd90f2705d2e3' is on the queue of chat 3532605b-06b6-4975-b720-fd4b2af0d96a, which holds 0b14034d3d3b, 553fc9c6c837, 8eb30dc466d8, c5873405647e, d78046b87675, 6d6f0b9bd93e, e483c43b84bf, 73aa30d325d5, 61dc55ac7e6a; d90f2705d2e3 was taken off the queue at 2026-12-15T18:55:00.235337+00:00
+2026-12-15T19:13:09Z backlog-item.create TitleTooLongError: the title 'Every node edit is checked by the schema and required rules in the base node' makes a name of 76 characters; shorten it to 64 or fewer
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\backlog_item.py", line 84, in create
+    file = board.sessions.backlog_folder / f"{CardName(title).for_new_card()}.md"
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\card_name.py", line 65, in for_new_card
+    raise TitleTooLongError(self._title, name, NAME_LENGTH_LIMIT)
+space.kanban.card_name.TitleTooLongError: the title 'Every node edit is checked by the schema and required rules in the base node' makes a name of 76 characters; shorten it to 64 or fewer

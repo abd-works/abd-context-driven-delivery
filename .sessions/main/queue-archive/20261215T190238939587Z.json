@@ -1,0 +1,86 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:02:38.939587+00:00",
+  "prompts": [
+    {
+      "id": "c5873405647e",
+      "text": "Restart the cdd server so the last five story map links can be fixed? Choices: restart now (recommended: the heading edit that writes them is pushed in ea481c6a0 and judged sound, and the running server is on older code, so the five edits change nothing until it restarts); or wait until other work makes a restart due. After the restart: one graph.batch of five same-name edits on .context/story-map.md: epic.rename queue-prompts-for-later/guide-robots-through-cards, then story.rename of queue-prompts-for-later/guide-robots-through-cards/report-failing-test-in-another-robot-s-area, interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session, .../work-in-a-session/restrict-actions-to-active-session and .../work-in-a-session/list-session-files. Everything else on this card is done and accepted by Judge 1: ea481c6a0, 0b16f11d6, da71368f0, 288fc52d7.\n\nOriginal card: From card 9d08cfbe8d98. Two story map headings link to files nobody has written: the epic Guide Robots Through Cards and the story Report Failing Test In Another Robot's Area. Three stories have scenarios files but no link from the map: Switch Session, Restrict Actions To Active Session and List Session Files. Done looks like: a heading edit drops a link whose file is gone and writes the link to the story's scenarios file when one exists; then the two dead links and the three missing links are fixed in .context/story-map.md through that edit.",
+      "steps": [
+        {
+          "text": "Check on main that the two dead links and three missing links still stand, and find which edit of a heading could set them right",
+          "state": "done"
+        },
+        {
+          "text": "Failing example first, then a heading edit drops a link whose file is gone and writes the link to the story's scenarios file when one exists",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[answered] Restart the cdd server so the last five story map links can be fixed? Choices: restart now (recommended: the heading edit that writes them is pushed in ea481c6a0 and judged sound, and the running server is on older code, so the five edits change nothing until it restarts); or wait until other work makes a restart due. After the restart: one graph.batch of five same-name edits on .context/story-map.md: epic.rename queue-prompts-for-later/guide-robots-through-cards, then story.rename of queue-prompts-for-later/guide-robots-through-cards/report-failing-test-in-another-robot-s-area, interact-with-generated-content-using-guidance-panel/work-in-a-session/switch-session, .../work-in-a-session/restrict-actions-to-active-session and .../work-in-a-session/list-session-files. Everything else on this card is done and accepted by Judge 1: ea481c6a0, 0b16f11d6, da71368f0, 288fc52d7.\n\nOriginal card: From card 9d08cfbe8d98. Two story map headings link to files nobody has written: the epic Guide Robots Through Cards and the story Report Failing Test In Another Robot's Area. Three stories have scenarios files but no link from the map: Switch Session, Restrict Actions To Active Session and List Session Files. Done looks like: a heading edit drops a link whose file is gone and writes the link to the story's scenarios file when one exists; then the two dead links and the three missing links are fixed in .context/story-map.md through that edit. \u2014 answered 2026-12-15: \"restart\"",
+          "state": "done"
+        },
+        {
+          "text": "Fix the two dead and three missing links in .context/story-map.md through that edit, and lead the sync-design-canvas-with-production words to their file through edit_description, each under its 5 s target. Done: edit_description in about 2 s, pushed da71368f0. Waiting: the running cdd server still has the old heading code, so story.rename to the same name of Switch Session wrote nothing to the map (it wrote only the whiteboard, see below). The five heading edits need the server restarted on ea481c6a0 or later. That same call wrote .context/story-map.whiteboard without its kept \"document\" meta (about 4 lines, the whole source markdown) in the background. I put the file back from HEAD; the fault is reported to the lead.",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "stories"
+            ],
+            "fidelities": [
+              "stories-story-map"
+            ],
+            "formats": [
+              "markdown"
+            ],
+            "actions": [
+              "iterate"
+            ]
+          }
+        },
+        {
+          "text": "Add to changes_waiting_at_start_spec.py a top-level epic rename after a story rename, and two story renames before one epic rename, both waiting at server start",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Run the touched specs, commit only my paths, merge origin/main and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person, 2026-12-15, corrected through the lead: \"the extra stories not the code\". No render code and no example. Done in 0b16f11d6 (pushed): 58 boxes taken out of .context/story-map.drawio for epics and stories the map no longer holds, each with an old cdd_id no current node has, plus the one actor box beside one of them. The file has no edges. Every other byte is unchanged and the XML parses. Kept: 16 Review End-To-End Screens boxes whose ids spell e2e where the graph's paths say e2-e, because the map still holds those stories.",
+          "state": "done",
+          "title": "The story map drawing drops cards of epics and stories no longer on the map"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Story headings link only to files that exist"
+    }
+  ]
+}
