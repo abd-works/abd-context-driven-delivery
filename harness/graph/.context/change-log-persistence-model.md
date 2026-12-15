@@ -380,6 +380,10 @@ It is told once, when the conflict begins. The badge goes on showing it while th
 ------
 + << extends >> FailedWrite
 
+## OldNameLeft : FailedWrite
+
+An *OldNameLeft* is the *FailedWrite* told when a renaming was joined into a code file with lines written there outside the session that still say the old name: which lines, and which name. Those lines are left as they are, and nothing needs calling again once they say the new one.
+
 ## FilesWaiting
 
 *FilesWaiting* are the files of one graph whose last text the log keeps and the disk does not hold yet: one just worked out, one that is locked, one the server was stopped before, and one a person changed at the same place. Each is the same thing to everything that reads it: the text it waits for. The person decided on 2026-12-14 that every screen shows the tool's edit until Fix is pressed, and the hand edit stays in the file untouched.
@@ -416,28 +420,61 @@ This takes the place of two things: making a tool's edit again on the file as a 
 + text_of(path: Path): str | None
 	// the text the graph goes by; none for a file that does not wait, which is read from disk
 	-> [ChangeLog](change-log-persistence-model.md#changelog).files_waiting
-+ tried(): list[Path]
-	// writes each file that waits and can be written now, before each edit, as the graph opens and at graph.synch; answers those the graph reads again, as their branch was checked out or left
-	-> [HandEdit](change-log-persistence-model.md#handedit).joined(before, after)
++ tried(files: list[str] | None = None): list[Path]
+	// writes each file that waits, or each of files, that can be written now, before each edit, as the graph opens and at graph.synch; answers those the graph reads again, as their branch was checked out or left
+	-> [JoinedText](change-log-persistence-model.md#joinedtext).of(beginning, tools, files)
+	-> [JoinChecked](change-log-persistence-model.md#joinchecked).why_not
 	-> [ChangeLog](change-log-persistence-model.md#changelog).written(file, edits)
 + refused(path: Path, why: str): bool
 	// the write just kept in the log waits
 	-> [ChangeLog](change-log-persistence-model.md#changelog).waits(edit, file, why)
 + tell_those_of(edit: EditInLog): None
 	// tells each file that waits since edit, once the edit is answered
++ was_read(path: Path, data: bytes): None
+	// keeps the text the graph stands on and the newest one read, which an edit is worked out from
++ edited_as_read(path: Path, kept: str | None): bool
+	// a file changed outside since is read as the graph read it, until the edit is over
++ opened_beside(): Iterator[None]
+	// a file opened meanwhile reads each file the graph holds as the graph holds it
++ edit_over(): list[Path]
+	// reads are of the disk again; answers the files the graph is to read so
++ joined_since(edit: EditInLog): list[Path]
+	// writes each file the edit changed that was changed outside too, where the two texts join
+	-> tried(files)
 
 ## HandEdit
 
-A *HandEdit* is a change someone made to a format's file outside the tools: the file, its format, the text the tools last knew and the text it holds now. It joins itself with a text a tool worked out from the same beginning (*FilesWaiting*).
+A *HandEdit* is a change someone made to a format's file outside the tools: the file, its format, the text the tools last knew and the text it holds now. What a file holds is joined with a text a tool worked out from the same beginning by *JoinedText*.
 
 + HandEdit(file: Path, format: str, known: str, now: str)
 ------
 + file: Path
 + format: str
 + difference: str
+
+## JoinedText
+
+A *JoinedText* is the one text two people's work on a file makes, line by line as git merges a file: what a tool worked out and what the file holds now, both from the text the graph read (`text_join.py`). A place where the file holds the tool's words already is settled, and the file's lines stay. Where both changed the same lines there is no joined text.
+
+------
++ text: str
++ added_twice: tuple[AddedTwice, ...]
++ tools_lines: frozenset[int]
++ files_lines: frozenset[int]
 ----
-+ joined(before: str, after: str): str | None
-	// the file's text with the tool's edit in it, its line endings as they were; none when both changed the same line
++ {static} of(beginning: str, tools: str, files: str): JoinedText | None
+	// none when both changed the same line; line endings and a byte-order mark make no difference
++ names_left(beginning: str, tools: str): dict[str, list[int]]
+	// each name the tool took away that the file's own lines still say, with the numbers of those lines
+
+## JoinChecked
+
+A *JoinChecked* is a joined text checked as far as its own format tells, before it is written (`join_checked.py`). It looks only at what the join brought together, since what was wrong in the file before is no reason to keep a tool's edit from it.
+
++ JoinChecked(path: Path, joined: JoinedText)
+------
++ why_not: str
+	// why the text is not to be written; empty when it is
 
 ## WriteFailuresTold <<Interface>>
 
