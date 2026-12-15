@@ -3,8 +3,10 @@ in three languages, each format chosen, on a server of its own, and what the kno
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
@@ -20,6 +22,7 @@ TOOLSETS = (
     *(f"{_NODES}:{kind}" for kind in ("StoryMap", "Epic", "Story", "Scenario", "Step", "Background", "Example", "Increment")),
     "space.session.practices.practice_session_output:FidelitySessionOutput",
     "space.session.sessions:Sessions",
+    "harness.graph.graph:Graph",
 )
 SESSION = ".sessions/shop/session.json"
 MAP = ".context/story-map.md"
@@ -265,14 +268,21 @@ class Shop:
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self._server.invoke(tool, arguments), default=data_of))
 
+    def batch(self, *edits: tuple):
+        """Make edits, each a node tool, the path of a node of the story map and what the tool takes beside it, in one
+        graph.batch, as a chat asks for them; answer what each edit answered, every one made."""
+        arguments = {"edits": [{"tool": tool, "arguments": {"file": MAP, "read_path": path, **given}} for tool, path, given in edits]}
+        request = ToolRequest(tool="graph.batch", mcp_host=SimpleNamespace(checkout_toolsets=self._server), answers_a_chat=True)
+        answered = json.loads(json.dumps(self._server.answer("graph.batch", ToolCall(arguments, self.root, request)), default=data_of))
+        assert not answered["failed"], answered["edits"]
+        return answered
+
     def text(self, file: str) -> str:
         path = self.root / file
         return path.read_text(encoding="utf-8") if path.is_file() else ""
 
     @property
     def graph(self) -> Graph:
-        from harness.agent_tools.tool_call import ToolCall
-
         return ToolCall({}, self.root).session.graph
 
     def said_by_the_graph(self) -> list[str]:

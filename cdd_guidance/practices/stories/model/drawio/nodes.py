@@ -7,7 +7,6 @@ Two views:
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
@@ -21,6 +20,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     LaidOutStory,
     ThinSliceColumn,
     ThinSliceLane,
+    BarsInColumns,
     CardSpacing,
     KeptSlice,
     ThinSliceLayout,
@@ -155,7 +155,9 @@ class DrawIOEpic(LaidOutEpic):
     epic_spacing = DiagramEpic.gap
     story_pitch = DrawIOStory.pitch
     shaping_row_y = 200
-    estimate_gap = 15
+    estimate_gap = 5
+    # Two story columns hold an estimate at its least width, with its gap (_ESTIMATE_MIN_WIDTH).
+    estimate_columns = 2
     estimate_row_y = DiagramEpic.row_y - 20
     estimate_height = 40
     epic_estimate_style = "text;whiteSpace=wrap;html=1;"
@@ -215,16 +217,11 @@ class DrawIOEpic(LaidOutEpic):
             yield from child.cells_taken_off()
 
     def _estimate_cell(self) -> "DrawIOStoryMap.Vertex":
-        """A sub-epic's estimate, written on its story line after its last story."""
-        estimate = self.estimate.strip()
-        label = estimate if estimate.startswith("*") else f"* {estimate}"
-        if self.stories:
-            last_story_x = self.x + self.tighten + (len(self.stories) - 1) * DiagramStory.pitch
-            estimate_x = last_story_x + DiagramStory.size + self.estimate_gap
-        else:
-            estimate_x = self.x + self.tighten
+        """A sub-epic's estimate, written on the story line after its last story and sub-epic."""
+        filled = self.columns.filled()
+        estimate_x = self.x + self.tighten + filled * self.story_pitch + (self.estimate_gap if filled else 0)
         return DrawIOStoryMap.Vertex.make(
-            f"{self.cell_id}/estimate", label, estimate_x, self._story_line_y(),
+            f"{self.cell_id}/estimate", self.columns.estimate_label(), estimate_x, self._story_line_y(),
             max(self.bar_width - (estimate_x - self.x) - self.tighten, _ESTIMATE_MIN_WIDTH),
             DiagramStory.size, self.estimate_style,
         )
@@ -269,24 +266,18 @@ class _PlacedCell(DiagramStoryCell):
         return self.cell_id.endswith("/epic-estimate") or (self.cell_id.endswith("/estimate") and self.cell_id.count("/") == 1)
 
     @property
-    def estimate(self) -> str:
-        """The estimate the cell's text says, without its markup and the `*` it is written after."""
-        plain = re.sub(r"<[^>]+>", "", self.text)
-        return plain.strip().removeprefix("*").strip()
-
-    @property
     def is_outline_estimate(self) -> bool:
         """A text cell a shaping outline writes an epic's estimate in: one that says approx, or starts with `*`."""
         return self.role == "text" and bool(self.estimate) and ("approx" in self.estimate.lower() or self.text.strip().startswith("*"))
 
-    def estimate_owner(self, owners: List["_PlacedCell"]) -> Optional["_PlacedCell"]:
+    def estimate_owner(self, owners: BarsInColumns) -> Optional[DiagramStoryCell]:
         """The epic or sub-epic among owners whose estimate this cell is; none for a cell that is no estimate."""
-        epics = [owner for owner in owners if owner.depth < 0]
-        if self.is_outline_estimate:
-            return self.beneath(epics)
-        if self.role == "estimate":
-            return self.beneath(epics if self.is_epic_estimate else owners, across=self.x)
-        return None
+        if self.role != "estimate" and not self.is_outline_estimate:
+            return None
+        if self.role == "estimate" and not self.is_epic_estimate:
+            return self.owner_among(owners, across=self.x)
+        epics = [owner for owner in owners.cells if owner.depth < 0]
+        return self.beneath(epics, across=self.x if self.role == "estimate" else None)
 
 
 def _is_thin_slice_card(cell_id: str) -> bool:
@@ -344,6 +335,10 @@ class _KeptPlaces:
         """Whether the drawing held the cell named cell_id."""
         return cell_id in self._places
 
+    def keeps(self, cell_id: str) -> bool:
+        """Whether the cell named cell_id stands where the drawing held it, rather than where it is laid out."""
+        return self.holds(cell_id) and cell_id.split("/")[0] not in self._dropped
+
     def thin_slice(self) -> KeptSlice:
         """The headers, lanes and story cards a thin slice drawing held."""
         lanes = [name for name in self._places if name.startswith("inc-lane/")]
@@ -355,11 +350,9 @@ class _KeptPlaces:
         new path (*LinksFollowed*), so the card keeps its place; a cell new to the map stays where it was laid out.
         An epic or sub-epic that has grown since is drawn as wide as it is laid out now, so it still covers every story
         it holds."""
-        if str(vertex.cell_id).split("/")[0] in self._dropped:
+        if not self.keeps(str(vertex.cell_id)):
             return
-        kept = self._places.get(str(vertex.cell_id))
-        if kept is None:
-            return
+        kept = self._places[str(vertex.cell_id)]
         vertex.x = kept.get("x", vertex.x)
         vertex.y = kept.get("y", vertex.y)
         vertex.height = kept.get("height", vertex.height)
@@ -434,6 +427,15 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
                 link = {"link": self.link, **({"entry": self.entry} if self.entry and self.entry != self.link else {}), **self.code_link}
             page.add(str(self.cell_id), self.label, self.style, Box(self.x, self.y, self.width, self.height), link)
 
+        @property
+        def is_card(self) -> bool:
+            """Whether this is a story's card or a sub-epic's estimate, which stand side by side on the story line."""
+            return isinstance(self.node, Story) or str(self.style).startswith("estimate;")
+
+        @property
+        def box(self) -> Box:
+            return Box(*(_measure(side) for side in (self.x, self.y, self.width, self.height)))
+
     # -- Uniform Callable Surface ----------------------------------------------
 
     @property
@@ -484,33 +486,39 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         """Draw this story map; each cell links where the links of the folder it was placed in say, and stands where
         the drawing it replaces had it, while the drawing still reads back as this map. A drawing is read by where its
         cards sit, so a card kept where it stood when the map held it under another sub-epic, in another order, or
-        below another actor would read back as that older map (quill-04): each top epic the kept places would read
-        back otherwise is laid out afresh, and the whole map is when that still reads back otherwise."""
-        drawn = self._drawn_with(self.kept_places)
+        below another actor would read back as that older map (quill-04), and a card new to the map may be laid out over
+        one kept: each top epic the kept places would read back otherwise, or overlay so, is laid out afresh, and the whole map is when that still reads back otherwise."""
         if self.kept_places is None:
+            return self._drawn_with(None)[0]
+        drawn, misplaced = self._drawn_with(self.kept_places)
+        if not misplaced:
             return drawn
-        misread = self._epics_read_otherwise(drawn)
-        if not misread:
-            return drawn
-        drawn = self._drawn_with(self.kept_places.without(misread))
-        if not self._epics_read_otherwise(drawn):
+        drawn, misplaced = self._drawn_with(self.kept_places.without(misplaced))
+        if not misplaced:
             return drawn
         if self.alone:
             raise PartDrawnWhole(f"the epic at {self.alone} reads back otherwise once laid out afresh")
-        return self._drawn_with(None)
+        return self._drawn_with(None)[0]
 
-    def _drawn_with(self, kept: Optional[_KeptPlaces]) -> str:
-        """This story map drawn with each cell where kept places it; laid out afresh with none."""
-        vertices = [vertex for epic in self.drawn_epics for vertex in epic.cells()]
+    def _drawn_with(self, kept: Optional[_KeptPlaces]) -> Tuple[str, Set[str]]:
+        """This story map drawn with each cell where kept places it, with the cell id of each top epic that has to be
+        laid out afresh: one the drawing reads back otherwise, or one of whose new cards stands over another; laid out
+        afresh with none."""
         drawing = DrawioFile()
         page = drawing.add_page("Story Map", "story-map")
-        for vertex in vertices:
-            if self.links is not None:
-                vertex.take_links(self.links)
-            if kept is not None:
-                kept.place(vertex)
-            vertex.draw_on(page)
-        return drawing.save()
+        cards: Dict[str, Dict[str, Box]] = {}
+        for epic in self.drawn_epics:
+            cards[epic.cell_id] = {}
+            for vertex in epic.cells():
+                if self.links is not None:
+                    vertex.take_links(self.links)
+                if kept is not None:
+                    kept.place(vertex)
+                if vertex.is_card:
+                    cards[epic.cell_id][str(vertex.cell_id)] = vertex.box
+                vertex.draw_on(page)
+        drawn = drawing.save()
+        return drawn, set() if kept is None else self._epics_read_otherwise(drawn) | self._epics_overlaid(cards, kept.keeps)
 
     def _epics_read_otherwise(self, drawn: str) -> Set[str]:
         """The cell id of each top epic of this map that drawn reads back with other stories, sub-epics, order or
@@ -527,7 +535,7 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         front, so bringing a cell forward or sending it back moves it in the file but not on screen."""
         cells = self._placed_cells(text)
         story_map = DrawIOStoryMap()
-        owners = story_map.place_cells(cells)
+        owners = BarsInColumns(story_map.place_cells(cells))
         for cell in cells:
             owner = cell.estimate_owner(owners)
             if owner is not None and (cell.role == "estimate" or cell.estimate):

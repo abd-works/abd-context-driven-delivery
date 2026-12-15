@@ -2,8 +2,9 @@
 as a ``.whiteboard`` file and reads one back.
 
 A whiteboard reads at a zoom like a Miro board's, so its cards and columns are the Miro sizes. Each element's id names
-the node it draws (``epic.<key>``, ``subepic.<depth>.<key>``, ``story.<kind>.<key>``, ``actor.<key>``, and ``screen.<key>``
-for a screen a story is shown on, drawn under its card), where the key is
+the node it draws (``epic.<key>``, ``subepic.<depth>.<key>``, ``story.<kind>.<key>``, ``actor.<key>``, ``estimate.epic.<key>`` or
+``estimate.subepic.<key>`` for an epic's or a sub-epic's estimate, and ``screen.<key>`` for a screen a story is shown on,
+drawn under its card), where the key is
 a hash of the node's path, so the same node keeps its id from one render to the next. A board is read back by where
 its elements sit, as a drawio map is (``DiagramStoryMap.place_cells``), because people move and restack elements on
 a shared board.
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 from harness.graph.drawn_ids import DrawnPaths
 from harness.whiteboard import BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
@@ -27,6 +28,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     LaidOutStory,
     ThinSliceColumn,
     ThinSliceLane,
+    BarsInColumns,
     CardSpacing,
     KeptSlice,
     ThinSliceLayout,
@@ -37,6 +39,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Stor
 from cdd_guidance.practices.stories.model.thin_slice_places import ThinSlicePlaces
 from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import PartDrawnWhole, Written
+from harness.guidance.rewritten_lines import RewrittenLines
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 
 class _BoardStoryNode(WhiteboardNode):
@@ -142,6 +145,8 @@ class WhiteboardEpic(LaidOutEpic, _BoardStoryNode):
     tighten = 0
     bar_gap = 8
     """The space left between two bars side by side, so each sub-epic reads as its own."""
+    estimate_height = 48
+    """A top epic's estimate is a strip above its bar, one line of small text high."""
     first_x = DiagramEpic.left_margin
     epic_spacing = DiagramEpic.gap
     story_pitch = WhiteboardStory.pitch
@@ -155,7 +160,31 @@ class WhiteboardEpic(LaidOutEpic, _BoardStoryNode):
             drawn.extend(story.board_elements())
         for child in self.epics:
             drawn.extend(child.board_elements())
+        if (self.estimate or "").strip():
+            drawn.append(self._estimate_card())
         return drawn
+
+    def elements_taken_off(self) -> Iterator[str]:
+        """The id the estimate of the epic, and of each epic under it, has on a board while it gives one, when it gives
+        none."""
+        if not (self.estimate or "").strip():
+            yield str(self._estimate_id)
+        for child in self.epics:
+            yield from child.elements_taken_off()
+
+    @property
+    def _estimate_id(self) -> ElementId:
+        return self.element_id("estimate", "subepic" if isinstance(self.parent, Epic) else "epic")
+
+    def _estimate_card(self) -> BoardElement:
+        """This epic's estimate: above its bar, or, for a sub-epic, on the story line after its last story and
+        sub-epic."""
+        if isinstance(self.parent, Epic):
+            left, width = self.x + self.columns.filled() * self.story_pitch, (self.columns.diagram_span() - self.columns.filled()) * self.story_pitch
+            place = Box(left + WhiteboardStory.column_pad, self._story_line_y(), width - (self.story_pitch - WhiteboardStory.card_width), WhiteboardStory.size)
+        else:
+            place = Box(self.x, self.y - self.bar_gap - self.estimate_height, min(self.board_box().w, 2 * self.story_pitch), self.estimate_height)
+        return Shape(self._estimate_id, box=place, kind="rect", color="white", size="small", text=self.columns.estimate_label())
 
     def bar(self) -> BoardElement:
         """This epic's bar, or a sub-epic's, over the stories it holds."""
@@ -202,24 +231,41 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
             links = StoryMapLinks(written.folder)
             for story in (story for epic in drawn.drawn_epics for story in epic.descendants.stories()):
                 story.take_links(links, citation)
-        previous = str(written.previous)
-        board = drawn.board().drawn_over(previous)
         if not written.previous:
+            return drawn.board().drawn_over("")
+        previous = str(written.previous)
+        held = frozenset(Whiteboard.from_text(previous).order)
+        # An estimate taken out leaves no element to draw, and the save would put its old one back.
+        for element_id in (element_id for epic in drawn.drawn_epics for element_id in epic.elements_taken_off() if element_id in held):
+            RewrittenLines.note(element_id)
+        board = drawn.board().drawn_over(previous)
+        misplaced = drawn._epics_misplaced(board, held)
+        if not misplaced:
             return board
-        misread = drawn._epics_read_otherwise(board)
-        if not misread:
-            return board
-        board = drawn.board().drawn_over(previous, fresh=drawn._element_keys(misread))
-        if not drawn._epics_read_otherwise(board):
+        fresh = drawn._element_keys(misplaced)
+        board = drawn.board().drawn_over(previous, fresh=fresh)
+        if not drawn._epics_misplaced(board, held - fresh):
             return board
         if alone:
             raise PartDrawnWhole(f"the epic at {alone} reads back otherwise once laid out afresh")
         return drawn.board().drawn_over(previous, fresh=frozenset(drawn.board().order))
 
-    def _epics_read_otherwise(self, drawn: str) -> List[Epic]:
-        """Each top epic of this map that the board drawn reads back with other stories, sub-epics, order or actors, as
-        when a story moved was kept where it stood; every top epic when drawn reads back with other top epics."""
-        read, epics = self.parse(drawn).epics, self.drawn_epics
+    def _epics_misplaced(self, drawn: str, kept: frozenset[str]) -> List[Epic]:
+        """Each top epic of this map that has to be laid out afresh on the board drawn: one it reads back otherwise, or
+        one of whose cards new to the board, none of the elements kept, stands over another."""
+        board = Whiteboard.from_text(drawn)
+        otherwise, cards = self._epics_read_otherwise(board), {}
+        for epic in self.drawn_epics:
+            elements = (board.element(key) for key in self._element_keys([epic]))
+            cards[epic.read_path or epic.name] = {str(element.id): element.box for element in elements if isinstance(element, Shape) and _BoardCell(element).is_card}
+        overlaid = self._epics_overlaid(cards, kept.__contains__)
+        return [epic for epic in self.drawn_epics if epic in otherwise or (epic.read_path or epic.name) in overlaid]
+
+    def _epics_read_otherwise(self, drawn: Whiteboard) -> List[Epic]:
+        """Each top epic of this map that the board drawn reads back with other stories, sub-epics, order, actors or
+        estimates, as when a story moved was kept where it stood; every top epic when drawn reads back with other top
+        epics."""
+        read, epics = self.take_board(drawn).epics, self.drawn_epics
         if len(read) != len(epics):
             return list(epics)
         return [epic for epic, back in zip(epics, read) if drawn_shape(epic) != drawn_shape(back)]
@@ -250,7 +296,11 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         """The story map board draws, read by where its elements sit."""
         cells = [cell for cell in (_BoardCell(element) for element in board.holding({"epic"}, "story-map epic").shapes) if cell.role]
         story_map = WhiteboardStoryMap()
-        story_map.place_cells(cells)
+        owners = BarsInColumns(story_map.place_cells(cells))
+        for cell in (cell for cell in cells if cell.role == "estimate"):
+            owner = cell.estimate_owner(owners)
+            if owner is not None:
+                owner.node.estimate = cell.estimate
         return story_map
 
     def save_thin_slice(self) -> str:
@@ -383,7 +433,7 @@ class _BoardCell(DiagramStoryCell):
     """A board shape as a story-map cell: its role, bar depth and story kind from its id, its text, and its box. A
     shape no story map draws has no role."""
 
-    ROLES = ("epic", "subepic", "story", "actor")
+    ROLES = ("epic", "subepic", "story", "actor", "estimate")
 
     def __init__(self, element: BoardElement) -> None:
         super().__init__()
@@ -391,9 +441,24 @@ class _BoardCell(DiagramStoryCell):
             return
         self.role = element.role
         self.depth = int(element.id.parts[0]) if self.role == "subepic" else -1
-        self.kind = element.id.parts[0] if self.role == "story" else ""
+        self.kind = element.id.parts[0] if self.role in ("story", "estimate") else ""
+        # A bar is named by its key, and an estimate by the key of its epic's bar, the same on both elements.
+        self.cell_id = {"epic": element.id.key, "subepic": element.id.key, "estimate": f"{element.id.key}/estimate"}.get(self.role, "")
         lines = [line.strip() for line in element.text.strip().splitlines() if line.strip()]
         actor = re.match(r"^\*([^*].*)\*$", lines[0]) if self.role == "story" and len(lines) > 1 else None
         self.actor = actor.group(1).strip() if actor else ""
         self.text = unlink(" ".join(lines[1:] if actor else lines))
         self.x, self.y, self.width, self.height = element.box.x, element.box.y, element.box.w, element.box.h
+
+    @property
+    def is_card(self) -> bool:
+        """Whether this is a story's card or a sub-epic's estimate, which stand side by side on the story line."""
+        return self.role == "story" or (self.role == "estimate" and self.kind != "epic")
+
+    def estimate_owner(self, owners: BarsInColumns) -> Optional[DiagramStoryCell]:
+        """The epic or sub-epic among owners whose estimate this cell is: for the strip above a top epic's bar, the top
+        epic its id names, else the one it stands over."""
+        if self.kind != "epic":
+            return self.owner_among(owners, across=self.x)
+        epics = [owner for owner in owners.cells if owner.depth < 0]
+        return next((epic for epic in epics if self.cell_id == f"{epic.cell_id}/estimate"), None) or self.beneath(epics, across=self.x)

@@ -3,24 +3,26 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Collection
 from functools import cached_property
 from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType, actors_in
+from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
 from harness.guidance.practice_formats import Written
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.whiteboard import Box
 
 def drawn_shape(epic: Epic) -> tuple:
-    """What a drawing shows of epic and reads back by where its cards sit: its name, each story's name and actors in
-    order, and each sub-epic's shape in order. A drawing whose kept places read back with another shape is laid out
+    """What a drawing shows of epic and reads back by where its cards sit: its name, whether it has an estimate, each
+    story's name and actors in order, and each sub-epic's shape in order. A drawing whose kept places read back with another shape is laid out
     afresh where it differs, so a moved story is drawn where the map now puts it."""
-    return (epic.name, [(story.name, list(story.actors)) for story in epic.stories], [drawn_shape(child) for child in epic.epics])
+    return (epic.name, bool((epic.estimate or "").strip()), [(story.name, list(story.actors)) for story in epic.stories], [drawn_shape(child) for child in epic.epics])
 
 
-# A leaf epic with an estimate widens by a column for about this many characters of the estimate: wider for an epic
-# that has stories beside it, as its estimate shares their columns.
+# A sub-epic with an estimate widens by a column for about this many characters of the estimate: wider for one that has
+# stories or sub-epics beside it, as its estimate shares their columns.
 _ESTIMATE_CHARACTERS_PER_COLUMN = 18
 _ESTIMATE_CHARACTERS_PER_EXTRA_COLUMN = 22
 _ESTIMATE_LEAD_CHARACTERS = 12
@@ -149,15 +151,22 @@ class DiagramStoryCell:
             return max(spanning, key=lambda bar: bar.depth)
         return min(bars, key=lambda bar: abs(bar.center - where), default=None)
 
-    def owner_among(self, bars: "_BarsInColumns") -> Optional["DiagramStoryCell"]:
-        """The bar that holds this story. The bar its id names holds it while the story sits under that bar, under one
-        of the bars over that bar, or under no bar at all, so a story drawn past its bar's edge stays where it was
-        written. A story a person dragged under another bar, and one whose id names no bar, goes by where it sits."""
+    @property
+    def estimate(self) -> str:
+        """The estimate the cell's words say, without its markup and the `*` it is written after."""
+        return re.sub(r"<[^>]+>", "", self.text).strip().removeprefix("*").strip()
+
+    def owner_among(self, bars: "BarsInColumns", across: Optional[float] = None) -> Optional["DiagramStoryCell"]:
+        """The bar that holds this story or estimate, which sits at across when given, else at its center. The bar its
+        id names holds it while it sits under that bar, under one of the bars over that bar, or under no bar at all, so
+        a story drawn past its bar's edge stays where it was written. One a person dragged under another bar, and one
+        whose id names no bar, goes by where it sits."""
+        where = self.center if across is None else across
         named_id = self.cell_id.rpartition("/")[0]
-        named, over = bars.named(named_id), bars.deepest_at(self.center)
+        named, over = bars.named(named_id), bars.deepest_at(where)
         if named is not None and (over is None or over is named or named_id.startswith(f"{over.cell_id}/")):
             return named
-        return over if over is not None else self.beneath(bars.cells)
+        return over if over is not None else self.beneath(bars.cells, across=where)
 
 
 class _CellsInColumns:
@@ -205,7 +214,7 @@ class _StoriesInColumns(_CellsInColumns):
         return min(column, key=lambda each: (each[0], each[1]))[2] if column else None
 
 
-class _BarsInColumns(_CellsInColumns):
+class BarsInColumns(_CellsInColumns):
     """The epic and sub-epic bars of a drawing, which each story is held by one of."""
 
     def __init__(self, bars: List[DiagramStoryCell]) -> None:
@@ -252,6 +261,9 @@ class DiagramEpic(Epic, DiagramStoryNode):
     nested_fill = "#d5e8d4"
     stroke = "#9673a6"
     nested_stroke = "#82b366"
+    estimate_columns = 1
+    """The fewest story columns a sub-epic's estimate takes beside its stories and sub-epics: those whose width its
+    format writes an estimate in."""
 
     @cached_property
     def columns(self) -> EpicColumns:
@@ -349,7 +361,7 @@ class DiagramStoryMap(StoryMap):
 
     def _place_stories(self, cells: List[DiagramStoryCell], owners: List[DiagramStoryCell]) -> None:
         stories = sorted((c for c in cells if c.role == "story"), key=lambda c: (c.x, c.y))
-        actors, bars = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"]), _BarsInColumns(owners)
+        actors, bars = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"]), BarsInColumns(owners)
         for cell in stories:
             owner = cell.owner_among(bars)
             if owner is None:
@@ -387,6 +399,18 @@ class DiagramStoryMap(StoryMap):
         if own is None or not (below is None or below is own or own.spans(actor.center)):
             return None
         return own
+
+    def _epics_overlaid(self, cards: Dict[str, Dict[str, Box]], kept: Callable[[str], bool]) -> set[str]:
+        """Each top epic, of those whose cards and estimates cards holds by the epic's id and then their own, one of
+        whose cards new to the drawing stands over another: a drawing keeps the cards it held (kept) where people put
+        them, and one the map has since gained is laid out where an older one may stand."""
+        placed = [(epic, box, kept(cell_id)) for epic, boxes in cards.items() for cell_id, box in boxes.items()]
+        taken, overlaid = TakenPlaces(self.story_class.pitch, [box for _, box, held in placed if held]), set()
+        for epic, box in ((epic, box) for epic, box, held in placed if not held):
+            if taken.overlaps(box):
+                overlaid.add(epic)
+            taken.append(box)
+        return overlaid
 
     # Whether its story map, and its thin slice, place the cells of the file they are drawn over themselves, so the
     # save leaves each where the render put it (``Rendered.layout_kept``); a format that draws them afresh leaves their
@@ -485,23 +509,24 @@ class EpicColumns:
         return max(len(self._epic.stories) + nested, 1)
 
     def diagram_span(self) -> int:
-        """Bar width in story-pitch columns. Stories and nested epics both take columns; an estimate widens a leaf
-        epic."""
+        """Bar width in story-pitch columns. Stories and nested epics both take columns, and so does an estimate after
+        them."""
         return self._once("diagram_span", self._diagram_span_found)
 
+    def filled(self) -> int:
+        """The columns a sub-epic's own stories and nested epics fill, which its estimate is written after."""
+        return len(self._epic.stories) + sum(child.columns.diagram_span() for child in self._epic.epics)
+
     def _diagram_span_found(self) -> int:
-        nested = sum(child.columns.diagram_span() for child in self._epic.epics)
-        story_columns = len(self._epic.stories)
-        if self._epic.epics:
-            return max(nested + story_columns, 1)
+        filled = self.filled()
         estimate = self._epic.estimate.strip()
         if not estimate:
-            return max(story_columns, 1)
-        if story_columns == 0:
+            return max(filled, 1)
+        if filled == 0:
             fewest, most = _EMPTY_EPIC_COLUMNS
             return max(fewest, min(most, (len(estimate) + _ESTIMATE_LEAD_CHARACTERS) // _ESTIMATE_CHARACTERS_PER_COLUMN))
         fewest, most = _EXTRA_EPIC_COLUMNS
-        return story_columns + max(fewest, min(most, (len(estimate) + _ESTIMATE_EXTRA_LEAD_CHARACTERS) // _ESTIMATE_CHARACTERS_PER_EXTRA_COLUMN))
+        return filled + max(fewest, self._epic.estimate_columns, min(most, (len(estimate) + _ESTIMATE_EXTRA_LEAD_CHARACTERS) // _ESTIMATE_CHARACTERS_PER_EXTRA_COLUMN))
 
     def tree_depth(self) -> int:
         """The depth of the deepest sub-epic under the epic; its own depth when it has none."""
