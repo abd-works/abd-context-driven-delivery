@@ -12,7 +12,7 @@ from typing import Any
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
-from harness.graph.refused_writes_spec_support import writes_refused
+from harness.graph.refused_writes_spec_support import files_held_open, writes_refused
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import McpHost, ProjectToolsets
@@ -94,7 +94,12 @@ class EditedProject:
         return ""
 
     def refusing(self, *files: str) -> AbstractContextManager[None]:
+        """Have the system refuse each write of files, as on a full drive."""
         return writes_refused(*(self.root / file for file in files))
+
+    def held_open(self, *files: str) -> AbstractContextManager[None]:
+        """Have another program hold files open, so the system writes none of them."""
+        return files_held_open(*(self.root / file for file in files))
 
     @property
     def texts(self) -> dict[str, str]:

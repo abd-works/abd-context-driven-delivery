@@ -13,9 +13,11 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Graph, Node
 from harness.graph.kept_scans import KeptScans
 from harness.installation.context_config import ContextConfig
+from harness.process.texts_waiting import mark_waiting
 
 if TYPE_CHECKING:
     from harness.graph.graph import PracticeNodes
@@ -662,10 +664,11 @@ class ReachedMember:
 
 
 class KeptFile:
-    """One file's text as CodeReach last read it, with its modification time and size then, and what each way reads
+    """One file's text as CodeReach last read it, with its modification time, its size and the text it
+    waited to be written with then (``mark_waiting``), and what each way reads
     from it, worked out the first time a way asks."""
 
-    def __init__(self, stamp: tuple[int, int], text: str) -> None:
+    def __init__(self, stamp: tuple[int, int, int], text: str) -> None:
         self.stamp = stamp
         self._text = text
         self._lines: list[str] | None = None
@@ -741,7 +744,7 @@ class KeptCodeFiles:
         if status is None or not stat.S_ISREG(status.st_mode):
             self._files.pop(key, None)
             return None
-        stamp = (status.st_mtime_ns, status.st_size)
+        stamp = (status.st_mtime_ns, status.st_size, mark_waiting(path))
         kept = self._files.get(key)
         if kept is not None and kept.stamp == stamp:
             self._files.move_to_end(key)
@@ -781,6 +784,6 @@ def _text_still_there(path: Path) -> str | None:
     """The text of a listed file, or None when another hand deleted it after it was listed, so the read goes on with
     the files that are still there."""
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
+        return text_at(path, errors="replace")
     except FileNotFoundError:
         return None

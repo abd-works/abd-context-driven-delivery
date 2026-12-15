@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Iterator
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import text_at
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
@@ -204,7 +204,7 @@ class StoryNamesInCode:
             quoted = self._writing.quoted(change.node_name)
             for held_in in (folder / change.node_path.rpartition("/")[0], folder / change.node_path):
                 for file in sorted(held_in.glob(f"*{Format(self._format).extension}")):
-                    text = long_path(file).read_text(encoding="utf-8", errors="replace")
+                    text = text_at(file, errors="replace")
                     lines = [line for line in text.splitlines() if quoted in line]
                     opened = [read.name for line in lines if (read := story.span_read([line], adapter)) is not None]
                     if change.node_name in opened or any(scenario.story_named_in([line]) == change.node_name for line in lines):

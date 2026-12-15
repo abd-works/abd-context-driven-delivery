@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.agent_tools.progress import report_progress
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
 from harness.graph.practice_reading import PracticeReading, files_read_under
@@ -786,7 +786,7 @@ class StoriesReading(PracticeReading):
         for index, path in enumerate(sources, start=1):
             relative = os.path.relpath(path, self.root).replace("\\", "/")
             report_progress(f"stories · {index}/{len(sources)} · {relative}")
-            files[relative] = path.read_text(encoding="utf-8")
+            files[relative] = text_at(path)
         return files
 
     def _story_maps(self, alone: bool):

@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
+from harness.graph.file_lines import text_at
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
@@ -138,7 +139,7 @@ class ThinSlice:
         story_map's own stories and naming its file from project; a new `thin-slice.md` in folder when it holds none."""
         found = StoryMapFiles(folder).thin_slicing()
         path = found if found is not None else Path(folder) / NEW_THIN_SLICE_FILE
-        text = found.read_text(encoding="utf-8") if found is not None else ""
+        text = text_at(found) if found is not None else ""
         reading = _ThinSliceReading(story_map, path_from(Path(project).resolve(), path))
         for increment in reading.read(text.splitlines() if found is not None else list(_NEW_THIN_SLICE)):
             story_map.increments.append(increment)

@@ -52,6 +52,7 @@ from cdd_guidance.practices.ux.model.slice_links import SliceLinks
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.canvas import CanvasProject
 from harness.design_canvas.versions import PROJECT_FOLDER, CanvasVersion, CanvasVersions
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Graph, Node
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
@@ -683,7 +684,7 @@ class ProjectStoryCanvas:
         (``UxGraphSlice.links_lost``); none for a nested map, which its own format writes keeping every field it holds."""
         if self.graph.practices.named("ux").reading.maps.of(self._ux_file_in_graph) is not None:
             return []
-        return UxGraphSlice(self.graph).links_lost(self._ux_file_in_graph, self._ux_map_file.read_text(encoding="utf-8"))
+        return UxGraphSlice(self.graph).links_lost(self._ux_file_in_graph, text_at(self._ux_map_file))
 
     def _name_prototypes(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
         """Name each screen written as its UX-map screen's prototype, on ux_map and in ux.json: a map kept as the

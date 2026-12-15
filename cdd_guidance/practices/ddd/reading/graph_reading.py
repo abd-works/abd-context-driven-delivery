@@ -20,6 +20,7 @@ from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.earlier_reads import EarlierReads
+from harness.graph.file_lines import text_at
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
 from harness.graph.load_scope import lies_under
 from harness.graph.schema_conformance import EXEMPT_FACT
@@ -934,7 +935,7 @@ class _WorkingCopyRead:
         folders: the domain models first, whose aggregates hold classes, then the bounded-context maps."""
         found = [file for file in documents if self._reading.describes_the_domain(file)]
         models_first = sorted(found, key=lambda file: (not self._reading.reads_model_document(file), file))
-        documents = [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
+        documents = [_DomainDocument(self._from_root(file), text_at(file)) for file in models_first]
         self._reading.domain_documents.hold(documents)
 
     def _aggregate(self, folder: str, members: list[tuple[TacticalClass, str]]) -> Node:
@@ -1173,7 +1174,7 @@ class DomainDocuments:
         # A document read again here was written since the read: a refresh read in a worker process hands this
         # process the document's nodes, not the map it read.
         self._documents_read.read(relative, path)
-        self._held[relative] = _DomainDocument(relative, path.read_text(encoding="utf-8"))
+        self._held[relative] = _DomainDocument(relative, text_at(path))
         return self._held[relative]
 
 
@@ -1842,7 +1843,7 @@ class DomainModelAsRead:
     def __init__(self, reading: DddReading, relative: str) -> None:
         # The document is read from disk, so a batch of edits holding its writes writes them first.
         reading.graph.file_texts.write_held()
-        self._document = _DomainDocument(relative, (reading.root / relative).read_text(encoding="utf-8"))
+        self._document = _DomainDocument(relative, text_at(reading.root / relative))
         self._domain = _DescribedDomain(reading, _ContextFolders(), _LinkedAggregates())
         # The aggregate each class part_at found draws it, by the class.
         self._holders: dict[int, Aggregate] = {}

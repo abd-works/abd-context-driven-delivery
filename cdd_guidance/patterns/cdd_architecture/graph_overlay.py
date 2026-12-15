@@ -12,10 +12,12 @@ import os
 from pathlib import Path, PurePosixPath
 
 from harness.graph.edge import EdgeType
+from harness.graph.file_lines import text_at
 from harness.graph.graph import Graph, PracticeNodes
 from harness.graph.kept_scans import KeptScans
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.skipped_folders import scanned_files
+from harness.process.texts_waiting import mark_waiting
 
 from cdd_guidance.patterns.cdd_architecture.access_facts import AccessFile
 from cdd_guidance.patterns.cdd_architecture.practice_facts import ModelParseFile, PracticeFile, sits_where_a_practice_module_sits
@@ -106,10 +108,10 @@ class ParsedFiles:
             return kept[1]
         try:
             status = os.stat(file)
-            stamp = (status.st_mtime_ns, status.st_size)
+            stamp = (status.st_mtime_ns, status.st_size, mark_waiting(file))
             if kept is not None and kept[0] == stamp and kept[1].relative == relative:
                 return kept[1]
-            text = file.read_text(encoding="utf-8", errors="replace")
+            text = text_at(file, errors="replace")
         except OSError as unreadable:
             self._kept.pop(file, None)
             self.passed_over.add(relative)

@@ -125,9 +125,9 @@ class BatchAnswered:
     @property
     @data_field
     def files_waiting(self) -> list[str]:
-        """Each file the batch did not write because it was changed by hand while the batch held its writes: the hand
-        edit is kept and told to the chat, and the batch's edits of it wait in the change log until graph.synch reads
-        it again and writes them on top."""
+        """Each file the batch did not write, because another program holds it open (*FilesWaiting*), or because it was
+        changed by hand while the batch held its writes: the hand edit is kept, and the chat told. The batch's edits of
+        it wait in the change log until they can be written."""
         return list(self._waiting)
 
     @property
@@ -182,7 +182,9 @@ class NodeBatch:
                 for path, failure in writes.failed.items():
                     self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
         kept = (before + 1, after) if after > before else (0, 0)
-        return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused] + list(writes.failed)), *kept)
+        waiting = [path for path in writes.written if self._graph.files_waiting.is_waiting(path)]
+        written = [path for path in writes.written if path not in waiting]
+        return BatchAnswered(answered, self._named(written), self._named([*(refused.path for refused in writes.refused), *writes.failed, *waiting]), *kept)
 
     def _practices_edited(self, edits: list[dict[str, Any]]) -> list[str] | None:
         """The key of the practice whose nodes each edit changes, read from the node class its tool is published on

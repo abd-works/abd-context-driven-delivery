@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import bytes_at, long_path
 
 # How a line that gives a name starts: a class, function or type of code, a heading, or an item of a list, such as a step.
 _NAMING_LINE = rb"^[ \t]*(?:(?:(?:export|default|abstract|public|async)[ \t]+)*(?:class|def|function|interface|type|enum|const)[ \t]+|#+[ \t]|[-*+][ \t]|(?:with[ \t]+)?(?:description|describe|context|it)\()"
@@ -27,7 +27,7 @@ class FilesNaming:
         alone, holding = [], []
         for file in self._files:
             held = long_path(file)
-            content = held.read_bytes() if held.is_file() else b""
+            content = bytes_at(file) if held.is_file() else b""
             if self._names_it_alone.search(content):
                 alone.append(file)
             elif self._names.search(content):

@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from pathlib import Path, PurePosixPath
 
+from harness.graph.file_lines import text_at
+
 from cdd_guidance.patterns.cdd_architecture import fact_names
 from cdd_guidance.patterns.fact_file import FactFile
 
@@ -110,7 +112,7 @@ class PracticeFile(FactFile):
 
     def _sections_of(self, relative: str) -> list[str] | None:
         document = self._root / relative
-        return _SECTION.findall(document.read_text(encoding="utf-8", errors="replace")) if document.is_file() else None
+        return _SECTION.findall(text_at(document, errors="replace")) if document.is_file() else None
 
 
 class ModelParseFile(FactFile):

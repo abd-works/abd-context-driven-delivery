@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.edit_in_log import with_endings_of
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import bytes_at, long_path, text_at
 from harness.graph.file_texts import FileTexts
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Rendered
@@ -78,7 +78,7 @@ class FilesWritten:
         """Write rendered over the file at path in format, keeping what only the file held; answer the path. A file rendered as_read, from every line it was read
         with but those the edit changed, such as a thin slice, is written as
         rendered: a line it no longer holds is one the edit took out, and putting it back would undo the edit."""
-        before = long_path(path).read_text(encoding="utf-8") if long_path(path).is_file() else ""
+        before = text_at(path) if long_path(path).is_file() else ""
         self._before.setdefault(path, before if long_path(path).is_file() else None)
         text = str(rendered.content) if as_read else KeptDocument(format, rendered.layout_kept).onto(before, str(rendered.content)).text
         if text != before or not long_path(path).is_file():
@@ -88,7 +88,7 @@ class FilesWritten:
     def _written(self, path: Path, text: str) -> None:
         """Write text over the file at path as it is now, each line ended as the file's are."""
         there = long_path(path).is_file()
-        held = long_path(path).read_bytes().decode("utf-8") if there else ""
+        held = bytes_at(path).decode("utf-8") if there else ""
         self._texts.write_now(path, with_endings_of(text, held) if there else text, held if there else None)
 
     @property

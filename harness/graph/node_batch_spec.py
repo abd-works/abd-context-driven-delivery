@@ -18,6 +18,7 @@ from harness.graph.file_texts import FileTexts
 from harness.graph.graph_practices import GraphPractices
 from harness.graph.node_batch import NodeBatch
 from harness.graph.persistent_node import PersistentNode
+from harness.graph.refused_writes_spec_support import NoFilesWait
 from harness.process.file_swap import FileSwap
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
@@ -76,6 +77,7 @@ class _EditedGraph:
         self.changes = ChangeLog(None)
         self.reads = _Reads(self.changes)
         self.file_texts = FileTexts()
+        self.files_waiting = NoFilesWait()
         self.failures_told = _FailuresHeard()
         self.answers_put_off = False
         # The practices the graph holds, Stories and Clean Engineering, none of them open.

@@ -62,6 +62,27 @@ class FailedWrite:
     def said(self) -> str:
         return f"{self.format} could not write change {self.change.position} ({self.change.operation} on {self.change.node_path}) to {self.file}: {self.error}"
 
+    @property
+    def way_out(self) -> str:
+        """What is done so the change is written."""
+        return f"Fix the cause, then call graph.synch to write every change {self.format} missed."
+
+
+@dataclass(frozen=True)
+class FileWaits(FailedWrite):
+    """A file an edit could not be written to yet, though the edit was made: it waits with its text in the change log,
+    and is read with that text (*FilesWaiting*). It names no change when the edit made none, as one taken back."""
+
+    change: NodeChange | None
+    way_out: str = ""
+    # What the file is read as until it is written.
+    read_as: str = "Every screen shows the edit, and the file is written before the next edit or by graph.synch once it can be"
+
+    @property
+    def said(self) -> str:
+        made = f"change {self.change.position} ({self.change.operation} on {self.change.node_path})" if self.change is not None else "its last text"
+        return f"{self.file} waits to be written with {made}: {self.error}. {self.read_as}"
+
 
 @dataclass(frozen=True)
 class HandEditConflict(FailedWrite):

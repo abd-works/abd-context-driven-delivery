@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
 
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE
@@ -76,7 +76,7 @@ class StepLines:
         relative = step.source.file
         if relative not in self._files:
             path = Path(step.source.root or self._root, relative)
-            text = long_path(path).read_text(encoding="utf-8") if long_path(path).is_file() else ""
+            text = text_at(path) if long_path(path).is_file() else ""
             self._files[relative] = StepFile(text, PurePosixPath(relative).suffix.lower(), self._starts_in(relative))
         return self._files[relative]
 

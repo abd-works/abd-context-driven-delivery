@@ -28,6 +28,7 @@ from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import StepType
 from cdd_guidance.practices.stories.model.story_map_files import source_at
+from harness.graph.file_lines import text_at
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, Story
@@ -175,7 +176,7 @@ class ScreenSpecFile(StoryFile):
         test = Path(self.path) if Path(self.path).is_absolute() or self.project is None else Path(self.project) / self.path
         base = test.parent / module
         found = next((path for path in (base, *(base.with_name(base.name + suffix) for suffix in _SCRIPT_SUFFIXES)) if path.is_file()), None)
-        return found.read_text(encoding="utf-8") if found is not None else ""
+        return text_at(found) if found is not None else ""
 
     def _steps_in(self, body: str) -> list[StepLines]:
         """The test's statements grouped into steps: each run of statements of one phase is one step. A statement starts

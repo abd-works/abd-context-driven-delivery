@@ -241,8 +241,7 @@ class DomainOnGraph(FileOnGraph):
         return getattr(self.tools_of(path), tool)(*arguments, **named)
 
     def failure_writing(self, file: str, path: str, tool: str, *arguments: Any) -> Exception | None:
-        """What the edit fails with when the system refuses each write of file, as it does one another program holds
-        open; None when the edit did not fail."""
+        """What the edit fails with when the system refuses each write of file, as on a full drive; None when the edit did not fail."""
         try:
             with writes_refused(self.root / file):
                 self.edited(path, tool, *arguments)

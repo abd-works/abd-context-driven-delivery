@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Optional
 
 from harness.annotations.name import Name
-from harness.graph.file_lines import long_path
+from harness.graph.file_lines import long_path, text_at
 from harness.guidance.link_target import LinkTarget
 from harness.markdown.markdown import MarkdownText
+from harness.process.texts_waiting import mark_waiting
 
 from cdd_guidance.practices.stories.model.markdown.scenario_file import stories_headed
 
@@ -62,10 +63,10 @@ class StoryFilesNotRead:
 
     def _stories_in(self, path: Path) -> tuple[_HeadedStory, ...]:
         stat = long_path(path).stat()
-        state = (stat.st_size, stat.st_mtime_ns)
+        state = (stat.st_size, stat.st_mtime_ns, mark_waiting(path))
         kept = self._headed.get(path)
         if kept is None or kept[0] != state:
-            text = long_path(path).read_text(encoding="utf-8")
+            text = text_at(path)
             anchors = {section.start_line: section.anchor for section in MarkdownText(text).sections()}
             headed = tuple(_HeadedStory(Name(name).kebab, line, anchors.get(line, "")) for line, name in stories_headed(text, path))
             kept = self._headed[path] = (state, headed)

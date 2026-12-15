@@ -234,7 +234,7 @@ class SessionGraph(WriteFailuresTold):
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
         which writes every change the format missed."""
-        self._told(failure.said, f"Fix the cause, then call graph.synch to write every change {failure.format} missed.")
+        self._told(failure.said, failure.way_out)
 
     def hand_edit(self, edit: HandEdit) -> None:
         """Tell the chat that a file was edited by hand and was not written over, with the difference, and what to do so the
