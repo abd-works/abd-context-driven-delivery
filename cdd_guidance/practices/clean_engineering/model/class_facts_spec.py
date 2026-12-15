@@ -211,9 +211,9 @@ _TYPED = {
     _CLERK_FILE: '"""Who hands lines over."""\n\n\nclass Clerk:\n    """Hands lines over."""\n\n    def open(self) -> None:\n        pass\n\n\nclass Badge:\n    pass\n',
     "shop/price.py": "from pathlib import Path\n\n\nclass Price:\n    def kept_in(self, folder: Path) -> None:\n        pass\n",
     "shop/order.py": "from desk.clerk import Clerk\n\n_LIMIT = 3\n\n\nclass Order(Clerk):\n    def is_full(self) -> bool:\n        return _LIMIT > 2\n",
-    "shop/till.py": "import json as written\nfrom typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shop.price import Price\n\nCOUNT = 2\n\n\nclass Till:\n    def counted(self, price: \"Price\") -> str:\n        return written.dumps(COUNT)\n",
+    "shop/till.py": "import json as written\nfrom typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from shop.price import Price\n\nCOUNT = 2\n\n\nclass Till:\n    def counted(self, price: \"Price\") -> str:\n        lines = [price]\n        return written.dumps(COUNT * len([line for line in lines]))\n",
     "shop/stamp.py": "class Stamp:\n    pass\n",
-    "till/stamp.py": "class Stamp:\n    pass\n",
+    "till/stamp.py": "from shop.order import opened_at, price\n\n\nclass Stamp:\n    pass\n",
 }
 _TYPED_BY = {"desk": _CLERK_FILE, "shop": "shop/till.py"}
 TYPED = (
@@ -225,7 +225,9 @@ TYPED = (
     Fact("an operation typed with a class whose file loads this one first", _CLERK, "new_member", {"declaration": "taken(order: Order): None"},
          {_CLERK_FILE: "if TYPE_CHECKING:\n    from shop.order import Order\n"}),
     Fact("an operation moved from another file, with what it names there", "shop/till", "move_member_to", {"member": "shop/till/counted", "to": _CLERK},
-         {_CLERK_FILE: "import json as written\n", "shop/till.py": "class Till:\n    pass\n"}, {"shop/till.py": "counted"}),
+         {_CLERK_FILE: "import json as written\n", "shop/till.py": "class Till:\n    pass\n"}, {"shop/till.py": "counted", _CLERK_FILE: "import price"}),
+    Fact("a property by a name another file imports", _CLERK, "new_member", {"declaration": "opened_at: Optional[str]"},
+         {_CLERK_FILE: "    opened_at: Optional[str]"}, {_CLERK_FILE: "import opened_at"}),
     Fact("an operation typed with its own class and one declared below it", _CLERK, "new_member", {"declaration": "relieved(by: Clerk, badge: Badge): Clerk"},
          {_CLERK_FILE: '    def relieved(self, by: "Clerk", badge: "Badge") -> "Clerk":\n'}),
 )
