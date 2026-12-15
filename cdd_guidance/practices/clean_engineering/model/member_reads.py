@@ -50,8 +50,8 @@ class MemberReads:
         self._index = index
         self._members = members
         self._member = member = members[0]
-        self._callers = [node for node in self._nodes if node.type in _MEMBERS and node.practice is member.practice]
-        self._classes = [node for node in self._nodes if node.type == "OoadClass" and node.practice is member.practice and node.name != MODULE_FUNCTION_HOLDER]
+        self._callers = [node for node in self._nodes if node.type in _MEMBERS and node.practice.key == member.practice.key]
+        self._classes = [node for node in self._nodes if node.type == "OoadClass" and node.practice.key == member.practice.key and node.name != MODULE_FUNCTION_HOLDER]
         # Each reading of the file, by what its lines give each local and by the caller read.
         self._readings: dict[tuple, dict[CodePlace, ReadOn]] = {}
         self._scopes: dict[object, CodeScopes] = {}

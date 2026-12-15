@@ -641,7 +641,7 @@ class OoadClass(OoadNode):
         settled = callers.settled if callers is not None else {}
         for document, lines in cards.others.items():
             settled.setdefault(document, set()).update(lines)
-        return NamesLeft(references, old, [self.name, *(callers.owners if callers is not None else [])], settled)
+        return NamesLeft(references, old, [self.name, *(callers.owners if callers is not None else [])], settled, callers.code_index if callers is not None else None)
 
     @mcp
     @agent_tool

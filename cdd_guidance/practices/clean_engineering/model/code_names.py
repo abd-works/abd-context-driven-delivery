@@ -21,10 +21,15 @@ _IMPORTED = re.compile(r"(?:\btype\s+)?([\w$]+)(?:\s+as\s+([\w$]+))?")
 _DEFAULT = re.compile(r"(?:type\s+)?(?!type\b)([\w$]+)")
 _KEYED = re.compile(r"\s*:")
 _NAMESPACE = re.compile(r"\*\s*as\s+([\w$]+)")
+WORD = re.compile(r"[A-Za-z_$][\w$]*")
+# Where code says what a name is: `name: hint`, `name = what it is given`, `name(...) -> what it answers`.
+TYPED = re.compile(r"\b(?P<name>[A-Za-z_$][\w$]*)(?=[?!]?\s*(?::(?!:)\s*(?P<hint>[^\n,)=]+(?:\[[^\]\n]*\])?)|=(?![=>])\s*(?P<given>[^\n]+)|\((?:[^()]|\([^()]*\))*\)\s*(?:->|:)\s*(?P<answered>[^\n{]+)))")
 # The object a member is named on, just before its name, `order`, `this.job`, `jobs[0].start()`, and the name it
 # starts with.
 _CHAIN = re.compile(r"(?<![\w$.])(((?:this\.)?[\w$]+)(?:[?!]?\.\s*[\w$]+|\([^()]*\)|\[[^\[\]]*\]|!)*)\s*\??\.\s*$")
 _LONGEST_CHAIN = 300
+# A name a script imports under another, `Job as VJob`.
+_RENAMED = re.compile(r"(?<![\w$.])(?P<name>[\w$]+)\s+as\s+(?P<alias>[\w$]+)")
 _QUOTES = ("'", '"', "`")
 
 
@@ -98,6 +103,20 @@ class CodeNames:
     def members_named(self, name: str) -> set[CodePlace]:
         """Where the code reaches a member called name on an object, `.name`."""
         return self._found(rf"(?<=\.){re.escape(name)}(?![\w$])")
+
+    def names_typing(self, place: CodePlace, member: str) -> set[str]:
+        """The names that may say of what class the object is that the code names member on at place: in a script, each
+        name it reaches the object through."""
+        everywhere = range(1, len(self._lines) + 1)
+        names = {name for value in self.values_at(place, member, everywhere, False) or () for name in value.names}
+        return names | {found["name"] for found in _RENAMED.finditer(self._code) if found["alias"] in names}
+
+    def names_given(self, classes: set[str]) -> set[str]:
+        """Each name another file may reach that this one says is of one of classes: in a script, each name whose type,
+        value or answer names one."""
+        classes = classes | {found["alias"] for found in _RENAMED.finditer(self._code) if found["name"] in classes}
+        said = ((found["name"], found["hint"] or found["given"] or found["answered"] or "") for found in TYPED.finditer(self._code))
+        return {name for name, words in said if classes & set(WORD.findall(words))}
 
     def arguments_building(self, class_name: str, files: set[str], field: str, is_constructed: bool) -> set[CodePlace]:
         """Where the code gives field its value by name as it builds an object of class_name, the class one of files

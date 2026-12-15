@@ -100,6 +100,22 @@ class MemberOverrides:
         own = name in CONSTRUCTOR_NAMES or name.startswith("__") and not name.endswith("__")
         return not own and name != self._member.get_fact("owner")
 
+    @property
+    def classes(self) -> set[str]:
+        """The names of the classes the members may be reached on: each that declares one and each whose heading extends
+        one of these, at any depth."""
+        found = {declaring.name for declaring in map(self._index.class_declaring, self.members) if declaring is not None}
+        extending: dict[str, set[str]] = {}
+        for each in self._headings:
+            for base in each.bases:
+                extending.setdefault(base, set()).add(each.name)
+        waiting = list(found)
+        while waiting:
+            added = extending.get(waiting.pop(), set()) - found
+            found |= added
+            waiting += added
+        return found
+
     def declaring(self, member: "Node") -> "Node":
         """The class that declares member, one of ``members``."""
         return self._index.class_declaring(member)

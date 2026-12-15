@@ -13,6 +13,8 @@ _ANSWERING_IT = frozenset({"copy", "deepcopy"})
 _ANSWERING_ONE = frozenset({"next", "max", "min", "choice", "heappop", "reduce"})
 # Those that answer what they are handed holds, in some order or with some left out.
 _ANSWERING_EACH = frozenset({"sorted", "list", "tuple", "set", "frozenset", "reversed", "iter", "enumerate", "zip", "filter", "map", "chain", "deque", "from_iterable", "islice"})
+# Every function whose answer is of the class of what it is handed, or of what that holds.
+ANSWERING_HANDED = _ANSWERING_IT | _ANSWERING_ONE | _ANSWERING_EACH
 _CONTAINERS = (ast.List, ast.Tuple, ast.Set)
 _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
 

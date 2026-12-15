@@ -105,15 +105,19 @@ class CodeRead:
     that do not parse, with the reason. Made for each read, so nothing one read finds stays on the practice for the
     next. It holds the folders the read takes and the class nodes it adds."""
 
-    def __init__(self, reading: "GraphReading") -> None:
+    def __init__(self, reading: "GraphReading", parsed: "dict[Path, Module | None] | None" = None) -> None:
+        """parsed, when given, is what each file parsed into at the reads before this one of a graph that is made again at
+        each (*CodeApart*), which this one keeps what it parses in; such a graph holds no documentation, and the imports
+        of no file left out."""
         self._reading = reading
         self._root = Path(reading.in_graph.source_root)
+        self._is_apart = parsed is not None
         report_progress("clean_engineering · folders")
         self._folders = CodeFolders(reading)
         # A file a call names in a folder no scan enters, such as a whiteboard in a `.context`, is no code a whole read reads.
         self._files = [file for file in reading.scope.source_files(self._root, reading.practice.formats.suffixes) if _is_scanned(file.parent, self._root)]
         # The module of each file this read tried, by its resolved path; none for a file that does not parse.
-        self._tried: dict[Path, Module | None] = {}
+        self._tried: dict[Path, Module | None] = {} if parsed is None else parsed
         self._modules: dict[Path, Module] = {}
         self._unreadable: dict[Path, str] = {}
         # Each file whose parse this read decides, by parsing it or by what was kept for it, so it is kept as one that
@@ -126,8 +130,9 @@ class CodeRead:
         """Parse the files, add the folders, classes, and members they hold, join or add each class a model document
         describes, then link the types and the folders."""
         self._parse()
-        self._record_public_sources()
-        OutsideScope(self._reading, self._files).keep_imports()
+        if not self._is_apart:
+            self._record_public_sources()
+            OutsideScope(self._reading, self._files).keep_imports()
         classes = ClassNodes(self._reading)
         self._folders.add()
         for file, module in self._modules.items():
@@ -288,9 +293,10 @@ class OutsideScope:
     """The source files an edited-file scope leaves out, in folders the practice holds nothing read from: the classes
     their production files import, each with the module it comes from.
 
-    The scope's own files are parsed. The imports of the other files come from their text, so reading the files the scope leaves out stays cheap. A refresh holds every other folder as it was read, its
-    classes parsed and its imports on its module, so it reads none of them again: a text match would name more than the
-    parse did, and a refresh would then link and check what a fresh build does not. A whole load leaves nothing out.
+    The scope's own files are parsed. The imports of the other files come from their text, so reading the files the
+    scope leaves out stays cheap. A refresh holds every other folder as it was read, its classes parsed and its imports
+    on its module, so it reads none of them again: a text match would name more than the parse did, and a refresh would
+    then link and check what a fresh build does not. A whole load leaves nothing out.
     """
 
     def __init__(self, reading: "GraphReading", parsed: list[Path]) -> None:
