@@ -1069,8 +1069,12 @@ class DomainClass(DomainNode, OoadClass):
     @property
     def span_is_card(self) -> bool:
         """Whether its own span in the file its tools named it by is its card: a DDD format that writes each card on
-        lines of its own, as the domain model document does (``BoundedContextMap.writes_cards_on_own_lines``)."""
-        adapter = self._graph_node.practice.formats.adapter_class(self.lines_format)
+        lines of its own, as the domain model document does (``BoundedContextMap.writes_cards_on_own_lines``). A block
+        no practice read is its card, as a format's adapter reads one from its lines for an edit (``span_read``)."""
+        practice = self._graph_node.practice
+        if practice is None:
+            return True
+        adapter = practice.formats.adapter_class(self.lines_format)
         return bool(getattr(adapter, "writes_cards_on_own_lines", False))
 
     @property
