@@ -1,0 +1,258 @@
+import { useSyncExternalStore } from 'react'
+
+import { ChatClientGenerated } from '@cdd/harness/chat/chat'
+import { GraphClientGenerated, type NodeSourceData, type RuleOnNodeData } from '@cdd/harness/graph/graph'
+import type { RangeData, SessionFileData } from '@cdd/space/session/session'
+
+import { NOT_SENT, SENT_TO_CHAT, type FixOne } from '../source/violation-prompt'
+import type { SyncedSelection } from '../sync/window-sync'
+import { SENT_REFRESH_MILLISECONDS, type FilesPage } from './files-page'
+import type { ChosenNode, FilesStore } from './files-state'
+import { partKeyOf } from './open-files'
+import { sendingKindOf } from './fix-sending'
+import { listAnswered, reasonOf } from './reason'
+
+const NO_SOURCE = 'The graph holds no source for this node. Load the graph again if it should.'
+// How many files of a folder's node show open; the rest show their names, to press.
+const OPEN_PARTS = 10
+const NO_CHAT = 'No chat opened this page, so the fix was not sent: open the page from the chat bar.'
+
+// A node as a tree hands it over when it is pressed: its id and name, the rules it runs, and the one pressed under it,
+// if any.
+export type PressedNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule?: string }
+
+const started = ({ nodeId, name, rules, rule = '' }: PressedNode): ChosenNode => ({ nodeId, name, rules, rule, path: '', source: null, file: null, note: '' })
+
+// Lines of a file a folder's node covers, as a source of that node.
+const sourceOfRange = (node: ChosenNode, range: RangeData): NodeSourceData => ({
+  node: { node_id: node.nodeId, name: node.name, type: '', type_label: '', practice: '', path: '', source: { file: range.path, start_line: range.start_line, end_line: range.end_line } },
+  owner: '',
+  files: [range.path],
+  text: range.content,
+  members: [],
+  heading_folds: [],
+  reaches: [],
+})
+
+// The nodes a person chose, in the Knowledge Graph's tree, the File Explorer's graph list or another window, in the order
+// they were pressed: the one place the page keeps them, which every tree marks and the Content Viewer shows, each with
+// its own lines and rules. A node shows as soon as the graph answers its lines, then with the comments on them and the
+// links they hold, which come with its file. A node no file's lines hold, such as a folder, shows the lines it covers in
+// each file listed below it.
+export class ChosenNodes {
+  private readonly graph: GraphClientGenerated
+  private timer: ReturnType<typeof setTimeout> | null = null
+
+  // showViewer turns the Content Viewer on when it is off, so a node pressed always shows.
+  constructor(
+    private readonly page: FilesPage,
+    private readonly showViewer: () => void,
+  ) {
+    this.graph = new GraphClientGenerated(page.api)
+  }
+
+  get all(): ChosenNode[] {
+    return this.page.state.nodes
+  }
+
+  get store(): FilesStore {
+    return this.page.store
+  }
+
+  // The chosen nodes' ids, which every tree marks; while a node's whole file shows, that node's.
+  get ids(): string[] {
+    const { nodes, graph } = this.page.state
+    return [...new Set((nodes.length ? nodes : graph.selected).map(node => node.nodeId))]
+  }
+
+  // What the page tells the project's other windows was chosen.
+  get selection(): SyncedSelection {
+    const files = this.all.flatMap(({ nodeId, source }) => (source?.node.source ? [{ path: source.node.source.file, start: source.node.source.start_line, end: source.node.source.end_line, nodeId }] : []))
+    return { nodeIds: this.ids, files }
+  }
+
+  // Chooses the node pressed, alone or, with also, after those already chosen, and shows it.
+  async choose(pressed: PressedNode, also = false): Promise<void> {
+    const kept = also ? this.all.filter(node => node.nodeId !== pressed.nodeId) : []
+    const before = this.all.filter(node => node.nodeId === pressed.nodeId && node.source)
+    // A node chosen already keeps its lines on show while they are read again.
+    const parts = before.length ? before.map(node => ({ ...node, rules: pressed.rules, rule: pressed.rule ?? '' })) : [started(pressed)]
+    this.page.showNodesOnly([...kept, ...parts])
+    this.showViewer()
+    await this.read(pressed.nodeId)
+  }
+
+  // A node pressed in the File Explorer's graph list, which the project's other windows hear of.
+  async chooseHere(pressed: PressedNode, also = false): Promise<void> {
+    await this.choose(pressed, also)
+    this.page.sync.selected(this.selection)
+  }
+
+  // Follows another window: the nodes it chose are chosen here, unless they are chosen already.
+  async follow(selection: SyncedSelection): Promise<void> {
+    if (selection.nodeIds.join('\n') === this.ids.join('\n')) return
+    this.page.showNodesOnly(selection.nodeIds.map(nodeId => started({ nodeId, name: '', rules: [] })))
+    await Promise.all(selection.nodeIds.map(nodeId => this.read(nodeId)))
+  }
+
+  // Chooses the rule called slug on the node nodeId, whose broken places show and can be fixed.
+  chooseRule(nodeId: string, slug: string): void {
+    this.change(nodeId, node => ({ ...node, rule: slug }))
+  }
+
+  // Takes the rules of each chosen node as a tree read again holds them; a node the tree does not hold keeps its own.
+  acceptRules(rulesOf: (nodeId: string) => RuleOnNodeData[] | null): void {
+    for (const nodeId of this.ids) {
+      const rules = rulesOf(nodeId)
+      if (rules) this.change(nodeId, node => (node.rules === rules ? node : { ...node, rules }))
+    }
+  }
+
+  // The whole file of a chosen node, with its lines in view.
+  async openWholeFile({ nodeId, path, source }: ChosenNode): Promise<void> {
+    const lines = source?.node.source
+    if (lines) await this.page.showLines([{ nodeId, lines: { path, start_line: lines.start_line, end_line: lines.end_line, content: '', anchor: '' } }])
+  }
+
+  // Another file the node is written in, such as the story test of a scenario its markdown writes, with the node's lines
+  // in view.
+  async openOther({ nodeId, name }: ChosenNode, file: string): Promise<void> {
+    try {
+      const path = this.pathOf(file)
+      const ranges = await this.rangesOf(nodeId, [path])
+      if (ranges.length) return await this.page.showLines(ranges.map(lines => ({ nodeId, lines })))
+      await this.page.open(path)
+    } catch (failure) {
+      this.page.notices.fail(`${file} did not open at ${name}: ${reasonOf(failure)}`, 'Opening another file of a node, calling session.graph_node_ranges', { kind: 'file_display' })
+    }
+  }
+
+  // Collapses a node's part to its name or opens it again, reading its file when it was not read yet.
+  togglePart(node: ChosenNode): void {
+    this.page.openFiles.toggle(partKeyOf(node))
+    if (!node.file && node.path) void this.readFile(node.path)
+  }
+
+  // The other files the node is written in, one for each format beside the one shown.
+  othersOf({ source }: ChosenNode): string[] {
+    return (source?.files ?? []).filter(file => file !== source?.node.source?.file)
+  }
+
+  // A file as the page lists it, named from the project: the graph names it from its practice's folder, such as
+  // .context/story-map.md for a session working in review. A file the page does not list keeps the graph's name.
+  pathOf(file: string): string {
+    const { entries, workpathFiles, everyFile } = this.page.state
+    const listed = [...new Set([...entries, ...(workpathFiles ?? []), ...(everyFile ?? [])].map(entry => entry.path))]
+    if (listed.includes(file)) return file
+    const under = listed.filter(path => path.endsWith(`/${file}`))
+    return under.length === 1 ? under[0]! : file
+  }
+
+  // The chosen nodes read again, as when the person comes back to the page or a comment on one was kept.
+  async readAgain(): Promise<void> {
+    await Promise.all(this.ids.map(nodeId => this.read(nodeId)))
+  }
+
+  stopRefreshing(): void {
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+  }
+
+  // Fix this one on a rule a chosen node breaks: the fix Python writes from the node and the rule goes to the chat that
+  // opened the page, into its prompt or straight to it, as Send fixes directly says.
+  readonly fixOne: FixOne = async ({ rule, nodeId }) => {
+    const { notices, link, api } = this.page
+    const context = `Fix this one, on ${rule} in the Content Viewer`
+    if (!link.chat) {
+      notices.fail(NO_CHAT, context)
+      return NOT_SENT
+    }
+    try {
+      const prompt = await this.graph.correctionPrompt(nodeId, rule)
+      if (!prompt) {
+        notices.fail(`The graph holds no fix for ${rule} on this node: load the graph again if it should.`, context)
+        return NOT_SENT
+      }
+      await ChatClientGenerated.named(api, link.chat).send(sendingKindOf(this.page.state), prompt)
+      return SENT_TO_CHAT
+    } catch (failure) {
+      notices.fail(`The fix for ${rule} was not sent: ${reasonOf(failure)}`, context)
+      return NOT_SENT
+    }
+  }
+
+  // Reads the lines of the node nodeId from the graph, then its file's comments and links.
+  private async read(nodeId: string): Promise<void> {
+    try {
+      const source = await this.graph.source(nodeId)
+      if (!source?.text || !source.node.source) return await this.readBelow(nodeId)
+      const path = this.pathOf(source.node.source.file)
+      this.change(nodeId, node => ({ ...node, name: source.node.name, path, source, note: '' }))
+      await this.readFile(path)
+    } catch (failure) {
+      this.tell(nodeId, failure)
+    }
+  }
+
+  // The lines a node of no lines of its own covers, in each file listed: one part for each file, in the node's place.
+  private async readBelow(nodeId: string): Promise<void> {
+    const ranges = await this.rangesOf(nodeId, this.page.graph.paths)
+    if (!ranges.length) return this.change(nodeId, node => (node.source ? node : { ...node, note: NO_SOURCE }))
+    const closed = ranges.slice(OPEN_PARTS).map(range => range.path)
+    this.page.store.change(({ nodes, collapsedFiles }) => {
+      const at = nodes.findIndex(node => node.nodeId === nodeId)
+      const node = nodes[at]
+      if (!node) return {}
+      const shown = nodes.filter(each => each.nodeId === nodeId)
+      const parts = ranges.map(range => ({ ...node, path: range.path, source: sourceOfRange(node, range), file: shown.find(each => each.path === range.path)?.file ?? null, note: '' }))
+      // Read again, the parts stay open or collapsed as the person left them.
+      const isFirstRead = !shown.some(each => each.source)
+      const collapsed = isFirstRead ? parts.filter(part => closed.includes(part.path)).map(partKeyOf) : []
+      return { collapsedFiles: [...new Set([...collapsedFiles, ...collapsed])], nodes: [...nodes.slice(0, at), ...parts, ...nodes.slice(at).filter(each => each.nodeId !== nodeId)] }
+    })
+    await Promise.all(this.all.filter(node => node.nodeId === nodeId && !this.page.openFiles.isCollapsed(partKeyOf(node))).map(node => this.readFile(node.path)))
+  }
+
+  private async rangesOf(nodeId: string, paths: string[]): Promise<RangeData[]> {
+    if (!paths.length) return []
+    return listAnswered<RangeData>('session.graph_node_ranges', await this.page.session.graphNodeRanges(nodeId, paths))
+  }
+
+  // The file at path as the session answers it without the graph, for its comments, the chat's changes and its links.
+  // A file that does not read leaves the node's lines on show.
+  private async readFile(path: string): Promise<void> {
+    const file = await this.page.callouts.source(path).catch(failure => {
+      // Until the page has listed the session's files it may not know the file by its own name; it is read again then.
+      if (this.page.state.workpathFiles === null) return null
+      this.page.notices.fail(`The comments and links of ${path} did not read: ${reasonOf(failure)}`, 'Showing a node in the Content Viewer, calling session.file', { kind: 'file_display' })
+      return null
+    })
+    if (!file) return
+    this.page.store.change(({ nodes }) => ({ nodes: nodes.map(node => (node.path === path ? { ...node, file } : node)) }))
+    this.followSent(file)
+  }
+
+  // While a comment on a chosen node's file is with the chat, the nodes are read again, so the chat's change shows.
+  private followSent(file: SessionFileData): void {
+    if (!file.comments.some(comment => comment.state === 'sent')) return
+    this.stopRefreshing()
+    this.timer = setTimeout(() => void this.readAgain(), SENT_REFRESH_MILLISECONDS)
+  }
+
+  private tell(nodeId: string, failure: unknown): void {
+    this.change(nodeId, node => ({ ...node, note: `${node.name || 'The node'} did not open: ${reasonOf(failure)}` }))
+    this.page.notices.fail(`A chosen node did not open: ${reasonOf(failure)}`, `Showing ${nodeId} in the Content Viewer`, { kind: 'file_display' })
+  }
+
+  // A node no longer chosen when its answer arrives changes nothing.
+  private change(nodeId: string, change: (node: ChosenNode) => ChosenNode): void {
+    if (!this.all.some(node => node.nodeId === nodeId)) return
+    this.page.store.change(({ nodes }) => ({ nodes: nodes.map(node => (node.nodeId === nodeId ? change(node) : node)) }))
+  }
+}
+
+// What a tree marks, drawn again whenever it changes: the chosen nodes' ids, and the rule pressed on the last.
+export function useChosenNodes(nodes: ChosenNodes): { ids: string[]; rule: string } {
+  useSyncExternalStore(nodes.store.subscribe, () => nodes.store.state)
+  return { ids: nodes.ids, rule: nodes.all.at(-1)?.rule ?? '' }
+}

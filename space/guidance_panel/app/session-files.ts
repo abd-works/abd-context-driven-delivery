@@ -8,17 +8,22 @@ import { FilesPage } from './shared/files/files-page';
 const FILE_EXPLORER = 'file-explorer';
 const CONTENT_VIEWER = 'content-viewer';
 
-// The files of the session open in the page, which the File Explorer and the Content Viewer draw together, so a file
-// pressed in the one opens in the other. They are read while either pane is on, for the stages, practices and formats
+const isPaneOn = (panel: GuidancePanel, kind: string): boolean => (panel.panes ?? []).some((pane) => pane.kind === kind && pane.is_on);
+
+function showContentViewer(panel: GuidancePanel): void {
+  if (!isPaneOn(panel, CONTENT_VIEWER)) void panel.turnPaneOn(CONTENT_VIEWER, true);
+}
+
+// The files of the session open in the page and the nodes chosen in it, which the Knowledge Graph app, the File Explorer
+// and the Content Viewer draw together, so what is pressed in one shows in the others. They are read while either pane is on, for the stages, practices and formats
 // the panel has on, and made anew for another session; null while none is open.
 export function useSessionFiles(panel: GuidancePanel): FilesPage | null {
   const session = panel.opening ? null : panel.session;
   const { guidance } = panel;
-  const isOn = (kind: string) => (panel.panes ?? []).some((pane) => pane.kind === kind && pane.is_on);
-  const isShown = isOn(FILE_EXPLORER) || isOn(CONTENT_VIEWER);
-  const isViewing = isOn(CONTENT_VIEWER);
+  const isViewing = isPaneOn(panel, CONTENT_VIEWER);
+  const isShown = isPaneOn(panel, FILE_EXPLORER) || isViewing;
   const page = useMemo(
-    () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search)) : null),
+    () => (session ? new FilesPage(pageApi, new FilesLink(session, window.location.search), () => showContentViewer(panel)) : null),
     [session?.root, session?.name],
   );
   useEffect(() => void page?.drawFiles(isViewing), [page, isViewing]);

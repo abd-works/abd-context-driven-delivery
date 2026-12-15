@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { KindMark } from '../../shared/labels/kind-mark';
 import type { ExplorerEntryData, RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph';
 import { ExplorerTrees, labelOf, rowsBelow } from '../../shared/graph/explorer-trees';
-import { NOT_CHECKED_YET, UNCHECKED, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
+import { NOT_CHECKED_YET, UNCHECKED, isAlso, ruleHits, selectionForRule, type GraphSelection } from '../../shared/graph/graph-selection';
 import { reasonOf } from '@cdd/cdd-page-failures';
 import { failures } from './graph-page';
 import { LoadProgressView } from '../../shared/graph/LoadProgressView';
@@ -14,15 +14,15 @@ type GraphViewProps = {
   loadingLabel?: string;
   loadingLog?: string[];
   error: string;
-  selectedId: string;
+  selectedIds: string[];
   activeRule: string;
-  onSelect: (selection: GraphSelection) => void;
+  onSelect: (selection: GraphSelection, also: boolean) => void;
   // Reads the entries a closed entry left out, the first time a person opens it.
   onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
 };
 
-export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedId, activeRule, onSelect, onOpenBranch, editing }: GraphViewProps) {
+export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error, selectedIds, activeRule, onSelect, onOpenBranch, editing }: GraphViewProps) {
   return (
     <div className="panel" data-testid="practice-graph-tree">
       {loading ? <LoadProgressView loadingLabel={loadingLabel} loadingLog={loadingLog} /> : null}
@@ -36,7 +36,7 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
       ) : null}
       <ul className="tree">
         {trees.entries.map((node) => (
-          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedId={selectedId} activeRule={activeRule} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
+          <TreeNode key={node.node.node_id || node.node.name} node={node} trees={trees} selectedIds={selectedIds} activeRule={activeRule} onSelect={onSelect} onOpenBranch={onOpenBranch} editing={editing} />
         ))}
       </ul>
     </div>
@@ -45,16 +45,16 @@ export function GraphView({ trees, loading, loadingLabel, loadingLog = [], error
 
 type TreeRowProps = {
   trees: ExplorerTrees;
-  selectedId: string;
+  selectedIds: string[];
   activeRule: string;
-  onSelect: (selection: GraphSelection) => void;
+  onSelect: (selection: GraphSelection, also: boolean) => void;
   onOpenBranch: (nodeId: string) => Promise<void>;
   editing: NodeEditing;
 };
 
 // One entry of the tree: its node's row, then, opened, the entries below it and a row for the rules its node runs.
 function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryData }) {
-  const { trees, selectedId, onSelect, onOpenBranch, editing } = row;
+  const { trees, selectedIds, onSelect, onOpenBranch, editing } = row;
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState(false);
   const shown = entry.node;
@@ -68,14 +68,16 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
   }, [open, leftOut, shown.node_id]);
   const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.warnings.length > 0 || entry.rules.length > 0 || leftOut > 0;
   const violating = trees.isViolating(entry);
+  const isSelected = selectedIds.includes(shown.node_id);
   return (
-    <li data-node-id={shown.node_id} data-kind={shown.type} className={shown.node_id === selectedId ? 'is-selected' : undefined}>
+    <li data-node-id={shown.node_id} data-kind={shown.type} className={isSelected ? 'is-selected' : undefined}>
       <div className="tree-row" {...nodeDragging(shown, editing)}>
         <TreeTwist opens={opens} open={open} label={labelOf(entry)} testId="tree-expand" onToggle={() => setOpen((value) => !value)} />
         <button
           type="button"
-          className={[shown.node_id === selectedId ? 'selected' : '', violating ? 'tree-violating' : trees.hasCandidate(entry) ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
-          onClick={() => onSelect({ nodeId: shown.node_id })}
+          className={[isSelected ? 'selected' : '', violating ? 'tree-violating' : trees.hasCandidate(entry) ? 'tree-candidate' : ''].filter(Boolean).join(' ')}
+          aria-pressed={isSelected}
+          onClick={(event) => onSelect({ nodeId: shown.node_id }, isAlso(event))}
         >
           <KindMark label={shown.type_label} />
           <span className="node-name">{labelOf(entry)}</span>
@@ -235,14 +237,14 @@ function RulesNode({ ownerId, rules, ...row }: TreeRowProps & { ownerId: string;
   );
 }
 
-// One rule a node runs, marked by its status; choosing it opens the node's source at its first violation.
-function RuleNode({ ownerId, rule, selectedId, activeRule, onSelect }: TreeRowProps & { ownerId: string; rule: RuleOnNodeData }) {
+// One rule a node runs, marked by its status; choosing it chooses the node, whose broken lines show.
+function RuleNode({ ownerId, rule, selectedIds, activeRule, onSelect }: TreeRowProps & { ownerId: string; rule: RuleOnNodeData }) {
   const hits = ruleHits(rule);
   const isCandidate = rule.status === 'candidate';
   const hitHint = (rule.status === 'violating' || isCandidate) && hits.length > 0 ? hits.map((hit) => hit.message).join('\n') : undefined;
   const violationHint = hitHint && isCandidate ? `Candidate for a judge to read, not an error:\n${hitHint}` : hitHint;
   const isUnchecked = rule.status === UNCHECKED;
-  const selected = ownerId === selectedId && rule.slug === activeRule;
+  const selected = ownerId === selectedIds.at(-1) && rule.slug === activeRule;
   return (
     <li data-kind="Rule" className={selected ? 'is-selected' : undefined}>
       <div className="tree-row">
@@ -252,7 +254,7 @@ function RuleNode({ ownerId, rule, selectedId, activeRule, onSelect }: TreeRowPr
           className={[selected ? 'selected' : '', `rule-status ${rule.status}`].filter(Boolean).join(' ')}
           title={isUnchecked ? NOT_CHECKED_YET : violationHint}
           data-testid={isCandidate ? 'tree-candidate-rule' : violationHint ? 'tree-violation-rule' : 'tree-rule'}
-          onClick={() => onSelect(selectionForRule(ownerId, rule))}
+          onClick={() => onSelect(selectionForRule(ownerId, rule), false)}
         >
           <KindMark label="Rule" />
           <span className="node-name">{rule.slug}</span>

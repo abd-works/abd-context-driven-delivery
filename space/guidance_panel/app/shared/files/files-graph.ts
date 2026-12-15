@@ -7,6 +7,8 @@ import { NO_CHOICES, chosen, nodeFilter, type FilterSelection } from '../filter/
 
 import type { FileBar } from './file-bar'
 import type { FilesNotices } from './files-notices'
+import { ExplorerTrees } from '../graph/explorer-trees'
+import type { ChosenNodes } from './chosen-nodes'
 import type { FilesStore, SelectedNode } from './files-state'
 import type { SourceCallout } from '../source/source-callouts'
 import { sendingKindOf } from './fix-sending'
@@ -45,9 +47,6 @@ export function choicesAnswered(answer: unknown): FilterChoicesData {
 // The lines a section fold-out names, in the file it names, as a range of that file.
 const sectionRange = (foldOut: SourceCallout): RangeData => ({ path: foldOut.path, start_line: foldOut.startLine, end_line: foldOut.endLine, content: foldOut.text, anchor: '' }) as RangeData
 
-// The lines a broken rule names: each place its violations point at.
-const violationRange = (hit: RuleOnNodeData['violations'][number]): RangeData => ({ path: hit.location, start_line: hit.line ?? 1, end_line: hit.end_line ?? hit.line ?? 1, content: '', anchor: '' })
-
 // Whether a rule found something on its node, as the graph says (GraphRule.is_failing): a violation, or a candidate a
 // rule that requires a judge listed for a reading. Either is shown with its message and opens the lines it names.
 export const isFailing = (rule: RuleOnNodeData): boolean => rule.status === 'violating' || rule.status === 'candidate'
@@ -62,14 +61,9 @@ export function ruleTitleOf(rule: RuleOnNodeData): string {
 // it is filtered as the file list is, read again whenever the bar lists other files, showing the cdd server's progress
 // while it reads. Its node filter, the Graph app's, is a filter other than the file list that applies with it: it
 // narrows the nodes of the files listed and never widens the list, and a change of either reads the graph again with
-// both. Selecting a node opens its file at its lines, or each file below it when it is a folder; selecting more
-// opens each of their files. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
+// both. A node selected here is the page's chosen node (ChosenNodes), alone or beside those already chosen. Fix this one, Fix rule and Fix all send the fix Python writes for what the view shows to
 // the chat that opened the page. Everything it shows is the session's answer, held in the store.
 export class FilesGraph {
-  // How many selects the Person has made, the last made without also, and the select that last selected each node.
-  private selections = 0
-  private lastAlone = 0
-  private readonly selectedAt = new Map<string, number>()
   // How many times the page changed the session's areas, which the session narrows its graph's trees to.
   private areaChanges = 0
 
@@ -79,7 +73,8 @@ export class FilesGraph {
     private readonly api: CddApi,
     private readonly fileBar: FileBar,
     private readonly notices: FilesNotices,
-    private readonly showNodes: (selected: SelectedNode[]) => Promise<void>,
+    private readonly nodes: () => ChosenNodes,
+    private readonly showLines: (selected: SelectedNode[]) => Promise<void>,
     private readonly chat: string,
   ) {}
 
@@ -204,9 +199,7 @@ export class FilesGraph {
     try {
       const ranges = foldOut.kind === 'section' ? [sectionRange(foldOut)] : listAnswered<RangeData>('session.graph_node_ranges', await this.session.graphNodeRanges(foldOut.id, this.paths))
       if (!ranges.length) return
-      const selected = ranges.map(lines => ({ nodeId: foldOut.id, lines }))
-      this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
-      await this.showNodes(selected)
+      await this.showLines(ranges.map(lines => ({ nodeId: foldOut.id, lines })))
     } catch (failure) {
       this.notices.fail(`The Files app did not open the file of ${foldOut.title}: ${reasonOf(failure)}`, 'Go to file on a fold-out, calling session.graph_node_ranges', { kind: 'file_display' })
     }
@@ -215,6 +208,12 @@ export class FilesGraph {
   // The rules entry is judged by, passing, broken and left to the agent's judgement, as the graph sent them with it.
   rulesOf(entry: ExplorerEntryData): RuleOnNodeData[] {
     return (this.store.state.graph.branches[entry.node.node_id] ?? entry).rules
+  }
+
+  // The rules the node nodeId is judged by, as the trees read hold it; none for a node they do not hold.
+  rulesHeld(nodeId: string): RuleOnNodeData[] | null {
+    const { trees, branches } = this.store.state.graph
+    return new ExplorerTrees([...Object.values(branches), ...(trees ?? [])]).rulesHeldBy(nodeId)
   }
 
   breaksARule(entry: ExplorerEntryData): boolean {
@@ -226,7 +225,7 @@ export class FilesGraph {
   }
 
   isSelected(entry: ExplorerEntryData): boolean {
-    return this.store.state.graph.selected.some(selected => selected.nodeId === entry.node.node_id)
+    return this.nodes().ids.includes(entry.node.node_id)
   }
 
   // Reads each node the person has open again, for the files and node filter the trees were just read for: a branch
@@ -252,28 +251,15 @@ export class FilesGraph {
     }
   }
 
-  // Selects the node, alone or, with also, beside those already selected, then opens each file it covers at its lines: a
-  // member's own file, or every listed file below a folder such as a package. A node shown under a relationship group,
-  // such as the operation a step or another operation invokes, or an example a scenario uses, is that node: its own
-  // file opens at its own lines, never the file of the node the group sits under. A node read from no lines of a file
-  // selects nothing. The selections are kept in the order the Person made them, whatever order their lines arrive in: a
-  // select made before a later one without also is dropped, and one without also keeps those made after it.
+  // Chooses the node, alone or, with also, beside those already chosen. A node shown under a relationship group, such as
+  // the operation a step invokes, is that node: its own lines show, never those of the node the group sits under.
   async select(entry: ExplorerEntryData, also: boolean = false): Promise<void> {
-    const turn = ++this.selections
-    if (!also) this.lastAlone = turn
-    try {
-      const ranges = listAnswered<RangeData>('session.graph_node_ranges', await this.session.graphNodeRanges(entry.node.node_id, this.paths))
-      if (!ranges.length || turn < this.lastAlone) return
-      const nodeId = entry.node.node_id
-      const kept = this.store.state.graph.selected.filter(selected => selected.nodeId !== nodeId && (also || (this.selectedAt.get(selected.nodeId) ?? 0) > turn))
-      this.selectedAt.set(nodeId, turn)
-      const turnOf = (selected: SelectedNode) => this.selectedAt.get(selected.nodeId) ?? 0
-      const selected = [...kept, ...ranges.map(lines => ({ nodeId, lines }))].sort((one, other) => turnOf(one) - turnOf(other))
-      this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
-      await this.showNodes(selected)
-    } catch (failure) {
-      this.notices.fail(`The Files app did not open ${entry.node.name}: ${reasonOf(failure)}`, 'Selecting a node in the graph view, calling session.graph_node_ranges', { kind: 'file_display' })
-    }
+    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry) }, also)
+  }
+
+  // Chooses the node with a rule entry carries, whose broken places show on the node's lines.
+  async selectRule(entry: ExplorerEntryData, rule: RuleOnNodeData): Promise<void> {
+    await this.nodes().chooseHere({ nodeId: entry.node.node_id, name: entry.node.name, rules: this.rulesOf(entry), rule: rule.slug })
   }
 
   // Fix this one, Fix rule or Fix all: the fix Python writes for the broken rules the view shows, as the trees were read
@@ -298,24 +284,5 @@ export class FilesGraph {
       this.notices.fail(`The fix was not sent: ${reasonOf(failure)}`, context, { kind: 'graph_view' })
       return NOT_SENT
     }
-  }
-
-  // Selects a rule entry carries: a broken rule opens the lines its violations name, unfolded, as a selected node opens
-  // its own; any other rule opens the node it sits under.
-  // The file a violation names, as the file bar lists it: the graph names it from its practice's source root, such as
-  // .context/story-map.md for a session working in review, while the page opens files named from the project.
-  private listedPathOf(location: string): string {
-    const listed = this.paths
-    if (listed.includes(location)) return location
-    const under = listed.filter(path => path.endsWith(`/${location}`))
-    return under.length === 1 ? under[0]! : location
-  }
-
-  async selectRule(entry: ExplorerEntryData, rule: RuleOnNodeData): Promise<void> {
-    const named = isFailing(rule) ? rule.violations.filter(hit => hit.location && hit.line) : []
-    if (!named.length) return this.select(entry)
-    const selected = named.map(hit => ({ nodeId: entry.node.node_id, lines: { ...violationRange(hit), path: this.listedPathOf(hit.location) } }))
-    this.store.change(({ graph }) => ({ graph: { ...graph, selected } }))
-    await this.showNodes(selected)
   }
 }

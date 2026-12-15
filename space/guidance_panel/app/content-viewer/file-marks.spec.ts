@@ -3,7 +3,9 @@
 // page marks lines, so the marks are read here as the decorations the source view is given.
 import { describe, expect, it } from 'vitest'
 
-import { SELECTED_RANGE, selectedMarks } from './file-marks'
+import type { SessionFileData } from '@cdd/space/session/session'
+
+import { SELECTED_RANGE, marksOf, selectedMarks } from './file-marks'
 
 const TICKET_LINES = 600
 
@@ -24,5 +26,14 @@ describe('Selected node marks', () => {
     it('should mark no lines', () => {
       expect(selectedMarks([{ start: 1, end: TICKET_LINES }], TICKET_LINES)).toEqual([])
     })
+  })
+})
+
+describe('The marks of a node chosen in any pane', () => {
+  const commentOn = (line: number) => ({ anchor: `c${line}`, body: `on ${line}`, range: { start_line: line, end_line: line } })
+  const file = { violations: [], changes: [], comments: [commentOn(537), commentOn(540), commentOn(561)] } as unknown as SessionFileData
+
+  it("should sit on the node's own lines, counted from its first, and leave out those of the rest of the file", () => {
+    expect(marksOf(file, { start: 538, end: 560 }).map(mark => mark.range.startLineNumber)).toEqual([3])
   })
 })

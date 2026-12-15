@@ -25,6 +25,9 @@ export type GraphSelection = {
   violation?: ViolationFocus;
 };
 
+// A press with Ctrl, Cmd or Shift chooses a node beside those already chosen, as a file manager selects several.
+export const isAlso = (press: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): boolean => press.ctrlKey || press.metaKey || press.shiftKey;
+
 // The status of a rule whose check has not run on its node yet, and what the page says of it: neither kept nor broken.
 export const UNCHECKED = 'unchecked';
 export const NOT_CHECKED_YET = 'Not checked yet';

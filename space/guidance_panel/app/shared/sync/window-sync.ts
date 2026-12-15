@@ -4,7 +4,8 @@ import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from
 import type { FilterSelection } from '../filter/filter-selection';
 
 // The kinds of UI that open as windows of their own and follow each other.
-export type WindowKind = 'file-explorer' | 'content-viewer' | 'knowledge-graph' | 'practice-explorer';
+const WINDOW_KINDS = ['file-explorer', 'content-viewer', 'knowledge-graph', 'practice-explorer'] as const;
+export type WindowKind = (typeof WINDOW_KINDS)[number];
 
 // A file a person selected, or the lines of it a selected node covers, with that node's id.
 export type SyncedFile = { path: string; start?: number; end?: number; nodeId?: string };
@@ -20,7 +21,8 @@ export const FOLLOW_EVERY_MILLISECONDS = 1_000;
 // is a server that is not coming back, as the chat bar counts its check-ins.
 export const FAILED_FOLLOWS_SHOWN = 10;
 
-type Follower<Payload> = (payload: Payload) => Promise<void> | void;
+// What a window does with what another said, and the id of the window that said it.
+type Follower<Payload> = (payload: Payload, window: string) => Promise<void> | void;
 
 // One window's way to the others: it joins its project's windows on the cdd server (harness/windows *Windows*), says
 // what a person selected and filtered in it, and follows what the hub answers it should, which the hub decides from
@@ -147,7 +149,7 @@ export class WindowSync {
     const followers: Follower<never>[] = message.topic === 'selection' ? this.followers.selection : this.followers.filter;
     this.following += 1;
     try {
-      for (const follower of followers) await follower(payload as never);
+      for (const follower of followers) await follower(payload as never, message.window);
     } finally {
       this.following -= 1;
     }
@@ -196,9 +198,16 @@ function reasonOf(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+const idKeyOf = (kind: WindowKind): string => `cdd-window-id:${kind}`;
+
+// Whether window is a pane of this page, whose panes show one selection already.
+export function isPaneOfThisPage(window: string): boolean {
+  return WINDOW_KINDS.some((kind) => sessionStorage.getItem(idKeyOf(kind)) === window);
+}
+
 // A window keeps its id while its tab is open, across a reload, so the hub does not count it twice.
 function windowIdOf(kind: WindowKind): string {
-  const key = `cdd-window-id:${kind}`;
+  const key = idKeyOf(kind);
   const kept = sessionStorage.getItem(key);
   if (kept) return kept;
   const made = `${kind}-${Math.random().toString(36).slice(2, 8)}`;

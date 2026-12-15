@@ -109,7 +109,7 @@ Each UI is a pane below the guidance panel, drawn from its own folder of the one
 *And* the Content Viewer is on, beside it
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the File Explorer shows the session's files and the Knowledge Graph app, and opens no file itself
-*And* the Content Viewer shows only the open files, beside it
+*And* the Content Viewer shows only the open files, or the nodes chosen, beside it
 *And* the File Explorer keeps its title, its scope toggles, the Cross-file read toggle, the theme, the violations panel, the format alignment and the graph's node filter
 *But* neither pane draws stage, practice or format toggles, a Rules toggle, a Send fixes directly switch, a failure band or a sync bar of its own
 
@@ -133,6 +133,57 @@ Each UI is a pane below the guidance panel, drawn from its own folder of the one
 *When* the Person chooses the code [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview) in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the panel shows code chosen and markdown no longer chosen
 *And* the File Explorer lists the session's code files only
+
+
+#### Scenario: Show the node chosen in the Knowledge Graph app
+
+The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewer; this IS the content viewer; just scope to node(s) not files".
+
+*Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
+*And* *add_book_to_cart_story.test.md* holds the scenario *Add a book in stock* on its lines 42 to 53
+*When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
+*Then* the Content Viewer shows that scenario alone: the name of its file, then lines 42 to 53 under the numbers the file gives them
+*And* it shows the rules that scenario runs above its lines, each coloured by what it found, and a press on a broken one marks the lines it names and offers Fix this one
+*But* the Knowledge Graph app draws no source of its own
+
+
+#### Scenario: Show several chosen nodes, each as a part of its own
+
+*Given* the Content Viewer shows the scenario *Add a book in stock*, chosen in the Knowledge Graph app
+*When* the Person presses the scenario *Cart total follows the quantity* of *change_cart_line_quantity_story.test.md* with Ctrl held
+*Then* the Content Viewer shows both scenarios, *Add a book in stock* first, each with its own file's name, its rules and its lines
+*When* the Person presses *Add a book in stock* without Ctrl
+*Then* the Content Viewer shows *Add a book in stock* alone
+
+
+#### Scenario: Show the node chosen in the File Explorer's graph list
+
+*Given* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) lists the session's graph, and the Content Viewer is on beside it
+*When* the Person presses the scenario *Add a book in stock* there
+*Then* the Content Viewer shows it as it shows the same scenario pressed in the Knowledge Graph app
+*And* both trees mark it as the one chosen
+
+
+#### Scenario: Open the whole file of a node
+
+*Given* the Content Viewer shows the scenario *Add a book in stock*, lines 42 to 53 of *add_book_to_cart_story.test.md*
+*When* the Person presses Whole file beside that file's name
+*Then* the Content Viewer shows the whole of *add_book_to_cart_story.test.md*, with lines 42 to 53 in view
+
+
+#### Scenario: Choose a file after a node
+
+*Given* the Content Viewer shows the scenario *Add a book in stock*
+*When* the Person presses *story-map.md* in the File Explorer's list
+*Then* the Content Viewer shows the whole of *story-map.md*
+*But* no longer the scenario, and neither tree marks a node as chosen
+
+
+#### Scenario: Turn the Content Viewer on for a chosen node
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) has the Knowledge Graph app on and the Content Viewer off
+*When* the Person presses the scenario *Add a book in stock* in the Knowledge Graph app's tree
+*Then* the Content Viewer turns on and shows that scenario
 
 
 ## Story: Show Story Explorer As Pane
@@ -179,8 +230,8 @@ Each UI is a pane below the guidance panel, drawn from its own folder of the one
 *And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the Knowledge Graph app shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the practice trees of Stories and Clean Engineering only, the practices the panel has on
-*And* it keeps its site navigation, its overlay catalog, its node type and relationship lists and its Fix button
-*But* it draws no practice filter, no rules list, no session choice, no failure toasts and no sync bar of its own
+*And* it keeps its site navigation, its overlay catalog and its node type and relationship lists
+*But* it draws no source of a node, which the Content Viewer shows, no practice filter, no rules list, no session choice, no failure toasts and no sync bar of its own
 
 
 #### Scenario: Load the graph of the session the panel switches to

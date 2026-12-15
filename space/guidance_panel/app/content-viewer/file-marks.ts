@@ -51,8 +51,12 @@ export function selectedMarks(selected: SourceLines[], lineCount: number): Decor
     .map(lines => ({ range: wholeLines(lines.start, lines.end), options: { isWholeLine: true, linesDecorationsClassName: SELECTED_RANGE } }))
 }
 
-export function marksOf(file: SessionFileData): Decoration[] {
-  return [...violationMarks(file.violations), ...changeMarks(file.changes), ...commentMarks(file.comments)]
+// The marks of the file on the lines shown, as the editor that shows only those lines numbers them.
+export function marksOf(file: SessionFileData, shown: SourceLines): Decoration[] {
+  const marks = [...violationMarks(file.violations), ...changeMarks(file.changes), ...commentMarks(file.comments)]
+  const onShown = marks.filter(({ range }) => range.startLineNumber <= shown.end && range.endLineNumber >= shown.start)
+  const editorLineOf = (line: number) => Math.min(Math.max(line, shown.start), shown.end) - shown.start + 1
+  return onShown.map(({ range, options }) => ({ range: { ...range, startLineNumber: editorLineOf(range.startLineNumber), endLineNumber: editorLineOf(range.endLineNumber) }, options }))
 }
 
 // The comment whose marker sits beside line; the latest written when several start there.

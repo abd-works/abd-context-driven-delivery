@@ -118,12 +118,14 @@ classExplorer.follow()
 |--------|------|
 | user request, 2026-11-15 | "except for you're now selecting file(s), eg more than one file opens" |
 
-#### Scenario: Selecting a node opens its file
+#### Scenario: Selecting a node shows its lines
+
+Changed by the person on 2026-12-15 ("this IS the content viewer; just scope to node(s) not files"): a node shows as its own lines, and its file a press away.
 
 *Given* the Knowledge Graph app shows checkout-flow's graph  
   *But* no file is open  
 *When* the Person selects Ticket.activate  
-*Then* ticket.py opens in the source view at lines 460 to 465
+*Then* the Content Viewer shows lines 460 to 465 of ticket.py, the lines of Ticket.activate, and no other line of it
 
 #### Scenario: Selecting a node whose file has moved says so
 
@@ -131,56 +133,56 @@ Found on 2026-11-19 (exploratory testing, pixel-08): a node whose file was moved
 
 *Given* the Knowledge Graph app shows the class Ticket, read from *ticket.py*, and *ticket.py* was moved on disk since the graph was read
 *When* the Person selects Ticket
-*Then* the Files app says Ticket did not open because nothing is at *ticket.py*, naming the file
+*Then* the Content Viewer says in Ticket's place that nothing is at *ticket.py*, naming the file
 *And* the node selected before stays selected, with its own file on show
 
-#### Scenario: Selecting a node whose file changed since the graph read it opens the node's lines as the file is now
+#### Scenario: Selecting a node whose file changed since the graph read it shows the node's lines as the file is now
 
 Round 3 of exploratory testing (r3-lens-07): a file a chat changed after the graph was read kept its nodes' old line numbers, so the lines of another member were marked in the new text and the selected one stayed folded. Acceptance test: `space/session/session_graph_spec.py`.
 
 *Given* the Knowledge Graph app shows Ticket.close, read from lines 5 to 6 of *ticket.py*, and two lines were added at the top of *ticket.py* since the graph was read
 *When* the Person selects Ticket.close
-*Then* *ticket.py* opens at lines 7 to 8, where Ticket.close is now
+*Then* the Content Viewer shows lines 7 to 8 of *ticket.py*, where Ticket.close is now
 
-#### Scenario: Selecting nodes in two files opens both files
+#### Scenario: Selecting nodes in two files shows the lines of both
 
-*Given* the Knowledge Graph app shows checkout-flow's graph, with Ticket.activate selected and ticket.py open  
+*Given* the Knowledge Graph app shows checkout-flow's graph, with Ticket.activate selected  
 *When* the Person also selects Board.reread  
-*Then* ticket.py and board.py are both open in the source view
+*Then* the Content Viewer shows the lines of Ticket.activate in ticket.py, then those of Board.reread in board.py
 
 #### Scenario: Collapse one open file, then every open file
 
 Requested by the person on 2026-11-16: each of several open files collapses and expands on its own, with Collapse all and Expand all. Only the page shows it: `space/guidance_panel/app/shared/files/open-files.spec.ts`.
 
-*Given* ticket.py and board.py are both open in the source view, with story-map.md below them  
+*Given* the Content Viewer shows nodes of ticket.py, board.py and story-map.md, one below another  
 *When* the Person collapses board.py  
-*Then* board.py shows only its name, and ticket.py and story-map.md stay whole  
+*Then* board.py's node shows only its name, and those of ticket.py and story-map.md keep their lines  
 *When* the Person presses Collapse all  
-*Then* every open file shows only its name  
+*Then* every node shows only its name  
 *When* the Person presses Expand all  
-*Then* every open file shows whole again
+*Then* every node shows its lines again
 
-#### Scenario: Selecting a folder's node opens every listed file below it
+#### Scenario: Selecting a folder's node shows the lines it covers in every listed file below it
 
 *Given* the Knowledge Graph app shows checkout-flow's graph  
 *When* the Person selects the Clean Engineering root, which no file's lines hold  
-*Then* ticket.py opens in the source view  
-  *And* board.py opens below it at lines 104 to 397, the lines Board covers
+*Then* the Content Viewer shows the lines of ticket.py its classes cover  
+  *And* below them lines 104 to 397 of board.py, the lines Board covers
 
-#### Scenario: Selecting a package's node opens every listed file below it
+#### Scenario: Selecting a package's node shows the lines it covers in every listed file below it
 
 Round 3 of exploratory testing (r3-lens-01): a package, a module or an aggregate is read from a folder, and the refusal for a file moved since the graph was read took the folder for a file that is gone, so every folder node failed to open. Acceptance test: `space/session/session_graph_spec.py`.
 
 *Given* the Knowledge Graph app shows checkout-flow's graph, whose package kanban is the folder holding ticket.py and board.py  
 *When* the Person selects the package kanban  
-*Then* ticket.py and board.py both open, each at the lines of the class it holds  
+*Then* the Content Viewer shows the lines of the class ticket.py holds and those of the class board.py holds  
   *But* a package whose folder was moved since the graph was read is refused, naming the folder
 
-#### Scenario: Selecting a node of another project opens that project's file
+#### Scenario: Selecting a node of another project shows that project's file
 
 *Given* the Knowledge Graph app is opened on ++another project++ and shows checkout-flow's graph, whose class Ticket defines delete
 *When* the Person selects Ticket.delete
-*Then* that project's ticket.py opens in the source view, not the CDD checkout's
+*Then* the Content Viewer shows Ticket.delete's lines in that project's ticket.py, not the CDD checkout's
 
 ## Story: Keep Open Nodes On The Pane
 

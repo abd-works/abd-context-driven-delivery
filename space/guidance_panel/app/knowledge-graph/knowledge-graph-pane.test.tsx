@@ -1,8 +1,12 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { StrictMode, useLayoutEffect, useRef } from 'react';
+import { StrictMode, useLayoutEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgeGraphPane } from './KnowledgeGraphPane';
+import { ContentViewerPane } from '../content-viewer/content-viewer-pane';
+import { pageApi } from '../page-api';
+import { FilesPage } from '../shared/files/files-page';
+import { linkTo } from '../shared/files/panel-of-files';
 import { ExplorerTrees } from '../shared/graph/explorer-trees';
 import { GraphView } from './graph/GraphView';
 import type { ExplorerEntryData, HeadingFoldData, NodeSourceData, ReachedOnData } from '@cdd/harness/graph/graph';
@@ -13,6 +17,18 @@ import { FoldKeys, VS_CODE_FOLD_KEYS } from '../shared/source/source-folding';
 import filterChoices from './filter-choices.json';
 import { NodeGraphViews } from './graph/node-graph-views';
 import type { NodeEditing } from './graph/node-graph-view';
+
+// The Knowledge Graph app beside the Content Viewer, as the guidance page draws them: a node chosen in the one shows in
+// the other.
+function PanesOfPage({ practicesOn, nodeFilter }: { practicesOn: string | null; nodeFilter: string | null }) {
+  const [files] = useState(() => new FilesPage(pageApi, linkTo('checkout-flow')));
+  return (
+    <>
+      <KnowledgeGraphPane practicesOn={practicesOn} nodeFilter={nodeFilter} nodes={files.nodes} />
+      <ContentViewerPane page={files} tellsFailures />
+    </>
+  );
+}
 
 // A tree whose nodes no practice registered views for, so no entry offers edits.
 const NO_EDITING: NodeEditing = { views: new NodeGraphViews(), api: { post: async () => null }, onEdited: async () => undefined };
@@ -76,6 +92,7 @@ vi.mock('@monaco-editor/react', () => ({
       trigger: (source: string, handler: string, payload: unknown) => void;
       onDidContentSizeChange: (listener: (size: { contentHeight: number }) => void) => { dispose: () => void };
       getScrollLeft: () => number;
+      addAction: (action: { id: string }) => { dispose: () => void };
       setScrollLeft: (left: number) => void;
       onMouseDown: (listener: (event: { target: { element: Element | null; position: { lineNumber: number } | null } }) => void) => { dispose: () => void };
       changeViewZones: (
@@ -121,7 +138,8 @@ vi.mock('@monaco-editor/react', () => ({
         row.dataset.editorLine = String(lineNumber);
         row.append(line);
         for (const item of marks.current) {
-          if (item.range.startLineNumber === lineNumber && item.options.after) {
+          // Monaco draws text added at an empty range only when the decoration says to show it collapsed.
+          if (item.range.startLineNumber === lineNumber && item.options.after && item.options.showIfCollapsed) {
             const label = document.createElement('span');
             label.className = item.options.after.inlineClassName ?? '';
             label.textContent = item.options.after.content;
@@ -185,6 +203,7 @@ vi.mock('@monaco-editor/react', () => ({
         getAction: (id) => ({ run: async () => void foldMarks.folding.push({ command: id }) }),
         trigger: (_source, handler, payload) => void foldMarks.folding.push({ command: handler, args: payload }),
         onDidContentSizeChange: () => ({ dispose: () => undefined }),
+        addAction: () => ({ dispose: () => undefined }),
         // A line as wide as any scroll asks, so the editor scrolls as far as it is told, never left of its start.
         getScrollLeft: () => foldMarks.scrollLeft,
         setScrollLeft: (left) => {
@@ -209,7 +228,7 @@ function shownHeightOf(zone: FakeZone, text: string): number {
 
 type FakeMark = {
   range: { startLineNumber: number };
-  options: { glyphMarginClassName?: string; className?: string; isWholeLine?: boolean; after?: { content: string; inlineClassName?: string } };
+  options: { glyphMarginClassName?: string; className?: string; isWholeLine?: boolean; showIfCollapsed?: boolean; after?: { content: string; inlineClassName?: string } };
 };
 
 const overlayFolder = 'C:\\dev\\patterns\\lern_domain_driven';
@@ -893,7 +912,7 @@ it('should show the backend traceback instead of loading forever', async () => {
       return { ok: true, text: async () => serialized, json: async () => payload };
     }),
   );
-  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
   const error = await screen.findByTestId('scan-error');
   expect(error.textContent).toContain('I just encountered an error doing load_practice_roots');
   expect(error.textContent).toContain('Please diagnose and fix');
@@ -924,7 +943,7 @@ it('should list rules as practice, node, then rule', async () => {
 
 it('should force a reload from the top right of the page', async () => {
   const user = userEvent.setup();
-  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   calls.length = 0;
   await user.click(screen.getByRole('button', { name: 'Force reload' }));
@@ -938,16 +957,16 @@ it('should force a reload from the top right of the page', async () => {
 it('should load the graph once when the pane opens in StrictMode', async () => {
   render(
     <StrictMode>
-      <KnowledgeGraphPane practicesOn={null} nodeFilter={null} />
+      <PanesOfPage practicesOn={null} nodeFilter={null} />
     </StrictMode>,
   );
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
   expect(calls.filter((call) => call.operation === 'load_practice_roots').length).toBe(1);
 });
 
-it('should start with the source pane asking for a node', () => {
-  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
-  expect(screen.getByText('Select a node')).toBeTruthy();
+it('should draw no source of its own, the Content Viewer waiting for a node or a file', () => {
+  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
+  expect([screen.queryByTestId('source-file'), screen.getByText('Choose a file.').closest('.content-viewer') !== null]).toEqual([null, true]);
 });
 
 it('should offer built-in overlay names from the catalog', async () => {
@@ -1150,7 +1169,7 @@ it('should show invokes, observes, and demonstrates on a step', async () => {
       },
     ],
   };
-  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([sent(step as Entry)] as ExplorerEntryData[])} loading={false} error="" selectedIds={[]} activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand when the User enters valid account credentials' }));
   expect(document.querySelector('[data-relation="invokes"]')).toBeTruthy();
   expect(document.querySelector('[data-relation="observes"]')).toBeTruthy();
@@ -1166,7 +1185,7 @@ it("should show a node's metrics, each as the graph says it, under a metrics row
   const user = userEvent.setup();
   const total = sent({ type: 'Operation', name: 'total', node_id: 'op-total', children: [] }) as ExplorerEntryData;
   const measured = { ...total, metrics: [{ name: 'lines', label: 'lines in a function', value: 62, limit: 50, least: false, is_past_limit: true, said: 'lines in a function: 62, limit 50, past the limit' }] };
-  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedId="" activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
+  render(<GraphView trees={new ExplorerTrees([measured])} loading={false} error="" selectedIds={[]} activeRule="" onSelect={() => undefined} onOpenBranch={async () => undefined} editing={NO_EDITING} />);
   await user.click(screen.getByRole('button', { name: 'Expand total' }));
   await user.click(screen.getByRole('button', { name: 'Expand metrics' }));
   expect(screen.getByText('lines in a function: 62, limit 50, past the limit')).toBeTruthy();
@@ -1198,7 +1217,7 @@ it('should show each load step while the graph is loading', async () => {
       return { ok: true, text: async () => serialized, json: async () => payload };
     }),
   );
-  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
   const log = await screen.findByTestId('loading-log');
   expect(log.textContent).toContain('Reading classes');
   await waitFor(() => expect(log.textContent).toContain('Recording stories'));
@@ -1208,7 +1227,7 @@ it('should show each load step while the graph is loading', async () => {
 });
 
 async function openPane(user: UserEvent) {
-  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
 }
 
@@ -1469,7 +1488,7 @@ function rowsFor(practices: string[], types: string[], violations = false) {
   return rows;
 }
 
-// B10: a node whose source the graph cannot give, or a source read that fails, says so in the source pane.
+// B10: a node whose source the graph cannot give, or a source read that fails, says so in the Content Viewer.
 function answeringSource(answerFor: () => { ok: boolean; payload: unknown }) {
   const answered = vi.mocked(fetch);
   const every = answered.getMockImplementation()!;
@@ -1481,6 +1500,47 @@ function answeringSource(answerFor: () => { ok: boolean; payload: unknown }) {
   });
 }
 
+describe('a node chosen in the Knowledge Graph app', () => {
+  const partNames = () => screen.getAllByRole('region').filter((part) => part.dataset.nodeId).map((part) => part.dataset.nodeId);
+
+  async function choosing(): Promise<UserEvent> {
+    const user = userEvent.setup();
+    await openRegister(user);
+    return user;
+  }
+
+  it('should show in the Content Viewer, with its file named and its rules above its lines', async () => {
+    await choosing();
+    const viewer = document.querySelector<HTMLElement>('.content-viewer')!;
+    const order = [viewer.querySelector('.chosen-node-path')!, within(viewer).getByTestId('source-rules'), within(viewer).getByTestId('source-editor')];
+    expect([order[0]!.textContent, order.every((part, index) => !index || Boolean(order[index - 1]!.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING))]).toEqual(['register.ts', true]);
+  });
+
+  it('should draw no source in the Knowledge Graph app', async () => {
+    await choosing();
+    expect(document.querySelector('.explore-knowledge-graph [data-testid="source-editor"]')).toBeNull();
+  });
+
+  it('should show beside the node chosen before while Ctrl is held, both marked in the tree', async () => {
+    const user = await choosing();
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByText('failure'));
+    await user.keyboard('{/Control}');
+    await waitFor(() => expect(partNames()).toEqual(['op-1', 'op-failure']));
+    expect([...document.querySelectorAll('.tree li.is-selected')].map((row) => row.getAttribute('data-node-id'))).toEqual(['op-1', 'op-failure']);
+  });
+
+  it('should collapse each of several nodes to its name, and all of them at once', async () => {
+    const user = await choosing();
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByText('failure'));
+    await user.keyboard('{/Control}');
+    await waitFor(() => expect(screen.getAllByTestId('source-editor')).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(screen.queryAllByTestId('source-editor')).toHaveLength(0);
+  });
+});
+
 it('should say a node has no source the graph can show', async () => {
   const user = userEvent.setup();
   await openPane(user);
@@ -1488,7 +1548,7 @@ it('should say a node has no source the graph can show', async () => {
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
   await user.click(screen.getByText('AccountCredentials'));
-  expect(await screen.findByText('The graph holds no source for this node. Load the folder again if it should.')).toBeTruthy();
+  expect(await screen.findByText('The graph holds no source for this node. Load the graph again if it should.')).toBeTruthy();
 });
 
 it('should say why reading a source failed', async () => {
@@ -1498,7 +1558,7 @@ it('should say why reading a source failed', async () => {
   await expand(user, 'clean_engineering');
   await expand(user, 'account');
   await user.click(screen.getByText('AccountCredentials'));
-  expect(await screen.findByText(/The source did not open: .*still running after 10 seconds/)).toBeTruthy();
+  expect(await screen.findByText(/did not open: .*still running after 10 seconds/, { selector: '.files-note' })).toBeTruthy();
 });
 
 describe('the Knowledge Graph while the graph has not read everything', () => {
@@ -1555,9 +1615,9 @@ describe('the Knowledge Graph while the graph has not read everything', () => {
 
 it('should load the graph again when the practices on in the guidance panel change', async () => {
   const loads = () => calls.filter((call) => call.operation === 'load_practice_roots').length;
-  const { rerender } = render(<KnowledgeGraphPane practicesOn="stories" nodeFilter={null} />);
+  const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand clean_engineering' });
-  rerender(<KnowledgeGraphPane practicesOn="stories,ux" nodeFilter={null} />);
+  rerender(<PanesOfPage practicesOn="stories,ux" nodeFilter={null} />);
   await waitFor(() => expect(loads()).toBe(2));
 });
 
@@ -1566,22 +1626,22 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
   const MODULES = { types: ['Package', 'Module'] };
 
   it('should ask for the nodes the panel shows alone, as it opens', async () => {
-    render(<KnowledgeGraphPane practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
+    render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     expect(filters()).toEqual([MODULES]);
   });
 
   it('should read the trees again, and load nothing, when what the panel shows changes', async () => {
-    const { rerender } = render(<KnowledgeGraphPane practicesOn="stories" nodeFilter={JSON.stringify(MODULES)} />);
+    const { rerender } = render(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
-    rerender(<KnowledgeGraphPane practicesOn="stories" nodeFilter={JSON.stringify({ formats: ['markdown'] })} />);
+    rerender(<PanesOfPage practicesOn="stories" nodeFilter={JSON.stringify({ formats: ['markdown'] })} />);
     await waitFor(() => expect(filters().at(-1)).toEqual({ formats: ['markdown'] }));
     expect(calls.filter((call) => call.operation === 'load_practice_roots')).toHaveLength(1);
   });
 
   it('should open a branch with the filter its tree was read with', async () => {
     const user = userEvent.setup();
-    render(<KnowledgeGraphPane practicesOn="clean_engineering" nodeFilter={JSON.stringify({ formats: ['python'] })} />);
+    render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify({ formats: ['python'] })} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     await expand(user, 'clean_engineering');
     await expand(user, 'account');
@@ -1590,7 +1650,7 @@ describe('the Knowledge Graph narrowed by the guidance panel', () => {
 
   it('should show no tree when the node type chosen in the pane is none the panel shows', async () => {
     const user = userEvent.setup();
-    render(<KnowledgeGraphPane practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
+    render(<PanesOfPage practicesOn="clean_engineering" nodeFilter={JSON.stringify(MODULES)} />);
     await screen.findByRole('button', { name: 'Expand clean_engineering' });
     await user.selectOptions(screen.getByTestId('filter-node'), ['Operation']);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Expand clean_engineering' })).toBeNull());
@@ -1613,7 +1673,7 @@ function answerStoriesToEdit() {
 }
 
 describe('a Stories node in the Knowledge Graph', () => {
-  it('should fold its editor under its name once it is chosen, beside its source', async () => {
+  it('should fold its editor under its name once it is chosen', async () => {
     const user = userEvent.setup();
     answerStoriesToEdit();
     await openStories(user);
@@ -1731,7 +1791,7 @@ describe('the + on an entry of the tree', () => {
 
 // Opens the pane on its Stories tree alone.
 async function openStories(user: UserEvent) {
-  render(<KnowledgeGraphPane practicesOn={null} nodeFilter={null} />);
+  render(<PanesOfPage practicesOn={null} nodeFilter={null} />);
   await screen.findByRole('button', { name: 'Expand stories' });
   await expand(user, 'stories');
 }

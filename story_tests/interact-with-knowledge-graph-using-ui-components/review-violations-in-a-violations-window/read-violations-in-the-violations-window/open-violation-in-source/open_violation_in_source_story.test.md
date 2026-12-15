@@ -45,9 +45,9 @@ section: body
 | user request, 2026-11-15 | "we basically ingest all of the stories and functionality that the Graph application can do" |
 | Graph app, Open Violation In Source (Observed); Files app, Mark Lines A Broken Rule Names (Built) | `SourceView.tsx`, `session.file` violations |
 
-#### Scenario: Selecting a broken rule opens its lines unfolded
+#### Scenario: Selecting a broken rule marks the lines it names
 
 *Given* the rules of the Activate Ticket node are open  
 *When* the Person selects use-intention-revealing-names  
-*Then* ticket.py opens at line 460, unfolded  
-  *And* the rule and Activate Ticket name's message show above the line
+*Then* the Content Viewer shows the lines of Activate Ticket in ticket.py, with line 460 marked  
+  *And* the rule and Activate Ticket name's message show above the lines

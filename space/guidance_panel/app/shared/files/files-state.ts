@@ -1,4 +1,4 @@
-import type { FilterChoicesData, NodeSourceData } from '@cdd/harness/graph/graph'
+import type { FilterChoicesData, NodeSourceData, RuleOnNodeData } from '@cdd/harness/graph/graph'
 import { NO_CHOICES, NO_FILTER, type FilterSelection } from '../filter/filter-selection'
 import type { ReportData } from '@cdd/space/kanban/ticket'
 import type { ExplorerEntryData, FileEntryData, GuidanceSelectionData, RangeData, SessionFileData } from '@cdd/space/session/session'
@@ -8,7 +8,13 @@ import type { ShownFailure } from './failure-fixes'
 // One fidelity's files as the session answers them, each saying whether the page lists it.
 export type FidelityFiles = { slug: string; entries: FileEntryData[] }
 
-// A node a person selected in the graph view, with the lines it covers in its file, which open and unfold there.
+// A node a person chose, as the Content Viewer shows it: its own lines (source), the rules it runs with the one pressed,
+// the file they sit in as the page lists it, that file as the session answers it for its comments and links, none until
+// read, and why no lines show, when none do. A node that covers lines of several files, such as a folder's, is one of
+// these for each file.
+export type ChosenNode = { nodeId: string; name: string; rules: RuleOnNodeData[]; rule: string; path: string; source: NodeSourceData | null; file: SessionFileData | null; note: string }
+
+// Lines of a whole file the page was asked to show, such as a violation's, with the node they are of.
 export type SelectedNode = { nodeId: string; lines: RangeData }
 
 // The file a link opened beside the open file: its path, the heading anchor the link names, none for the whole file,
@@ -18,7 +24,7 @@ export type LinkedFileState = { path: string; anchor: string; lines: { start: nu
 
 // The graph view of the file bar: the practice trees of the session's graph holding only the nodes of the files the bar
 // lists, read for those files (readFor names them), the branches a person opened and the entries read below them, the
-// nodes selected, the cdd server's progress reports while a read is under way, and whether it failed. Its node
+// lines asked for in the whole files open (selected), the cdd server's progress reports while a read is under way, and whether it failed. Its node
 // filter is the Graph app's, a filter other than the file list that applies with it: it narrows the nodes of the files
 // listed, with the node types, connectors and rules Python's Filter offers for it (choices).
 export type FilesGraphState = {
@@ -75,9 +81,12 @@ export type FilesState = {
   openAnchor: string
   // The file a link followed from either file opened beside the open file; at most one, so the next link replaces it.
   linked: LinkedFileState | null
-  // The other files open beside the first, each holding a node selected in the graph view; none outside it.
+  // The nodes a person chose, in the order they chose them, which the Content Viewer shows in place of a whole file;
+  // none while a file shows whole (chosen-nodes.ts).
+  nodes: ChosenNode[]
+  // The other files open beside the first, each holding lines asked for, such as a fold-out's; none otherwise.
   moreFiles: SessionFileData[]
-  // The open files a person collapsed to their names; every other open file shows whole.
+  // The open files and chosen nodes a person collapsed to their names, by the keys OpenFiles gives them.
   collapsedFiles: string[]
   // What the lines of each open file reach, by the file's path, which its calls open in place from (file-members.ts).
   members: Record<string, NodeSourceData[]>
@@ -118,6 +127,7 @@ export const NO_FILES: FilesState = {
   isReadingFolds: false,
   openAnchor: '',
   linked: null,
+  nodes: [],
   moreFiles: [],
   collapsedFiles: [],
   members: {},

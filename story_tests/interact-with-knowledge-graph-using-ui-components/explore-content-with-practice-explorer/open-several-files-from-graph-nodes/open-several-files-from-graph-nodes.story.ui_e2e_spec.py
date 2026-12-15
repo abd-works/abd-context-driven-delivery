@@ -16,11 +16,12 @@ from files_app_browser import (
     TICKET_CODE,
     TICKET_FIRST_LINE,
     FilesStack,
+    chosen_nodes,
     graph_view,
     line,
     lines_in_order,
     open_branches,
-    open_files,
+    open_whole_file_of,
     select,
     settled,
 )
@@ -28,7 +29,7 @@ from space.kanban.graph_view_examples import BOARD_CODE, CHECKOUT_FLOW
 
 
 def heads_expanded(page) -> list[str]:
-    return page.locator(".open-file-head").evaluate_all("heads => heads.map(head => head.getAttribute('aria-expanded'))")
+    return page.locator(".chosen-node-name").evaluate_all("heads => heads.map(head => head.getAttribute('aria-expanded'))")
 
 
 with description("Story: Open Several Files From Graph Nodes") as self:
@@ -39,7 +40,7 @@ with description("Story: Open Several Files From Graph Nodes") as self:
         with after.all:
             self.stack.close()
 
-        with context("Scenario: Selecting a node opens its file"):
+        with context("Scenario: Selecting a node shows its lines"):
             with before.all:
                 self.page = self.stack.open(CHECKOUT_FLOW.name)
                 graph_view(self.page)
@@ -50,8 +51,8 @@ with description("Story: Open Several Files From Graph Nodes") as self:
             with after.all:
                 self.page.close()
 
-            with it("Then ticket.py opens beside the file bar"):
-                expect(open_files(self.page)).to(equal([TICKET_CODE]))
+            with it("Then the Content Viewer shows delete, its file ticket.py named"):
+                expect(chosen_nodes(self.page)).to(equal([["delete", TICKET_CODE]]))
 
         with context("Scenario: Collapse one open file, then every open file"):
             with before.all:
@@ -60,13 +61,13 @@ with description("Story: Open Several Files From Graph Nodes") as self:
                 open_branches(self.page, "clean_engineering", "space/kanban", "Ticket", "Board")
                 select(self.page, "Operation delete")
                 self.page.locator('button.graph-node[title="Operation reread"]').first.click(modifiers=["Control"])
-                self.page.locator(f'section.open-file[aria-label="{BOARD_CODE}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+                self.page.locator(".chosen-node-path", has_text=BOARD_CODE).wait_for(timeout=SHOWN_MILLISECONDS)
 
             with after.all:
                 self.page.close()
 
             with it("Then board.py shows only its name once the Person collapses it, and ticket.py stays whole"):
-                self.page.get_by_title(f"Collapse {BOARD_CODE} to its name").click()
+                self.page.get_by_title("Collapse reread to its name").click()
                 expect(settled(lambda: heads_expanded(self.page), lambda shown: shown == ["true", "false"])).to(equal(["true", "false"]))
 
             with it("And every open file shows only its name once the Person presses Collapse all"):
@@ -84,12 +85,12 @@ with description("Story: Open Several Files From Graph Nodes") as self:
         with after.all:
             self.stack.close()
 
-        with context("Scenario: Selecting a node opens its file, Example: another project"):
+        with context("Scenario: Selecting a node shows its lines, Example: another project"):
             with before.all:
                 self.page = self.stack.open(CHECKOUT_FLOW.name)
                 graph_view(self.page)
                 open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
-                select(self.page, "Operation delete")
+                open_whole_file_of(self.page, "Operation delete")
                 line(self.page, "self.close()").wait_for(timeout=SHOWN_MILLISECONDS)
 
             with after.all:

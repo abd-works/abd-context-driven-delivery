@@ -611,18 +611,16 @@ html[data-theme="engineering"] .site-nav {
 .split {
   grid-row: 5;
   display: grid;
-  grid-template-columns: minmax(18rem, 2fr) 3fr;
-  gap: var(--space-md);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-xs);
   padding: var(--space-md) var(--space-lg) var(--space-lg);
   min-height: 0;
   overflow: hidden;
 }
 
-/* The chosen node: its fields, folded away until the person edits them, above its source. */
-.chosen-node { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; min-height: 0; }
-.chosen-node > .panel { flex: 1; min-height: 0; }
-.chosen-node > .node-editor { flex: none; }
-.node-editor { max-height: 50%; overflow: auto; padding: var(--space-2xs) var(--space-sm); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+/* The tree, under the fields of the chosen node, folded away until the person edits them. */
+.split > .panel { grid-row: 2; min-height: 0; }
+.node-editor { max-height: 18rem; overflow: auto; padding: var(--space-2xs) var(--space-sm); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-sm); }
 .node-editor summary { cursor: pointer; font-weight: 600; }
 .node-editor .cdd-field { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-xs); overflow-wrap: anywhere; }
 .node-editor .cdd-field-label { color: var(--muted); }
@@ -1020,7 +1018,6 @@ ul.tree ul {
 .mode-toggle .mode-icon { display: none; }
 
 @media (max-width: 900px) {
-  .split { grid-template-columns: 1fr; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mode-toggle .mode-label { display: none; }
   .mode-toggle .mode-icon { display: inline; }

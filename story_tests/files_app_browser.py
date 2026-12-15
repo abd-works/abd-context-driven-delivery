@@ -524,6 +524,17 @@ def select(page: Page, title: str) -> None:
     page.locator(f'button.graph-node[title="{title}"]').first.click()
 
 
+def open_whole_file_of(page: Page, title: str) -> None:
+    """Choose the node title names, then open its whole file at its lines."""
+    select(page, title)
+    page.locator(".chosen-node-head").get_by_role("button", name="Whole file").first.click(timeout=SHOWN_MILLISECONDS)
+
+
+def chosen_nodes(page: Page) -> list[list[str]]:
+    """The nodes the Content Viewer shows, top to bottom: each one's name and file."""
+    return page.locator(".chosen-node-part").evaluate_all("parts => parts.map(part => [part.getAttribute('aria-label'), part.querySelector('.chosen-node-path').textContent])")
+
+
 def line(page: Page, text: str):
     """The editor's line reading text and nothing else, its indent aside: Monaco keeps its lines' elements in no order,
     so a line that only holds text, such as reread_all's definition holding reread_all(board), must never answer. Its

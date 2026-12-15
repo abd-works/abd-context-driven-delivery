@@ -21,7 +21,7 @@ from files_app_browser import (
     graph_view,
     line,
     open_branches,
-    select,
+    open_whole_file_of,
     settled,
     shown_lines,
 )
@@ -47,7 +47,7 @@ with description("Story: Fold Open Files To Selected Nodes") as self:
             self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
-            select(self.page, "Operation delete")
+            open_whole_file_of(self.page, "Operation delete")
             line(self.page, "self.close()").wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:
@@ -66,7 +66,7 @@ with description("Story: Fold Open Files To Selected Nodes") as self:
             self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "stories", *DELETE_TICKET_BRANCHES, "a ticket on the board is deleted")
-            select(self.page, "Given given a ticket on the board")
+            open_whole_file_of(self.page, "Given given a ticket on the board")
             # The source shows unfolded while the folds are read, so the step's body shows before anything folds: the
             # folds are read first, then the lines the step opens are looked at.
             self.page.locator(".reading-folds").wait_for(state="detached", timeout=GRAPH_READ_MILLISECONDS)
@@ -106,7 +106,7 @@ with description("Story: Fold Open Files To Selected Nodes") as self:
             self.page = self.stack.open(CHECKOUT_FLOW.name)
             graph_view(self.page)
             open_branches(self.page, "clean_engineering", "space/kanban", "Ticket")
-            select(self.page, "Operation delete")
+            open_whole_file_of(self.page, "Operation delete")
             self.page.locator(".file-selected-range").first.wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:

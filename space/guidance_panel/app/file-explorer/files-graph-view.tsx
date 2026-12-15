@@ -1,8 +1,9 @@
-import { useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 import type { RuleOnNodeData, NodeMetricData } from '@cdd/harness/graph/graph'
 import type { ExplorerEntryData } from '@cdd/space/session/session'
 import { NodeFilterLists } from '../shared/filter/NodeFilterLists'
+import { isAlso } from '../shared/graph/graph-selection'
 import { labelOf, rowsBelow } from '../shared/graph/explorer-trees'
 import { LoadProgressView } from '../shared/graph/LoadProgressView'
 import { KindMark } from '../shared/labels/kind-mark'
@@ -15,9 +16,6 @@ import type { FilesGraphState } from '../shared/files/files-state'
 function useFilesState(page: FilesPage) {
   return useSyncExternalStore(page.store.subscribe, () => page.store.state)
 }
-
-// A press with Ctrl, Cmd or Shift selects a node beside those already selected, as a file manager selects several.
-const isAlso = (event: MouseEvent): boolean => event.ctrlKey || event.metaKey || event.shiftKey
 
 // A node's row as the Graph app draws it: a twist while it holds entries below it, then its kind's mark and its label,
 // which select it.
@@ -130,7 +128,7 @@ function MetricsView({ metrics }: { metrics: NodeMetricData[] }) {
 
 // The rules a node is judged by, under it as the Graph app shows them: one closed rules group, then each rule marked
 // passing, broken or left to the agent's judgement. A broken rule's title carries its message, which a hover shows,
-// selecting it opens the lines its violations name, and it offers Fix this one, for the rule on this node, and Fix rule,
+// selecting it shows the node with the lines it names marked, and it offers Fix this one, for the rule on this node, and Fix rule,
 // for the rule on every node the view shows.
 function RulesView({ page, entry, rules }: { page: FilesPage; entry: ExplorerEntryData; rules: RuleOnNodeData[] }) {
   const [isOpen, setOpen] = useState(false)

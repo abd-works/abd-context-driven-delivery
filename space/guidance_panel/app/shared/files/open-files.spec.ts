@@ -26,14 +26,14 @@ describe('Open Files', () => {
 
   describe('with ticket.py open and board.py and story-map.md below it', () => {
     it('should show every open file whole', () => {
-      expect(files.paths.map(path => files.isCollapsed(path))).toEqual([false, false, false])
+      expect(files.keys.map(key => files.isCollapsed(key))).toEqual([false, false, false])
     })
 
     describe('that the Person collapses board.py', () => {
       beforeEach(() => files.toggle(BOARD))
 
       it('should collapse board.py alone to its name', () => {
-        expect(files.paths.map(path => files.isCollapsed(path))).toEqual([false, true, false])
+        expect(files.keys.map(key => files.isCollapsed(key))).toEqual([false, true, false])
       })
 
       it('should show board.py whole again once the Person expands it', () => {
@@ -46,12 +46,12 @@ describe('Open Files', () => {
       beforeEach(() => files.collapseAll())
 
       it('should collapse every open file to its name', () => {
-        expect(files.paths.map(path => files.isCollapsed(path))).toEqual([true, true, true])
+        expect(files.keys.map(key => files.isCollapsed(key))).toEqual([true, true, true])
       })
 
       it('should show every open file whole once the Person expands all', () => {
         files.expandAll()
-        expect(files.paths.map(path => files.isCollapsed(path))).toEqual([false, false, false])
+        expect(files.keys.map(key => files.isCollapsed(key))).toEqual([false, false, false])
       })
     })
   })

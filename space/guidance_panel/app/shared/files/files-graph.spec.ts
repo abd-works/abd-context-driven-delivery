@@ -3,7 +3,7 @@
 // writes them; what the session's graph answers is proved by the story tests of the Files app's stories under story_tests/.
 import { fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { CddApi } from '@cdd/cdd-shared'
 import type { RuleOnNodeData, NodeMetricData, ViolationData } from '@cdd/harness/graph/graph'
@@ -97,7 +97,9 @@ class FakeFilesServer implements CddApi {
   // What graph_fix_prompt answers: the fix Python writes, or none when the view no longer shows the rule broken.
   fixPrompt = FIX_PROMPT
   private readonly waiting: (() => void)[] = []
-  private readonly heldRanges = new Map<string, Promise<void>>()
+  // The folder the graph names its files from: the practice's own, such as kanban/ticket.py for a session working in space.
+  practiceFolder = ''
+  private readonly heldSources = new Map<string, Promise<void>>()
   private held: Promise<void> | null = null
   private release: () => void = () => {}
 
@@ -118,12 +120,12 @@ class FakeFilesServer implements CddApi {
 
   private workpathFilesHeld: Promise<void> | null = null
 
-  // Holds graph_node_ranges for the node with nodeId back until the answer it returns is called, as a slow call does.
-  holdRanges(nodeId: string): () => void {
+  // Holds graph.source for the node with nodeId back until the answer it returns is called, as a slow call does.
+  holdSource(nodeId: string): () => void {
     let release: () => void = () => {}
-    this.heldRanges.set(nodeId, new Promise(resolve => (release = resolve)))
+    this.heldSources.set(nodeId, new Promise(resolve => (release = resolve)))
     return () => {
-      this.heldRanges.delete(nodeId)
+      this.heldSources.delete(nodeId)
       release()
     }
   }
@@ -143,7 +145,8 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-members') && this.membersAnswer !== undefined) return this.membersAnswer as Result
     if (path.endsWith('/graph-filter-choices')) return this.choices(body.node_types as string[]) as Result
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
-    if (path.endsWith('/graph-node-ranges')) await this.heldRanges.get(String(body.node_id))
+    if (path === '/graph/source') await this.heldSources.get(String(body.node_id))
+    if (path === '/graph/source') return this.source(this.node(String(body.node_id))) as Result
     if (path.endsWith('/graph-node-ranges')) return this.ranges(this.node(String(body.node_id)), body.paths as string[]) as Result
     if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
     if (path.endsWith('/cdd/progress')) return this.progress.map(message => ({ tool: 'session.graph_trees', message })) as Result
@@ -189,6 +192,14 @@ class FakeFilesServer implements CddApi {
       fidelities,
       commands: {},
     } as GuidanceSelectionData
+  }
+
+  // A node's own lines as graph.source answers them; none for a node no file's lines hold, such as a practice's root.
+  private source(node: SeedNode) {
+    if (!node.file) return null
+    const file = node.file.replace(this.practiceFolder, '')
+    const text = Array.from({ length: node.end - node.start + 1 }, (_, index) => `line ${node.start + index}`).join('\n')
+    return { node: { node_id: node.id, name: node.name, type: node.type, type_label: node.type, practice: '', path: '', source: { file, start_line: node.start, end_line: node.end } }, owner: '', files: [file], text, members: [], heading_folds: [], reaches: [] }
   }
 
   private node(id: string): SeedNode {
@@ -285,6 +296,9 @@ const namesBelow = (page: FilesPage, name: string): string[] => {
   const tree = (page.state.graph.trees ?? []).find(each => each.node.name === name)
   return tree ? page.graph.childrenOf(tree).map(entry => entry.node.name) : []
 }
+// What the Content Viewer shows of the nodes chosen: each one's name, its file and the lines of it.
+const partsOf = (page: FilesPage) => page.state.nodes.map(({ name, path, source }) => [name, path, source?.node.source?.start_line, source?.node.source?.end_line])
+const ACTIVATE_PART = ['activate', TICKET_CODE, 460, 465]
 const entryNamed = (page: FilesPage, name: string): ExplorerEntryData => {
   const found = (entries: ExplorerEntryData[]): ExplorerEntryData | undefined =>
     entries.map(entry => (entry.node.name === name ? entry : found(page.graph.childrenOf(entry)))).find(Boolean)
@@ -527,74 +541,147 @@ describe('Open Several Files From Graph Nodes', () => {
       return shown
     }
 
-    it('should open ticket.py at lines 460 to 465 when the Person selects Ticket.activate', async () => {
+    it('should show lines 460 to 465 of ticket.py alone when the Person selects Ticket.activate', async () => {
       const { page, stop } = await selectedActivate()
       stop()
-      expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 460, end: 465 }]])
+      expect([partsOf(page), page.state.openPath]).toEqual([[ACTIVATE_PART], ''])
     })
 
-    it('should read ticket.py with its folds', async () => {
+    it('should read the comments and links of ticket.py beside those lines, and not its folds', async () => {
       const { page, server, stop } = await selectedActivate()
       stop()
-      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, folds: true, rules: false })
-      expect(page.state.file?.path).toBe(TICKET_CODE)
+      expect(server.posted('/file').at(-1)?.body).toMatchObject({ path: TICKET_CODE, folds: false, rules: false })
+      expect(page.state.nodes[0]?.file?.path).toBe(TICKET_CODE)
     })
 
-    it('should open ticket.py and board.py both when the Person also selects Board.reread', async () => {
+    it('should show the lines of Ticket.activate, then those of Board.reread, when the Person also selects Board.reread', async () => {
       const { page, stop } = await selectedActivate()
       await page.graph.toggle(entryNamed(page, 'Board'))
       await page.graph.select(entryNamed(page, 'reread'), true)
       await settled()
       stop()
-      expect([page.state.openPath, page.state.moreFiles.map(file => file.path)]).toEqual([TICKET_CODE, [BOARD_CODE]])
+      expect(partsOf(page)).toEqual([ACTIVATE_PART, ['reread', BOARD_CODE, 286, 289]])
     })
 
-    it('should keep board.py open, after ticket.py, when the Person also selects Board.reread before the lines of Ticket.activate arrive', async () => {
-      const shown = await showingGraph()
-      const { page, server, stop } = shown
-      await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
-      await page.graph.toggle(entryNamed(page, 'Ticket'))
-      await page.graph.toggle(entryNamed(page, 'Board'))
-      const releaseActivate = server.holdRanges('ticket-activate')
+    it('should keep Ticket.activate first when the Person also selects Board.reread before the lines of Ticket.activate arrive', async () => {
+      const { page, server, stop } = await showingGraph()
+      for (const name of ['Clean Engineering', 'Ticket', 'Board']) await page.graph.toggle(entryNamed(page, name))
+      const releaseActivate = server.holdSource('ticket-activate')
       const activate = page.graph.select(entryNamed(page, 'activate'))
       await page.graph.select(entryNamed(page, 'reread'), true)
       releaseActivate()
       await activate
       await settled()
       stop()
-      expect([page.state.openPath, page.state.moreFiles.map(file => file.path)]).toEqual([TICKET_CODE, [BOARD_CODE]])
+      expect(partsOf(page)).toEqual([ACTIVATE_PART, ['reread', BOARD_CODE, 286, 289]])
+    })
+
+    it('should show the lines of two nodes of one file, each as a part of its own', async () => {
+      const { page, stop } = await selectedActivate()
+      await page.graph.select(entryNamed(page, 'close'), true)
+      await settled()
+      stop()
+      expect(partsOf(page)).toEqual([ACTIVATE_PART, ['close', TICKET_CODE, 538, 555]])
+    })
+
+    it('should show Ticket.close alone when the Person selects it without Ctrl', async () => {
+      const { page, stop } = await selectedActivate()
+      await page.graph.select(entryNamed(page, 'close'))
+      await settled()
+      stop()
+      expect(partsOf(page)).toEqual([['close', TICKET_CODE, 538, 555]])
+    })
+
+    it("should show the node's lines in the file the page lists, when the graph names it from its practice's folder", async () => {
+      const server = Object.assign(new FakeFilesServer(), { practiceFolder: 'space/' })
+      const { page, stop } = await showingGraph(server)
+      for (const name of ['Clean Engineering', 'Ticket']) await page.graph.toggle(entryNamed(page, name))
+      await page.graph.select(entryNamed(page, 'activate'))
+      stop()
+      expect(partsOf(page)).toEqual([ACTIVATE_PART])
+    })
+
+    it('should tell the other windows of the nodes selected, with the lines they sit in', async () => {
+      const { server, stop } = await selectedActivate()
+      stop()
+      const said = server.posted('/windows/publish').filter(({ body }) => body.topic === 'selection').map(({ body }) => JSON.parse(String(body.payload)))
+      expect(said.at(-1)).toEqual({ nodeIds: ['ticket-activate'], files: [{ path: TICKET_CODE, start: 460, end: 465, nodeId: 'ticket-activate' }] })
     })
   })
 })
 
-describe('Fold Open Files To Selected Nodes', () => {
-  // Opening the lines asked for, with every other fold closed, is the source view's own (space/guidance_panel/app/knowledge-graph/knowledge-graph-pane.test.tsx,
-  // "should fold everything with Monaco's Fold All"); the page asks it for the lines of every node selected in the file.
-  describe('with Ticket.activate selected and ticket.py open', () => {
-    it('should ask the source view to open Ticket.close too once the Person also selects it', async () => {
-      const { page, stop } = await showingGraph()
-      await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
-      await page.graph.toggle(entryNamed(page, 'Ticket'))
+describe('Show File Explorer And Content Viewer As Panes', () => {
+  describe('with Ticket.activate shown, chosen in the graph list', () => {
+    async function showingActivate(showViewer = () => undefined as void) {
+      const server = new FakeFilesServer()
+      const page = new FilesPage(server, linkTo('checkout-flow', LINK), showViewer)
+      const stop = openedInPanel(page)
+      await settled()
+      page.showScope('all')
+      page.fileBar.show('graph')
+      await settled()
+      for (const name of ['Clean Engineering', 'Ticket']) await page.graph.toggle(entryNamed(page, name))
       await page.graph.select(entryNamed(page, 'activate'))
-      await page.graph.select(entryNamed(page, 'close'), true)
+      await settled()
+      return { page, server, stop }
+    }
+
+    it('should turn the Content Viewer on for it', async () => {
+      const showViewer = vi.fn()
+      const { stop } = await showingActivate(showViewer)
+      stop()
+      expect(showViewer).toHaveBeenCalledOnce()
+    })
+
+    it('should mark it chosen in every tree', async () => {
+      const { page, stop } = await showingActivate()
+      stop()
+      expect([page.nodes.ids, page.graph.isSelected(entryNamed(page, 'activate'))]).toEqual([['ticket-activate'], true])
+    })
+
+    it('should open the whole of ticket.py with lines 460 to 465 in view when the Person presses Whole file', async () => {
+      const { page, stop } = await showingActivate()
+      await page.nodes.openWholeFile(page.state.nodes[0]!)
       await settled()
       stop()
-      expect(page.linesShownIn(TICKET_CODE)).toEqual([
-        { start: 460, end: 465 },
-        { start: 538, end: 555 },
-      ])
+      expect([page.state.nodes, page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([[], TICKET_CODE, [{ start: 460, end: 465 }]])
+    })
+
+    it('should show the whole of story-map.md, and mark no node, when the Person presses story-map.md in the file list', async () => {
+      const { page, stop } = await showingActivate()
+      await page.open(STORY_MAP)
+      await settled()
+      stop()
+      expect([page.state.nodes, page.state.openPath, page.nodes.ids]).toEqual([[], STORY_MAP, []])
+    })
+
+    it('should show the nodes another window selected, with the rules the graph list holds for them', async () => {
+      const { page, stop } = await showingActivate()
+      await page.open(STORY_MAP)
+      await page.nodes.follow({ nodeIds: ['ticket-activate'], files: [] })
+      page.nodes.acceptRules(nodeId => page.graph.rulesHeld(nodeId))
+      stop()
+      expect([partsOf(page), page.state.nodes[0]?.rules.map(rule => rule.slug)]).toEqual([[ACTIVATE_PART], ACTIVATE_RULES.map(rule => rule.slug)])
     })
   })
 })
 
 describe('Open Every File Of A Folder Node', () => {
   describe("with checkout-flow's graph shown", () => {
-    it('should open ticket.py and board.py, the files below it, when the Person selects the Clean Engineering root', async () => {
+    it('should show the lines it covers in ticket.py and board.py when the Person selects the Clean Engineering root', async () => {
       const { page, stop } = await showingGraph()
       await page.graph.select(entryNamed(page, 'Clean Engineering'))
       await settled()
       stop()
-      expect([page.state.openPath, page.state.moreFiles.map(file => file.path), page.linesShownIn(BOARD_CODE)]).toEqual([TICKET_CODE, [BOARD_CODE], [{ start: 104, end: 397 }]])
+      expect(partsOf(page)).toEqual([['Clean Engineering', TICKET_CODE, 106, 670], ['Clean Engineering', BOARD_CODE, 104, 397]])
+    })
+
+    it('should keep one part for each file when the page reads the nodes again', async () => {
+      const { page, stop } = await showingGraph()
+      await page.graph.select(entryNamed(page, 'Clean Engineering'))
+      await page.nodes.readAgain()
+      stop()
+      expect(page.state.nodes.map(node => [node.path, node.file?.path])).toEqual([[TICKET_CODE, TICKET_CODE], [BOARD_CODE, BOARD_CODE]])
     })
   })
 })
@@ -788,16 +875,10 @@ describe("Open A Relationship's Member In Its Own File", () => {
       return shown
     }
 
-    it('should open ticket.py at the lines close covers when the Person selects close there', async () => {
+    it("should show the lines close covers in ticket.py, and none of the step's own file, when the Person selects close there", async () => {
       const { page, stop } = await selectedInvokedClose()
       stop()
-      expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 538, end: 555 }]])
-    })
-
-    it("should mark no line of the step's own file", async () => {
-      const { page, stop } = await selectedInvokedClose()
-      stop()
-      expect(page.linesShownIn(STORY_MAP)).toEqual([])
+      expect(partsOf(page)).toEqual([['close', TICKET_CODE, 538, 555]])
     })
 
     it("should draw close under one closed invokes row below the step, which the Person opens", async () => {
@@ -815,12 +896,10 @@ describe("Open A Relationship's Member In Its Own File", () => {
 })
 
 describe('Show Rules Only When Asked', () => {
-  describe('with Rules off and Ticket.activate selected in the graph, which reads ticket.py with its folds', () => {
+  describe('with Rules off and ticket.py open', () => {
     it('should show no broken rule in ticket.py', async () => {
       const { page, stop } = await showingGraph()
-      await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
-      await page.graph.toggle(entryNamed(page, 'Ticket'))
-      await page.graph.select(entryNamed(page, 'activate'))
+      await page.open(TICKET_CODE)
       await settled()
       stop()
       expect([page.state.reads.rules, page.state.file?.violations]).toEqual([false, []])
@@ -929,44 +1008,19 @@ describe('See Rules Under Node', () => {
 
 describe('Open Violation In Files App Source', () => {
   describe("with activate's rules open in checkout-flow's graph", () => {
-    it('should open ticket.py at lines 460 to 465 when the Person selects the broken rule', async () => {
+    it('should show activate with that rule chosen when the Person selects the broken rule', async () => {
       const { page, stop } = await showingGraph()
       await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
       await page.graph.toggle(entryNamed(page, 'Ticket'))
       await page.graph.selectRule(entryNamed(page, 'activate'), ACTIVATE_RULES[0]!)
       await settled()
       stop()
-      expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 460, end: 465 }]])
-    })
-
-    // Found on 2026-12-02 (e2e tier): a session working in a folder of the project, such as story-review in review, names
-    // a violation's file from its practice's source root (.context/story-map.md), and selecting the rule opened a file
-    // the project does not hold, so the file view stayed on Opening.
-    describe("with the broken rule naming ticket.py from its practice's source root, kanban/ticket.py", () => {
-      it('should open the listed space/kanban/ticket.py at lines 460 to 465 when the Person selects the rule', async () => {
-        const { page, stop } = await showingGraph()
-        await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
-        await page.graph.toggle(entryNamed(page, 'Ticket'))
-        await page.graph.selectRule(entryNamed(page, 'activate'), ruleOf('keep-operations-small-focused', 'violating', [{ ...ACTIVATE_TOO_LONG, location: 'kanban/ticket.py' }]))
-        await settled()
-        stop()
-        expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 460, end: 465 }]])
-      })
+      expect([partsOf(page), page.state.nodes[0]?.rule]).toEqual([[ACTIVATE_PART], 'keep-operations-small-focused'])
     })
 
     // Found on 2026-11-22 (e2e tier): a rule that requires a judge lists a candidate, and the graph view treated it as a
-    // rule that found nothing: no message on hover, and selecting it opened the node, not the candidate's lines.
+    // rule that found nothing, with no message on hover.
     describe('with a rule that requires a judge listing activate as a candidate', () => {
-      it("should open ticket.py at the candidate's lines, 462 to 463, when the Person selects the rule", async () => {
-        const { page, stop } = await showingGraph()
-        await page.graph.toggle(entryNamed(page, 'Clean Engineering'))
-        await page.graph.toggle(entryNamed(page, 'Ticket'))
-        await page.graph.selectRule(entryNamed(page, 'activate'), ACTIVATE_CANDIDATE)
-        await settled()
-        stop()
-        expect([page.state.openPath, page.linesShownIn(TICKET_CODE)]).toEqual([TICKET_CODE, [{ start: 462, end: 463 }]])
-      })
-
       it("should show the candidate's message when the Person hovers over the rule", () => {
         expect(ruleTitleOf(ACTIVATE_CANDIDATE)).toBe('Rule use-intention-revealing-names: activate may not say why it exists')
       })

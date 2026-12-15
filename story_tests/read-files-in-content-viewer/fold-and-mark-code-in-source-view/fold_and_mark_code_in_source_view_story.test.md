@@ -101,7 +101,7 @@ Requested 2026-11-16 by the person: "when selecting a step in code mode expand t
 Requested by the person on 2026-11-16.
 
 *Given* ticket.py is open at its first line  
-*When* the Person selects Ticket.close, which covers lines 538 to 560  
+*When* the Person selects Ticket.close, which covers lines 538 to 560, and presses Whole file  
 *Then* the source view marks lines 538 to 560 as selected  
   *And* a node that covers the whole file marks no lines
 
@@ -110,7 +110,7 @@ Requested by the person on 2026-11-16.
 Requested 2026-11-16 by the person: "The selected node on text viewer - make it a single orange range line to the side; no shading of text required." Only the page marks lines: `space/guidance_panel/app/content-viewer/file-marks.spec.ts`.
 
 *Given* ticket.py is open at its first line  
-*When* the Person selects Ticket.close, which covers lines 538 to 560  
+*When* the Person selects Ticket.close, which covers lines 538 to 560, and presses Whole file  
 *Then* one orange line runs beside lines 538 to 560, in the margin between the line numbers and the text  
   *And* the text of lines 538 to 560 is not shaded
 

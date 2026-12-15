@@ -86,8 +86,8 @@ Found by Ryder (ryder-06): the folds come from the session's graph, which a sess
 
 The lines of a node selected in the Knowledge Graph app, its comments and its broken rules are marked on the source view's lines, which a rendered page has none of.
 
-*Given* the Person selects, in the Knowledge Graph app, a story of *.context/story-map.md*
-*When* the Files app opens *story-map.md* at that story's lines
+*Given* the Content Viewer shows a story of *.context/story-map.md*, chosen in the Knowledge Graph app
+*When* the Person presses Whole file beside *story-map.md*
 *Then* it opens in the source view with those lines shown, and Rendered a press away
 
 #### Scenario: Show only the source view for a file with no rendered form

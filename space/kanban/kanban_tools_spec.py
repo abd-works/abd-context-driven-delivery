@@ -867,7 +867,7 @@ with description("the board tools") as self:
             # (S) Person --> View Fidelity Files
             with it("should list the files a pattern finds there"):
                 files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="bdd-behavior")["python"]
-                expect(files).to(equal([{"path": (self.outside / "src" / "visits_spec.py").as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "python", "fidelities": [], "is_listed": True, "is_session_work": False, "hidden_by_formats": []}]))
+                expect(files).to(equal([{"path": (self.outside / "src" / "visits_spec.py").as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "python", "fidelities": [], "is_listed": True, "is_in_changes": False, "hidden_by_formats": []}]))
 
             # (S) Person --> View Fidelity Files, a path that names its module
             with it("should list the files a named part of the path finds there, in folders at any depth"):
@@ -875,7 +875,7 @@ with description("the board tools") as self:
                 model.parent.mkdir(parents=True)
                 model.write_text("# Visits\n", encoding="utf-8")
                 files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="clean-engineering-model")["markdown"]
-                expect(files).to(equal([{"path": model.as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_session_work": False, "hidden_by_formats": []}]))
+                expect(files).to(equal([{"path": model.as_posix(), "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_in_changes": False, "hidden_by_formats": []}]))
 
         with context("with a fidelity's markdown generated"):
             with before.all:
@@ -895,7 +895,7 @@ with description("the board tools") as self:
 
             with it("should list the file with whether it exists"):
                 files = self.project.call("fidelity-progress.files", ticket="pet-visits", fidelity="stories-story-map")["markdown"]
-                expect(files).to(equal([{"path": "docs/.context/story-map.md", "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_session_work": False, "hidden_by_formats": []}]))
+                expect(files).to(equal([{"path": "docs/.context/story-map.md", "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_in_changes": False, "hidden_by_formats": []}]))
 
             # (S) Person --> View Fidelity Files: the page opens tabs in the order Python sends the formats.
             with it("should send the formats in the order files are shown, markdown before code, and the diagram last"):
@@ -1032,8 +1032,8 @@ with description("the board tools") as self:
                 expect(self.files_under_workpath["notes/plain.txt"]["is_listed"]).to(equal(False))
 
             # A folder that is no git repository has no branch to change a file, so its own work is what a fidelity holds.
-            with it("should say a file a fidelity holds is the session's own work in a folder that is no repository"):
-                expect([self.files_under_workpath[".context/sign-up-sketch.md"]["is_session_work"], self.files_under_workpath["notes/plain.txt"]["is_session_work"]]).to(equal([True, False]))
+            with it("should say a file a fidelity holds is in Changes in a folder that is no repository"):
+                expect([self.files_under_workpath[".context/sign-up-sketch.md"]["is_in_changes"], self.files_under_workpath["notes/plain.txt"]["is_in_changes"]]).to(equal([True, False]))
 
             # Reported 2026-11-18 (Nov 18 demo): the Files app opened without the sketch just written, as no fidelity
             # declares it, so a practice selected hid it.

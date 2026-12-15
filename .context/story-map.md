@@ -1663,6 +1663,8 @@ Each UI is a pane below the guidance panel and a panel of one application, the m
 
 #### (S) Person --> Show File Explorer And Content Viewer As Panes
 
+The Content Viewer is the one place source shows, for a file or for the nodes chosen in any pane; choosing a node turns it on (2026-12-15, the person, in place of the Knowledge Graph app's own source view).
+
 #### (S) Person --> Show Story Explorer As Pane
 
 The Story Explorer is a pane as well as a page of the rendered design canvas: one wrapper, the *StoryExplorerWindow*, puts it under the panel and keeps it in step with the other panes, and the canvas draws the same explorer (2026-12-07, "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas").
@@ -1746,6 +1748,7 @@ Observed: selecting a node shows its file, lines and text in a read-only editor,
 ### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md#story-open-several-files-from-graph-nodes)
 
 Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
+Changed (2026-12-15, the person: "the KG shouldn't have its own copy of the content viewer; this IS the content viewer; just scope to node(s) not files"): a node selected in the Knowledge Graph app or the File Explorer shows in the Content Viewer as its own lines, with its file's name and its rules above them; several nodes show one below another, and each opens its whole file with a press.
 
 Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
 
@@ -1781,7 +1784,7 @@ Observed (checked 2026-11-10): each violation that names a file and line shows a
 
 Replaces Open Violation In Files App Source (2026-12-06).
 
-Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
+Observed: selecting a violating rule shows the node in the Content Viewer with a banner naming the rule and message, and highlights the lines the hit names (`SourceView.tsx`, `shared/graph/graph-selection.ts` `selectionForRule`, `knowledge-graph-pane.test.tsx` "should show the violation banner, highlight the source").
 
 #### (S) Person --> Copy Correct Prompt
 

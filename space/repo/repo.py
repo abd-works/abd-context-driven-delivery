@@ -24,7 +24,7 @@ from space.repo.new_repository import NewRepository
 logger = logging.getLogger(__name__)
 
 # A file git reports as changed that is the hook server's running log, not work: it never blocks a switch or a close.
-_RUNTIME_LOG = "events.log"
+RUNTIME_LOG = "events.log"
 # The names a default branch goes by, the newer first: a repository made before git named its first branch main has master.
 _DEFAULT_BRANCH_NAMES = ("main", "master")
 
@@ -404,7 +404,7 @@ class WorkingTree:
     def _is_runtime_log(self, porcelain_line: str) -> bool:
         raw = porcelain_line[3:] if len(porcelain_line) >= 3 else porcelain_line
         name = raw.split(" -> ")[-1].replace("\\", "/").strip()
-        return Path(name).name == _RUNTIME_LOG
+        return Path(name).name == RUNTIME_LOG
 
     @property
     def is_merging(self) -> bool:

@@ -113,3 +113,10 @@
 .content-viewer .panel { padding: 0; border: 0; background: transparent; }
 .content-viewer .panel::before { content: none; }
 .content-viewer .panel .source-path { display: none; }
+/* The nodes chosen: each part's file and what opens it, its rules, then its lines. */
+.chosen-node-part + .chosen-node-part { margin-top: var(--space-md); padding-top: var(--space-xs); border-top: 1px solid var(--border); }
+.chosen-node-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-sm); font-size: var(--text-xs); }
+.chosen-node-path { color: var(--muted); font-family: var(--font-mono); overflow-wrap: anywhere; }
+.content-viewer .chosen-node-head button { padding: 1px 0; border-color: transparent; background: transparent; color: var(--select); font-size: var(--text-xs); }
+.content-viewer .chosen-node-head button:hover { text-decoration: underline; }
+.content-viewer .chosen-node-head .chosen-node-name { color: var(--text); font-size: var(--text-sm); font-weight: 600; text-align: left; }

@@ -7,8 +7,8 @@ import './content-viewer.css'
 import { SCROLLING_PANE } from './file-source-view'
 import { FilePanesView } from './open-files-view'
 
-// The Content Viewer pane: the files open in the page and nothing else, each opened by the File Explorer, the Knowledge
-// Graph app or a link in another file. What went wrong shows here only while the File Explorer, which shows it, is off.
+// The Content Viewer pane: the nodes chosen in any pane, each as its own lines, or the files open whole, and nothing
+// else. What went wrong shows here only while the File Explorer, which shows it, is off.
 export function ContentViewerPane({ page, tellsFailures }: { page: FilesPage; tellsFailures: boolean }) {
   return (
     <div className={`files-ui content-viewer ${SCROLLING_PANE}`}>

@@ -1,5 +1,5 @@
 # harness/content_viewer
-The *Content Viewer* is the pane that shows the files of the nodes open in it, the selected node's file first, scrolled to the node's lines. Each node written on a file's lines carries one *NodeCallout* for each of its edges, of any kind and any practice, and following one opens the other node's lines in place under the line, or selects it for every pane.
+The *Content Viewer* is the pane that shows the nodes chosen in any pane, each as its own lines with its file and its rules above them, or a file chosen, whole. Each node written on a file's lines carries one *NodeCallout* for each of its edges, of any kind and any practice, and following one opens the other node's lines in place under the line, or selects it for every pane.
 
 The viewer keeps no state of its own: the files open are its *Pane*'s open nodes, what it shows is filtered by the guidance panel's selection and the graph's filter and show rules, and a node followed or selected goes to the Pane, which puts it on the session for the other panes.
 

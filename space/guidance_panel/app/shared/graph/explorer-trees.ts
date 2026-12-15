@@ -48,6 +48,11 @@ export class ExplorerTrees {
     return found(this.entries, nodeId)?.rules ?? [];
   }
 
+  // The same, telling a node of no rules from a node the trees do not hold, which answers null.
+  rulesHeldBy(nodeId: string): RuleOnNodeData[] | null {
+    return found(this.entries, nodeId)?.rules ?? null;
+  }
+
   // The node nodeId as its entry sends it; none for a node the trees do not hold.
   nodeOf(nodeId: string): NodeData | null {
     return found(this.entries, nodeId)?.node ?? null;

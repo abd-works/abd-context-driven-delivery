@@ -52,7 +52,7 @@ function paneUis(session: string, practicesOn: string | null, nodeFilter: string
   );
   const isExplorerOn = (panel.panes ?? []).some((pane) => pane.kind === 'file-explorer' && pane.is_on);
   return {
-    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphPane practicesOn={practicesOn} nodeFilter={nodeFilter} />),
+    'knowledge-graph': bounded('Knowledge Graph', <KnowledgeGraphPane practicesOn={practicesOn} nodeFilter={nodeFilter} nodes={files.nodes} />),
     'file-explorer': bounded('File Explorer', <FileExplorerPane page={files} look={look} />),
     'content-viewer': bounded('Content Viewer', <ContentViewerPane page={files} tellsFailures={!isExplorerOn} />),
   };

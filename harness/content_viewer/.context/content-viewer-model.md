@@ -30,7 +30,7 @@ The *ContentViewerApp* is the Content Viewer's composition root: its server and 
 
 ### **ContentViewerView**
 
-The *ContentViewerView* shows the files of the nodes open in its Pane, the selected node's file first, scrolled to the node's lines. The ContentViewerView asks the *FileManagerClientGenerated* for each file as the graph gives it (*FileGeneratedFromGraph*), and draws it with the views the Files app has today: the source view with its folds and change bars, and the rendered page.
+The *ContentViewerView* shows the nodes chosen in any pane, one below another in the order they were chosen: each one's file, its rules, and its own lines of that file, with the whole file a press away. A file chosen shows whole. The ContentViewerView asks the *FileManagerClientGenerated* for each file as the graph gives it (*FileGeneratedFromGraph*), and draws it with the views the Files app has today: the source view with its folds and change bars, and the rendered page.
 
 The ContentViewerView follows the other panes through its *Pane*: on the Session's change it asks the Pane to follow, then draws the Pane's open nodes. As the parent, a node a person selects in a file, or a callout followed, goes to the Pane's select, which puts it on the Session for the other panes. It keeps none of the page store it replaces (reads, linked, moreFiles, collapsedFiles, openAnchor, graph.selected).
 
