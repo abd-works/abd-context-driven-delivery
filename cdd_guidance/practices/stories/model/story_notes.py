@@ -1,4 +1,5 @@
-"""NotesListing. A list a story's notes hold under a heading of its own, such as its Domain terms or its Evidence."""
+"""NotesListing. A list a story's notes hold under a heading of its own, such as its Domain terms or its Evidence.
+DescribedNotes. The notes under a heading of a scenarios file with a description written in, every other section kept."""
 
 from __future__ import annotations
 
@@ -53,3 +54,43 @@ class NotesListing:
             return None
         level = len(headed[at][1].group(1))
         return headed[at][0], next((line for line, found in headed[at + 1:] if len(found.group(1)) <= level), len(self._lines))
+
+
+class DescribedNotes:
+    """*DescribedNotes* are the notes under a heading of a scenarios file, a story's or a sub-epic's, with a description
+    written in: the description's text before its first heading takes the place of the notes' text before theirs, each
+    section the description heads takes the place of the notes' section of the same heading, or follows the others when
+    the notes have none, and every other section stays as written. A description of one paragraph then keeps the
+    Domain terms and Evidence the notes hold under their own headings (card df1025fcc70a)."""
+
+    def __init__(self, notes: str) -> None:
+        self._notes = notes
+
+    def described(self, description: str) -> str:
+        """The notes with description written in."""
+        paragraph, given = _parted(description)
+        _held_paragraph, held = _parted(self._notes)
+        by_heading = {key: section for key, section in given}
+        sections = [by_heading.pop(key, section) for key, section in held]
+        sections += [section for key, section in given if key in by_heading]
+        parts = ["\n".join(part).strip("\n") for part in (paragraph, *sections)]
+        return "\n\n".join(part for part in parts if part)
+
+
+def _parted(text: str) -> Tuple[List[str], List[Tuple[str, List[str]]]]:
+    """The lines of text before its first heading, and each section after it: the words of its heading, cased alike,
+    with its lines, which run to the next heading as high as its own or higher."""
+    lines = text.splitlines()
+    headed = [(at, found) for at, line in enumerate(lines) if (found := _HEADING.match(line))]
+    if not headed:
+        return lines, []
+    sections: List[Tuple[str, List[str]]] = []
+    at = 0
+    while at < len(headed):
+        start, found = headed[at]
+        level = len(found.group(1))
+        after = next((each for each in range(at + 1, len(headed)) if len(headed[each][1].group(1)) <= level), len(headed))
+        end = headed[after][0] if after < len(headed) else len(lines)
+        sections.append((found.group(2).casefold(), lines[start:end]))
+        at = after
+    return lines[:headed[0][0]], sections

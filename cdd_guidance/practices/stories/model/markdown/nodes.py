@@ -27,6 +27,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, actors_in
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
+from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, described_under, has_map_structure, is_outline, read_at, read_map, read_node
@@ -324,13 +325,21 @@ class OutlinedNode:
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "edit_description":
-            read.description_text = arguments["description"].strip()
+            read.description_text = self._described(read, arguments["description"])
         elif operation == "change_actor":
             read.actors = actors_in(arguments["actor"])
         elif operation == "change_kind" and isinstance(read, Story):
             read.story_type = StoryType(arguments["kind"])
         else:
             raise OwnLinesNotWritten(self, operation)
+
+    def _described(self, read: "StoryNode", description: str) -> str:
+        """What read says under its heading once description is written in: in a scenarios file, the notes with the
+        description in place of what they say before their first heading, every section headed below it kept
+        (*DescribedNotes*); on a story map, description alone."""
+        if read.span_heading is None:
+            return description.strip()
+        return DescribedNotes("\n".join(read.span_under)).described(description)
 
 
 class MarkdownStory(OutlinedNode, Story):

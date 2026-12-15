@@ -33,7 +33,11 @@ from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFI
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
+from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
+
+# The fact the notes under a story's heading in a scenarios file are kept in.
+_NOTES_FACT = "notes"
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -235,9 +239,16 @@ class OpenedStoryMap(OpenedSections):
             holding = self._map_holding(part)
             raise StoryMapEditRefused(part, "edit_description", f"{self.file} names {part.name} under no heading of its own" + (f"; edit its description through {holding.file}, which holds it" if holding is not None else ""))
         self._refuse_headings_held(part, [*((node, None) for node in nodes), *places])
-        described, text = {"description": part.description_text}, part.description_text
+        described, text = {"description": part.description_text}, self._notes_described(part, [*nodes, *(node for node, _place in places)])
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "edit_description", described)) for node, place in places]
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "edit_description", described), lambda in_graph: in_graph.given_notes(part.read_path, text), None, headings))
+
+    def _notes_described(self, part: StoryNode, nodes: list[Node]) -> str:
+        """The notes the first of nodes holding notes holds, with part's description written in (*DescribedNotes*), as
+        the edit writes them under the heading in this file: the graph's node keeps the sections the description did
+        not name, such as its Domain terms."""
+        held = next((node.get_fact(_NOTES_FACT) for node in nodes if node.has_fact(_NOTES_FACT)), "")
+        return DescribedNotes(held or "").described(part.description_text)
 
     def _refuse_headings_held(self, part: StoryNode, spans: list[tuple[Node, Location | None]]) -> None:
         """Refuse part's description (*StoryMapEditRefused*) when it holds a heading the file of one of spans, each a
