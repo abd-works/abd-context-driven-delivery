@@ -16,6 +16,7 @@ from harness.markdown.markdown import MarkdownText
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
     from harness.graph.graph import Node, PracticeNodes
+    from harness.guidance.guidance import PracticeGuidance
 
 # The edge a file's File node holds each node read from it by.
 _FILE_HOLDS = "holds"
@@ -293,10 +294,18 @@ class MovedInGraph:
         self._tree_placed_again()
 
     def _drop(self, dropped: list[Node]) -> None:
-        """Drop dropped from the graph, with every edge of any practice to or from one, found by node (#203)."""
+        """Drop dropped from the graph, with every edge of any practice to or from one, found by node (#203). The tree of
+        each other practice a dropped edge joined is placed again too, since a node there lists the nodes such edges led
+        to under the group named for their kind, as a DDD class lists the steps that name it: left as it was, the tree
+        listed a removed step whose edge was gone, and opening the class in the explorer failed (card 79d402375658)."""
+        joined: dict[str, PracticeGuidance] = {}
         for practice_opened in self._nodes.graph.practices.opened.values():
-            practice_opened.reading.in_graph.edge_index.drop_touching(dropped)
+            for edge in practice_opened.reading.in_graph.edge_index.drop_touching(dropped):
+                joined.update((end.practice.key, end.practice) for end in (edge.parent, edge.child) if end.practice is not None)
         self._nodes.drop(dropped)
+        joined.pop(self._nodes.root.practice.key, None)
+        if joined:
+            self._nodes.graph.practices.rebuild_trees(list(joined.values()))
 
     def kept_as_read(self, parents: list[Node]) -> None:
         """Keep the file's text, its heading sections, the order its nodes sit in under its File node and each of
