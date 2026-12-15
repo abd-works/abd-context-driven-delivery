@@ -10,6 +10,8 @@ import gc
 import os
 from pathlib import Path
 
+from harness.process.interpreter_turns import short_turns
+
 # How many more objects the server makes than it frees before the collector walks its young ones; Python's 700 set off
 # two or three collections of every object made since the graph was loaded in each node edit, about 250 ms of it.
 YOUNG_OBJECTS_COLLECTED_AFTER = 10_000
@@ -41,7 +43,8 @@ def main() -> None:
     lanes = ServerLanes.from_serving(daemon.home, daemon.address)
     host = McpHost.from_refs(refs, repo=str(source), lanes=lanes, home=daemon.home) if refs else McpHost.from_repo(source, lanes, daemon.home)
     daemon.this_process.import_guidance(toolsets)
-    HttpEndpoints(host).serve(daemon, listener)
+    with short_turns():
+        HttpEndpoints(host).serve(daemon, listener)
 
 
 def _arguments() -> argparse.Namespace:
