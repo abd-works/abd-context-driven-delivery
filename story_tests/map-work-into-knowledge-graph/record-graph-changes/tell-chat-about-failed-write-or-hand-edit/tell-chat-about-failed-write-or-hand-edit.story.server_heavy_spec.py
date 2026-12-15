@@ -75,9 +75,15 @@ class _MapProject:
         self.chat = _ChatSentTo()
         self._chat_reached = patch("space.session.session_graph.Chat.load", return_value=self.chat)
         self._chat_reached.start()
-        self.answered("sessions.switch", name=_SESSION, create=True)
-        self.answered("fidelity-session-output.choose_format", session=_SESSION_FILE, practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
-        self.answered("story-map.show", from_a_view=True, file=_STORY_MAP)
+        try:
+            self.answered("sessions.switch", name=_SESSION, create=True)
+            self.answered("fidelity-session-output.choose_format", session=_SESSION_FILE, practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
+            self.answered("story-map.show", from_a_view=True, file=_STORY_MAP)
+        except BaseException:
+            # A project that never opened is left before its failure is raised, so the faked chat does not stay faked for
+            # the examples after it.
+            self.leave()
+            raise
 
     def leave(self) -> None:
         self._chat_reached.stop()
@@ -120,7 +126,9 @@ with description("Tell Chat About Failed Write Or Hand Edit") as self:
         self.project = _MapProject()
 
     with after.each:
-        self.project.leave()
+        # A before.each that failed made no project: the example then fails with that failure, not with this hook's.
+        if hasattr(self, "project"):
+            self.project.leave()
 
     with context("An edit on a file changed by hand reads the file again and keeps the hand edit"):
         with before.each:

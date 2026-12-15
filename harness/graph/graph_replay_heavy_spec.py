@@ -54,7 +54,7 @@ def _drawn(text: str) -> str:
 
 class _StoppedProject:
     """A throwaway project whose server stopped with change 5 written in the story map and not in its drawing, whose
-    drawing a hand changes after the next server's load read it and before that load replays the log."""
+    drawing, as that server drew it, a hand changes after the next server's load and before that load replays the log."""
 
     def __init__(self) -> None:
         self.root = ThrowawayProject().root
@@ -77,10 +77,14 @@ class _StoppedProject:
         GraphReads.refresh = self._counted_refresh()
 
     def _hand_edit_then_replay(self):
+        """The replay as the graph loads, after a hand changes the drawing: first the graph holds the drawing's render
+        stamp as the server that drew it left it, since a drawing the graph never wrote holds no hand edit it could tell
+        (*RenderStamps* ``changed_by_hand``), and a graph opened by names reads no drawing as it loads."""
         replayed_once, drawing = self._replayed_once, self.root / _DRAWING
 
         def hand_edited(reads: GraphReads, apart: bool) -> None:
             if not reads._replayed and reads.holds_whole_read:
+                reads._graph.render_stamps.stamp(drawing, drawing.read_text(encoding="utf-8"))
                 drawing.write_text(drawing.read_text(encoding="utf-8").replace("</root>", _HAND_CELL), encoding="utf-8")
             replayed_once(reads, apart)
         return hand_edited
@@ -111,7 +115,9 @@ with description("a graph replaying its change log as a chat's call loads it, on
         self.project.shown_for_a_chat()
 
     with after.each:
-        self.project.leave()
+        # A before.each that failed made no project: the example then fails with that failure, not with this hook's.
+        if hasattr(self, "project"):
+            self.project.leave()
 
     with it("should read no file again inside the call"):
         expect(self.project.refreshed).to(be_empty)
