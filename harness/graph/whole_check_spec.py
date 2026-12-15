@@ -43,12 +43,14 @@ class NamedShop:
     """A shop of one code file, shop/cart.py, whose one operation takes too many parameters, with a graph opened on it by
     names and kept in a session's folder."""
 
-    def __init__(self) -> None:
+    def __init__(self, beside: dict[str, str] | None = None) -> None:
         self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         self.cart = self.root / "shop/cart.py"
         self.cart.parent.mkdir()
         self.cart.write_text(OVER_LIMIT, encoding="utf-8")
+        for name, text in (beside or {}).items():
+            (self.root / name).write_text(text, encoding="utf-8")
         self.opened()
 
     def opened(self) -> None:
@@ -92,6 +94,60 @@ with description("a whole check of a graph opened by names") as self:
 
     with it("should hold the same graph for the next whole check"):
         expect(self.shop.whole()).to(be(self.whole))
+
+# A till that uses the cart, and a file that neither uses the cart nor is used by it.
+TILL = "from shop.cart import Cart\n\n\nclass Till:\n    def ring(self, cart: Cart):\n        return cart\n"
+FAR = "class Far:\n    def go(self):\n        return 1\n"
+
+
+def checked_by_names(shop: NamedShop, paths: list[str], checked: str) -> Path:
+    """Check paths as a validate does, with no read of the whole working copy allowed; where the checked nodes are."""
+    at = shop.root / checked
+    with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
+        shop.names.reads.refreshed(paths, at, practices=["clean_engineering"])
+    return at
+
+
+# Card 23b4b00b0916, the person, 2026-12-15: "why the f would i read every file".
+with description("a check of one file of a graph opened by names") as self:
+    with before.all:
+        self.shop = NamedShop({"shop/till.py": TILL, "shop/far.py": FAR})
+        self.checked = checked_by_names(self.shop, ["shop/cart.py"], "checked.json")
+        self.read = self.shop.names.reads.whole_check.graph.reads.has_read
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should read the file it names"):
+        expect(self.read(self.shop.cart)).to(be_true)
+
+    with it("should read the file that uses what the named file declares"):
+        expect(self.read(self.shop.root / "shop/till.py")).to(be_true)
+
+    with it("should leave unread a file that neither uses the named file nor is used by it"):
+        expect(self.read(self.shop.root / "shop/far.py")).to(be_false)
+
+    with it("should find what is broken in the file it names"):
+        expect(broken_in(self.checked)).to(contain(TOO_MANY_PARAMETERS))
+
+
+with description("a check of the repository after a restart, nothing changed since the last") as self:
+    with before.all:
+        self.shop = NamedShop({"shop/till.py": TILL, "shop/far.py": FAR})
+        checked_by_names(self.shop, ["."], "first.json")
+        self.shop.names.reads.whole_check.let_go()
+        self.checked = checked_by_names(self.shop, ["."], "again.json")
+        self.read = self.shop.names.reads.whole_check.graph.reads.has_read
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should read no file again"):
+        expect([name for name in ("shop/cart.py", "shop/till.py", "shop/far.py") if self.read(self.shop.root / name)]).to(be_empty)
+
+    with it("should report what the last check found broken, from what it kept"):
+        expect(broken_in(self.checked)).to(contain(TOO_MANY_PARAMETERS))
+
 
 def mend_cart(shop: NamedShop) -> None:
     shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")

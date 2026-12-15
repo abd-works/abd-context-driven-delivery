@@ -14,7 +14,6 @@ from typing import TYPE_CHECKING, Callable, Iterator, TypeVar
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WaitedLock
 from harness.graph.change_log import ChangeLogUnreadable
-from harness.graph.changed_uses import ChangedUses
 from harness.graph.explorer import GraphLoaded
 from harness.graph.files_naming import FilesNaming
 from harness.graph.file_lines import long_path
@@ -33,6 +32,7 @@ from harness.graph.saved_graph import SavedFiles, SavedGraph, SavedGraphFile, Sa
 from harness.graph.seed_graph import CheckoutMove, SeedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unchecked_files import FilesNotRead
+from harness.graph.uses_around import UsesAround
 from harness.graph.whole_check import BrokenInFile, WholeCheck
 from harness.process.whole_path import whole_path
 
@@ -147,9 +147,6 @@ class RefreshedFiles:
 # The most files a page's list opens at once: about a second of reading on this repository, while every other call
 # waits; a page listing a folder of hundreds of files leaves the rest not read yet until it opens them.
 FILES_OPENED_AT_ONCE = 10
-# The most files a check reads only around, those changed that bear on them (*ChangedUses*): more of them are used by most
-# of what changed, and a check of a folder that size asks for the whole.
-FILES_READ_AROUND = 20
 
 
 class GraphReads:
@@ -1249,40 +1246,22 @@ class GraphReads:
                 self.give_way()
             self._keep_rules_made_by(made_by)
 
-    def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path | None, apart: bool) -> int:
-        """Write at checked, when the caller reads a document, the nodes of this graph, the one a whole check reads,
-        read from the files and folders at paths, with every broken rule of practices, by their keys, or of every
-        practice, found in them as they read now.
-        The changed files that bear on them are read again first (*ChangedUses*), then each check those practices make
-        over the whole of them runs where it has not yet run on what was read, and their node rules on the nodes written.
-        Answers how many other changed files were left as they were read before, for the check that needs them to read:
-        read after the answer, they kept the server's one interpreter at work for half an hour after each validate, and
-        an edit beside them took 22 s (card 33c0429ed024). None is left when the whole is read (``made_whole``): for a call
-        that answers no chat, whose next read must find it read, for paths that hold more than ``FILES_READ_AROUND``, and
-        for a graph that cannot be held as it was saved."""
+    def checked_at(self, named: list[Path], paths: list[str], practices: list[str] | None, checked: Path | None, apart: bool) -> int:
+        """Check named, the files at paths whose findings no longer stand, on this graph, the one a whole check reads,
+        opened by names as the one beside it: read again each file it read that changed since, read named, then what
+        they use and what uses them (*UsesAround*), and no other file; run the rules of practices, by their keys, or of
+        every practice, on the nodes at paths, and each check over a whole practice on what was read; and write at
+        checked, when the caller reads a document, the nodes at paths with every broken rule found in them. Answers how
+        many files a practice reads the graph has not read, which the checks over a whole practice did not see: a read of
+        every file took this repository four minutes, while every call beside it waited (card 23b4b00b0916)."""
         with self.taken():
-            changed = None if not answers_a_chat() else self._changed_since_held()
-            named = self.files_at(paths, changed or [])
-            if changed is None or len(named) > FILES_READ_AROUND:
-                self.made_whole(apart)
-                changed = now = []
-            else:
-                now = ChangedUses(self._graph, named).bearing_on_named(changed)
-                self._read_around(now, paths, practices, apart)
+            self._made_current_by_names(None, None)
+            self.open_files(named)
+            self.open_files(UsesAround(self._graph, named).files)
+            self._read_around([], paths, practices, apart)
             if checked is not None:
                 CheckedFiles(paths, checked).write(self._graph)
-            return len(set(changed) - set(now))
-
-    def _changed_since_held(self) -> list[str] | None:
-        """The files changed, added or gone since this graph read them, each by its path from the project; none when the
-        whole has to be read again, since no graph of it is held or saved. However many they are, reading those that bear on
-        the files a check names is quicker than reading the whole, which a server does while every call beside it waits."""
-        self._choose_every_practice(Path(self._graph.scope.folder))
-        sources = GraphSources(self._graph)
-        if self._stale_because is not None or self._hold_manifest(sources.key) is not None:
-            return None
-        check = self._graph.manifest.check(sources.key, sources.files)
-        return None if check.files is None else sorted(check.files.files_to_read)
+            return len(self.waiting_among(GraphSources(self._graph).files))
 
     def files_at(self, paths: list[str], changed: list[str] = []) -> list[Path]:
         """The files the graph has read at paths, each a file or a folder, with those of changed, files it has yet to read."""

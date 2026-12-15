@@ -17,7 +17,7 @@ from harness.graph.kept_findings import FINDINGS_FILE_NAME, FileFindings, KeptFi
 from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.rules_code import RULES_OF_PRACTICES
 from harness.graph.rules_not_run import RulesNotRun
-from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedFiles, SavedGraphUnusable
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedFiles, SavedGraph, SavedGraphUnusable
 from harness.graph.seed_graph import SeedGraph
 from harness.process.whole_path import whole_path
 
@@ -110,6 +110,11 @@ class WholeCheck:
         # read for (*KeptFindings*).
         self._kept: tuple[list[str], KeptFindings] | None = None
 
+    @property
+    def graph(self) -> Graph | None:
+        """The graph the checks read, opened by names as the one beside it; none before the first check."""
+        return self._graph
+
     def starts_from(self, kept_in: Path, checkout: Path) -> None:
         """Have the first whole check start from the one checkout saved beside the graph it keeps in kept_in, and read
         again only the files that differ (*SeedGraph*)."""
@@ -144,17 +149,50 @@ class WholeCheck:
                 return BrokenInFile.in_graph(self._graph, file, left)
 
     def _checked(self, paths: list[str], practices: list[str] | None, checked: Path | None, apart: bool) -> int:
-        """Run the rules of practices on what is at paths, as ``GraphReads.checked_at`` does, and keep what they found."""
+        """Run the rules of practices on what is at paths, as ``GraphReads.checked_at`` does, reading only the files
+        whose findings no longer stand, and keep what they found. A file whose findings stand, as one an earlier server
+        checked and nobody changed since, is not read: what it found is written at checked beside what was read."""
         self._graph = graph = self._graph or self._opened()
-        left = graph.reads.checked_at(paths, practices, checked, apart)
+        keys = [key for key in graph.practices.held if practices is None or key in practices]
+        under = self._files_under(paths, keys)
+        left = graph.reads.checked_at([file for file, reading in under.items() if not self._found_stands(reading, file)], paths, practices, apart=apart, checked=checked)
         with graph.reads.taken():
             files = graph.reads.files_at(paths)
-            checked = [key for key in graph.practices.opened if practices is None or key in practices]
-            for key in checked:
+            checked_keys = [key for key in graph.practices.opened if key in keys]
+            for key in checked_keys:
                 self._judged.update({(key, file): judged for file, judged in self._judged_now(key, files).items()})
                 self._found_earlier().drop(key, [graph.manifest.file_key.name_of(file) for file in files])
-            self._keep_checked(graph, checked, files)
+            self._keep_checked(graph, checked_keys, files)
+            if checked is not None:
+                self._write_kept(checked, [file for file in under if not graph.reads.has_read(file)], checked_keys)
         return left
+
+    def _files_under(self, paths: list[str], practices: list[str]) -> dict[Path, list[str]]:
+        """Each file at paths, a file or a folder from the graph's folder, that one of practices reads, with the keys of
+        those that read it."""
+        names = self._names
+        held, is_read_by = names.practices.held, names.reads.files_not_read.is_read_by
+        tops = [whole_path(Path(names.folder) / path) for path in paths]
+        found = {}
+        for file in map(whole_path, GraphSources(names).files_of(practices)):
+            reading = [key for key in practices if is_read_by(held[key], file)] if any(file == top or top in file.parents for top in tops) else []
+            if reading:
+                found[file] = reading
+        return found
+
+    def _found_stands(self, practices: list[str], file: Path) -> bool:
+        """Whether what this check, or an earlier server's, found the rules of each of practices say of file stands, so
+        reading it again would find the same."""
+        earlier, name = self._found_earlier(), self._names.manifest.file_key.name_of(file)
+        return all(self._stands(key, file) or ((kept := earlier.of(key, name)) is not None and kept.stands(file)) for key in practices)
+
+    def _write_kept(self, checked: Path, files: list[Path], practices: list[str]) -> None:
+        """Add to the nodes written at checked the violations an earlier server's check found in files, which stand and
+        this check did not read."""
+        earlier, key = self._found_earlier(), self._names.manifest.file_key
+        kept = {practice: [violation for file in files if (found := earlier.of(practice, key.name_of(file))) is not None and found.stands(file) for violations in found.by_node.values() for violation in violations] for practice in practices}
+        if any(kept.values()):
+            SavedGraph.from_file(checked).with_violations(kept).written_at(checked)
 
     def _keep_checked(self, graph: Graph, practices: list[str], files: list[Path]) -> None:
         """Add what the rules of practices found in files, which a check just named, to what is kept for the next server,
@@ -171,7 +209,7 @@ class WholeCheck:
                 state = key.state_of(key.name_of(file))
                 if state is not None and live.has_judged(file, nodes):
                     found[practice][key.name_of(file)] = FileFindings.of(state, nodes, has_nodes=bool(nodes))
-        self._found_earlier().add(found)
+        self._found_earlier().add(found, graph.manifest.file_key)
 
     def _judged_now(self, practice: str, files: list[Path]) -> dict[Path, FileJudged]:
         """What the rules of practice found in each of files, as the whole holds them."""
@@ -421,8 +459,8 @@ class WholeCheck:
         graph.reads.let_go()
 
     def _opened(self) -> Graph:
-        """A graph of the same practices, with instances of its own, on the same folder, patterns and overlays, opened
-        from what the last whole check saved, here or, where none did, in the checkout it starts from."""
+        """A graph of the same practices, with instances of its own, on the same folder, patterns and overlays, opened by
+        names as the one beside it."""
         names = self._names
         graph = type(names)([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in names.practices.held])
         graph.kept_in = self._folder
@@ -432,9 +470,8 @@ class WholeCheck:
         if names.patterns_project is not None:
             graph.use_patterns_of(names.patterns_project)
         graph.overlays = names.overlays
-        graph.reads.saving.once_written = lambda: self._keep_found(graph)
         graph.kept_in.mkdir(parents=True, exist_ok=True)
-        graph.reads.open_saved(names.scope.folder, self._seed)
+        graph.reads.open_names(names.scope.folder)
         return graph
 
     @property

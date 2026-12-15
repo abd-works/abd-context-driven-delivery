@@ -432,6 +432,15 @@ class SavedGraph:
             practices[node.practice] = saved
         return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment, self.log_position, self.rendered)
 
+    def with_violations(self, found: dict[str, list[Violation]]) -> SavedGraph:
+        """This saved graph keeping found too, violations by the key of the practice they were found in, as a check
+        writes what an earlier one found in the files it did not read."""
+        practices = dict(self.practices)
+        for key, violations in found.items():
+            saved = practices.get(key) or SavedPractice(key)
+            practices[key] = SavedPractice.from_fields(saved.name, saved.source_root, saved.root_facts, saved.nodes, saved.edges, [*saved.violations, *violations])
+        return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, self.judgment, self.log_position, self.rendered)
+
     @classmethod
     def from_graph(cls, graph: Graph, files: list[str] | None = None, practices: list[str] | None = None) -> SavedGraph:
         """The graph as it is now; with files, only the nodes read from them, and the folders, two levels deep, of every
@@ -673,8 +682,8 @@ class SavedFiles:
         return any(self._names(place.file.replace("\\", "/")) for place in node.other_places if place.file)
 
     def _names(self, file: str) -> bool:
-        """Whether file is one of the named files or sits under a named folder."""
-        return any(file == item or file.startswith(f"{item}/") for item in self._named or [])
+        """Whether file is one of the named files or sits under a named folder; every file sits under ``.``, the top."""
+        return any(item in (".", "") or file == item or file.startswith(f"{item}/") for item in self._named or [])
 
     def kept_root_facts(self, in_graph: PracticeNodes) -> NodeFacts:
         """The facts about one practice as a whole, kept on its root, that a save keeps: every one in a save of the whole
