@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, Callable, NamedTuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.edit_write import EditWrite
@@ -390,30 +390,57 @@ class Aggregate(SectionNode, Module):
         """Make the entity at the path entity, one this aggregate holds, its root, the one way into it, and every root it
         has until now an entity inside it, on their cards and in their code; answer the aggregate. Naming one of two
         roots an aggregate holds keeps that one and makes the other an entity. Its repository keeps the new root, and one
-        called after the old root is called after the new. A path that is no entity or root of this aggregate is refused
-        before any line is written (*AggregateRuleBroken*)."""
-        parts, held = AggregateParts(self._graph_node), self.persisted_on.edges.direct_children(self._graph_node)
+        called after the old root is called after the new. A path that is no entity or root of this aggregate, and a
+        repository name another block of it already has, are refused before any line is written (*AggregateRuleBroken*),
+        so a refusal never leaves the aggregate half changed."""
+        held = self.persisted_on.edges.direct_children(self._graph_node)
         becoming = next((each for each in held if each.path == LinkText(entity).path), None)
         roots = [each for each in held if each.type == "EntityRoot"]
         if becoming is not None and roots == [becoming]:
             return self
         if becoming is None or becoming.type not in ("Entity", "EntityRoot"):
             raise AggregateRuleBroken("change_root", f"{entity!r} is no entity of {self.graph_path}; add it with aggregate.new_entity, or make a value object an entity with domain-class.set_stereotypes")
-        leaving, now, repository = [each for each in roots if each is not becoming], becoming.path, parts.repository
-        kept = [edge.child for edge in self._graph_node.practice.reading.in_graph.edge_index.from_parent("accesses", repository)] if repository is not None else []
-        was = next((each for each in leaving if each in kept), leaving[0] if leaving else None)
-        relinks = repository is not None and was is not None and becoming not in kept
-        was_path, named_after_was = (was.path, repository.name == f"{was.name}Repository") if repository is not None and was is not None else ("", False)
-        repository_path, becoming_name = repository.path if repository is not None else "", becoming.name
-        marks = [(each.path, False) for each in leaving] + [(now, True)]
-        for path, is_root in marks:
+        leaving = [each for each in roots if each is not becoming]
+        repository_kept = self._repository_kept(AggregateParts(self._graph_node).repository, leaving, becoming, held)
+        for path, is_root in [(each.path, False) for each in leaving] + [(becoming.path, True)]:
             block = self._block_at(path)
             block._marked(root_marks(block.stereotypes_held, is_root))
-        if relinks:
-            self._block_at(repository_path).relink("accesses", was_path, now)
-        if named_after_was:
-            self._block_at(repository_path).rename(f"{becoming_name}Repository")
+        repository_kept()
         return self
+
+    def _repository_kept(self, repository: Any, leaving: list[Any], becoming: Any, held: list[Any]) -> Callable[[], None]:
+        """The edits that have repository, the aggregate's, keep becoming, the new root, once the roots are marked:
+        the root it keeps of leaving, else whatever it keeps, relinked to becoming, or becoming linked when it keeps
+        none; and called after becoming when it was called after the root it kept. Each is checked now, before any line
+        is written (``_name_free_for``)."""
+        if repository is None:
+            return lambda: None
+        kept = [edge.child for edge in self._graph_node.practice.reading.in_graph.edge_index.from_parent("accesses", repository)]
+        was = next((each for each in leaving if each in kept), leaving[0] if leaving else None)
+        old = next((each.path for each in kept if each in leaving), kept[0].path if kept else "")
+        name, path, now, keeps_new = f"{becoming.name}Repository", repository.path, becoming.path, becoming in kept
+        renamed = was is not None and repository.name == f"{was.name}Repository"
+        if renamed:
+            self._name_free_for(repository, name, held)
+
+        def made() -> None:
+            if old and not keeps_new:
+                self._block_at(path).relink("accesses", old, now)
+            elif not keeps_new:
+                self._block_at(path).link("accesses", now)
+            if renamed:
+                self._block_at(path).rename(name)
+
+        return made
+
+    def _name_free_for(self, repository: Any, name: str, held: list[Any]) -> None:
+        """Refuse change_root before any line is written when another block of the aggregate, one of held, is already
+        called name, the name its repository takes after the new root (*AggregateRuleBroken*): a refusal after the roots
+        were marked would leave the repository keeping the new root under the old root's name."""
+        path = repository.path_named(name)
+        taken = next((each for each in held if each is not repository and each.path == path), None)
+        if taken is not None:
+            raise AggregateRuleBroken("change_root", f"its repository {repository.path} is called after the root, so it would be called {name}, and {taken.path} already has that name; rename {taken.path} first")
 
     def _block_at(self, path: str) -> DomainClass:
         """The building block at path, named by this aggregate's file when that writes it, else by its own."""

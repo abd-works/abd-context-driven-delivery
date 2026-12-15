@@ -5,7 +5,7 @@ import html
 import time
 
 from expects import be_below, contain, equal, expect
-from mamba import after, before, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, DOCUMENT, DomainOnGraph
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOBoundedContextMap
@@ -14,6 +14,12 @@ from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
 
 # The bookshop whose Order aggregate holds two roots, Order and Payment.
 _TWO_ROOTS = BOOKSHOP.replace("#### Payment <<Entity>>", "#### Payment <<Aggregate Root>> <<Entity>>")
+# The two-root bookshop with a block of the Order aggregate already called PaymentRepository, the name the repository
+# takes after Payment once Payment is the root.
+_PAYMENT_REPOSITORY = "#### PaymentRepository <<Domain Service>>\n\n------\n----\n+ keep(payment: Payment): void\n\n"
+_NAME_TAKEN = _TWO_ROOTS.replace("#### OrderPlaced <<Domain Event>>", _PAYMENT_REPOSITORY + "#### OrderPlaced <<Domain Event>>")
+# The two-root bookshop whose repository keeps no root: its card writes no member of the root's type.
+_KEEPS_NO_ROOT = _TWO_ROOTS.replace("+ << aggregation >> orders: Collection<Order>\n----\n+ load(orderId: OrderId): Order\n", "----\n+ count(): int\n")
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
 _EDIT_TARGET_S = 5.0
 
@@ -62,3 +68,41 @@ with description("an aggregate holding two roots, whose root is changed to one o
 
     with it("should draw the other root as an entity on the whiteboard"):
         expect(self.whiteboard).to(contain("*«Entity»*\\n**Order**"))
+
+    with context("with a block already called as its repository would be after the root it names"):
+        with before.all:
+            self.taken = DomainOnGraph(text=_NAME_TAKEN)
+            self.refusal = ""
+            try:
+                self.taken.edited("ordering/order", "change_root", "ordering/order/payment")
+            except ValueError as refused:
+                self.refusal = str(refused)
+
+        with after.all:
+            self.taken.removed()
+
+        with it("should refuse the change naming the block that has the repository's new name"):
+            expect(self.refusal).to(contain("ordering/order/payment-repository"))
+
+        with it("should leave the document as it was"):
+            expect(self.taken.text).to(equal(_NAME_TAKEN))
+
+        with it("should leave the knowledge graph holding what a read of the document gives"):
+            expect(self.taken.held).to(equal(self.taken.read_afresh))
+
+    with context("with a repository that keeps no root"):
+        with before.all:
+            self.keeping = DomainOnGraph(text=_KEEPS_NO_ROOT)
+            self.keeping.edited("ordering/order", "change_root", "ordering/order/payment")
+
+        with after.all:
+            self.keeping.removed()
+
+        with it("should mark the root it names as the aggregate's root"):
+            expect(self.keeping.text).to(contain("#### Payment <<Aggregate Root>> <<Entity>>\n"))
+
+        with it("should have the repository keep the root it names"):
+            expect(self.keeping.text).to(contain("+ load(paymentId: PaymentId): Payment\n"))
+
+        with it("should leave the knowledge graph holding what a read of the document gives"):
+            expect(self.keeping.held).to(equal(self.keeping.read_afresh))
