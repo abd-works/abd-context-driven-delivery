@@ -22,9 +22,11 @@ names its cells anew on every render draws the same cards again under other name
 would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under another
 name, one the file did not hold. On a whiteboard the element left out is one whose id a render gave
 (``ElementId.is_given_by_a_render``): an element a person drew there, or one whose id does not tell, is kept, since a
-card too many can be deleted and a lost one is gone. A cell with no words on it, such as an arrow, cannot be told apart
-that way: it is kept when the render drew at least half of the file's other cells under the names the file gives them,
-which is a format that keeps its names, and left out otherwise. A cell or element the render names by its id as one it
+card too many can be deleted and a lost one is gone. In a draw.io drawing too, a cell a person drew is kept, told by
+the form of the id the draw.io editor gives it. A cell a render drew with no words on it, such as an arrow, cannot be
+told drawn again by its words: it is kept when the render drew at least half of the file's other cells under the names
+the file gives them, which is a format that keeps its names, and left out otherwise; a person's own, such as a sketch,
+is always kept. A cell or element the render names by its id as one it
 takes off (``Rendered.rewritten``), such as the actor of a story that has none now, is left out too, wherever a person
 moved it and whatever they wrote on it, and named as dropped. Nothing else here asks who made a cell or a line: whether
 a person added it or an earlier render drew it plays no part.
@@ -128,7 +130,7 @@ class KeptDocument:
         taken_off = [name for name in held if name in self._rewritten and name not in drawn]
         only_in_file = [
             name for name in before.get("order", list(held))
-            if name in held and name not in drawn and name not in taken_off and name not in again and (held[name].get("text") or keeps_names)
+            if name in held and name not in drawn and name not in taken_off and name not in again and (held[name].get("text") or keeps_names or not ElementId.read(name).is_given_by_a_render)
         ]
         moved = [] if self._layout_kept else [name for name in held if name in drawn and any(held[name].get(side) != drawn[name].get(side) for side in _PLACE if side in held[name])]
         dropped = [f"{name} '{held[name].get('text', '')}', taken off by the render" for name in taken_off]

@@ -13,7 +13,7 @@ inside its bounded context, is measured from the container's corner, so it stays
 the file does not hold, round cards the person placed, is drawn round them with the room the render gives it, behind
 every other cell. A cell only the file holds is put back on the page; one whose words the render drew under another
 name, or one with no words on a page whose cells the render named anew, is left out, so it is not drawn twice, and
-named as dropped. A cell the render names as one it takes off (``taken_off``), by its exact id, such as the actor of a
+named as dropped, unless a person drew it in the draw.io editor, which gives its cells ids of a form of its own. A cell the render names as one it takes off (``taken_off``), by its exact id, such as the actor of a
 story that has none now, is left out wherever the person put it, and named as dropped; a person's own cell that says the
 same words has another id, and stays. Unless the render placed the file's cells itself (``layout_kept``), when each stays
 where it put it.
@@ -22,6 +22,7 @@ where it put it.
 from __future__ import annotations
 
 import copy
+import re
 import xml.etree.ElementTree as ET
 from collections.abc import Collection
 from typing import Dict, List, Optional, Tuple
@@ -33,6 +34,9 @@ _PAGE_CELLS = frozenset({"0", "1"})
 _LAYER = "1"
 _SIDES = ("x", "y")
 _SIZES = ("width", "height")
+# The id the draw.io editor gives a cell a person draws: twenty random characters, then a number. A render's is a number
+# or the words of what it draws.
+_EDITOR_ID = re.compile(r"[A-Za-z0-9_-]{20}-\d+")
 
 
 def _words_of(cell: ET.Element) -> str:
@@ -144,11 +148,12 @@ class _PageKept:
             if name in self._drawn.cells:
                 continue
             words = _words_of(cell)
+            own = _EDITOR_ID.fullmatch(name) is not None
             if name in self._taken_off:
                 self.dropped.append(f"{name} '{words}', taken off by the render")
-            elif words and words in self._said:
+            elif not own and words and words in self._said:
                 self.dropped.append(f"{cell.get('id')} '{words}', drawn again as {self._said[words]}")
-            elif not words and not self._keeps_names:
+            elif not own and not words and not self._keeps_names:
                 self.dropped.append(f"{cell.get('id')} '', with no words, on a page whose cells the render named anew")
             else:
                 self._drawn.root.append(copy.deepcopy(cell))
