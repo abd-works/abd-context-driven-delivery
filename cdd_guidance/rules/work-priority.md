@@ -23,10 +23,18 @@ Use this order whenever you choose what comes next, put a card on the prompt que
 4. **Speed, then memory, then disk space**, because a person feels a wait first.
 5. **The shorter job**, so something useful is finished sooner.
 
+**Group and find the cause before fixing.** Put failures and slow calls into themes and find the root cause of each before changing code, because fixing them one at a time as they appear (whack-a-mole) leaves the cause in place and the failures keep coming. The strategies of the prompt queue say how, so follow them and do not repeat them here (`queue-planning.strategy` reads one by its name):
+
+- `bug-fix`: failures, slowness and memory, with how to group them and find the cause.
+- `spike-proof-of-concept`: the cause is still unknown after about an hour.
+- `brownfield-current-state`: nobody knows how the area is meant to work.
+
+Level 1 is the one exception: stop the harm first, then find its cause the same way.
+
 **Keep the order honest:**
 
 - When unsure between two levels, choose the higher, because ranking a serious fault too low costs more than looking at a small one early.
 - Only level 1 interrupts work already started. Switching for anything less leaves two things half done.
 - Rank again when the facts change, such as a rare failure that turns out to be common, or a way around that stops working.
-- Fix an error met while working a card within that card. Put it on the queue by itself only when it belongs to somebody else's area.
+- Fix an error met while working a card within that card, at its cause. Put it on the queue by itself only when it belongs to somebody else's area.
 - Say in one line which level a card has and why, so the person can correct it.

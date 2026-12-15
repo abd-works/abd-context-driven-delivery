@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.ddd.model.building_blocks import plain_name
+from cdd_guidance.practices.ddd.model.event_list import event_named
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
@@ -20,6 +21,8 @@ _HEADING = f"## {EVENT_MAP}"
 _EVENT, _EMITTED, _CONSUMED = "event", "emitted by", "consumed by"
 # A bar between two cells, but for one a cell writes as text.
 _BAR = re.compile(r"(?<!\\)\|")
+# An entry of a map written as a list, in any of markdown's bullets.
+_LISTED = re.compile(r"\s*[-*+]\s+(?P<said>.+)")
 # What a cell that names nobody writes.
 _NOBODY = "—"
 _NAMES_NOBODY = re.compile(r"[-–—]*|none|n/a", re.IGNORECASE)
@@ -72,10 +75,10 @@ class EventMapSection:
         for at, line in enumerate(self._lines):
             if line.strip().startswith("|"):
                 entries.extend(self._table_line(at, line))
-            elif line.strip().startswith("- ") and ":" in line:
-                name, _, rest = line.strip()[2:].partition(":")
+            elif (listed := _LISTED.match(line)) is not None and ":" in line:
+                name, _, rest = listed["said"].partition(":")
                 emitted, _, consumed = rest.partition("consumed by")
-                entries.append(_Entry(at, name.strip(), emitted.replace("emitted by", "").strip(" ;"), consumed.strip()))
+                entries.append(_Entry(at, event_named(name), emitted.replace("emitted by", "").strip(" ;"), consumed.strip()))
         return entries
 
     def _table_line(self, at: int, line: str) -> list[_Entry]:
@@ -89,7 +92,7 @@ class EventMapSection:
         if not any(re.sub(r"[-:]", "", cell) for cell in cells):
             return []
         said = {column: cells[place] if place < len(cells) else "" for column, place in self._columns.items()}
-        name = plain_name(said[_EVENT])
+        name = event_named(said[_EVENT])
         consumed = said.get(_CONSUMED, "")
         return [_Entry(at, name, said[_EMITTED], "" if _NAMES_NOBODY.fullmatch(consumed) else consumed)] if name else []
 
@@ -210,18 +213,34 @@ class EventMapSection:
 
     def _written(self, entry: _Entry) -> str:
         """entry's line as it now says its event: the line itself while the edit did not change what it says, else with
-        its name, its aggregate or its consumers written again."""
+        its name, its aggregate or the consumers the edit changed written again, every other word as it was."""
         line, event = self._lines[entry.at], entry.event
         now = event.map_entry()
         if now == entry.as_read:
             return line
-        if not self._columns:
-            return f"- {now}"
         was, said = _parts(entry.as_read), _parts(now)
-        cells = {column: said[column] or _NOBODY for column in self._columns if said[column] != was[column]}
-        if _EVENT in cells:
-            cells[_EVENT] = self._cell(line, _EVENT).replace(was[_EVENT], said[_EVENT])
+        consumed = self._consumers_written(entry, was[_CONSUMED], said[_CONSUMED])
+        if not self._columns:
+            named = line.replace(was[_EVENT], said[_EVENT], 1).replace(was[_EMITTED], said[_EMITTED], 1) if was[_EMITTED] else line.replace(was[_EVENT], said[_EVENT], 1)
+            if said[_CONSUMED] == was[_CONSUMED]:
+                return named
+            above, _, _ = named.partition("consumed by")
+            return f"{above.rstrip(' ;')}; consumed by {consumed}" if consumed else above.rstrip(" ;")
+        cells = {column: self._cell(line, column).replace(was[column], said[column]) for column in (_EVENT, _EMITTED) if said[column] != was[column]}
+        if said[_CONSUMED] != was[_CONSUMED] and _CONSUMED in self._columns:
+            cells[_CONSUMED] = consumed or _NOBODY
         return self._with_cells(line, cells)
+
+    @staticmethod
+    def _consumers_written(entry: _Entry, was: str, now: str) -> str:
+        """Who reacts to entry's event now, each the edit kept as the person wrote it there, with the words beside it."""
+        before, after = was.split(", ") if was else [], now.split(", ") if now else []
+        written = [each.strip() for each in entry.consumed.split(",") if each.strip()]
+        if len(written) != len(before):
+            return now
+        if len(before) == len(after):
+            return ", ".join(held.replace(old, new) if old in held else held if old == new else new for held, old, new in zip(written, before, after))
+        return ", ".join(written[before.index(each)] if each in before else each for each in after)
 
     def _new_line(self, event: "DomainEvent") -> str:
         """The line that lists event, in the shape of the section."""

@@ -6,7 +6,6 @@ another block (card 593fe059c14b)."""
 from __future__ import annotations
 
 import re
-from difflib import SequenceMatcher
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.ddd.model.card_node_lines import ends_card
@@ -35,16 +34,11 @@ class WholeCard:
         self._rendered = _without_blank_end(sections.map.card_rendered(card)) if card is not None else []
         self._held = self._lines_held() if card is not None else []
 
-    @property
-    def _all_lines(self) -> list[str]:
-        reading = self._node.practice.reading
-        return [line.rstrip("\r\n") for line in reading.graph.file_texts.of(reading.root / self._file)]
-
     def _lines_held(self) -> list[str]:
         """Its lines from its heading to the next card, the aggregate's own lines or a rule below it."""
         held: list[str] = []
         is_fenced = False
-        for line in self._all_lines[self._line - 1:]:
+        for line in self._node.practice.reading.lines_of(self._file)[self._line - 1:]:
             if held and not is_fenced and ends_card(line):
                 break
             is_fenced ^= _FENCE.match(line) is not None
@@ -53,14 +47,6 @@ class WholeCard:
         while not is_fenced and held and _RULE.match(held[-1]):
             held = _without_blank_end(held[:-1])
         return held
-
-    @property
-    def words(self) -> list[str]:
-        """Each line on it that no part of the block says, with its line in the document."""
-        said = {_plain(line) for line in self._rendered}
-        opcodes = SequenceMatcher(None, self._rendered, self._held, autojunk=False).get_opcodes()
-        own = [at for tag, _start, _end, start, end in opcodes if tag != "equal" for at in range(start, end)]
-        return [f"{self._file} line {self._line + at}: {self._held[at].strip()}" for at in own if self._held[at].strip() and _plain(self._held[at]) not in said]
 
     def written_plain(self) -> None:
         """Write it as a render does, so the edit of the document finds each of its lines."""
@@ -78,10 +64,6 @@ class WholeCard:
         if held != written:
             texts = self._node.practice.reading.graph.file_texts
             NodeLines(self._node, texts, Location(self._file, line, line + len(held) - 1)).write_over(written)
-
-
-def _plain(line: str) -> str:
-    return re.sub(r"[\s*_`]", "", line)
 
 
 def _without_blank_end(lines: list[str]) -> list[str]:

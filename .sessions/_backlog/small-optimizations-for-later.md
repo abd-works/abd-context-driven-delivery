@@ -12,7 +12,6 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 - board.show failed with PermissionError on a story test file of a worktree another chat was removing (2026-12-15, C:\dev\abd-cdd-kanban-planning-practice, read from space/kanban/ticket.py, _has_files). Opening the board again once the worktree is gone works. Wanted: the board opens anyway and leaves out the file it cannot read.
 
 **Rare cases of a file edited by hand, to triage later** (the person, 2026-12-15: hand edits are the exception, and AI can repair one)
-- A hand edit is lost, with nobody told, when a CDD edit of the same node was refused after it began writing and is then made again. Seen with ooad-class.move_to of a class whose import line carries a new comment, and with ooad-class.rename to a name with a space. Cause: FileTexts.put_back, harness/graph/file_texts.py 415. Graph fixes it now if the fix is small; take it off this list then.
 - A person's own `* approx ...` bullet under an epic is written over by the epic's estimate.
 - A person's comments on a domain event's properties are erased by domain-event.set_payload, and an event listed with extra words beside its name keeps its old name or consumer after a change. Domain design pushes what already works; what is left stays here.
 

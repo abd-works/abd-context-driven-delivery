@@ -11,6 +11,7 @@ from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryD
 from cdd_guidance.practices.ddd.model.aggregate_lines import AggregateLines
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, owner_from, plain_name
 from cdd_guidance.practices.ddd.model.card_node_lines import leaves_card
+from cdd_guidance.practices.ddd.model.event_list import CONSUMES, EMITS, INTEGRATIONS, part_opened
 from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSection, card_in_root, cards_of
 from cdd_guidance.practices.ddd.model.markdown.event_map import EVENT_MAP, EventMapSection
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
@@ -36,15 +37,14 @@ _GROUP = re.compile(r"^\*([^*].*?)\*$")
 
 # The part of an aggregate's section that holds its cards, beside its arcs and its events.
 _CARDS = "cards"
-_EVENT_LISTS = ("emits", "consumes")
-_PART_AT = {CARD.strip(): _CARDS, "integrations:": "integrations", "emits events:": "emits", "consumes events:": "consumes"}
+_EVENT_LISTS = (EMITS, CONSUMES)
 
 
 def _parts_in_order(lines: list[str]) -> list[str]:
     """The parts of an aggregate's section in the order lines write them, as a person may write its arcs above its
     cards."""
-    found = (part for line in lines for opening, part in _PART_AT.items() if line.strip().lower().startswith(opening))
-    return list(dict.fromkeys(found))
+    found = (_CARDS if line.strip().startswith(CARD.strip()) else part_opened(line) for line in lines)
+    return [part for part in dict.fromkeys(found) if part]
 
 
 class AggregateSection:
@@ -86,14 +86,14 @@ class AggregateSection:
         if aggregate.description:
             written.extend([*aggregate.description.split("\n"), ""])
         own = AggregateLines(aggregate)
-        parts = {_CARDS: self._root_lines(), "integrations": own.arc_lines(), "emits": own.emitted_lines(), "consumes": own.consumed_lines()}
+        parts = {_CARDS: self._root_lines(), INTEGRATIONS: own.arc_lines(), EMITS: own.emitted_lines(), CONSUMES: own.consumed_lines()}
         # An edit writes each list apart from what follows it, as a person does, so an event added to a list stays in it.
         in_order = aggregate.parts_written(list(parts))
         for part, following in zip(in_order, [*in_order[1:], ""]):
             written.extend(parts[part])
             if parts[part] and written[-1] and (aggregate.keeps_order or following not in _EVENT_LISTS):
                 written.append("")
-        if (parts["emits"] or parts["consumes"]) and written[-1]:
+        if (parts[EMITS] or parts[CONSUMES]) and written[-1]:
             written.append("")
         return written
 

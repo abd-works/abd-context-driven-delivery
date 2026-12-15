@@ -48,6 +48,7 @@ from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, Agg
 from cdd_guidance.practices.ddd.model.block_in_code import DECLARED_BESIDE_THE_AGGREGATE, BlockInCode
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.event_edits import refused_when_twice
+from cdd_guidance.practices.ddd.model.event_list import EventList
 from cdd_guidance.practices.ddd.model.event_name import EventName
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
@@ -795,6 +796,10 @@ class Aggregate(SectionNode, Module):
         at = next((index for index, each in enumerate(self.classes) if each is before), len(self.classes))
         self.classes.insert(at, card)
 
+    def events_listed(self, part: str) -> EventList:
+        """Its list of part, the events it emits or those it reacts to; begun when its text writes none."""
+        return self.event_lists.setdefault(part, EventList.begun(part))
+
     def publish(self, name: str) -> None:
         """Publish the event called name."""
         if self.root is None:
@@ -854,6 +859,8 @@ class Aggregate(SectionNode, Module):
         self.group: str | None = None
         # The events the aggregate reacts to, which another aggregate's root emits.
         self.consumed_events: list[str] = []
+        # The lists its text writes of the events it emits and reacts to, by which of the two, with a person's words.
+        self.event_lists: dict[str, EventList] = {}
         # The path of each of its building blocks that code declares, which the knowledge graph gives a map drawn from
         # it (*GraphDomainMap*); the aggregate view draws a block designed at tactics only when code declares it.
         self.coded_blocks: set[str] = set()
@@ -1020,6 +1027,7 @@ class Aggregate(SectionNode, Module):
         self.description = self.description or earlier.description
         self.group = self.group or earlier.group
         self.consumed_events = self.consumed_events or list(earlier.consumed_events)
+        self.event_lists = self.event_lists or earlier.event_lists
         self._take_root_words_from(earlier)
         held = SamePlaces(earlier.classes)
         for place, card in enumerate(self.classes):

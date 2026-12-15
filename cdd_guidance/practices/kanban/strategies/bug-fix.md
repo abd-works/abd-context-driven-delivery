@@ -1,6 +1,6 @@
 # Bug fix
 
-**When it fits:** something that should work does not, and the right behaviour is known.
+**When it fits:** something that should work does not, or is too slow or uses too much memory, and the right behaviour is known.
 
 **Increment:** none. The defect belongs to a story an increment already delivered.
 
@@ -20,6 +20,16 @@ A bot is tactical when every one of its defects has a named failing case, and st
 
 ## Cards
 One card for each cause, not one for each symptom. Cut it to the smallest case that shows the defect.
+
+With two or more defects, or a second one in an area just fixed, find the causes before cutting any card that changes code. Fixing each one as it appears (whack-a-mole) leaves the cause in place, so the next failure comes from the same spot and each fix makes the code harder to follow.
+
+1. **Gather** every failure known in the area: the queue, the Backlog, the logs, the judges' reports and the defects already fixed there.
+2. **Group them into themes.** A theme is one plain sentence saying what goes wrong in all of them, such as "an edit to one format marks the others as written". Group by what goes wrong, not by screen or file.
+3. **Find the root cause of each theme.** Reproduce two of its failures and follow each to the line where it starts. For slowness or memory, take the cause from a profile, never from a guess. It is the root cause when it explains every failure in the theme; a failure it does not explain goes to another theme.
+4. **Predict one more failure** the cause should produce, and try it. When it fails as predicted, the cause is right; when it does not, look again.
+5. **Cut one card for the cause**, listing the failures it should end. Its tests are those failures. Fix it where it starts, not in each place it shows.
+
+Only a failure that is losing work now is stopped before its cause is known, and the card for the cause stays open.
 
 ## Practices
 1. Reproduce it, then write the failing test, with one or both of:
@@ -42,6 +52,7 @@ When they run, as the [planning guide](../planning.md#8-say-when-the-tests-run) 
 - Find the story the defect breaks before changing code. If no scenario covers it, that gap is part of the fix.
 - The test must fail for the right reason first. Never weaken a test to make it pass.
 - If the first fix fails, make the case smaller. Do not widen the change.
+- When a second fix in one place does not hold, or a fix brings out a new failure beside it, stop fixing. The cause is still there, or the design is wrong: go back to the themes, and take a design change to whoever leads the work.
 
 ## Change strategy when
 - The cause is unknown after about an hour: [spike](spike-proof-of-concept.md), asking what the cause is.
