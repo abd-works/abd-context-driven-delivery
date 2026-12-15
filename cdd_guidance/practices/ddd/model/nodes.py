@@ -653,12 +653,18 @@ class Aggregate(SectionNode, Module):
     code_shapes = ("· {name} ===", '· {name}"""')
 
     @classmethod
-    def called(cls, name: str, description: str, root: str = "") -> Aggregate:
-        """A new aggregate called name that keeps description true, with the card of root, its root, when it is named."""
+    def called(cls, name: str, description: str, root: str = "", identity: str = "") -> Aggregate:
+        """A new aggregate called name that keeps description true, with the card of root, its root, when it is named,
+        holding identity, the property that names it, when that is given; an identity with no root to name is refused
+        (*AggregateRuleBroken*)."""
+        if identity and not root:
+            raise AggregateRuleBroken(f"adding {name}", f"identity {identity!r} names a root, and none is given")
         aggregate = cls(name, 1)
         aggregate.description, aggregate.keeps_order = description.strip(), True
         if root:
-            aggregate.classes.append(DomainClass.from_stereotypes(root, ["Aggregate Root", "Entity"]))
+            card = DomainClass.from_stereotypes(root, ["Aggregate Root", "Entity"])
+            card.properties = [cls._property_declared(root, identity)] if identity else []
+            aggregate.classes.append(card)
         return aggregate
 
     def load_root(self) -> None:
@@ -1056,12 +1062,12 @@ class BoundedContext(SectionNode, Module):
     """The aggregates this context opens: each format's context names its own format's aggregate."""
     # The graph keeps who owns the context, which its label writes after its name, so a drawing's ids are known.
     graph_facts = (*Module.graph_facts, "owner")
-    child_kinds = {"Aggregate": {"description": str, "root": str}, "BoundedContext": {"owner": str, "description": str}}
+    child_kinds = {"Aggregate": {"description": str, "root": str, "identity": str}, "BoundedContext": {"owner": str, "description": str}}
     movable_under = ("BoundedContext",)
     document_edits = frozenset({"new_aggregate", "new_bounded_context", "new_context_after", "move_under", "move_to_top", "set_dependencies"})
     fact_tools = {"mappedTo": "aggregate.link"}
     tool_details = {
-        "new_aggregate": "Its description is what the aggregate keeps true; its root is the name of the entity that is its only way in, given a card at the model fidelity.",
+        "new_aggregate": "Its description is what the aggregate keeps true; its root is the name of the entity that is its only way in, given a card at the model fidelity; identity is the property that names the root, such as `orderId: OrderId`, as aggregate.new_entity_root takes it, and needs a root.",
         "new_bounded_context": "It is nested in this one; its owner is who keeps it, such as `custom` or a vendor.",
     }
 
@@ -1168,7 +1174,7 @@ class BoundedContext(SectionNode, Module):
                 sections.map.put_context(added, beside or sections.map.context_after_nested(described))
                 return
             beside = sections.aggregate(self._line_of(sibling)) if sibling is not None and sibling.type == kind else None
-            described.put_aggregate(Aggregate.called(add.name, fields.get("description", ""), fields.get("root", "")), beside)
+            described.put_aggregate(Aggregate.called(add.name, fields.get("description", ""), fields.get("root", ""), fields.get("identity", "")), beside)
 
         self.document_edited(f"new_{Name(kind).snake}", edit)
         self._added = next(each for each in self.persisted_on.edges.direct_children(self._graph_node) if each.type == kind and each.local_name == Name(add.name).kebab)
