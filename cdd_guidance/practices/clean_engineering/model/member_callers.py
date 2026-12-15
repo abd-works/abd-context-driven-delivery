@@ -54,7 +54,6 @@ class MemberCallers:
         self._find_arguments()
         for file, lines in self.overrides.lines_not_told.items():
             self._left_lines.setdefault(file, set()).update(lines)
-        self._carded = references.other_cards_naming(member.name)
 
     @property
     def _index(self) -> "CodeIndex":
@@ -87,11 +86,10 @@ class MemberCallers:
     @property
     def left_alone(self) -> list[str]:
         """Each line that names the member on an object the code does not say the class of, `work/use.py line 6:
-        job.run()`, or declares it where the code does not say whether it overrides the member, and each that cards it on a second card of the class, the first hundred, then how many more there
-        are; then each file that could not be read."""
+        job.run()`, or declares it where the code does not say whether it overrides the member, the first hundred, then how many more
+        there are; then each file that could not be read."""
         held = {file: {place.line for place in self._left.get(file, ())} | self._left_lines.get(file, set()) for file in (*self._left, *self._left_lines)}
         lines = [(file, line) for file in sorted(held) for line in sorted(held[file])]
-        lines = [*((file, line) for file, carded in self._carded.items() for line in carded), *lines]
         named = [f"{self._references.relative(file)} line {line}: {self._references.texts.of(file)[line - 1].strip()}" for file, line in lines[:_MOST_NAMED]]
         if rest := lines[_MOST_NAMED:]:
             named.append(f"and {len(rest)} more lines, in {len({file for file, _line in rest})} files")

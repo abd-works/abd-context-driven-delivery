@@ -229,29 +229,53 @@ class ClassReferences:
         """Each file whose imports bring in the class the file declared declares as name, and those passing it on."""
         return self._importers(name, declared, {})
 
-    def other_cards_naming(self, member: str) -> dict[Path, list[int]]:
-        """The lines that card a member called member of the class on a card that is not the one the graph holds the
-        class on, by model document: a module's documents may card a class twice, and an edit writes one of the two."""
-        held = self._places.get("markdown")
-        named = re.compile(rf"\s*(?:[-*]\s+)?[+#~-]?\s*{re.escape(member)}\s*[:(]")
-        heading = re.compile(rf"#+\s+{re.escape(self._node.name)}(?![\w$])")
-        found: dict[Path, list[int]] = {}
+    ## the class's other cards
+
+    def other_cards(self, name: str, member: str = "") -> list[str]:
+        """Each line of a model document that cards the class called name besides the card the graph holds, which every
+        edit of the class writes, as `work/.context/job-model.md line 8: + run(): None`: the line of member there, when
+        one is asked for and the card lists it, else the card's heading. A module's documents may card a class twice."""
+        heading = re.compile(rf"#+\s+\**{re.escape(name)}(?![\w$])")
+        named = re.compile(rf"\s*(?:[-*]\s+)?[+#~-]?\s*(?:<<[^>]*>>\s*)?{re.escape(member)}\s*[:(]")
+        found = []
         for path in self._model_documents:
-            is_card = False
-            for at, line in enumerate(self.text_of(path).split("\n"), 1):
+            lines, is_card = self._document_lines(path), False
+            for at, line in enumerate(lines, 1):
                 if line.startswith("#"):
-                    is_card = heading.match(line) is not None and (held is None or (self.relative(path), at) != (held.file, held.line))
-                elif is_card and named.match(line):
-                    found.setdefault(path, []).append(at)
+                    is_card = heading.match(line) is not None and self._is_another_card(path, at, name)
+                if is_card and (named.match(line) if member else line.startswith("#")):
+                    found.append(f"{self.relative(path)} line {at}: {line.strip()}")
         return found
+
+    def _is_another_card(self, path: Path, at: int, name: str) -> bool:
+        """Whether the card headed at that line of path, for a class called name, is the class's and not one the graph
+        holds: a card it holds is this class's own, or another class's of that name, and so is one in a module whose
+        own code declares another class of that name."""
+        relative, places = self.relative(path), [*self._places.values()]
+        nodes = (node for practice in self._persisted_on.practices.opened.values() for node in practice.reading.in_graph.nodes())
+        if any(place.file == relative and place.line == at for places in (places, *(node.places.values() for node in nodes)) for place in places):
+            return False
+        declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(name)}\b")
+        own = {self._root / place.file for place in places}
+        beside = [file for format in self._node.practice.formats if Format(format).is_code for file in path.parent.parent.glob(f"*{Format(format).extension}") if file not in own]
+        return not any(declaring.search(self.text_of(file)) for file in beside)
 
     @property
     def _model_documents(self) -> list[Path]:
-        """The model documents of each module the class's code is in, the folder it is in and those around it."""
+        """The model documents of each module the class is written in, the folder it is in and those around it."""
         from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING
 
-        around = {folder for format in self.code_formats for folder in (self._root / self._places[format].file).parents}
-        return [path for path in GraphSources(self._persisted_on).files if path.name.endswith(MODEL_DOCUMENT_ENDING) and path.parent.parent in around]
+        around = dict.fromkeys(folder for place in self._places.values() for folder in (self._root / place.file).parents if folder.is_relative_to(self._root))
+        return [path for folder in around for path in sorted((folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}"))]
+
+    def _document_lines(self, path: Path) -> list[str]:
+        """The lines of the model document at path, as the graph's edits leave them, a batch's still held among them."""
+        if not self._is_unread(path):
+            try:
+                return self._texts.of(path)
+            except FileChangedOutside:
+                return self.text_of(path).splitlines()
+        return self.text_of(path).splitlines()
 
     ## the files that may name a member
 

@@ -55,6 +55,8 @@ _MEMBER_KINDS = ("Property", "Operation")
 _MEMBER_EDITS = ("remove_member", "rename_member", "rename_override", "new_member", "edit_member", "move_member_before", "move_member_to")
 # The edits that give a member another name, its own and that of a member it overrides, which is renamed with it.
 _MEMBER_RENAMES = ("rename_member", "rename_override")
+# The edits a class's card writes, which leave another card of the class as it was.
+_CARD_EDITS = ("rename", "set_bases", "set_stereotypes", "new_member", "edit_member", "remove_member", *_MEMBER_RENAMES)
 # The edits that name, by its path, a member the class holds before the edit.
 _HELD_MEMBER_EDITS = tuple(edit for edit in _MEMBER_EDITS if edit != "new_member")
 # The edits that keep a member as it stands but for what they declare, made on a card as *MemberEdits* makes them.
@@ -377,20 +379,44 @@ class OoadClass(OoadNode):
         """Rename the members just renamed here overrides or is overridden by, each an edit of its own class."""
         for declaring, path in self.__dict__.pop("_overrides_left", []):
             node = self.persisted_on.node(declaring)
-            OoadClass.from_graph_node(node, node.practice, node.source.file).rename_override(path, name)
+            renamed = OoadClass.from_graph_node(node, node.practice, node.source.file).rename_override(path, name)
+            self._cards_left_alone = [*self.cards_left_alone, *renamed.cards_left_alone]
 
     @property
     @data_field
     def calls_left_alone(self) -> list[str]:
         """After a member is renamed, each line of code that names it on an object the code does not say the class of,
-        left with the old name: `work/use.py line 6: job.run()`, and each line of another card of the class that declares
-        it. Look at each, and write the new name where the object is of this class. Empty after any other edit."""
+        left with the old name: `work/use.py line 6: job.run()`. Look at each, and write the new name where the object
+        is of this class. Empty after any other edit."""
         return self.__dict__.get("_calls_left_alone", [])
 
     @property
+    @data_field
+    def cards_left_alone(self) -> list[str]:
+        """After an edit its card writes, each line that a second card of the class, in the same document or another,
+        writes as it was before: `work/.context/job-model.md line 8: + run(): None` for a member edited, renamed or
+        taken off, the card's heading for any other. The graph holds one card of a class and an edit writes that one, so
+        make the edit on the other by hand, or take one of the cards away. Empty for a class with one card."""
+        return self.__dict__.get("_cards_left_alone", [])
+
+    def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
+        """Keep change and make it as every node does, then say which other cards of the class it left as they were
+        (``cards_left_alone``)."""
+        # The other card still lists a member the edit names by the name it has before the edit.
+        index, path = self._graph_node.practice.reading.in_graph.edge_index, change.arguments.get("member", "")
+        named = next((edge.child.name for edge in index.leaving(self._graph_node) if edge.child.type in _MEMBER_KINDS and edge.child.path == path), "") if path else ""
+        answer = super().persist(change, made, replaying)
+        edited = self._edited
+        if change.operation in _CARD_EDITS and not replaying and isinstance(edited, OoadClass):
+            edited._cards_left_alone = edited.references.other_cards(change.node_name, named)
+        return answer
+
+    @property
     def told_with_answer(self) -> dict[str, list[str]]:
-        """The lines a member rename left with the old name, told for each edit of a batch too."""
-        return {"calls_left_alone": self.calls_left_alone} if self.calls_left_alone else {}
+        """The lines of code a member rename left with the old name and those of other cards an edit left as they were,
+        told for each edit of a batch too."""
+        left = {"calls_left_alone": self.calls_left_alone, "cards_left_alone": self.cards_left_alone}
+        return {name: lines for name, lines in left.items() if lines}
 
     def _in_code(self, member: "Node") -> "Node":
         """The member as the class's code declares it; itself when no code does."""

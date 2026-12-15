@@ -648,6 +648,48 @@ with description("a member renamed before the last edit of a batch, its override
         expect([edit["told"] for edit in self.answered["edits"]]).to(equal([{"calls_left_alone": ["tools/ship/dock.py line 6: other.send()"]}, {}]))
 
 
+# Card e8ba6f4fecb3, change 3643: PracticeGuidance is carded in two documents of its module and the graph holds one of
+# them, so every edit left the other as it was without a word.
+_POST = "tools/post/.context/post-model.md"
+_SENT = "tools/post/.context/sent-model.md"
+_PARCEL_CARD = "## Parcel\n\n------\n+ weight: int\n----\n+ send(): None\n"
+_TWO_CARDS = {
+    "tools/post/parcel.py": "class Sent:\n    pass\n\n\nclass Parcel:\n    weight: int\n\n    def send(self) -> None:\n        pass\n",
+    _POST: f"# post\n\n{_PARCEL_CARD}",
+    _SENT: f"# sent\n\n{_PARCEL_CARD}",
+}
+_EDITS_OF_PARCEL = {
+    "edit_member": {"member": "tools/post/parcel/weight", "declaration": "weight: float"},
+    "rename_member": {"member": "tools/post/parcel/send", "name": "post"},
+    "new_member": {"declaration": "size: int"},
+    "set_bases": {"bases": ["Sent"]},
+    "remove_member": {"member": "tools/post/parcel/weight"},
+    "rename": {"name": "Crate"},
+}
+
+
+with description("a class carded in two model documents, edited"):
+    with before.all:
+        self.project = _ToolsProject(("markdown", "python"), files=_TWO_CARDS)
+        self.told = {}
+        for tool, arguments in _EDITS_OF_PARCEL.items():
+            answered = self.project.chat_call(f"ooad-class.{tool}", file="tools/post/parcel.py", read_path="tools/post/parcel", **arguments)
+            self.told[tool] = answered["cards_left_alone"]
+        batched = {"tool": "ooad-class.new_member", "arguments": {"file": "tools/post/parcel.py", "read_path": "tools/post/crate", "declaration": "colour: str"}}
+        self.one_card = self.project.chat_call("graph.batch", edits=[batched])["edits"][0]["told"]
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+
+    with it("should name the line of the card each edit left, by the member it names or by the card's heading"):
+        left = next(file for file in (_POST, _SENT) if "## Parcel" in self.project.text(file))
+        heading, weight, send = (f"{left} line {at}: {line}" for at, line in ((3, "## Parcel"), (6, "+ weight: int"), (8, "+ send(): None")))
+        expect(self.told).to(equal({"edit_member": [weight], "rename_member": [send], "new_member": [heading], "set_bases": [heading], "remove_member": [weight], "rename": [heading]}))
+
+    with it("should name none once no second card has the class's name"):
+        expect(self.one_card).to(equal({}))
+
+
 # Card f508b2f9cc7d: module.rename and module.set_dependencies with file="harness/process", the folder the graph read
 # the module from, took the folder for the file its lines are in: the rename was refused, and the dependencies asked
 # for the adapter of format ''.

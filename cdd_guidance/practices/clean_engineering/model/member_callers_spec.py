@@ -149,17 +149,6 @@ with description("a member renamed where code names one of its name"):
         with it("should leave the file as it was and say why it was not read"):
             expect((self.held, [each.split(" at line")[0] for each in self.left])).to(equal(("def used(job) -> None:\n    job.run(\n", ["work/use.py: work/use.py is not valid Python"])))
 
-with description("a member renamed whose class a second model document cards too"):
-    with before.all:
-        first, second = "work/.context/job-model.md", "work/.context/work-model.md"
-        shop = ShopOnGraph({"work/job.py": _JOB, first: "# job\n\n## Job\n\n------\n+ price: int\n", second: _CARD})
-        self.left = shop.edited(OoadClass, "work/job", "work/job.py", "rename_member", {"member": "work/job/run", "name": "go"}).calls_left_alone
-        self.is_carded = "+ run(): None" in shop.text_of(second).split("## Trip")[0]
-        shop.removed()
-
-    with it("should name the second card's line when it is left with the old name"):
-        expect((self.left, self.is_carded)).to(equal((["work/.context/work-model.md line 8: + run(): None"], True)))
-
 with description("a dataclass's field renamed where a copy of an object gives it another value"):
     with before.all:
         line = "from dataclasses import dataclass\n\n\n@dataclass\nclass Line:\n    price: int = 0\n"
