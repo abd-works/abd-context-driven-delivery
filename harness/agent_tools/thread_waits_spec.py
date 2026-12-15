@@ -154,6 +154,18 @@ with description("a lock whose taking counts as waiting"):
             holder = _held_by_a_call(self.lock, WAIT_SECONDS * 3, ToolCall(request=ToolRequest(tool="ux.render_story_canvas")))
             expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for ux.render_story_canvas to finish with the graph: Reading the graph"))
 
+        with it("should answer which tool's call the waiting thread waits behind, and none once it has the lock"):
+            holder = _held_by_a_call(self.lock, WAIT_SECONDS, ToolCall(request=ToolRequest(tool="ux.render_story_canvas")))
+            seen = []
+            waiter = threading.Thread(target=lambda: [self.lock.take(), seen.append(THREAD_WAITS.waits_behind(threading.get_ident())), self.lock.release()])
+            waiter.start()
+            while not self.lock.waiters:
+                time.sleep(0.001)
+            seen.append(THREAD_WAITS.waits_behind(waiter.ident))
+            waiter.join()
+            holder.join()
+            expect(seen).to(equal(["ux.render_story_canvas", ""]))
+
         with it("should tell it another change of the graph holds it, when no call holds it"):
             holder = _held_by_a_call(self.lock, WAIT_SECONDS * 3, None)
             expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for another change of the graph to finish"))

@@ -8,6 +8,7 @@ from pathlib import Path
 from cdd_guidance.practices.performance.graph_overlay import PerformanceOverlay
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.mcp.server_watch import SERVER_WATCH
 from harness.metrics.limit_break import WatchedWork
 from harness.metrics.target import Target
 
@@ -72,7 +73,10 @@ class MapHeadings:
 
 class CallsWork:
     """The work of a call that edits, refreshes or checks nodes, by its size: the step that writes the target of that
-    size, and the dataset. A call larger than the largest size a scenario shows has no target, so none is named."""
+    size, and the dataset. A refresh or a check that names files no scenario holds, such as more of them than the
+    largest shows, is held to the 30 seconds of any call (*ServerWatch* ``answered``), though its tool may take minutes
+    over a whole repository (the person, 2026-12-15); any other call larger than the largest size has no target, so none
+    is named."""
 
     def __init__(self) -> None:
         self._maps = MapHeadings()
@@ -83,19 +87,21 @@ class CallsWork:
             edits = len(call.arguments.get("edits") or ())
             return self._work(call, self._holding(_BATCHES, edits), "node edits", f"{tool} of {_counted(edits, 'edit')}")
         if tool == "graph.refresh":
-            return self._of_files(call, _REFRESH, "refreshed", "graph refreshes")
+            return self._of_files(call, _REFRESH, "refreshed", "graph refreshes") or self._of_any_files(call)
+        if tool == "graph.load_files":
+            return self._of_any_files(call)
         if tool in ("validate.validate", "session.check_changed_artifact"):
-            return self._of_files(call, _CHECK, "checked", "checks of written files") if self._checks_files_alone(call) else None
+            alone = self._of_files(call, _CHECK, "checked", "checks of written files") if self._checks_files_alone(call) else None
+            return alone or self._of_any_files(call)
         if self._is_node_edit(call):
             return self._work(call, _ONE_EDIT, "node edits", f"{tool} of {call.arguments.get('read_path') or call.arguments.get('file') or 'one node'}")
         return None
 
     def _of_files(self, call: ToolCall, story: str, done: str, area: str) -> WatchedWork | None:
         """A refresh or a check of the files call names, as the scenario of story that shows so many files holds it."""
-        named = call.arguments.get("paths") or [call.arguments.get("path") or ""]
-        files = [call.project / path for path in ([named] if isinstance(named, str) else named)]
-        if not all(file.suffix for file in files):
-            return None  # a folder holds any number of files
+        files = self._files_named(call)
+        if not files:
+            return None
         if len(files) == 1 and is_story_map_file(files[0]) and files[0].suffix == ".md":
             shown = _STORY_RENAMED if self._maps.lost_any(files[0]) else _STORY_MAP
         else:
@@ -105,6 +111,18 @@ class CallsWork:
         scenario, dataset = shown
         names = ", ".join(file.name for file in files)
         return self._work(call, (f"{story}/{scenario.format(done=done)}/step-3", dataset), area, f"{call.request.tool} of {_counted(len(files), 'file')} ({names})")
+
+    @staticmethod
+    def _files_named(call: ToolCall) -> list[Path]:
+        """The files call names; none when it names none, or a folder, which holds any number of files."""
+        named = call.arguments.get("paths") or call.arguments.get("files") or call.arguments.get("path") or []
+        files = [call.project / path for path in ([named] if isinstance(named, str) else named)]
+        return files if all(file.suffix for file in files) else []
+
+    def _of_any_files(self, call: ToolCall) -> WatchedWork | None:
+        """What any call is held to, for one that names files; none for one that names none, which may take as long as its
+        tool says."""
+        return SERVER_WATCH.answered(call) if self._files_named(call) else None
 
     @staticmethod
     def _holding(sizes: dict[int, tuple[str, str]], size: int) -> tuple[str, str] | None:

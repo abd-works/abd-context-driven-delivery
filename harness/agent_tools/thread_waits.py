@@ -90,7 +90,8 @@ def _processor_seconds(thread: int) -> float | None:
 class ThreadWaits:
     """The seconds each thread has waited, over its whole life, and the wait it is in now. The process keeps one
     (``THREAD_WAITS``): the code that waits marks the wait (``waiting``), and the server watch reads how long the
-    thread running a call has waited (``seconds_waited``). A wait inside another is counted once."""
+    thread running a call has waited (``seconds_waited``) and which tool's call it waits behind (``waits_behind``). A
+    wait inside another is counted once."""
 
     def __init__(self) -> None:
         self._guard = threading.Lock()
@@ -98,18 +99,25 @@ class ThreadWaits:
         self._ended: dict[int, float] = {}
         # The wait each thread is in now: when it began, and how many waits deep the thread is.
         self._now: dict[int, tuple[float, int]] = {}
+        # What answers, for each thread waiting for a lock, the tool whose call holds that lock.
+        self._held_by: dict[int, Callable[[], str]] = {}
 
     @contextmanager
-    def waiting(self) -> Iterator[None]:
-        """Count the time this thread spends inside as waiting."""
+    def waiting(self, held_by: Callable[[], str] | None = None) -> Iterator[None]:
+        """Count the time this thread spends inside as waiting; for a lock, held_by answers the tool whose call holds it
+        now, empty for none."""
         thread = threading.get_ident()
         with self._guard:
             began, depth = self._now.get(thread, (time.perf_counter(), 0))
             self._now[thread] = (began, depth + 1)
+            if held_by is not None:
+                self._held_by[thread] = held_by
         try:
             yield
         finally:
             with self._guard:
+                if held_by is not None:
+                    self._held_by.pop(thread, None)
                 began, depth = self._now.pop(thread)
                 if depth > 1:
                     self._now[thread] = (began, depth - 1)
@@ -120,6 +128,13 @@ class ThreadWaits:
         """Whether thread is in a wait now."""
         with self._guard:
             return thread in self._now
+
+    def waits_behind(self, thread: int | None) -> str:
+        """The tool whose call holds the lock thread waits for now; empty when it waits for no lock, or no call holds
+        it."""
+        with self._guard:
+            held_by = self._held_by.get(thread) if thread is not None else None
+        return held_by() if held_by is not None else ""
 
     def seconds_waited(self, thread: int) -> float:
         """The seconds thread has waited, counting the wait it is in now; compare two readings to time one call."""
@@ -320,19 +335,25 @@ class LockWaiters:
             return frozenset(self._threads)
 
     @contextmanager
-    def waiting(self) -> Iterator[None]:
-        """Name this thread as waiting while inside, and count the time as waiting (``THREAD_WAITS``)."""
+    def waiting(self, held_by: Callable[[], str]) -> Iterator[None]:
+        """Name this thread as waiting while inside, and count the time as waiting behind the tool held_by answers
+        (``THREAD_WAITS``)."""
         thread = threading.get_ident()
         with self._guard:
             self._threads[thread] = self._threads.get(thread, 0) + 1
         try:
-            with THREAD_WAITS.waiting():
+            with THREAD_WAITS.waiting(held_by):
                 yield
         finally:
             with self._guard:
                 self._threads[thread] -= 1
                 if not self._threads[thread]:
                     del self._threads[thread]
+
+
+def _tool_of(call: ToolCall | None) -> str:
+    """The tool call calls; empty for none."""
+    return call.request.tool if call is not None else ""
 
 
 class WaitedTurn:
@@ -345,22 +366,31 @@ class WaitedTurn:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._waiters = LockWaiters()
+        # The call the thread holding the turn was answering as it took it; none while it is free.
+        self._holder: ToolCall | None = None
 
     @property
     def waiters(self) -> frozenset[int]:
         """The threads waiting now to take the turn."""
         return self._waiters.now
 
+    @property
+    def held_by(self) -> str:
+        """The tool whose call holds the turn; empty when none does."""
+        return _tool_of(self._holder)
+
     def acquire(self, blocking: bool = True) -> bool:
         """Take the turn, waiting for another holder unless blocking is off; whether it was taken."""
-        if self._lock.acquire(blocking=False):
-            return True
-        if not blocking:
-            return False
-        with self._waiters.waiting():
-            return self._lock.acquire()
+        if not self._lock.acquire(blocking=False):
+            if not blocking:
+                return False
+            with self._waiters.waiting(lambda: self.held_by):
+                self._lock.acquire()
+        self._holder = CALLS_BEING_ANSWERED.current
+        return True
 
     def release(self) -> None:
+        self._holder = None
         self._lock.release()
 
     def locked(self) -> bool:
@@ -400,7 +430,7 @@ class WaitedLock:
         """Take the lock, waiting for another holder, told to this thread's caller on every report interval
         (``waited_for``). A caller that took it releases it (``release``)."""
         if not self._lock.acquire(blocking=False):
-            with self._waiters.waiting():
+            with self._waiters.waiting(lambda: self.held_by):
                 self._waited_for_holder()
         self._taken()
 
@@ -408,6 +438,11 @@ class WaitedLock:
     def waiters(self) -> frozenset[int]:
         """The threads waiting now to take the lock."""
         return self._waiters.now
+
+    @property
+    def held_by(self) -> str:
+        """The tool whose call holds the lock; empty when none does."""
+        return _tool_of(self._holder)
 
     def _waited_for_holder(self) -> None:
         """Wait for the lock until it is taken, telling the caller what it waits on every report interval."""
