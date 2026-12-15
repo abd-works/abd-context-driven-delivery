@@ -12,10 +12,11 @@ What the robots of this session's run follow.
 
 The person asked on 2026-12-15 for a visual review after every card, so they judge what they can see and not a description of it.
 
-- Walk the card's scenarios in the running app with `e2e-review.walk`, with a screenshot for each Given, When and Then, and fix what misses before the person sees it. For a technical story with no scenarios, take a screen of each thing it changed.
-- The lead opens the running app in the browser pane on what the card changed, and gives the walk report beside it. A robot hands its report and the address to the lead.
+- Browser walks the story's scenarios in the running app, with a screenshot for each step. For a technical story with no scenarios, it takes a screen of each thing the card changed.
+- The lead gives the person the address and what to try as soon as the card's unit tests pass, and says the browser check is still to come. A robot hands its report to the lead.
 - Do not wait for the review: report the card, then start the next one at once (the person, 2026-12-15: "don't bottleneck on my reviews!"). The [human review] step stays open for the person alone to tick, and the reviews wait for them in one list. Commit each story by itself and keep the page working at each commit, so the person can try any finished story at any time and one they send back can be changed without undoing the next.
-- Keep the work as small as the change (the person, 2026-12-15: "why is this so slow, these are small changes"). Make one browser run for each card, at its end, covering all its scenarios, with one browser kept open and no fixed sleeps. Between edits run only the unit tests of the touched files. Fix what stops a scenario from working; name anything that only looks poor for the `graph-ui-fixes` ticket.
+- Keep the work as small as the change (the person, 2026-12-15: "why is this so slow, these are small changes"). A building robot finishes a card when the unit tests of the files it touched pass, commits, reports and starts its next card. It makes no browser run. Fix what stops a scenario from working; name anything that only looks poor for the `graph-ui-fixes` ticket.
+- The robot Browser alone checks stories in a browser, from its own cards, one for each finished story (the person, 2026-12-15: "put the browser check on an independent bot, and queue them up"). It changes no product code. The lead puts each fault it finds on a card of the robot that built the story.
 - Put a small fix that stops nobody from working, such as a rare fault, on the board's `graph-ui-fixes` ticket instead of a card of its own (the person, 2026-12-15), so the stories come first.
 
 ## Name the story in every accept message
@@ -27,4 +28,4 @@ The person asked on 2026-12-15 that each accept message be specific about the st
 - Say which scenarios of the story are not in this review, and which card finishes them.
 - A card with no story of its own, such as a merge, asks the person to test nothing (the person, 2026-12-15: "i'm not testing this, I need the first story before I test"). The lead checks it, reports the result in a line or two, and goes on to the next story.
 - End with one question that names the stories, such as "Do you accept Show KG App As Pane and Show Guidance Panel Across The Top?", never only the card's number. Ask anything else, such as starting the next card, only as what follows from the yes.
-- A robot writes this list in its report; the lead tries each line in the running app before sending it.
+- A robot writes this list in its report; the lead sends it without waiting for the browser check, and says so.
