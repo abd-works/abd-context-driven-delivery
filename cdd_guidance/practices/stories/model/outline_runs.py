@@ -154,7 +154,8 @@ class OutlineRuns:
         steps, opened = self.steps_saying(example, column), example.story_map.opened
         files = {place.file for step in steps for _, place in opened.code_places_of(step.read_path, self._format)}
         written = all([step.rendered_in_code(step.read_path, self._format, "step_said", {"keyword": step.keyword, "text": step.words_in_code}) for step in steps])
-        opened.story_tests_read_again(files)
+        if files:
+            opened.story_tests_read_again(files)
         return written
 
     def taken_out(self, run: str, change: NodeChange, outline: Scenario | None = None) -> bool:
