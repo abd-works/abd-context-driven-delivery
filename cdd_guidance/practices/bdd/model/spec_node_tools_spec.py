@@ -230,6 +230,12 @@ def _unlike(made: dict[str, tuple[list[str], list[str]]], which: int) -> dict[st
     return {change: left[which] for change, left in made.items() if left[which]}
 
 
+# What each block's move_before and remove tools tell a chat of the blocks that hold it in order, by the toolset's name.
+_MOVED_AMONG = {"description": "a description of the same spec", "context": "a context of the same description or context",
+                "observation": "an observation of the same description or context"}
+_TAKEN_OUT_OF = {"description": "out of its spec", "context": "out of its description or context", "observation": "out of its description or context"}
+
+
 # A toolset with one tool whose signature cannot be read is skipped whole, so every chat loses all of its tools.
 with description("BDD's node toolsets, served to a chat"):
     with before.all:
@@ -241,6 +247,14 @@ with description("BDD's node toolsets, served to a chat"):
 
     with it("should serve the tools that add, move, rename and remove a spec file"):
         expect(list(self.server.tools)).to(contain("spec.new_spec", "spec.move_to", "spec.rename", "spec.remove"))
+
+    with it("should describe moving a block before another by the blocks that hold it in order"):
+        told = {kind: self.server.tools[f"{kind}.move_before"].description for kind in _MOVED_AMONG}
+        expect({kind: among in told[kind] for kind, among in _MOVED_AMONG.items()}).to(equal(dict.fromkeys(_MOVED_AMONG, True)))
+
+    with it("should describe removing a block by the block it is taken out of"):
+        told = {kind: self.server.tools[f"{kind}.remove"].description for kind in _TAKEN_OUT_OF}
+        expect({kind: out_of in told[kind] for kind, out_of in _TAKEN_OUT_OF.items()}).to(equal(dict.fromkeys(_TAKEN_OUT_OF, True)))
 
 
 with description("the specs of a shop, edited by BDD's node tools"):

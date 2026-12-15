@@ -158,7 +158,7 @@ class BehaviorNode(CodeReadWith):
         (``PersistentNode.rendered``)."""
         return self.rendered("rename", name=name)
 
-    def moved_block_before(self, other: BehaviorNode) -> BehaviorNode:
+    def moved_before(self, other: BehaviorNode) -> BehaviorNode:
         """Move this block to just before other, a block under the same parent: the block holding both rendered again by
         its format's adapter with the two in their new order (*HoldsBlocks* ``block_moved``)."""
         if self._holder_node is not other._graph_node.practice.reading.in_graph.edge_index.direct_parent(other._graph_node):
@@ -166,7 +166,7 @@ class BehaviorNode(CodeReadWith):
         self._holder.block_moved(self, other)
         return self
 
-    def removed_block(self) -> BehaviorNode:
+    def removed(self) -> BehaviorNode:
         """Take this block and every block under it out: the block holding it rendered again by its format's adapter
         without it (*HoldsBlocks* ``block_taken_out``)."""
         self._holder.block_taken_out(self)
@@ -622,6 +622,7 @@ class Description(DescribeBlock):
     facts_not_edited = {"belongsTo": "a top describe is the subject its spec file is written for, with that file's imports and fixtures; its file moves it, by spec.move_to"}
     editable_links = {ALIGNS_WITH.relation: ALIGNS_WITH}
     tool_details = {"new_context": _NESTED, "unlink": "A describe left with no link aligns with the class its words name."}
+    ordered_under: tuple = ("Spec",)
 
     def __init__(self, name: str, sequential_order: int = 1) -> None:
         super().__init__(name, sequential_order)
@@ -636,22 +637,6 @@ class Description(DescribeBlock):
         it name; answer it (``BehaviorNode.renamed_block``)."""
         return self.renamed_block(name)
 
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Description) -> Description:
-        """Move this describe to just before other under the same parent, with every block under it, and answer it
-        (``BehaviorNode.moved_block_before``)."""
-        return self.moved_block_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Description:
-        """Take this describe and every block under it out of its file and off the knowledge graph, and answer it
-        (``BehaviorNode.removed_block``)."""
-        return self.removed_block()
-
 
 @agent_toolset
 class Context(DescribeBlock):
@@ -660,6 +645,7 @@ class Context(DescribeBlock):
     child_kinds = _HELD_KINDS
     movable_under = ("Description", "Context")
     tool_details = {"new_context": _NESTED}
+    ordered_under: tuple = ("Description", "Context")
 
     @mcp
     @agent_tool
@@ -668,22 +654,6 @@ class Context(DescribeBlock):
         """Call this context name: its own lines rendered again by its format's adapter, and the knowledge graph calls
         it name; answer it (``BehaviorNode.renamed_block``)."""
         return self.renamed_block(name)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Context) -> Context:
-        """Move this context to just before other under the same parent, with every block under it, and answer it
-        (``BehaviorNode.moved_block_before``)."""
-        return self.moved_block_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Context:
-        """Take this context and every block under it out of its file and off the knowledge graph, and answer it
-        (``BehaviorNode.removed_block``)."""
-        return self.removed_block()
 
 
 @agent_toolset
@@ -697,6 +667,7 @@ class Observation(BehaviorNode):
         "demonstrates": "derived: read from the classes its body reaches",
         "invokes": "derived: read from the calls its body makes",
     }
+    ordered_under: tuple = ("Description", "Context")
 
     def __init__(self, name: str, sequential_order: int = 1, graph: Graph | None = None) -> None:
         super().__init__(name=name, sequential_order=sequential_order, graph=graph)
@@ -717,17 +688,3 @@ class Observation(BehaviorNode):
         """Call this `it` name: its own lines rendered again by its format's adapter, its body as it was, and the
         knowledge graph calls it name; answer it (``BehaviorNode.renamed_block``)."""
         return self.renamed_block(name)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: Observation) -> Observation:
-        """Move this `it` to just before other under the same parent, and answer it (``BehaviorNode.moved_block_before``)."""
-        return self.moved_block_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def remove(self) -> Observation:
-        """Take this `it` out of its file and off the knowledge graph, and answer it (``BehaviorNode.removed_block``)."""
-        return self.removed_block()

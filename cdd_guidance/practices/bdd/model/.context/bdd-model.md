@@ -51,6 +51,7 @@ Every description, context, and observation. It knows its own source lines and t
 + contexts: ModelChildren[Context]
 + observations: ModelChildren[Observation]
 	// spec code often puts it straight under the outermost describe
++ ordered_under: tuple = ("Spec",)
 ----
 	// a copy with its contexts and observations
 
@@ -61,6 +62,7 @@ Every description, context, and observation. It knows its own source lines and t
 ------
 + contexts: ModelChildren[Context]
 + observations: ModelChildren[Observation]
++ ordered_under: tuple = ("Description", "Context")
 ----
 
 ## Observation : BehaviorNode
@@ -73,6 +75,7 @@ Every description, context, and observation. It knows its own source lines and t
 	// the realization: the calls this observation makes, written at realization fidelity
 + surface_lines: list[str]
 	// the `->` lines that name what the observation calls first
++ ordered_under: tuple = ("Description", "Context")
 ----
 	// also keeps body
 
