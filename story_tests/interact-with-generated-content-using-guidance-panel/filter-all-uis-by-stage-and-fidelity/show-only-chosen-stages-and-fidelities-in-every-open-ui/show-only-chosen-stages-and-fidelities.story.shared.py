@@ -104,7 +104,7 @@ def _(s):
     @s.then("the connectors and rules offered narrow to the ones operations carry")
     def _(world):
         operation_rules = [rule for rule in world.choices["rules"] if rule.split(".")[-2] == "Operation"]
-        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["owns", "hasParameter", "returns", "invokes"], True)))
+        expect((world.choices["relationships"], operation_rules == world.choices["rules"])).to(equal((["owns", "hasParameter", "invokes"], True)))
 
 
 @shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "Choosing a connector keeps the nodes on that edge")
