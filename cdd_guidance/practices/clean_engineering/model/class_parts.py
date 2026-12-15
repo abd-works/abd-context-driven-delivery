@@ -172,9 +172,11 @@ class ClassParts:
             if member is not None:
                 concept.group(member)
         else:
+            # The members of the first concept then stand above every other, under no line: outside no group.
+            is_first = concept is self._class.concepts[0]
             for member in list(concept.members):
                 concept.release(member)
-                member.outside_groups = True
+                member.outside_groups = not is_first
 
     def _concept_added(self, arguments: dict[str, Any]) -> None:
         """Group the members named under a new concept, and, when rest names one, every other member that serves none
