@@ -5,7 +5,7 @@ never disagree (CDR 0005 §2): the graph key, the file key, and the git key.
   applied. Any difference means the whole graph is made again, and says why. The code that read the files is not in it:
   a cdd server restarted onto other code, as a repin restarts it, holds the saved graph's nodes as they are, and reads
   again only the files whose content changed on disk. The results of its rules do not stand: a whole check runs every
-  rule again when other code made them (*RulesCode*, ``GraphReads.made_whole``).
+  rule again when other code made them (*RulesCode*).
 - The **file key** keeps, for every file a full read of the graph reads (each practice's ``candidate_files``), its path
   from the project, its size, its modification time in nanoseconds, and a blake2b-128 hash of its bytes.
 - The **git key** keeps the hashes of the checkout's ``HEAD`` and ``index``, and the commit HEAD names, so a checkout,
@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from harness.git.git_facts import GitFolder
-from harness.graph.file_lines import bytes_on_disk, long_path, opened_on_disk
+from harness.graph.file_lines import long_path, opened_on_disk
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
 from harness.process.file_calls import FileStated, bytes_read, hashed_into, stated
 from harness.process.texts_waiting import text_waiting
@@ -67,11 +67,6 @@ def hash_of(data: bytes) -> str:
     digest = hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)
     hashed_into(digest, data)
     return digest.hexdigest()
-
-
-def _same_lines(one: Path, other: Path) -> bool:
-    """Whether the files at one and other hold the same, whatever line endings each is written with."""
-    return bytes_on_disk(one).replace(b"\r\n", b"\n") == bytes_on_disk(other).replace(b"\r\n", b"\n")
 
 
 class FileState:
@@ -140,21 +135,6 @@ class FileKey:
         states = {str(path): FileState.from_record(state) for path, state in dict(record["files"]).items()}
         return cls(project, states, int(record["checked_ns"]))
 
-    def moved_to(self, checkout: Path) -> FileKey:
-        """This key as checkout, another of the same repository, keeps it: each file named there at the same place, kept
-        as it is there when the two differ in their line endings alone, as git writes them anew in a new worktree, since
-        every practice reads the same from both: on Windows 1,600 files of this repository did, so a graph that started
-        from another checkout's was read whole all the same."""
-        moved = FileKey(checkout, self._states, self._checked_ns)
-        for name, kept in self._states.items():
-            there = moved._state_now(moved._project / name, None, every=True)
-            if there is None or there.content_hash == kept.content_hash:
-                continue
-            here = self._state_now(self._project / name, None, every=True)
-            if here is not None and here.content_hash == kept.content_hash and _same_lines(self._project / name, moved._project / name):
-                moved._states[name] = there
-        return moved
-
     @property
     def record(self) -> dict[str, Any]:
         return {"checked_ns": self._checked_ns, "files": {path: self._states[path].record for path in sorted(self._states)}}
@@ -186,13 +166,6 @@ class FileKey:
         """Whether the key keeps the file at path with the content it holds now."""
         kept = self._states.get(self.name_of(path))
         return kept is not None and long_path(path).is_file() and content_hash(path) == kept.content_hash
-
-    def kept_text(self, name: str, text: str) -> bool:
-        """Whether the key keeps the file of name with text for its content, whatever line endings it was written with,
-        and with or without a new line at its end."""
-        kept = self._states.get(name)
-        ended = (text, text.removesuffix("\n"))
-        return kept is not None and any(hashlib.blake2b(each.encode("utf-8"), digest_size=_HASH_DIGEST_BYTES).hexdigest() == kept.content_hash for lines in ended for each in (lines, lines.replace("\n", "\r\n")))
 
     def changed_since_read(self, path: Path) -> bool:
         """Whether the key keeps the file at path and the file no longer holds what it kept, as after a hand edit; a file

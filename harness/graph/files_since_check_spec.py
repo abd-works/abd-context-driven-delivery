@@ -57,7 +57,7 @@ class CheckedShop:
         (self.root / "shop/cart.py").write_text(CART_OF_TWO, encoding="utf-8")
         (self.root / "shop/till.py").write_text(caller_of("Till", "add('a')"), encoding="utf-8")
         self._opened()
-        self.names.reads.whole_check.held(apart=False)
+        self.names.reads.whole_check.checked_at(["."], None, self.root / "whole.json", apart=False)
         self.said()
         if restarted:
             self.names.reads.let_go()
@@ -137,7 +137,7 @@ with description("a class a node tool edits after a whole check") as self:
     with before.all:
         shop = ShopOfTwoModules()
         names = shop.graph
-        names.reads.whole_check.held(apart=False)
+        names.reads.whole_check.checked_at(["."], None, Path(names.folder) / "whole.json", apart=False)
         self.before = rules_of_cart(names)
         shop.new_member(CART_CODE, CART, "late(): None")
         self.after = rules_of_cart(names)
@@ -183,7 +183,7 @@ with description("a whole check of practices their session gives a folder each")
         names.kept_in.mkdir(parents=True, exist_ok=True)
         names.reads.open_names(root)
         check = names.reads.whole_check
-        check.held(apart=False)
+        check.checked_at(["."], None, root / "whole.json", apart=False)
         check.look_again()
         self.changed = check.files_changed_since(self.engineering)
         (root / "shop/.context/shop-model.drawio").unlink()

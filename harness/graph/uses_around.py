@@ -10,11 +10,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.git.git import Git
-from harness.graph.changed_uses import FileInGraph, HoldersInGraph
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
+
+_CODE_SUFFIXES = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".mjs"})
+# The node that holds what a code file declares outside any class, whose name no other file uses.
+_OF_NO_CLASS = "_module"
+# The edge that says an operation takes a parameter, whose name nothing outside the operation uses.
+_TAKES = "hasParameter"
 
 
 class UsesAround:
@@ -34,12 +39,10 @@ class UsesAround:
         return sorted(file for file in {*self._used, *self._using} if file not in self._named and file.is_file())
 
     @cached_property
-    def _read(self) -> list[FileInGraph]:
-        graph = self._graph
-        if graph.manifest is None:
+    def _read(self) -> list[_NamedFile]:
+        if self._graph.manifest is None:
             return []
-        holding, key = HoldersInGraph(graph), graph.manifest.file_key
-        return [FileInGraph(graph, holding, path, key.name_of(path), None) for path in sorted(self._named)]
+        return [_NamedFile(self._graph, path) for path in sorted(self._named)]
 
     @property
     def _used(self) -> set[Path]:
@@ -67,3 +70,35 @@ class UsesAround:
             patterns.write_text("\n".join(names) + "\n", encoding="utf-8")
             found = Git(folder).found("grep", "--no-index", "--exclude-standard", "-l", "-w", "-F", "-f", str(patterns))
         return {whole_path(folder / name) for name in found}
+
+
+class _NamedFile:
+    """One file a check names, as the graph read it: its nodes, and the names among them another file uses."""
+
+    def __init__(self, graph: Graph, path: Path) -> None:
+        self._graph = graph
+        self._path = path
+
+    @cached_property
+    def nodes(self) -> list[Node]:
+        """The nodes the graph read from it."""
+        found = []
+        for practice in self._graph.practices.opened.values():
+            in_graph = practice.reading.in_graph
+            found += [node for file in in_graph.loading.from_root([self._path]) for node in in_graph.naming_lines_of(file)]
+        return found
+
+    @property
+    def named_alone(self) -> set[str]:
+        """The names among them another file uses with nothing before them: a class, or an operation of no class; of a
+        document, those that are not one lower-case word, which any text may hold."""
+        names = {node.name.split("(")[0].strip() for node in self.nodes if not self._is_member(node)} - {_OF_NO_CLASS}
+        return names if self._path.suffix in _CODE_SUFFIXES else {name for name in names if not name.islower()}
+
+    @staticmethod
+    def _is_member(node: Node) -> bool:
+        reaching = node.practice.reading.in_graph.edge_index.reaching(node)
+        return any(
+            edge.kind == _TAKES or (edge.display != "relationship" and edge.parent.source is not None and edge.parent.source.file == node.source.file and edge.parent.name != _OF_NO_CLASS)
+            for edge in reaching
+        )

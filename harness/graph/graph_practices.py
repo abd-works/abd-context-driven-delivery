@@ -16,7 +16,6 @@ if TYPE_CHECKING:
     from harness.graph.node_filter import FilterRequest
     from harness.graph.records_restored import RecordsRestored
     from harness.graph.saved_graph import SavedGraph, SavedGraphFile
-    from harness.graph.seed_graph import CheckoutMove
     from harness.guidance.guidance import PracticeGuidance
 
 
@@ -165,15 +164,12 @@ class GraphPractices:
         for practice in self.chosen:
             self._open(practice, practice.reading.in_graph.source_root_path)
 
-    def reopen_from(self, file: SavedGraphFile, move: CheckoutMove | None = None) -> SavedGraph:
+    def reopen_from(self, file: SavedGraphFile) -> SavedGraph:
         """Choose and hold every practice file keeps of those the graph holds, with the overlays it was saved with, each
         on the source root it was saved with, under the folder of the graph's scope, each node and edge made as its record is read
-        (``SavedGraphFile.restored_into``); the saved graph, without its records. With move, a file
-        another checkout saved, its practices' roots moved under this one as they are read (*MovedRecords*), the saved graph answered as
-        that checkout saved it. ``SavedGraphUnusable`` when the file cannot be used, the graph then holding each chosen practice open with no node."""
-        from harness.graph.seed_graph import MovedRecords
-
-        return self._held_from(lambda taker: file.restored_into(taker if move is None else MovedRecords(taker, move)), chooses=True)
+        (``SavedGraphFile.restored_into``); the saved graph, without its records. ``SavedGraphUnusable`` when the file cannot
+        be used, the graph then holding each chosen practice open with no node."""
+        return self._held_from(file.restored_into, chooses=True)
 
     def _held_from(self, restored_into: Callable[[RecordsRestored], SavedGraph], chooses: bool) -> SavedGraph:
         """Hold the practices a saved graph keeps as restored_into hands their records over, as ``hold`` holds them,

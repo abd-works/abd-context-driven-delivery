@@ -86,7 +86,7 @@ class CheckedGraph:
         self._checked_fidelities = [each for each in self._checked_fidelities if each.fidelity not in self._outside_areas]
         self._reports = ReportFiles(session, self._checked_fidelities)
         self._checked: SavedGraph | None = None
-        # How many files changed since the repository was last checked whole are read only after this call.
+        # How many files a practice reads that the check did not read, which the rules that compare files did not see.
         self.files_left = 0
         try:
             self._files: list[Path] = self._graph_files()
@@ -312,11 +312,17 @@ class CheckedGraph:
         return [self._built_at(self._reports.graph_file())]
 
     def _session_saved(self) -> list[Path]:
-        """The session's saved graph: the checked practices of the graph this process holds, when it holds the whole
-        working copy as a current read left it, since the file holds the same once a read writes the changes the graph
-        keeps unsaved (*GraphReads* ``read_held``); else read from the file its graph saves in; none when nothing that
-        can be used is saved there, so the graph is built from what the fidelities wrote instead."""
+        """The session's graph. One opened by names is checked as a check of the repository: every file whose findings no
+        longer stand is read, with what it uses and what uses it, and every other file is reported from what was kept
+        (*WholeCheck*), written at this call's graph file. Any other: the checked practices of the graph this process
+        holds, when it holds the whole working copy as a current read left it, since the file holds the same once a read
+        writes the changes the graph keeps unsaved (*GraphReads* ``read_held``); else read from the file its graph saves
+        in; none when nothing that can be used is saved there, so the graph is built from what the fidelities wrote
+        instead."""
         graph = self._session.graph
+        if graph.reads.opened_by_names:
+            self._holds_whole, self._built_from = True, ["."]
+            return [self._built_at(self._reports.graph_file())]
         saved_file = graph.saved_file
         keys = [checked.fidelity.practice_guidance.key for checked in self._checked_fidelities]
         held = graph.reads.read_held(lambda whole: SavedGraph.from_graph(whole, practices=keys))

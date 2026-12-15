@@ -6,18 +6,17 @@ from pathlib import Path
 from typing import Callable
 from unittest.mock import patch
 
-from expects import be, be_empty, be_false, be_none, be_true, contain, equal, expect, have_len
+from expects import be, be_empty, be_false, be_true, contain, equal, expect, have_len
 from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.measures.code_measures import PATHS_THROUGH
-from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from cdd_guidance.practices.clean_engineering.rules.limit_operation_parameters import LimitOperationParameters
 from harness.graph.graph import Graph, Node
 from harness.graph.graph_reads import GraphReads
 from harness.graph.rules_code import RulesCode
-from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph
+from harness.graph.saved_graph import SavedGraph
 from harness.graph.kept_findings import FINDINGS_FILE_NAME
 from harness.graph.whole_check import WHOLE_CHECK_FOLDER
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -61,7 +60,10 @@ class NamedShop:
         self.names.reads.open_names(self.root)
 
     def whole(self) -> Graph:
-        return self.names.reads.whole_check.held(apart=False)
+        """The graph of a check of every file, as a validate of the repository makes it."""
+        check = self.names.reads.whole_check
+        check.checked_at(["."], None, self.root / "whole.json", apart=False)
+        return check.graph
 
     def removed(self) -> None:
         self.names.reads.let_go()
@@ -90,7 +92,7 @@ with description("a whole check of a graph opened by names") as self:
         expect([each.name for each in kept.iterdir() if each.is_file()]).to(be_empty)
 
     with it("should answer a caller that shows what the whole working copy finds broken"):
-        expect(broken_rules(self.shop.names.reads.whole_check.held(False))).to(contain(TOO_MANY_PARAMETERS))
+        expect(broken_rules(self.shop.whole())).to(contain(TOO_MANY_PARAMETERS))
 
     with it("should hold the same graph for the next whole check"):
         expect(self.shop.whole()).to(be(self.whole))
@@ -178,8 +180,8 @@ class CheckedAgain:
         self.told: list[str] = []
         shop.names.failures_told.not_utf8 = self.told.extend
         change(shop)
-        whole = shop.whole()
-        self.too_many = [violation for violation in SavedGraph.from_graph(whole).violations() if violation.rule == TOO_MANY_PARAMETERS]
+        shop.whole()
+        self.too_many = [violation for violation in SavedGraph.from_file(shop.root / "whole.json").violations() if violation.rule == TOO_MANY_PARAMETERS]
         shop.whole()
         self.root = shop.root
         shop.removed()
@@ -201,52 +203,6 @@ with description("a whole check made again") as self:
     with it("should tell of a file that is not UTF-8 by its name, once, and find what is broken in the others"):
         card = self.not_utf8.root / "shop/.context/module-context.md"
         expect((self.not_utf8.told, len(self.not_utf8.too_many))).to(equal(([f"{card} is not UTF-8: byte 0xe9 at position 29 starts no UTF-8 character. Save it as UTF-8."], 1)))
-
-# CDR 0007: the first whole check of a checkout read this repository whole, over four minutes, though the main checkout
-# had saved one that held nearly all of it (a session.file with cross_file took 308 s on 2026-12-15).
-with description("the first whole check of a checkout that starts from the one the repository's main checkout saved") as self:
-    with before.all:
-        self.repository, self.shop = NamedShop(), NamedShop()
-        for checkout in (self.repository, self.shop):
-            for at in range(4):  # more than a quarter of the files changed has the whole read again
-                endings = "\r\n" if checkout is self.shop else "\n"  # as git writes a new worktree's on Windows
-                (checkout.root / f"shop/shelf{at}.py").write_text(WITHIN_LIMIT.replace("Cart", f"Shelf{at}"), encoding="utf-8", newline=endings)
-        self.repository.whole().reads.save_whole()
-        (self.shop.root / "shop/till.py").write_text(OVER_LIMIT.replace("Cart", "Till"), encoding="utf-8")
-        self.shop.names.reads.whole_check.starts_from(self.repository.names.kept_in, self.repository.root)
-        with patch.object(GraphReads, "_read_whole", side_effect=AssertionError("the whole working copy was read")):
-            self.found = {violation.location for violation in SavedGraph.from_graph(self.shop.whole()).violations() if violation.rule == TOO_MANY_PARAMETERS}
-
-    with after.all:
-        self.repository.removed()
-        self.shop.removed()
-
-    with it("should find what is broken in a file both hold and in one only it holds, without reading the whole again"):
-        expect(self.found).to(equal({"shop/cart.py", "shop/till.py"}))
-
-    with it("should keep what it found in its own folder"):
-        expect((self.shop.names.kept_in / WHOLE_CHECK_FOLDER / GRAPH_FILE_NAME).is_file()).to(be_true)
-
-with description("a call reading whether anything is broken from a graph opened by names") as self:
-    with before.each:
-        self.shop = NamedShop()
-        self.saved = self.shop.names.saved_file.path
-
-    with after.each:
-        self.shop.removed()
-
-    with it("should be answered nothing when no graph is saved, so it checks what was written instead"):
-        expect(self.shop.names.reads.read_held(broken_rules)).to(be_none)
-
-    with it("should be answered nothing when a graph put there keeps no manifest, so it checks that file"):
-        SavedGraph.from_graph(self.shop.whole()).written_at(self.saved)
-        expect(self.shop.names.reads.read_held(broken_rules)).to(be_none)
-
-    with it("should be answered from a whole check when an earlier server saved the graph"):
-        whole = self.shop.whole()
-        whole.reads.save_whole()
-        self.saved.write_bytes(whole.saved_file.path.read_bytes())
-        expect(self.shop.names.reads.read_held(broken_rules)).to(contain(TOO_MANY_PARAMETERS))
 
 with description("a node of a graph opened by names") as self:
     with before.each:
@@ -348,8 +304,6 @@ class RefreshedFile:
         shop = NamedShop()
         if text:
             (shop.root / path).write_text(text, encoding="utf-8")
-        if not edited_only:
-            shop.names.reads.hold_whole()
         checked = shop.root / "checked.json"
         shop.names.reads.refreshed([path], checked, joins=edited_only)
         self.broken = broken_in(checked)
@@ -412,7 +366,7 @@ class CheckedCart:
         self.till.write_text(till, encoding="utf-8")
         if opened_before:
             self.open_till()
-        self.names.reads.hold_whole()
+        self.shop.whole()
         self.names.reads.refreshed(["shop/cart.py"], self.shop.root / "checked.json")
         for change in after:
             change(self)
@@ -470,7 +424,7 @@ with description("a validate of many files on a graph opened by names") as self:
         self.files = [f"shop/shelf{at}.py" for at in range(12)]
         for at, file in enumerate(self.files):
             (self.shop.root / file).write_text(WITHIN_LIMIT.replace("Cart", f"Shelf{at}"), encoding="utf-8")
-        self.shop.names.reads.hold_whole()
+        self.shop.whole()
         self.shop.names.reads.refreshed(self.files, self.shop.root / "checked.json")
 
     with after.all:
@@ -484,21 +438,6 @@ def rules_made_by(code: str) -> object:
     return patch.object(RulesCode, "with_choices_of", lambda _code, _project: code)
 
 
-class FilesParsed:
-    """The code files parsed while it stands."""
-
-    def __init__(self) -> None:
-        self.names: list[str] = []
-        self._patch = patch.object(CodeRead, "_parsed", lambda read, file, resolved, parsed=CodeRead._parsed: (self.names.append(file.name), parsed(read, file, resolved))[1])
-
-    def __enter__(self) -> "FilesParsed":
-        self._patch.start()
-        return self
-
-    def __exit__(self, *_failed: object) -> None:
-        self._patch.stop()
-
-
 class RuleMadeStricter:
     """A shop checked whole once, then again as a server started on the rules as they are now would: its operation takes no
     more parameters than the rule as it was allowed, and one more than the rule allows now."""
@@ -510,9 +449,8 @@ class RuleMadeStricter:
         self._operation.set_fact(PATHS_THROUGH.name, 99)
         self.shop.names.reads.whole_check.let_go()
         self.stricter = patch.object(LimitOperationParameters, "measure", lambda _rule, _operation: ["takes one too many"])
-        with self.stricter, FilesParsed() as parsed:
+        with self.stricter:
             self.found_now = self._broken_by("now")
-        self.parsed = parsed.names
         self.paths_kept = self._operation.has_fact(PATHS_THROUGH.name)
 
     def again_as_before(self) -> list[str]:
@@ -544,9 +482,6 @@ with description("a whole check whose rules are made by other code than the save
 
     with it("should find what the rule finds now in a file that did not change"):
         expect((TOO_MANY_PARAMETERS in self.run.found_before, TOO_MANY_PARAMETERS in self.run.found_now)).to(equal((False, True)))
-
-    with it("should read no file again"):
-        expect(self.run.parsed).to(be_empty)
 
     with it("should keep no figure a measuring tool gave before, as another version may give another"):
         expect(self.run.paths_kept).to(be_false)
@@ -595,9 +530,9 @@ class RestartedShop:
         self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
 
     def cut_short(self) -> None:
-        """Leave the file as a write stopped halfway through the line of shop/till.py would."""
+        """Leave the file as a write stopped halfway through its last line, what was found in shop/till.py, would."""
         kept = self.found.read_bytes()
-        self.found.write_bytes(kept[: kept.rindex(b'"shop/till.py"') + 40])
+        self.found.write_bytes(kept[: kept.rindex(b'["clean_engineering", "shop/till.py"') + 40])
 
     def made_unreadable(self) -> None:
         self.found.write_bytes(b"\xff\xfe not json")

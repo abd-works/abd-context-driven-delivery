@@ -440,8 +440,8 @@ class SessionFile:
     @property
     @data_field
     def files_left(self) -> str:
-        """With cross_file, how many other files changed since the repository was last checked whole were not checked
-        with it: none of them bears on this file, so its violations are right. Empty when none is left."""
+        """With cross_file, how many files a practice reads the check did not read: none of them uses this file or is used
+        by it, but the rules that compare files did not see them. Empty when none is left."""
         return files_left_said(self._broken_over_all.files_left) if self._cross_file else ""
 
     def _guidance_stating(self, violation: Violation) -> str:

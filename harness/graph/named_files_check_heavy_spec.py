@@ -38,7 +38,7 @@ class ChecksAfterManyChanges:
         self.seconds: list[float] = []
         self.left: list[int] = []
         first = self._opened()
-        first.reads.whole_check.held(True)
+        first.reads.whole_check.checked_at(["."], None, self._folder / "whole.json", apart=True)
         first.reads.let_go()
         self._change_files()
         started = self._opened()

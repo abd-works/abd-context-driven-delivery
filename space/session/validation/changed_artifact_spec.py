@@ -38,14 +38,12 @@ class BuildsAsked:
 
 
 class WholeHeld:
-    """Each time a session's graph is asked to hold the whole working copy (``GraphReads.hold_whole``), or has its whole
-    check asked (``WholeCheck.checked_at``), counted, and then answered as asked."""
+    """Each time a session's graph, opened by names, has its check asked (``WholeCheck.checked_at``), counted, and then
+    answered as asked."""
 
     def __init__(self, session) -> None:
         self.times = 0
-        reads = session.graph.reads
-        for asked, name in ((reads, "hold_whole"), (reads.whole_check, "checked_at")):
-            self._count(asked, name)
+        self._count(session.graph.reads.whole_check, "checked_at")
 
     def _count(self, asked, name: str) -> None:
         answers = getattr(asked, name)

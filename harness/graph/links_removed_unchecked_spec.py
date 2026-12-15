@@ -47,7 +47,7 @@ with description("a DDD class a removed step linked, after a whole check") as se
     with before.all:
         self.made = SPEC_FOLDERS.since()
         self.project = BoardsProject(_FILES, shown_first=_SCENARIOS, toolsets=_TOOLSETS)
-        ToolCall({}, self.project.root).session.graph.reads.whole_check.held(apart=False)
+        ToolCall({}, self.project.root).session.graph.reads.refreshed(["."], Path(self.project.root) / "whole.json")
         self.before = statuses_of_cart_line(self.project.root)
         self.project.call_from_chat("step.remove", file=_SCENARIOS, read_path=f"{_STORY}/add-one-book/step-3")
         self.after = statuses_of_cart_line(self.project.root)

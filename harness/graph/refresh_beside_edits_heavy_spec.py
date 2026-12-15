@@ -61,7 +61,7 @@ with description("edits made while other calls read the files again, check them,
         reads, files = shop.project.graph.reads, [str(shop.project.root / file) for file in FILES]
         beside.start(lambda: shop.project.graph.refresh(random.sample(files, random.randint(1, len(files)))))
         beside.start(lambda: reads.refreshed(random.sample(files, 2), shop.project.root / ".sessions" / f"checked-{time.monotonic_ns()}.json", joins=True))
-        beside.start(lambda: reads.whole_check.held(False), every=0.2)
+        beside.start(lambda: reads.refreshed(["."], shop.project.root / ".sessions" / f"whole-{time.monotonic_ns()}.json"), every=0.2)
         beside.start(lambda: _saved_by_hand(shop), every=_SAVED_EVERY_SECONDS)
         self.shown, self.edits, names, ends = [], 0, ["Job", "Task"], time.monotonic() + _SECONDS
         while time.monotonic() < ends:

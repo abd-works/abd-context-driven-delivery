@@ -12,8 +12,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.clean_engineering.reading.code_read import CodeRead
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import PracticeNodes
-from harness.graph.saved_graph import SavedGraph
-from harness.installation.json_file import JsonFile
 from space.session import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -44,7 +42,7 @@ with description("a session's file shown with its rules") as self:
     with context("whose lines moved since the session's last validate saved its graph"):
         with before.all:
             graph = session_of(self.world).session_graph
-            JsonFile(graph.saved_file, compact=True).write(SavedGraph.from_graph(graph.graph.reads.whole_check.held(False)).document)
+            graph.graph.reads.refreshed(["."], graph.saved_file)
             self.world.project.seed_file(STORY_MAP, LINE_ADDED_ABOVE)
             self.after_the_edit = _broken(self.world)
 
@@ -210,5 +208,5 @@ with description("a session's file shown with the rules only the whole working c
         expect(self.parsed).to(contain("desk.py"))
         expect(self.parsed).not_to(contain("lamp.py"))
 
-    with it("should say in one line how many changed files it left out"):
-        expect(self.files_left).to(contain("1 other file changed and was not checked"))
+    with it("should say in one line how many files it did not read"):
+        expect(self.files_left).to(contain("files were not read, so the rules that compare files did not see them."))
