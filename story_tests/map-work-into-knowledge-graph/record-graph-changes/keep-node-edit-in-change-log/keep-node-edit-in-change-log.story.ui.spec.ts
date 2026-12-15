@@ -1,10 +1,10 @@
 /**
- * A single node edit answers the person within a second, at the browser tier: a story renamed and a step's text edited
- * in the Story editor, on the throwaway fixture project (space/kanban/app/test-utils/fixture-repo.ts) holding this
- * repository's story map and every scenarios file beside the bookshop's, with the story map's markdown, drawio and
- * whiteboard, the scenarios' markdown and the story tests' python chosen. The second is timed from the Enter that saves
- * the edit to the Story editor showing it as the cdd server answered it; the formats' files are written after that
- * answer, each badge yellow until its format holds the edit. Nothing here intercepts a request.
+ * A single node edit answers the person before the formats' files are written, at the browser tier: a story renamed and
+ * a step's text edited in the Story editor, on the throwaway fixture project (space/kanban/app/test-utils/fixture-repo.ts)
+ * holding this repository's story map and every scenarios file beside the bookshop's, with the story map's
+ * markdown, drawio and whiteboard, the scenarios' markdown and the story tests' python chosen. The second is timed from
+ * the Enter that saves the edit to the Story editor showing it as the cdd server answered it; the formats' files are
+ * written after that answer, each badge yellow until its format holds the edit. Nothing here intercepts a request.
  *
  * Story: Keep Node Edit In Change Log (.context/story-map.md, Record Graph Changes).
  */
@@ -95,7 +95,7 @@ test.beforeAll(() => seedRepositorySizedProject())
 test.describe('Keep Node Edit In Change Log', () => {
   test.setTimeout(SCENARIO_MILLISECONDS)
 
-  test('A single node edit answers the person within a second: a story renamed from the Story editor', async ({ page }) => {
+  test('A single node edit answers the person before the formats\' files are written: a story renamed from the Story editor', async ({ page }) => {
     let saved: { milliseconds: number; answered: Response } | undefined
     let logged = ''
     await step(page, 'Given the Stories practice holds the story View Book in a project the size of this repository\'s story map, with markdown, drawio, whiteboard and code active', () => openStoryUi(page, 'View Book', OPENED_MILLISECONDS))
@@ -116,7 +116,7 @@ test.describe('Keep Node Edit In Change Log', () => {
     await step(page, 'And the formats\' files are written after the Story editor answers, each badge yellow until its format holds the rename', () => expect(badgesBehind(page)).toHaveCount(0, { timeout: CAUGHT_UP_MILLISECONDS }))
   })
 
-  test('A single node edit answers the person within a second: a step\'s text edited from the Story editor', async ({ page }) => {
+  test('A single node edit answers the person before the formats\' files are written: a step\'s text edited from the Story editor', async ({ page }) => {
     let saved: { milliseconds: number; answered: Response } | undefined
     let logged = ''
     await step(page, 'Given the Stories practice holds the step the shopper searches for Dune in a project the size of this repository\'s story map, with markdown, drawio, whiteboard and code active', async () => {

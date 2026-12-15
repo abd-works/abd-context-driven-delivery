@@ -1,5 +1,5 @@
-"""A single node edit answers the person within a second: one rename of a class, an aggregate, a spec and a screen, an
-aggregate's description edited, an aggregate moved and removed, a class added after another,
+"""A single node edit answers the person before the formats' files are written: one rename of a class, an aggregate, a
+spec and a screen, an aggregate's description edited, an aggregate moved and removed, a class added after another,
 made through the cdd server's own node tools as a chat calls them, and one story rename and one step edit made as the
 Story editor calls them, on a throwaway project holding a generated story map as large as this repository's and
 scenarios of a few of its sub-epics (generated_stories.py), with markdown, drawio, whiteboard and code active. The
