@@ -46,7 +46,10 @@ class EditAnswered:
         """This edit as a chat is sent it: the node it changed in place of its tool's answer, which for a node tool is
         its whole model, as a chat is sent one edit's answer (``PersistentNode.for_chat``); its answer when it noted no
         node."""
-        return EditAnswered(self._tool, self._position, self.answered if self.edited is None else self.edited, self._failure, self.edited, self._told)
+        from harness.graph.persistent_node import PersistentNode
+
+        edited = self.edited.as_answered() if isinstance(self.edited, PersistentNode) else self.edited
+        return EditAnswered(self._tool, self._position, self.answered if edited is None else edited, self._failure, self.edited, self._told)
 
     @property
     @data_field

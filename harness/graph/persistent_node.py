@@ -43,7 +43,7 @@ from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
-from harness.installation.data_class import DataField, SourceFile, data_field, identity
+from harness.installation.data_class import DataField, SourceFile, data_field, data_of, identity
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
 
@@ -1428,7 +1428,10 @@ class PersistentNode(ModelNode):
                 return answer
             call = CALLS_BEING_ANSWERED.current
             if call is not None and not replaying:
-                call.edited = self._edited
+                call.edited = edited = self._edited
+                # A node of a model shown keeps the path it was shown at through its rename or move, which the change gives.
+                path = edited.change_path
+                edited._path_answered = logged.path_after(path) or path if path == logged.node_path else path
                 writes.add(lambda: self._written_unchanging(logged, call, drawings=False), lambda: self._written_unchanging(logged, call, drawings=True))
             else:
                 self._written_in_other_formats(logged)
@@ -1463,7 +1466,24 @@ class PersistentNode(ModelNode):
         call edited (``ToolCall.edited``), as an edit tool answers its whole model, such as a story's
         ``edit_description`` its story map, which reached nearly a million characters for one changed line; this node
         when the call edited none. A view's call is sent the whole model, which it reads back."""
-        return call.edited if call.edited is not None else self
+        edited = call.edited if call.edited is not None else self
+        return edited.as_answered() if isinstance(edited, PersistentNode) else edited
+
+    # The path the graph held the node at once its edit was made (``persist``); none until an edit answers a call.
+    _path_answered: str | None = None
+
+    def as_answered(self) -> object:
+        """This node as its edit answers it: standing on the node the graph holds at its path now, when a read of its
+        file replaced the one it stood on. Another call may ask for that read once the edit is made and before its answer
+        is sent, and the node let go of has none above it, so it told the chat a path no tool finds (``ledger`` for
+        ``shop/ledger``). A node that keeps the path a model shown gave it is answered at the path its edit gave it."""
+        node, path = self._graph_node, self._path_answered
+        if path is None:
+            return self
+        if node.practice is not None and self.persisted_on.node(node.node_id) is not node:
+            held = next((each for each in node.practice.reading.in_graph.nodes_at_path(path) if each.type == node.type and _written_in(each, self.change_file)), None)
+            return self if held is None else self.standing_on(held)
+        return self if self.read_path == path else {**data_of(self), "read_path": path}
 
     def _written_unchanging(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
         """Write change after its answer (``_written_after_answer``) in its drawings' formats, with drawings, else in
