@@ -80,6 +80,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     as a whole. Every practice that links to the code asks its code index; a realization asks its model documents."""
 
     class_types = ("OoadClass",)
+    # Code in any other file, a spec and a step of a story may use a class or a member.
+    linked_with = ("clean_engineering", "bdd", "stories")
     # A folder's digests of its files change with each edit of one; its rules read what the files document, kept apart.
     facts_of_the_reading = frozenset({PUBLIC_SOURCES_READ})
     member_types = ("Operation", "Property")

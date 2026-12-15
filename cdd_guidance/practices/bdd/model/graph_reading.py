@@ -94,6 +94,8 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
     reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"}), edge_kinds=frozenset({"invokes", "invokedBy"})), Stories: EarlierReads()}
     node_types = ("Spec", "Description", "Context", "Observation")
     types = BddNodeTypes()
+    # A spec drives the code, some of it through the test support of other files.
+    linked_with = ("clean_engineering", "bdd")
     # A describe's states and observations are listed as its spec writes them, in turn, not kind by kind.
     source_ordered_types = frozenset({"Description", "Context", "Observation"})
     # The realization documents beside the specs one read read, looked for once for each read.

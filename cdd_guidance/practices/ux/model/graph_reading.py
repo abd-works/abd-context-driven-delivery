@@ -92,6 +92,8 @@ class UxReading(PracticeReading):
     # Read again only because one of those was, it reads of them only which nodes they hold.
     reads_of_earlier = {Stories: EarlierReads(), CleanEngineering: EarlierReads(), Ddd: EarlierReads()}
     types = UxNodeTypes()
+    # A screen and its interactions serve the steps of a story.
+    linked_with = ("stories",)
     places_files_by_content = True
     node_types = (
         "UxMap",

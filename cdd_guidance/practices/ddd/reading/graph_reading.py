@@ -258,6 +258,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     # reading set one, which reads DDD again by itself (``PracticesReadAgain``).
     reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"stereotypes", DESCRIBED_FACT}), edge_kinds=frozenset({"owns", "returns"}))}
     types = DddNodeTypes()
+    # A building block's class is declared in the code, and the steps and examples of a story name it.
+    linked_with = ("clean_engineering", "stories")
     class_types = (*BUILDING_BLOCK_KINDS, "Aggregate", "DomainEvent")
     # The drawings rendered beside the documents the last read read, looked for as its files are placed.
     _drawn: DrawnDocuments | None = None

@@ -228,6 +228,14 @@ class ExplorerEntry(NodeAnswer):
 
     @property
     @data_field
+    def has_unread_links(self) -> bool:
+        """Whether a file the graph has not read yet may hold the other end of a link of its node, such as a class that
+        uses it (``PracticeReading.has_unread_links``): the links an answer shows may then not be all of them. Never on a
+        graph read whole, nor for a story, a scenario or a step."""
+        return self._node.practice is not None and self._node.practice.reading.has_unread_links(self._node)
+
+    @property
+    @data_field
     def edge(self) -> Edge | None:
         """The relationship edge that puts the entry at its place, from the node above it; none for a part placed
         straight under its parent."""
