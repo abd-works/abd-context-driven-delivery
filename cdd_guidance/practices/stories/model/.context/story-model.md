@@ -522,9 +522,9 @@ for each increment. Each format draws it on its own *ThinSliceSurface* (epic_hea
 + draw_on(surface: ThinSliceSurface): None
 	// each epic's header, then its sub-epics', column by column, then each lane
 
-## PlacesPutBack
+## DrawnCells
 
-The cards and bars of a story map or thin slice drawing whose place or size a person gave and the render drawn over it did not keep, each in words with the place it had. A card counts only when it moved apart from what it stands with, both from the drawing as held and from the drawing as a layout alone draws it, so none that shifted for a new bar is named.
+The cards, bars and lanes a render of a story map or thin slice drew over a drawing that held each in its box, each a *DrawnCell*. It says which bar's column and which lane each stands in, and whether the drawing it was drawn over stood as a layout alone draws it, so *DrawnPlaces* (harness/graph) can tell a card a person moved from one that moved with its bar.
 
 ## DiagramStoryNode
 ------

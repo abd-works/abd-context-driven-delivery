@@ -987,6 +987,10 @@ The render stamps on disk, `render-stamps.jsonl` in the folder the Change Log is
 + since_read(): dict[Path, RenderStamp | None]
 + keep(drawing: Path, stamp: RenderStamp | None)
 
+## DrawnPlaces
+
+Where CDD last drew the cells of each drawing, a file for each drawing in the folder `drawn-places` beside the render stamps, out of git (card 9b99bbcde8f2). Each time a drawing is written over, it compares the drawing as it stood with where CDD last drew it, keeps the places a person gave, and answers in words each one the new drawing did not keep. A drawing with no record says once that places may have been put back, and a record that cannot be read is refused, naming the file (*LastDrawnUnreadable*).
+
 ## SavedStamps
 
 The render stamps a save of the graph keeps, beside its manifest (card 24d58cf0409a): whole when they are every stamp
