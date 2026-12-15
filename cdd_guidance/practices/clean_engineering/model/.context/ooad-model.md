@@ -634,6 +634,7 @@ The module card, `.context/module-context.md`, of one code folder.
 + seam_terms: list[str]
 + dependencies: list[str]
 + leftover: str
++ constraint: str
 ----
 + terms(raw: str): list[str]
 
@@ -833,6 +834,20 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 + render(): str
 	// heading, description, Purpose / Seam (terms) / Dependencies when the module shows no members, then each class card
 + render_cards(module_level: int, card_level: int): str
+
+## ModuleCardLines
+
+The lines of one module card, from its `#` heading, with each fact the card says written in the place the card keeps it, every other line as a person wrote it (markdown/module_card_lines.py). A module read from its card writes an edit through it.
+
+------
+----
++ write_language(text: str): None
++ write_seam(text: str): None
++ write_constraint(text: str): None
+
+## ModuleFactNotWritable
+
+Refuses an edit of a module its card cannot say: read again, the card would say something else, such as a seam term with a comma in it (markdown/module_card_lines.py).
 
 ## MarkdownOoadClass : OoadClass
 

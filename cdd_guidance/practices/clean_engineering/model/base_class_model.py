@@ -220,7 +220,8 @@ class OoadClass(OoadNode):
         declares (``ModelDocuments.holder_of``): under the folder the document describes, else the practice's root,
         whichever folder the code of this class is in. Under that folder, not under this class's parent, which is the
         folder of its code or another file's node, so an add beside any card of a module's model document is written
-        (card 68ad8c8d44f3). Named by the code that declares it, the new class is declared just after it in that code,
+        (card 68ad8c8d44f3); where code declares the class already, it is held once, at the path the code gives it
+        (``_joined_with_code``). Named by the code that declares it, the new class is declared just after it in that code,
         description its doc comment, and held beside it, at the path the code gives it (``_declared_after``)."""
         if Format(self.lines_format).is_code:
             return self._declared_after(name, description)
@@ -228,7 +229,20 @@ class OoadClass(OoadNode):
         heading = self._own_heading_lines("add")
         lines = markdown(name, 1, intent=description.strip()).card_beside(heading.text[0])
         holder = self._graph_node.practice.reading.model_documents.holder_of(self.change_file)
-        return self._taken_in(heading, lambda: heading.put_after(lines), holder)
+        return self._joined_with_code(self._taken_in(heading, lambda: heading.put_after(lines), holder))
+
+    def _joined_with_code(self, added: Node) -> Node:
+        """The one node the graph holds added by, a class whose card was just written: where code it holds declares a
+        class of that name already, the card is read again, which joins the two as any read of the file does
+        (*DescribedClasses*), so the class is not held twice and is answered at the path its code gives it."""
+        in_graph = added.practice.reading.in_graph
+        if not any(node.name == added.name and Format.from_extension(Path(node.source.file).suffix).is_code for node in in_graph.nodes("OoadClass")):
+            return added
+        self._read_from_files_again([self.change_file])
+        self._added = next(
+            node for node in in_graph.nodes("OoadClass") if node.name == added.name and any(place.file == self.change_file for place in node.places.values())
+        )
+        return self._added
 
     def _declared_after(self, name: str, description: str) -> OoadClass:
         """Declare a class called name, description its doc comment, just after this class in the code file its tools

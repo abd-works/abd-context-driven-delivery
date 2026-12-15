@@ -283,6 +283,21 @@ with description("the facts of a module's card"):
         expect(self.edited.held).to(equal(self.edited.read_afresh))
 
 
+with description("a class a model document is given a card of, that code declares already"):
+    with before.all:
+        shop = ShopOnGraph({**FILES, "shop/books/page.py": "class Page:\n    def turn(self) -> None:\n        pass\n"})
+        added = shop.edited(OoadClass, _LEDGER, SHOP_CARD, "new_class_after", {"name": "Page", "description": "A page."})
+        self.answered = added.path
+        self.held, self.read_afresh = ([(node.path, sorted(node.places)) for node in practice.reading.in_graph.nodes("OoadClass") if node.name == "Page"] for practice in (shop.practice, shop.read()))
+        shop.removed()
+
+    with it("should be held once, by its code and its card, and answered at the path its code gives it"):
+        expect((self.answered, self.held)).to(equal(("shop/books/page", [("shop/books/page", ["markdown", "python"])])))
+
+    with it("should be held as a read of the files gives it"):
+        expect(self.held).to(equal(self.read_afresh))
+
+
 def _card_compared_after(field: str, text: str) -> tuple[list, list]:
     """How the shop's card differs from its code, as the graph holds it once field of the card is edited and the card is
     read again, and as a fresh read of the files gives it."""
