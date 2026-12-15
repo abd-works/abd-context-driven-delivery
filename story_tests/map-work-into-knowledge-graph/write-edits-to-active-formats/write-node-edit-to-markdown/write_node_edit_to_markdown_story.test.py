@@ -6,7 +6,7 @@ import stat
 import sys
 from pathlib import Path
 
-from expects import be_empty, contain, equal, expect
+from expects import be_empty, be_false, contain, equal, expect
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -50,6 +50,16 @@ TOOLSETS = (
 )
 # The card of the value object OrderLine in the domain model, with the blank line after it.
 CARD_ORDER_LINE = '#### OrderLine <<Value Object>>\n\n------\n+ title: Title\n+ price: Money\n----\n\n'
+
+# A story with a scenarios file and a story test of its own, whose scenario another story's scenarios and a document link.
+PAY_FOLDER = "story_tests/take-orders/pay-order"
+SHIP_FILE = "story_tests/take-orders/ship-order/ship_order_story.test.md"
+DOCUMENT = ".context/order-realization.md"
+ORDER_MAP = "# (E) Take Orders\n\n### (S) Customer --> Pay Order\n\n### (S) Clerk --> Ship Order\n"
+PAY_SCENARIOS = "## Story: Pay Order\n\n### Behaviors\n\n#### Scenario: Pay by card\n\n*When* the Customer pays\n"
+PAY_TEST = 'from story_test import scenario, story, when\n\nwith story("Pay Order"):\n    with scenario("Pay by card"):\n        with when("the Customer pays"):\n            pass\n'
+SHIP_SCENARIOS = "## Story: Ship Order\n\nFollows [paying](../pay-order/pay_order_story.test.md#scenario-pay-by-card).\n\n### Behaviors\n\n#### Scenario: Ship\n\n*When* the Clerk ships\n"
+DOCUMENT_TEXT = "First [paying](../story_tests/take-orders/pay-order/pay_order_story.test.md#scenario-pay-by-card), see `pay-order`.\n"
 
 
 class MarkdownProject:
@@ -1029,12 +1039,20 @@ with story("Write Node Edit To Markdown"):
             expect(([(file, [edit.positions for edit in edits]) for file, edits in log.files_waiting.items()], log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal(([(DOMAIN_MODEL, [[1]])], 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
             (self.project.root / DOMAIN_MODEL).chmod(stat.S_IREAD | stat.S_IWRITE)
-    with scenario("A story renamed on the story map warns on every read while the folder of its old path keeps its story files"):
-        with given("the **Agent** renamed the story *Open Story UI Side Panel From Chat Bar* to *Open Story UI Beside The Chat* on the story map, and its scenarios file and its story test in code still sit in the folder of its old path under `story_tests`"):
-            pass
-        with when("the knowledge graph is built again from the files, as a full rebuild reads them"):
-            pass
-        with then("the story at its new path warns that the scenarios and the acceptance tests fidelities still keep it in the folder of its old path, found from the rename the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps by its paths alone"):
-            pass
-        with and_("once generating the scenarios has moved the story's files to the folder of its new path, the next read warns of the old folder no more"):
-            pass
+    with scenario("A story renamed on the story map takes its story files along, and the links other files write to them"):
+        with given("the story *Pay Order* has its scenarios file and its story test in the folder of its path under `story_tests`, and the scenarios file of the story *Ship Order* and a document no practice reads each link a scenario of it"):
+            self.project = MarkdownProject(STORY_MAP, ORDER_MAP, "stories", "story_map", also={f"{PAY_FOLDER}/pay_order_story.test.md": PAY_SCENARIOS, f"{PAY_FOLDER}/pay_order_story.test.py": PAY_TEST, SHIP_FILE: SHIP_SCENARIOS, DOCUMENT: DOCUMENT_TEXT})
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "stories", "fidelity": "acceptance_tests", "format": "python", "is_chosen": True})
+        with when("the **Agent** renames it to *Settle Order* on the story map"):
+            # Agent -> story.rename -> OpenedStoryMap.save_renamed -> OpenedStoryMap.story_folder_moved
+            #   -> StoryFolderMoved.moved -> links_led -> StoryLinksMovedInGraph.made
+            self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="take-orders/pay-order", name="Settle Order")
+        with then("both files are in the folder of its new path, and the folder of its old path is gone"):
+            story_tests = self.project.root / "story_tests"
+            expect(sorted(file.relative_to(story_tests).as_posix() for file in story_tests.rglob("*_story.test.*"))).to(equal(["take-orders/settle-order/pay_order_story.test.md", "take-orders/settle-order/pay_order_story.test.py", "take-orders/ship-order/ship_order_story.test.md"]))
+            expect((self.project.root / PAY_FOLDER).exists()).to(be_false)
+        with and_("the link of each of the two other files leads to that scenario in the folder of its new path, every other line as it was"):
+            expect([(self.project.root / file).read_text(encoding="utf-8") for file in (SHIP_FILE, DOCUMENT)]).to(equal([text.replace("/pay-order/", "/settle-order/") for text in (SHIP_SCENARIOS, DOCUMENT_TEXT)]))
+        with and_("the Change Log holds the rename, with no file waiting to be written"):
+            log = ToolCall({}, self.project.root).session.graph.changes
+            expect(([change.operation for change in log.after(0)], list(log.files_waiting))).to(equal((["rename"], [])))

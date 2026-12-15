@@ -342,9 +342,10 @@ node.persist(change)
   *And* `.context/domain-model.md` is as it was  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the text that file waits for, while python has passed the rename
 
-#### Scenario: A story renamed on the story map warns on every read while the folder of its old path keeps its story files
+#### Scenario: A story renamed on the story map takes its story files along, and the links other files write to them
 
-*Given* the **Agent** renamed the story *Open Story UI Side Panel From Chat Bar* to *Open Story UI Beside The Chat* on the story map, and its scenarios file and its story test in code still sit in the folder of its old path under `story_tests`
-*When* the knowledge graph is built again from the files, as a full rebuild reads them
-*Then* the story at its new path warns that the scenarios and the acceptance tests fidelities still keep it in the folder of its old path, found from the rename the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps by its paths alone  
-  *And* once generating the scenarios has moved the story's files to the folder of its new path, the next read warns of the old folder no more
+*Given* the story *Pay Order* has its scenarios file and its story test in the folder of its path under `story_tests`, and the scenarios file of the story *Ship Order* and a document no practice reads each link a scenario of it  
+*When* the **Agent** renames it to *Settle Order* on the story map  
+*Then* both files are in the folder of its new path, and the folder of its old path is gone  
+  *And* the link of each of the two other files leads to that scenario in the folder of its new path, every other line as it was  
+  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ holds the rename, with no file waiting to be written

@@ -19,7 +19,7 @@ from cdd_guidance.practices.clean_engineering.model.python.package_imports impor
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, ImportRoots, relative_imports_moved
 from cdd_guidance.practices.source_code.script_imports import ScriptImportClauses, path_aliases
-from cdd_guidance.practices.stories.model.story_folder_moved import links_to_moved_files
+from cdd_guidance.practices.stories.model.links_led import FilesMoved, links_led
 from harness.annotations.name import Name
 from harness.graph.file_lines import bytes_at
 from harness.markdown.format import Format
@@ -217,7 +217,7 @@ class AggregateFolderMove:
         """Have each document that links a file of the folder link it where it is now."""
         for file in self._linking:
             path = self._root / file
-            moved, rewritten = links_to_moved_files(self._text_of(file), path.parent, self._root / self._left, self._root / self._to)
+            moved, rewritten = links_led(self._text_of(file), path.parent, FilesMoved(self._root / self._left, self._root / self._to))
             if rewritten:
                 self._graph.file_texts.write(path, moved.splitlines(keepends=True))
 

@@ -183,8 +183,8 @@ class StoryFilesMovedInGraph:
 
 
 class StoryLinksMovedInGraph:
-    """*StoryLinksMovedInGraph* is the rewrite of the links a file of the knowledge graph writes to story files a move
-    took to another folder, such as the story map's link from each story to its scenarios file, made on what the graph
+    """*StoryLinksMovedInGraph* is the rewrite of the links a file of the knowledge graph writes to story files or
+    headings an edit moved or renamed (``links_led``), such as the story map's link from each story to its scenarios file, made on what the graph
     holds of that file: each node read from it writes the new targets, as a read of the file would give it, and the
     file is not read again, since a story map read again reads every story file with it (card eadf8b9128b7)."""
 
@@ -201,11 +201,12 @@ class StoryLinksMovedInGraph:
         return [key for key, practice in self._graph.practices.opened.items() if self._read_from_file(practice.reading.in_graph)]
 
     def _read_from_file(self, nodes: PracticeNodes | None) -> list[Node]:
-        """Each of nodes read from the file; none for a practice that reads nothing from a source root holding it."""
+        """Each of nodes read from the file or headed in it, such as a story of the map, which takes its notes and terms
+        from the scenarios file that heads it; none for a practice that reads nothing from a source root holding it."""
         if nodes is None or not nodes.source_root or not self._file.resolve().is_relative_to(Path(nodes.source_root).resolve()):
             return []
         name = self._file.resolve().relative_to(Path(nodes.source_root).resolve()).as_posix()
-        return [node for node in nodes.nodes() if node.source is not None and node.source.file == name]
+        return [node for node in nodes.naming_lines_of(name) if node.source is not None and node.source.file == name or any(heading[0] == name for heading in node.data.get(HEADED_IN_FACT) or [])]
 
     def made(self) -> bool:
         """Rewrite the links in each node read from the file, in each practice that read one, and have each forget the
@@ -214,7 +215,8 @@ class StoryLinksMovedInGraph:
         for practice in self._graph.practices.opened.values():
             for node in self._read_from_file(practice.reading.in_graph):
                 _links_rewritten_in(node, self._links)
-                node.source.forget_text()
+                if node.source is not None:
+                    node.source.forget_text()
         return True
 
 
@@ -255,6 +257,12 @@ _NOT_REWRITTEN = frozenset({"name", "node_id", "data"})
 ``set_fact`` changes."""
 
 
+def _target_rewritten(target: str, anchor: str, links: dict[str, str]) -> str:
+    """The link target, with its anchor, ``#`` and all, or none, as links writes it now: the whole of it, where links
+    names it with its anchor, else its file alone; as it is when links names neither."""
+    return links.get(f"{target}{anchor}") or f"{links.get(target, target)}{anchor}"
+
+
 def _value_rewritten(value, links: dict[str, str]):
     """value, a fact, a name or what a node keeps, with each link target in links written as its new target; value
     itself when it writes none of them, so a list of nodes, or any value the rewrite does not change, stays the one the
@@ -263,12 +271,16 @@ def _value_rewritten(value, links: dict[str, str]):
         if "](" not in value:
             # A link's target kept alone, as a term's is with its anchor (``term_targets``).
             target, mark, anchor = value.partition("#")
-            return f"{links[target]}{mark}{anchor}" if target in links else value
-        rewritten = RELATIVE_LINK.sub(lambda link: f"]({links.get(link.group('target'), link.group('target'))}{link.group('anchor') or ''})", value)
+            rewritten = _target_rewritten(target, f"{mark}{anchor}", links)
+            return value if rewritten == value else rewritten
+        rewritten = RELATIVE_LINK.sub(lambda link: f"]({_target_rewritten(link.group('target'), link.group('anchor') or '', links)})", value)
         return value if rewritten == value else rewritten
     if isinstance(value, (list, tuple)):
         each = [_value_rewritten(item, links) for item in value]
-        return value if all(new is old for new, old in zip(each, value)) else type(value)(each)
+        if all(new is old for new, old in zip(each, value)):
+            return value
+        # A named tuple, such as the line of an example's row, is made from its fields, not from one list of them.
+        return type(value)._make(each) if hasattr(value, "_make") else type(value)(each)
     if isinstance(value, dict):
         each = {key: _value_rewritten(item, links) for key, item in value.items()}
         return value if all(each[key] is item for key, item in value.items()) else each

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, NamedTuple, NoReturn
 
 from harness.annotations.name import Name
-from harness.graph.file_lines import long_path, text_at
+from harness.graph.file_lines import long_path, searched_text, text_at
 from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
@@ -16,6 +16,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.opened_model import EditKind, LinesEdit
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten
 from harness.graph.saved_graph import WRITTEN_IN_FACT
+from harness.graph.skipped_folders import scanned_files
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
 from harness.markdown.relative_links import relative_links_moved
@@ -23,6 +24,7 @@ from harness.markdown.relative_links import relative_links_moved
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
+from cdd_guidance.practices.stories.model.links_led import FilesMoved, HeadingsMoved, anchors_by_line, anchors_followed, links_led
 from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads
@@ -38,7 +40,7 @@ from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGra
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph, StoryLinksMovedInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_joined import ScenariosFileJoined, heads_no_story
-from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved, links_to_moved_files
+from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
@@ -57,6 +59,7 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.stories.model.code_taken import CodeTaken
     from cdd_guidance.practices.stories.model.givens_not_run import GivensNotRun
+    from cdd_guidance.practices.stories.model.links_led import Moved
     from cdd_guidance.practices.stories.model.markdown.section_lines import ColumnsNamed
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
     from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
@@ -194,9 +197,12 @@ class OpenedStoryMap(OpenedSections):
         renamed = {"name": part.name}
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
         old_path = part.read_path
-        shown = self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(slice_file, old, part.name) if slice_file else None, headings, EditKind.RENAME))
+        edit = LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(slice_file, old, part.name) if slice_file else None, headings, EditKind.RENAME)
+        anchors = self._anchors_of(self._paths_written(edit))
+        shown = self._save_on_own_lines(edit)
+        is_led = self._links_to_headings_led(anchors)
         moved = part.moves_its_folder and self.story_folder_moved(old_path, self.path_now(part))
-        return self._shown_as_held() if moved else shown
+        return self._shown_as_held() if moved or is_led else shown
 
     @property
     def _code_format(self) -> Format:
@@ -645,8 +651,9 @@ class OpenedStoryMap(OpenedSections):
             moved = folder_moved.moved()
         except StoryFileInTheWay as in_the_way:
             raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
-        # The map's links first, so a read of the moved files again finds each link of the map leading to a file there.
-        self._links_to_moved_files(story_tests / old_path, story_tests / new_path)
+        # The links to them first, so a read of the moved files again finds each link leading to a file there.
+        if old_path != new_path:
+            self._links_led(FilesMoved((story_tests / old_path).resolve(), (story_tests / new_path).resolve()))
         if not moved:
             return None
         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten, placed_anew=placed_anew)
@@ -656,32 +663,41 @@ class OpenedStoryMap(OpenedSections):
             self._session.session_graph.changed_in_place([place for pair in in_graph.held for place in pair], in_graph.made, in_graph.practices)
         return in_graph
 
-    def _links_to_moved_files(self, old_folder: Path, new_folder: Path) -> None:
-        """Have each link the story map writes to a story file under old_folder that is now at the same place under
-        new_folder lead there (``links_to_moved_files``), those a move made earlier left behind too, written through the
-        lines the knowledge graph keeps of the map, and have the graph take the rewrite in place
-        (*StoryLinksMovedInGraph*) rather than read the map again (card eadf8b9128b7). The map is this file, or, for a
-        scenarios file, the one the graph read the moved epic or story from."""
-        if old_folder == new_folder:
-            return
-        texts = self._session.graph.file_texts
-        for story_map in self._story_maps_holding(new_folder):
-            text, rewritten = links_to_moved_files("".join(texts.of(story_map)), story_map.parent, old_folder.resolve(), new_folder.resolve())
+    def _links_led(self, moved: Moved) -> bool:
+        """Have each relative link a markdown file of the project writes to what moved moved, a story file or a heading,
+        lead to where that is now (``links_led``), the story map's own and those of files no practice reads too, those a
+        move made earlier left behind as well; whether any was led. Only the files whose text names what moved are
+        opened. Each is written through the lines the knowledge graph keeps of it, so one another program holds open
+        waits as any file of an edit does, and the graph takes the rewrite in place (*StoryLinksMovedInGraph*) rather
+        than read the file again (card eadf8b9128b7)."""
+        texts, is_led = self._session.graph.file_texts, False
+        for file in scanned_files(Path(self._practice.reading.in_graph.source_root), {".md"}, entering_context=True):
+            if moved.named not in searched_text(file):
+                continue
+            text, rewritten = links_led("".join(texts.of(file)), file.resolve().parent, moved)
             if not rewritten:
                 continue
-            self._file_rewritten(story_map, text)
-            in_graph = StoryLinksMovedInGraph(self._session.graph, story_map, rewritten)
-            self._session.session_graph.changed_in_place([story_map], in_graph.made, in_graph.practices)
+            is_led = True
+            self._file_rewritten(file, text)
+            in_graph = StoryLinksMovedInGraph(self._session.graph, file, rewritten)
+            if in_graph.practices:
+                self._session.session_graph.changed_in_place([file], in_graph.made, in_graph.practices)
+        return is_led
 
-    def _story_maps_holding(self, folder: Path) -> list[Path]:
-        """Each story map in markdown that writes the epic or story whose path names folder, under story_tests: this
-        file when it is a story map, else those the graph read the node from."""
-        if is_story_map_file(self._path):
-            return [self._path] if self.own_format == Format("markdown") else []
-        in_graph = self._practice.reading.in_graph
-        path = folder.relative_to(self._story_tests_folder).as_posix()
-        read = dict.fromkeys(node.source.file for node in in_graph.nodes_at_path(path) if node.source is not None)
-        return [Path(in_graph.source_root) / file for file in read if is_story_map_file(file) and file.endswith(Format("markdown").extension)]
+    def _links_to_headings_led(self, before: dict[Path, dict[int, str]]) -> bool:
+        """Have each link to a heading a rename gave another anchor lead to it (``_links_led``): before is the anchors of
+        each markdown file the rename wrote, by line, as they were (``_anchors_of``); whether any was led."""
+        is_led = False
+        for file, anchors in before.items():
+            now = self._anchors_of([file])[file]
+            renamed = {anchor: now[line] for line, anchor in anchors.items() if now.get(line, anchor) != anchor}
+            is_led = bool(renamed) and self._links_led(HeadingsMoved(file.resolve(), file.resolve(), renamed)) or is_led
+        return is_led
+
+    def _anchors_of(self, files: Iterable[Path]) -> dict[Path, dict[int, str]]:
+        """The anchor of each heading of each markdown file of files, by its line, as the graph keeps the file."""
+        texts = self._session.graph.file_texts
+        return {file: anchors_by_line("".join(texts.of(file))) for file in files if file.suffix == Format("markdown").extension}
 
     def story_sections_moved(self, story: StoryNode, old_path: str, new_path: str) -> bool:
         """Move story's section out of each markdown scenarios file it shares with the other stories of the sub-epic its
@@ -951,6 +967,7 @@ class OpenedStoryMap(OpenedSections):
             texts.move(old, new, joined.text_renamed("".join(texts.of(old)), renames))
         texts.take_away(left)
         self._session.session_graph.changed_in_place([left, *(place for pair in renames for place in pair)], in_graph.made, practices)
+        self._links_led(FilesMoved(left.resolve(), into.resolve()))
         return ""
 
     def _text_left_put_in(self, left: Path, into: Path) -> str:
@@ -999,7 +1016,8 @@ class OpenedStoryMap(OpenedSections):
         if there and into is None:
             raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the section of {story.name} in {shared} has nowhere to go")
         folders = tuple(folder.resolve().relative_to(story_tests.resolve()).as_posix() for folder in (shared.parent, own.parent))
-        moved = StorySectionMoved("".join(texts.of(shared)), heading[1], paths, folders, self._shared_examples(heading[0]))
+        before = "".join(texts.of(shared))
+        moved = StorySectionMoved(before, heading[1], paths, folders, self._shared_examples(heading[0]))
         joined, own_line = moved.joined_to("".join(texts.of(own)) if there else "")
         held = in_graph.file_node(heading[0])
         for first, last in moved.taken_out:
@@ -1009,6 +1027,7 @@ class OpenedStoryMap(OpenedSections):
         texts.write(own, joined.splitlines(keepends=True))
         made = StorySectionMovedInGraph(in_graph, self._practice, paths[2], (heading[0], self._named_in_graph(own.resolve()), own_line), moved.examples_taken_out)
         self._session.session_graph.changed_in_place([shared, own], made.made, [self._practice.key])
+        self._links_led(HeadingsMoved(shared.resolve(), own.resolve(), anchors_followed(before, heading[1], joined, own_line)))
 
     def story_blocks_moved(self, story: StoryNode, old_path: str, new_path: str, format: str) -> bool:
         """Move story's block out of each story test of format, a code format, it shares with the other stories of the

@@ -7,7 +7,6 @@ module it imports by a relative path."""
 from __future__ import annotations
 
 import os
-import re
 import stat
 from pathlib import Path
 
@@ -15,31 +14,10 @@ from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports
 from harness.graph.edit_in_log import LOSSLESS
 from harness.graph.file_lines import bytes_at, long_path
 from harness.graph.file_texts import FileTexts
-from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
+from harness.markdown.relative_links import relative_links_moved
 
 
 _MARKDOWN_SUFFIXES = (".md", ".markdown")
-
-def links_to_moved_files(text: str, folder: Path, old_folder: Path, new_folder: Path) -> tuple[str, dict[str, str]]:
-    """text, markdown written in folder, such as the story map beside story_tests, with each relative link to a file
-    under old_folder that is now at the same place under new_folder, as a move of story files from one to the other
-    put it, leading there, its anchor kept; with each target rewritten, old to new. A link to any other file stays as it
-    is, and so does one whose file is not at the new place, so a move made earlier, which left the links behind, has
-    them led there by the next (card eadf8b9128b7)."""
-    rewritten: dict[str, str] = {}
-
-    def led_there(link: re.Match) -> str:
-        target = link.group("target")
-        reached = Path(os.path.normpath(folder / target))
-        if not reached.is_relative_to(old_folder):
-            return link.group(0)
-        there = new_folder / reached.relative_to(old_folder)
-        if not long_path(there).is_file():
-            return link.group(0)
-        rewritten[target] = Path(os.path.relpath(there, folder)).as_posix()
-        return f"]({rewritten[target]}{link.group('anchor') or ''})"
-
-    return RELATIVE_LINK.sub(led_there, text), rewritten
 
 
 class StoryFileInTheWay(FileExistsError):
