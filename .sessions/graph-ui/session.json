@@ -657,9 +657,8 @@
   },
   "guidance": {
     "stages": [
-      "discovery",
-      "specification"
+      "discovery"
     ],
-    "version": 1
+    "version": 4
   }
 }
