@@ -55,7 +55,7 @@ class NoFilesWait:
 class NothingTakenOut:
     """The edits taken out (*EditsTakenOut*) of a graph a spec stands in for: nobody saves an old copy."""
 
-    def told(self) -> None:
+    def after_edit(self) -> None:
         """Nothing was taken out, so nothing is told."""
 
 

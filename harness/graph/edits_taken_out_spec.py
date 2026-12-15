@@ -123,6 +123,16 @@ with description("files node tools edited, saved again from an editor") as self:
             expect(self.shop.told[0]).to(contain(_RENAMED, _MEMBER))
             expect(self.shop.told[0]).not_to(contain("change 3"))
 
+    with context("that no screen showed since, and the next edit is of another file"):
+        with before.all:
+            self.shop = _edited()
+            (self.shop.project.root / CALLER).write_bytes(FILES[CALLER].encode("utf-8"))
+            self.shop.called("graph.synch")
+
+        with it("should name the edits gone as a tool next changes or writes the graph's files"):
+            expect(len(self.shop.told)).to(equal(1))
+            expect(self.shop.told[0]).to(contain(_RENAMED, _MEMBER))
+
     with context("while no server ran"):
         with before.all:
             shop = _edited()
