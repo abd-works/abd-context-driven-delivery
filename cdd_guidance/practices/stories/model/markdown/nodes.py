@@ -32,7 +32,7 @@ from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFF
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, described_under, has_map_structure, is_outline, read_at, read_map, read_node
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines, outline_level
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup
+from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles, heading_of
 from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 from cdd_guidance.practices.stories.model.markdown.read_lines import ExampleLine, HeadingLine, HeldLines, KeptLine, ReadLine, ReadScenarioDocument, written_lines
@@ -208,9 +208,9 @@ class MarkdownScenario(Scenario):
         else:
             ending = _ending_of(lines[0].text) if lines else "\n"
             headers = list(cells)
-            read = ExampleRowLine(f"| {' | '.join(str(cells[header]).replace('|', '/') for header in headers)} |{ending}", headers)
+            read = ExampleRowLine(f"{table_line(cells[header] for header in headers)}{ending}", headers)
             marks = lines[0].text.split(" ", 1)[0] + "#" if lines else _TEMPLATE_SCENARIO_MARKS
-            put = [KeptLine(ending), KeptLine(f"{marks} Examples{ending}"), KeptLine(ending), KeptLine(f"| {' | '.join(headers)} |{ending}"), KeptLine(f"| {' | '.join('---' for _ in headers)} |{ending}")]
+            put = [KeptLine(ending), KeptLine(f"{marks} Examples{ending}"), KeptLine(ending), KeptLine(f"{table_line(headers)}{ending}"), KeptLine(f"{table_line('---' for _ in headers)}{ending}")]
             at = next((place + 1 for place in range(len(lines) - 1, -1, -1) if not (isinstance(lines[place], KeptLine) and not lines[place].text.strip())), len(lines))
         example = MarkdownExample(name, dict(cells), read)
         example.sequential_order = len(self.examples) + 1
@@ -261,11 +261,9 @@ def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
     for group, headers, entries in _example_tables(examples):
         if group:
             lines.extend([f"#### {group}", ""])
-        lines.append("| " + " | ".join(headers) + " |")
-        lines.append("| " + " | ".join("---" for _ in headers) + " |")
-        for cells in entries:
-            values = [str(cells.get(header, "")).replace("|", "/") for header in headers]
-            lines.append("| " + " | ".join(values) + " |")
+        lines.append(table_line(headers))
+        lines.append(table_line("---" for _ in headers))
+        lines.extend(table_line(cells.get(header, "") for header in headers) for cells in entries)
         lines.append("")
     return lines
 

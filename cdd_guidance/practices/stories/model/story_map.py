@@ -2496,8 +2496,9 @@ class Story(Grounded):
         heading of its own after its notes, its columns those cells names, with an example column first when name is
         given and no cell says it. name, when given, is written in the column that names each row (``example`` or
         ``name``, else the first). Each story test that writes the story carries it on the line it carries the story's
-        examples on. Refused with StoryMapEditRefused for a column the table does not have, an example with no name, or
-        the name of another of its examples."""
+        examples on; a | in a cell is written \\| and reads back as typed. Refused with StoryMapEditRefused for several tables
+        and none named, a column the table does not have, an example with no name, a name the column that names each row
+        says otherwise, or the name of another of its examples."""
         return self.story_map.opened.save_section(self, lambda lines: lines.example_put(table.strip(), name.strip(), {column: str(text) for column, text in dict(cells).items()}))
 
     def examples_written_in_code(self, format: str) -> bool:

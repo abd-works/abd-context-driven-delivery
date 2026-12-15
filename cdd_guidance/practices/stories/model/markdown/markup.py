@@ -4,7 +4,7 @@ step as the `*Given* a cart` line it is read from and written as."""
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, NamedTuple, Optional
 
 from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK
 from cdd_guidance.practices.stories.model.markdown.links import unlink
@@ -22,6 +22,9 @@ _ITALIC_VALUE = re.compile(r"(?<!\*)\*([^*\n]+)\*(?!\*)")
 _LINKED_TERM = re.compile(r"\+\+\[([^\]\n]+)\]\([^)\n]*\)\+\+")
 _STEP_CONTINUATION = re.compile(r"^(And|But)\s+", re.IGNORECASE)
 TABLE_LINE = re.compile(r"^\s*\|(.+)\|\s*$")
+# A cell's own pipe, as a markdown table writes one, and the pipe between two cells, which no backslash comes before.
+_ESCAPED_PIPE = "\\|"
+_CELL_BORDER = re.compile(r"(?<!\\)\|")
 # A step line as markdown writes one: `*Given* a cart`.
 STEP_LINE = re.compile(r"^\s*\*(Given|When|Then|And|But)\*\s")
 
@@ -52,9 +55,16 @@ def plain_words(text: str) -> str:
 
 
 def table_cells(line: str) -> Optional[List[str]]:
-    """The cells of a table line, each without the spaces around it; none for a line that is no table line."""
+    """The cells of a table line, each without the spaces around it and each ``\\|`` in it read as the ``|`` it
+    escapes; none for a line that is no table line."""
     found = TABLE_LINE.match(line)
-    return [cell.strip() for cell in found.group(1).split("|")] if found else None
+    return [cell.strip().replace(_ESCAPED_PIPE, "|") for cell in _CELL_BORDER.split(found.group(1))] if found else None
+
+
+def table_line(cells: Iterable[Any]) -> str:
+    """cells as a table line, each ``|`` in a cell written ``\\|``, as a markdown table escapes it, so the line reads
+    back as the cells it was given (``table_cells``)."""
+    return "| " + " | ".join(str(cell).replace("|", _ESCAPED_PIPE) for cell in cells) + " |"
 
 
 class ExampleRowLine(NamedTuple):
@@ -71,10 +81,10 @@ class ExampleRowLine(NamedTuple):
         words = self.line.rstrip("\r\n")
         read_cells = table_cells(words) or []
         kept = [index < len(read_cells) and cells.get(header, "") == read.get(header, "") for index, header in enumerate(self.headers)]
-        written = [read_cells[index] if kept[index] else cells.get(header, "").replace("|", "/") for index, header in enumerate(self.headers)]
+        written = [read_cells[index] if kept[index] else cells.get(header, "") for index, header in enumerate(self.headers)]
         indent = words[: len(words) - len(words.lstrip())]
         ending = self.line[len(self.line.rstrip("\r\n")):]
-        return f"{indent}| {' | '.join(written)} |{ending}"
+        return f"{indent}{table_line(written)}{ending}"
 
 
 class MarkdownExample(Example):

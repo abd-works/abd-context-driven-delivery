@@ -8,7 +8,7 @@ import re
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, TABLE_LINE, strip_markup, table_cells
+from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
 from cdd_guidance.practices.stories.model.story_map import SHARED_BACKGROUND
 
@@ -173,8 +173,9 @@ class SectionLines:
         cells, its name, when given, in the column that names each row (``example`` or ``name``, else the first): after
         that table's last row, under its columns; a table of a group the story has none of after its last table, under
         a heading of the group; the story's first under an Examples heading of its own after its notes, before its
-        backgrounds and scenarios, as the scenarios template writes it. Refused for a column the table does not have, a
-        row that names no example, and the name of another of the story's examples."""
+        backgrounds and scenarios, as the scenarios template writes it. Refused for several tables and none named, a
+        column the table does not have, a row that names no example, a name its naming cell says otherwise, and the
+        name of another of the story's examples."""
         tables = [] if self.is_scenario else self.tables()
         found = [each for each in tables if each.group == group] if group else tables
         if len(found) > 1:
@@ -183,14 +184,10 @@ class SectionLines:
         unknown = [column for column in cells if column not in headers]
         if unknown:
             raise SectionLinesRefused(f"its table has no column {', '.join(unknown)}; its columns are {', '.join(headers)}")
-        row = {header: str(cells.get(header, "")) for header in headers}
-        naming = _naming_column(headers)
-        row[naming] = name or row.get(naming, "")
-        if not row[naming].strip():
-            raise SectionLinesRefused(f"an example of it is named in its {naming} column: give the example a name")
-        if row[naming] in self._names_in(tables):
-            raise SectionLinesRefused(f"it already has an example called {row[naming]}")
-        written = [row[header].replace("|", "/") for header in headers]
+        row = _row_named(headers, name, cells)
+        if row[_naming_column(headers)] in self._names_in(tables):
+            raise SectionLinesRefused(f"it already has an example called {row[_naming_column(headers)]}")
+        written = [row[header] for header in headers]
         if found:
             self.lines.insert(found[0].last + 1, _row(written, self.lines[found[0].last]))
             return
@@ -419,7 +416,21 @@ def _naming_column(headers: List[str]) -> str:
     return next((header for header in ("example", "name") if header in headers), headers[0] if headers else "example")
 
 
+def _row_named(headers: List[str], name: str, cells: Dict[str, str]) -> Dict[str, str]:
+    """The cells of a new row of a table of examples under headers, by header, name written in the column that names
+    each row; refused when that column would be empty, or already says another name."""
+    row = {header: str(cells.get(header, "")) for header in headers}
+    naming = _naming_column(headers)
+    said = row[naming].strip()
+    if name and said and said != name:
+        raise SectionLinesRefused(f"its {naming} column names each example and says {said}, not {name}: give one name")
+    row[naming] = name or said
+    if not row[naming]:
+        raise SectionLinesRefused(f"an example of it is named in its {naming} column: give the example a name")
+    return row
+
+
 def _row(cells: List[str], read: str) -> str:
     """cells as a table line, at the indent read was written at."""
     indent = read[: len(read) - len(read.lstrip())]
-    return f"{indent}| {' | '.join(cells)} |"
+    return f"{indent}{table_line(cells)}"
