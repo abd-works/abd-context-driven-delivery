@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, Callable, TypeVar
 
 from harness.agent_tools.thread_waits import WaitedTurn
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
-from harness.graph.saved_graph import SavedGraphUnusable
+from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraphUnusable
+from harness.graph.seed_graph import SeedGraph
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -27,7 +28,9 @@ class WholeCheck:
     so a caller that finds no violation may say there is none. It holds them in a graph of its own, with its own
     practices, since reading the whole takes minutes: every edit and view goes on in the graph opened by names, which
     stays as small and quick as it was. The graph is made for the first whole check, saved in a folder of its own, and
-    for each next one only the files changed since are read again."""
+    for each next one only the files changed since are read again. Where none was saved yet, as in a new ticket worktree,
+    it starts from the one the repository's main checkout saved (``starts_from``, CDR 0007): read whole, this repository
+    took four minutes."""
 
     def __init__(self, names: Graph) -> None:
         self._names = names
@@ -36,6 +39,13 @@ class WholeCheck:
         self._all_ran = False
         # One whole check reads at a time, its wait counted as waiting; the next finds what the one before read.
         self._reading = WaitedTurn()
+        # The whole check another checkout saved, which the first one here starts from.
+        self._seed: SeedGraph | None = None
+
+    def starts_from(self, kept_in: Path, checkout: Path) -> None:
+        """Have the first whole check start from the one checkout saved beside the graph it keeps in kept_in, and read
+        again only the files that differ (*SeedGraph*)."""
+        self._seed = SeedGraph(kept_in / WHOLE_CHECK_FOLDER / GRAPH_FILE_NAME, checkout)
 
     def held(self, apart: bool) -> Graph:
         """The graph holding every file as it is now with every rule run on it, built where apart says."""
@@ -106,7 +116,7 @@ class WholeCheck:
 
     def _opened(self) -> Graph:
         """A graph of the same practices, with instances of its own, on the same folder, patterns and overlays, opened
-        from what the last whole check saved."""
+        from what the last whole check saved, here or, where none did, in the checkout it starts from."""
         names = self._names
         graph = type(names)([practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in names.practices.held])
         graph.kept_in = (names.kept_in or names.folder / ".context") / WHOLE_CHECK_FOLDER
@@ -116,5 +126,6 @@ class WholeCheck:
         if names.patterns_project is not None:
             graph.use_patterns_of(names.patterns_project)
         graph.overlays = names.overlays
-        graph.reads.open_saved(names.scope.folder)
+        graph.kept_in.mkdir(parents=True, exist_ok=True)
+        graph.reads.open_saved(names.scope.folder, self._seed)
         return graph

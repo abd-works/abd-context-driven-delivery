@@ -2,6 +2,7 @@
 knowledge graph reads the document, the fidelity's current format, and holds nothing of the drawing, so a render of the
 drawing back to markdown or code reads the drawing from disk while it runs, and keeps nothing of it after."""
 
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from expects import equal, expect
@@ -10,8 +11,10 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOBoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
+from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap
 from harness.graph.rule_fixture import RuleFixture
 from harness.markdown.format import Format
+from harness.guidance.practice_formats import Written
 
 _DOCUMENT = "src/.context/domain-model.md"
 _DRAWING = "src/.context/domain-model.drawio"
@@ -57,3 +60,25 @@ with description("a domain model drawing beside a domain model") as self:
     with context("drawn beside no document the graph reads"):
         with it("should be read by the render itself"):
             expect(self.formats.draws_from_graph(Format("markdown"), [Path("src/.context/notes.drawio")])).to(equal(False))
+
+
+def _links_drawn(fixture: RuleFixture, document: str) -> list[str]:
+    """Where each box of the drawing of document leads, as the graph of fixture draws it."""
+    path = fixture.root / document
+    drawn = GraphDomainMap(fixture.practice.reading).drawn([path])
+    text = DrawIOBoundedContextMap().render(drawn, Written(folder=path.parent))
+    return sorted(box.get("link") for box in ET.fromstring(text).iter("UserObject") if box.get("link"))
+
+
+with description("a domain model whose block another domain model describes too") as self:
+    with before.all:
+        self.other = "src/.context/other-domain-model.md"
+        self.fixture = RuleFixture(Ddd, {_DOCUMENT: _MODEL, self.other: _MODEL})
+
+    with it("should be drawn with each box leading to its own heading, whichever document the block keeps its place in"):
+        links = {document: _links_drawn(self.fixture, document) for document in (_DOCUMENT, self.other)}
+        expect(links).to(equal({document: [f"{Path(document).name}#cart-aggregate-root-entity"] for document in (_DOCUMENT, self.other)}))
+
+    with it("should be drawn saying the path of its one aggregate"):
+        paths = [aggregate.node_path for document in (_DOCUMENT, self.other) for aggregate in GraphDomainMap(self.fixture.practice.reading).drawn([self.fixture.root / document]).every_aggregate]
+        expect(paths).to(equal(["sales/cart"] * 2))

@@ -155,8 +155,9 @@ class TacticalClass:
             return _REPOSITORY
         if self.name.endswith(_NON_TACTICAL_SUFFIXES):
             return None
-        if self.name.endswith(_NAME_ENDINGS["ValueObject"]):
-            return "ValueObject"
+        named_for = next((kind for kind in ("ValueObject", "DomainService") if self.name.endswith(_NAME_ENDINGS[kind]) and self.name not in _NAME_ENDINGS[kind]), None)
+        if named_for is not None:
+            return named_for
         return "EntityRoot" if self.repository_name in set(peer_names) else None
 
     @property

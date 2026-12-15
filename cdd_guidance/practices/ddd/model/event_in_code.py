@@ -14,6 +14,7 @@ from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts
 from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove, BlockInCode
 from cdd_guidance.practices.ddd.model.class_in_code import ClassInCode
 from cdd_guidance.practices.ddd.model.payload_fields import PayloadFields
+from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
 from harness.annotations.name import Name
 
 if TYPE_CHECKING:
@@ -63,7 +64,8 @@ class EventPayloadInCode(ClassInCode):
         self._beside = None
         self._fields = None
         code = AggregateParts(self._aggregate).code_file
-        if self._class is None and code and card.properties:
+        unmarked = UnmarkedClass.of(event)
+        if self._class is None and code and card.properties and not (unmarked is not None and unmarked.told):
             self._beside = BlockInCode(self._aggregate, code).checked()
 
     def carried_until_now(self, properties: list[Property]) -> None:
