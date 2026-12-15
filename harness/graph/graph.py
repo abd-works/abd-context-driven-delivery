@@ -733,6 +733,13 @@ class Node:
         """Every rule that checks this node just ran on it."""
         self._rules_ran = True
 
+    def rules_ran_as_on(self, checked: Node) -> None:
+        """Take what the rules found on checked, this node in another graph that read its file with the same content."""
+        self.forget_rules()
+        for violation in checked.violations:
+            self.rules.restore(violation)
+        self.rules_were_run()
+
     @property
     def has_rules_made(self) -> bool:
         """Whether this node's rules were made, without which no violation is on it."""

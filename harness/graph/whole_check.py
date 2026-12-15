@@ -32,6 +32,8 @@ class WholeCheck:
     def __init__(self, names: Graph) -> None:
         self._names = names
         self._graph: Graph | None = None
+        # Whether every rule has run in that graph, so what it holds no violation on was found with none.
+        self._all_ran = False
         # One whole check reads at a time, its wait counted as waiting; the next finds what the one before read.
         self._reading = WaitedTurn()
 
@@ -39,14 +41,44 @@ class WholeCheck:
         """The graph holding every file as it is now with every rule run on it, built where apart says."""
         with self._reading:
             graph = self._graph or self._opened()
-            self._graph = graph
+            self._graph, self._all_ran = graph, False
             graph.reads.made_whole(apart)
+            self._all_ran = True
             return graph
 
     def refreshed(self, paths: list[str], checked: Path, apart: bool) -> None:
         """Read the files at paths again in the whole, as ``GraphReads.refreshed`` says, for a call that had the whole
         held first (``GraphReads.hold_whole``); held now for one that did not."""
         (self._graph or self.held(apart)).reads.refreshed(paths, checked, apart)
+
+    def tell_names(self) -> None:
+        """Give each node the graph opened by names read what this check found on it, in every file both read with the same
+        content: the rules ran on that file as it stands there, so its broken rules are shown, and its other rules pass."""
+        whole, names = self._graph, self._names
+        if whole is None or not self._all_ran or whole.manifest is None or names.manifest is None:
+            return
+        checked, read = whole.manifest.file_key, names.manifest.file_key
+        alike = {name for name in read.names & checked.names if read.state_of(name).content_hash == checked.state_of(name).content_hash}
+        for key, practice in names.practices.opened.items():
+            in_whole, root = whole.practices.named(key).reading.in_graph, practice.reading.in_graph.source_root_path or names.folder
+            unchecked = [node for node in practice.reading.in_graph.nodes() if not node.rules_have_run and node.source is not None and node.source.file]
+            for node in unchecked:
+                found = in_whole.node(node.node_id)
+                if found is not None and checked.name_of(Path(root, node.source.file)) in alike:
+                    node.rules_ran_as_on(found)
+
+    def found_in(self, practice: str, files: list[Path]) -> dict[Path, bool]:
+        """Whether this check found a rule of practice broken in each of files, of those that stand as it read them; a file
+        changed since, or one no whole check read, is left out."""
+        whole = self._graph
+        if whole is None or not self._all_ran or whole.manifest is None:
+            return {}
+        key = whole.manifest.file_key
+        changed = set(key.changed_among(files))
+        in_graph = whole.practices.named(practice).reading.in_graph
+        root = in_graph.source_root_path or whole.folder
+        broken = {key.name_of(Path(root, node.source.file)) for node in in_graph.ruled_nodes() if node.source is not None and node.violations}
+        return {file: name in broken for file in files if (name := key.name_of(file)) not in changed}
 
     def read_saved(self, read: Callable[[Graph], Read], apart: bool) -> Read | None:
         """What read answers from the whole, when the graph opened by names has a saved file a graph of the whole working
@@ -64,7 +96,7 @@ class WholeCheck:
     def let_go(self) -> None:
         """Let go of the graph of the whole checks once no check reads it, what it holds saved, with its worker."""
         with self._reading:
-            graph, self._graph = self._graph, None
+            graph, self._graph, self._all_ran = self._graph, None, False
         if graph is None:
             return
         graph.reads.put_off.stop()

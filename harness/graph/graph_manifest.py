@@ -140,22 +140,22 @@ class FileKey:
 
     def keeps(self, path: Path) -> bool:
         """Whether the key keeps the file at path, whatever it holds now."""
-        return self._name_of(path) in self._states
+        return self.name_of(path) in self._states
 
     def keeps_as_is(self, path: Path) -> bool:
         """Whether the key keeps the file at path with the content it holds now."""
-        kept = self._states.get(self._name_of(path))
+        kept = self._states.get(self.name_of(path))
         return kept is not None and long_path(path).is_file() and content_hash(path) == kept.content_hash
 
     def changed_since_read(self, path: Path) -> bool:
         """Whether the key keeps the file at path and the file no longer holds what it kept, as after a hand edit; a file
         the key does not keep was never read, so it has not changed since."""
-        return self._states.get(self._name_of(path)) is not None and not self.keeps_as_is(path)
+        return self._states.get(self.name_of(path)) is not None and not self.keeps_as_is(path)
 
     def added_since_read(self, path: Path) -> bool:
         """Whether the file at path is on disk and the key does not keep it, as a file created by hand after the graph
         read its folder; one stat, and no hash."""
-        return self._states.get(self._name_of(path)) is None and long_path(path).is_file()
+        return self._states.get(self.name_of(path)) is None and long_path(path).is_file()
 
     def checked(self, files: Iterable[Path], every: bool) -> FileCheck:
         """files, the candidate files as they are listed now, compared with this key: with every, each one is hashed;
@@ -166,7 +166,7 @@ class FileKey:
         changed: list[str] = []
         added: list[str] = []
         for path in files:
-            name = self._name_of(Path(path))
+            name = self.name_of(Path(path))
             if name in states:
                 continue
             state = self._state_now(Path(path), self._states.get(name), every)
@@ -187,7 +187,7 @@ class FileKey:
         the key keeps outside files is not looked at, so it stays as kept until a check of every file."""
         found: list[str] = []
         for path in self._files_among(files):
-            name = self._name_of(Path(path))
+            name = self.name_of(Path(path))
             kept = self._states.get(name)
             state = self._state_now(Path(path), kept, every=False)
             if state is not None and (kept is None or state.content_hash != kept.content_hash):
@@ -198,7 +198,7 @@ class FileKey:
         """Each file the key keeps, by its path from the project, that is no longer there, of those not among listed,
         the candidate files as they are listed now, which are there: what a graph reading only some practices' files
         reads again so the nodes it read from them go. Only files outside listed are looked for, one stat each."""
-        there = {self._name_of(Path(path)) for path in listed}
+        there = {self.name_of(Path(path)) for path in listed}
         return sorted(name for name in self._states if name not in there and not (self._project / name).exists())
 
     def read_again(self, files: Iterable[Path]) -> FileKey:
@@ -206,7 +206,7 @@ class FileKey:
         them: each file it keeps that is still there hashed now, before the read, and each that is gone left out. A file
         it never kept stays out, so the next check finds it added and reads it again: reading a file twice is safe,
         while keeping an old hash for a file the graph read since would let a change back to that content go unseen."""
-        return self._hashed_now([path for path in files if self._name_of(Path(path)) in self._states])
+        return self._hashed_now([path for path in files if self.name_of(Path(path)) in self._states])
 
     def read_with_added(self, files: Iterable[Path]) -> FileKey:
         """This key after a graph reading one practice's files read files again outside a check, each hashed now, before
@@ -221,7 +221,7 @@ class FileKey:
         a read then found gone is kept again, so the next check finds it removed and its nodes go."""
         states = dict(self._states)
         for path in [*self._files_among(files), *before._files_among(files)]:
-            name = self._name_of(path)
+            name = self.name_of(path)
             kept = before.state_of(name)
             if kept is None:
                 states.pop(name, None)
@@ -233,7 +233,7 @@ class FileKey:
         """This key with each of files hashed now, and each that is gone left out."""
         states = dict(self._states)
         for path in self._files_among(files):
-            name = self._name_of(Path(path))
+            name = self.name_of(Path(path))
             state = self._state_now(Path(path), None, every=True)
             if state is not None:
                 states[name] = state
@@ -249,7 +249,7 @@ class FileKey:
             if not long_path(path).is_dir():
                 found.append(path)
                 continue
-            under = self._name_of(path).rstrip("/") + "/"
+            under = self.name_of(path).rstrip("/") + "/"
             found.extend(self._project / name for name in self._states if name.startswith(under))
         return found
 
@@ -263,7 +263,7 @@ class FileKey:
         except FileNotFoundError:
             return None
 
-    def _name_of(self, path: Path) -> str:
+    def name_of(self, path: Path) -> str:
         """path as the key names it: from the project, with forward slashes; a path outside the project whole."""
         absolute = path.absolute()
         try:

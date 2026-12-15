@@ -414,6 +414,7 @@ class GraphReads:
             unread = [str(path) for path in unread if not self.has_read(path) and any(practice.reading.may_read([path]) for practice in chosen)]
             if unread:
                 self.refresh(unread, apart=False, checks=False)
+                self.whole_check.tell_names()
 
     def open_saved(self, folder: Path, seed: SeedGraph | None = None) -> None:
         """Open the graph on folder, then read back the graph saved in its ``.context`` when there is one, each saved
@@ -1574,6 +1575,7 @@ class GraphReads:
         read; one that does not asks for a whole check, so its whole check's graph reads them."""
         if not joins and self.opened_by_names:
             self.whole_check.refreshed(paths, checked, apart)
+            self._take_checked(paths)
             return
         if not joins:
             with self.taken():
@@ -1585,6 +1587,14 @@ class GraphReads:
             self.give_way()
             self._carry_out_joined(joined)
         self._answered_with_reads_let_go(joined)
+
+    def _take_checked(self, paths: list[str]) -> None:
+        """Have this graph, opened by names, hold what its whole check found in the files at paths, the first
+        ``FILES_OPENED_AT_ONCE`` of them read here for it, as a view of them is, and in every other file it has read."""
+        folder = Path(self._graph.folder)
+        self.open_files([folder / path for path in paths if (folder / path).is_file()][:FILES_OPENED_AT_ONCE])
+        with self.taken():
+            self.whole_check.tell_names()
 
     def _answered_with_reads_let_go(self, joined: JoinedRefresh) -> None:
         """Wait for joined to answer, letting the reads go while it has not: the check carrying it out takes them back

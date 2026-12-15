@@ -211,7 +211,7 @@ with description("files refreshed on a graph opened by names") as self:
     with it("should be read by the whole check when the call asks for one"):
         self.shop.names.reads.hold_whole()
         self.shop.names.reads.refreshed(["shop/cart.py"], self.checked)
-        expect((TOO_MANY_PARAMETERS in broken_in(self.checked), self.shop.names.reads.has_read(self.shop.cart))).to(equal((True, False)))
+        expect(broken_in(self.checked)).to(contain(TOO_MANY_PARAMETERS))
 
     with it("should be read by the graph opened by names for the check after an edit, with their rules run"):
         self.shop.names.reads.refreshed(["shop/cart.py"], self.checked, joins=True)
@@ -248,3 +248,76 @@ with description("a file that does not parse") as self:
         whole = self.shop.whole()
         shop = next(node for node in next(iter(whole.practices.opened.values())).reading.in_graph.nodes() if node.name == "shop")
         expect([child.label for child in whole.explorer_branch(shop.node_id, {"violations": True}).children]).to(contain("broken.py"))
+
+# The judge of 300fb6bcbc31: a filter for broken rules still called a file just validated unchecked, and left out the
+# violations the validate found in it.
+with description("what a whole check found, on the graph opened by names") as self:
+    with before.each:
+        self.shop = NamedShop()
+        self.names = self.shop.names
+        self.till = self.shop.root / "shop/till.py"
+        self.till.write_text(OVER_LIMIT.replace("Cart", "Till"), encoding="utf-8")
+
+    with after.each:
+        self.shop.removed()
+
+    def validated(self, *paths: str) -> None:
+        self.names.reads.hold_whole()
+        self.names.reads.refreshed(list(paths), self.shop.root / "checked.json")
+
+    def shown(self) -> tuple[list[str], list[str]]:
+        """The files whose broken rule a filter for broken rules shows, and what it says of the files it does not."""
+        found = self.names.return_nodes({"violations": True})
+        return sorted({node.node.source.file for node in found if any(rule.slug == TOO_MANY_PARAMETERS for rule in node.rules)}), [node.unchecked for node in found if node.unchecked]
+
+    with context("of a file a validate named"):
+        with before.each:
+            self.validated("shop/cart.py")
+
+        with it("should show what is broken in it, and say the check found the rest broken"):
+            expect(self.shown()).to(equal((["shop/cart.py"], ["1 file with broken rules not shown: shop/till.py. Open them, or read the report of a validate that names them."])))
+
+        with it("should say a file changed since is not checked"):
+            self.till.write_text(WITHIN_LIMIT.replace("Cart", "Till"), encoding="utf-8")
+            expect(self.shown()[1]).to(contain(contain("1 file not checked: shop/till.py")))
+
+        with it("should say that file is not checked once it is read again changed"):
+            self.shop.cart.write_text(OVER_LIMIT.replace("day", "week"), encoding="utf-8")
+            self.names.reads.refresh(["shop/cart.py"], apart=False, checks=False)
+            expect((self.shown()[0], self.shown()[1][0].startswith("1 file not checked: shop/cart.py"))).to(equal(([], True)))
+
+        with it("should show what is broken in a file opened after the check"):
+            self.names.reads.open_files([self.till])
+            expect(self.shown()).to(equal((["shop/cart.py", "shop/till.py"], [])))
+
+    with context("of a file nothing is broken in"):
+        with before.each:
+            self.till.write_text("DRAWERS = 1\n", encoding="utf-8")
+            self.validated("shop/cart.py")
+
+        with it("should say nothing of it"):
+            unchecked = self.shown()[1]
+            expect([said for said in unchecked if "till" in said]).to(be_empty)
+
+    with context("of a file opened before the check"):
+        with before.each:
+            self.names.reads.open_files([self.till])
+            self.validated("shop/cart.py")
+
+        with it("should show what is broken in it"):
+            expect(self.shown()).to(equal((["shop/cart.py", "shop/till.py"], [])))
+
+with description("a validate of many files on a graph opened by names") as self:
+    with before.all:
+        self.shop = NamedShop()
+        self.files = [f"shop/shelf{at}.py" for at in range(12)]
+        for at, file in enumerate(self.files):
+            (self.shop.root / file).write_text(WITHIN_LIMIT.replace("Cart", f"Shelf{at}"), encoding="utf-8")
+        self.shop.names.reads.hold_whole()
+        self.shop.names.reads.refreshed(self.files, self.shop.root / "checked.json")
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should have the graph opened by names read the first ten alone, so a validate of a folder never reads it all"):
+        expect(sum(self.shop.names.reads.has_read(self.shop.root / file) for file in self.files)).to(equal(10))
