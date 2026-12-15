@@ -151,7 +151,9 @@ class AggregateCode:
             lines = texts.of(self._root / file)
             written = [placed_at(line, left, joined) for line in lines]
             if written != lines:
-                _refused_if_unreadable(f"naming its place {joined_module_path(joined)}", file, "".join(lines), "".join(written))
+                unread = _unreadable_line(file, "".join(lines), "".join(written))
+                if unread:
+                    raise AggregateRuleBroken(f"naming its place {joined_module_path(joined)}", unread)
                 texts.write(self._root / file, written)
 
 
@@ -180,7 +182,9 @@ class AggregateFolderMove:
         self._written, self._linking = self._files_written(), self._documents_linking()
         for file, text in self._written.items():
             if PurePosixPath(file).suffix == _PYTHON:
-                _refused_if_unreadable(self._edit, file, "", text)
+                unread = _unreadable_line(file, "", text)
+                if unread:
+                    raise AggregateRuleBroken(self._edit, unread)
         return self
 
     @property
@@ -320,9 +324,9 @@ def placed_at(line: str, left: list[str], joined: list[str]) -> str:
     return re.sub(named, lambda found: f"{found.group(1)}{found.group(2)}{joined_module_path(joined)}", line)
 
 
-def _refused_if_unreadable(edit: str, file: str, before: str, after: str) -> None:
-    """Refuse edit when it would leave file, a code file that reads before, as after, which its language could not read
-    (*AggregateRuleBroken*), showing the first line it could not."""
+def _unreadable_line(file: str, before: str, after: str) -> str:
+    """What to tell of an edit that would leave file, a code file that reads before, as after, which its language could
+    not read: the first line it could not; empty when it can."""
     lines, at = after.splitlines(), 0
     if PurePosixPath(file).suffix == _PYTHON:
         try:
@@ -331,8 +335,7 @@ def _refused_if_unreadable(edit: str, file: str, before: str, after: str) -> Non
             at = error.lineno or 1
     elif PurePosixPath(file).suffix in SCRIPT_SUFFIXES and not unclosed_bracket(before.splitlines()):
         at = unclosed_bracket(lines)
-    if at:
-        raise AggregateRuleBroken(edit, f"{file} would read `{lines[at - 1].strip()}` at line {at}, which its language cannot read; choose another name")
+    return f"{file} would read `{lines[at - 1].strip()}` at line {at}, which its language cannot read; choose another name" if at else ""
 
 
 def _dotted(path: PurePosixPath) -> str:

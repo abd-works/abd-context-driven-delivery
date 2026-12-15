@@ -114,13 +114,19 @@ with description("the domain events of an aggregate"):
     with context("that only the domain model writes"):
         with before.all:
             self.added = _in_document("catalogue/book", "new_domain_event", "BookRepriced", ["bookId: BookId"])
+            self.moved = _in_document(_EVENT, "move_under", "ordering/basket")
+            self.consumed = _in_document(_EVENT, "link", "consumers", "catalogue/book")
+            self.consumed.edited(_EVENT, "unlink", "consumers", "ordering/basket")
 
         with after.all:
-            self.added.removed()
+            for shop in (self.added, self.moved, self.consumed):
+                shop.removed()
 
-        with it("should be listed under the aggregate that publishes it, in the event map and on a card of its payload once added"):
+        with it("should be listed under the aggregate that publishes it and on a card of its payload once added"):
             book = _aggregate(self.added.text, "Book")
-            expect(("#### BookRepriced <<Domain Event>>\n\n------\n+ bookId: BookId\n" in book, "emits events:\n  - BookRepriced\n" in book)).to(equal((True, True)))
+            expect(book).to(contain("#### BookRepriced <<Domain Event>>\n\n------\n+ bookId: BookId\n", "emits events:\n  - BookRepriced\n"))
+
+        with it("should be emitted by that aggregate on the event map once added"):
             expect(self.added.text).to(contain("- BookRepriced: emitted by [Book](#book)"))
 
         with it("should be called by its new name wherever the document names it once renamed"):
@@ -130,16 +136,18 @@ with description("the domain events of an aggregate"):
             expect(shop.text).to(equal(before.replace("OrderPlaced", "OrderSubmitted")))
 
         with it("should be published by the aggregate it is moved under, which reacts to it no more"):
-            text = _in_document(_EVENT, "move_under", "ordering/basket").text
-            basket = _aggregate(text, "Basket")
-            expect(("#### OrderPlaced <<Domain Event>>" in basket, "emits events:\n  - OrderPlaced\n" in basket, "consumes events:" in text)).to(equal((True, True, False)))
-            expect(text).to(contain("- OrderPlaced: emitted by [Basket](#basket)"))
+            basket = _aggregate(self.moved.text, "Basket")
+            expect(("#### OrderPlaced <<Domain Event>>" in basket, "emits events:\n  - OrderPlaced\n" in basket, "consumes events:" in self.moved.text)).to(equal((True, True, False)))
+
+        with it("should be emitted on the event map by the aggregate it is moved under"):
+            expect(self.moved.text).to(contain("- OrderPlaced: emitted by [Basket](#basket)"))
 
         with it("should be consumed by the aggregates it is linked to and by none it is unlinked from"):
-            shop = _in_document(_EVENT, "link", "consumers", "catalogue/book")
-            shop.edited(_EVENT, "unlink", "consumers", "ordering/basket")
-            expect(("consumes events:\n  - OrderPlaced" in _aggregate(shop.text, "Book"), "consumes events:" in _aggregate(shop.text, "Basket"))).to(equal((True, False)))
-            expect(shop.text).to(contain("- OrderPlaced: emitted by [Order](#order); consumed by [Book](#book)\n"))
+            text = self.consumed.text
+            expect(("consumes events:\n  - OrderPlaced" in _aggregate(text, "Book"), "consumes events:" in _aggregate(text, "Basket"))).to(equal((True, False)))
+
+        with it("should name on the event map the aggregates it is linked to"):
+            expect(self.consumed.text).to(contain("- OrderPlaced: emitted by [Order](#order); consumed by [Book](#book)\n"))
 
         with it("should carry the properties its payload is set to and no other"):
             text = _in_document(_EVENT, "set_payload", ["total: Money"]).text
@@ -182,6 +190,8 @@ with description("the domain events of an aggregate"):
 
         with it("should declare no class while the event has no payload, then one once its payload is set"):
             expect((self.without_payload, self.later.code)).to(equal((ORDER_PY, ORDER_PY + _CANCELLED_PY)))
+
+        with it("should leave the knowledge graph holding what a read gives once its payload is set"):
             expect(self.later.held).to(equal(self.later.read_afresh))
 
         with it("should leave the knowledge graph holding what a read of both files gives"):
@@ -204,15 +214,17 @@ with description("the domain events of an aggregate"):
                 shop.removed()
 
         with it("should import its class's decorator from the module that gives the others"):
-            expect(self.refused[0]).to(equal(""))
             expect(self.shops[0].code).to(contain("import aggregate_root, entity, value_object\nfrom shared.blocks import domain_event\n"))
 
-        with it("should be refused, writing no file, when that module has no such decorator"):
+        with it("should be refused when that module has no such decorator, naming both"):
             expect(self.refused[1]).to(contain("marked @domain_event", f"{_BLOCKS}, which gives"))
+
+        with it("should write no line when that module has no such decorator"):
             expect(self.shops[1].code).to(equal(_ORDER_PY_IMPORTING))
 
     with context("with an event its code declares renamed"):
         with before.all:
+            self.before = DomainOnGraph(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, basket_code=_BASKET_PY_REACTING).texts()
             self.edited = EditedShop(_EVENT, "rename", "OrderSubmitted", code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, basket_code=_BASKET_PY_REACTING)
             self.is_as_read = _is_as_read(self.edited.shop)
 
@@ -220,10 +232,7 @@ with description("the domain events of an aggregate"):
             self.edited.shop.removed()
 
         with it("should rename its class, each import of it and each name its document gives it"):
-            texts = self.edited.shop.texts()
-            expect({file: text for file, text in texts.items() if "OrderPlaced" in text}).to(equal({}))
-            expect(texts[CODE]).to(equal(_ORDER_PY_WITH_EVENT.replace("OrderPlaced", "OrderSubmitted")))
-            expect(texts[BASKET_CODE]).to(equal(_BASKET_PY_REACTING.replace("OrderPlaced", "OrderSubmitted")))
+            expect(self.edited.shop.texts()).to(equal({file: text.replace("OrderPlaced", "OrderSubmitted") for file, text in self.before.items()}))
 
         with it("should leave the knowledge graph holding what a read of every file gives"):
             expect(self.is_as_read).to(equal(True))
@@ -238,6 +247,8 @@ with description("the domain events of an aggregate"):
                 DomainOnGraph(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, basket_code=_BASKET_PY_REACTING),
                 DomainOnGraph(code=_ORDER_PY_WITH_EVENT + "\n\nFIRST = OrderPlaced(OrderId(1))\n", formats=BOTH_FILES),
             ]
+            self.before = [shop.texts() for shop in self.needed]
+            self.refused = [refusal_of(shop, _EVENT, "remove") for shop in self.needed]
             self.is_as_read = _is_as_read(self.edited.shop)
 
         with after.all:
@@ -245,15 +256,17 @@ with description("the domain events of an aggregate"):
                 shop.removed()
             self.edited.shop.removed()
 
-        with it("should take its class out of the code with its decorator, and its name out of the document"):
+        with it("should take its class out of the code with its decorator"):
             expect(self.edited.shop.code).to(equal(ORDER_PY))
+
+        with it("should take its card out of the document"):
             expect(self.edited.shop.text).not_to(contain("#### OrderPlaced"))
 
-        with it("should be refused, writing no file, while another file imports its class or the code makes one"):
-            for shop, reading in zip(self.needed, (BASKET_CODE, CODE)):
-                before = shop.texts()
-                expect(refusal_of(shop, _EVENT, "remove")).to(contain(f"{reading} still reads its class OrderPlaced"))
-                expect(shop.texts()).to(equal(before))
+        with it("should be refused while another file imports its class or the code makes one, naming the file"):
+            expect([f"{reading} still reads its class OrderPlaced" in refused for reading, refused in zip((BASKET_CODE, CODE), self.refused)]).to(equal([True, True]))
+
+        with it("should write no line where it is refused"):
+            expect([shop.texts() for shop in self.needed]).to(equal(self.before))
 
         with it("should leave the knowledge graph holding what a read of both files gives"):
             expect(self.is_as_read).to(equal(True))
@@ -272,7 +285,7 @@ with description("the domain events of an aggregate"):
             self.written_more.removed()
             self.edited.shop.removed()
 
-        with it("should have its class and its card carry the properties it is given and no other"):
+        with it("should have its class carry the properties it is given and no other"):
             carrying = """    orderId: OrderNumber
     total: Money
 
@@ -281,11 +294,14 @@ with description("the domain events of an aggregate"):
         self.total = total
 """
             expect(self.edited.shop.code).to(equal(_ORDER_PY_WITH_EVENT.replace(_PLACED_PY, _PLACED_PY[: _PLACED_PY.index("    orderId")] + carrying)))
+
+        with it("should have its card carry the properties it is given"):
             expect(self.edited.shop.text).to(contain("#### OrderPlaced <<Domain Event>>\n\n------\n+ orderId: OrderNumber\n+ total: Money\n"))
 
         with it("should keep what a person wrote in its constructor and its methods"):
-            code = self.written_more.code
-            expect(code).to(contain("    total: Money\n\n    def __init__(self) -> None:\n" + _WRITTEN_MORE))
+            expect(self.written_more.code).to(contain("    total: Money\n\n    def __init__(self) -> None:\n" + _WRITTEN_MORE))
+
+        with it("should leave the knowledge graph holding what a read gives of what a person wrote"):
             expect(self.written_more.held).to(equal(self.written_more.read_afresh))
 
         with it("should leave the knowledge graph holding what a read of both files gives"):
@@ -299,26 +315,30 @@ with description("the domain events of an aggregate"):
             self.edited = EditedShop(_EVENT, "move_under", "ordering/basket", code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, basket_code=BASKET_PY)
             self.unread = DomainOpenedByNames(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, basket_code=BASKET_PY)
             self.unread.edited(_EVENT, "move_under", "ordering/basket")
+            self.undeclared = DomainOnGraph(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES)
+            self.before = self.undeclared.texts()
+            self.refused = refusal_of(self.undeclared, _EVENT, "move_under", "ordering/basket")
             self.is_as_read = _is_as_read(self.edited.shop)
 
         with after.all:
+            self.undeclared.removed()
             self.unread.removed()
             self.edited.shop.removed()
 
         with it("should move its class to the code of the aggregate that publishes it now"):
-            texts = self.edited.shop.texts()
-            expect(texts[BASKET_CODE]).to(equal(BASKET_PY + _PLACED_PY.replace("custom · Order", "custom · Basket")))
-            expect(texts[CODE]).to(equal(ORDER_PY.replace("annotations\n", "annotations\n\nfrom ordering.basket.basket import OrderPlaced\n", 1)))
+            expect(self.edited.shop.texts()[BASKET_CODE]).to(equal(BASKET_PY + _PLACED_PY.replace("custom · Order", "custom · Basket")))
+
+        with it("should have the code it left import it, where that still names it"):
+            expect(self.edited.shop.texts()[CODE]).to(equal(ORDER_PY.replace("annotations\n", "annotations\n\nfrom ordering.basket.basket import OrderPlaced\n", 1)))
 
         with it("should move its class there too when the graph has not read that aggregate's code yet"):
             expect(self.unread.texts()).to(equal(self.edited.shop.texts()))
 
-        with it("should be refused, writing no file, when no code declares a class of that aggregate"):
-            shop = DomainOnGraph(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES)
-            before = shop.texts()
-            refused = refusal_of(shop, _EVENT, "move_under", "ordering/basket")
-            expect(refused).to(contain("no code declares a class of ordering/basket"))
-            expect(shop.texts()).to(equal(before))
+        with it("should be refused when no code declares a class of that aggregate"):
+            expect(self.refused).to(contain("no code declares a class of ordering/basket"))
+
+        with it("should write no line where it is refused"):
+            expect(self.undeclared.texts()).to(equal(self.before))
 
         with it("should leave the knowledge graph holding what a read of every file gives"):
             expect(self.is_as_read).to(equal(True))
@@ -326,7 +346,7 @@ with description("the domain events of an aggregate"):
         with it("should answer within the target of one node edit"):
             expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
 
-    with context("with an event of an aggregate whose classes TypeScript declares"):
+    with context("with an event of an aggregate declared in TypeScript"):
         with before.all:
             self.shop = DomainOnGraph(formats={"model": ["markdown"], "tactics": ["typescript"]}, other_code={_ORDER_TS: _ORDER_TS_WITH_EVENT})
             self.shop.edited(_EVENT, "set_payload", ["orderId: OrderNumber", "total: Money"])

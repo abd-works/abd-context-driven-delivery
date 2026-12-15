@@ -4,8 +4,6 @@ code (cards 8cfd345b1482, aca5a0f9c732)."""
 
 from __future__ import annotations
 
-import ast
-from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -14,9 +12,10 @@ from cdd_guidance.practices.clean_engineering.model import joined_module_path
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import MODULE_LINE
 from cdd_guidance.practices.clean_engineering.model.code_lines import CodeText
-from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, ReadImports
+from cdd_guidance.practices.clean_engineering.model.python.python_imports import ReadImports
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.decorator_imports import DecoratorImports
 from harness.graph.location import Location
 from harness.markdown.format import Format
 
@@ -31,6 +30,14 @@ if TYPE_CHECKING:
 DECLARED_BESIDE_THE_AGGREGATE = ("Factory", "Specification", "DomainEvent")
 # What a comment line opens with in the languages that declare a block.
 _COMMENT_MARKS = ("#", "//")
+
+
+def class_lines(card: DomainClass, place: list[str], adapter: type) -> list[str]:
+    """card as adapter, the code's language's model, writes its class (``render_class``), in a module at place: the
+    blank lines that part it from the class above first."""
+    model = adapter()
+    module = model.load_module(Module(joined_module_path(place), 1))
+    return model.render_class(card.write_into(module, place), [], model)
 
 
 class BlockInCode:
@@ -48,43 +55,26 @@ class BlockInCode:
         place the labels of the aggregate's contexts and its own name, and have the knowledge graph read the code
         again, as it reads a file a class was put in, so the block is joined to its class as a read of both files
         joins them. Each type the class names that the file does not have is imported, as for a member added
-        (*TypeImports*), and each decorator as the file imports those of its other classes (``_decorator_imports``)."""
+        (*TypeImports*), and each decorator as the file imports those of its other classes
+        (*DecoratorImports*)."""
         last = self._last_class()
         format = Format.from_extension(Path(self.code).suffix).name
         written = OoadClass.from_graph_node(last, last.practice, self.code)._written_by(format)
         texts = written.persisted_on.file_texts
         lines = written.declaration_lines(texts, Location(self.code, last.source.start_line, self._end_with_comments(texts, last.source)))
         imports = TypeImports(written, format, lines.place)
-        declared = self.class_lines(card, place, last.practice.formats.adapter_class(format))
+        declared = class_lines(card, place, last.practice.formats.adapter_class(format))
         if any(line.startswith("export ") for line in lines.text):
             # Other files import the classes beside it, so they can import this one too.
             declared = [f"export {line}" if line.startswith(("class ", "abstract class ")) else line for line in declared]
         told, needed = imports.told([f"class {card.name}:", "    pass"], declared, False)
-        marks = self._decorator_imports(card, told, texts) if format == "python" else []
+        root = Path(self._aggregate.practice.reading.in_graph.source_root)
+        marks = DecoratorImports(root, self.code, [line.rstrip("\r\n") for line in texts.of(root / self.code)]).needed_by(card.name, told) if format == "python" else []
         lines.put_after(told)
         imports.put_in(ReadImports([*needed.lines, *marks], needed.type_lines))
         texts.write_held()
-        root = Path(self._aggregate.practice.reading.in_graph.source_root)
         document = self._aggregate.practice.reading.document_place(self._aggregate).file
         written.persisted_on.reads.refresh([str(root / self.code), str(root / document)], apart=False, checks=False)
-
-    def _decorator_imports(self, card: DomainClass, lines: list[str], texts: FileTexts) -> list[str]:
-        """The import of each decorator of lines, those of card's new Python class, that the code does not have, from
-        the module it imports the decorators of its other classes from; none when it imports none of those, as code
-        whose decorators are still to be given. Refused when that module, a file of the project, has no such decorator,
-        since the code would not load (*AggregateRuleBroken*)."""
-        root = Path(self._aggregate.practice.reading.in_graph.source_root)
-        held = [line.rstrip("\r\n") for line in texts.of(root / self.code)]
-        missing = [name for line in lines if line.startswith("@") and not PythonImports(held, self.code).has(name := line[1:])]
-        module = _module_of_decorators("\n".join(held)) if missing else ""
-        if not module:
-            return []
-        file = _file_of(root, self.code, module)
-        given = PythonImports(file.read_text(encoding="utf-8").splitlines(), str(file)) if file is not None else None
-        for name in missing:
-            if given is not None and not given.has(name):
-                raise AggregateRuleBroken(f"declaring {card.name} in {self.code}", f"its class is marked @{name}, and {file.relative_to(root).as_posix()}, which gives {self.code} the decorators of its other classes, has none of that name; write it there first")
-        return [f"from {module} import {name}" for name in missing]
 
     def _last_class(self) -> Node:
         """The class the code declares last of the aggregate's blocks, each joined to its class by `isA`; refused when
@@ -103,14 +93,6 @@ class BlockInCode:
         while end < len(lines) and lines[end].strip().startswith(_COMMENT_MARKS):
             end += 1
         return end if end == len(lines) or not lines[end].strip() else span.end_line
-
-    @staticmethod
-    def class_lines(card: DomainClass, place: list[str], adapter: type) -> list[str]:
-        """card as adapter, the code's language's model, writes its class (``render_class``), in a module at place:
-        the blank lines that part it from the class above first."""
-        model = adapter()
-        module = model.load_module(Module(joined_module_path(place), 1))
-        return model.render_class(card.write_into(module, place), [], model)
 
     def checked(self) -> BlockInCode:
         """This block's place in the code, once the code is found to declare a class of the aggregate to put it after,
@@ -159,20 +141,3 @@ class BlockClassMove:
             return
         lines[at] = lines[at].replace(named, names)
         code.write(root / place.file, lines)
-
-
-def _module_of_decorators(text: str) -> str:
-    """The module text, Python code, imports most of the decorators of its classes from, as it writes it; empty when it
-    imports none."""
-    tree = ast.parse(text)
-    marks = {mark.id for each in ast.walk(tree) if isinstance(each, ast.ClassDef) for mark in each.decorator_list if isinstance(mark, ast.Name)}
-    modules = Counter("." * each.level + (each.module or "") for each in tree.body if isinstance(each, ast.ImportFrom) for alias in each.names if (alias.asname or alias.name) in marks)
-    return modules.most_common(1)[0][0] if modules else ""
-
-
-def _file_of(root: Path, code: str, module: str) -> Path | None:
-    """The file of the project at root that code, a file of it, imports as module; none for a library's."""
-    level = len(module) - len(module.lstrip("."))
-    folder = (root / code).parents[level - 1] if level else root
-    path = folder.joinpath(*[part for part in module.lstrip(".").split(".") if part])
-    return next((file for file in (path.with_name(f"{path.name}.py"), path / "__init__.py") if file.is_file()), None)
