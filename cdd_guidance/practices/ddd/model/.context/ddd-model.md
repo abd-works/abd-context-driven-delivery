@@ -52,6 +52,8 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	-> Aggregate.take_class(oclass)
 	-> Aggregate.take_root_from_classes()
 + append_context(context: BoundedContext): None
++ holder_of(context: BoundedContext): BoundedContext | None
++ anchored(numbered: dict[int, str]): bool
 
 ## BoundedContext : Module
 
@@ -89,6 +91,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// this context's aggregate called name, opened the first time in this context's aggregate_type
 + load_context_folder(folder: Path): None
 	// the name is the title of .context/bounded-context.md, else the folder's name; its mappings are that file's `Local → Remote` lines
++ nest_in(holder: BoundedContext | None): None
 + mappings: list[ContextMapping]
 
 ## Aggregate : Module
