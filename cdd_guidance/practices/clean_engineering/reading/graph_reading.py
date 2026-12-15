@@ -400,6 +400,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """Each module's card, which names the module its folder is."""
         return [path for path in context_documents(Path(self.in_graph.source_root)) if path.name == CARD_NAME]
 
+    types_viewed_whole = FOLDER_TYPES
+
     def files_behind(self, node: Node) -> list[Path]:
         """A folder's own source files, and the model documents that describe its classes; any other node's are the file it
         was read from."""

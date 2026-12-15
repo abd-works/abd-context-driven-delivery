@@ -1,0 +1,149 @@
+"""The Graph app's page on the graph the node tools edit: it opens on names alone, at each window focus again, a branch
+or a source it shows reads the files of that node, and an edit leaves what was opened open (card 33c0429ed024)."""
+
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+from unittest.mock import patch
+
+from expects import be_empty, contain, equal, expect
+from mamba import after, before, context, description, it
+
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
+
+CARD, CART, LEDGER, STYLE = "shop/.context/shop-model.md", "shop/cart.py", "shop/ledger.py", "shop/page.css"
+STORIES = "story_tests/sell-books/fill-cart/add_book_story.test.md"
+FILES = {
+    CARD: "# shop\n\n## Cart\n\nWhat a shopper buys.\n\n------\n----\n+ add(title: str): None\n\n## Ledger\n\nKeeps each.\n\n------\n----\n+ record(title: str): None\n",
+    "shop/.context/module-context.md": "# Shop\n\n## Purpose\n\nSells books.\n",
+    CART: "class Cart:\n    def add(self, title: str) -> None:\n        self.title = title\n",
+    LEDGER: "class Ledger:\n    def record(self, title: str) -> None:\n        self.noted(title)\n\n    def noted(self, title: str) -> None:\n        self.title = title\n",
+    "store/shelf.py": "class Shelf:\n    def put(self, title: str) -> None:\n        self.title = title\n",
+    ".context/story-map.md": "# Story Map - Bookshop\n\n# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n",
+    STORIES: "# Add Book\n\n## Scenario: Add one book\n\n- Given a shopper\n- When the shopper adds a book\n- Then the cart holds one book\n",
+}
+
+
+class _Page:
+    """The Graph app's page opened on a bookshop, and the files each call it makes reads."""
+
+    def __init__(self) -> None:
+        self.project = EditedProject(FILES, is_read=False)
+        # The files each build of the graph read since the page was made.
+        self.read: list[str] = []
+        self.opened()
+
+    @contextmanager
+    def _reading(self) -> Iterator[None]:
+        build, root = self.project.graph.build, Path(self.project.root).resolve()
+        run = build.run
+
+        def kept(task, *others, **named):
+            self.read += [path.relative_to(root).as_posix() for path in self.project.graph.scope.edited_files or []]
+            return run(task, *others, **named)
+
+        with patch.object(build, "run", side_effect=kept):
+            yield
+
+    def asked(self, tool: str, **arguments: Any) -> Any:
+        with self._reading():
+            return self.project.call(tool, **arguments)
+
+    def opened(self) -> None:
+        """Make the calls the page makes as it opens, and as a person comes back to it; keep the trees."""
+        self.asked("graph.load_practice_roots")
+        self.asked("graph.inventory")
+        self.asked("graph.filter_choices", practices=[], node_types=[])
+        self.trees = {each["node"]["node_id"].split(":")[0]: each for each in self.asked("graph.explorer_trees", filter={})}
+
+    def write(self, file: str, text: str) -> None:
+        (self.project.root / file).write_text(text, encoding="utf-8", newline="\n")
+
+    def id_of(self, node_type: str, path: str) -> str:
+        return next(node.node_id for practice in self.project.graph.practices.opened.values() for node in practice.reading.in_graph.nodes(node_type) if node.path == path)
+
+    def branch(self, node_type: str, path: str) -> dict[str, Any]:
+        return self.asked("graph.explorer_branch", node_id=self.id_of(node_type, path), filter={})
+
+    def nodes(self, *types: str) -> dict[str, str]:
+        """The file of each node of types graph.return_nodes answers, by its id."""
+        found = self.project.call("graph.return_nodes", filter={"types": list(types)})
+        return {each["node"]["node_id"]: each["node"]["source"]["file"] for each in found}
+
+
+def _names(entry: dict[str, Any]) -> list[str]:
+    return [child["node"]["name"] for child in entry["children"]]
+
+
+_CODE = {CART, LEDGER, CARD, "store/shelf.py"}
+_STORY = "sell-books/fill-cart/add-book"
+
+with description("the Graph app's page opened on a project") as self:
+    with before.all:
+        self.page = _Page()
+        self.read_to_open = set(self.page.read)
+        self.page.read.clear()
+
+    with after.all:
+        projects_closed()
+
+    with it("should show each practice's names, having read no code and no scenarios"):
+        expect(_CODE.union({STORIES}).intersection(self.read_to_open)).to(be_empty)
+        expect(_names(self.page.trees["stories"])).to(equal(["Sell Books"]))
+
+    with it("should show a folder of code not read yet as one to open"):
+        shop = next(child for child in self.page.trees["clean_engineering"]["children"] if child["node"]["name"] == "shop")
+        expect((shop["is_unread"], shop["children_left_out"])).to(equal((True, 1)))
+
+    with it("should read no file as a person comes back to it, after a file no practice reads changed"):
+        self.page.write(STYLE, "a { color: red }\n")
+        self.page.opened()
+        expect(self.page.read).to(be_empty)
+
+    with it("should show no folder of code as the way to a story, once the tree is kept to stories"):
+        trees = self.page.asked("graph.explorer_trees", filter={"types": ["Story"]})
+        expect([child["node"]["name"] for tree in trees for child in tree["children"]]).to(equal(["Sell Books"]))
+
+    with it("should show an opened story's scenarios, having read that story's file alone"):
+        story = self.page.branch("Story", "sell-books/fill-cart/add-book")
+        expect((_names(story), self.page.read)).to(equal((["Add one book"], [STORIES])))
+
+
+with description("a folder of code a person opened on the Graph app's page") as self:
+    with before.all:
+        self.page = _Page()
+        self.page.read.clear()
+        self.shop = self.page.branch("Module", "shop")
+        self.read_to_show = set(self.page.read)
+        self.held = self.page.nodes("OoadClass")
+
+    with after.all:
+        projects_closed()
+
+    with it("should show its classes, having read the files of that folder alone"):
+        expect(_names(self.shop)).to(contain("Cart", "Ledger"))
+        expect(self.read_to_show).to(equal({CART, LEDGER, CARD}))
+
+    with it("should answer a member's source with the members its lines reach, and no other the graph holds"):
+        source = self.page.asked("graph.source", node_id=self.page.id_of("Operation", "shop/ledger/record"))
+        expect([member["node"]["name"] for member in source["members"]]).to(equal(["noted"]))
+
+    with context("after a tool edited one of its classes"):
+        with before.all:
+            self.page.project.call("ooad-class.edit_description", file=CARD, read_path="shop/ledger", description="Keeps every sale.")
+            self.page.read.clear()
+            self.page.opened()
+
+        with it("should keep them all, with the same ids and files, and read nothing as a person comes back"):
+            expect(sorted(self.held.values())).to(equal([CART, LEDGER]))
+            expect((self.page.nodes("OoadClass"), self.page.read)).to(equal((self.held, [])))
+
+    with context("after one of its files changed"):
+        with before.all:
+            self.page.read.clear()
+            self.page.write(CART, FILES[CART] + "\n    def empty(self) -> None:\n        self.title = ''\n")
+            self.page.opened()
+
+        with it("should show what that file says now, having read it alone"):
+            expect(set(self.page.read)).to(equal({CART}))
+            expect(list(self.page.nodes("Operation"))).to(contain(f"clean_engineering:Operation:{CART}:empty:Cart"))
