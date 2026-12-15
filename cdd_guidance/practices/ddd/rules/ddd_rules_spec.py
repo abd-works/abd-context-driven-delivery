@@ -7,12 +7,13 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect, have_len
+from expects import contain, equal, expect, have_key, have_len
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.ddd.rules import BY_SLUG
+from cdd_guidance.practices.ddd.rules import BY_SLUG, RULES
 from cdd_guidance.practices.ddd.rules.rule_examples import DddExamplePair, ddd_fixture, violations_for_ddd_rule
 from cdd_guidance.practices.ddd.ddd import Ddd
+from harness.graph.practice_rule import decided_values
 from harness.graph.rule_fixture import RuleFixture, SchemaRuleRun
 
 # A toolkit folder with no DDD model, shaped like the harness folders the scanner once misread: a class whose name ends
@@ -21,6 +22,12 @@ _TOOLKIT = {
     "markdown.py": "class Markdown:\n    def read(self):\n        return ''\n\n\nclass MarkdownRepository:\n    def find(self, name):\n        return name\n",
     "agent_operation.py": "class AgentOperation:\n    def run(self):\n        return None\n\n\nclass Installer:\n    def install(self):\n        return None\n",
 }
+
+# A shop's domain model whose card names its aggregate root Cart, as the code beside it does.
+_SHOP_MODEL = (
+    "# Domain Model — Shop\n\n## Sales | custom\n\n### Cart\n\n#### Cart <<Aggregate Root>> <<Entity>>\n\n------\n+ total: int\n----\n"
+    "+ add(item: str): Cart\n"
+)
 
 _ONBOARDING_ROOT = """
 /** <<Aggregate Root>> <<Entity>> */
@@ -214,6 +221,35 @@ export class Sim {
         with it("should flag an aggregate that holds members and no root"):
             source = "# <<Entity>>\nclass OrderLine:\n    def reprice(self, price: int) -> None:\n        self.price = price\n\n\n# <<Value Object>>\nclass Money:\n    amount: int\n"
             expect(" ".join(violations_for_ddd_rule(BY_SLUG["exactly-one-root"], source))).to(contain("no root"))
+
+        with it("should report nothing on an aggregate that holds nothing yet"):
+            fixture = RuleFixture(Ddd, {"src/.context/domain-model.md": "# Domain Model — Shop\n\n## Sales | custom\n\n### Cart\n"})
+            expect([node.name for node in fixture.context.nodes() if node.type == "Aggregate"]).to(equal(["Cart"]))
+            expect(SchemaRuleRun(BY_SLUG["exactly-one-root"], fixture.context).hits()).to(equal([]))
+
+        with it("should report nothing when the model's card and the code name the same root"):
+            fixture = RuleFixture(Ddd, {"src/.context/domain-model.md": _SHOP_MODEL, "src/cart/cart.py": "@aggregate_root\nclass Cart:\n    def total(self) -> int:\n        return 1\n"})
+            expect(SchemaRuleRun(BY_SLUG["exactly-one-root"], fixture.context).hits()).to(equal([]))
+
+        with it("should flag an aggregate that holds only a repository as having no root"):
+            source = "# <<Repository>>\nclass OrderRepository:\n    def find(self, order_id: str) -> None:\n        return None\n"
+            expect(" ".join(violations_for_ddd_rule(BY_SLUG["exactly-one-root"], source))).to(contain("OrderRepository and no root"))
+
+        with it("should flag an aggregate that holds only a factory as having no root"):
+            source = "# <<Factory>>\nclass OrderFactory:\n    def create(self, customer: str) -> None:\n        return None\n"
+            expect(" ".join(violations_for_ddd_rule(BY_SLUG["exactly-one-root"], source))).to(contain("OrderFactory and no root"))
+
+        with it("should flag an aggregate that holds only a specification as having no root"):
+            source = "# <<Specification>>\nclass OverdueOrder:\n    def is_satisfied_by(self, order: str) -> bool:\n        return False\n"
+            expect(" ".join(violations_for_ddd_rule(BY_SLUG["exactly-one-root"], source))).to(contain("OverdueOrder and no root"))
+
+        with it("should not count a domain event as a part that needs a root"):
+            fixture = ddd_fixture({"example.py": "# <<Domain Event>>\nclass OrderPlaced:\n    order_id: str\n"})
+            expect([node.type for node in fixture.context.nodes() if node.name == "OrderPlaced"]).to(equal(["DomainEvent"]))
+            expect(SchemaRuleRun(BY_SLUG["exactly-one-root"], fixture.context).hits()).to(equal([]))
+
+        with it("should say in its installed text that the graph decides it"):
+            expect(decided_values(RULES)).to(have_key("decided.exactly_one_root", contain("Checked")))
 
     with context("one-repository-per-root"):
         # The pair's two fixtures are read once; the example checks what the rule reported on them.
