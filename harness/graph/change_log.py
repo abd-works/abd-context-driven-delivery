@@ -684,6 +684,11 @@ class ChangeLog:
             failures = self._failed.get(format)
             return failures[min(failures)].said if failures else ""
 
+    def is_left_untold(self, written: FidelityFormat, change: NodeChange) -> bool:
+        """Whether a fidelity's format (written) waits for change while no failed write of the format was told for it."""
+        with self._lock:
+            return any(each.position == change.position for each in self.waiting_for(written)) and not self.failure_covers(written.format, change.position)
+
     def failure_covers(self, format: str, position: int) -> bool:
         """Whether a failed write of format was told for the change at position: the change it failed at, or one of the
         changes of the batch it failed through."""
