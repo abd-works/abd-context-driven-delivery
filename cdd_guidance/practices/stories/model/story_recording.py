@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from harness.graph.model_node import ModelChildren
     from harness.guidance.guidance import PracticeGuidance
 
-    from cdd_guidance.practices.stories.model.story_map import Background, Epic, Step, Story, StoryMap, StoryNode
+    from cdd_guidance.practices.stories.model.story_map import Background, Epic, Scenario, Step, Story, StoryMap, StoryNode
 
 _EPIC_TYPES = ("Epic", "SubEpic")
 # The fact a node keeps of each heading it is written under (``story_map.HEADED_IN_FACT``, which imports this module).
@@ -287,6 +287,8 @@ class StoryRecording:
         self._as_recorded: dict[int, RecordedPart] = {}
         # The node the graph keeps of each epic and story it holds as the map writes it, by the part's ``id`` (``keep``).
         self._kept: dict[int, Node] = {}
+        # The names of the scenarios more than one story of a file holds, by the file, worked out once (``scenario_owner``).
+        self._names_shared: Optional[dict[str, set[str]]] = None
 
     @property
     def nodes_kept(self) -> list[Node]:
@@ -479,6 +481,29 @@ class StoryRecording:
             return set()
         base = Path(root).resolve()
         return {path.resolve().relative_to(base).as_posix() for path in named if base in path.resolve().parents}
+
+    def scenario_owner(self, scenario: "Scenario", story: "Story | None") -> str:
+        """What scenario's id, and its steps' ids, name it by: its name, after story's when another story of its file
+        holds a scenario of that name, so each story's scenario is a node of its own (card d18279df00df). A scenario whose
+        name no other story of its file holds keeps the id it always had, as do the links a UX map keeps to its steps.
+        Every Story of one name, such as a story test's and the thin slice's, gives a scenario they share one owner."""
+        file = file_of(scenario) or (file_of(story) if story is not None else "")
+        if story is None or scenario.name not in self._scenario_names_shared().get(file, ()):
+            return scenario.name
+        return f"{story.name}/{scenario.name}"
+
+    def _scenario_names_shared(self) -> dict[str, set[str]]:
+        """The names of the scenarios that stories of more than one name hold in one file, by the file."""
+        if self._names_shared is None:
+            owners: dict[tuple[str, str], set[str]] = {}
+            for story in [*self.story_map.descendants.stories(), *self.story_map.unplaced_stories]:
+                for scenario in story.scenarios:
+                    owners.setdefault((file_of(scenario) or file_of(story), scenario.name), set()).add(story.name)
+            self._names_shared = {}
+            for (file, name), stories in owners.items():
+                if len(stories) > 1:
+                    self._names_shared.setdefault(file, set()).add(name)
+        return self._names_shared
 
     def announce(self, story: "Story") -> None:
         self.story_at += 1

@@ -1639,10 +1639,10 @@ class Step(CodeHeld):
     def record(self, recording: StoryRecording, file: str, parent: "Node", owner: str = "") -> None:
         """Add this step under parent, its scenario's or background's node (``steps``) or the step it continues
         (``ands``), then the steps chained onto it; owner names what it sits in for its id, a background by its story
-        (``Background.record``), else its scenario (``_scenario_name``)."""
+        (``Background.record``), else its scenario as the scenario's own id names it (``_owner_in``)."""
         lines = recording.span_of(self, file, fallback_text=self.text)
         continuations = list(self.ands)
-        owner = owner or self._scenario_name
+        owner = owner or self._owner_in(recording)
         # Read before the step is added: once on the graph, its parent is the node the graph's tree places it under,
         # which a step read again into a graph already placed has not got yet.
         kind = "ands" if isinstance(self._parent, Step) else "steps"
@@ -1660,6 +1660,14 @@ class Step(CodeHeld):
         its count among the scenario's steps of the same name when it is not the first, so it keeps the same id in every
         process and while lines are added above it; a UX map refers to a step by this id."""
         return StepId(self.recorded_type, lines.file, owner, self._name_checksum, self._same_named_before()).text
+
+    def _owner_in(self, recording: StoryRecording) -> str:
+        """What the step's id names the scenario or background it sits in by: a scenario as its own id names it
+        (``StoryRecording.scenario_owner``), a background by its name."""
+        held = self._held_in
+        if isinstance(held, Scenario):
+            return recording.scenario_owner(held, held.parent if isinstance(held.parent, Story) else None)
+        return self._scenario_name
 
     @property
     def _scenario_name(self) -> str:
@@ -2226,7 +2234,8 @@ class Scenario(Grounded):
         lines = recording.span_of(self, file)
         recording.place(self, lines)
         self.load_map_facts()
-        node = recording.add(self, f"stories:Scenario:{file}:{self.name}", lines)
+        owner = recording.scenario_owner(self, story)
+        node = recording.add(self, f"stories:Scenario:{file}:{owner}", lines)
         node.set_fact("is_outline", bool(self.is_outline))
         if self.note:
             node.set_fact(NOTE_FACT, self.note)
@@ -2235,7 +2244,7 @@ class Scenario(Grounded):
         for background in self.own_backgrounds():
             background.record(recording, file, node, f"{story.name}/{self.name}")
         for step in self.steps:
-            step.record(recording, file, node)
+            step.record(recording, file, node, owner)
         for example in self.examples.values():
             example.record(recording, node, lines)
         for example in self._examples_used(story):

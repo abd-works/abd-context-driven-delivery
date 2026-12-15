@@ -12,6 +12,7 @@ from cdd_guidance.practices.stories.model.story_map_files import is_story_map_fi
 from typing import TYPE_CHECKING
 
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
@@ -33,6 +34,23 @@ _DESCRIPTION_FACT = "description_text"
 # What a story or sub-epic's scenarios file writes under its heading, and where each domain term those notes link leads.
 _NOTES_FACT = "notes"
 _TERM_TARGETS_FACT = "term_targets"
+
+
+class ScenarioNames(NodeNames):
+    """The *NodeNames* of a Stories file: a scenario renamed to a name a scenario of another story of its file already
+    holds is called under an id naming its story too, as a read names such a scenario (``StoryRecording.scenario_owner``),
+    so each story keeps a scenario of that name of its own and the rename is taken (card d18279df00df); one renamed to a
+    name no other scenario holds takes the id that name alone gives it."""
+
+    def _id_once_called(self, node: Node, name: str) -> str:
+        if node.type != "Scenario" or node.source is None:
+            return super()._id_once_called(node, name)
+        plain = f"stories:Scenario:{node.source.file}:{name}"
+        held = self._nodes.node(plain)
+        story = self._nodes.graph.edges.direct_parent(node)
+        if held is None or held is node or story is None:
+            return plain
+        return f"stories:Scenario:{node.source.file}:{story.name}/{name}"
 
 
 @dataclass(frozen=True)
@@ -162,6 +180,7 @@ class StoryMovedInGraph(MovedInGraph):
 
     def __init__(self, nodes: PracticeNodes, file: str) -> None:
         super().__init__(nodes, file)
+        self._names = ScenarioNames(nodes)
         self._as_read = FileAsItReads(nodes, file)
 
     def scenario_added(self, path: str, story: str, practice: PracticeGuidance) -> bool:

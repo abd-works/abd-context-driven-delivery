@@ -405,3 +405,50 @@ with description("the files a refresh of a scenarios file reads Stories with, a 
 
         with it("should work out no story's parts"):
             expect(self.parts_worked_out).to(equal(0))
+
+
+_ONE_SCENARIO_NAME_TWICE = (
+    "# Sub-epic: Take Orders\n\n"
+    f"{_story_heading('Place Order')}\n\n"
+    "#### Scenario: On its shelf\n\n"
+    "*Given* a book on its shelf\n"
+    "*When* the Customer places an order for the book\n"
+    "*Then* the order holds one line\n\n"
+    "#### Scenario: Order one book\n\n"
+    "*Given* a Customer with an empty basket\n"
+    "*When* the Customer places an order for one book\n"
+    "*Then* the order holds one line\n\n"
+    f"{_story_heading('Cancel Order')}\n\n"
+    "#### Scenario: On its shelf\n\n"
+    "*Given* a book on its shelf\n"
+    "*When* the Customer cancels the order for the book\n"
+    "*Then* the book is back on sale\n"
+)
+
+
+# Card d18279df00df: a scenario's id named its file and its own name only, so the second story's scenario of one name
+# joined the first story's node, and only the first story's was on the graph.
+with description("a scenarios file whose two stories each have a scenario of one name, read into the graph") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, _SCENARIOS_FILE: _ONE_SCENARIO_NAME_TWICE})
+        self.read = self.fixture.practice.reading.in_graph
+
+    with it("should hold a scenario node for each story"):
+        expect(sorted(node.path for node in self.read.nodes("Scenario"))).to(equal([
+            "sell-books/take-orders/cancel-order/on-its-shelf",
+            "sell-books/take-orders/place-order/on-its-shelf",
+            "sell-books/take-orders/place-order/order-one-book",
+        ]))
+
+    with it("should place each scenario under its own story, with its own steps"):
+        expect(sorted(node.path for node in self.read.nodes() if node.type in ("Given", "When", "Then") and "/on-its-shelf/" in node.path)).to(equal([
+            "sell-books/take-orders/cancel-order/on-its-shelf/step-1",
+            "sell-books/take-orders/cancel-order/on-its-shelf/step-2",
+            "sell-books/take-orders/cancel-order/on-its-shelf/step-3",
+            "sell-books/take-orders/place-order/on-its-shelf/step-1",
+            "sell-books/take-orders/place-order/on-its-shelf/step-2",
+            "sell-books/take-orders/place-order/on-its-shelf/step-3",
+        ]))
+
+    with it("should keep the id of a scenario whose name no other story of its file has"):
+        expect([node.node_id for node in self.read.nodes("Scenario") if node.name == "Order one book"]).to(equal([f"stories:Scenario:{_SCENARIOS_FILE}:Order one book"]))

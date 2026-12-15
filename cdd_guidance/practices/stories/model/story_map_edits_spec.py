@@ -571,6 +571,15 @@ PAYING_MAP = HAND_WRITTEN_MAP + """# (E) Pay For Orders
 """
 # Scout-8 (ab8e96e3bb77): the small orders map kept from the tester's snapshot, with its thin slice and the scenarios
 # file of its Take Orders sub-epic beside it.
+# Two stories of one sub-epic, whose scenarios file gives the second a scenario the first's is renamed to the name of.
+SHELF_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
+SHELF_SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
+SHELF_SCENARIOS = (
+    "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n#### Scenario: Kept\n\n*Given* a book on its shelf\n"
+    "*When* the Customer places an order for the book\n*Then* the order holds one line\n\n"
+    "## Story: Cancel Order\n\n#### Scenario: On its shelf\n\n*Given* a book on its shelf\n"
+    "*When* the Customer cancels the order for the book\n*Then* the book is back on sale\n"
+)
 ORDERS_MAP = '# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders\n\nOrders epic description.\n\n## (E) Take Orders\n\n### (S) Customer --> Submit Order 1\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order\n\n## (E) Pay For Orders\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md)\n\n### (S) Customer --> Refund Card Payment\n'
 ORDERS_THIN_SLICE = '# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Outcome:** a customer places and pays.\n\n**Stories in this increment:**\n\n- *Pay By Card Now*\n\n### Increment 2: Later\n\n**Stories in this increment:**\n\n- *Withdraw Order*\n\n### Increment 3: Polish\n\n**Stories in this increment:**\n\n- *Submit Order 1*\n- *Follow Order*\n'
 ORDERS_SCENARIOS_FILE = "story_tests/manage-orders/take-orders/take_orders_story.test.md"
@@ -3605,6 +3614,23 @@ with description("a story map edited through its tools") as self:
 
         with it("should refuse the new story, saying another story on the map has that name"):
             expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("another story on .context/story-map.md is called Trace Story Through Artifacts")))
+
+    # Card d18279df00df: a scenario's id named its file and its own name only, so the second story's scenario of one name
+    # was the first story's node, and a rename to the name of another story's scenario was refused.
+    with context("holding two stories whose scenarios file gives each a scenario of one name"):
+        with before.all:
+            self.project = StoryMapProject.fresh(_laid_out(SHELF_MAP))
+            self.project.write(SHELF_SCENARIOS_FILE, SHELF_SCENARIOS)
+            self.project.call("step.rename", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/cancel-order/on-its-shelf/step-3", name="the book is on sale again")
+            self.stepped = self.project.text(SHELF_SCENARIOS_FILE)
+            self.renaming = _failure(lambda: self.project.call("scenario.rename", file=SHELF_SCENARIOS_FILE, read_path="sell-books/take-orders/place-order/kept", name="On its shelf"))
+
+        with it("should rename a step of the second story's scenario in that scenario alone"):
+            expect(self.stepped).to(equal(SHELF_SCENARIOS.replace("the book is back on sale", "the book is on sale again")))
+
+        with it("should rename a scenario of the first story to the name of the second story's scenario"):
+            _again(self.renaming)
+            expect(_lines_starting(self.project.text(SHELF_SCENARIOS_FILE), "#### Scenario: On its shelf")).to(equal(2))
 
     # Card 53fd2e4e3b1a: the map an edit saved is kept for the next call by the session's graph, in a table of weak
     # keys (*MapsKeptAfterEdits*), and a kept map that held the graph would keep a graph whose story map was edited
