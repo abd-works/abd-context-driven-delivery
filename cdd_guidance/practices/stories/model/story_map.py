@@ -89,6 +89,11 @@ SHARED_BACKGROUND = "background"
 _STEP_NAME_LENGTH = 80
 # The name a change of an outline's row keeps of the scenario a story test ran the row as before the edit.
 _RUN = "run"
+# What each row of an outline whose columns an edit changes was called by before it, as a story test calls the scenario
+# that runs the row alone, kept under this and the row's name.
+_RUN_OF = "run of "
+# The edits of the columns of an examples table.
+_COLUMN_EDITS = ("new_column", "rename_column", "move_column", "remove_column")
 # What a story map says with the answer of one edit alone, each a text its opened story map keeps under the name.
 _TOLD_WITH_ANSWER = ("text_left", "scenarios_left", "code_taken", "code_left", "givens_not_run")
 # The line of a scenario, in its description or its note, that names the story tests it is tested by, and each file there.
@@ -2064,7 +2069,84 @@ def _held_by_all(background: "Background", keys: List[set]) -> bool:
 
 
 class Grounded(CodeHeld):
-    """A story or a scenario: what a background is written under, in its section of a scenarios file."""
+    """A story or a scenario: what a background and an examples table are written under, in its section of a scenarios
+    file."""
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_column(self, name: str, cells: Optional[Dict[str, str]] = None, before: str = "", table: str = "") -> "StoryMap":
+        """Put a column called name in this node's own Examples table, just before the column before, else last, cells
+        giving what it says for each example, by the example's name, and every other cell of it empty; save its story
+        map and return it. A story's is the table its scenarios share, a Scenario
+        Outline's the one its steps run through; table names the heading of its group where the node writes several.
+        Each story test that carries its rows carries the column too, and one that writes each row of an outline as a
+        scenario of its own calls it by its cells as they then stand. Refused with StoryMapEditRefused when the table
+        has a column of that name or holds no example cells names, or an example would be called by another name."""
+        said = {example: str(text) for example, text in (cells or {}).items()}
+        return self.story_map.opened.save_section(self, lambda lines: lines.column_put(table.strip(), name.strip(), before.strip(), said))
+
+    @mcp
+    @agent_tool
+    @persisted
+    def rename_column(self, column: str, name: str, table: str = "") -> "StoryMap":
+        """Call column, a column of this node's own Examples table, name; save its story map and return it. Each step of
+        a Scenario Outline that takes its value from it, ``<copies>``, names it so too, in its scenarios file and in its
+        story tests. Each other line of the scenarios file that still says the old name is told (``text_left``), and
+        each line of code people wrote that does (``code_left``), which no tool changes. table and what is refused are
+        as for new_column."""
+        was, now = column.strip(), name.strip()
+        return self._column_told(was, f"{was}, now called {now}", lambda lines: lines.column_renamed(table.strip(), was, now))
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_column(self, column: str, before: str = "", table: str = "") -> "StoryMap":
+        """Move column, a column of this node's own Examples table, with its cells, just before the column before, else
+        last; save its story map and return it. It is written in its story tests as new_column is, which says what table
+        is. Refused with StoryMapEditRefused when an example would then be called by another name, as when another
+        column is moved before the first one, which names the examples a story's scenarios share."""
+        return self.story_map.opened.save_section(self, lambda lines: lines.column_moved(table.strip(), column.strip(), before.strip()))
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_column(self, column: str, table: str = "") -> "StoryMap":
+        """Take column, with its cells, out of this node's own Examples table; save its story map and return it, telling
+        what still says it as rename_column does. It is written in its story tests as new_column is, which says what
+        table is. Refused with StoryMapEditRefused when a step of the scenario takes its value from it, when it names
+        the examples, when it is the only one, or when a story test writes two rows as scenarios that nothing else
+        tells apart."""
+        gone = column.strip()
+        self._refuse_rows_alike(gone)
+        return self._column_told(gone, f"{gone}, taken out", lambda lines: lines.column_taken(table.strip(), gone))
+
+    def _refuse_rows_alike(self, column: str) -> None:
+        """Refuse an edit that would leave two rows of it nothing to tell them apart by once column is gone; a story's
+        examples are each called by their own name."""
+
+    def _column_told(self, column: str, said: str, edit: Callable[[Any], None]) -> "StoryMap":
+        """The map edit, of the lines this node is written on, is saved on, saying what still names column, of which
+        said says what became."""
+        named: List["ColumnsNamed"] = []
+
+        def edited(lines: Any) -> None:
+            edit(lines)
+            named.extend(lines.naming(column))
+
+        saved = self.story_map.opened.save_section(self, edited)
+        says = re.compile("|".join(rf"\b{re.escape(word)}\b" for word in dict.fromkeys((column, Name(column).snake, Name(column).camel)) if word))
+        code = [(file, kept) for file, lines in _code_written_in(self._blocks_run_through(column)) if (kept := [(number, line) for number, line in lines if says.search(line)])]
+        return saved.opened.column_told(said, named, code_told(code))
+
+    @property
+    def _code_formats_active(self) -> List[str]:
+        return [format for format in self.formats_active if Format(format).is_code]
+
+    @abstractmethod
+    def _blocks_run_through(self, column: str) -> List["StoryTestBlock"]:
+        """The block of each step that may take its value from column, a column of its Examples table, in each story
+        test that writes it."""
 
     def added(self, kind: str, name: str, before: str = "", fields: Optional[Dict[str, Any]] = None) -> "StoryNode":
         """Add a background called name, its givens each a line such as ``Given an empty Cart`` or ``And a Customer``, to
@@ -2595,9 +2677,37 @@ class Scenario(Grounded):
         lacking = [format for format in self._code_formats_active if not self.tested_apart_from(format) and not opened.code_places_of(self.read_path, format)]
         return list(dict.fromkeys(place.file for format in lacking for _, place in opened.code_places_of(self.read_path.rpartition("/")[0], format)))
 
-    @property
-    def _code_formats_active(self) -> List[str]:
-        return [format for format in self.formats_active if Format(format).is_code]
+    def _blocks_run_through(self, column: str) -> List["StoryTestBlock"]:
+        """Each of its steps in each story test, those of the scenario each row is written as among them."""
+        opened, blocks = self.story_map.opened, []
+        for format in self._code_formats_active:
+            rows = [example for example in self._own_rows() if example.outline_row] if self.is_outline else []
+            for scenario in (self, *map(self.runs_in(format).scenario_of, rows)):
+                blocks += [block for step in scenario.steps for each in (step, *step.ands) for block in opened.story_test_blocks(each.read_path, format)]
+        return blocks
+
+    def _refuse_rows_alike(self, column: str) -> None:
+        """Refused where a story test writes each row as a scenario of its own, called by the row's cells."""
+        told_apart = [tuple(cell for name, cell in example.cells().items() if name != column) for example in self._own_rows()]
+        alike = next((example.name for at, example in enumerate(self._own_rows()) if told_apart[at] in told_apart[:at]), None)
+        if alike and any(self.runs_in(format).of(self.name) for format in self._code_formats_active):
+            raise StoryMapEditRefused(self, "remove_column", f"its story tests write each row as a scenario called by its cells, and nothing but {column} tells {alike} from another row")
+
+    def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
+        """What a story test calls the scenario that runs each row alone before an edit of the columns of its table."""
+        if operation not in _COLUMN_EDITS or not self.is_outline:
+            return super().names_before_edit(operation, arguments)
+        return {f"{_RUN_OF}{row}": called for row, called in OutlineRuns.called_by_row(self).items()}
+
+    def _columns_written_in_code(self, format: str, change: NodeChange) -> bool:
+        """Write its rows, as an edit of its table's columns leaves them, in each story test of format: on the comment
+        lines that carry them, in each step that names the column a rename gave its name, and in the name of each
+        scenario a row is written as (*OutlineRuns* ``columns_written``); whether each was written."""
+        before = {name[len(_RUN_OF):]: called for name, called in change.named_before.items() if name.startswith(_RUN_OF)}
+        runs = self.runs_in(format).columns_written(before, self) if self.is_outline else True
+        saying = [each for step in self.steps for each in (step, *step.ands) if change.operation == "rename_column" and columns_named(each.text)]
+        said = [step.rendered_in_code(step.read_path, format, "step_said", {"keyword": step.keyword, "text": step.words_in_code}) for step in saying]
+        return all([not self._own_rows() or self.examples_written_in_code(format), runs, *said])
 
     def _field_saved(self, field: str, value: Any) -> None:
         self.story_map.opened.save_section(self, lambda lines: lines.note_written(value))
@@ -2675,6 +2785,8 @@ class Scenario(Grounded):
             return self.moved_in_code(format)
         if change.operation == "make_outline":
             return not self._own_rows() or self.examples_written_in_code(format)
+        if change.operation in _COLUMN_EDITS:
+            return self._columns_written_in_code(format, change)
         if change.operation in ("new_example", "make_plain"):
             return self.examples_written_in_code(format) and self.parent.runs_lacking_put_in_code(self, format)
         if change.operation == "new_background":
@@ -3132,6 +3244,13 @@ class Story(Grounded):
         says otherwise, or the name of another of its examples."""
         return self.story_map.opened.save_section(self, lambda lines: lines.example_put(table.strip(), name.strip(), {column: str(text) for column, text in dict(cells).items()}))
 
+    def _blocks_run_through(self, column: str) -> List["StoryTestBlock"]:
+        """Each step of its scenarios in each story test, but of those whose own Examples table has that column."""
+        opened = self.story_map.opened
+        scenarios = [scenario for scenario in self.scenarios if not any(column in example.cells() for example in scenario.examples.values() if example.outline_row)]
+        steps = [each for scenario in scenarios for step in scenario.steps for each in (step, *step.ands)]
+        return [block for format in self._code_formats_active for step in steps for block in opened.story_test_blocks(step.read_path, format)]
+
     def examples_written_in_code(self, format: str) -> bool:
         """Write the examples this story's scenarios share, as the knowledge graph holds them once its scenarios file was
         written, on the line each story test of format carries them on above the story's block (``rendered_in_code``);
@@ -3366,7 +3485,7 @@ class Story(Grounded):
             return self.rendered_in_code(self.read_path, format, "described", {"story": self.now()})
         if change.operation == "new_background":
             return self.background_written_in_code(format, change)
-        if change.operation == "new_example":
+        if change.operation == "new_example" or change.operation in _COLUMN_EDITS:
             return self.examples_written_in_code(format)
         if change.operation == "new_scenario":
             path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
