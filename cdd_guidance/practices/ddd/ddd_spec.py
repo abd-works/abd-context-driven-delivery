@@ -12,7 +12,7 @@ for _cat in ("cdd_guidance/practices", "tools"):
         sys.path.insert(0, _p)
 
 from expects import be_a, be_false, be_true, contain, equal, expect, have_key, raise_error
-from mamba import after, before, context, description, it
+from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.ddd.ddd import Ddd
@@ -247,60 +247,57 @@ with description("a file the DDD practice claims as its own, so a page filtering
                 fixture.practice.claims(fixture.root / "chat_bar.py")
             expect(resolved[fixture.root / "shop/cart.py"]).to(equal(2))
 
-    # A file the graph has not read, written since its read or changed on the session's branch, is read into the graph,
-    # then decided by what was read from it.
+    # A file the graph has not read, written since its read, changed on the session's branch, or never opened on a graph
+    # opened by names, is decided by what the graph holds, and nothing is read for it: a listing names thousands of
+    # files, and a read of them held the graph from the edits waiting on it (card 5759d10f7597).
     with context("that the graph has not read yet"):
         with context("holding a class that carries a DDD stereotype"):
             with before.all:
-                self.basket = self.written("shop/basket.py", "@aggregate_root\nclass Basket:\n    pass\n")
+                self.basket = self.written("kiosk/basket.py", "@aggregate_root\nclass Basket:\n    pass\n")
                 self.basket_claimed = self.ddd.claims(self.basket)
 
-            with it("should claim it"):
-                expect(self.basket_claimed).to(be_true)
+            with it("should leave it out, since no aggregate the graph holds has it behind it"):
+                expect(self.basket_claimed).to(be_false)
 
-            with it("should read it into the graph"):
-                expect([node.name for node in self.ddd.reading.in_graph.nodes() if node.source.file == "shop/basket.py"]).to(contain("Basket"))
+            with it("should read nothing into the graph"):
+                expect([node.name for node in self.ddd.reading.in_graph.nodes() if node.source.file == "kiosk/basket.py"]).to(equal([]))
+
+            with it("should claim it once a refresh has read it"):
+                self.ddd.reading.graph.reads.refresh([str(self.basket)], apart=False, checks=False)
+                expect(self.ddd.claims(self.basket)).to(be_true)
 
         with context("holding a plain class"):
             with it("should leave it to the other practices"):
-                expect(self.ddd.claims(self.written("shop/printer.py", "class Printer:\n    pass\n"))).to(be_false)
+                expect(self.ddd.claims(self.written("receipts/printer.py", "class Printer:\n    pass\n"))).to(be_false)
 
-        # A class named for a building block is a domain's only in a folder that holds one, so the code beside it is
-        # read with it.
+        # A class named for a building block is a domain's only in a folder that holds one, which the graph learns only
+        # once it reads the code beside it.
         with context("holding a class named for a building block, beside an aggregate root the graph has not read either"):
-            with it("should claim it"):
+            with it("should leave it out until the graph reads them"):
                 self.written("orders/order.py", "@aggregate_root\nclass Order:\n    pass\n")
-                expect(self.ddd.claims(self.written("orders/orders.py", "class OrderRepository:\n    pass\n"))).to(be_true)
+                expect(self.ddd.claims(self.written("orders/orders.py", "class OrderRepository:\n    pass\n"))).to(be_false)
+
+        with context("in the folder of an aggregate the graph holds"):
+            with it("should claim it without reading it"):
+                line = self.written("ordering/carts/cart_line.ts", "export class CartLine {}\n")
+                expect(self.ddd.claims(line)).to(be_true)
+                expect([node.name for node in self.ddd.reading.in_graph.nodes() if node.source.file == "ordering/carts/cart_line.ts"]).to(equal([]))
 
         # Reported 2026-12-03 (card 153e13a46102): a session's first file listing read every file the graph had not read
-        # before answering, holding the cdd server for half a minute. A chat's call answers from what the graph holds,
-        # and the graph reads the files after it, in a worker process.
+        # before answering, holding the cdd server for half a minute; reading them after answering then held the graph
+        # from the edits waiting on it.
         with context("asked by a chat's call, which the cdd server answers"):
             with before.all:
-                graph = self.ddd.reading.graph
-                # The worker process is stood in for by a build in this one, so the spec starts no process.
-                graph.build._run_apart = graph.build._run_in_process
                 self.cart = self.written("till/cart.py", "@aggregate_root\nclass Cart:\n    pass\n")
                 with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
                     self.cart_claimed_at_once = self.ddd.claims(self.cart)
-                    self.cart_put_off = graph.reads.put_off.waiting
-                graph.reads.put_off.wait_until_read()
-                self.cart_claimed = self.ddd.claims(self.cart)
-
-            with after.all:
-                del self.ddd.reading.graph.build._run_apart
+                    self.cart_put_off = self.ddd.reading.graph.reads.put_off.waiting
 
             with it("should answer at once from what the graph holds, leaving it out"):
                 expect(self.cart_claimed_at_once).to(be_false)
 
-            with it("should put off reading it, with the code beside it"):
-                expect(self.cart_put_off).to(contain(str(self.cart.resolve())))
-
-            with it("should read it into the graph after answering"):
-                expect([node.name for node in self.ddd.reading.in_graph.nodes() if node.source.file == "till/cart.py"]).to(contain("Cart"))
-
-            with it("should claim it once the graph has read it"):
-                expect(self.cart_claimed).to(be_true)
+            with it("should put off no read, which would hold the graph from the edits that wait on it"):
+                expect(self.cart_put_off).not_to(contain(str(self.cart.resolve())))
 
 
 # (S) Person --> Choose Action And Formats

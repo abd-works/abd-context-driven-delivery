@@ -19,7 +19,6 @@ from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.earlier_reads import EarlierReads
-from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
 from harness.graph.load_scope import lies_under
 from harness.graph.schema_conformance import EXEMPT_FACT
@@ -206,28 +205,6 @@ class BuildingBlock(Node):
 _OWN_BLOCK_FACTS = (*BuildingBlock.graph_facts, READ_AT_FIDELITY, EXEMPT_FACT, WRITTEN_IN_FACT)
 
 
-def _read_with(files: list[Path]) -> set[Path]:
-    """files and what DDD's reading decides them by: the files in each one's folder written in its language, where a
-    class carrying a DDD stereotype makes the folder an aggregate, and the bounded-context document of each folder above
-    it (``BOUNDED_CONTEXT_MARKER``). Each folder is looked at once, however many of files it holds, so a listing of
-    thousands of files asks the disk about each file once."""
-    suffixes: dict[Path, set[str]] = {}
-    for file in files:
-        suffixes.setdefault(file.parent, set()).add(file.suffix)
-    return {*files, *_beside(suffixes), *_context_markers_above(list(suffixes))}
-
-
-def _beside(suffixes: dict[Path, set[str]]) -> list[Path]:
-    """The files in each folder of suffixes written in one of the languages it names."""
-    return [path for folder, wanted in suffixes.items() for path in folder.iterdir() if path.suffix in wanted and path.is_file()]
-
-
-def _context_markers_above(folders: list[Path]) -> list[Path]:
-    """The bounded-context document of each of folders, and of each folder above them, that has one."""
-    above = {parent for folder in folders for parent in (folder, *folder.parents)}
-    return [marker for marker in (folder / BOUNDED_CONTEXT_MARKER for folder in above) if marker.is_file()]
-
-
 def _files_of_nodes(readings: list[PracticeReading | None]) -> list[set[Path]]:
     """For each of readings, every file its practice read a node from, as a whole path; none for a reading not given or
     not read from a folder yet. Each file's whole path is found once for all of them, however many nodes were read from
@@ -283,7 +260,6 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     _placed: set[Path] | None = None
     # Each file this reading asked the graph to read, to decide whether it is DDD's, with its modification time then,
     # so a file that holds no node is not asked for again until it changes.
-    _asked: dict[Path, int] | None = None
 
     @property
     def root(self) -> Path:
@@ -387,26 +363,26 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         return resolved in code and resolved not in own
 
     def claims_among(self, files: list[Path]) -> list[Path]:
-        """The files among files that are DDD's, as the knowledge graph reads them: a file DDD read a node from, such
-        as a domain model or code declaring a building block, or one the graph placed at a DDD fidelity, such as the
-        drawing beside a domain model. Nothing is decided from a file's text, so a page filtering on DDD and the roots a
-        ticket proposes say what the graph says. The files the graph has not read yet, before its first read or changed
-        on the session's branch since, are read into it, all in one refresh (``_read_into_graph``), and decided the same
-        way: for a chat's call, after this answer, which leaves them out, so a listing of thousands of files never holds
-        the cdd server; for a call answered in this process, before it."""
+        """The files among files that are DDD's, as the knowledge graph holds them: a file DDD read a node from, such as
+        a domain model or code declaring a building block, or one the graph placed at a DDD fidelity, such as the drawing
+        beside a domain model. A file the graph has not read yet, written since its read, changed on the session's branch
+        or, on a graph opened by names, behind no node opened yet, is DDD's when it is behind an aggregate the graph
+        holds, in the folder of its code (``files_behind``). Nothing is decided from a file's text, and nothing is read
+        for the answer: a listing names thousands of files, and reading them held the graph from the edits that wait on
+        it, so a page filtering on DDD and the roots a ticket proposes say what the graph says now."""
         resolved = [Path(file).resolve() for file in files]
-        put_off = self._read_unread(resolved)
         ddd, placed = self._read_files()[1], self._placed_files()
-        return [file for file, path in zip(files, resolved) if path not in put_off and (path in ddd or path in placed)]
+        known = [path in ddd or path in placed for path in resolved]
+        unread = {path for path, kept in zip(resolved, known) if not kept and not self._has_read(path)}
+        behind = self._behind_aggregates() if unread else set()
+        return [file for file, path, kept in zip(files, resolved, known) if kept or (path in unread and path in behind)]
 
-    def _read_unread(self, files: list[Path]) -> set[Path]:
-        """Read the files among files the graph has not read yet into it (``_read_into_graph``); the ones a chat's call
-        puts off until it has answered, which are not decided yet."""
-        unread = [path for path in files if not self._has_read(path)]
-        if not unread:
+    def _behind_aggregates(self) -> set[Path]:
+        """The files behind each aggregate the graph holds, each absolute: the document it was read from and the code of
+        its folder."""
+        if self.in_graph is None:
             return set()
-        self._read_into_graph(unread)
-        return set(unread) if answers_a_chat() else set()
+        return {path for node in self.in_graph.nodes("Aggregate") for path in self.files_behind(node)}
 
     def _has_read(self, file: Path) -> bool:
         """Whether the graph has read file: a practice read a node from it, the graph placed it, the graph's manifest of
@@ -418,26 +394,6 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         if manifest is not None and manifest.project in file.parents:
             return manifest.file_key.state_of(file.relative_to(manifest.project).as_posix()) is not None
         return False
-
-    def _read_into_graph(self, files: list[Path]) -> None:
-        """Ask the graph to read files, in one refresh (``GraphReads.read_later``): a chat's call puts it off until it
-        has answered. The nodes read from each decide whether it is DDD's. Each is read with what DDD decides it by (``_read_with``): the code beside
-        it in its folder and the bounded contexts above it, since a class named for a building block is a domain's only
-        in a folder that holds one. Only those files, so a page asking about thousands of files reads none of the other
-        practices' documents, such as a story map. A file that is not there, or one already asked for as it is now, is
-        left out; nothing on a graph opened on no folder."""
-        graph = self.graph
-        if graph is None or graph.scope.folder is None:
-            return
-        if self._asked is None:
-            self._asked = {}
-        fresh = [file for file in files if file.is_file() and self._asked.get(file) != file.stat().st_mtime_ns]
-        if not fresh:
-            return
-        self._asked.update({file: file.stat().st_mtime_ns for file in fresh})
-        graph.reads.read_later(sorted(str(path) for path in _read_with(fresh)))
-        self._read = None
-        self._placed = None
 
     def _placed_files(self) -> set[Path]:
         """The files the graph placed at a DDD fidelity, as whole paths, worked out once for each read."""
