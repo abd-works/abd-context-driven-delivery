@@ -692,6 +692,10 @@ class Node:
         """This node's practice's schema, with its graph's pattern overlays applied."""
         return self.practice.reading.in_graph.rule_run.schema
 
+    def is_one_of(self, types: tuple[str, ...]) -> bool:
+        """Whether this node is of one of types, or of a type that is one of them (``PracticeSchema.types_it_is``)."""
+        return not set(types).isdisjoint(self.schema.types_it_is(self.type))
+
     @property
     def fidelity(self) -> FidelityGuidance | None:
         """The fidelity of this node's practice that creates it, with its rules, templates, and actions; none when the

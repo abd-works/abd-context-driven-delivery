@@ -1774,10 +1774,9 @@ class _DescribedDomain:
         links = LINKS_OF_KIND.get(block.type)
         if links is None or block.type == "Repository":
             return
-        allowed = block.schema.linked_types(block.type, links.relation)
         for named in classes.named_in(links.named_on(card), block):
             target = self._edges.direct_parent(named) if links.relation == "worksOn" and named.type == "EntityRoot" else named
-            if target is not None and target is not block and not set(allowed).isdisjoint(target.schema.types_it_is(target.type)):
+            if target is not None and target is not block and block.schema.leads(block.type, links.relation, target):
                 self._edges.relate(links.relation, block, target)
 
     def _read_integrations(self, document: _DomainDocument) -> None:
@@ -2008,15 +2007,25 @@ def _member_key(member: Property | Operation | Node) -> tuple[str, str]:
 
 def _facts_taken(node: Node, facts: dict) -> None:
     """Have node hold facts, those a read of its lines now gives it; the class a member names as its owner is kept as
-    the member keeps it (``keep_owner``)."""
+    the member keeps it (``keep_owner``). A fact the member was read with is given to the member itself, and one it
+    works out is kept beside it only while it works out another, so an edit put back leaves what the first read did."""
     for fact, value in facts.items():
-        if node.get_fact(fact) == value:
-            continue
         if fact == "owner" and hasattr(node, "_declared_by"):
             node._declared_by = value
+        elif _is_given(node, fact):
+            if getattr(node, fact, None) != value:
+                node.keep_fact(fact, value)
+        elif fact in node.graph_facts and getattr(node, fact, None) == value:
+            node.forget_fact(fact)
         else:
             node.set_fact(fact, value)
     node.forget_rules()
+
+
+def _is_given(node: Node, fact: str) -> bool:
+    """Whether fact is one node's parsed part was given, so it takes another; not one it works out from what it holds."""
+    held = getattr(type(node), fact, None)
+    return fact in node.graph_facts and not (isinstance(held, property) and held.fset is None)
 
 
 def _is_written_in(node: Node, file: str) -> bool:

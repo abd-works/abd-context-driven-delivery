@@ -24,6 +24,24 @@ class OrderFactory:
     def create(self, title: Title) -> Order:
         raise NotImplementedError
 '''
+# The order code of the bookshop in TypeScript, with its factory.
+_ORDER_TS = "ordering/order/order.ts"
+_ORDER_TS_WITH_FACTORY = """/** Module: Ordering | custom · Order */
+@AggregateRoot()
+@Entity()
+export class Order {
+  orderId: OrderId;
+}
+
+/** Module: Ordering | custom · Order */
+@Factory()
+export class OrderFactory {
+  create(title: Title): Order {
+    throw new Error('not implemented');
+  }
+}
+"""
+_IN_TYPESCRIPT = {"model": ["markdown"], "tactics": ["typescript"]}
 # Basket's code once OrderFactory joined it: after its own class, the root it creates imported from Order's code.
 _BASKET_PY_WITH_FACTORY = (BASKET_PY + _ORDER_PY_WITH_FACTORY.removeprefix(ORDER_PY).replace("custom · Order", "custom · Basket")).replace(
     "annotations\n", "annotations\n\nfrom ordering.order.order import Order\n", 1
@@ -135,15 +153,56 @@ with description("the factories of an aggregate") as self:
         with it("should answer within the target of one node edit"):
             expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
 
-    with context("that would create no root or more than one"):
+    with context("with the root a factory creates taken off it"):
+        with before.all:
+            self.edited = EditedShop("ordering/order/order-factory", "unlink", "creates", "ordering/order/order")
+
+        with after.all:
+            self.edited.shop.removed()
+
+        with it("should write its create operation answering nothing, with what it took as it was"):
+            expect(self.edited.shop.text).to(equal(BOOKSHOP.replace("+ create(title: Title): Order\n", "+ create(title: Title): void\n")))
+
+        with it("should leave the knowledge graph holding what a read of the document gives"):
+            expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
+
+        with it("should have that operation answer the root it is linked to again, with no second one beside it"):
+            self.edited.shop.edited("ordering/order/order-factory", "link", "creates", "ordering/order/order")
+            expect((self.edited.shop.text, self.edited.shop.held)).to(equal((BOOKSHOP, self.edited.shop.read_afresh)))
+
+    with context("with the root a factory creates taken off it, whose class code declares"):
+        with before.all:
+            self.shops, self.written = {}, {}
+            self.code = {"python": _ORDER_PY_WITH_FACTORY, "typescript": _ORDER_TS_WITH_FACTORY}
+            for language, code, formats in (("python", {CODE: _ORDER_PY_WITH_FACTORY}, BOTH_FILES), ("typescript", {_ORDER_TS: _ORDER_TS_WITH_FACTORY}, _IN_TYPESCRIPT)):
+                shop = self.shops[language] = DomainOnGraph(formats=formats, other_code=code)
+                shop.edited("ordering/order/order-factory", "unlink", "creates", "ordering/order/order")
+                unlinked = (shop.texts(), shop.held == shop.read_afresh)
+                shop.edited("ordering/order/order-factory", "link", "creates", "ordering/order/order")
+                self.written[language] = (*unlinked, shop.texts(), shop.held == shop.read_afresh)
+
+        with after.all:
+            for shop in self.shops.values():
+                shop.removed()
+
+        with it("should have its create operation answer nothing, in its language, on its card and on the graph"):
+            changed = {"python": (CODE, " -> Order:", " -> None:"), "typescript": (_ORDER_TS, "): Order {", "): void {")}
+            for language, (file, root, nothing) in changed.items():
+                texts, is_as_read, _linked, _is_as_read = self.written[language]
+                expect((texts[DOCUMENT], texts[file], is_as_read)).to(equal((
+                    BOOKSHOP.replace("+ create(title: Title): Order\n", "+ create(title: Title): void\n"), self.code[language].replace(root, nothing), True)))
+
+        with it("should have that operation answer the root again once linked, every line as it was"):
+            for language, file in (("python", CODE), ("typescript", _ORDER_TS)):
+                _unlinked, _is_as_read, texts, is_as_read = self.written[language]
+                expect((texts[DOCUMENT], texts[file], is_as_read)).to(equal((BOOKSHOP, self.code[language], True)))
+
+    with context("that would create more than one root, or none it may"):
         with before.all:
             self.shop = DomainOnGraph()
 
         with after.all:
             self.shop.removed()
-
-        with it("should refuse taking off the root it creates, writing no line"):
-            expect(refusal_of(self.shop, "ordering/order/order-factory", "unlink", "creates", "ordering/order/order")).to(contain("creates one"))
 
         with it("should refuse a second root to create, writing no line"):
             expect(refusal_of(self.shop, "ordering/order/order-factory", "link", "creates", "ordering/basket/basket")).to(contain("creates leads to [Order](#ordering/order/order) already"))

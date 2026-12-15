@@ -466,18 +466,13 @@ class DomainClass(DomainNode, OoadClass):
 
     def _link_edited(self, edit: str, **arguments: str) -> "DomainClass":
         """Make edit, one of the link tools', on the members whose types write the block's links of the relation, once
-        it is checked: what any link edit is checked for (*LinkEdit*), that the block is of a kind that holds the
-        relation, and, for a relation to one node, that the edit leaves it one (*LinkNotWritable*)."""
+        it is checked (*LinkEdit*)."""
         node, relation = self._graph_node, arguments["relation"]
         LinkEdit.from_arguments(self, edit, arguments).checked()
         if relation in OoadClass.editable_links:
             return super()._link_edited(edit, **arguments)
-        links = LINKS_OF_KIND.get(node.type)
-        if links is None or links.relation != relation:
-            raise LinkNotWritable(self, relation, arguments.get("target") or arguments.get("new", ""), f"a {node.type_label} holds no such link" + (f"; it holds {links.relation}" if links else ""))
-        if edit == "unlink" and links.leads_to_one(node):
-            raise LinkNotWritable(self, relation, arguments["target"], f"a {node.type_label} {relation} one node, so relink it to another or remove {node.path}")
-        if edit == "link" and LinkText(arguments["target"]).path in [each.path for each in links.linked(node)]:
+        links = self.editable_links[relation]
+        if edit == "link" and LinkText(arguments["target"]).path in [each.path for each in links.led_to(node)]:
             return self
         if not self._is_written_whole:
             return self.rendered(edit, **arguments)

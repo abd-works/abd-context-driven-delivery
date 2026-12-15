@@ -363,10 +363,10 @@ class SectionNode(DomainNode):
     def _aggregate_at(self, path: str) -> Any:
         """The graph's aggregate at path, a path or a link to one, described in the same document; refused when none is
         there."""
-        found = self._graph_node.practice.reading.in_graph.node_at_path(LinkText(path).path)
-        if found is None or found.type != "Aggregate":
-            raise LinkNotWritable(self, "dependencies", path, "no aggregate is there")
-        return found
+        links, named = Aggregate.editable_links["mappedTo"], LinkText(path).path
+        if why := links.refused_for_type(self, "Aggregate", named):
+            raise LinkNotWritable(self, "dependencies", path, why)
+        return links.target_for_type(self, "Aggregate", named)
 
     def span_lines(self, texts: Any, place: Any) -> NodeLines:
         """Its section in its file, at place, else where it is read from: the lines its source spans, every node
@@ -735,12 +735,9 @@ class Aggregate(SectionNode, Module):
     def _linkable(self, add: NodeAdd, links: Any, path: str) -> Any:
         """The node at path the new block add names may be linked to; refused when there is none, or when the relation
         refuses it to a block of this aggregate, such as an entity inside another aggregate (*LinkNotWritable*)."""
-        wanted = add.parent.schema.linked_types(add.kind, links.relation)
-        target = add.parent.practice.reading.in_graph.node_at_path(LinkText(path).path)
-        if target is None or set(wanted).isdisjoint(target.schema.types_it_is(target.type)):
-            found = "no node is there" if target is None else f"it is a {target.type_label}"
-            raise LinkNotWritable(self, links.relation, path, f"{add.name} {links.relation} a {' or a '.join(wanted)}, and {found}")
-        if why := links.refused_in(self._graph_node, target):
+        named = LinkText(path).path
+        target = links.target_for_type(self, add.kind, named)
+        if why := links.refused_for_type(self, add.kind, named) or links.refused_in(self._graph_node, target):
             raise LinkNotWritable(self, links.relation, path, why)
         return target
 
@@ -757,8 +754,8 @@ class Aggregate(SectionNode, Module):
         for target in targets:
             if why := links.refused(self, target.path):
                 raise LinkNotWritable(self, "mappedTo", target.path, why)
-        gone = [each for each in links.aggregates_of(self) if each not in targets]
-        new = [each for each in targets if each not in links.aggregates_of(self)]
+        gone = [each for each in links.led_to(self._graph_node) if each not in targets]
+        new = [each for each in targets if each not in links.led_to(self._graph_node)]
 
         def edit(sections: DescribedSections, line: int) -> None:
             described = sections.aggregate(line)
@@ -775,7 +772,7 @@ class Aggregate(SectionNode, Module):
         LinkEdit.from_arguments(self, edit, arguments).checked()
         links = self.editable_links[arguments["relation"]]
         taken_out, put_in = (arguments.get(name, "") for name in LINK_EDITS[edit])
-        out = next((each for each in links.aggregates_of(self) if taken_out and each.path == LinkText(taken_out).path), None)
+        out = next((each for each in links.led_to(self._graph_node) if taken_out and each.path == LinkText(taken_out).path), None)
         target = links.target_of(self, LinkText(put_in).path) if put_in else None
 
         def edited(sections: DescribedSections, line: int) -> None:

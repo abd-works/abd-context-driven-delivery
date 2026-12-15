@@ -19,7 +19,7 @@ from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph.field_text import FieldNotEditable, FieldTextUnreadable
 from harness.graph.graph import Graph
-from harness.graph.node_links import LinkNotWritable
+from harness.graph.node_links import LinkNotWritable, LinkRequired
 from harness.graph.node_move import NodeNotMovable
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound
 from harness.graph.write_failures import EditNotSaved
@@ -503,19 +503,6 @@ with description("a UX map kept in its JSON document, edited through the tools o
                 raise_error(ScreenNotOnMap, contain("shop/cart")))
             expect(self.shop.text).to(equal(before_add))
 
-    with context("a transition unlinked from the screen it goes to"):
-        with before.all:
-            self.shop = _Shop()
-            _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "unlink", "to", "shop/book-details")
-
-        with it("should write it going to no screen in its record"):
-            written = self.shop.transitions[0]
-            expect((written["from_screen"], written["to_screen"])).to(equal(({"path": "book-list"}, None)))
-
-        with it("should leave it joined on the graph only to the screen it leaves, as a read of the map again does"):
-            joined = [("from", "shop/book-list")]
-            expect((self.shop.joined("Open Details"), self.shop.read_again().joined("Open Details"))).to(equal((joined, joined)))
-
     with context("a transition relinked to leave from another screen"):
         with before.all:
             self.shop = _Shop()
@@ -893,3 +880,20 @@ with description("a UX map kept in its JSON document, edited through the tools o
                 '{"file": "shop/ux.json", "read_path": "shop/open-details", "relation": "from", "old": "shop/book-list", "new": "shop/book-details"}',
                 True,
             )))
+
+    with context("with the one screen a transition leaves from, or goes to, linked no more"):
+        with before.all:
+            self.shop = _Shop()
+            self.before, self.refused = self.shop.text, {}
+            for relation, screen in (("from", "shop/book-list"), ("to", "shop/book-details")):
+                try:
+                    _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "unlink", relation, screen)
+                except LinkRequired as refused:
+                    self.refused[relation] = str(refused)
+
+        with it("should refuse it, since the schema requires one, giving the relink that leads it elsewhere, with the map as it was"):
+            said = ("cannot unlink JsonTransition 'Open Details' from '{screen}' by {relation}: it is the last, and the ux schema requires one; to lead it to another "
+                    'Screen, relink it: transition.relink {{"file": "shop/ux.json", "read_path": "shop/open-details", "relation": "{relation}", "old": "{screen}", '
+                    '"new": "<the path of another Screen>"}}')
+            expect((self.refused, self.shop.text == self.before)).to(equal((
+                {"from": said.format(relation="from", screen="shop/book-list"), "to": said.format(relation="to", screen="shop/book-details")}, True)))

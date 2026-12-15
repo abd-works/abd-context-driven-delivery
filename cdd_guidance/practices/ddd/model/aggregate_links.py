@@ -6,27 +6,19 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from harness.graph.node_links import WrittenLinks
+from harness.graph.node_links import JoinedLinks
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.persistent_node import PersistentNode
+    from harness.graph.schema_rules import PracticeSchema
 
 
-class AggregateLinks(WrittenLinks):
+class AggregateLinks(JoinedLinks):
     """*AggregateLinks* are a node's links of relation to aggregates its own document describes."""
 
     def __init__(self, relation: str) -> None:
         super().__init__(relation, relation)
-
-    def held_by(self, node: PersistentNode) -> list[str]:
-        """A link to each aggregate the graph joins node to by the relation, in their order."""
-        return [self.text_of(aggregate) for aggregate in self.aggregates_of(node)]
-
-    def aggregates_of(self, node: PersistentNode) -> list[Node]:
-        """Each aggregate the graph joins node to by the relation."""
-        held = node._graph_node
-        return [edge.child for edge in held.practice.reading.in_graph.edge_index.from_parent(self.relation, held)]
 
     def refused(self, node: PersistentNode, path: str) -> str:
         """Why node cannot be linked to the aggregate at path; empty when it can."""
@@ -49,21 +41,20 @@ class AggregateLinks(WrittenLinks):
         """Why the relation cannot join node to target, an aggregate of its document; empty when it can."""
         return ""
 
-    def _types(self, node: PersistentNode) -> tuple[str, ...]:
-        return ("Aggregate",)
-
 
 class MappedAggregates(AggregateLinks):
     """The aggregates of other bounded contexts an aggregate's integrations reach, each joined to it by a context
-    mapping."""
+    mapping, which the DDD schema writes on the bounded context; so it says of no aggregate what it maps to."""
 
     def __init__(self) -> None:
         super().__init__("mappedTo")
 
-    def aggregates_of(self, node: PersistentNode) -> list[Node]:
-        held = node._graph_node
-        index = held.practice.reading.in_graph.edge_index
-        mappings = [edge.parent for edge in index.reaching(held) if edge.kind == "local"]
+    def types_for(self, schema: PracticeSchema, node_type: str) -> tuple[str, ...]:
+        return ("Aggregate",)
+
+    def led_to(self, node: Node) -> list[Node]:
+        index = node.practice.reading.in_graph.edge_index
+        mappings = [edge.parent for edge in index.reaching(node) if edge.kind == "local"]
         mappings.sort(key=lambda mapping: mapping.source.start_line or 0)
         return [edge.child for mapping in mappings for edge in index.from_parent("remote", mapping)]
 

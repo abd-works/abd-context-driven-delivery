@@ -716,8 +716,9 @@ class PersistentNode(ModelNode):
 
     def _link_edited(self, edit: str, **arguments: str) -> PersistentNode:
         """Make edit, one of ``LINK_EDITS``, by rendering this node through its format's adapter (``rendered``), once it
-        is checked (*LinkEdit*): a relation its kind does not write, a link it does not hold, and a target the schema
-        does not let the relation lead to are refused before any line is written."""
+        is checked (*LinkEdit*): a relation its kind does not write, a link it does not hold, the last link of a relation
+        the schema requires, and a target the schema does not let the relation lead to are refused before any line is
+        written."""
         LinkEdit.from_arguments(self, edit, arguments).checked()
         return self.rendered(edit, **arguments)
 

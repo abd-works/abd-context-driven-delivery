@@ -59,10 +59,9 @@ class BlockLinks(WrittenLinks):
 
     def _reached(self, node: Node, path: str) -> Node | None:
         """The node at path, of a type the schema lets the relation lead node to; none when none is."""
-        types = set(node.schema.linked_types(node.type, self.relation))
         opened = node.practice.reading.graph.practices.opened.values()
         found = (practice.reading.in_graph.node_at_path(path) for practice in opened)
-        return next((each for each in found if each is not None and types & set(each.schema.types_it_is(each.type))), None)
+        return next((each for each in found if each is not None and node.schema.leads(node.type, self.relation, each)), None)
 
 
 class ClassLinks(BlockLinks):
