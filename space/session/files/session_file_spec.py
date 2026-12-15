@@ -9,6 +9,7 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph.graph import PracticeNodes
+from harness.graph.saved_graph import SavedGraph
 from harness.installation.json_file import JsonFile
 from space.session import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -40,7 +41,7 @@ with description("a session's file shown with its rules") as self:
     with context("whose lines moved since the session's last validate saved its graph"):
         with before.all:
             graph = session_of(self.world).session_graph
-            JsonFile(graph.saved_file, compact=True).write(graph.as_saved().document)
+            JsonFile(graph.saved_file, compact=True).write(SavedGraph.from_graph(graph.graph.reads.checked_whole()).document)
             self.world.project.seed_file(STORY_MAP, LINE_ADDED_ABOVE)
             self.after_the_edit = _broken(self.world)
 

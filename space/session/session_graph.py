@@ -22,9 +22,11 @@ from harness.graph.graph import Graph
 from harness.graph.write_failures import FailedWrite, HandEdit, PutBackOn, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
+from harness.graph.violation import Violation
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from space.work_state import SESSIONS_FOLDER
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
 # runs, and each graph held keeps its nodes in the server and a copy in its worker process.
@@ -226,10 +228,23 @@ class SessionGraph(WriteFailuresTold):
         graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
         graph.reads.open_names(session.work_root)
+        self._start_whole_check_of(graph)
         graph.render_stamps.opened_on(DrawingsInGit(session.work_root))
         if session.overlays:
             graph.overlays = session.overlays
         return graph
+
+    def _start_whole_check_of(self, graph: Graph) -> None:
+        """Have graph's first whole check start from the main clone's main session's (CDR 0007), so a new ticket worktree
+        or a new session reads only the files that differ from it. A session working on a folder of its checkout starts
+        from none: a graph of the whole checkout cannot be moved onto it."""
+        from space.session.session import MAIN_SESSION_NAME
+
+        session = self._session
+        if Path(session.work_root).resolve() != Path(session.checkout.root).resolve():
+            return
+        main_clone = Path(session.repo.main_clone.root)
+        graph.reads.whole_check.starts_from(main_clone / SESSIONS_FOLDER / MAIN_SESSION_NAME, main_clone)
 
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
@@ -507,9 +522,11 @@ class SessionGraph(WriteFailuresTold):
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
 
-    def as_saved(self) -> SavedGraph:
-        """The whole working copy with every rule run on each file as it is now, as a graph saves: what the rules that
-        link files and practices find for a file a viewer shows. Read by the whole check beside the session's graph,
-        which has run no rule on the files it opened by names (*WholeCheck*)."""
+    def broken_over_all(self, file_name: str) -> list[Violation]:
+        """What every rule, run over the whole working copy as it is now, finds broken in each file called file_name: what
+        the rules that link files and practices find for a file a viewer shows. Read by the whole check beside the
+        session's graph, which has run no rule on the files it opened by names (*WholeCheck*)."""
         self.current()
-        return SavedGraph.from_graph(self.graph.reads.checked_whole())
+        practices = self.graph.reads.checked_whole().practices.opened.values()
+        named = (node for practice in practices for node in practice.reading.in_graph.naming_lines_where(lambda file: Path(file or "").name == file_name))
+        return [violation for node in named for violation in node.violations]

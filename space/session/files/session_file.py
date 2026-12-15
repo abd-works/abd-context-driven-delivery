@@ -483,7 +483,7 @@ class SessionFile:
     def _cross_file_violations(self) -> list[Violation]:
         """What the whole working copy finds broken in this file that reading it alone does not."""
         alone = {self._key(violation) for violation in self._alone.violations()}
-        return [violation for violation in self._whole.violations() if self._is_this_file(violation.location) and self._key(violation) not in alone]
+        return [violation for violation in self._broken_over_all if self._is_this_file(violation.location) and self._key(violation) not in alone]
 
     def _unique(self, violations: list[Violation]) -> list[Violation]:
         """Each broken rule once, however many reads found it on the same lines."""
@@ -536,10 +536,11 @@ class SessionFile:
         return self._session.session_graph.current(files=[self._located])
 
     @cached_property
-    def _whole(self) -> SavedGraph:
-        """The session's whole graph, made current first, so this file is in it as it is now."""
+    def _broken_over_all(self) -> list[Violation]:
+        """What the whole working copy finds broken in this file and in each other of its name, with the session's graph
+        made current first, so this file is in it as it is now."""
         self._graph_current_with_this_file
-        return self._session.session_graph.as_saved()
+        return self._session.session_graph.broken_over_all(self._located.name)
 
     @cached_property
     def _last_validate(self) -> SavedGraph | None:
