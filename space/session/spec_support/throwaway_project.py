@@ -180,8 +180,8 @@ class OpenProjects:
     def closing_those_opened(self) -> Iterator[None]:
         """Close, when the block ends, every project opened inside it and still open, last opened first, and leave open
         those opened before it. A story test's scenario runs inside it (``story_tests/story_fixtures.py``), so each
-        scenario's projects, and the kept graph workers of their sessions, end with it: a run that closed none kept a
-        worker for each of its 53 examples at once, about 2.6 GB (card 4eeb9d1d1fcc)."""
+        scenario's projects, and the graphs of their sessions, end with it: a run that closed none kept a graph worker
+        for each of its 53 examples at once, about 2.6 GB (card 4eeb9d1d1fcc)."""
         before = list(self._open)
         try:
             yield

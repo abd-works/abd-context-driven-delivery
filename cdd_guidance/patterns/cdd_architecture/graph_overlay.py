@@ -92,7 +92,7 @@ class ParsedFile:
 class ParsedFiles:
     """Each text file's *ParsedFile*, kept by the file's path with its modification time and size, so a refresh after
     one file changed parses that file alone: every refresh read and parsed every .py, .ts and .tsx file of this
-    repository again, about a second each time (card 2f5349326f11). The kept graph worker keeps one for its life."""
+    repository again, about a second each time (card 2f5349326f11)."""
 
     def __init__(self) -> None:
         self._kept: dict[Path, tuple[tuple[int, int], ParsedFile]] = {}

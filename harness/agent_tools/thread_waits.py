@@ -283,7 +283,7 @@ running Python (#213). Runs that restore a saved graph take turns
         (``QUIET_SECONDS_BEFORE_HEAP_WALK`` unless given), whether it runs Python or waits, since a call waiting on a
         worker takes the interpreter back as its answer comes (#219). A call's thread never makes one, as it holds every
         other chat's call too, not only its own: the after-edit check walked the cdd server's heap for 10 s on its own
-        thread (#221). A process that answers no call, such as a graph worker, makes one at once."""
+        thread (#221). A process that answers no call makes one at once."""
         if self._calls_answered():
             return False
         quiet =QUIET_SECONDS_BEFORE_HEAP_WALK if quiet_seconds is None else quiet_seconds
