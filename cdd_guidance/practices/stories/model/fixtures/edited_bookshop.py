@@ -251,12 +251,16 @@ FACTS = ("estimate", "notes", "front_matter", "term_targets", "actors", "story_t
 RELATIONS = ("background", "given", "steps", "ands", "examples", "names", "stories", "retires", "demonstrates", "demonstratedThrough", "refersTo", "observes", "invokes")
 
 
+# The formats chosen for the shop's fidelities beside the one each starts with.
+CHOSEN = (("story_map", "drawio"), ("story_map", "claude_artifact"), ("acceptance_tests", "python"), ("acceptance_tests", "typescript"), ("acceptance_tests", "javascript"))
+
+
 class Shop:
-    """The Bookshop, every format of its story map, scenarios and story tests chosen, on a server of its own. One
-    in_a_worktree works as a ticket with a worktree does: the server and the session's record are in the main clone, and
+    """The Bookshop, every format of its story map, scenarios and story tests chosen, or the ones chosen names, on a
+    server of its own. One in_a_worktree works as a ticket with a worktree does: the server and the session's record are in the main clone, and
     every file an edit names in the worktree (``root``)."""
 
-    def __init__(self, files: dict = FILES, in_a_worktree: bool = False) -> None:
+    def __init__(self, files: dict = FILES, in_a_worktree: bool = False, chosen: tuple = CHOSEN) -> None:
         self.project = ThrowawayProject().root
         (self.project / ".git").mkdir()
         self.root = self._worktree() if in_a_worktree else self.project
@@ -267,8 +271,12 @@ class Shop:
         self._server = ProjectToolsets(project=self.project)
         self._server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         self.call("sessions.switch", name="shop", create=True)
-        for fidelity, format in (("story_map", "drawio"), ("story_map", "claude_artifact"), ("acceptance_tests", "python"), ("acceptance_tests", "typescript"), ("acceptance_tests", "javascript")):
-            self.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity=fidelity, format=format, is_chosen=True)
+        for fidelity, format in chosen:
+            self.choose(fidelity, format)
+
+    def choose(self, fidelity: str, format: str, is_chosen: bool = True) -> None:
+        """Choose format for a fidelity of Stories, or leave it out, as a page's toggle does."""
+        self.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity=fidelity, format=format, is_chosen=is_chosen)
 
     def _worktree(self) -> Path:
         """A worktree beside the main clone with the session's branch checked out, as a git held in memory lists it."""

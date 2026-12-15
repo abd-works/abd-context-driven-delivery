@@ -36,7 +36,7 @@ from harness.graph.edit_in_log import FileWrite
 from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
 from harness.graph.drawings_caught_up import DrawingsCaughtUp
-from harness.graph.files_of_change import held_back
+from harness.graph.files_of_change import FilesHeldBack
 from harness.graph.files_of_edit import edit_whole
 from harness.graph.edits_taken_out import EditsTakenOut
 from harness.graph.files_waiting import FilesWaiting
@@ -2825,8 +2825,14 @@ class Graph(GraphExplorer):
         for change in self.changes.after(0):
             if change.operation == "rename" and change.node_type in PersistentNode.kinds:
                 renames.setdefault((change.practice, change.node_type), []).append(change)
-        formats = dict.fromkeys((each.practice, each.format) for each in self.active_fidelity_formats if Format(each.format).is_code)
-        return [(PersistentNode.kinds[node_type], changes, format) for (practice, node_type), changes in renames.items() for named, format in formats if named == practice]
+        # A format whose fidelities were all chosen with its files there is owed no rename made before.
+        followed: dict[tuple[str, str], int] = {}
+        for each in self.active_fidelity_formats:
+            if Format(each.format).is_code:
+                after = self.changes.follows_after(each) or 0
+                followed[each.practice, each.format] = min(after, followed.get((each.practice, each.format), after))
+        found = [(PersistentNode.kinds[node_type], [change for change in changes if change.position > after], format) for (practice, node_type), changes in renames.items() for (named, format), after in followed.items() if named == practice]
+        return [each for each in found if each[1]]
 
     @mcp
     @agent_tool
@@ -2909,7 +2915,7 @@ class Graph(GraphExplorer):
     def _synched(self, written: FidelityFormat, synch: GraphSynch) -> int:
         """Write in a fidelity's format (written) each change it has not written, in the order made, until synch's turn is
         over; how many it has written, or passed, since. One it cannot write holds back only the later changes of its own
-        file (``_waits_in``). A drawing is drawn once for all of them (*DrawingsCaughtUp*)."""
+        file (*FilesHeldBack*). A drawing is drawn once for all of them (*DrawingsCaughtUp*)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import DRAWN_FORMATS
 
@@ -2919,16 +2925,21 @@ class Graph(GraphExplorer):
             while not synch.is_turn_over and drawings.draw_next():
                 pass
             return len(behind) - len(self.changes.waiting_for(written))
+        held = FilesHeldBack(self.changes, written, lambda: self.practices.named(written.practice).reading.in_graph)
         for change in behind:
             if synch.is_turn_over:
                 break
-            if self._waits_in(written, change, synch):
+            if (written.key, change.position) in synch.failed or held.holds(change):
+                held.leave(change)
                 continue
             self.files_reached_by(change, written)
             with self.changes.writing(change.position):
                 is_written = self._synched_change(written, change, synch)
             if is_written:
+                held.written(change)
                 synch.moved_on()
+            else:
+                held.leave(change)
         return len(behind) - len(self.changes.waiting_for(written))
 
     def files_reached_by(self, change: NodeChange, written: FidelityFormat) -> None:
@@ -2947,13 +2958,6 @@ class Graph(GraphExplorer):
         places, names = (list(dict.fromkeys(each.rpartition("/")[at] for each in held)) for at in (0, 2))
         for each in [f"{place}/{name}".lstrip("/") for place in places for name in names]:
             self.reads.open_path(practice, each)
-
-    def _waits_in(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
-        """Whether change waits in a fidelity's format (written): its write failed in synch already, or an earlier change
-        of its file waits there (``held_back``)."""
-        if (written.key, change.position) in synch.failed:
-            return True
-        return held_back(self.changes, written, change, lambda: self.practices.named(change.practice or written.practice).reading.in_graph)
 
     def _synched_change(self, written: FidelityFormat, change: NodeChange, synch: GraphSynch) -> bool:
         """Write change in a fidelity's format (written), or pass it there when the format holds it already; whether the

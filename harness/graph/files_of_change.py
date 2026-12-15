@@ -4,6 +4,7 @@ the later changes of its own file (card 5ae6eb761302)."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -35,7 +36,7 @@ class FilesOfChange:
         """Whether a file this change writes is one other writes too."""
         return not self.files.isdisjoint(other.files)
 
-    @property
+    @cached_property
     def files(self) -> set[str]:
         change, kept = self._change, self._change.written_at
         # A path a move or an addition names, of a file or of another node, such as the parent a node moves under.
@@ -76,6 +77,43 @@ class FilesOfChange:
         places = node.places
         chosen = places.values() if self._is_drawn else [places[self._format]] if self._format in places else []
         return [place.file for place in chosen if place.file]
+
+
+class FilesHeldBack:
+    """The files the changes a fidelity's format (written) has left waiting write there, gathered while a synch goes over
+    its changes once, in the order made: a later change of one of them waits behind it. Each change's files are worked
+    out once, where working out those of every earlier change again for each took a synch of a few thousand waiting
+    changes half an hour (GitHub #249). nodes, the graph of their practice, is asked for only once one waits."""
+
+    def __init__(self, log: ChangeLog, written: FidelityFormat, nodes: Callable[[], PracticeNodes]) -> None:
+        self._log = log
+        self._written = written
+        self._nodes = nodes
+        self._left: list[NodeChange] = []
+        # The files of the first of them, as many as _counted: worked out when a later change is asked about.
+        self._files: set[str] = set()
+        self._counted = 0
+
+    def leave(self, change: NodeChange) -> None:
+        """Note that change waits, so its files hold back the changes after it."""
+        self._left.append(change)
+
+    def holds(self, change: NodeChange) -> bool:
+        """Whether a change left waiting is in a file change writes there too."""
+        if not self._left:
+            return False
+        for each in self._left[self._counted:]:
+            self._files |= self._files_of(each)
+        self._counted = len(self._left)
+        return not self._files.isdisjoint(self._files_of(change))
+
+    def written(self, change: NodeChange) -> None:
+        """Note that change was written: one that moved a path may have moved the files of those left waiting."""
+        if change.path_after(change.node_path) != change.node_path:
+            self._files, self._counted = set(), 0
+
+    def _files_of(self, change: NodeChange) -> set[str]:
+        return FilesOfChange(change, self._written.format, self._nodes(), self._log).files
 
 
 def held_back(log: ChangeLog, written: FidelityFormat, change: NodeChange, nodes: Callable[[], PracticeNodes]) -> bool:

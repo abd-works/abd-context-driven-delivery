@@ -343,6 +343,50 @@ with description("the change log a graph keeps its edits in"):
             self.log.trim_to(1)
             expect(ChangeLog(self.file).has_taken(MARKDOWN, 2)).to(equal(True))
 
+    # GitHub #249: TypeScript chosen for the scenarios was written every change of the log from the first.
+    with context("that a format is chosen on once its files are there, two changes after the log began"):
+        with before.each:
+            self.log.append(_change("Orders"))
+            self.log.append(_change("Invoices"))
+            self.log.failed("markdown", "no Epic is called so", self.file, 1)
+            self.log.follow_from_now(MARKDOWN)
+
+        with it("should hold no change waiting for the format, read back too"):
+            expect([log.behind(MARKDOWN) for log in (self.log, ChangeLog(self.file))]).to(equal([0, 0]))
+
+        with it("should tell no earlier failure of the format"):
+            expect(self.log.failure_of("markdown")).to(equal(""))
+
+        with it("should owe the format each change made after it was chosen"):
+            self.log.append(_change("Payments"))
+            expect([change.position for change in self.log.waiting_for(MARKDOWN)]).to(equal([3]))
+
+        with it("should keep where the format began when the log is trimmed"):
+            self.log.trim_to(2)
+            expect(ChangeLog(self.file).follows_after(MARKDOWN)).to(equal(2))
+
+    with context("that a format is chosen on while another fidelity's waits for a change it could not write"):
+        with before.each:
+            self.log.append(_change("Orders"))
+            self.log.append(_change("Invoices"))
+            self.log.passed(SCENARIOS_DRAWIO, 1)
+            self.log.failed("drawio", "the drawing is open in another program", self.file, 2)
+            self.log.follow_from_now(DRAWIO)
+
+        with it("should still tell what failed"):
+            expect(self.log.failure_of("drawio")).to(equal("the drawing is open in another program"))
+
+    with context("that a format is left out, a change after its last"):
+        with before.each:
+            self.log.append(_change("Orders"))
+            self.log.passed(MARKDOWN, 1)
+            self.log.keep_following(MARKDOWN)
+            self.log.append(_change("Invoices"))
+
+        with it("should say the format is owed what it misses, read back too"):
+            read = ChangeLog(self.file)
+            expect((read.follows_after(MARKDOWN), [change.position for change in read.waiting_for(MARKDOWN)])).to(equal((0, [2])))
+
     with context("that its file keeps one position for a format, as a log written before positions were kept for each fidelity"):
         with before.each:
             self.file.write_text(_change("Orders").at(1).line + "\n" + '{"format": "drawio", "passed": 1}\n', encoding="utf-8")
