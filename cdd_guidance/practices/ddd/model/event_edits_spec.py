@@ -479,9 +479,14 @@ with description("the domain events of an aggregate"):
             self.written = self.shop.texts()[_ORDER_TS]
             self.is_as_read = _is_as_read(self.shop)
             self.answered = self.shop.edited(_EVENT, "remove")
+            self.still = DomainOnGraph(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_WITH_EVENT, _BASKET_TS: _BASKET_TS_CODE})
+            before = self.still.texts()
+            self.move_refused = refusal_of(self.still, _EVENT, "move_under", "ordering/basket")
+            self.is_as_it_was = self.still.texts() == before
 
         with after.all:
             self.shop.removed()
+            self.still.removed()
 
         with it("should have the constructor that declares its payload declare the new one"):
             expect(self.written).to(contain("export class OrderPlaced {\n  constructor(readonly orderId: OrderNumber, readonly total: Money) {}\n}\n"))
@@ -494,6 +499,10 @@ with description("the domain events of an aggregate"):
 
         with it("should leave the knowledge graph holding what a read of both files gives"):
             expect(self.is_as_read).to(equal(True))
+
+        with it("should refuse moving it to another aggregate, saying why and what to do, writing no line"):
+            said = [each in self.move_refused for each in (f"{_ORDER_TS} is written in typescript", f"Move its code to {_BASKET_TS} and its card by hand")]
+            expect((*said, self.is_as_it_was)).to(equal((True, True, True)))
 
     with context("with an event whose code cannot be written"):
         with before.all:

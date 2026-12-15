@@ -353,9 +353,13 @@ with description("the domain services of an aggregate") as self:
             self.unlike_a_read = [said for said, shop in self.shops.items() if not _is_as_read(shop)]
             self.using = _shop_in_typescript(_ORDER_TS_USING)
             self.refusal = refusal_of(self.using, *_EDITS["unlinked"])
+            self.still = _shop_in_typescript(_ORDER_TS_WITH_SERVICE)
+            before = self.still.texts()
+            self.move_refused = refusal_of(self.still, *_EDITS["moved"])
+            self.is_as_it_was = self.still.texts() == before
 
         with after.all:
-            for shop in (*self.shops.values(), self.using):
+            for shop in (*self.shops.values(), self.using, self.still):
                 shop.removed()
 
         with it("should write each edit of it on the lines of its class"):
@@ -375,6 +379,10 @@ with description("the domain services of an aggregate") as self:
 
         with it("should leave its code as it was when refused"):
             expect(_text_of(self.using, _ORDER_TS)).to(equal(_ORDER_TS_USING))
+
+        with it("should refuse moving it to another aggregate, saying why and what to do, writing no line"):
+            said = [each in self.move_refused for each in (f"{_ORDER_TS} is written in typescript", f"Move its code to {_BASKET_TS} and its card by hand")]
+            expect((*said, self.is_as_it_was)).to(equal((True, True, True)))
 
     with context("whose operation takes more than the aggregates it works on"):
         with before.all:

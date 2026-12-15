@@ -55,7 +55,7 @@ class ClassMove:
         if self._place is None:
             raise ClassNotMovable(self._class, self._to, "no code declares it, so there is no declaration to move")
         if self._written.file_imports([], "") is None:
-            raise ClassNotMovable(self._class, self._to, f"{self._format} writes no import yet, so the files that import it would break")
+            raise ClassNotMovable(self._class, self._to, f"{self._place.file} is written in {self._format}, and only a Python class can be moved by its tool yet, since no other language's imports of it are written again. Nothing is written. Move its code to {self.target} and its card by hand, correct each import of it, then call graph.refresh with the files you changed")
         target = self.target
         if PurePosixPath(target).suffix != PurePosixPath(self._place.file).suffix:
             raise ClassNotMovable(self._class, self._to, f"it is declared in {self._format}, and {target} is not")
