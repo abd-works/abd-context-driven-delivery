@@ -279,6 +279,7 @@ class GraphReads:
                 self.opened_by_names = True
                 graph.build.run(BuildTask(BuildStep.NAMES, checks=False))
             graph.manifest = manifest
+            self._stale_because = None
             self._folders_named = self._folders_held()
             self.whole_check.tell_names()
 
@@ -651,8 +652,8 @@ class GraphReads:
             if folder is None or not graph.practices.held:
                 return None
             self._choose_every_practice(folder)
-            rebuilt = None
-            if graph.manifest is None or practices is None or not self.holds_checked(practices):
+            rebuilt = self._opened_again_if_stale()
+            if rebuilt is None and (graph.manifest is None or practices is None or not self.holds_checked(practices)):
                 rebuilt = self._names_read_again(folder)
                 self._unchecked -= set(practices or graph.practices.roots_by_key)
         self.open_files(files or [] if practices is not None else self._opened_at_once(files or []))
@@ -661,6 +662,17 @@ class GraphReads:
             # naming a practice that owes its links finds it linked.
             with self.taken():
                 self._owed_links_made()
+        return rebuilt
+
+    def _opened_again_if_stale(self) -> GraphRebuilt | None:
+        """Open a graph opened by names by names again when a failed refresh left it stale, which may have left it
+        holding neither the old nodes of a file nor the new: why, or none when it was not stale. Nothing is read whole:
+        the nodes opened since are read again as they are opened."""
+        rebuilt = self._stale_because
+        if rebuilt is None:
+            return None
+        report_progress(f"Opening the graph by names again: {rebuilt.reason}")
+        self.open_names(self._graph.scope.folder)
         return rebuilt
 
     def _opened_at_once(self, files: list[Path]) -> list[Path]:
@@ -1330,11 +1342,15 @@ class GraphReads:
 
     def read_whole(self, read: Callable[[Graph], Read], apart: bool = False) -> Read:
         """What read answers from the graph holding the whole working copy. A graph that holds it already is read as it
-        is. A graph that does not hold it yet, or is stale, is read whole first, in its turn. A graph opened by names is read as it is:
-        read opens the files it needs, and may not take no violation for none there."""
+        is. A graph that does not hold it yet, or is stale, is read whole first, in its turn. A graph opened by names is
+        read as it is, opened by names again first when a failed refresh left it stale (``_opened_again_if_stale``): read
+        opens the files it needs, and may not take no violation for none there."""
         self.refused_once_let_go()
         graph = self._graph
-        if graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
+        if self.opened_by_names:
+            with self.taken():
+                self._opened_again_if_stale()
+        elif graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
             self._whole_held(apart)
         return read(graph)
 
@@ -1576,6 +1592,9 @@ class GraphReads:
         graph.file_texts.write_held()
         scope = graph.scope.refreshing([*paths, *graph.applied_patterns.drop_gone()])
         if scope.named and graph.practices.chosen and self._stale_because is not None and not keeps_stale:
+            if self.opened_by_names:
+                rebuilt = self._opened_again_if_stale()
+                return GraphLoaded(self._refreshed_once(paths, task).message, rebuilt)
             return self._rebuild_stale(scope, task)
         if scope.named and graph.practices.chosen:
             refreshing = scope.also_naming(self._read_with(scope.named))

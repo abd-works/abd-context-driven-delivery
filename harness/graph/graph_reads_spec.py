@@ -220,7 +220,7 @@ with description("a graph's refresh in this process with an edit in place made o
         refresh.start()
         build.started.wait(10)
         self.made_after_let_go: list[bool] = []
-        edit = threading.Thread(target=graph.reads.changed_in_place, args=([self.folder / WAITING[0]], lambda: self.made_after_let_go.append(build._let_go.is_set()) or True, ["clean_engineering"]))
+        edit = threading.Thread(target=graph.reads.changed_in_place, args=([self.folder / WAITING[0]], lambda: self.made_after_let_go.append(build._let_go.is_set()) or True))
         edit.start()
         edit.join(0.05)
         self.made_while_reading = bool(self.made_after_let_go)

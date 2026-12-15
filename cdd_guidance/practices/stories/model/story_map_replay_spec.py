@@ -116,7 +116,7 @@ class GraphTakeFailed(Exception):
     """A failure the graph meets as it takes an edit, as a UX link it could not make again failed (NoStepPair)."""
 
 
-def _failing_take(session_graph, files, change, practices):
+def _failing_take(session_graph, files, change):
     """SessionGraph.changed_in_place failing, as the graph failed taking a step's new And."""
     raise GraphTakeFailed("the graph could not take the edit")
 
