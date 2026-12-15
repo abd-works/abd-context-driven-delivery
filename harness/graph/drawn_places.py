@@ -36,6 +36,8 @@ MAY_HAVE_BEEN_PUT_BACK = (
 _SIDES = ("x", "y", "w", "h")
 # How far apart two places may be read, in a drawing's numbers, and still be one place.
 _SAME = 0.5
+# How many letters of the hash of a drawing's path part its record from one of a drawing of the same name.
+_HASH_LETTERS = 12
 
 
 class LastDrawnUnreadable(ValueError):
@@ -47,9 +49,15 @@ def boxes_on(text: str, format: Format) -> dict[str, Box]:
     is no drawing."""
     if not text.strip():
         return {}
-    if format.name != "drawio":
-        found = {str(element.id): element.record for element in Whiteboard.from_text(text).whole_elements}
-        return {name: Box(*(record[side] for side in _SIDES)) for name, record in found.items() if all(isinstance(record.get(side), (int, float)) for side in _SIDES)}
+    return _boxes_on_page(text) if format.name == "drawio" else _boxes_on_board(text)
+
+
+def _boxes_on_board(text: str) -> dict[str, Box]:
+    found = {str(element.id): element.record for element in Whiteboard.from_text(text).whole_elements}
+    return {name: Box(*(record[side] for side in _SIDES)) for name, record in found.items() if all(isinstance(record.get(side), (int, float)) for side in _SIDES)}
+
+
+def _boxes_on_page(text: str) -> dict[str, Box]:
     try:
         page = DrawioFile.from_text(text).whole
     except UnreadableDrawio:
@@ -236,4 +244,4 @@ class DrawnPlaces:
         except ValueError:
             # On another drive, which no path from the folder reaches.
             named = resolved.as_posix()
-        return Path(folder) / DRAWN_PLACES_FOLDER / f"{resolved.stem}-{hashlib.sha256(named.encode('utf-8')).hexdigest()[:12]}.json"
+        return Path(folder) / DRAWN_PLACES_FOLDER / f"{resolved.stem}-{hashlib.sha256(named.encode('utf-8')).hexdigest()[:_HASH_LETTERS]}.json"
