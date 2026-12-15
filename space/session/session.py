@@ -99,7 +99,7 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def folder_files(self) -> list[FileEntry]:
-        """List every file in this session's record folder and work folder, each with its path from the project: its session.json, log, handoffs, kept notes, and validation reports; each listed, and the session's own work when the branch changed it."""
+        """List every file in this session's record folder and work folder, each with its path from the project: its session.json, log, handoffs, kept notes, and validation reports; each listed, and in Changes when it changed since the last commit."""
         listing = self.guidance.listing([])
         return [listing.of_folder(entry) for entry in self.session_files.in_folder()]
 
@@ -107,7 +107,7 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def workpath_files(self) -> list[FileEntry]:
-        """List every file directly in the folder this session works in, each with its path from the project, as the board's details open it from the workpath; each listed, and the session's own work when the branch changed it."""
+        """List every file directly in the folder this session works in, each with its path from the project, as the board's details open it from the workpath; each listed, and in Changes when it changed since the last commit."""
         listing = self.guidance.listing([])
         return [listing.of_folder(entry) for entry in self.session_files.in_workpath()]
 
@@ -116,7 +116,7 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def all_files(self) -> list[FileEntry]:
-        """List every file in this session's folders, the folder it works in and the folder each of its practices writes in, each once with its path from the project, its format and where it is published: what the Files app's All files button lists. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.files_under_workpath) and Changed, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether it is the session's own work, changed by the branch. What git ignores, such as node_modules, is left out."""
+        """List every file in this session's folders, the folder it works in and the folder each of its practices writes in, each once with its path from the project, its format and where it is published: what the guidance panel's All files shows. Every one is listed (is_listed) whatever stages, practices, fidelities and formats are selected: those filters apply to Session files (ticket.files_under_workpath) and Changes, never to All files, so no file names its fidelities here and the listing never waits on the session's knowledge graph. Each says too whether the branch changed it, and whether it changed since the last commit (is_in_changes). What git ignores, such as node_modules, is left out."""
         files = self.session_files
         return files.every_one_by(self.guidance.listing(self.guidance.fidelities_of_practices), files.in_roots())
 
@@ -196,7 +196,7 @@ class SessionGuidanceTools:
     @agent_tool
     @noSessionLog
     def toggle_guidance(self, part: SelectionPart, name: str, alone: bool = False) -> GuidanceSelection:
-        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the Files app asks; part is stage, practice, or format. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. With alone, name selected takes the place of the others of its part in the same change, as the guidance panel chooses one format at a time while a pane other than the File Explorer is the parent."""
+        """Select the stage (such as discovery), practice (such as stories), or format group (such as markdown) called name beside those selected, or no longer, as a press on the chat bar or the guidance panel asks; part is stage, practice, format, or files. Which files every pane shows is one choice, all, session or changes: the one pressed takes the place of the one before, and pressed again leaves session. Save it in session.json, raise the version once, and return the selection. Before anyone chose stages, a stage toggles beside the one the session's ticket stands in. A practice selected is one the session works on; a format group selected is chosen for every selected fidelity offering it. With alone, name selected takes the place of the others of its part in the same change, as the guidance panel chooses one format at a time while a pane other than the File Explorer is the parent."""
         return self.guidance.toggle(part, name, alone)
 
     @mcp
@@ -218,9 +218,9 @@ class SessionGuidanceTools:
     @mcp
     @agent_tool
     @noSessionLog
-    def guidance_selection_after(self, version: int) -> GuidanceSelection:
-        """Return the session's guidance selection once its version is past version: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
-        self.guidance.wait_past(version)
+    def guidance_selection_after(self, version: int, changes_mark: str = "") -> GuidanceSelection:
+        """Return the session's guidance selection once its version is past version, or, with changes_mark as the page last read it, once other files are changed since the last commit: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
+        self.guidance.wait_past(version, changes_mark)
         return self.guidance
 
 

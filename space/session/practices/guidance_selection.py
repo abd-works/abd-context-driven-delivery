@@ -1,4 +1,4 @@
-"""Guidance selection — the stages, practices, fidelities, and formats a session's work shows and acts on.
+"""Guidance selection — the stages, practices, and formats a session's work shows and acts on.
 
 The chat bar's stage buttons, practice dots, and format chips, and the Files app's toggles, are all one selection the
 session holds (``session.guidance``): which stages are selected, which practices the session works on, and which formats
@@ -23,9 +23,9 @@ from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
-    from space.session.practices.practice_session_output import FidelitySessionOutput, PracticeSessionOutput
+    from space.session.files.session_files import UncommittedFiles
+    from space.session.practices.practice_session_output import PracticeSessionOutput
     from space.session.session import Session
-    from space.session.session_record import SessionFields
 
 # How long a page's waiting read of the guidance selection waits for a change before answering it unchanged, and how
 # often it looks for a change another process wrote.
@@ -34,15 +34,20 @@ GUIDANCE_CHECK_SECONDS = 1.0
 # Wakes every waiting read of a guidance selection this server changed, so none of them checks the disk in a loop.
 _GUIDANCE_CHANGED = threading.Condition()
 
-# The part of the selection a press toggles: a stage, a practice, or a format group.
-SelectionPart = Literal["stage", "practice", "format"]
+# The part of the selection a press toggles: a stage, a practice, a format group, or which files every pane shows.
+SelectionPart = Literal["stage", "practice", "format", "files"]
+
+# Which files every pane shows, one of them at a time: every file in the session's folders, whatever else is chosen; those
+# of the chosen stages, practices, fidelities and formats; or of these, the ones changed since the last commit.
+FilesShown = Literal["all", "session", "changes"]
+ALL_FILES, SESSION_FILES, CHANGES = FILES_SHOWN = ("all", "session", "changes")
 
 
 class UnknownSelectionPart(ValueError):
-    """A press named a part of the guidance selection there is none of: the parts are stage, practice, and format."""
+    """A press named a part of the guidance selection there is none of: the parts are stage, practice, format, and files."""
 
     def __init__(self, part: str) -> None:
-        super().__init__(f"no part {part!r} of the guidance selection; the parts are stage, practice, and format")
+        super().__init__(f"no part {part!r} of the guidance selection; the parts are stage, practice, format, and files")
         self.part = part
 
 
@@ -109,12 +114,6 @@ class PracticeSelection:
     @data_field
     def is_selected(self) -> bool:
         return self._output.enabled
-
-    @property
-    @data_field
-    def fidelity_outputs(self) -> list[FidelitySessionOutput]:
-        """What each of its fidelities has in the session, each selected or not."""
-        return self._output.fidelity_outputs
 
 
 class FormatGroup:
@@ -249,18 +248,46 @@ class GuidanceSelection:
 
     @property
     @data_field
-    def node_filter(self) -> dict[str, list[str]]:
+    def files_shown(self) -> FilesShown:
+        """Which files every pane of the guidance page shows; those of the chosen stages, practices, fidelities and
+        formats before anyone chose."""
+        chosen = self._session.record.fields.guidance.files_shown
+        return chosen if chosen in FILES_SHOWN else SESSION_FILES
+
+    @property
+    @data_field
+    def change_count(self) -> int:
+        """How many files of the session's folders changed since the last commit, whatever is chosen."""
+        return len(self._uncommitted.files())
+
+    @property
+    @data_field
+    def changes_mark(self) -> str:
+        """A short text that differs whenever those files do: a page that drew it waits for the next change with it."""
+        return self._uncommitted.mark
+
+    @property
+    @data_field
+    def node_filter(self) -> dict[str, list[str]] | None:
         """What the selection narrows every view of the knowledge graph to, as the graph's filter takes it: the node types
-        the fidelities selected write (``node_types_shown``) and the format groups shown. A page sends it with its own."""
+        the fidelities covered write (``node_types_shown``) and the format groups shown, nothing while every file shows,
+        and while only the changes do, the files changed too. None when no node shows, since nothing changed. A page
+        sends it with its own."""
+        if self.files_shown == ALL_FILES:
+            return {}
         chosen = {"types": self.node_types_shown, "formats": self.formats_shown}
+        if self.files_shown == CHANGES:
+            chosen["paths"] = self._uncommitted.from_work_root
+            if not chosen["paths"]:
+                return None
         return {key: named for key, named in chosen.items() if named}
 
     @property
     def node_types_shown(self) -> list[str]:
-        """The node types the fidelities selected write, as each practice's schema declares them: those a fidelity
+        """The node types the fidelities covered write, as each practice's schema declares them: those a fidelity
         creates and those of a lower one, which it builds out, so Discovery shows stories without their scenarios. A type
         whose schema names no fidelity, such as a context mapping, shows with any of its practice's. Empty, so every type
-        shows, while every fidelity of the practices selected is."""
+        shows, while every fidelity of the practices selected is covered."""
         covered = self.covered
         if len(covered) == len(self._of_practices_in(STAGES.names)):
             return []
@@ -276,9 +303,9 @@ class GuidanceSelection:
     @property
     @data_field
     def fidelities(self) -> list[str]:
-        """The fidelities selected, of the stages and practices selected, by slug, in stage order: what an action runs
-        on, and whose files a page lists. A filter with nothing selected filters nothing, so no fidelity selected means
-        every one of those stages and practices, no stage selected every stage, and no practice selected every practice."""
+        """The fidelities the stages and practices selected translate to, by slug, in stage order: what the dots stand
+        for, what an action runs on, and whose files a page lists. A filter with nothing selected filters nothing, so no
+        stage selected means every stage, and no practice selected every practice."""
         return [fidelity.slug for fidelity in self.covered]
 
     @property
@@ -290,20 +317,7 @@ class GuidanceSelection:
 
     @property
     def covered(self) -> list[FidelityGuidance]:
-        offered = self._of_practices_in(self._chosen_stages or [stage.name for stage in STAGES])
-        return [fidelity for fidelity in offered if fidelity.session_output.is_selected] or offered
-
-    def covers_stage(self, stage: str) -> bool:
-        """Whether the fidelities of stage show: it is selected, or no stage is, which shows every stage."""
-        chosen = self._chosen_stages
-        return not chosen or stage in chosen
-
-    def choose_stage_beside(self, fields: SessionFields, stage: str) -> None:
-        """Have fields, as a held change of session.json reads them, choose stage beside the stages chosen there. With
-        none chosen every stage shows already, so it stays so, saved as the person's choice."""
-        self._session.record.read_again()
-        chosen = self._chosen_stages or []
-        fields.guidance.stages = [name for name in STAGES.names if name in chosen or name == stage] if chosen else []
+        return self._of_practices_in(self._chosen_stages or [stage.name for stage in STAGES])
 
     @property
     def fidelities_of_practices(self) -> list[str]:
@@ -345,17 +359,31 @@ class GuidanceSelection:
 
     def listing(self, linked: list[str]) -> FileListing:
         """What a page lists of the session's files for this selection and linked, the fidelities its link names."""
-        return FileListing(self, linked, self._session.is_repository, self._session.paths, self._session.filter, is_main=self._session.is_main)
+        return FileListing(self, linked, self._uncommitted if self._session.is_repository else None, self._session.paths, self._session.filter)
 
     def toggle(self, part: SelectionPart, name: str, alone: bool = False) -> GuidanceSelection:
         """Select the stage, practice, or format group called name beside those selected, or alone in their place, or no
-        longer; before anyone chose stages, a stage toggles beside the one the session's ticket stands in. The selection
+        longer; before anyone chose stages, a stage toggles beside the one the session's ticket stands in. Of the files
+        every pane shows, name takes the place of the one before, and pressed again leaves Session files. The selection
         it toggles is read while session.json is held, so a press another chat or page makes at the same moment is kept
         beside this one."""
-        if part not in ("stage", "practice", "format"):
+        if part not in ("stage", "practice", "format", "files"):
             raise UnknownSelectionPart(part)
+        if part == "files":
+            self._show_files(name)
+            return self
         self._select_while_held(lambda: self._toggled(part, name, alone), f"guidance {part} {name} toggled")
         return self
+
+    def _show_files(self, name: str) -> None:
+        if name not in FILES_SHOWN:
+            raise UnknownSelectionName("files", name, list(FILES_SHOWN))
+
+        def chosen(fields: SessionFields) -> None:
+            fields.guidance.files_shown = SESSION_FILES if fields.guidance.files_shown == name else name
+
+        self._session.record.update(chosen, f"guidance files {name} pressed")
+        self.changed()
 
     def _toggled(self, part: SelectionPart, name: str, alone: bool) -> tuple[list[str] | None, list[str] | None, list[str] | None]:
         """The stages, practices, and format groups selected once name, of part, is toggled, None for the parts it leaves
@@ -441,14 +469,15 @@ class GuidanceSelection:
         with _GUIDANCE_CHANGED:
             _GUIDANCE_CHANGED.notify_all()
 
-    def wait_past(self, version: int) -> None:
-        """Return once the version is past version: at once when it already is, else as soon as a change raises it, else
+    def wait_past(self, version: int, changes_mark: str = "") -> None:
+        """Return once the version is past version, or, for a page that names the changes it drew (``changes_mark``),
+        once other files are changed: at once when it already is, else as soon as a change raises it, else
         after GUIDANCE_WAIT_SECONDS with it unchanged. A version below the one asked about waits too, so a chat bar that
         drew a selection past its session's, as after a session switch, reads again only as often as one that is up to
         date, never in a tight loop, and takes the lower answer when the wait ends. The thread holds no interpreter while
         it waits, so the time counts as waiting (*ThreadWaits*), not as running Python."""
         deadline = time.monotonic() + GUIDANCE_WAIT_SECONDS
-        while self._on_disk() <= version and time.monotonic() < deadline:
+        while self._on_disk() <= version and (not changes_mark or changes_mark == self.changes_mark) and time.monotonic() < deadline:
             # Woken at once by a change this server makes; a change another process writes is seen within a check.
             with THREAD_WAITS.waiting(), _GUIDANCE_CHANGED:
                 _GUIDANCE_CHANGED.wait(min(GUIDANCE_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))
@@ -466,6 +495,10 @@ class GuidanceSelection:
             return saved
         stage = STAGES.of(self._ticket_stage_read.get(self._session.answer, lambda: self._ticket_stage(self._session)).lower())
         return [stage.name] if stage is not None else None
+
+    @property
+    def _uncommitted(self) -> UncommittedFiles:
+        return self._session.session_files.uncommitted
 
     @property
     def _chips(self) -> dict[str, bool]:

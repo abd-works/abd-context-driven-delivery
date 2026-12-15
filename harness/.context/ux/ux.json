@@ -4751,7 +4751,7 @@
           "effect": "",
           "destination": null,
           "pair": {
-            "when": "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a the Person selects only the fidelity ++story map++ in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-2)",
+            "when": "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a the **Person** turns the stage Specification off in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-2)",
             "thens": [
               "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a within a second the {pane} shows {what it shows}](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-3)",
               "[Toggle Fidelities \u203a Every open pane shows only the stages and fidelities chosen \u203a it shows {what it hides}](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen/step-3/step-1)"
@@ -4889,7 +4889,7 @@
             "when": "[Toggle Stages \u203a Choose a second stage beside the first \u203a the **Person** chooses the stage Specification too in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-2)",
             "thens": [
               "[Toggle Stages \u203a Choose a second stage beside the first \u203a the guidance panel shows Discovery and Specification chosen](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3)",
-              "[Toggle Stages \u203a Choose a second stage beside the first \u203a it shows the fidelities ++story map++, ++bounded context++, ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3/step-1)",
+              "[Toggle Stages \u203a Choose a second stage beside the first \u203a the chat bar shows the fidelities ++story map++, ++bounded context++, ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3/step-1)",
               "[Toggle Stages \u203a Choose a second stage beside the first \u203a ++scenarios++ and ++domain model++ are tinted, since checkout-flow stands in Discovery](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/choose-a-second-stage-beside-the-first/step-3/step-2)"
             ]
           },
@@ -4907,7 +4907,7 @@
             "when": "[Toggle Stages \u203a Turn a stage off \u203a the **Person** turns the stage Discovery off in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-2)",
             "thens": [
               "[Toggle Stages \u203a Turn a stage off \u203a the guidance panel shows only Specification chosen](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3)",
-              "[Toggle Stages \u203a Turn a stage off \u203a it shows the fidelities ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3/step-1)",
+              "[Toggle Stages \u203a Turn a stage off \u203a the chat bar shows the fidelities ++scenarios++ and ++domain model++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3/step-1)",
               "[Toggle Stages \u203a Turn a stage off \u203a not ++story map++ or ++bounded context++](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-a-stage-off/step-3/step-2)"
             ]
           },
@@ -4941,7 +4941,7 @@
             "when": "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a the **Person** turns the stage Specification off in the guidance panel](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-2)",
             "thens": [
               "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a the guidance panel shows no stage chosen](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-3)",
-              "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a it shows the fidelities of every stage: ++story map++, ++bounded context++, ++scenarios++ and ++domain model++, and those of Implementation and Hardening](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-3/step-1)"
+              "[Toggle Stages \u203a Turn the last stage off to show every stage \u203a the chat bar shows the fidelities of every stage: ++story map++, ++bounded context++, ++scenarios++ and ++domain model++, and those of Implementation and Hardening](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages/turn-the-last-stage-off-to-show-every-stage/step-3/step-1)"
             ]
           },
           "state": {

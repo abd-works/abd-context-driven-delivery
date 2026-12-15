@@ -48,11 +48,7 @@ Where one fidelity writes in one session: its output paths by format, the files 
 ------
 + << association >> practice: PracticeSessionOutput
 + << association >> fidelity: FidelityGuidance
-+ title: str
-+ stage: str
 + is_enabled: bool
-+ is_selected: bool
-	// selected by a person, while its stage shows: a stage turned off takes its fidelities out until it is chosen again
 + << association >> rules: RulesCollection
 	// the fidelity's own rules, as its guidance holds them
 + reports_folder: Path
@@ -64,10 +60,6 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + << composition >> written: WrittenFiles
 ----
 + load(session: str, practice: str, fidelity: str, call: ToolCall): FidelitySessionOutput
-+ select(is_selected: bool): FidelitySessionOutput
-	// an MCP tool, fidelity-session-output.select: while any fidelity shown is selected, the commands, files and checks are of those alone, and with none selected of every one; selecting a fidelity of a stage not chosen chooses its stage too, and with no stage chosen, which shows every stage, none is
-	-> GuidanceSelection.choose_stage_beside
-	-> GuidanceSelection.changed
 + choose_format(format: str, is_chosen: bool): FidelitySessionOutput
 + choose_formats(names: list[str], is_chosen: bool): FidelitySessionOutput
 	// refused when leaving names out would leave no format chosen; a practice switched off takes the choice too
@@ -76,7 +68,7 @@ Where one fidelity writes in one session: its output paths by format, the files 
 
 ## GuidanceSelection
 
-The guidance one session shows in every pane: the stages chosen, the practices and patterns on, the fidelities selected under them, and the format groups chosen. The selection is made of the objects a person turns: each StageSelection, PracticeSessionOutput, FidelitySessionOutput, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only tells its Session it changed, which moves the Session's version, the one notice every pane follows.
+The guidance one session shows in every pane: the stages chosen, the practices and patterns on, and the format groups chosen. A stage and a practice together name the fidelities, so none is selected on its own. The selection is made of the objects a person turns: each StageSelection, PracticeSessionOutput, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only tells its Session it changed, which moves the Session's version, the one notice every pane follows.
 
 - **Holding the Choices.** The GuidanceSelection holds the session's stages, practices, fidelities and format groups.
 - **Telling the Session.** The GuidanceSelection tells its Session at every change, so the pages waiting on the Session's version read the selection again.
@@ -93,15 +85,19 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + formats_shown: list[str]
 	// the format groups every pane shows, by label, once a person pressed a chip off; empty, so every format shows, until then and while no chip is on
 + node_types_shown: list[str]
-	// the node types the fidelities selected write, as each practice's schema declares them, with those of the fidelities below; empty while every one shows
+	// the node types those fidelities write, as each practice's schema declares them, with those of the fidelities below; empty while every one shows
++ files_shown: str
+	// which files every pane shows, one at a time: all, session (those of the stages, practices and formats chosen, the start) or changes (those changed since the last commit)
++ change_count: int
+	// the files of the session's folders changed since the last commit, whatever is chosen
++ changes_mark: str
+	// differs whenever those files do, so a waiting page hears of it
 + node_filter: dict[str, list[str]]
-	// the node types and format groups shown, as the graph's filter takes them: what every pane's view of the graph is narrowed to
+	// the node types and format groups shown, and for changes the files changed too, as the graph's filter takes them: what every pane's view of the graph is narrowed to; none when nothing changed, so no node shows
 + fidelities: list[str]
+	// those of the stages chosen and the practices on
 + covered_stages: list[str]
 + commands: dict[str, str]
-+ covers_stage(stage: str): bool
-+ choose_stage_beside(fields: SessionFields, stage: str): None
-	// inside the held change of session.json that selects a fidelity of that stage
 
 // Telling the Session
 + changed(): None

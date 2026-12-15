@@ -50,14 +50,6 @@ body{margin:0}
 </sc-for>
 </div>
 </sc-if>
-<sc-if value="{{hasFidelities}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Fidelities</span>
-<sc-for list="{{fidelities}}" as="fidelity" hint-placeholder-count="4">
-<button type="button" style="{{fidelity.style}}">{{fidelity.mark}} {{fidelity.name}}</button>
-</sc-for>
-</div>
-</sc-if>
 <sc-if value="{{hasGit}}" hint-placeholder-val="{{false}}">
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px 8px">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Branch</span><span style="font-weight: 600">{{gitBranch}}</span>
@@ -207,9 +199,7 @@ class Component extends DCLogic {
       healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
       healthTip: health.tip || (!health.text || health.text === 'server healthy' ? 'The CDD server is running.' : 'The CDD server: ' + health.text + '.'),
       healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
-      hasFidelities: !!ui.fidelities,
       hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, BRAND.accent) + ' font-size: 11px;' })),
-      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || BRAND.text) + ' font-size: 11px;' })),
       hasGit: !!git,
       gitBranch: git ? git.branch || 'graph-fixes' : '',
       // The session's change count is the Files app's This session filter (Δ with its count), not the panel's: the git row

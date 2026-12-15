@@ -17,14 +17,6 @@
 .guidance-panel .stage-toggle.is-shown { background: var(--accent); color: #fff; font-weight: 600; }
 .practice-toggles, .format-toggles { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 .practice-toggles { margin-left: auto; }
-.fidelity-toggles { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); }
-.fidelity-toggles-name { margin-right: var(--space-2xs); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.guidance-panel .fidelity-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--space-xs); border-color: transparent; }
-.guidance-panel .fidelity-toggle:hover { border-color: var(--border); }
-.fidelity-toggle::before { content: ''; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--practice-colour); }
-.fidelity-toggle.is-selected::before { background: var(--practice-colour); }
-.guidance-panel .fidelity-toggle.is-selected { border-color: var(--practice-colour); font-weight: 600; }
-.fidelity-toggle.is-stage-off { opacity: 0.5; }
 .guidance-panel .practice-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 1px var(--space-xs); }
 .practice-toggle::before { content: ''; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--practice-colour); }
 .practice-toggle.is-on { font-weight: 600; }

@@ -79,8 +79,8 @@ class _BranchField(_Field[str]):
 
 
 class FidelityFields:
-    """What session.json keeps for one fidelity of a practice: whether it is selected, the formats chosen for it (none
-    before anyone chose), and the file name chosen for each format of a single-file output."""
+    """What session.json keeps for one fidelity of a practice: the formats chosen for it (none before
+    anyone chose), and the file name chosen for each format of a single-file output."""
 
     def __init__(self, raw: dict) -> None:
         self._raw = raw
@@ -93,14 +93,6 @@ class FidelityFields:
     @formats.setter
     def formats(self, chosen: list[str]) -> None:
         self._raw["formats"] = list(chosen)
-
-    @property
-    def is_selected(self) -> bool:
-        return bool(self._raw.get("selected", False))
-
-    @is_selected.setter
-    def is_selected(self, is_selected: bool) -> None:
-        self._raw["selected"] = is_selected
 
     @property
     def file_names(self) -> dict[str, str]:
@@ -129,7 +121,7 @@ class PracticeFields:
 
 class SelectionFields:
     """The session's guidance selection as session.json keeps it: the stages selected (none before anyone chose), each
-    format chip as last pressed, and the version every change raises."""
+    format chip as last pressed, which files the pages show, and the version every change raises."""
 
     def __init__(self, raw: dict) -> None:
         self._raw = raw
@@ -152,6 +144,15 @@ class SelectionFields:
     @chips.setter
     def chips(self, pressed: dict[str, bool]) -> None:
         self._raw["chips"] = dict(pressed)
+
+    @property
+    def files_shown(self) -> str:
+        """Which files every pane shows, as last chosen; none before anyone chose."""
+        return str(self._raw.get("files_shown") or "")
+
+    @files_shown.setter
+    def files_shown(self, chosen: str) -> None:
+        self._raw["files_shown"] = chosen
 
     @property
     def version(self) -> int:

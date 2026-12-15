@@ -2,7 +2,7 @@
 
 The CDD UIs open together on one page, the *GuidancePage*: the guidance panel is its own pane across the top, part of no other UI, and every other UI is a pane below it, left to right: the CDD Kanban, the Story UI, the File Explorer and Content Viewer, the Knowledge Graph app and the Story Explorer. The page is one application, the master app (`space/guidance_panel/app`): one build and one server, with a folder for each UI named by its pane's kind, no frame around any of them, and the code several UIs share in a folder no UI owns (the person, 2026-12-14, in place of an app for each UI). There are no windows or tabs. The panel follows the shape of the domain. Each Python object a person acts on has one view, and that view holds the object's generated client. The client posts to the object's generated routes, which call the object's generated adapter, which calls the object's own MCP tool, which calls the one Python operation of that name. A view of an object that holds other objects draws one view of each of them, so the panel's views nest the way the Python objects do. The Session holds its GuidanceSelection; the selection holds its stages, its practices and its format groups; a practice holds its fidelities and its shared RulesCollection; a fidelity holds its own RulesCollection; and a collection holds its Rules. Each view sits in the package of the Python class it shows, in that package's `app/` folder; this module only composes them. Stories: (E) Interact With Generated Content Using Guidance Panel in `.context/story-map.md`, (E) Arrange Panes among them, (E) Drive Child Windows From A Parent, and (E) Manage Comments And Reviews; thin slice Increment 1, Decoupled And Synchronized UIs, and Increment 15, Comment And Review Management. Every report opens in one *RightPanel*, the column at the right of the page under the panel: a validation report, the list of every pane's errors, and the chat's queued cards, where the person accepts reviews and answers decisions and does nothing else to a card or a robot.
 
-- **Purpose:** give every UI one panel above it, so choosing a session, filtering by stage, fidelity, practice, pattern, format and rules, sending to a chat, showing and fixing errors, and turning panes on and off behave the same for all of them.
+- **Purpose:** give every UI one panel above it, so choosing a session, filtering by stage, practice, pattern, format and rules, sending to a chat, showing and fixing errors, and turning panes on and off behave the same for all of them.
 - **Seam (terms):** GuidancePage, GuidancePanel, GuidancePanelView, StoryExplorerPane, RightPanel, RightPanelView, QueuedCardsView.
 - **Dependencies (one-way):** space/session, space/session/practices, harness/guidance, space/repo, space/session/fix_sending, tools/error_display, tools/prompt_queue, harness/panes, harness/apps, harness/diagnostics, harness/release.
 
@@ -315,8 +315,8 @@ The *SessionView* draws the open Session as `session · branch · worktree` with
 
 The views of the session's guidance selection and of every object it holds (`space/session/practices/app/`). *GuidanceSelection*, *StageSelection*, *PracticeSessionOutput*, *FidelitySessionOutput* and *FormatGroup* are the Python objects, modelled in `space/session/practices/.context/practices-model.md`; each turns itself through its own tool, so the session's `toggle_guidance(part, name)` goes.
 
-- **Purpose:** toggle the stages, practices, patterns, fidelities and formats once, for every open pane.
-- **Seam (terms):** GuidanceSelectionView, StageSelectionView, PracticeSessionOutputView, FidelitySessionOutputView, FormatGroupView.
+- **Purpose:** toggle the stages, practices, patterns and formats once, for every open pane. A stage and a practice together name the fidelity, so no fidelity is toggled on its own (the person, 2026-12-15).
+- **Seam (terms):** GuidanceSelectionView, StageSelectionView, PracticeSessionOutputView, FormatGroupView.
 - **Dependencies (one-way):** harness/guidance.
 
 ## Constraint
@@ -390,7 +390,7 @@ The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutpu
 
 ## PracticeSessionOutputView
 
-The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then one FidelitySessionOutputView for each of its fidelities, in stage order and dimmed while that stage does not show, since selecting one chooses its stage, and one RulesCollectionView for its shared rules.
+The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then one RulesCollectionView for its shared rules and one for each of its fidelities' own.
 
 + PracticeSessionOutputView(practice: PracticeSessionOutputClientGenerated)
 ------
@@ -398,39 +398,21 @@ The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSes
 ----
 + render(): Element
 	-> PracticeSessionOutputViewGenerated.render
-	-> FidelitySessionOutputView.render
 	-> RulesCollectionView.render
 
 ## FidelitySessionOutputClientGenerated : FidelitySessionOutput
 
-The *FidelitySessionOutputClientGenerated* is the browser's FidelitySessionOutput, written by the installer: one fidelity of one practice in the session, whether it is selected, its formats, and its own rules.
+The *FidelitySessionOutputClientGenerated* is the browser's FidelitySessionOutput, written by the installer: one fidelity of one practice in the session, its formats, and its own rules.
 
 + FidelitySessionOutputClientGenerated(api: CddApi, state: FidelitySessionOutputData)
 ------
 + name: string
 + practiceName: string
-+ title: string
-+ stage: string
-+ isSelected: boolean
 + chosenFormats: string[]
 + offeredFormats: string[]
 + rules: RulesCollectionData
-+ select(isSelected: boolean): FidelitySessionOutputClientGenerated
-	-> FidelitySessionOutput.select
 + chooseFormat(format: string, isChosen: boolean): FidelitySessionOutputClientGenerated
 	-> FidelitySessionOutput.choose_format
-
-## FidelitySessionOutputView
-
-The *FidelitySessionOutputView* draws one fidelity as a button, its stage in its hover words, pressed while it is selected, and under it the RulesCollectionView of the fidelity's own rules.
-
-+ FidelitySessionOutputView(fidelity: FidelitySessionOutputClientGenerated)
-------
-+ << association >> fidelity: FidelitySessionOutputClientGenerated
-----
-+ render(): Element
-	-> FidelitySessionOutputViewGenerated.render
-	-> RulesCollectionView.render
 
 ## FormatGroupClientGenerated : FormatGroup
 

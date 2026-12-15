@@ -885,3 +885,41 @@ with description("a file of the session's branch, as the viewer shows its change
     with context("that is as the branch last committed it"):
         with it("should mark no line"):
             expect(self.unchanged).to(equal([]))
+
+
+# View Changes In Panel: what the guidance panel's Changes counts and shows alone.
+with description("the files of a session changed since its last commit") as self:
+    with before.each:
+        self.project = ThrowawayProject()
+        root = self.project.root
+        for path in ("src/cart.py", "src/till.py", "src/gone.py", "notes/plain.txt", ".sessions/main/session.json", ".sessions/main/session.log"):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(CART_TEXT if path.endswith(".py") else "{}", encoding="utf-8")
+        MockGit(root).make_clone()
+        self.session = _working_in(root, root)
+        self.session.repo.working_tree.commit([str(root)], "Everything so far", untracked=True)
+        (root / "src" / "cart.py").write_text(CHANGED_CART_TEXT, encoding="utf-8")
+        self.changed = self.session.session_files.uncommitted
+
+    with it("should be those changed or added, whatever its branch changed before"):
+        (self.project.root / "src" / "new.py").write_text(CART_TEXT, encoding="utf-8")
+        expect(self.changed.from_top).to(equal(["src/cart.py", "src/new.py"]))
+
+    with it("should leave out one deleted, which opens nothing"):
+        (self.project.root / "src" / "gone.py").unlink()
+        expect(self.changed.from_top).to(equal(["src/cart.py"]))
+
+    with it("should leave out what CDD writes of the session itself, its log and its session.json"):
+        for name in ("session.json", "session.log"):
+            (self.project.root / ".sessions" / "main" / name).write_text("{ }", encoding="utf-8")
+        expect(self.changed.from_top).to(equal(["src/cart.py"]))
+
+    with it("should name them from the folder the session works in for its graph, leaving out those outside it"):
+        self.session.workpath = self.project.root / "src"
+        (self.project.root / "notes" / "plain.txt").write_text("changed", encoding="utf-8")
+        expect([path for path in self.changed.from_work_root if path.endswith(".py")] + [path for path in self.changed.from_work_root if "plain" in path]).to(equal(["cart.py"]))
+
+    with it("should ask git once for a page's list, its count and its wait"):
+        first = self.changed.files()
+        (self.project.root / "src" / "new.py").write_text(CART_TEXT, encoding="utf-8")
+        expect(self.changed.files()).to(equal(first))

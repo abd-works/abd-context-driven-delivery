@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -7,7 +8,7 @@ sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parent
 
 from expects import contain, equal, expect, raise_error
 
-from guidance_page_project import GuidancePageProject, formats_chosen, write_checkout_flow
+from guidance_page_project import CHECKOUT_FLOW, GuidancePageProject, formats_chosen, write_checkout_flow
 from space.session.practices.guidance_selection import GuidanceSelection, UnknownSelectionName
 from story_test import and_, but_, given, scenario, story, then, when
 
@@ -62,8 +63,8 @@ with story("Toggle Formats"):
             self.page.press("format", "markdown")
         with then("the markdown chip shows not chosen, the story map keeps markdown chosen, and the generate command the play button runs names no markdown"):
             guidance = self.page.guidance()
-            story_map = next(fidelity for practice in guidance["practices"] for fidelity in practice["fidelity_outputs"] if fidelity["name"] == "story_map")
-            expect((formats_chosen(guidance), story_map["chosen_formats"], "markdown" in guidance["commands"]["generate"])).to(equal(([], ["markdown"], False)))
+            saved = json.loads((self.page.repository / CHECKOUT_FLOW).read_text(encoding="utf-8"))
+            expect((formats_chosen(guidance), saved["practices"]["stories"]["fidelities"]["story_map"]["formats"], "markdown" in guidance["commands"]["generate"])).to(equal(([], ["markdown"], False)))
         with and_("pressing the markdown chip again shows it chosen, and the generate command names markdown again"):
             pressed_again = self.page.press("format", "markdown")
             expect((formats_chosen(pressed_again), "format=markdown" in pressed_again["commands"]["generate"])).to(equal((["markdown"], True)))

@@ -155,7 +155,7 @@ class FakeFilesServer implements CddApi {
   // is selected, and the session's work when the branch changed it.
   private workpathFiles() {
     const listed = this.selection().fidelities
-    return CHECKOUT_FLOW_FILES.map(file => ({ ...file, is_listed: file.fidelities.some(slug => listed.includes(slug)), is_session_work: file.is_changed }))
+    return CHECKOUT_FLOW_FILES.map(file => ({ ...file, is_listed: file.fidelities.some(slug => listed.includes(slug)), is_in_changes: file.is_changed }))
   }
 
   // A press on a practice's toggle, as Session.toggle_guidance answers it: the practice taken out of those selected, or put in.
@@ -185,6 +185,9 @@ class FakeFilesServer implements CddApi {
       covered_stages: this.stages,
       practices: PRACTICES.map(practice => ({ ...practice, is_selected: this.practices.includes(practice.key) })),
       formats: [],
+      files_shown: 'session',
+      change_count: 0,
+      changes_mark: '',
       node_filter: {},
       fidelities,
       commands: {},

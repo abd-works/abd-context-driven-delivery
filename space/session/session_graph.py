@@ -495,7 +495,7 @@ class SessionGraph(WriteFailuresTold):
         folder = self.graph.folder
         paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
-        shown = self._session.guidance.node_filter
+        shown = self._session.guidance.node_filter or {}
         types = [] if every_type else shown.get("types", [])
         wanted = chosen.pop("types", None) or ([chosen.pop("type")] if chosen.get("type") else [])
         if types and wanted:

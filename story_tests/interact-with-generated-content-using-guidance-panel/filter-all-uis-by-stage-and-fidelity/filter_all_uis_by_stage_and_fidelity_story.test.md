@@ -47,7 +47,7 @@ In every scenario, the session of the [ticket](../../../space/kanban/.context/ka
 *Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the [stage](../../../space/session/practices/.context/practices-model.md#stageselection) Discovery chosen  
 *When* the **Person** chooses the stage Specification too in the guidance panel  
 *Then* the guidance panel shows Discovery and Specification chosen  
-  *And* it shows the fidelities ++story map++, ++bounded context++, ++scenarios++ and ++domain model++  
+  *And* the chat bar shows the fidelities ++story map++, ++bounded context++, ++scenarios++ and ++domain model++  
   *And* ++scenarios++ and ++domain model++ are tinted, since checkout-flow stands in Discovery
 
 #### Scenario: Turn a stage off
@@ -55,7 +55,7 @@ In every scenario, the session of the [ticket](../../../space/kanban/.context/ka
 *Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stages Discovery and Specification chosen  
 *When* the **Person** turns the stage Discovery off in the guidance panel  
 *Then* the guidance panel shows only Specification chosen  
-  *And* it shows the fidelities ++scenarios++ and ++domain model++  
+  *And* the chat bar shows the fidelities ++scenarios++ and ++domain model++  
   *But* not ++story map++ or ++bounded context++
 
 #### Scenario: Choose a stage beside the one the ticket stands in before any stage was chosen
@@ -69,7 +69,7 @@ In every scenario, the session of the [ticket](../../../space/kanban/.context/ka
 *Given* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has only the stage Specification chosen  
 *When* the **Person** turns the stage Specification off in the guidance panel  
 *Then* the guidance panel shows no stage chosen  
-  *And* it shows the fidelities of every stage: ++story map++, ++bounded context++, ++scenarios++ and ++domain model++, and those of Implementation and Hardening
+  *And* the chat bar shows the fidelities of every stage: ++story map++, ++bounded context++, ++scenarios++ and ++domain model++, and those of Implementation and Hardening
 
 #### Scenario: Keep two stage presses made at the same moment
 
@@ -126,7 +126,7 @@ Intended (the person, 2026-12-10, "huge miss: the toggles need to filter all UIs
 
 *Given* the File Explorer, the Knowledge Graph app, the CDD Kanban, the Story Explorer and the Content Viewer are open under the guidance panel  
   *And* checkout-flow's [guidance selection](../../../space/session/practices/.context/practices-model.md#guidanceselection) has the stages Discovery and Specification chosen  
-*When* the **Person** selects only the [fidelity](../../../space/session/practices/.context/practices-model.md#fidelitysessionoutput) ++story map++ in the guidance panel  
+*When* the **Person** turns the stage Specification off in the guidance panel  
 *Then* within a second the {pane} shows {what it shows}  
   *But* it shows {what it hides}
 

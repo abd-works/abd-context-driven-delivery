@@ -1,15 +1,14 @@
 import { reasonOf } from '@cdd/cdd-page-failures';
 import type { SessionData } from '@cdd/space/session/session';
 import { SessionClientGenerated, type GuidanceSelectionData } from '@cdd/space/session/session';
-import { FidelitySessionOutputClientGenerated, type FidelitySessionOutputData } from '@cdd/space/session/practices/fidelity-session-output';
 import { SessionsClientGenerated } from '@cdd/space/session/sessions';
 import { PaneClientGenerated, type PaneData } from '@cdd/harness/panes/pane';
 import { PaneLayoutClientGenerated } from '@cdd/harness/panes/pane-layout';
 import type { SelectionPart } from '@session-practices/guidance-selection-view';
 
 import type { PageApi } from './page-api';
-import { SessionPatterns } from './session-patterns';
 import type { PageLink } from './page-link';
+import { SessionPatterns } from './session-patterns';
 
 // How long the panel waits before it reads the guidance selection again after a read failed, as while the cdd server
 // restarts, so a server that is down is not asked many times a second.
@@ -23,10 +22,10 @@ const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resol
 export class GuidancePanel {
   readonly sessions: SessionsClientGenerated;
   readonly layout: PaneLayoutClientGenerated;
+  guidance: GuidanceSelectionData | null = null;
   // The open session's patterns; null until a session is open.
   patterns: SessionPatterns | null = null;
   private patternsAsked: Promise<void> = Promise.resolve();
-  guidance: GuidanceSelectionData | null = null;
   // The session being opened, until its checkout answers; empty otherwise.
   opening = '';
   // The last thing the panel could not do, shown under it until the panel next does something.
@@ -122,13 +121,14 @@ export class GuidancePanel {
     await this.attempt(`Changing the ${part} ${name}`, async () => this.accept(await this.sessionClient().toggleGuidance(part, name), generation));
   }
 
-  // Selects fidelity beside those selected, or no longer. The selection it leaves draws from the panel's waiting read,
-  // which the change wakes.
-  async selectFidelity(fidelity: FidelitySessionOutputData, isSelected: boolean): Promise<void> {
-    await this.attempt(`Selecting the fidelity ${fidelity.title}`, async () => void (await new FidelitySessionOutputClientGenerated(this.api, fidelity).select(isSelected)));
+  // Turns the pane of kind on or off, for every checkout of the repository.
+  async turnPaneOn(kind: string, isOn: boolean): Promise<void> {
+    await this.attempt(`Turning the ${kind} pane ${isOn ? 'on' : 'off'}`, async () => {
+      const turned = await PaneClientGenerated.named(this.api, kind).turnOn(isOn);
+      if (turned) this.showPanes((this.shownPanes ?? []).map((pane) => (pane.kind === kind ? turned.toJSON() : pane)));
+    });
   }
 
-  // Turns the pane of kind on or off, for every checkout of the repository.
   async togglePattern(pattern: string): Promise<void> {
     await this.attempt(`Changing the pattern ${pattern}`, () => this.acceptPatterns((patterns) => patterns.toggled(pattern)));
   }
@@ -158,19 +158,10 @@ export class GuidancePanel {
     return asking;
   }
 
-  async turnPaneOn(kind: string, isOn: boolean): Promise<void> {
-    await this.attempt(`Turning the ${kind} pane ${isOn ? 'on' : 'off'}`, async () => {
-      const turned = await PaneClientGenerated.named(this.api, kind).turnOn(isOn);
-      if (turned) this.showPanes((this.shownPanes ?? []).map((pane) => (pane.kind === kind ? turned.toJSON() : pane)));
-    });
-  }
-
   private sessionClient(): SessionClientGenerated {
     return new SessionClientGenerated(this.api, this.openSession);
   }
 
-    this.patterns = new SessionPatterns(this.api, opened.name);
-    void this.readPatterns();
   private show(sessions: SessionsClientGenerated | null): void {
     const opened = sessions?.openSession ?? null;
     if (!opened || (opened.root === this.openSession?.root && opened.name === this.openSession.name)) return;
@@ -178,6 +169,8 @@ export class GuidancePanel {
     this.openSession = opened;
     this.guidance = null;
     this.generation += 1;
+    this.patterns = new SessionPatterns(this.api, opened.name);
+    void this.readPatterns();
     void this.follow(this.generation);
     this.changed();
   }

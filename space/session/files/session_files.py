@@ -6,6 +6,7 @@ import os
 import stat
 import time
 import weakref
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
@@ -13,10 +14,13 @@ from typing import TYPE_CHECKING, Iterable, NamedTuple
 
 from harness.graph.file_lines import long_path, walk
 from harness.process.whole_path import whole_path, whole_paths_kept
+from space.repo.cdd_written import CDD_WRITTEN
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 from space.session.files.working_copy_files import WORKING_COPY_FILES
 from space.session.practices.practice_session_output import publication_of
+from space.session.session_log import LOG_FILE
+from space.session.session_record import SESSION_FILE
 
 if TYPE_CHECKING:
     from space.session.practices.file_listing import FileListing
@@ -108,6 +112,8 @@ class SessionFiles:
         self._listing = WORKING_COPY_FILES
         # The files the session's branch changed, which the board's changed-files filter reads.
         self.branch_changes = BranchChanges(session)
+        # The files changed since the last commit, which the guidance panel's Changes counts and shows alone.
+        self.uncommitted = UncommittedFiles(session)
         # Each folder's files as last looked at on the disk, with the listing they were looked at for: looking at some
         # 7,000 files takes seconds, so the look is kept for as long as the working copy's listing is.
         self._looked: dict[Path, tuple[list[str], FilesLookedAt]] = {}
@@ -477,6 +483,10 @@ def _file_at(path: Path) -> os.stat_result | None:
 CHANGED_KEPT_SECONDS = 3.0
 
 
+# How long git's answer of the files not committed is kept, so a page's list, its count and its wait ask once.
+UNCOMMITTED_KEPT_SECONDS = 2.0
+
+
 # The folders a walk under a root that is not a repository leaves out: tools, caches, and builds hold no one's work.
 UNREAD_FOLDERS = frozenset({".git", "node_modules", "dist", "build", "__pycache__", ".venv", ".pytest_cache"})
 
@@ -512,3 +522,50 @@ class BranchChanges:
         changed = {(root / path).resolve() for path in branch.changed_files()}
         self._held = (time.monotonic(), changed)
         return changed
+
+
+class UncommittedFiles:
+    """The files of one session's folders changed or added since the last commit of the checkout it works in, which the
+    guidance panel's Changes counts and shows alone: those there to open, so not one deleted, and never a file CDD itself
+    writes as it works, such as a session's log and its session.json, which a press in the panel changes."""
+
+    # The files CDD keeps of each session, changed by working in it.
+    _OF_SESSIONS = (LOG_FILE, SESSION_FILE)
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+        # When git was last asked, and the files it answered; nothing before the first ask.
+        self._held: tuple[float, list[Path]] | None = None
+
+    def files(self) -> list[Path]:
+        """The files, in path order; none in a folder that is no clone, where nothing is ever committed. Kept for
+        UNCOMMITTED_KEPT_SECONDS."""
+        held = self._held
+        if held is None or time.monotonic() - held[0] >= UNCOMMITTED_KEPT_SECONDS:
+            held = self._held = (time.monotonic(), self._asked())
+        return held[1]
+
+    @property
+    def from_top(self) -> list[str]:
+        """The files, each named from the project's top, as a page lists it."""
+        return [self._session.repo.path_from_top(path) for path in self.files()]
+
+    @property
+    def from_work_root(self) -> list[str]:
+        """The files, each named from the folder the session works in, as the nodes of its graph name theirs."""
+        root = self._session.work_root
+        return [Path(os.path.relpath(path, root)).as_posix() for path in self.files()]
+
+    @property
+    def mark(self) -> str:
+        """A short text that differs whenever the files do, so a page can wait for the next change."""
+        return f"{zlib.crc32(chr(10).join(map(str, self.files())).encode()):08x}"
+
+    def _asked(self) -> list[Path]:
+        repo = self._session.repo
+        if not repo.is_clone:
+            return []
+        checkout = self._session.checkout.own_worktree or repo
+        roots = (self._session.work_root, *self._session.session_files.file_manager.roots)
+        named = [checkout.root / path for path in checkout.working_tree.uncommitted() if not CDD_WRITTEN.holds(path) and Path(path).name not in self._OF_SESSIONS]
+        return sorted(path for path in named if any(path.is_relative_to(root) for root in roots) and path.is_file())

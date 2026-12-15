@@ -55,7 +55,7 @@ class FakeFilesServer implements CddApi {
     const answered = (slug: string, format: string, path: string) => ({
       ...(entry(path) as object),
       is_listed: listed.includes(slug) && inFormats(format),
-      is_session_work: false,
+      is_in_changes: false,
       hidden_by_formats: listed.includes(slug) && !inFormats(format) ? this.labelsSelected() : [],
     })
     return Object.fromEntries(slugs.map(slug => [slug, { markdown: [answered(slug, 'markdown', `.context/${slug}.md`)], drawio: [answered(slug, 'drawio', `.context/${slug}.drawio`)] }]))
@@ -70,7 +70,7 @@ class FakeFilesServer implements CddApi {
     return (this.workpathFiles as { format: string; fidelities: string[]; is_changed: boolean }[]).map(file => {
       const inFormats = !formats.length || formats.includes(file.format)
       const belongs = file.fidelities.length ? file.fidelities.some(slug => listed.includes(slug)) : !this.practices.length
-      return { ...file, is_listed: inFormats && belongs, is_session_work: file.is_changed, hidden_by_formats: belongs && !inFormats ? this.labelsSelected() : [] }
+      return { ...file, is_listed: inFormats && belongs, is_in_changes: file.is_changed, hidden_by_formats: belongs && !inFormats ? this.labelsSelected() : [] }
     })
   }
 

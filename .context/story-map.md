@@ -1371,7 +1371,9 @@ Replaces [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/se
 
 ### (S) Person --> Toggle Fidelities
 
-Replaces Select Fidelity, Select Several Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+Taken out of the guidance panel (the person, 2026-12-15): a stage and a practice together already name the fidelity, so the panel keeps only their buttons and no fidelity is selected on its own. The story leaves the map with its scenarios.
+
+Replaced Select Fidelity, Select Several Fidelities (2026-12-07).
 
 ### (S) Person --> Show Only Chosen Stages And Fidelities In Every Open UI
 

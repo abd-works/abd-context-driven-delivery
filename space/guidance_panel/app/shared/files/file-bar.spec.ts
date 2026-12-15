@@ -24,7 +24,7 @@ const byFidelity = (body: Record<string, unknown> | undefined, files: Record<str
 const selected = (path: string) => (path.endsWith('/guidance-selection') ? { version: 1, fidelities: ['stories-story-map'], stages: [], practices: [], formats: [] } : null)
 
 // Listed, and the session's own work exactly when the branch changed it, as the session answers a file in a repository.
-const entry = (path: string, is_changed = false): FileEntryData => ({ path, exists: true, is_changed, link: '', published_kind: '', published_name: '', format: '', fidelities: [], is_listed: true, is_session_work: is_changed, hidden_by_formats: [] }) as FileEntryData
+const entry = (path: string, is_changed = false): FileEntryData => ({ path, exists: true, is_changed, link: '', published_kind: '', published_name: '', format: '', fidelities: [], is_listed: true, is_in_changes: is_changed, hidden_by_formats: [] }) as FileEntryData
 
 // The Files app's server, answering the session's files in the order the link names them, and nothing else; each file
 // the branch changed unless named unchanged, so This session lists it.
@@ -45,7 +45,7 @@ class FakeFilesServer implements CddApi {
 class PlainFolderServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     if (path.endsWith('/show')) return { practices: {}, is_repository: false } as Result
-    const work = (named: string) => ({ ...entry(named), is_session_work: true })
+    const work = (named: string) => ({ ...entry(named), is_in_changes: true })
     const missing = { ...entry(CART), exists: false }
     if (path.endsWith('/fidelity-files')) return byFidelity(body, { markdown: [work(STORY_MAP)], python: [work(ORDER), missing] }) as Result
     if (path.endsWith('/files-under-workpath')) return [{ ...work(STORY_MAP), fidelities: ['stories-story-map'] }, { ...work(SKETCH), fidelities: ['stories-story-map'] }, entry('notes/plain.txt')] as Result
