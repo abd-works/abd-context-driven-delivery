@@ -1122,9 +1122,20 @@ class UxComponent(UxNode):
     _semantic_type_name = "UxComponent"
 
 
+@agent_toolset
 class Transition(UxComponent):
+    """A way from one screen of the map to another: the screen it leaves (``from``), the screen it goes to (``to``),
+    what sets it off (*trigger*) and the kind of navigation it is (*nav_type*)."""
+
     _semantic_type_name = "Transition"
     graph_facts = ("trigger", "nav_type")
+    editable_fields = {"trigger": str, "nav_type": str}
+    editable_links = {"from": ScreenLinks("from", "from_screen"), "to": ScreenLinks("to", "to_screen")}
+    tool_details = {
+        "edit_field": "nav_type is the kind of navigation it is: action, tab, or another kind a sketch names, such as top nav.",
+        "link": "``from`` leads to the one screen it leaves and ``to`` to the one screen it goes to, so linking another takes the "
+                "place of the one it had.",
+    }
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A transition called name; the screens it joins, its trigger, and its kind of navigation are set on it once
@@ -1177,6 +1188,22 @@ class Transition(UxComponent):
     @trigger.setter
     def trigger(self, trigger: str) -> None:
         self._trigger = trigger
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: Transition) -> Transition:
+        """Move this transition to just before other, a transition of the same map, in its record, and answer it
+        (``moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Transition:
+        """Take this transition out of its map and off the knowledge graph, with its links to the screens it joins, and
+        answer it."""
+        return self.removed()
 
 
 class ContentType(UxComponent):

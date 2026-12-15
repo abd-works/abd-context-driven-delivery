@@ -12,7 +12,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxMap
+from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonTransition, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import InteractionNotFound
 from harness.graph.field_text import FieldTextUnreadable
 from harness.graph.graph import Graph
@@ -56,6 +56,9 @@ _MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
              {"name": "Sort", "control_type": "button"}]},
          {"name": "Filters"}]},
     {"name": "Book Details", "state": {"page": "book"}, "regions": [{"name": "Details", "controls": [{"name": "Back", "control_type": "link"}]}]},
+], "transitions": [
+    {"name": "Open Details", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-details"}, "trigger": "open", "nav_type": "action"},
+    {"name": "Back To List", "from_screen": {"path": "book-details"}, "to_screen": {"path": "book-list"}, "trigger": "back", "nav_type": "action"},
 ]})).save()
 
 
@@ -79,6 +82,15 @@ class _Shop:
     @property
     def screens(self) -> list[dict]:
         return json.loads(self.text)["screens"]
+
+    @property
+    def transitions(self) -> list[dict]:
+        return json.loads(self.text)["transitions"]
+
+    def joined(self, name: str) -> list[tuple[str, str]]:
+        """The paths of the screens the transition called name leaves from and goes to, by its from and to edges."""
+        transition = self.node("Transition", name)
+        return [(kind, edge.child.path) for kind in ("from", "to") for edge in self.ux.edge_index.from_parent(kind, transition)]
 
     def record(self, *names: str) -> dict:
         """The record at names, from a screen down through its regions and controls."""
@@ -104,7 +116,7 @@ class _Shop:
     def said(self) -> list:
         """Every node of the map, by its id, at its path and line, and the children of each in their order."""
         nodes = sorted((node.node_id, node.path, node.source.start_line) for node in self.ux.nodes() if node.source is not None)
-        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo")
+        kinds = ("regions", "controls", "interactions", "shows", "whenStep", "thenSteps", "belongsTo", "transitions", "from", "to")
         edges = [(node.node_id, kind, [edge.child.path for edge in self.ux.edge_index.from_parent(kind, node)]) for node in self.ux.nodes() for kind in kinds]
         return [*nodes, *sorted(edge for edge in edges if edge[2])]
 
@@ -356,3 +368,74 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should keep every link on the screen"):
             written = self.shop.record("Book List")
             expect((written["story_keys"], written["scenario_keys"])).to(equal(([_STORY_LINK], [_PICK_LINK])))
+
+    with context("a transition added to the map"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxMap, "UxMap", "Shop"), "new_transition", "Check Out", "pay", "top nav")
+
+        with it("should write its record with its trigger and kind of navigation after the map's transitions"):
+            expect(self.shop.transitions[-1]).to(equal({"type": "Transition", "name": "Check Out", "from_screen": None, "to_screen": None,
+                                                        "trigger": "pay", "nav_type": "top nav"}))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a transition added to the map and linked from one screen to another"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxMap, "UxMap", "Shop"), "new_transition", "Reopen List", "reopen")
+            transition = self.shop.tool(JsonTransition, "Transition", "Reopen List")
+            _call(transition, "link", "from", "shop/book-details")
+            _call(self.shop.tool(JsonTransition, "Transition", "Reopen List"), "link", "to", "[Book List](#shop/book-list)")
+
+        with it("should write the screens it joins by their paths in its record"):
+            written = self.shop.transitions[-1]
+            expect((written["from_screen"], written["to_screen"])).to(equal(({"path": "book-details"}, {"path": "book-list"})))
+
+        with it("should join it to those screens on the graph"):
+            expect(self.shop.joined("Reopen List")).to(equal(self.shop.read_again().joined("Reopen List")))
+
+    with context("a transition renamed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "rename", "Show Details")
+
+        with it("should write its new name in its record"):
+            expect([each["name"] for each in self.shop.transitions]).to(equal(["Show Details", "Back To List"]))
+
+        with it("should hold on the graph what a read of the map again gives"):
+            expect(self.shop.said).to(equal(self.shop.read_again().said))
+
+    with context("a transition's trigger and kind of navigation edited"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonTransition, "Transition", "Back To List"), "edit_field", "trigger", "close")
+            _call(self.shop.tool(JsonTransition, "Transition", "Back To List"), "edit_field", "nav_type", "tab")
+
+        with it("should write them in its record"):
+            written = self.shop.transitions[1]
+            expect((written["trigger"], written["nav_type"])).to(equal(("close", "tab")))
+
+        with it("should give its node them on the graph"):
+            node = self.shop.node("Transition", "Back To List")
+            expect((node.get_fact("trigger"), node.get_fact("nav_type"))).to(equal(("close", "tab")))
+
+    with context("a transition moved before another"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonTransition, "Transition", "Back To List"), "move_before", self.shop.tool(JsonTransition, "Transition", "Open Details"))
+
+        with it("should write it just before that transition"):
+            expect([each["name"] for each in self.shop.transitions]).to(equal(["Back To List", "Open Details"]))
+
+    with context("a transition removed"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonTransition, "Transition", "Open Details"), "remove")
+
+        with it("should take its record out of the map"):
+            expect([each["name"] for each in self.shop.transitions]).to(equal(["Back To List"]))
+
+        with it("should take it off the graph"):
+            expect([node.name for node in self.shop.ux.nodes("Transition")]).to(equal(["Back To List"]))

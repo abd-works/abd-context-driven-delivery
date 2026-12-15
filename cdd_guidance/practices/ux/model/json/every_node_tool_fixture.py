@@ -32,6 +32,7 @@ TOOLSETS = (
     "cdd_guidance.practices.ux.model.nodes:Region",
     "cdd_guidance.practices.ux.model.nodes:Control",
     "cdd_guidance.practices.ux.model.nodes:Interaction",
+    "cdd_guidance.practices.ux.model.nodes:Transition",
     "space.session.sessions:Sessions",
     "harness.graph.graph:Graph",
 )
@@ -75,6 +76,9 @@ FILES = {
             ],
         },
         {"name": "Book Details", "state": {"page": "book"}},
+    ], "transitions": [
+        {"name": "Refresh List", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-list"}, "trigger": "refresh", "nav_type": "action"},
+        {"name": "Sort List", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-list"}, "trigger": "sort", "nav_type": "action"},
     ]})).save(),
 }
 _SHOP_MAP = JsonUxMap().parse(FILES[MAP_FILE])
@@ -85,6 +89,7 @@ LIST = "shop/book-list"
 DETAILS = "shop/book-details"
 BOOKS = f"{LIST}/books"
 OPEN = f"{BOOKS}/open"
+REFRESH, SORTING = "shop/refresh-list", "shop/sort-list"
 PICKED, BACK, OPENED = f"{OPEN}/the-customer-picks-dune", f"{OPEN}/the-customer-goes-back", f"{LIST}/the-customer-opens-the-list"
 
 
@@ -147,6 +152,15 @@ CALLS = (
     ("interaction.move_under", {**at(PICKED), "parent": f"{BOOKS}/sort"}),
     ("interaction.move_before", {**at(BACK), "other": at(PICKED)}),
     ("interaction.remove", at(OPENED)),
+    ("ux-map.new_transition", {**at("shop"), "name": "Open Details", "trigger": "open", "nav_type": "action"}),
+    ("transition.rename", {**at(REFRESH), "name": "Reload List"}),
+    ("transition.edit_field", {**at(REFRESH), "field": "trigger", "text": "reload"}),
+    ("transition.edit_field", {**at(REFRESH), "field": "nav_type", "text": "tab"}),
+    ("transition.link", {**at(REFRESH), "relation": "to", "target": DETAILS}),
+    ("transition.unlink", {**at(REFRESH), "relation": "to", "target": LIST}),
+    ("transition.relink", {**at(REFRESH), "relation": "from", "old": LIST, "new": DETAILS}),
+    ("transition.move_before", {**at(SORTING), "other": at(REFRESH)}),
+    ("transition.remove", at(SORTING)),
     ("ux-map.relink_stale_step", {**at("shop"), "place": "step-2"}),
 )
 # The tool that relinks a stale step link needs a map kept as the knowledge graph's slice whose link is stale: its call

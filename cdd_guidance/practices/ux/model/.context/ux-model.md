@@ -273,6 +273,9 @@ A structural peer of the screens on the map: a transition, a content type, or a 
 + trigger: str
 + nav_type: NavType
 	// an action, a tab (drawn dashed on the site map), or a kind a sketch names; saved as the string it is written as
+----
++ move_before(other: Transition): Transition
++ remove(): Transition
 
 ## NavType : str
 
