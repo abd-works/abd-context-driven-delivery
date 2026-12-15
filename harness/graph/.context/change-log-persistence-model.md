@@ -314,6 +314,9 @@ Such a change was never written there: its format was off, or failed. Its file m
 + taken_out_of(file: str, now: str, branch: str): list[LinesOfEdit]
 	// what somebody saved as file, read while branch is checked out
 + told_taken_out(edits: list[LinesOfEdit]): None
++ drawings_show_undone(drawings: list[DrawingUndone]): None
++ undone_drawings(written: FidelityFormat): list[DrawingUndone]
++ drawn_without(undone: list[DrawingUndone]): None
 
 ## FilesOfEdit
 
@@ -353,6 +356,15 @@ Such a change was never written there: its format was off, or failed. Its file m
 	-> DrawingsCaughtUp.draw_next_undone()
 + in_format(format: str): None
 	-> [ChangeLog](change-log-persistence-model.md#changelog).wrote(written, position)
+
+## DrawingUndone
+
+*DrawingUndone* is one drawing that still shows an edit `graph.discard` undid, until it is drawn from the graph again (`change_log.py`). The undone edit is in the log no more, so the log keeps this in its place: the fidelity's format that draws it, the first change of the edit, by which a draw that fails is told, and what the drawing drew while the graph held the edit.
+
+------
++ written: FidelityFormat
++ change: NodeChange
++ before: dict
 
 ## FilesOfChange
 

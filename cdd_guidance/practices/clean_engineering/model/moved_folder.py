@@ -11,6 +11,7 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 
 from harness.graph.file_lines import long_path
+from harness.graph.skipped_folders import CONTEXT_FOLDER
 from harness.markdown.markdown import heading_anchor
 from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
 
@@ -45,6 +46,8 @@ _UPWARD = re.compile(r"""(?:\.\./)+[\w@./-]*|["']\.\.["']""")
 _FOLDER_UP = re.compile(r"""\.\.(?=/|["'])""")
 _MODULE_OF_DOCUMENT = re.compile(r"^\*\*Module:\*\*", re.IGNORECASE)
 _HEADING = re.compile(r"^#{1,6}[ \t]")
+# A card's own heading, the folder's path or a name of its own: `# shop/ledger`.
+_TITLE = re.compile(r"^(?P<lead>#[ \t]+`?)(?P<holder>[^\n`]*/)?(?P<name>[^\n/`]+?)(?P<end>`?[ \t]*\r?\n?)$")
 _ANCHOR_HERE = re.compile(r"\]\((?P<target>)(?P<anchor>#[^)\s]+)\)")
 # A path's parts as a text may join them: with either slash, doubled in a string, or written for an address.
 _JOINED = r"(?:/|\\{1,2}|%2F|%5C)"
@@ -63,6 +66,8 @@ class MovedFolder:
         self.roots: tuple[str, ...] = ()
         # The same for each Python file that names the folder, by its path: two files may read two folders of one name.
         self._roots_of: dict[str, tuple[str, ...]] = {}
+        # What the move calls the folder; empty when it keeps its name.
+        self._new_name = new if (new := PurePosixPath(to).name) != name else ""
         # What a link names each heading by that the move gives other words, by its document where it is now, old to new.
         self._anchors: dict[str, dict[str, str]] = {}
 
@@ -136,7 +141,7 @@ class MovedFolder:
             text = _SCRIPT_NAMED.sub(lambda found: self._named_import(found, file, now), relative_imports_moved(text, *folders))
             return _SCRIPT_CLIMB.sub(lambda found: self._script_climb(found, file, now), text)
         if suffix == _MARKDOWN:
-            return self._card_rewritten(name, relative_links_moved(text, *folders)[0])
+            return self._card_rewritten(file, relative_links_moved(text, *folders)[0])
         if name in _PYTHON_SETTINGS:
             return _STRING.sub(self._path_string, self._module_strings_rewritten(text, in_code=False))
         if _SCRIPT_SETTINGS.fullmatch(name):
@@ -265,15 +270,20 @@ class MovedFolder:
             moved = (moved if moved.startswith(".") else f"./{moved}") + ("/" if target.endswith("/") else "")
         return f"{found['lead']}{found['quote']}{moved}{found['quote']}"
 
-    def _card_rewritten(self, name: str, text: str) -> str:
+    def _card_rewritten(self, file: str, text: str) -> str:
         """A document with each heading of a module card that is the folder's path, or that of a module in it, each
-        dependency a module card names by it, and the module a model document says it describes, at the new place."""
-        path = re.compile(rf"(?<![\w./\\-]){re.escape(self.left)}(?![\w-]|\.\w)")
+        dependency a module card names by it, and the module a model document says it describes, at the new place. The
+        folder's own card calls it its new name, when the move gives it one, whatever its heading called it."""
+        path, name = re.compile(rf"(?<![\w./\\-]){re.escape(self.left)}(?![\w-]|\.\w)"), PurePosixPath(file).name
         lines = text.splitlines(keepends=True)
         for at, line in enumerate(lines):
             is_card = name == CARD_NAME and (_HEADING.match(line) or ModuleMeta.DEPENDENCIES.match(line.strip()))
             if is_card or _MODULE_OF_DOCUMENT.match(line):
                 lines[at] = path.sub(lambda _: self.to, line)
+        if self._new_name and file == f"{self.left}/{CONTEXT_FOLDER}/{CARD_NAME}":
+            at = next((at for at, line in enumerate(lines) if _TITLE.match(line)), None)
+            if at is not None:
+                lines[at] = _TITLE.sub(lambda found: f"{found['lead']}{found['holder'] or ''}{self._new_name}{found['end']}", lines[at])
         return "".join(lines)
 
     ## links to the headings a move gives other words
@@ -321,6 +331,9 @@ class MovedFolder:
         for each in self._old_place.finditer(text):
             if not any(start <= each.start() and each.end() <= end for start, end in self._spans_of_new(text, each)):
                 found.add(text.count("\n", 0, each.start()) + 1)
+        for each in self._joined_name.finditer(text):
+            if not any(start <= each.start("name") < end for start, end in self._spans_of_new(text, each)):
+                found.add(text.count("\n", 0, each.start("name")) + 1)
         name = PurePosixPath(self.left).name
         for at, line in enumerate(text.splitlines() if name in text else (), 1):
             for each in self._from_a_folder.finditer(line) if name in line else ():
@@ -353,6 +366,11 @@ class MovedFolder:
         """The old place as a text may write it: a path with either slash, also written for an address, its parts as
         strings put together, and the dotted name of its package."""
         return _place(self.left, [self._dotted_left, *(self._dotted_left[len(root) + 1:] for root in self.roots)])
+
+    @cached_property
+    def _joined_name(self) -> re.Pattern[str]:
+        """The folder's name as code joins it to a path it holds: `HERE / "ledger"`, `join(here, 'ledger')`."""
+        return re.compile(rf"""(?:/\s*|\b(?:join|joinpath|resolve)\([^()\n]*?)(?P<quote>["'])(?P<name>{re.escape(PurePosixPath(self.left).name)})(?P=quote)""")
 
     @cached_property
     def _new_place(self) -> re.Pattern[str]:

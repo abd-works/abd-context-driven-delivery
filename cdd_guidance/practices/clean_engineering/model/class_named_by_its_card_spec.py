@@ -917,8 +917,8 @@ with description("a module its tools name by its folder"):
         with after.all:
             _projects_closed()
 
-        with it("should write the new name on its card"):
-            expect(self.project.text(_MODULE_CARD)).to(equal("# kit\n"))
+        with it("should write the new name on its card, in its folder of that name"):
+            expect(self.project.text(_MODULE_CARD.replace("tools", "kit"))).to(equal("# kit\n"))
 
     with context("that is given the modules it depends on"):
         with before.all:

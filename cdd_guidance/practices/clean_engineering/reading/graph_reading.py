@@ -276,13 +276,19 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         code both write is one node, holding the document's facts and relationships beside the code's, so a refresh of
         the document reads that code again too, and the node holds what the document says now, as a fresh read leaves
         it. A class whose card reads as the node's read of it (*DocumentCards*) keeps its code's node, which the read of
-        the document joins again at the card's place now. A refresh of no model document reads no other file."""
-        documents = self.in_graph.loading.from_root(path.resolve() for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING))
+        the document joins again at the card's place now.
+
+        A refresh of code reads with it each model document above that code changed since the graph read it, since the
+        read joins the code's classes to their cards as the document is now: read unnamed, the document gave the class
+        its card's new line while the graph still said it held the old text, and the next edit of the card looked for
+        that line in the old text and was refused (card 9e638dacde0f). Any other refresh reads no other file."""
+        changed = self.model_documents.changed_above([path for path in files if not path.name.endswith(MODEL_DOCUMENT_ENDING)])
+        documents = self.in_graph.loading.from_root([*(path.resolve() for path in files if path.name.endswith(MODEL_DOCUMENT_ENDING)), *changed])
         if not documents:
             return []
         reads = {relative: self.model_documents.card_reads_now(relative) for relative in documents}
         joined = {node.source.file for node in self.in_graph.nodes("OoadClass") if node.source.file not in documents and self._card_changed(node, reads)}
-        return sorted(Path(self.in_graph.source_root) / file for file in joined)
+        return sorted([*changed, *(Path(self.in_graph.source_root) / file for file in joined)])
 
     def _card_changed(self, node: Node, reads: dict[str, dict[str, list[str]] | None]) -> bool:
         """Whether a document of reads, each document's reads of its classes now by name, joined to node, the code's
@@ -954,6 +960,13 @@ class ModelDocuments:
         baf9af6cecfc)."""
         reads = self._reading.graph.reads
         return not reads.opened_by_names or reads.has_read(document)
+
+    def changed_above(self, files: list[Path]) -> list[Path]:
+        """Each model document of a folder that holds one of files, however deep, that changed since the graph read it."""
+        root = self._root.resolve()
+        folders = {folder for file in files for folder in Path(file).resolve().parents if folder.is_relative_to(root)}
+        documents = (document for folder in folders for document in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}"))
+        return [document for document in self._reading.changed_since_read(documents) if not self._read_by_another_practice(document)]
 
     def describes(self, folder: Path) -> bool:
         """Whether the ``.context`` of folder holds a model document of the practice's own."""

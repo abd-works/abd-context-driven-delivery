@@ -68,6 +68,19 @@ def _refused_move(parent: str, module: str = "shop/ledger", files: dict[str, str
     return project.refusal("module.move_under", file=module, read_path=module, parent=parent), project.texts == was
 
 
+def _renamed(files: dict[str, str], module: str, name: str, is_read: bool = True) -> tuple[EditedProject, dict[str, Any]]:
+    """The project of files once the module in the folder module is called name, and the answer."""
+    project = EditedProject(files, is_read=is_read)
+    return project, project.call("module.rename", file=module, read_path=_path_of(module), name=name)
+
+
+def _refused_name(name: str) -> tuple[str, bool]:
+    """What calling shop/ledger name is refused with, and whether every file is as it was."""
+    project = EditedProject({**_SHOP, "shop/stock.py": "count = 1\n"})
+    was = project.texts
+    return project.refusal("module.rename", file="shop/ledger", read_path="shop/ledger", name=name), project.texts == was
+
+
 def _stopped_at(project: EditedProject, file: str) -> str:
     """What the move is refused with when the system refuses to write file."""
     with project.refusing(file):
@@ -117,6 +130,107 @@ with description("a module moved under another one"):
 
     with it("writes the same files as the first call of a server that read no file"):
         expect(self.moves[False][0].texts).to(equal(self.texts))
+
+
+with description("a module renamed"):
+    with before.all:
+        self.named = {is_read: _renamed(_SHOP, "shop/ledger", "accounts", is_read) for is_read in (True, False)}
+        self.project, self.answer = self.named[True]
+        self.texts, self.difference = self.project.texts, self.project.differences
+
+    with after.all:
+        projects_closed()
+
+    with it("has its folder called so, with everything in it, beside where it was"):
+        expect(self.texts).to(have_keys("shop/accounts/book.py", "shop/accounts/rates.json", f"shop/accounts/audit/{_CARD}"))
+        expect([file for file in self.texts if file.startswith("shop/ledger")]).to(be_empty)
+
+    with it("is answered by its new name, in its new folder"):
+        expect([self.answer[each] for each in ("file", "read_path", "name")]).to(equal(["shop/accounts", "shop/accounts", "accounts"]))
+
+    with it("is called so by its card, the cards that depend on it and the links to it"):
+        expect(self.texts[f"shop/accounts/{_CARD}"]).to(start_with("# shop/accounts\n"))
+        expect(self.texts[f"desk/{_CARD}"]).to(contain("shop/accounts (the books)"))
+        expect(self.texts["README.md"]).to(contain("(shop/accounts/.context/module-context.md)"))
+
+    with it("is imported by its new name, and goes on reading the modules it read"):
+        expect(self.texts["desk/clerk.py"]).to(contain("from shop.accounts.book import Book", 'import_module("shop.accounts.page")'))
+        expect(self.texts["shop/accounts/book.py"]).to(equal(_SHOP["shop/ledger/book.py"]))
+
+    with it("is told of each line that names its old folder in plain words"):
+        expect(self.answer["mentions_left"]).to(contain("README.md line 3", "desk/clerk.py line 7"))
+
+    with it("leaves the graph as a fresh read of the files gives it"):
+        expect(self.difference).to(be_empty)
+
+    with it("writes the same files as the first call of a server that read no file"):
+        expect(self.named[False][0].texts).to(equal(self.texts))
+
+
+with description("a module whose card calls it something its folder is not called"):
+    with before.all:
+        card = {f"shop/ledger/{_CARD}": "# Journal\n\n- **Purpose:** Keep the books.\n"}
+        for_path = {"file": "shop/ledger", "read_path": "shop/journal"}
+        self.projects = {name: EditedProject({**_SHOP, **card}) for name in ("accounts", "ledger")}
+        self.was = self.projects["ledger"].texts
+        self.names = {name: project.call("module.rename", **for_path, name=name)["name"] for name, project in self.projects.items()}
+        self.texts = {name: project.texts for name, project in self.projects.items()}
+        self.differences = [project.differences for project in self.projects.values()]
+
+    with after.all:
+        projects_closed()
+
+    with it("is called its new name by its card and its folder"):
+        expect(self.texts["accounts"][f"shop/accounts/{_CARD}"]).to(start_with("# accounts\n"))
+
+    with it("has its card alone written when the new name is its folder's"):
+        expect({file: text for file, text in self.texts["ledger"].items() if text != self.was.get(file)}).to(equal({f"shop/ledger/{_CARD}": "# ledger\n\n- **Purpose:** Keep the books.\n"}))
+
+    with it("is answered by its new name, the graph as a fresh read gives it"):
+        expect((self.names, self.differences)).to(equal(({"accounts": "accounts", "ledger": "ledger"}, [set(), set()])))
+
+
+with description("a module that cannot be called so"):
+    with before.all:
+        self.refused = {name: _refused_name(name) for name in ("till", "stock", "led ger", "ledger/old", "build")}
+
+    with after.all:
+        projects_closed()
+
+    with it("is refused the name of a folder or a module of code beside it"):
+        expect(self.refused["till"][0]).to(contain("its parent already holds shop/till"))
+        expect(self.refused["stock"][0]).to(contain("shop/stock.py is there"))
+
+    with it("is refused a name no folder has, or no read looks in"):
+        expect([name for name in ("led ger", "ledger/old") if "is not the name of one folder" not in self.refused[name][0]]).to(be_empty)
+        expect(self.refused["build"][0]).to(end_with("no read of the project looks in a folder called build"))
+
+    with it("leaves every file as it was"):
+        expect([is_as_it_was for _, is_as_it_was in self.refused.values()]).to(equal([True] * 5))
+
+
+with description("a module renamed, moved and renamed back in one batch"):
+    with before.all:
+        self.project = EditedProject(_SHOP, is_read=False)
+        calls = [
+            ("module.rename", {"file": "shop/ledger", "read_path": "shop/ledger", "name": "accounts"}),
+            ("ooad-class.rename", {"file": "shop/accounts/book.py", "read_path": "shop/accounts/book", "name": "Tome"}),
+            ("module.move_under", {"file": "shop/accounts", "read_path": "shop/accounts", "parent": "desk"}),
+            ("module.rename", {"file": "desk/accounts", "read_path": "desk/accounts", "name": "ledger"}),
+            ("module.rename", {"file": "shop", "read_path": "shop", "name": "store"}),
+        ]
+        self.answer = self.project.call("graph.batch", edits=[{"tool": tool, "arguments": arguments} for tool, arguments in calls])
+        self.texts, self.difference = self.project.texts, self.project.differences
+
+    with after.all:
+        projects_closed()
+
+    with it("is each time renamed or moved"):
+        expect([each["failure"] for each in self.answer["edits"]]).to(equal([""] * 5))
+
+    with it("is where the last edit left it, and named so"):
+        expect(self.texts["desk/clerk.py"]).to(contain("from desk.ledger.book import Tome\n"))
+        expect(self.texts["desk/ledger/book.py"]).to(contain("from store.till.drawer import Drawer"))
 
 
 with description("a module moved to the top of the project"):
@@ -243,6 +357,21 @@ with description("a modules drawing that shows a module moved"):
 
     with it("stands that module, grown to hold it, clear of the one below"):
         expect([boxes["desk"].overlaps(boxes["shop"]) for boxes in self.drawn.values()]).to(equal([False, False]))
+
+
+with description("a modules drawing that shows a module renamed"):
+    with before.all:
+        self.drawn = {drawing: _drawn_after(drawing, "module.rename", "shop/ledger", name="accounts") for drawing in _DRAWINGS}
+        self.stood = {drawing: _drawn_after(drawing, "module.edit_description", "shop/ledger", description="Keep the books.") for drawing in _DRAWINGS}
+
+    with after.all:
+        projects_closed()
+
+    with it("shows it by its new name, with the modules in it"):
+        expect([set(boxes) for boxes in self.drawn.values()]).to(equal([{"desk", "shop", "shop/accounts", "shop/accounts/audit", "shop/till"}] * 2))
+
+    with it("has each box where it was"):
+        expect([{path: (box.x, box.y) for path, box in boxes.items()} for boxes in self.drawn.values()]).to(equal([{path.replace("shop/ledger", "shop/accounts"): (box.x, box.y) for path, box in boxes.items()} for boxes in self.stood.values()]))
 
 
 with description("a modules drawing once a module is added"):

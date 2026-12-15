@@ -4,9 +4,11 @@ above it. The bookshop's Catalogue is written so; each edit is made on a booksho
 a fresh read of the document."""
 
 from expects import be_empty, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, DomainOnGraph
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
+from cdd_guidance.practices.ddd.model.domain_on_graph import BOOKSHOP, CODE, CONTEXT_FILES, DOCUMENT, ORDER_PY, DomainOnGraph
+from cdd_guidance.practices.ddd.model.served_domain_spec_support import ServedDomain
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 _REPOSITORY = "catalogue/book/book-repository"
@@ -155,3 +157,19 @@ with description("a domain model a person wrote by hand"):
             book, shelf, ends = (before_the_move.index(line) for line in ("### Book", "### Shelf", "## Event Map"))
             expect(after_the_move).to(equal([*before_the_move[:book], *before_the_move[shelf:ends], *before_the_move[book:shelf], *before_the_move[ends:]]))
             expect(self.shop.held).to(equal(self.shop.read_afresh))
+
+    with context("changed above a block whose code is read again alone, as a push that changes both leaves them"):
+        with before.all:
+            self.shop = ServedDomain({DOCUMENT: BOOKSHOP, CODE: ORDER_PY, **CONTEXT_FILES})
+            self.document = self.shop.root / DOCUMENT
+            self.words = self.document.read_text(encoding="utf-8").replace("\n", "\n\nWords added.\n", 1)
+            self.document.write_text(self.words, encoding="utf-8", newline="\n")
+            self.shop.graph.refresh([str(self.shop.root / CODE)])
+
+        with after.all:
+            projects_closed()
+
+        with it("should be read with that code, so an edit of the block's card is written on the card"):
+            expect(self.shop.refusal("domain-class.edit_description", file=DOCUMENT, read_path="ordering/order/order", description="What a shopper buys.")).to(equal(""))
+            text = self.document.read_text(encoding="utf-8")
+            expect(("Words added." in text, "What a shopper buys." in text.partition("#### Order ")[2].partition("####")[0])).to(equal((True, True)))
