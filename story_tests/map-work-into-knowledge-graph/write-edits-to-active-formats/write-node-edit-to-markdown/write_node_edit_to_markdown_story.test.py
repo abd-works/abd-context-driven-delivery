@@ -851,7 +851,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="last-position")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="change-log/last-position")
         with then("the card of the class ChangeLog holds no + last_position: int between ------ and ----, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ last_position: int\n', '')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
@@ -905,7 +905,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="last-position", name="first_position")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="change-log/last-position", name="first_position")
         with then("the card of the class ChangeLog holds + first_position: int in place of + last_position: int, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ last_position: int', '+ first_position: int')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
