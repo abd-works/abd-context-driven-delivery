@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from harness.graph.file_lines import long_path
-from harness.process.file_swap import FileSwap
+from harness.process.file_swap import FileSwap, take_away
 
 # The line ending a file that ends no line yet is written with.
 _NEW_LINE = "\n"
@@ -45,6 +45,17 @@ class FileChangedOutside(Exception):
         super().__init__(f"{path} changed by hand since it was read; the hand edit is kept and the file was not written")
 
 
+class FilesNoted:
+    """What each file an edit writes held before its first write of it, and what the edit last wrote there, by its
+    resolved path: None for a file that is not there. Kept apart from the writes held (*HeldWrites*), which are let go
+    of as they are written, so a batch's edit that fails after its files were written knows what they held."""
+
+    def __init__(self) -> None:
+        self.before: dict[Path, list[str] | None] = {}
+        self.wrote: dict[Path, list[str] | None] = {}
+        self.thread = threading.get_ident()
+
+
 class FileTexts:
     """*FileTexts* keeps the text of each file a node of the graph is written in, read the first time it is asked for,
     with the file's modification time and size when it was read or last written. A file whose time or size changed is
@@ -71,6 +82,8 @@ class FileTexts:
         self._written = written
         # The writes held (``held``) while they are; none while they are not.
         self._held: HeldWrites | None = None
+        # The files each edit running now writes, an edit inside another's after it (``noted``).
+        self._noted: list[FilesNoted] = []
 
     def of(self, path: Path) -> list[str]:
         """The file's lines, each with its line ending, as they were kept, or as the file now holds them once the graph
@@ -128,13 +141,15 @@ class FileTexts:
         graph's reading them again, reads what was written; writes made after are held again. Nothing while writes are
         not held, nor on another thread than the one holding them: a check's refresh on another thread wrote half a
         batch's edits on ux.json and cleared them from the batch as it went on writing (card b9cd2b3b9702), so the
-        batch is left to write its own when it ends."""
+        batch is left to write its own when it ends. A file the system would not write that an edit running now wrote
+        (``noted``) refuses that edit, as it does with no writes held."""
         held = self._held
         if held is None or held.thread != threading.get_ident():
             return
         for path, before in list(held.before.items()):
             self._held_written(held, path, before)
         held.before.clear()
+        self._refused_if_not_written(held)
 
     def write(self, path: Path, lines: list[str]) -> None:
         """Write lines, each with its line ending, as the whole file, and keep them as its text; refused when the file
@@ -144,8 +159,10 @@ class FileTexts:
             self._written_once(resolved, lines)
             return
         self._held_from(held, resolved)
-        held.drawn.pop(resolved, None)
+        self._drawn_now(held, resolved)
+        self._note_before(resolved)
         self._lines[resolved] = list(lines)
+        self._note_wrote(resolved, lines)
         held.wrote(resolved)
 
     def write_drawn(self, path: Path, drawn: Callable[[], list[str]]) -> None:
@@ -199,10 +216,89 @@ class FileTexts:
         file is staged beside and swapped in (*FileSwap*), so a process that maps it as it reads it, as ``git diff``
         does, never refuses the write and leaves an edit half written across its files."""
         self._refused_if_changed(resolved)
+        self._note_before(resolved)
         FileSwap(long_path(resolved)).write_text("".join(lines), newline="")
         self._lines[resolved] = list(lines)
+        self._note_wrote(resolved, lines)
         self._kept_stamp(resolved, _stamp(resolved))
         self._written(resolved)
+
+    ## what an edit wrote, and puts back when it fails
+
+    @contextmanager
+    def noted(self) -> Iterator[FilesNoted]:
+        """Note what each file written while the block runs held before its first write there, and what was last written,
+        for an edit that fails partway to put it back (``put_back``). A drawing that waits to be drawn (``write_drawn``)
+        is not noted: it is drawn from the graph once the writes are made."""
+        noted = FilesNoted()
+        self._noted.append(noted)
+        try:
+            yield noted
+        finally:
+            self._noted.remove(noted)
+
+    def put_back(self, path: Path, noted: FilesNoted) -> None:
+        """Write what the file at path held before the edit noted wrote it, or take it away when the edit made it: only
+        while it holds exactly what that edit wrote, so nobody else's words are written over (*FileChangedOutside*). One
+        that is gone holds nobody's words, and is written again."""
+        resolved = Path(path).resolve()
+        if resolved not in noted.wrote or noted.before[resolved] == noted.wrote[resolved]:
+            return
+        before = noted.before[resolved]
+        is_there = _stamp(resolved) is not None
+        if is_there and (self._lines.get(resolved) != noted.wrote[resolved] or self._is_changed_on_disk(resolved)):
+            raise FileChangedOutside(resolved, list(noted.wrote[resolved] or []), _read(resolved))
+        if before is None:
+            self._taken_away(resolved)
+            return
+        if not is_there:
+            self._kept_stamp(resolved, None)
+        self.write(resolved, before)
+
+    def _is_changed_on_disk(self, resolved: Path) -> bool:
+        """Whether the file at resolved holds something else than was kept for it, or, while its writes are held, than
+        it held before them."""
+        held = self._held
+        return _read(resolved) != (held.before[resolved] if held is not None and resolved in held.before else self._lines[resolved])
+
+    def _taken_away(self, resolved: Path) -> None:
+        """Take away the file at resolved, which an edit made, with the write of it still held."""
+        if self._held is not None:
+            self._held.before.pop(resolved, None)
+        take_away(long_path(resolved))
+        self._lines.pop(resolved, None)
+        self._stamps.pop(resolved, None)
+        self._note_wrote(resolved, None)
+
+    def _note_before(self, resolved: Path) -> None:
+        """Note the text of the file at resolved, about to be written, for each edit running on this thread that writes
+        it for the first time."""
+        noting = [each for each in self._noted if each.thread == threading.get_ident() and resolved not in each.before]
+        if noting:
+            is_held = self._held is not None and resolved in self._held.before
+            is_there = is_held and bool(self._lines.get(resolved)) or _stamp(resolved) is not None
+            before = list(self._lines[resolved]) if is_there and resolved in self._lines else _read(resolved) if is_there else None
+            for each in noting:
+                each.before[resolved] = before
+
+    def _note_wrote(self, resolved: Path, lines: list[str] | None) -> None:
+        for each in self._noted:
+            if each.thread == threading.get_ident() and resolved in each.before:
+                each.wrote[resolved] = None if lines is None else list(lines)
+
+    def _refused_if_not_written(self, held: HeldWrites) -> None:
+        """Refuse the edit running now a file it wrote that the system would not write, which keeps the text it had
+        before the writes held: the edit is refused as a whole, so its write is not one that failed and waits, unless an
+        edit before it in the batch wrote the file too."""
+        failures = {path: failure for path, failure in held.failed.items() if any(path in each.wrote for each in self._noted)}
+        for path in failures:
+            writing = [each for each in self._noted if path in each.wrote]
+            if any(each.before[path] == self._lines[path] for each in writing):
+                del held.failed[path]
+            for each in writing:
+                del each.wrote[path]
+        if failures:
+            raise next(iter(failures.values()))
 
     def changed_since_kept(self, path: Path) -> bool:
         """Whether the file at path no longer holds the text kept for it, as the graph read or last wrote it: another

@@ -13,7 +13,7 @@ from mamba import after, before, context, description, included_context, it, sha
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
-from harness.graph.file_texts import FileChangedOutside
+from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.graph_reads import GraphLetGo
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.graph.saved_graph import WRITTEN_IN_FACT
@@ -131,6 +131,7 @@ class _GraphKept:
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
         self.reads = _Reads()
+        self.file_texts = FileTexts()
         # Whether the graph replays its log as it loads, as Graph.replayed_from_log marks it.
         self.replaying_log = False
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.

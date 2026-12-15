@@ -224,6 +224,8 @@ with description("an aggregate added with its root and moved to another bounded 
                 "moved": _left_by_unsaved(self.shop, _CATALOGUE_FILE, "ordering/basket", "move_under", "catalogue"),
                 "renamed": _left_by_unsaved(self.shop, _ORDERING_FILE, "ordering/basket", "rename", "Cart"),
                 "removed": _left_by_unsaved(self.shop, _ORDERING_FILE, "ordering/basket", "remove"),
+                # OrderRepository is renamed after Order: the last write of two changes is the one refused.
+                "root renamed with its repository": _left_by_unsaved(self.shop, DOCUMENT, "ordering/order/order", "rename", "Purchase"),
             }
 
         with after.all:
@@ -240,6 +242,9 @@ with description("an aggregate added with its root and moved to another bounded 
 
         with it("should leave them as they were when an aggregate is removed"):
             expect(self.unsaved["removed"]).to(equal(_AS_IT_WAS))
+
+        with it("should leave them as they were when a root is renamed with its repository"):
+            expect(self.unsaved["root renamed with its repository"]).to(equal(_AS_IT_WAS))
 
     with context("with an aggregate renamed or removed in a bounded context that has its own file"):
         with before.all:

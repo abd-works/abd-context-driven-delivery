@@ -56,7 +56,7 @@ from cdd_guidance.practices.ddd.model.building_blocks import (
     called_class,
     plain_name,
 )
-from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
+from harness.graph.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
 from harness.guidance.practice_formats import FormatAdapter
 from harness.process.file_swap import take_away

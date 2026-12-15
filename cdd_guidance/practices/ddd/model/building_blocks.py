@@ -18,6 +18,8 @@ from harness.annotations.name import Name
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.installation.data_class import data_field
 from harness.graph.edit_write import EditWrite
+from harness.graph.file_texts import FileChangedOutside
+from harness.graph.files_written_together import FilesWrittenTogether
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
 from harness.graph.node_move import NodeMove
@@ -44,7 +46,6 @@ from cdd_guidance.practices.ddd.model.described_block import DescribedBlock
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
 from cdd_guidance.practices.ddd.model.event_in_code import EventMovedInCode, EventPayloadInCode, EventUnlinkedInCode
 from cdd_guidance.practices.ddd.model.event_name import EventName
-from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 
 if TYPE_CHECKING:
@@ -560,14 +561,18 @@ class DomainClass(DomainNode, OoadClass):
     @agent_tool
     def rename(self, name: str) -> "DomainClass":
         """Rename this building block on its card, in its code and wherever another node of its file names it, and
-        answer it. A root's repository is called after it, so the repository called `{Root}Repository` is renamed too."""
+        answer it. A root's repository is called after it, so the repository called `{Root}Repository` is renamed too;
+        when either rename fails, both are put back (*FilesWrittenTogether*)."""
         node = self._graph_node
         parts = AggregateParts.holding(node) if node.type == "EntityRoot" else None
         repository = parts.repository if parts is not None else None
         keeps_name = repository is not None and repository.name == TacticalClass(self).repository_name
-        renamed = self._renamed(name)
-        if keeps_name and not self.persisted_on.changes.is_making:
-            DomainClass.from_graph_node(repository, node.practice, self.change_file)._renamed(f"{name}Repository")
+        if self.persisted_on.changes.is_making:
+            return self._renamed(name)
+        with FilesWrittenTogether(self.persisted_on).or_put_back(but_for=(FileChangedOutside,)):
+            renamed = self._renamed(name)
+            if keeps_name:
+                DomainClass.from_graph_node(repository, node.practice, self.change_file)._renamed(f"{name}Repository")
         return renamed
 
     def _renamed(self, name: str) -> "DomainClass":

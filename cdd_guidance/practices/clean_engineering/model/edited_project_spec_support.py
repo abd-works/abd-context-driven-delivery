@@ -1,0 +1,104 @@
+"""EditedProject: a throwaway project of the files a spec gives, whose class tools a chat calls as the cdd server answers
+them, with what the graph holds compared with a fresh read of the files."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from contextlib import AbstractContextManager
+from pathlib import Path
+from typing import Any
+
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.refused_writes_spec_support import writes_refused
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.installation.data_class import data_of
+from harness.mcp.mcp_server import McpHost, ProjectToolsets
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
+
+_MODEL_TOOLS = "cdd_guidance.practices.clean_engineering.model.base_class_model"
+_TOOLSETS = (f"{_MODEL_TOOLS}:OoadClass", f"{_MODEL_TOOLS}:Module", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
+_CLEAN_ENGINEERING = "clean_engineering"
+# What a node of the graph says that a file writes.
+_WRITTEN = ("held_fields", "stereotypes", "bases", "card_purpose", "card_line", "card_notes", "return_type", "value_type", "type_hint", "body_fingerprint")
+
+
+class EditedProject:
+    """The project: files, each by its path from the root, its Clean Engineering model written in formats. Its graph has
+    read every file, or, when is_read is false, only the names each declares, as the graph of a session the cdd server
+    just opened has: the first call reads what it needs."""
+
+    def __init__(self, files: dict[str, str], formats: tuple[str, ...] = ("markdown", "python"), is_read: bool = True) -> None:
+        self._formats = formats
+        self.root = ThrowawayProject().root
+        session = self.root / ".sessions" / "main"
+        session.mkdir(parents=True)
+        (self.root / ".git").mkdir()
+        fidelities = {"modules": {"formats": [each for each in formats if each == "markdown"]}, "model": {"formats": list(formats)}}
+        (session / "session.json").write_text(json.dumps({"name": "main", "workpath": str(self.root), "practices": {_CLEAN_ENGINEERING: {"enabled": True, "fidelities": fidelities}}}), encoding="utf-8")
+        for file, text in files.items():
+            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / file).write_text(text, encoding="utf-8", newline="\n")
+        self._files = list(files)
+        self._server = ProjectToolsets(project=self.root)
+        self._server.start([ToolsetReference.parsed(each) for each in _TOOLSETS])
+        if is_read:
+            self._session_graph.current_of(_CLEAN_ENGINEERING, [self.root / file for file in files])
+
+    @property
+    def _session_graph(self) -> Any:
+        return ToolCall({}, self.root).session.session_graph
+
+    @property
+    def graph(self) -> Any:
+        return self._session_graph.graph
+
+    def call(self, tool: str, **arguments: Any) -> dict:
+        """What a chat's agent is sent for tool, once the edit is written in every format."""
+        host = McpHost(self._server)
+        try:
+            return json.loads(json.dumps(host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=host)), None), default=data_of))
+        finally:
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+    def refusal(self, tool: str, **arguments: Any) -> str:
+        """What the call is refused with: the failure's kind and what it says; empty for one that is answered."""
+        try:
+            self.call(tool, **arguments)
+        except Exception as refused:  # noqa: BLE001 - the spec asks which failure it is
+            return f"{type(refused).__name__}: {refused}"
+        return ""
+
+    def refusing(self, *files: str) -> AbstractContextManager[None]:
+        return writes_refused(*(self.root / file for file in files))
+
+    @property
+    def texts(self) -> dict[str, str]:
+        return {file: (self.root / file).read_text(encoding="utf-8") for file in self._files}
+
+    @property
+    def operations_logged(self) -> list[str]:
+        """The operation of each change the log holds."""
+        return [change.operation for change in self.graph.changes.after(0)]
+
+    @property
+    def differences(self) -> set[str]:
+        """What the graph holds of the files and a graph that reads them afresh does not, and the other way about."""
+        fresh = EditedProject(self.texts, self._formats)
+        try:
+            return _held(self.graph) ^ _held(fresh.graph)
+        finally:
+            shutil.rmtree(fresh.root, ignore_errors=True)
+
+
+def projects_closed() -> None:
+    OPEN_PROJECTS.close_all()
+
+
+def _held(graph: Any) -> set[str]:
+    """Each node graph holds of the files' classes, with its lines and what it says, and each link between two."""
+    in_graph = next(each for each in graph.practices.opened.values() if each.key == _CLEAN_ENGINEERING).reading.in_graph
+    nodes = [node for node in in_graph.nodes() if node.source is not None and node.type not in ("File", "Folder")]
+    said = {repr((node.path, node.type, node.source.file, node.source.start_line, node.source.end_line, sorted((format, place.file, place.line) for format, place in node.places.items()), [(fact, node.get_fact(fact)) for fact in _WRITTEN if node.has_fact(fact) and node.get_fact(fact)])) for node in nodes}
+    return said | {repr((edge.kind, edge.parent.path, edge.child.path)) for node in nodes for edge in in_graph.edge_index.leaving(node)}

@@ -26,6 +26,7 @@ from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLine
 from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph, Node
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_field
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
@@ -369,7 +370,7 @@ class OoadClass(OoadNode):
         self._overrides_left = [(callers.overrides.declaring(each).node_id, each.path) for each in overrides]
         renamed = self._member_rendered("rename_member", member=member, name=name)
         if Format(self.lines_format).is_code or overrides:
-            self._renamed_files = self.references.callers_renamed(callers, old, name)
+            self._read_once_written(self.references.callers_renamed(callers, old, name))
         renamed._calls_left_alone = callers.left_alone if callers is not None else []
         return renamed
 
@@ -380,11 +381,26 @@ class OoadClass(OoadNode):
         return self._member_rendered("rename_override", member=member, name=name)
 
     def overrides_renamed(self, name: str) -> None:
-        """Rename the members just renamed here overrides or is overridden by, each an edit of its own class."""
-        for declaring, path in self.__dict__.pop("_overrides_left", []):
+        """Rename the members just renamed here overrides or is overridden by, each an edit of its own class; then have
+        the graph read again every file that declares, cards or calls one of them, since a call through the base is a call
+        of each override too, which only a read once they all have the new name links."""
+        overrides = self.__dict__.pop("_overrides_left", [])
+        if not overrides:
+            return
+        files = [*self.__dict__.pop("_renamed_files", []), *self._files_written_in]
+        for declaring, path in overrides:
             node = self.persisted_on.node(declaring)
             renamed = OoadClass.from_graph_node(node, node.practice, node.source.file).rename_override(path, name)
             self._cards_left_alone = [*self.cards_left_alone, *renamed.cards_left_alone]
+            files += renamed._files_written_in
+        # The card of the last is written after its edit, and one read before it is would list the old name.
+        WRITES_AFTER_ANSWER.of(self.persisted_on.changes).write_waiting_before_an_edit()
+        self._read_from_files_again(list(dict.fromkeys(files)))
+
+    @property
+    def _files_written_in(self) -> list[str]:
+        """The files the class is declared in and carded in, by their paths from the project."""
+        return list(dict.fromkeys(place.file for place in self._graph_node.places.values()))
 
     @property
     @data_field
@@ -430,15 +446,18 @@ class OoadClass(OoadNode):
 
     def _rendered_in(self, format: str, change: NodeChange) -> bool:
         """Write change in format, as the base node does; a member renamed on the class's card has its callers in
-        format's code renamed with its declaration there, so no code calls a name before a class declares it."""
+        format's code renamed with its declaration there, so no code calls a name before a class declares it. The callers
+        are written first: one that cannot be leaves the member on the graph by the name its code has, which
+        ``graph.synch`` finds the callers by when it writes the change again."""
         if change.operation != "rename_member" or not Format(format).is_code:
             return super()._rendered_in(format, change)
         old = change.named_before["member"]
         declared = next((each for each in self._code_members() if each.name == old), None)
         callers = self.references.callers_of(declared) if declared is not None else None
+        files = self.references.callers_renamed(callers, old, change.arguments["name"])
         if not super()._rendered_in(format, change):
             return False
-        self._renamed_files = self.references.callers_renamed(callers, old, change.arguments["name"])
+        self._read_once_written(files)
         return True
 
     def references_renamed(self, format: str, old: str, new: str) -> None:
@@ -455,16 +474,21 @@ class OoadClass(OoadNode):
             named = {file: lines for each in references.code_formats for file, lines in self.code_references_in(each).items()}
             self._cards_left_naming = CardReferences(references, old, named).renamed(new, self._writes_cards)
         if Format(format).is_code:
-            self._renamed_files = references.renamed(format, old, new, self.code_references_in(format))
+            self._read_once_written(references.renamed(format, old, new, self.code_references_in(format)))
+
+    def _read_once_written(self, files: list[str]) -> None:
+        """Keep files, which a rename wrote in one code format, for the graph to read again once every format chosen has
+        written it in turn (``written_everywhere``)."""
+        self._renamed_files = [*self.__dict__.get("_renamed_files", []), *files]
 
     def took_over_from(self, edited: PersistentNode) -> None:
         """Take the code files a rename wrote too, for the graph to read again once every format has written it."""
         super().took_over_from(edited)
-        self._renamed_files = edited.__dict__.get("_renamed_files", [])
+        self._renamed_files = [*edited.__dict__.get("_renamed_files", [])]
 
     def written_everywhere(self, change: NodeChange) -> None:
-        """Finish a rename of the class, or of a member its own file names besides where it declares it, by having the
-        graph read again each code file the rename wrote that it has not read since, so what a class, a member or a
+        """Finish a rename of the class, or of one of its members, by having the graph read again each code file the
+        rename wrote, so what a class, a member or a
         parameter written there says of the class, such as the base of a class that extends it, is what its code says.
         Read before the class's own card is written, the code and the card would be two classes."""
         super().written_everywhere(change)

@@ -46,7 +46,7 @@ from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedConte
 from cdd_guidance.practices.clean_engineering.model import Operation, Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
-from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
+from harness.graph.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.reading.context_file_links import ContextFileLinks
 from cdd_guidance.practices.ddd.reading.section_lines import SectionLines
 from cdd_guidance.practices.ddd.reading.section_names import SectionIds, SectionNames, name_of_context

@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from harness.graph.refused_writes_spec_support import writes_refused
 from harness.graph.declared_kinds_spec_support import FileOnGraph
 
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, DomainEvent
@@ -241,21 +242,11 @@ class DomainOnGraph(FileOnGraph):
     def failure_writing(self, file: str, path: str, tool: str, *arguments: Any) -> Exception | None:
         """What the edit fails with when the system refuses each write of file, as it does one another program holds
         open; None when the edit did not fail."""
-        texts = self.practice.reading.graph.file_texts
-        write = texts.write
-
-        def refusing(written: Path, lines: list[str]) -> None:
-            if Path(written).resolve() == (self.root / file).resolve():
-                raise PermissionError(13, "the file is held open", str(written))
-            write(written, lines)
-
-        texts.write = refusing
         try:
-            self.edited(path, tool, *arguments)
+            with writes_refused(self.root / file):
+                self.edited(path, tool, *arguments)
         except Exception as failed:  # noqa: BLE001 - the spec asks which failure it is
             return failed
-        finally:
-            texts.write = write
         return None
 
     @property

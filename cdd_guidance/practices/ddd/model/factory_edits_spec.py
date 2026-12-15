@@ -295,6 +295,21 @@ with description("the factories of an aggregate") as self:
             with it("should leave the domain model and the code as they were"):
                 expect(self.shop.texts()).to(equal(self.before))
 
+        with context("with a factory renamed while other code that names it cannot be written"):
+            with before.all:
+                self.shop = DomainOnGraph(code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES, basket_code=BASKET_PY.replace("annotations\n", "annotations\n\nfrom ordering.order.order import OrderFactory\n", 1))
+                self.before, self.ids = self.shop.texts(), self.shop.ids
+                self.failure = self.shop.failure_writing(BASKET_CODE, "ordering/order/order-factory", "rename", "OrderMaker")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should leave the domain model, the code that declares it and the code that names it as they were"):
+                expect((type(self.failure).__name__, self.shop.texts())).to(equal(("EditNotSaved", self.before)))
+
+            with it("should leave the knowledge graph holding what a read of every file gives, under the identities it had"):
+                expect((self.shop.held, self.shop.ids)).to(equal((self.shop.read_afresh, self.ids)))
+
         with context("with a factory renamed while the domain model cannot be written"):
             with before.all:
                 self.shop = DomainOnGraph(code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES)

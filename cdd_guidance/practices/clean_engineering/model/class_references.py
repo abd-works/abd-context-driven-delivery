@@ -389,9 +389,9 @@ class ClassReferences:
         return [node for node in named if node.source is not None and node.source.file == relative and node.source.start_line]
 
     def callers_renamed(self, callers: "MemberCallers | None", old: str, new: str) -> list[str]:
-        """Write new in place of old at each of callers, every other character of every file as it was; then have the
-        graph read again each other file written, and answer each that declares the class, by its path from the project,
-        for it to read again once the edit is written (``_written``). A place on the line that declares the member, whose
+        """Write new in place of old at each of callers, every other character of every file as it was; answer each file
+        written that the graph has read, by its path from the project, for it to read again once the edit is written:
+        read before the member has its new name everywhere, a call of it would be a call of nothing. A place on the line that declares the member, whose
         own name is written by now, is as many characters on as the new name is longer."""
         shift = len(new) - len(old)
         written = {}
@@ -400,7 +400,7 @@ class ClassReferences:
             held = self._texts.of(file)
             now = [place if named.match(held[place.line - 1], place.column) else CodePlace(place.line, place.column + shift) for place in places]
             written[file] = CodeNames(held, self.relative(file), self._root).written(now, old, new)
-        return self._written(written)
+        return [self.relative(file) for file in self._put(written)]
 
     ## the files written and read again
 
@@ -421,15 +421,6 @@ class ClassReferences:
                 raise
             self._persisted_on.reads.refresh([str(file)], apart=False, checks=False)
             return self._texts.of(file)
-
-    def _written(self, written: dict[Path, list[str]]) -> list[str]:
-        """Write each file whose lines changed, then have the graph read again those that do not declare the class, so it
-        holds what a read of each gives; answer the others."""
-        own = {self._root / place.file for place in self._places.values()}
-        changed = self._put(written)
-        if others := [str(file) for file in changed if file not in own]:
-            self._persisted_on.reads.refresh(others, apart=False, checks=False)
-        return [self.relative(file) for file in changed if file in own]
 
     def _put(self, written: dict[Path, list[str]]) -> list[Path]:
         """Write each file whose lines changed, and answer those the graph has read, each on disk."""

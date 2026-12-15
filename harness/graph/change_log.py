@@ -400,6 +400,8 @@ class ChangeLog:
         self._taken: dict[str, set[int]] = {}
         # The passes held (``passes_held``) while they are; none while they are not.
         self._held: HeldPasses | None = None
+        # The changes taken out of the log since it was read, by their positions (``withdraw``).
+        self._withdrawn: set[int] = set()
         # The size and modification time of the file as this log last read or wrote it, so a file deleted or replaced
         # since, as a session's folder taken away between two runs is, is read again; none for a file not there.
         self._seen: tuple[int, int] | None = None
@@ -486,7 +488,21 @@ class ChangeLog:
             self._written_line(logged.line)
             self._changes.append(logged)
             self._last = logged.position
+            for appended in getattr(self._making, "appended", ()):
+                appended.append(logged)
             return logged
+
+    @contextmanager
+    def appended_here(self) -> Iterator[list[NodeChange]]:
+        """The changes this thread appends while the block runs, for an edit of several changes, such as a member's
+        rename and that of each override, to withdraw its own alone when a later one fails."""
+        appended: list[NodeChange] = []
+        before = getattr(self._making, "appended", ())
+        self._making.appended = (*before, appended)
+        try:
+            yield appended
+        finally:
+            self._making.appended = before
 
     def withdraw(self, change: NodeChange) -> None:
         """Take change out of the log, which its edit refused, so no format waits on it and no synch replays it."""
@@ -494,8 +510,13 @@ class ChangeLog:
             self._read()
             self._written_line(json.dumps({"withdrawn": change.position}))
             self._changes = [each for each in self._changes if each.position != change.position]
+            self._withdrawn.add(change.position)
             for failures in self._failed.values():
                 failures.pop(change.position, None)
+
+    def is_withdrawn(self, change: NodeChange) -> bool:
+        """Whether change was taken out of the log since, so no write still waiting for it is made."""
+        return change.position in self._withdrawn
 
     def after(self, position: int) -> list[NodeChange]:
         """Each change after position, in the order made."""
