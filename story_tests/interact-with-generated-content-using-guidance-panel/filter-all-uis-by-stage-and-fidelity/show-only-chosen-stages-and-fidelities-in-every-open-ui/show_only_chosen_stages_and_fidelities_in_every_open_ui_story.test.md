@@ -310,3 +310,35 @@ Round 3 of exploratory testing (r3-lens-06): with no practice on, the graph was 
 *Given* the Knowledge Graph app shows checkout-flow's graph with Stories and Clean Engineering on  
 *When* the Person selects only the Stories dot on the chat bar  
 *Then* the Knowledge Graph app holds only the Stories tree
+
+#### Scenario: Show only what the chosen stage writes in both panes
+
+*Given* checkout-flow's story Add Book is on the story map, with one scenario in its scenarios file  
+*When* the Person opens the guidance page with only Discovery chosen  
+*Then* the Knowledge Graph app shows the story Add Book  
+  *But* no scenario and no step  
+  *And* the File Explorer lists the story map and no file of the story tests
+
+#### Scenario: Turn Specification off while Implementation shows its story tests
+
+*Given* Discovery, Specification and Implementation are chosen, so the Knowledge Graph app shows the scenario Add one book of Add Book's scenarios file and Remove the only book of Remove Book's story test  
+*When* the Person turns Specification off in the guidance panel  
+*Then* the Knowledge Graph app no longer shows Add one book, and still shows Remove the only book under Remove Book
+
+#### Scenario: Turn Implementation off while Specification shows its scenarios
+
+*Given* Discovery, Specification and Implementation are chosen  
+*When* the Person turns Implementation off in the guidance panel  
+*Then* the Knowledge Graph app no longer shows Remove the only book, and still shows Add one book under Add Book
+
+#### Scenario: Show only what a stage writes, under the stories it is of
+
+*Given* only Discovery is chosen, so the Knowledge Graph app shows the stories alone  
+*When* the Person turns Implementation on and Discovery off in the guidance panel  
+*Then* the Knowledge Graph app shows Remove the only book under its story Remove Book and its epics
+
+#### Scenario: Show no node of a code file while markdown alone is chosen
+
+*Given* Discovery, Specification and Implementation are chosen, with the markdown and code formats on  
+*When* the Person turns the code format off in the guidance panel, leaving markdown alone  
+*Then* the Knowledge Graph app shows Add one book and not Remove the only book
