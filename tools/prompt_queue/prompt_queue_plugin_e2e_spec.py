@@ -57,9 +57,15 @@ def texts(prompts: list[dict]) -> list[str]:
     return [prompt["text"] for prompt in prompts]
 
 
+def card_line(prompt: dict) -> str:
+    """What a card shows: its robot, its title and its text, since the chat may name the work in any of them, such as
+    the title of a card it gives a robot it names for the work."""
+    return " ".join(part for part in (prompt.get("robot"), prompt.get("title"), prompt["text"]) if part)
+
+
 def entries(prompts: list[dict]) -> list[str]:
-    """Every title the queue shows: each card's text, and each step's text under its card's."""
-    return [title for prompt in prompts for title in [prompt["text"], *(f'{prompt["text"]} / {step["text"]}' for step in prompt.get("steps") or [])]]
+    """Every title the queue shows: each card's robot, title and text, and each step's text under its card's."""
+    return [title for prompt in prompts for title in [card_line(prompt), *(f'{card_line(prompt)} / {step["text"]}' for step in prompt.get("steps") or [])]]
 
 
 def placed(before: list[dict], after: list[dict]) -> list[str]:

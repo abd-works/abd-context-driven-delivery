@@ -4032,7 +4032,7 @@ async function agentStarted($: TestEngine, on: TestOn, description: string, prom
     started.push(e.description)
     return { model: 'sonnet', agentId: 's1' }
   })
-  await $.agent.spawn({ description, prompt, ...(subagentType ? { subagent_type: subagentType } : {}) } as never)
+  await $.agent.spawn({ description, prompt, ...(subagentType ? { subagentType } : {}) } as never)
   return { seeded, started }
 }
 
@@ -6919,7 +6919,7 @@ async function robotStartedIn($: TestEngine, on: TestOn, isSessionPerRobot: bool
     folders.push((e as { cwd?: string }).cwd)
     return { model: 'sonnet', agentId: 's1' }
   })
-  await $.agent.spawn({ description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', subagent_type: 'strategic-robot' } as never)
+  await $.agent.spawn({ description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', subagentType: 'strategic-robot' } as never)
   return folders
 }
 

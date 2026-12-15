@@ -2299,7 +2299,7 @@ const KIND_OF_AGENT: Record<string, string> = { 'strategic-robot': 'strategic', 
 /** Keep on the queue the kind of robot this Agent call started robot as, read from the agent it asked for, so the band
  * draws the robot by its kind though the lead never called bot.set_kind; an agent that is no robot agent sets none. */
 async function keepRobotKind($: EngineInterface, robot: string, spawn: AgentSpawnInput): Promise<void> {
-  const kind = KIND_OF_AGENT[(spawn as { subagent_type?: string }).subagent_type ?? '']
+  const kind = KIND_OF_AGENT[spawn.subagentType ?? '']
   if (kind === undefined) return
   await changeQueue($, () => botSetKind($, robot, kind))
 }
@@ -2405,7 +2405,7 @@ async function robotOfSpawn($: EngineInterface, spawn: AgentSpawnInput): Promise
 
 /** Whether a spawn starts one of the robot agents the hand-out starts robots as. */
 function isRobotAgent(spawn: AgentSpawnInput): boolean {
-  return KIND_OF_AGENT[(spawn as { subagent_type?: string }).subagent_type ?? ''] !== undefined
+  return KIND_OF_AGENT[spawn.subagentType ?? ''] !== undefined
 }
 
 /**
