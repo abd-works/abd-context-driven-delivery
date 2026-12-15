@@ -43,6 +43,7 @@ from harness.process.whole_path import whole_path
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.graph.graph_manifest import GraphKey, ManifestCheck
+    from harness.graph.practice_reading import PracticeReading
     from harness.guidance.guidance import PracticeGuidance
 
 
@@ -224,6 +225,8 @@ class GraphReads:
         self.files_not_read = FilesNotRead(graph)
         # The folders the names were read from (``_folders_held``).
         self._folders_named: list[Path] = []
+        # Why each file whose names could not be held last was not, by its path, so its chat is told once.
+        self._names_not_listed: dict[str, str] = {}
 
     def let_go(self) -> None:
         """Let go of the graph, as a session does of a graph it no longer holds: once no call reads or changes it, its
@@ -884,21 +887,40 @@ class GraphReads:
     def _names_held_again(self) -> None:
         """Hold the names the listed files of each practice give in their text as they are now
         (``PracticeReading.hold_names``), searching only those written, added, gone or listed since they were searched; a
-        file the graph has read is none of them, since the read of what it changed says what it holds."""
+        file the graph has read is none of them, since the read of what it changed says what it holds. A file whose names
+        cannot be held keeps those held before, the others are held all the same, and the graph's chat is told of it once
+        (``_names_held_of``)."""
         graph = self._graph
         with self.taken():
-            changed_in = []
+            changed_in, failed = [], {}
             for practice in graph.practices.chosen:
                 reading = practice.reading
-                changed = [file for file in reading.names_in_text.changed(reading.names_listed.files) if not self.has_read(file)]
+                changed = [file for file in reading.names_listed.changed() if not self.has_read(file)]
                 if changed:
-                    reading.hold_names(changed)
+                    failed |= self._names_held_of(reading, changed)
                     reading.in_graph.put_in_source_order()
                     changed_in.append(practice)
             if changed_in:
                 graph.build.changed()
                 graph.practices.rebuild_trees(changed_in)
                 self._folders_named = self._folders_held()
+            new = sorted(file for file, why in failed.items() if self._names_not_listed.get(file) != why)
+            self._names_not_listed = failed
+        if new:
+            graph.failures_told.names_not_listed([f"{file}: {failed[file]}" for file in new])
+
+    def _names_held_of(self, reading: PracticeReading, files: list[Path]) -> dict[str, str]:
+        """Hold the names files give, of reading's practice; why each file whose names cannot be held is not, by its path
+        from the graph's folder. Such a file is listed again at the next call, and is found by holding each on its own."""
+        try:
+            reading.hold_names(files)
+        except Exception as refused:  # noqa: BLE001 - whatever one file does, the names of the others are held
+            if len(files) > 1:
+                _LOG.warning("The names of %d files cannot be listed together, so each is listed on its own", len(files), exc_info=refused)
+                return {file: why for each in files for file, why in self._names_held_of(reading, [each]).items()}
+            return {next(iter(reading.in_graph.loading.from_root(files))): f"{type(refused).__name__}: {refused}"}
+        reading.names_listed.note_held(files)
+        return {}
 
     def _replayed_once(self, apart: bool) -> None:
         """The first time the graph holds the files as they are now, replay every change its Change Log keeps that an

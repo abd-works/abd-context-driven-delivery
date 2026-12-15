@@ -1621,7 +1621,7 @@ class PracticeNodes:
             node = Node(self.practice, NodeIdentity(type=type, node_id=node_id, name=name), Source.from_root(self.source_root, location))
             node.is_named_only = True
             return self.add(node, node_id, location)
-        if held.source.start_line != location.start_line:
+        if held.source.start_line != location.line:
             held.place(location)
         return held
 

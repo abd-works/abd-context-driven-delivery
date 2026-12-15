@@ -301,6 +301,10 @@ class SessionGraph(WriteFailuresTold):
         """Tell the chat which files the graph read with bytes that are not UTF-8, so it saves them again."""
         self._told(" ".join(files), "The graph shows a replacement character for each such byte. Save each file as UTF-8, then call graph.refresh with it.")
 
+    def names_not_listed(self, files: list[str]) -> None:
+        """Tell the chat which files' classes or specs the graph could not list, so their old names pass for no new ones."""
+        self._told(f"The graph could not list what these files declare, and still shows what it last listed of them: {'; '.join(files)}", "Fix the cause; the graph lists each file again on the next call that shows it.")
+
     def _told(self, failure: str, context: str, chat: str = "") -> None:
         """failure sent to chat when it is given, else to the chat whose edit is being drawn after its answer, else to the
         chat the call came from, else the session's chat, as a page's failure is shown on its chat bar; the server's log
