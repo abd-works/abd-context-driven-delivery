@@ -677,6 +677,10 @@ class StoryNode(PersistentNode, ABC):
         """The first story test of each format that the edit being written could not be written in."""
         return self.__dict__.setdefault("_left_unwritten", {})
 
+    def left_unwritten_in(self, format: str, file: str) -> None:
+        """Keep file, a story test of format, as the one the edit being written could not be written in (``file_in``)."""
+        self._not_written[format] = file
+
     def put_in_code(self, holder: Node, at: Location, operation: str, arguments: Dict[str, Any], added: "StoryNode") -> bool:
         """Write operation's edit, which puts added in among the parts of holder's block written at at in a story test,
         by rendering this node, holder's kind, through the story test's adapter (``rendered_on``); and have the knowledge

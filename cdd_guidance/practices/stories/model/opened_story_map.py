@@ -39,7 +39,7 @@ from cdd_guidance.practices.stories.model.story_section_moved_in_graph import St
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, SHARED_STORY_FILE, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 # The fact the notes under a story's heading in a scenarios file are kept in.
 _NOTES_FACT = "notes"
@@ -687,7 +687,8 @@ class OpenedStoryMap(OpenedSections):
         files = sorted(self._story_tests_naming(story, format))
         if not files:
             raise StoryMapEditRefused(story, "remove_story_test", f"no story test in {format} writes {story.name}")
-        if shared := sorted({block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}):
+        named = {block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}
+        if shared := sorted({*named, *(file for file in files if SHARED_STORY_FILE in file.rpartition("/")[2])}):
             raise StoryMapEditRefused(story, "remove_story_test", f"{', '.join(shared)} holds scenarios other files run, which would no longer load: remove each scenario of {story.name} instead (scenario.remove)")
         own = self._own_story_test(story, format)
         for file in files:
@@ -880,7 +881,8 @@ class OpenedStoryMap(OpenedSections):
     def _story_block_moved(self, story: StoryNode, node: Node, place: Location, paths: tuple[str, str]) -> None:
         """Move story's block written at place, node's place in a shared story test, as ``story_blocks_moved`` moves
         each; paths are the story's old and new path, whose folders a module the block's file imports moves between. A story
-        held at no line there is refused (*OwnLinesNotWritten*), since no line of the file is its block."""
+        held at no line there is refused (*OwnLinesNotWritten*), since no line of the file is its block; one whose block
+        stands in a function, which the files of each tier import and call, leaves its file as it was (*StoryTestLeft*)."""
         texts, root = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root)
         shared = root / place.file
         own = self._session.paths.path_named(self.story_file_of(story.name, story.parent)).with_name(f"{Name(story.name).snake}{_code_suffix(shared.name)}")
@@ -891,6 +893,13 @@ class OpenedStoryMap(OpenedSections):
             raise StoryMapEditRefused(self._model, "save", f"{shared} has no block of {story.name} to move: its format writes none")
         first, last = _first_and_last(block)
         lines = list(texts.of(shared))
+        opening = next((at for at in range(first, last + 1) if not lines[at - 1].lstrip().startswith(("#", "//", "/*", "*"))), first)
+        if lines[opening - 1][:1].isspace():
+            story.left_unwritten_in(Format.from_extension(shared.suffix).name, place.file)
+            raise StoryTestLeft(
+                f"stands in a function the files of each tier call, so it stays in {place.file}: move the function to {self._named_in_graph(own.resolve())}, "
+                "have each file that calls it import it from there, then call graph.synch", opening, lines[opening - 1].strip()
+            )
         header = lines[:self._first_block_line(place.file, Format.from_extension(shared.suffix).name) - 1]
         if own.name.lower().endswith(SCRIPT_SUFFIXES):
             folders = [folder.resolve().relative_to(self._story_tests_folder.resolve()).as_posix() for folder in (shared.parent, own.parent)]

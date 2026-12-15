@@ -36,6 +36,8 @@ STORY_TESTS_FOLDER = "story_tests"
 _MARKDOWN = ".md"
 # A story's own markdown file: `submit_order_story.test.md`, `submit_order_story.spec.md`.
 STORY_FILE_SUFFIXES = ("_story.test.md", "_story.spec.md")
+# What the name of a file holding scenarios every tier runs says, in each language: `fill_cart.story.shared.py`.
+SHARED_STORY_FILE = ".story.shared."
 # The markdown a map's increments are written in, in the order a folder is searched for them.
 THIN_SLICING_FILES = ("thin-slicing.md", "thin-slice.md", "thin-slices.md", "increments.md")
 # The name a map's first thin slice is written under, in a folder that holds none yet.
