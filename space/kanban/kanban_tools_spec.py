@@ -34,7 +34,7 @@ from harness.chat.chat import Chats  # noqa: E402
 from space.kanban.report import ReportRule, ViolationNotInReportError  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from harness.graph.edge import Edge  # noqa: E402
-from harness.graph.saved_graph import SavedGraph, SavedNode  # noqa: E402
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph, SavedNode  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticket  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
@@ -510,6 +510,33 @@ with description("the board tools") as self:
             with it("should leave that rule's hits out of the report"):
                 report = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
                 expect(report["rules"]).to(equal([]))
+
+        # A report validated before the saved graph changed its shape stays on the board: seen on 2026-12-15, accepting a
+        # violation of such a report failed with SavedGraphOutdated.
+        with context("with a judged validation report whose saved graph is in a shape the graph no longer writes"):
+            with before.each:
+                write_judged_files(self.project.root)
+                self.project.report("pet-visits", "stories-story-map-20261031T041200", {**STORY_MAP_GRAPH, "version": SAVED_SHAPE_VERSION - 1})
+                report = self.project.sessions / "pet-visits" / "validation-reports" / "stories-story-map-20261031T041200.md"
+                report.write_text(JUDGED_REPORT, encoding="utf-8")
+
+            with it("should say the report's saved graph is out of date"):
+                report = self.project.call("fidelity-progress.report", ticket="pet-visits", fidelity="stories-story-map")
+                expect(report["is_out_of_date"]).to(be_true)
+
+            with it("should accept a finding of the judgment"):
+                accepted = self.project.call(
+                    "fidelity-progress.accept_violation", ticket="pet-visits", fidelity="stories-story-map",
+                    rule="story-name-captures-system-mechanic", message="`Do Stuff` does not say what it does.", location="docs/map.md", line=3,
+                )
+                expect([rule["rule"]["slug"] for rule in accepted["rules"]]).to(equal(["verb-noun-format", "do-not-invent-requirements"]))
+
+            with it("should refuse to accept a hit of the saved graph, which the report no longer shows"):
+                accepting = lambda: self.project.call(
+                    "fidelity-progress.accept_violation", ticket="pet-visits", fidelity="stories-story-map",
+                    rule="verb-noun-format", message="Name the story with a verb", location="docs/map.md", line=12, node_id="node-1",
+                )
+                expect(accepting).to(raise_error(ViolationNotInReportError))
 
         # A rule that requires a judge lists candidates: places to read, which nothing has decided are wrong.
         with context("with a validation report whose graph holds a candidate of a rule that requires a judge"):
