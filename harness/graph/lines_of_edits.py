@@ -1,0 +1,148 @@
+"""TextLines, LinesOfEdit, LinesOfEdits. The lines each edit of the last day changed in each file, so that a save of an old
+copy from an editor, which takes out every edit made since the copy was opened, is told with each of them (card
+8821c7a75dd6)."""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+from harness.graph.edit_in_log import packed, plain_text, unpacked
+
+# How long an edit's lines are kept: an editor left open overnight still has the copy of the day before.
+_KEPT_SECONDS = 24 * 60 * 60
+
+
+class TextLines:
+    """The lines of one text that are not blank, and each two that follow each other, the start and the end of the text
+    counted as empty lines."""
+
+    def __init__(self, text: str) -> None:
+        lines = [line for line in map(str.rstrip, plain_text(text).split("\n")) if line]
+        self.lines = frozenset(lines)
+        self.pairs = frozenset(zip(["", *lines], [*lines, ""]))
+
+
+@dataclass
+class LinesOfEdit:
+    """What one edit changed in one file: the lines the file had only after it (new) and only before it (gone), and the
+    same of two lines that follow each other, by which lines put in, taken out or moved are told too; whether it took the
+    file itself away. It names the changes it was made for in words (said), the branch checked out, and the later edit
+    that wrote over the last of its lines (over), empty while the file still has one."""
+
+    edit: str
+    file: str
+    said: str
+    branch: str
+    at: float
+    new: frozenset[str] = frozenset()
+    gone: frozenset[str] = frozenset()
+    new_pairs: frozenset[tuple[str, str]] = frozenset()
+    gone_pairs: frozenset[tuple[str, str]] = frozenset()
+    took_file: bool = False
+    over: str = ""
+
+    @classmethod
+    def between(cls, edit: str, file: str, said: str, branch: str, before: TextLines, after: TextLines | None) -> LinesOfEdit:
+        if after is None:
+            return cls(edit, file, said, branch, time.time(), took_file=True)
+        return cls(edit, file, said, branch, time.time(), after.lines - before.lines, before.lines - after.lines, after.pairs - before.pairs, before.pairs - after.pairs)
+
+    @property
+    def is_empty(self) -> bool:
+        return not (self.took_file or self.new_pairs or self.gone_pairs)
+
+    @property
+    def is_kept(self) -> bool:
+        return time.time() - self.at < _KEPT_SECONDS
+
+    def is_in(self, text: TextLines) -> bool:
+        """Whether text has any of what the edit brought."""
+        return not self.took_file and not (self.new.isdisjoint(text.lines) and self.new_pairs.isdisjoint(text.pairs))
+
+    def is_undone_in(self, text: TextLines) -> bool:
+        """Whether text has none of what the edit brought and is as it was before it again: two lines follow each other
+        that the edit parted, or a line it took away is back."""
+        return not self.is_in(text) and (self.took_file or not (self.gone.isdisjoint(text.lines) and self.gone_pairs.isdisjoint(text.pairs)))
+
+    ## as the log keeps it
+
+    @property
+    def record(self) -> dict:
+        lines = json.dumps([sorted(self.new), sorted(self.gone), sorted(self.new_pairs), sorted(self.gone_pairs)], ensure_ascii=False)
+        return {"said": self.said, "branch": self.branch, "at": self.at, "lines": packed(lines), **({"took_file": True} if self.took_file else {}), **({"written_over_by": self.over} if self.over else {})}
+
+    @classmethod
+    def from_record(cls, edit: str, file: str, record: dict) -> LinesOfEdit:
+        new, gone, new_pairs, gone_pairs = json.loads(unpacked(record["lines"]))
+        return cls(edit, file, str(record["said"]), str(record["branch"]), float(record["at"]), frozenset(new), frozenset(gone),
+                   frozenset(map(tuple, new_pairs)), frozenset(map(tuple, gone_pairs)), bool(record.get("took_file")), str(record.get("written_over_by", "")))
+
+
+class LinesOfEdits:
+    """The lines of each edit a change log keeps for a day (*LinesOfEdit*), by file, the first made first. Each change of
+    them answers the line of the log that says it, which ``take`` makes again as the log is read."""
+
+    def __init__(self) -> None:
+        self._by_file: dict[str, list[LinesOfEdit]] = {}
+
+    def wrote(self, edit: str, file: str, said: str, branch: str, before: str | None, after: str | None) -> str | None:
+        """Keep what edit, made for the changes said names, changed in file, from before to after; an edit it undid there
+        leaves with it, as once a class is renamed back. None when it changed no line. A file it made is nobody's old
+        copy, and one that names no change, as one that takes another back, is kept none of."""
+        held = [each for each in self._by_file.get(file, ()) if each.is_kept]
+        was, now = TextLines(before or ""), TextLines(after) if after is not None else None
+        made = LinesOfEdit.between(edit, file, said, branch, was, now)
+        if made.is_empty:
+            return None
+        undone = [each.edit for each in held if now is not None and each.is_undone_in(now)]
+        over = [each.edit for each in held if now is not None and each.edit not in undone and not each.over and not each.is_in(now)]
+        line = {"lines_of": edit, "file": file, "undone": undone, "over": over, **(made.record if said and before is not None else {})}
+        self.take(line)
+        return json.dumps(line, ensure_ascii=False)
+
+    def taken_out(self, file: str, now: str, branch: str) -> list[LinesOfEdit]:
+        """Each edit made on branch that now, what somebody saved as file, took out: one that is undone in it, and each
+        later one that is not in it either, since a copy older than the one is older than the other too, but one a later
+        edit still there wrote over. The first made first."""
+        held = [each for each in self._by_file.get(file, ()) if each.is_kept and each.branch == branch]
+        if not held:
+            return []
+        text = TextLines(now)
+        undone = {each.edit for each in held if each.is_undone_in(text)}
+        first = next((at for at, each in enumerate(held) if each.edit in undone), len(held))
+        out = set(undone)
+        for each in reversed(held[first:]):
+            if not each.is_in(text) and (not each.over or each.over in out):
+                out.add(each.edit)
+        return [each for each in held if each.edit in out]
+
+    def let_go(self, file: str, edits: list[LinesOfEdit]) -> str:
+        """Keep edits, told as taken out of file, no longer."""
+        line = {"lines_of": "", "file": file, "undone": [each.edit for each in edits], "over": []}
+        self.take(line)
+        return json.dumps(line)
+
+    def take(self, line: dict) -> None:
+        """Take what a line of the log says."""
+        edit, file = str(line["lines_of"]), str(line["file"])
+        held = [each for each in self._by_file.get(file, ()) if each.edit not in line["undone"]]
+        for each in held:
+            if each.edit in line["over"]:
+                each.over = edit
+        if "lines" in line:
+            held.append(LinesOfEdit.from_record(edit, file, line))
+        self._by_file[file] = held
+
+    @property
+    def files(self) -> list[str]:
+        """Each file an edit's lines are kept of."""
+        return [file for file, held in list(self._by_file.items()) if held]
+
+    @property
+    def lines(self) -> Iterator[str]:
+        """Each line of the log a trim keeps of the edits."""
+        for file, held in self._by_file.items():
+            yield from (json.dumps({"lines_of": each.edit, "file": file, "undone": [], "over": [], **each.record}, ensure_ascii=False) for each in held if each.is_kept)

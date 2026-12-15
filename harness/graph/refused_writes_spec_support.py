@@ -39,11 +39,21 @@ class NoFilesWait:
     def edit_over(self) -> list[Path]:
         return []
 
+    def written_together(self, noted: object = None) -> None:
+        """Nothing is held until the edit is over."""
+
     def joined_since(self, edit: object) -> list[Path]:
         return []
 
     def tell_those_of(self, edit: object) -> None:
         """Nothing waits, so nothing is told."""
+
+
+class NothingTakenOut:
+    """The edits taken out (*EditsTakenOut*) of a graph a spec stands in for: nobody saves an old copy."""
+
+    def told(self) -> None:
+        """Nothing was taken out, so nothing is told."""
 
 
 @contextmanager

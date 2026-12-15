@@ -8,6 +8,7 @@ from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
+from harness.graph.files_waiting import FilesWaiting
 from harness.graph.persistent_node import PersistentNode
 from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, MINE, TASK, TASK_GO, Shop, held_open, refusing
 from space.session.spec_support.throwaway_project import ThrowawayProject
@@ -91,8 +92,8 @@ with description("an edit of a file changed outside the session") as self:
             shop.called("graph.synch")
             self.settled, self.settled_shown = shop.project.texts[CALLER], shop.lines_shown
 
-        with it("should leave that hand's words in the file, and make the edit in every other"):
-            expect(self.texts).to(equal({**TASK, CALLER: MINE}))
+        with it("should leave that hand's words in the file, and make the edit on the card but in no code beside it"):
+            expect(self.texts).to(equal({**FILES, CARD: TASK[CARD], CALLER: MINE}))
 
         with it("should tell the chat once, and show the edit, as the next server does"):
             expect(len(self.told)).to(equal(1))
@@ -153,7 +154,7 @@ with description("an edit of a file changed outside the session") as self:
     with context("that then fails before it writes that file"):
         with before.all:
             shop = _changed_outside(FILES["use/first.py"] + _ADDED, "use/first.py")
-            with refusing(shop, _JOB):
+            with patch.object(FilesWaiting, "written_together", side_effect=[OSError(errno.ENOSPC, "No space left on device"), None]):
                 try:
                     shop.renamed()
                 except Exception as failed:  # noqa: BLE001 - the spec asks what it left

@@ -41,7 +41,7 @@ from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.member_overrides import with_overrides
-from cdd_guidance.practices.clean_engineering.model.names_left import NamesLeft
+from cdd_guidance.practices.clean_engineering.model.names_left import ImportsLeft, NamesLeft
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -453,12 +453,13 @@ class OoadClass(OoadNode):
         `desk/use.py lines 4, 9: getattr(line, "total")`, but for those ``calls_left_alone`` and ``cards_left_alone``
         tell and those that mean another class. Look at each and write the new name where it means this class; the files
         where the name is a word of a sentence alone come last. A script project's config that could not be read is
-        named first, since no import through its aliases was followed. Empty after any other edit."""
+        named first, since no import through its aliases was followed. After the class is moved to another file, each line
+        that still takes it from the old one, `tools/use.py line 3: from ledger import Ledger`. Empty after any other edit."""
         return self.__dict__.get("_mentions_left", [])
 
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does, then say which other cards of the class it left as they were
-        (``cards_left_alone``), and where a rename of the class left its name (``mentions_left``)."""
+        (``cards_left_alone``), and where a rename or a move of the class left its name (``mentions_left``)."""
         names_left = NamesLeft(self.references, change.node_name, [change.node_name], {}) if change.operation == "rename" and not replaying else None
         if change.operation in ("rename", "rename_member"):
             self._cards_linked()
@@ -471,6 +472,8 @@ class OoadClass(OoadNode):
         # A card that writes the member above its sections is left as it is, since it is read as listing none.
         if is_told and (named or change.operation == "new_member"):
             other_cards = [*self.references.listed_above_sections(named)[: None if named else 1], *other_cards]
+        left = next((place.file for place in self.references.code_places.values()), "") if change.operation == _MOVE_TO and not replaying else ""
+        imports_left = ImportsLeft(self.references, change.node_name, left) if left else None
         answer = super().persist(change, made, replaying)
         edited = self._edited
         if is_told and isinstance(edited, OoadClass):
@@ -480,6 +483,8 @@ class OoadClass(OoadNode):
                 names_left.settle(node.__dict__.pop("_cards_of_others", {}))
             edited._names_left = names_left
             edited.names_left_found()
+        elif imports_left is not None and edited is not self and isinstance(edited, OoadClass):
+            edited._mentions_left = imports_left.told(next(place.file for place in edited.references.code_places.values()))
         elif change.operation == "edit_member" and not replaying and isinstance(edited, OoadClass):
             edited.names_left_found()
         return answer
@@ -603,13 +608,16 @@ class OoadClass(OoadNode):
 
         held, declared = self._member_at(member), MemberDeclaration.read(declaration, description)
         self.member_edits.redeclared(held, declared)
-        old, names_left = held.name, None
+        old, names_left, callers = held.name, None, None
         if declared.name != old and not {old, declared.name} & {self.name, *CONSTRUCTOR_NAMES}:
             references = self.references
             callers = references.callers_of(self._in_code(held), declared.name)
             names_left = self._names_to_find(references, old, callers, CardCalls(references, [held]))
         edited = self._member_rendered("edit_member", member=member, declaration=declaration, description=description)
         edited._names_left = names_left
+        if callers is not None:
+            # Their calls name no member of the class any more, or one it inherits, as a read of them says.
+            edited._renamed_files = [references.relative(file) for file in callers.places if references.has_read(file)]
         return edited
 
     def _names_to_find(self, references: ClassReferences, old: str, callers: "MemberCallers | None", cards: CardCalls) -> NamesLeft:

@@ -5,16 +5,18 @@ fd950eebb615)."""
 
 from __future__ import annotations
 
+from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Optional
 
+from cdd_guidance.practices.source_code import ImportRoots
 from harness.annotations.name import Name
 from harness.graph.location import Location
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
-    from cdd_guidance.practices.clean_engineering.model.python.python_imports import ReadImports
+    from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, ReadImports
     from harness.graph.graph import Node
 
 # How a model document of a folder is named, in the folder's .context.
@@ -89,21 +91,40 @@ class ClassMove:
 
     def _loads_target(self, file: str, lines: list[str]) -> bool:
         """Whether file, of lines, imports the class from its new file as it loads."""
-        return f"{self._written.import_module_of(self.target)}.{self._class.name}" in self._written.file_imports(lines, file).modules_loaded()
+        return f"{self._module_for(self.target, file)}.{self._class.name}" in self._imports(lines, file).modules_loaded()
+
+    def _module_for(self, file: str, importer: str) -> str:
+        """The module importer imports file as: `shop.ledger` for `src/shop/ledger.py` where the project reads its
+        modules from `src/` (*ImportRoots*)."""
+        return self._written.import_module_of(file, self._roots.own_root_of(file, importer))
+
+    def _imports(self, lines: list[str], file: str) -> "PythonImports":
+        return self._written.file_imports(lines, file, self._roots.own_root_of(file))
+
+    def _without_the_class(self, lines: list[str], file: str, new: str) -> list[str]:
+        """lines, those of file, with the class imported from the module new, or by no import where new is empty, instead
+        of from the file it leaves, by whichever path an import there names that one."""
+        for module in self._roots.modules_of(self._place.file, file):
+            lines = self._imports(lines, file).with_name_moved(self._class.name, module.replace("/", "."), new)
+        return lines
+
+    @cached_property
+    def _roots(self) -> ImportRoots:
+        """The folders the project's imports are read from, as they stand before the move."""
+        return ImportRoots(self._root)
 
     def _files_after(self) -> dict[str, list[str]]:
         """The lines the move leaves in each code file it changes, before any is written: the file the class goes to
         first and the one it leaves last, so a write that fails never leaves it in neither."""
         source, target = self._place.file, self.target
-        old, new = self._written.import_module_of(source), self._written.import_module_of(target)
         held, lines = self._held(source), self._written.span_lines_edited(self._texts, self._place, "move_to")
         block = list(lines.text)
-        needed = self._written.file_imports(held, source).lines_read_by(block, old, self._class.name)
-        moved = {file: self._written.file_imports(self._held(file), file).with_name_moved(self._class.name, old, new) for file in self._importers(source, target)}
+        needed = self._imports(held, source).lines_read_by(block, self._module_for(source, target), self._class.name)
+        moved = {file: self._without_the_class(self._held(file), file, self._module_for(target, file)) for file in self._importers(source, target)}
         return {
-            target: self._target_lines(target, old, block, needed),
+            target: self._target_lines(target, block, needed),
             **{file: after for file, after in moved.items() if after != self._held(file)},
-            source: self._source_lines(lines.file_without(), source, new),
+            source: self._source_lines(lines.file_without(), source),
         }
 
     @property
@@ -162,15 +183,16 @@ class ClassMove:
     def _is_there(self, file: str) -> bool:
         return (self._root / file).is_file()
 
-    def _source_lines(self, held: list[str], source: str, new: str) -> list[str]:
-        """held, the lines of the file the class left, with the class imported from new when the file still reads it."""
+    def _source_lines(self, held: list[str], source: str) -> list[str]:
+        """held, the lines of the file the class left, with the class imported from its new one when the file still reads
+        it."""
         imports = self._written.file_imports(held, source)
-        return imports.with_import(new, self._class.name) if imports.reads(self._class.name) else held
+        return imports.with_import(self._module_for(self.target, source), self._class.name) if imports.reads(self._class.name) else held
 
-    def _target_lines(self, target: str, old: str, block: list[str], needed: ReadImports) -> list[str]:
+    def _target_lines(self, target: str, block: list[str], needed: ReadImports) -> list[str]:
         """The lines of target with block at their end, two blank lines above it, the imports it needs among target's
-        own, and the class imported from old no more."""
-        held = self._written.file_imports(self._held(target), target).with_name_moved(self._class.name, old, "") if self._is_there(target) else []
+        own, and the class imported from the file it leaves no more."""
+        held = self._without_the_class(self._held(target), target, "") if self._is_there(target) else []
         while held and not held[-1].strip():
             held.pop()
         if held:

@@ -14,9 +14,11 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.graph.edits_left_halfway import EditsLeftHalfway, each_held, holds_still
 from harness.graph.file_texts import FilesNoted
 from harness.graph.graph_reads import GraphLetGo
-from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite
+from harness.markdown.format import Format
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
     from harness.graph.edit_in_log import EditInLog
     from harness.graph.graph import Graph
 
@@ -43,7 +45,8 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
     opened, as one still ending while this one started, is taken back first, and each file that waits is written when it
     can be (*FilesWaiting*), unless tries_waiting is false, as for one that undoes the edit they wait for. Once the edit
     is over, or failed, each file changed outside that it was made in is joined with what was written there, and read as
-    it is then; the chat is told each file that waits since this edit. Each markdown and code format that has not written
+    it is then; the chat is told each file that waits since this edit, and each edit a file saved outside took out
+    (*EditsTakenOut*). Each markdown and code format that has not written
     a change of it is kept with it, so the log holds it until they have (``ChangeLog.edit_held``)."""
     log, waiting = graph.changes, graph.files_waiting
     if log.edit_made_here is not None:
@@ -58,12 +61,14 @@ def edit_whole(graph: Graph, tries_waiting: bool = True) -> Iterator[EditInLog]:
             try:
                 yield edit
             finally:
+                waiting.written_together()
                 edit.left = _formats_behind(graph, edit)
     except BaseException:
         _read_again(graph, waiting.edit_over())
         raise
     _read_again(graph, list(dict.fromkeys([*waiting.joined_since(edit), *waiting.edit_over()])))
     waiting.tell_those_of(edit)
+    graph.edits_taken_out.told()
 
 
 def _read_again(graph: Graph, paths: list[Path]) -> None:
@@ -111,10 +116,13 @@ class FilesOfEdit:
         puts nothing back. The graph reads the files again but when is_read_again is false, for a write of an edit it
         keeps. Until the edit is over the log holds each file's text before and after (``ChangeLog.edit_whole``), so the
         next server takes it back when this one is killed (*EditsLeftHalfway*)."""
-        log = self._graph.changes
+        log, is_part_of_another = self._graph.changes, self._texts.is_noting
         with edit_whole(self._graph), self._texts.noted() as noted, log.appended_here() as appended:
+            self._texts.note_folders(self._folders)
             try:
                 yield
+                if not is_part_of_another:
+                    self._written_together(noted, appended)
                 return
             except (EditWaitsInChangeLog, *but_for):
                 raise
@@ -128,6 +136,17 @@ class FilesOfEdit:
             raise EditPartlyTakenBack(failure, left) from failure
         raise failure
 
+    def _written_together(self, noted: FilesNoted, appended: list[NodeChange]) -> None:
+        """Write the edit's code files (*FilesWaiting* ``written_together``). One the system refuses fails the edits made
+        inside this one as it fails one alone: they were not saved."""
+        try:
+            self._graph.files_waiting.written_together(noted)
+        except OSError as refused:
+            if not appended:
+                raise
+            file = getattr(refused, "filename", "") or appended[-1].file
+            raise EditNotSaved(FailedWrite(appended[-1], Format.from_extension(Path(file).suffix).name, file, str(refused))) from refused
+
     def _taken_back(self, noted: FilesNoted, is_read_again: bool) -> dict[Path, str]:
         """Have each file the edit wrote hold what it did before it; answer those left as they are, each with what it
         holds. A file whose write was refused is read again too, since its nodes may have the edit."""
@@ -136,7 +155,7 @@ class FilesOfEdit:
             if holds := holds_still(self._texts, path, noted.before[path], [noted.wrote[path]], noted.folders_made.get(path)):
                 left[path] = holds
         if is_read_again:
-            _read_again(self._graph, [*dict.fromkeys([*self._named, *(path for path in noted.before if self._is_read(path))]), *self._folders])
+            _read_again(self._graph, [*dict.fromkeys([*self._named, *(path for path in noted.before if self._is_read(path))]), *noted.folders])
         return left
 
     def _is_read(self, path: Path) -> bool:

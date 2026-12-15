@@ -72,14 +72,14 @@ with description("a rename that fails while another hand changes a file it wrote
     with before.all:
         project = EditedProject(_FILES)
         texts, written = project.graph.file_texts, project.root / "use/first.py"
-        write_once = texts._written_once
+        swapped_in = texts._swapped_in
 
-        def changed_meanwhile(path, lines):
+        def changed_meanwhile(path, text, tried_once):
             if path.name == "second.py":
                 written.write_text("# mine\n", encoding="utf-8", newline="\n")
-            write_once(path, lines)
+            swapped_in(path, text, tried_once)
 
-        texts._written_once = changed_meanwhile
+        texts._swapped_in = changed_meanwhile
         with project.refusing("use/second.py"):
             self.said = project.refusal(_CLASS[0], file="work/job.py", **_CLASS[1])
         self.texts = project.texts
@@ -116,20 +116,21 @@ with description("a rename that fails after an edit before it in a batch wrote o
         expect((self.logged, self.answered["files_waiting"], self.differences)).to(equal((["new_member"], [], set())))
 
 
-with description("a member renamed on its class's card, whose callers' code the system refuses after the answer"):
+with description("a member renamed on its class's card, whose callers' code the system refuses"):
     with before.all:
         project = EditedProject(_WITH_NO_OVERRIDE)
         with project.refusing("use/second.py"):
-            project.call(_MEMBER[0], file=_CARD, **_MEMBER[1])
+            self.refused = project.refusal(_MEMBER[0], file=_CARD, **_MEMBER[1])
             self.texts, self.logged = project.texts, project.operations_logged
-        project.call("graph.synch")
+        project.call(_MEMBER[0], file=_CARD, **_MEMBER[1])
         self.written_after, self.differences = project.texts, project.differences
 
     with after.all:
         projects_closed()
 
-    with it("should keep the card's new name and put back the code written before it"):
-        expect(self.texts).to(equal({**_WITH_NO_OVERRIDE, _CARD: _called(_WITH_NO_OVERRIDE[_CARD], _MEMBER[2])}))
+    with it("should leave the card and the code as they were, and say that nothing changed"):
+        expect((self.texts, self.logged)).to(equal((_WITH_NO_OVERRIDE, [])))
+        expect(self.refused).to(contain("EditNotSaved", "nothing changed"))
 
-    with it("should wait in the change log, and be written whole, its callers too, by a synch"):
-        expect((self.logged, self.written_after, self.differences)).to(equal((["rename_member"], {file: _called(text, _MEMBER[2]) for file, text in _WITH_NO_OVERRIDE.items()}, set())))
+    with it("should be made whole, its callers too, once the file can be written"):
+        expect((self.written_after, self.differences)).to(equal(({file: _called(text, _MEMBER[2]) for file, text in _WITH_NO_OVERRIDE.items()}, set())))

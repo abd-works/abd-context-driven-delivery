@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
+from cdd_guidance.practices.source_code import ImportRoots
 from harness.graph.file_lines import text_at
 
 
@@ -18,6 +19,7 @@ class PythonLoads:
     def __init__(self, root: Path, written: dict[str, list[str]] | None = None) -> None:
         self._root = root
         self._written = written or {}
+        self._roots = ImportRoots(root)
 
     def way(self, file: str, to: str) -> list[str]:
         """The files from file to to, each by its path from the project, each loading the next; none when importing
@@ -48,7 +50,8 @@ class PythonLoads:
         if lines is None:
             lines = text_at(self._root / file, encoding="utf-8-sig").splitlines()
         for module in PythonImports(lines, file).modules_loaded():
-            path = PurePosixPath(*module.split("."))
+            folder = self._roots.root_of(module.replace(".", "/"), file)
+            path = PurePosixPath(folder, *module.split("."))
             packages = [f"{package}/__init__.py" for package in reversed(path.parents) if package.parts]
             yield from (each for each in packages if each not in under_way and self._is_there(each))
             yield from (each for each in (f"{path}.py", f"{path}/__init__.py") if self._is_there(each))

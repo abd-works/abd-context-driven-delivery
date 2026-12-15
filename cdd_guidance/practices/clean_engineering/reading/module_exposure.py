@@ -123,7 +123,7 @@ class ClassNamers:
     def by_class(self) -> dict[str, set[str]]:
         """The folders that name each class definition, by its node id."""
         references, namer_of = self._references()
-        resolved = ImportedClasses(self._classes, references)
+        resolved = ImportedClasses(self._classes, references, self._in_graph.practice.reading.code_index.import_roots)
         namers: dict[str, set[str]] = {}
         for file, made in references.items():
             for reference in made:

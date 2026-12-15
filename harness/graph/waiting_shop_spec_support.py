@@ -67,6 +67,11 @@ class Shop:
             (self.project.root / file).write_text(text, encoding="utf-8", newline="\n")
         self.project.graph.refresh([str(self.project.root / file) for file in files])
 
+    def read_changed(self, *files: str) -> None:
+        """Have the graph read files again, as a screen that shows them does."""
+        with self._telling():
+            self.project.graph.refresh([str(self.project.root / file) for file in files])
+
     def write(self, text: str) -> None:
         (self.project.root / CALLER).write_text(text, encoding="utf-8", newline="\n")
 

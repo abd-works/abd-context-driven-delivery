@@ -267,13 +267,14 @@ class PythonClass(CodeClass):
         """The files of the project at root a Python file loads as it is imported, those of written as their lines say."""
         return PythonLoads(root, written)
 
-    def import_module_of(self, file: str) -> str:
-        """The dotted module a Python file of the project is imported as (*PythonImports* ``module_of``)."""
-        return module_of(file)
+    def import_module_of(self, file: str, read_from: str = "") -> str:
+        """The dotted module a Python file of the project is imported as (*PythonImports* ``module_of``), `shop.ledger` for
+        `src/shop/ledger.py` read from `src/`."""
+        return module_of(file.removeprefix(read_from))
 
-    def file_imports(self, lines: list[str], file: str) -> PythonImports | None:
-        """The imports of file, a Python file of lines, by its path from the project."""
-        return PythonImports(lines, file)
+    def file_imports(self, lines: list[str], file: str, read_from: str = "") -> PythonImports | None:
+        """The imports of file, a Python file of lines, by its path from the project, its package read from read_from."""
+        return PythonImports(lines, file, read_from)
 
 
 def _documentation_of(tree: ast.Module, text: str) -> str:
