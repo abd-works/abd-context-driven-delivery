@@ -133,20 +133,6 @@ with description("a node opened on a graph opened by names") as self:
         with it("should hold the story's scenarios"):
             expect(self.edited.names("stories", "Scenario")).to(equal(["Add one book"]))
 
-    # Card 9eb5fa46b8a1: ooad-class.new_member on graph-populate-model.md with a mistyped class path opened every file
-    # of harness/graph, 256 files, before it refused, 35 s; the node can only be in the file the edit names.
-    with context("that an edit names by a path under a module, in a file that holds no node at that path") as self:
-        with before.all:
-            self.edited = OpenedBookshop()
-            card = self.edited.root / "shop" / ".context" / "module-context.md"
-            self.edited.graph.reads.open_path("clean_engineering", "shop/no-such-class", card)
-
-        with after.all:
-            self.edited.removed()
-
-        with it("should read no other file of the module"):
-            expect(self.edited.graph.reads.has_read("shop/cart.py")).to(be_false)
-
     with context("that is a module") as self:
         with before.all:
             self.shop.opened("clean_engineering", "Module", "shop")

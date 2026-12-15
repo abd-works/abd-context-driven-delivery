@@ -382,7 +382,7 @@ class PersistentNode(ModelNode):
         graph = session.session_graph
         key = graph.graph.practices.of(cls.practice_class).key
         graph.current_of(key, [held], call)
-        graph.graph.reads.open_path(key, read_path, held)
+        graph.graph.reads.open_path(key, read_path)
         with graph.graph.reads.unchanging([key]):
             return cls._held_at(held, file, read_path, graph.graph)
 
