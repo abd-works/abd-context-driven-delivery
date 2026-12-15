@@ -29,3 +29,11 @@ The person asked on 2026-12-15 that each accept message be specific about the st
 - A card with no story of its own, such as a merge, asks the person to test nothing (the person, 2026-12-15: "i'm not testing this, I need the first story before I test"). The lead checks it, reports the result in a line or two, and goes on to the next story.
 - End with one question that names the stories, such as "Do you accept Show KG App As Pane and Show Guidance Panel Across The Top?", never only the card's number. Ask anything else, such as starting the next card, only as what follows from the yes.
 - A robot writes this list in its report; the lead sends it without waiting for the browser check, and says so.
+
+## What to review before each card
+
+The global instructions say to review the stories, the UX and the Clean Engineering models before you work. For the guidance panel they are:
+
+- **Stories:** `.context/story-map.md`, the epic Interact With Generated Content Using Guidance Panel, with its scenarios in `story_tests/interact-with-generated-content-using-guidance-panel/`; `.context/thin-slice.md` says which increment each story is in.
+- **UX:** the mockups in `harness/.context/ux/guidance-page/`: `GuidancePanelView.dc.html` for the panel, `PaneView.dc.html` for a pane's title bar, `KnowledgeGraphView.dc.html`, `FileExplorerView.dc.html`, `ContentViewerView.dc.html` and `RightPanelView.dc.html`; and `GuidancePage.dc.html` beside that folder for the whole page.
+- **Models:** `space/guidance_panel/.context/guidance-panel-model.md` and `files-app-model.md`, `harness/panes/.context/panes-model.md`, `harness/graph/.context/graph-model.md`.
