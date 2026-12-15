@@ -37,7 +37,7 @@ from cdd_guidance.practices.clean_engineering.model.card_headings import CardHea
 from cdd_guidance.practices.clean_engineering.model.card_references import CardReferences
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
-from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
+from cdd_guidance.practices.clean_engineering.model.class_parts import CONCEPT_EDITS, INVARIANT_EDITS, PART_EDITS, RELATIONSHIP_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.folder_node import FolderNode
@@ -784,6 +784,10 @@ class OoadClass(OoadNode):
         read, card = self.as_written(), None if self.span_is_card else self.on_its_card()
         if operation in INVARIANT_EDITS:
             self._checked_where_kept(operation, arguments, read, card)
+        elif operation in RELATIONSHIP_EDITS:
+            # A property its code shows by a getter keeps its relationship on its card alone.
+            kept = next((each for each in (read, card.as_written() if card is not None else None) if each is not None and not ClassParts(each).holds_relationship_edit(arguments)), read)
+            ClassParts(kept).made(operation, arguments)
         else:
             ClassParts(card.as_written() if operation in CONCEPT_EDITS and not read.concepts and card is not None else read).made(operation, arguments)
         return self.rendered(operation, **arguments)
@@ -982,6 +986,8 @@ class OoadClass(OoadNode):
             return super().span_holds_edit(read, operation, self.linked_by_name(arguments))
         if operation in INVARIANT_EDITS:
             return ClassParts(read).holds_invariant_edit(operation, arguments)
+        if operation in RELATIONSHIP_EDITS and ClassParts(read).holds_relationship_edit(arguments):
+            return True
         if operation in CONCEPT_EDITS and not read.span_is_card and not read.concepts:
             return not arguments.get("rest", "").strip()
         if operation == "new_member":

@@ -372,14 +372,14 @@ def refusal_of(tool: str, path: str, file: str, files: dict[str, str] = FILES, b
     return (type(refused).__name__, is_as_it_was) if refused is not None else ("", False)
 
 
-def refused_with(tool: str, path: str, file: str, files: dict[str, str] = FILES, by_hand: dict[str, str] | None = None, kind: type[PersistentNode] = OoadClass, **arguments: Any) -> tuple[Exception | None, bool]:
-    """The failure tool refuses arguments with, on the class, or the node of kind, at path of files, once each file of
+def refused_with(tool: str, path: str, file: str, files: dict[str, str] = FILES, by_hand: dict[str, str] | None = None, node_kind: type[PersistentNode] = OoadClass, **arguments: Any) -> tuple[Exception | None, bool]:
+    """The failure tool refuses arguments with, on the class, or the node of node_kind, at path of files, once each file of
     by_hand is written by hand after the graph read them, and whether each file is as it was; no failure when the edit is made."""
     shop = ShopOnGraph(files)
     for changed, text in (by_hand or {}).items():
         (shop.root / changed).write_text(text, encoding="utf-8", newline="\n")
     try:
-        shop.edited(kind, path, file, tool, arguments)
+        shop.edited(node_kind, path, file, tool, arguments)
     except Exception as refused:  # noqa: BLE001 - the spec asks which failure it is
         return refused, all(shop.text_of(file) == text for file, text in {**files, **(by_hand or {})}.items())
     finally:

@@ -84,7 +84,16 @@ class ClassParts:
 
     ## relationships
 
+    def holds_relationship_edit(self, arguments: dict[str, Any]) -> bool:
+        """Whether the class leaves an edit of a relationship to its card: code writes a property's relationship as a
+        comment above the field that declares it, and a property its code shows by a getter has no such field, so the
+        card alone keeps the relationship there."""
+        member = self._member(arguments["named_before"]["member"])
+        return member is None or (_is_getter(member) and not self._class.span_is_card)
+
     def _relationship_edited(self, member: "Property | Operation", operation: str, arguments: dict[str, Any]) -> None:
+        if _is_getter(member):
+            raise ClassPartNotEditable(self._class, operation, f"its code shows {member.name} by a getter, which keeps no relationship: list {member.name} on the class's card first")
         if not isinstance(member, Property):
             raise ClassPartNotEditable(self._class, operation, f"{member.name} is an operation, and a relationship is a property's")
         if (operation == "new_relationship") == bool(member.stereotype):
@@ -277,6 +286,11 @@ class DependencyLinks(WrittenLinks):
 
     def taken(self, moved: "MovedInGraph", node: "PersistentNode", links: list[str]) -> None:
         """Nothing here: the graph reads the class's file again, which gives its node each arrow it now writes."""
+
+
+def _is_getter(member: "Property | Operation") -> bool:
+    """Whether member is a property code shows by a getter, `@property def count(self)`."""
+    return isinstance(member, Operation) and member.is_property
 
 
 def members_named(names: list[str]) -> str:
