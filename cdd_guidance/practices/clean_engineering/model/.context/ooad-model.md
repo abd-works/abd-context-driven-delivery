@@ -256,6 +256,102 @@ The places of one code file that name a member, and whose member each names: the
 
 The members of one name that override one another, above and below the member renamed, which are renamed with it; a class whose base the code does not tell is named in the answer instead (member_overrides.py).
 
+## PackageImports
+
+The imports of one Python file as they read once a package is moved, the file itself among what may move (python/package_imports.py).
+
+## TypingNames
+
+The names that type an object in a Python file: each parameter, field, local and function, followed to the values the file gives it (python/typing_names.py).
+
+## CardHeadings
+
+The headings of a project's markdown documents and the links that lead to them: which card a link names, and each link that follows a heading an edit gives other words (card_headings.py).
+
+## CardCalls
+
+The calls on every model document of a member, and of those that override it, on an object of the class that declares it, which a rename of the member writes its new name on (card_calls.py).
+
+## MemberReach
+
+The files that may name a member on an object of the class that declares it, or of one it is shared with, told by the names each file writes, so a rename reads no other file (member_reach.py).
+
+## ParameterList
+
+The parameters of one operation between their brackets in the code, written again with every parameter an edit leaves, and every comment, where a person put it (parameter_list.py).
+
+## NamesLeft
+
+The lines that still write the old name of a class or a member once it is renamed, which the rename names in its answer: found before the rename, while the code and the cards say what each name means (names_left.py).
+
+## TextOfCode
+
+The lines of one code file told apart, where a place is code and where a string or a comment, read from the text alone, so a file the graph has not read can be searched (names_left.py).
+
+## ImportsLeft
+
+The lines that still take a class from the file it was declared in once it is moved to another, which the move names in its answer (names_left.py).
+
+## FolderNode
+
+What a module and a package share as folders of the project: the node tools that add a class or a package in it, rename it and move it, with everything in it and each import, link and setting that names it (folder_node.py).
+
+## Package
+
+A folder of code with no module card, in a module or in another package. No drawing shows it, and it is removed only once it holds no code but the file that opens it (package.py).
+
+## ModuleMove
+
+A module or a package moved or renamed with its whole folder: every change to the project's files is worked out before the first is written, the move is refused when one cannot follow, and a write that fails puts back what was moved (module_move.py).
+
+## MovedCards
+
+The text of each document once cards are taken to the end of the model document that describes their classes' new folder: each link to one of them, and each link it writes, leads where it led (moved_cards.py).
+
+## CardsOfFolder
+
+The cards that leave their model document as a folder moves: those of the classes its code declares, in a document outside the folder that describes it no more where it goes (moved_cards.py).
+
+## MovedFolder
+
+A folder that goes from one place in the project to another, and what each file says once it is there: its imports, its links, the dependencies a module card names and the settings that name the folder (moved_folder.py).
+
+## ProjectTexts
+
+The texts of a project's files as the graph's edits leave them, and those that name a folder (project_texts.py).
+
+## ModuleDrawings
+
+The drawings that show a module or the classes of its folder: what each drew before a move or a rename, kept with the change, and each drawn again after it, every cell a person placed where it was (module_drawings.py).
+
+## BoxesOnDrawing
+
+The boxes of one drawing's text, each measured from the page's corner, by its cell's id; the draw.io diagram and the whiteboard each read and write them in their own way (module_boxes.py).
+
+## ModuleBoxes
+
+Where the box of each module stands on a modules drawing once one is moved or added: the moved box inside its new parent's, which grows to hold it, and every other box where a person placed it (module_boxes.py).
+
+## NewModule
+
+A module added to a module's folder by its card, which holds its purpose (module_card_files.py).
+
+## ModuleRemoval
+
+A module taken away: its card goes, and every other file of its folder stays, named in the answer. Refused while its folder holds code or another module, or another module's card depends on it (module_card_files.py).
+
+## NewPackage
+
+A package added to the folder of a module or a package by the one file that opens it, in the language of the nearest code (package_files.py).
+
+## PackageRemoval
+
+A package taken away: the file that opens it goes, and every other file of its folder stays, named in the answer. Refused while the folder holds other code or other code imports it (package_files.py).
+
+## NewClass
+
+A class added to the folder of a module or a package: declared in a file of the folder named for it, or in a code file given, and described on the model document nearest above the folder. Refused before anything is written when the folder has a class of that name or the file is no code file of it (new_class.py).
+
 ## HandedObjects
 
 The objects a Python expression may answer one of: those it is handed when it calls a function that may hand one back (python/handed_objects.py).
