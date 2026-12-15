@@ -484,7 +484,8 @@ class MarkdownStory(OutlinedNode, Story):
         if not self.backgrounds:
             self.backgrounds = list(carried)
         else:
-            self.backgrounds[0].steps = list(carried[0].steps)
+            named, held = carried[0], self.backgrounds[0]
+            held.name, held.source, held.steps = named.name, named.source, list(named.steps)
 
     def _take_background_examples(self, scenario: Scenario) -> bool:
         took = False
@@ -871,8 +872,7 @@ class MarkdownStoryMap(StoryMap):
         story = MarkdownStory(section.name, len(holder.stories) + 1, StoryType.USER)
         read_at(story, file, section.line)
         section.give_notes(story)
-        if section.background.steps or section.background.examples:
-            story.backgrounds = [section.background]
+        story.backgrounds = section.backgrounds_written
         for scenario in section.scenarios:
             story.scenarios.append(scenario)
         if section.heading_line is not None:

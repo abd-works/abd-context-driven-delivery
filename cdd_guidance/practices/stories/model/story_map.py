@@ -170,13 +170,13 @@ MOST_SCENARIOS = 7
 NON_BREAKING_SPACE = "\xa0"
 
 
-def _given_in(line: str, owner: "StoryNode") -> Tuple[str, str]:
+def _given_in(line: str, owner: "StoryNode", operation: str = "new_background") -> Tuple[str, str]:
     """The keyword and the words of a given written as line, ``Given an empty Cart``, ``*And* a Customer``, or its words
     alone, which are a Given's; refused with StoryMapEditRefused when it says nothing or opens with When or Then."""
     found = _GIVEN_LINE.match(line.strip())
     keyword, text = (found.group(1).capitalize(), found.group(2).strip()) if found is not None else ("Given", line.strip())
     if not text or keyword in ("When", "Then"):
-        raise StoryMapEditRefused(owner, "new_background", f"{line!r} is no given: a background says only what is given")
+        raise StoryMapEditRefused(owner, operation, f"{line!r} is no given: a background says only what is given")
     return keyword, text
 
 
@@ -1550,12 +1550,24 @@ class Step(CodeHeld):
         return self.rename(words)
 
     def _refuse_in_a_background(self, operation: str) -> None:
-        """Refuse operation with StoryMapEditRefused on a given of a background, whose words alone an edit changes."""
+        """Refuse operation with StoryMapEditRefused on a given of a background, which keeps its place and its keyword."""
         if isinstance(self._held_in, Background):
-            raise StoryMapEditRefused(self, operation, "a given of a background is said anew with step.rename; to add, move or take out one, remove the background and add it again with the givens it should have")
+            raise StoryMapEditRefused(self, operation, "a given of a background keeps its place and its keyword: step.rename says it anew, step.remove takes it out, and background.new_given or step.new_continuation adds one")
 
     def _refuse_leaving(self) -> None:
         self._refuse_in_a_background("move")
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> "StoryMap":
+        """Take this step, with the And and But lines chained onto it, off its scenario or background, in its scenarios
+        file and in each story test, the code of the other steps kept; return the story map. Each link from another
+        practice's file to a step after it is rewritten to the step's new place. The only given of a background is
+        refused with StoryMapEditRefused: background.remove takes the background out."""
+        if isinstance(self._held_in, Background):
+            return self._held_in.save_given_taken(self)
+        return super().remove()
 
     @mcp
     @agent_tool
@@ -1636,7 +1648,8 @@ class Step(CodeHeld):
         """Chain an And or But line (keyword) saying text onto this step, after the lines chained onto it already; save
         its story map and return it. Every practice linking its scenario's steps is told (*LinksFollowed*), so a UX
         interaction pairing the When this step answers takes the new line among its Thens."""
-        self._refuse_in_a_background("new_continuation")
+        if isinstance(self._held_in, Background):
+            return self._held_in.save_given_continued(self, keyword, text)
         followed = self.story_map.opened.links_followed()
         continued = self.continue_with(keyword, text)
         return followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited())
@@ -1665,6 +1678,10 @@ class Step(CodeHeld):
                 said = {"name": background.recorded_name, "at": _step_lines(background.steps).index(self), "text": self.words_in_code}
                 return background.parent.rendered_in_code(background.parent.read_path, format, "given_said", said)
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code})
+        if isinstance(self._held_in, Background) and change.operation == "new_continuation":
+            return self._held_in.given_written_in_code(format, change.arguments["keyword"].strip().capitalize(), change.arguments["text"].strip(), self._held_in.place_of(self)[0])
+        if isinstance(self._held_in, Background) and change.operation == "remove":
+            return self._held_in.given_taken_in_code(format, change.node_path, change.node_name)
         if change.operation == "new_continuation":
             return self._continuation_written_in_code(format)
         if change.operation == "remove":
@@ -1708,6 +1725,8 @@ class Step(CodeHeld):
         d5c47813ab39)."""
         if not Format(format).is_code or change.written_at.cards.get(format):
             return super().removal_replayed_in(graph, change, format, call)
+        if Background.holds_given_of(graph, change, call):
+            return Background.given_replayed_out(graph, change, format, call)
         written = all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
         outline = Scenario.load(change.file, scenario_path_of(change.node_path), call=call)
         return (not outline.is_outline or outline.runs_in(format).step_edited(outline, change)) and written
@@ -1921,9 +1940,10 @@ class Grounded(CodeHeld):
 
     def added(self, kind: str, name: str, before: str = "", fields: Optional[Dict[str, Any]] = None) -> "StoryNode":
         """Add a background called name, its givens each a line such as ``Given an empty Cart`` or ``And a Customer``, to
-        this node, the last one it starts from, in its scenarios file and in each story test that writes it; answer this
-        node. A background its scenarios share, or a scenario's own, is called background and is the only one of that
-        name. Refused with StoryMapEditRefused when it has no given, or the node holds a background of that name."""
+        this node, the only one it starts from, in its scenarios file and in each story test that writes it; answer this
+        node. A background its scenarios share, or a scenario's own, is called background. Refused with
+        StoryMapEditRefused when it has no given, or the node has a background of its own already, since a read of the
+        file takes one for each story and each scenario."""
         if before:
             raise StoryMapEditRefused(self, "new_background", "a background is written after the ones its node holds already")
         said = [_given_in(line, self) for line in (fields or {}).get("givens", [])]
@@ -1932,36 +1952,30 @@ class Grounded(CodeHeld):
         called = name.strip().lower() if isinstance(self, Scenario) or name.strip().lower() == SHARED_BACKGROUND else name.strip()
         if isinstance(self, Scenario) and called != SHARED_BACKGROUND:
             raise StoryMapEditRefused(self, "new_background", f"a scenario's own background has no name of its own: call it {SHARED_BACKGROUND}")
-        shown = self.story_map.opened.grounds_of(self)
-        if any(background.recorded_name == called for background in shown):
-            raise StoryMapEditRefused(self, "new_background", f"{self.name} already starts from a background called {called}")
+        shown = next((background for background in self.story_map.opened.grounds_of(self) if background.steps), None)
+        if shown is not None:
+            raise StoryMapEditRefused(self, "new_background", f"{self.name} already starts from a background called {shown.recorded_name}, and has one at most: add each given to that one with background.new_given")
         self.story_map.opened.save_section(self, lambda lines: lines.background_put(called, said))
         return self.now()
 
     def background_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Put the background change added first in this node's block in each story test of format
         (``rendered_in_code``); whether each took it."""
-        said = [_given_in(line, self) for line in json.loads(change.arguments.get("givens") or "[]")]
         added = type(self).background_class(change.arguments["name"].strip())
-        for keyword, text in said:
-            if keyword == "Given":
-                added.steps = [*added.steps, type(added).step_class(text, StepType.GIVEN, len(added.steps) + 1)]
-            else:
-                added.steps[-1].continue_with(keyword, text)
-        return self.rendered_in_code(self.read_path, format, "background_put", {"background": added})
+        added.give([_given_in(line, self) for line in json.loads(change.arguments.get("givens") or "[]")])
+        return self.rendered_in_code(self.read_path, format, "background_put", {"background": added.said_in_code()})
 
 
 @agent_toolset
 class Background(CodeHeld):
     """The state the scenarios of a story share, or one scenario starts from: its givens, each a step ``step.rename``
-    says anew."""
+    says anew, ``step.new_continuation`` chains an And or a But onto and ``step.remove`` takes out."""
 
     _semantic_type_name = "Background"
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"given": "step.rename"}
+    fact_tools = {"given": "step.rename", "decomposedInto": "new_given"}
     facts_not_edited = {
         "belongsTo": "a background is written under the story or scenario it was added to; add it there instead",
-        "decomposedInto": "a background holds its givens, which are written with it (new_background)",
         "sequential_order": "a background stands above the steps or scenarios that start from it",
         "description_text": "a background says only what is given",
     }
@@ -2011,6 +2025,108 @@ class Background(CodeHeld):
         in each story test; return the story map."""
         return self._save_in_its_section(lambda lines, heading: lines.background_taken(heading))
 
+    @mcp
+    @agent_tool
+    @persisted
+    def new_given(self, given: str) -> "StoryMap":
+        """Add given, a line such as ``Given an open till``, or ``And a Clerk`` for one that continues the last, to this
+        background, after the ones it has, in its scenarios file and in each story test, the code of its other givens
+        kept; return the story map. Refused with StoryMapEditRefused when it says a When or a Then."""
+        return self._given_saved(len(_step_lines(self.steps)) - 1, *_given_in(given, self, "new_given"))
+
+    def save_given_continued(self, given: "Step", keyword: str, text: str) -> "StoryMap":
+        """Save an And or a But (keyword) saying text chained onto given, one of its steps or a line chained onto one,
+        after the lines chained onto it already."""
+        word = keyword.strip().capitalize()
+        if word not in ("And", "But"):
+            raise StoryMapEditRefused(given, "new_continuation", f"a line that continues a given opens with And or But, not {word}")
+        top = self.steps[self.place_of(given)[0] - 1]
+        return self._given_saved(_step_lines(self.steps).index(_step_lines([top])[-1]), word, text.strip())
+
+    def _given_saved(self, after: int, keyword: str, text: str) -> "StoryMap":
+        return self._save_in_its_section(lambda lines, heading: lines.given_put(heading, after, keyword, text))
+
+    def save_given_taken(self, given: "Step") -> "StoryMap":
+        """Save given, one of its steps or a line chained onto one, taken out with what is chained onto it; refused for
+        the only given it has."""
+        lines, taken = _step_lines(self.steps), _step_lines([given])
+        if len(taken) == len(lines):
+            raise StoryMapEditRefused(given, "remove", "a background says at least one given, and this is its only one: background.remove takes the background out")
+        followed = self.story_map.opened.links_followed()
+        return followed.saved_with(lambda: self._save_in_its_section(lambda section, heading: section.givens_taken(heading, lines.index(given), len(taken))))
+
+    def place_of(self, given: "Step") -> Tuple[int, int]:
+        """The given of its own that given is, or is chained onto, counted from 1, and given's place in its chain, 0 for
+        the given itself."""
+        top, chain = next((at, chain) for at, step in enumerate(self.steps, start=1) if given in (chain := _step_lines([step])))
+        return top, chain.index(given)
+
+    def give(self, givens: List[Tuple[str, str]]) -> None:
+        """Take givens, each a keyword and what it says, as the steps it says last, an And or a But chained onto the one
+        before it."""
+        for keyword, text in givens:
+            if keyword == "Given":
+                self.steps = [*self.steps, type(self).step_class(text, StepType.GIVEN, len(self.steps) + 1)]
+            else:
+                self.steps[-1].continue_with(keyword, text)
+
+    @classmethod
+    def removal_replayed_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> bool:
+        """Write change, the removal of a background, in format, as graph replays its log: in a story test, its block
+        taken out of the story's or the scenario's that starts from it (``rendered_in_code``), wherever later changes
+        left that one; in any other format as every node writes a removal. A story test's background is held on the
+        scenarios file's node, so the change keeps no place in code for ``removed_from_code``."""
+        if not Format(format).is_code or change.written_at.cards.get(format):
+            return super().removal_replayed_in(graph, change, format, call)
+        owner = cls._part_since(graph, change, change.node_path.rpartition("/")[0], call)
+        return owner is None or owner.rendered_in_code(owner.read_path, format, "background_taken", {"name": change.node_name})
+
+    @classmethod
+    def holds_given_of(cls, graph: Any, change: NodeChange, call: ToolCall) -> bool:
+        """Whether change is of a given of a background: one its story heads by a name, or one called background."""
+        holder = scenario_path_of(change.node_path)
+        return holder.rpartition("/")[2] == SHARED_BACKGROUND or isinstance(cls._part_since(graph, change, holder, call), cls)
+
+    @classmethod
+    def given_replayed_out(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> bool:
+        """Write change, the removal of a given, in each story test of format that writes its background; one whose
+        background was taken out later goes with it."""
+        holder = scenario_path_of(change.node_path)
+        background = cls._part_since(graph, change, holder, call)
+        return background is None or background.given_taken_in_code(format, f"{background.read_path}{change.node_path[len(holder):]}", change.node_name)
+
+    @staticmethod
+    def _part_since(graph: Any, change: NodeChange, path: str, call: ToolCall) -> "StoryNode | None":
+        """The part that stood at path when change was made, where later changes left it; none once one removed it."""
+        now = graph.where_since(path, change.file, change.position)
+        if now is None:
+            return None
+        graph.reads.open_path(change.practice, now[0])
+        return StoryMap.load(now[1], call=call).part_with(now[0])
+
+    def said_in_code(self) -> "Background":
+        """A copy of it whose givens say their words as a story test in code does, without their links."""
+        said = self.clone()
+        for step in _step_lines(said.steps):
+            step.text = step.words_in_code
+        return said
+
+    def given_written_in_code(self, format: str, keyword: str, text: str, chained_onto: int = 0) -> bool:
+        """Put a given saying text in it in each story test of format that writes it (``rendered_in_code``): a Given
+        after the others, an And or a But after the chain of the given chained_onto counts from 1, the last one's when it
+        is 0; whether each took it."""
+        written = type(self)(self.recorded_name)
+        written.give([("Given", text)] if keyword == "Given" else [("Given", "what it continues"), (keyword, text)])
+        return self.parent.rendered_in_code(self.parent.read_path, format, "given_put", {"name": self.recorded_name, "background": written.said_in_code(), "chained_onto": chained_onto})
+
+    def given_taken_in_code(self, format: str, path: str, name: str) -> bool:
+        """Take the given that stood at path, ``.../background/step-1/step-2`` for one chained onto the first, and was
+        called name, out of it in each story test of format that writes it; whether each did."""
+        places = [_place_named(part) for part in path.removeprefix(f"{self.read_path}/").split("/")]
+        kept = [step.words_in_code for step in _step_lines(self.steps) if step.name not in name]
+        said = {"name": self.recorded_name, "given": places[0], "chained": places[1] if len(places) > 1 else 0, "kept": kept}
+        return self.parent.rendered_in_code(self.parent.read_path, format, "given_taken", said)
+
     def save_given_said(self, given: "Step") -> "StoryMap":
         """Save what given, one of its steps or a line chained onto one, now says."""
         at = _step_lines(self.steps).index(given)
@@ -2023,10 +2139,12 @@ class Background(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the background's edit in the block of its story or scenario in each story test of format: taken out, or
-        called by its new name (``rendered_in_code``)."""
+        called by its new name, or given one more (``rendered_in_code``)."""
         owner = change.node_path.rpartition("/")[0]
         if change.operation == "remove":
             return self.parent.rendered_in_code(owner, format, "background_taken", {"name": change.node_name})
+        if change.operation == "new_given":
+            return self.given_written_in_code(format, *_given_in(change.arguments["given"], self, "new_given"))
         if change.operation == "rename":
             # A story test names a background by what it starts, not by its heading, so its name is written nowhere there.
             return True

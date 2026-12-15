@@ -8,6 +8,7 @@ import json
 import re
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
+from cdd_guidance.practices.stories.model.givens_in_code import GIVEN_COMMENT, GivensInCode
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, story_description, story_notes_lines
 
 if TYPE_CHECKING:
@@ -23,9 +24,6 @@ _SHARED_EXAMPLES = "background-examples:"
 _BACKGROUND_BLOCK = re.compile(r"^\s*(?:with background\.(?P<attribute>\w+)\s*:|background\(\s*(?:['\"](?P<called>\w+)['\"])?)")
 # A background a story test writes as comments, as Python writes a scenario's own.
 _BACKGROUND_COMMENT = re.compile(r"^\s*(?:#|//)\s*background:\s*(?P<name>.*?)\s*$")
-_GIVEN_COMMENT = re.compile(r"^(?P<lead>\s*(?:#|//)\s*background-step:\s*(?:Given|And|But)\s*\|\s*)(?P<text>.*)$")
-# A given of a background's block: its call up to its words, and its words in their quotes.
-_GIVEN_CALL = re.compile(r"^(?P<lead>\s*(?:with\s+)?(?:given|and_|but_|\}?\)?\.(?:and|but))\(\s*)(?P<words>(?P<quote>['\"`])(?:\\.|(?!(?P=quote)).)*(?P=quote))")
 
 
 class SectionInCode:
@@ -34,7 +32,7 @@ class SectionInCode:
     when the block writes nothing the edit changes and has no place for it."""
 
     # The edits a section takes, by the name a span is told them by.
-    EDITS = ("described", "shared_examples_written", "background_put", "background_taken", "given_said")
+    EDITS = ("described", "shared_examples_written", "background_put", "background_taken", "given_said", "given_put", "given_taken")
 
     def __init__(self, span: "SpanAsRead", is_scenario: bool) -> None:
         self._span = span
@@ -74,7 +72,7 @@ class SectionInCode:
         """background put in first in its block."""
         writing = self._span.writing
         inner = self._inner
-        written = writing.scenario_background_lines(background, "") if self._is_scenario else _outdented(writing.story_background_lines(background))
+        written = self._background_written(background)
         at = self._first_inside
         parted = [""] if not self._is_scenario and writing.scenario_gap and at < len(self._lines) and self._lines[at].strip() else []
         return [*self._lines[:at], *(f"{inner}{line}" if line else line for line in written), *parted, *self._lines[at:]]
@@ -89,20 +87,36 @@ class SectionInCode:
             last += 1
         return [*self._lines[:first], *self._lines[last + 1:]]
 
-    def _given_said(self, name: str, at: int, text: str) -> List[str]:
+    def _given_said(self, name: str, at: int, text: str) -> Optional[List[str]]:
         """The words of the at-th given of the background called name written as text; a block that writes no such given
-        is left."""
-        found = self._background(name)
-        givens = [line for line in range(found[0], found[1] + 1) if _GIVEN_CALL.match(self._lines[line]) or _GIVEN_COMMENT.match(self._lines[line])] if found else []
-        if at < len(givens):
-            line = givens[at]
-            said = _GIVEN_COMMENT.match(self._lines[line])
-            if said is not None:
-                self._lines[line] = f"{said.group('lead')}{text}"
-            else:
-                call = _GIVEN_CALL.match(self._lines[line])
-                self._lines[line] = f"{call.group('lead')}{self._span.writing.quoted(text)}{self._lines[line][call.end():]}"
+        is left, and one whose given names its words has no place for them."""
+        givens = self._givens(name)
+        return self._lines if givens is None or givens.said(at, text) else None
+
+    def _given_put(self, name: str, background: "Background", chained_onto: int) -> Optional[List[str]]:
+        """The last given of background put in the background called name (*GivensInCode* ``put``); a block that writes
+        no background is left, and one whose background has no given to put it after has no place for it."""
+        givens = self._givens(name)
+        if givens is None:
+            return self._lines
+        return self._lines if givens.put(self._background_written(background), chained_onto) else None
+
+    def _given_taken(self, name: str, given: int, chained: int, kept: List[str]) -> List[str]:
+        """The given at that place of the background called name taken out with what is chained onto it (*GivensInCode*
+        ``taken``)."""
+        givens = self._givens(name)
+        if givens is not None:
+            givens.taken(given, chained, kept)
         return self._lines
+
+    def _givens(self, name: str) -> Optional[GivensInCode]:
+        found = self._background(name)
+        return GivensInCode(self._lines, *found, self._span.writing) if found is not None else None
+
+    def _background_written(self, background: "Background") -> List[str]:
+        """background as a block of its kind writes it, with no indent."""
+        writing = self._span.writing
+        return writing.scenario_background_lines(background, "") if self._is_scenario else _outdented(writing.story_background_lines(background))
 
     def _background(self, name: str) -> Optional[Tuple[int, int]]:
         """The first and last line of the background called name: the one whose block or comment names it, else its only
@@ -113,7 +127,7 @@ class SectionInCode:
         return called[0][:2] if called else None
 
     def _comment_end(self, at: int) -> int:
-        while at + 1 < len(self._lines) and _GIVEN_COMMENT.match(self._lines[at + 1]):
+        while at + 1 < len(self._lines) and GIVEN_COMMENT.match(self._lines[at + 1]):
             at += 1
         return at
 

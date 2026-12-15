@@ -16,6 +16,8 @@ _LINE_BREAK = "  "
 _NOTE = re.compile(r"^>\s?")
 # A step's line up to the first of its words: ``*Given* `` or ``- Given ``.
 _STEP_OPENED = re.compile(r"^\s*(?:\*(?:Given|When|Then|And|But)\*|[-*]\s+(?:Given|When|Then|And|But)\b)\s*", re.IGNORECASE)
+# What opens a step written as a bullet, up to its keyword.
+_BULLET = re.compile(r"^\s*[-*]\s+(?=(?:Given|When|Then|And|But)\b)", re.IGNORECASE)
 _FENCE = "```"
 # The line that opens and closes a file's front matter.
 _FRONT_MATTER = "---"
@@ -91,6 +93,28 @@ class SectionLines:
         """Write text as what the at-th given of the background headed at line heading says, its keyword kept."""
         line = self._steps_of(heading)[at]
         self.lines[line] = _said(self.lines[line], text)
+
+    def given_put(self, heading: int, after: int, keyword: str, text: str) -> None:
+        """Put in a given saying text after the given at after, counted from 0, of the background headed at line
+        heading, written as that one is: in italics, or as a bullet."""
+        steps = self._steps_of(heading)
+        above = self.lines[steps[after]]
+        if _BULLET.match(above):
+            written = f"{_BULLET.match(above).group(0)}{keyword} {text}"
+        else:
+            written = _steps_written([(keyword, text)])[0] + (_LINE_BREAK if after + 1 < len(steps) else "")
+            self.lines[steps[after]] = above.rstrip() + _LINE_BREAK
+        self.lines.insert(self._fence_after(steps[after]) + 1, written)
+
+    def givens_taken(self, heading: int, at: int, count: int) -> None:
+        """Take out count givens of the background headed at line heading, from the one at at, counted from 0, each with
+        the fence under it."""
+        steps = self._steps_of(heading)
+        is_last = at + count >= len(steps)
+        end = self._fence_after(steps[-1]) + 1 if is_last else steps[at + count]
+        del self.lines[steps[at]:end]
+        if is_last and at:
+            self.lines[steps[at - 1]] = self.lines[steps[at - 1]].rstrip()
 
     def _steps_of(self, heading: int) -> List[int]:
         """The line of each step under the heading at line heading, up to the blank line that closes them, a fence

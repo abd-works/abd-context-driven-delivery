@@ -76,6 +76,17 @@ class StorySection:
         if not story.notes and self.notes:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
+    @property
+    def backgrounds_written(self) -> List[Background]:
+        """The backgrounds its story starts from as the section writes them: the one its scenarios share, then the one it
+        heads by a name, which holds the story's examples when the shared one says nothing."""
+        shared, named = self.background, list(self.story_backgrounds or [])
+        if named and not shared.steps:
+            for name, example in shared.examples.items():
+                named[0].examples[name] = example
+            return named
+        return [*([shared] if shared.steps or shared.examples else []), *named]
+
     def names(self, story: Story, story_path: str) -> bool:
         """Whether this section holds story's scenarios: it is at story_path, the story's path as read (``path_by``),
         which the caller works out once for every section it asks, or the story was read from this section's heading,
@@ -255,7 +266,7 @@ class BackgroundReading:
         return self.story if self.story_open and self.story is not None else self.shared
 
     def give(self, scenario: Scenario, section: StorySection) -> None:
-        """The scenario's background (its own, else a copy of the shared one), and the story's own to its section."""
+        """The scenario's backgrounds (a copy of the shared one, then its own), and the story's own to its section."""
         backgrounds = self._scenario_backgrounds()
         if backgrounds:
             scenario.backgrounds = backgrounds
@@ -264,14 +275,11 @@ class BackgroundReading:
         self.local = None
 
     def _scenario_backgrounds(self) -> List[Background]:
-        """The scenario's own background, taking the shared examples when it has none; else a copy of the shared one
-        when it holds anything; else none."""
-        local = self.local
-        if local is not None and (local.steps or local.examples):
-            if not local.examples and self.shared.examples:
-                local.examples = self.shared.examples.clone(local)
-            return [local]
-        return [self._shared_copy()] if self.shared.steps or self.shared.examples else []
+        """What the scenario starts from: a copy of the shared background, then the scenario's own, which its story test
+        runs after it. The shared one holds its story's examples, whether or not it has steps."""
+        shared = [self._shared_copy()] if self.shared.steps or self.shared.examples else []
+        own = [self.local] if self.local is not None and (self.local.steps or self.local.examples) else []
+        return [*shared, *own]
 
     def _shared_copy(self) -> Background:
         """A copy of the shared background for one scenario, read where the shared one was."""
