@@ -375,7 +375,7 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         the fidelity that creates modules. The drawings rendered from them are at the same fidelity (*DrawnDocuments*):
         a model document's drawio and whiteboard beside it, and the project's drawings of its modules for a module."""
         shown = super().fidelities_shown(node)
-        card = str(node.get_fact(CARD_FACT, "") or "") if node.type in FOLDER_TYPES else ""
+        card = str(node.get_fact(CARD_FACT, "") or "") if node.type == "Module" else ""
         if card:
             shown[card] = self.creating_fidelity(node)
         drawn = self._drawn_documents()

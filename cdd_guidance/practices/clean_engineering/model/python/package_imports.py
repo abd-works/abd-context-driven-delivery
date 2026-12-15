@@ -79,9 +79,9 @@ class PackageImports:
     def _from_rewritten(self, lines: list[str], statement: ast.ImportFrom) -> None:
         module, at = self._absolute(statement), statement.lineno - 1
         moved = self._moved(module)
-        package = next((alias for alias in statement.names if moved is None and self._moved(f"{module}.{alias.name}") is not None), None)
-        if package is not None:
-            self._package_taken_apart(lines, statement, package, module)
+        taken = [alias for alias in statement.names if moved is None and self._moved(f"{module}.{alias.name}") is not None]
+        if taken:
+            self._package_taken_apart(lines, statement, taken, module)
             return
         if statement.level and self._file != self._now:
             holder, holder_now = self._reached(statement, self._file), self._reached(statement, self._now)
@@ -95,16 +95,17 @@ class PackageImports:
             return
         lines[at] = re.sub(r"(\bfrom\s+)[.\w]+(\s+import\b)", rf"\g<1>{moved or module}\g<2>", lines[at], count=1)
 
-    def _package_taken_apart(self, lines: list[str], statement: ast.ImportFrom, package: ast.alias, module: str) -> None:
-        """Write `from ordering import basket, other` as an import of the package where it is now, under the name the
-        file reads it by, and one of the other names, with what stood beside it."""
+    def _package_taken_apart(self, lines: list[str], statement: ast.ImportFrom, taken: list[ast.alias], module: str) -> None:
+        """Write `from ordering import basket, other` as an import of the package where it is now, under each name the
+        file reads it by (taken), as `basket, basket as chosen` gives it two, and one of the other names, with what
+        stood beside it."""
         indent = lines[statement.lineno - 1][: statement.col_offset]
         ending = "\r\n" if lines[statement.lineno - 1].endswith("\r\n") else "\n"
-        holder, _, name = self._moved(f"{module}.{package.name}").rpartition(".")
-        bound = package.asname or package.name
-        spelled = name if name == bound else f"{name} as {bound}"
+        holder, _, name = self._moved(f"{module}.{taken[0].name}").rpartition(".")
+        bound = [alias.asname or alias.name for alias in taken]
+        spelled = ", ".join(name if name == each else f"{name} as {each}" for each in bound)
         written = [f"{indent}from {holder} import {spelled}" if holder else f"{indent}import {spelled}"]
-        kept = [f"{alias.name} as {alias.asname}" if alias.asname else alias.name for alias in statement.names if alias is not package]
+        kept = [f"{alias.name} as {alias.asname}" if alias.asname else alias.name for alias in statement.names if alias not in taken]
         if kept:
             written.insert(0, f"{indent}from {module} import {', '.join(kept)}")
         lines[statement.lineno - 1: statement.end_lineno] = [f"{line}{ending}" for line in with_what_stood_beside(written, lines, statement, indent)]
