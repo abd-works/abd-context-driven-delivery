@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import unquote
 
+from harness.annotations.name import Name
 from harness.graph.skipped_folders import CONTEXT_FOLDER, WALKS, scanned_files
 from harness.markdown.markdown import MarkdownText
 
@@ -43,10 +44,12 @@ class MovedCards:
         self._order: dict[str, list[CardAt | None]] = {document: [CardAt(document, at) for at in range(1, len(lines) + 1)] for document, lines in self._lines.items()}
         for target in dict.fromkeys(cards.values()):
             self._taken_to(target, sorted(card for card, to in cards.items() if to == target))
-        anchored = {document: _anchors("\n".join(lines)) for document, lines in self._lines.items()}
+        self._leads = self._headings_followed()
+
+    def _headings_followed(self) -> dict[tuple[str, str], tuple[str, str]]:
+        """Where each heading a link may lead to is after the move, by the document and the anchor the link names."""
         then = {self._order[document][line - 1]: (document, anchor) for document in self._order for anchor, line in _anchors("\n".join(map(self._line, self._order[document]))).items()}
-        # Where each heading a link may lead to is after the move, by the document and the anchor the link names.
-        self._leads = {(document, anchor): then[CardAt(document, line)] for document, anchors in anchored.items() for anchor, line in anchors.items()}
+        return {(document, anchor): then[CardAt(document, line)] for document, lines in self._lines.items() for anchor, line in _anchors("\n".join(lines)).items()}
 
     @property
     def documents(self) -> list[str]:
@@ -120,10 +123,16 @@ def document_describing(root: Path, folder: str) -> str | None:
     """The model document nearest above folder, a folder by its path from the project at root, or in it; none when none
     is."""
     for each in (PurePosixPath(folder), *PurePosixPath(folder).parents):
-        found = sorted((root / each / CONTEXT_FOLDER).glob(MODEL_DOCUMENTS))
-        if found:
-            return found[0].relative_to(root).as_posix()
+        if found := model_document_in(root / each):
+            return found.relative_to(root).as_posix()
     return None
+
+
+def model_document_in(folder: Path) -> Path | None:
+    """The model document of folder: the one named for it where it has several, as `harness/graph` has `graph-model.md`
+    beside two of its parts; else the first; none when it has none."""
+    found = sorted((folder / CONTEXT_FOLDER).glob(MODEL_DOCUMENTS))
+    return next((each for each in found if each.name == f"{Name(folder.name).kebab}{MODEL_DOCUMENTS[1:]}"), next(iter(found), None))
 
 
 def leaves_its_document(document: str, folder: str) -> bool:

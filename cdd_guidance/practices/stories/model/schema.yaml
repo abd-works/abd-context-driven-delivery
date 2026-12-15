@@ -55,7 +55,7 @@ increment:
 story:
   fidelity: story_map
   belongsTo: [subEpic | epic]
-  story_type: string
+  story_type: "user" | "system" | "technical"
   actors?: [string]
   domain_terms?: [string]
   evidence?: [string]

@@ -29,6 +29,7 @@ What belongs here: an overrun that stops nobody's work. What does not: anything 
 **Calls over their limit but under 10 seconds** (server log, 2026-12-15)
 - graph.batch of 1 to 11 edits: 2 to 9 seconds, limits 1 and 3 seconds.
 - ooad-class.rename of a class named in 16 files: 7.5 seconds, limit 5 seconds.
+- A batch of 13 class edits takes 7 seconds, one of 5 takes 5, after the fixes of 2026-12-15 (22cbc5aa2, 7a6509146). Most of what is left: when a member gets another name, the graph reads each card and file that names the old one and then the edited card again, 2 to 4 seconds (ClassReferences.cards_read and CardCalls, Clean Engineering).
 
 **Cases no real code holds, or one or two places do** (counted 2026-12-15)
 - Moving a module neither rewrites nor names a Python import continued with a backslash, or written on the line of its `if`. None in real code.

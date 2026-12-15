@@ -5,18 +5,19 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterator
 
 from harness.graph.graph_sources import GraphSources
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
+    from harness.graph.graph_manifest import GraphManifest
     from harness.graph.node_filter import Filter
     from harness.guidance.guidance import PracticeGuidance
 
 # How many of the files an answer names; it counts the rest.
 _NAMED = 5
-_NOT_CHECKED, _NOT_SHOWN, _NOT_READ, _UNREAD = "not checked", "with broken rules not shown", "no graph rule ran on", "not read"
+_NOT_CHECKED, _NOT_SHOWN, _NOT_READ, _UNREAD, _CHANGED = "not checked", "with broken rules not shown", "no graph rule ran on", "not read", "changed since the whole check"
 
 
 def _counted(files: list[str], what: str) -> str:
@@ -35,12 +36,31 @@ class FilesNotRead:
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
         self._reads_it: dict[tuple[str, Path], bool] = {}
+        # Whether a practice has a file not read yet, by its key, while the graph reads no file.
+        self._is_any: dict[str, bool] = {}
+        self._told_at: GraphManifest | None = None
 
     def of(self, practice: PracticeGuidance) -> list[Path]:
-        reads = self._graph.reads
-        return [file for file in GraphSources(self._graph).files_of([practice.key]) if not reads.has_read(file) and self._is_read_by(practice, file)]
+        return list(self._unread(practice))
 
-    def _is_read_by(self, practice: PracticeGuidance, file: Path) -> bool:
+    def is_any_of(self, practice: PracticeGuidance) -> bool:
+        """Whether practice has a file the graph has not read yet, told once for each read of the graph, since a tree asks
+        it of every node it shows."""
+        manifest = self._graph.manifest
+        if manifest is None:
+            return False
+        if self._told_at is not manifest:
+            self._told_at, self._is_any = manifest, {}
+        if practice.key not in self._is_any:
+            self._is_any[practice.key] = any(True for _file in self._unread(practice))
+        return self._is_any[practice.key]
+
+    def _unread(self, practice: PracticeGuidance) -> Iterator[Path]:
+        reads = self._graph.reads
+        return (file for file in GraphSources(self._graph).files_of([practice.key]) if not reads.has_read(file) and self.is_read_by(practice, file))
+
+    def is_read_by(self, practice: PracticeGuidance, file: Path) -> bool:
+        """Whether practice reads the file at file, read by the graph or not."""
         key = (practice.key, file)
         if key not in self._reads_it:
             self._reads_it[key] = practice.reading.may_read([file])
@@ -67,6 +87,8 @@ class UncheckedFiles:
             said.append(f"{_counted(unchecked, _NOT_CHECKED)}: {_first_of(unchecked)}. A rule broken there is not shown: call validate.validate on them.")
         if broken:
             said.append(f"{_counted(broken, _NOT_SHOWN)}: {_first_of(broken)}. Open them, or read the report of a validate that names them.")
+        if changed := self._changed_since(practice):
+            said.append(f"{_counted(changed, _CHANGED)}: {_first_of(changed)}. What a rule that looks at the whole working copy found may be out of date: call validate.validate on the node's own file.")
         if unread:
             said.append(f"{_NOT_READ[:1].upper()}{_NOT_READ[1:]} {_counted(unread, '').strip()}: {_first_of(unread)}. The graph read no node from {'it' if len(unread) == 1 else 'them'}.")
         return " ".join(said)
@@ -79,7 +101,7 @@ class UncheckedFiles:
             files = self._not_searched(practice)
             return _counted(files, _UNREAD) if files else ""
         unchecked, broken, _unread = self.of(practice)
-        return ", ".join(_counted(files, what) for files, what in ((unchecked, _NOT_CHECKED), (broken, _NOT_SHOWN)) if files)
+        return ", ".join(_counted(files, what) for files, what in ((unchecked, _NOT_CHECKED), (broken, _NOT_SHOWN), (self._changed_since(practice), _CHANGED)) if files)
 
     def of(self, practice: PracticeGuidance) -> tuple[list[str], list[str], list[str]]:
         """The files of practice no check ran its rules on, then those a whole check found a rule broken in that the graph
@@ -103,6 +125,13 @@ class UncheckedFiles:
         if not (wanted.name or wanted.relationships) or not reads.opened_by_names or (wanted.practices and practice.key not in wanted.practices):
             return []
         return [named for file in reads.files_not_read.of(practice) if self._is_reached(named := self._named(file))]
+
+    def _changed_since(self, practice: PracticeGuidance) -> list[str]:
+        """The files changed since the whole check that a rule of practice over the whole working copy reads, wherever the
+        filter's paths lie, since a result there depends on files anywhere."""
+        if not self._graph.reads.opened_by_names or (self._wanted.practices and practice.key not in self._wanted.practices):
+            return []
+        return self._graph.reads.whole_check.files_changed_since(practice)
 
     def _without_nodes(self, practice: PracticeGuidance) -> set[str]:
         """The files a validate named that practice reads by their name and place, and read no node from."""

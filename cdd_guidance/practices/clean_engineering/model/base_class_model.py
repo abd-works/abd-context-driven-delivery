@@ -1772,6 +1772,12 @@ class Module(FolderNode):
         "Empty text takes the fact off the card."
     }
 
+    def value_to_edit(self, fact: str) -> Any:
+        """What its card says of fact, read from the card: the graph keeps only what its rules and links ask of one."""
+        if fact == "name":
+            return super().value_to_edit(fact)
+        return getattr(self.read_in("markdown"), fact, None)
+
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a module: its card's edits are rendered in each format it is written in, code,
         which declares no module, having none to write."""

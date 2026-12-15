@@ -67,6 +67,9 @@ _README = "readme"
 CARD_FACT = "described_in"
 # The classes a folder's production files import, kept on its node by each file's path from the source root.
 IMPORTED_CLASSES_BY_FILE = "imported_classes_by_file"
+# The folder fact that keeps the folders or modules each production file imports, by the file's path, which the folder
+# depends on (``CodeFolders.link``).
+IMPORTED_FOLDERS_BY_FILE = "imported_folders_by_file"
 # The classes each production file no folder read holds imports, kept on the practice's root by the file's path from the
 # source root, with the module that holds the file: the files an edited-file scope leaves out, and the files in no
 # folder, such as a script at the project's root.
@@ -803,7 +806,6 @@ class CodeFolders:
         self._scope = reading.scope if scope is None else scope
         self._modules: dict[str, Module] = self._found(self._scope.folders)
         self._nodes: "dict[str, Node]" = {}
-        self._imports: dict[str, list[str]] = {relative: [] for relative in self._modules}
 
     def public_files(self) -> list[tuple[Module, Path, list[Path]]]:
         """Each folder's Module with its directory and its own public source files."""
@@ -844,7 +846,8 @@ class CodeFolders:
         for key, fact in module.facts.items():
             node.keep_fact(key, fact)
         node.forget_fact(EXEMPT_FACT)
-        self._keep_files_still_there(node, IMPORTED_CLASSES_BY_FILE)
+        for key in (IMPORTED_CLASSES_BY_FILE, IMPORTED_FOLDERS_BY_FILE):
+            self._keep_files_still_there(node, key)
 
     def _keep_files_still_there(self, node: "Node", key: str) -> None:
         """Keep the fact at key only for the files still there; a file deleted or moved away imports nothing, as a read
@@ -866,8 +869,8 @@ class CodeFolders:
                 self._record_outside(relative, module.imported_classes)
             return self._in_graph.root
         if not self._test_code.is_test_code(relative):
-            self._imports[owner].extend(module.dependencies)
-            self._record_imported_classes(self._nodes[owner], relative, module.imported_classes)
+            self._record(IMPORTED_FOLDERS_BY_FILE, self._nodes[owner], relative, sorted(set(module.dependencies)))
+            self._record(IMPORTED_CLASSES_BY_FILE, self._nodes[owner], relative, sorted(module.imported_classes))
         return self._nodes[owner]
 
     def keep_unreadable(self, decided: "dict[str, str | None]") -> None:
@@ -901,18 +904,22 @@ class CodeFolders:
         for relative in sorted(self._modules, key=lambda item: (item.count("/"), item)):
             folder = self._nodes[relative]
             parent = self._enclosing(relative) or self._in_graph.root
-            for imported in self._imported(relative, held):
-                self._graph.edges.relate("dependsOn", folder, imported)
+            imported = self._imported(folder, held)
+            # A folder read before depends no more on what no file of it imports now.
+            index = self._in_graph.edge_index
+            index.drop_edges([edge for edge in index.leaving(folder) if edge.kind == "dependsOn" and edge.child not in imported])
+            for each in imported:
+                self._graph.edges.relate("dependsOn", folder, each)
             self._graph.edges.link("owns", parent, folder)
             if self._modules[relative].type == "Package":
                 self._graph.edges.relate("belongsTo", folder, parent)
 
-    def _record_imported_classes(self, folder: "Node", relative: str, references: "list[ClassReference]") -> None:
-        """The classes a production file imports, re-exports, or qualifies, each with the module it names it from, kept
-        on its folder by the file's path, so a refresh that reads the file again replaces what it named before and
-        keeps what the folder's other files name."""
-        kept = folder.get_fact(IMPORTED_CLASSES_BY_FILE) if folder.has_fact(IMPORTED_CLASSES_BY_FILE) else {}
-        folder.set_fact(IMPORTED_CLASSES_BY_FILE, {**kept, relative: sorted(references)})
+    def _record(self, key: str, folder: "Node", relative: str, imported: list) -> None:
+        """What a production file imports, kept on its folder at key by the file's path, so a refresh that reads the file
+        again replaces what it named before and keeps what the folder's other files name: the folders, as it writes
+        them, or the classes it imports, re-exports, or qualifies, each with the module it names it from."""
+        kept = folder.get_fact(key) if folder.has_fact(key) else {}
+        folder.set_fact(key, {**kept, relative: imported})
 
     def _record_outside(self, relative: str, references: "list[ClassReference]") -> None:
         """The classes a production file in no folder read imports, such as a script at the project's root, kept on the
@@ -927,15 +934,17 @@ class CodeFolders:
         owner = self._nearest(parent, self._modules) if parent != "." else ""
         return self._nodes[owner] if owner else None
 
-    def _imported(self, relative: str, held: "dict[str, Node]") -> "list[Node]":
-        """The graph folder each of the folder's imports lands in (longest match); imports of the folder itself drop out."""
+    def _imported(self, importer: "Node", held: "dict[str, Node]") -> "list[Node]":
+        """The graph folder each of the importer folder's imports lands in (longest match), whichever read read the file
+        that writes it; imports of the folder itself drop out."""
         found: "dict[str, Node]" = {}
-        for target in self._imports[relative]:
+        by_file = importer.get_fact(IMPORTED_FOLDERS_BY_FILE) if importer.has_fact(IMPORTED_FOLDERS_BY_FILE) else {}
+        for target in {target for targets in by_file.values() for target in targets}:
             parts = target.split("/")
             while parts and "/".join(parts) not in held:
                 parts.pop()
             folder = "/".join(parts)
-            if folder and folder != relative:
+            if folder and folder != importer.source.file:
                 found[folder] = held[folder]
         return [found[folder] for folder in sorted(found)]
 

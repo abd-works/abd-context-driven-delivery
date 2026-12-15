@@ -169,6 +169,10 @@ class FileKey:
         """Each file the key keeps, as an absolute path, the one written last first, by the time the key keeps for it."""
         return [self._project / name for name in sorted(self._states, key=lambda name: self._states[name].mtime_ns, reverse=True)]
 
+    def holds_same_as(self, other: FileKey) -> bool:
+        """Whether the key keeps the files other does, each with the same content."""
+        return self._states.keys() == other._states.keys() and all(state.content_hash == other._states[name].content_hash for name, state in self._states.items())
+
     def state_of(self, path: str) -> FileState | None:
         """What the key keeps of the file at path, from the project; none for a file it does not keep."""
         return self._states.get(path)

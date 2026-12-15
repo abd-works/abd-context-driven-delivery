@@ -49,7 +49,7 @@ class PackageNotRemovable(ValueError):
 
 def code_files_in(folder: Path) -> list[Path]:
     """The code files straight in folder, by name."""
-    return sorted(each for each in folder.iterdir() if each.is_file() and _language_of(each.name)) if folder.is_dir() else []
+    return sorted(each for each in folder.iterdir() if each.is_file() and language_of(each.name)) if folder.is_dir() else []
 
 
 class NewPackage:
@@ -70,7 +70,7 @@ class NewPackage:
         place = self._root / self.folder
         why = why_not_there(self._root / self._holder, self._name) or self._why_there_already(place)
         if not why:
-            self._language = self._language_near()
+            self._language = language_near(self._root, self._holder)
             why = self._why_not_python(place) if self._language == "python" else "" if self._language else "no code is near it, so nothing says in which language; add its first code file by hand"
         if why:
             raise PackageNotAddable(self.folder, why)
@@ -106,15 +106,6 @@ class NewPackage:
             return f"Python has a module called {self._name} of its own, which the folder would stand in front of"
         return ""
 
-    def _language_near(self) -> str:
-        """The language of the nearest code: most of the files of the folder the package goes in, else of the first folder
-        above it with any, else of the folders in it; empty when there is none."""
-        above = [self._root / each for each in (PurePosixPath(self._holder), *PurePosixPath(self._holder).parents)] if self._holder else [self._root]
-        for folder in above:
-            if found := _most_written(each.name for each in code_files_in(folder)):
-                return found
-        return _most_written(name for _, names in _read_in(above[0]) for name in names)
-
 
 class PackageRemoval:
     """The package in folder, by its path from the project at root, taken away: the file that opens it goes, and every
@@ -130,12 +121,8 @@ class PackageRemoval:
 
     def checked(self) -> "PackageRemoval":
         """This removal, once nothing refuses it (*PackageNotRemovable*): code in the folder, and code that imports it."""
-        place = self._root / self._folder
-        self._opening = [each for each in code_files_in(place) if each.name in _OPENED_BY.values() and _says_nothing(each)]
-        files = [self._texts.from_root(Path(folder) / name) for folder, _, names in walk(place) for name in sorted(names)]
-        opening = {self._texts.from_root(each) for each in self._opening}
-        self.files_left = [file for file in files if file not in opening]
-        code = [file for file in self.files_left if _language_of(file)]
+        self._files_parted()
+        code = [file for file in self.files_left if language_of(file)]
         if code:
             raise PackageNotRemovable(self._folder, f"its folder holds code, {', '.join(code)}; move or delete the code first")
         outside = [(file, text) for file, text in self._texts.naming(self._folder) if not file.startswith(f"{self._folder}/")]
@@ -144,6 +131,14 @@ class PackageRemoval:
             raise PackageNotRemovable(self._folder, f"{', '.join(importing)} import{'' if len(importing) > 1 else 's'} it; take that out first")
         self.mentions_left = [told for file, text in outside if (told := path_lines(self._folder, file, text))]
         return self
+
+    def _files_parted(self) -> None:
+        """Tell the file that opens the package, when it says nothing else, from every other file of its folder."""
+        place = self._root / self._folder
+        self._opening = [each for each in code_files_in(place) if each.name in _OPENED_BY.values() and _says_nothing(each)]
+        opening = {self._texts.from_root(each) for each in self._opening}
+        files = (self._texts.from_root(Path(folder) / name) for folder, _, names in walk(place) for name in sorted(names))
+        self.files_left = [file for file in files if file not in opening]
 
     def made(self) -> None:
         """Take the file that opens the package out, with the folder when that leaves it empty, and have the graph read the
@@ -161,7 +156,7 @@ class PackageRemoval:
         moved = MovedFolder(self._root, self._folder, f"{self._folder}_gone")
         moved.roots_found(texts)
         for file, text in texts.items():
-            if not _language_of(file):
+            if not language_of(file):
                 continue
             try:
                 if moved.rewritten(file, text) != text:
@@ -170,7 +165,18 @@ class PackageRemoval:
                 yield file
 
 
-def _language_of(file: str) -> str:
+def language_near(root: Path, holder: str) -> str:
+    """The language of the code nearest to what goes in holder, a folder by its path from the project at root: most of the
+    files of that folder, else of the first folder above it with any, else of the folders in it; empty when there is
+    none."""
+    above = [root / each for each in (PurePosixPath(holder), *PurePosixPath(holder).parents)]
+    for folder in above:
+        if found := _most_written(each.name for each in code_files_in(folder)):
+            return found
+    return _most_written(name for _, names in _read_in(above[0]) for name in names)
+
+
+def language_of(file: str) -> str:
     """The language of code file is written in; empty for a file of no code."""
     written = Format.from_extension(PurePosixPath(file).suffix)
     return written.name if written.is_code else ""
@@ -178,7 +184,7 @@ def _language_of(file: str) -> str:
 
 def _most_written(files: Iterator[str]) -> str:
     """The language most of files are written in; empty when none is code."""
-    counted = Counter(language for file in files if (language := _language_of(file)))
+    counted = Counter(language for file in files if (language := language_of(file)))
     return counted.most_common(1)[0][0] if counted else ""
 
 

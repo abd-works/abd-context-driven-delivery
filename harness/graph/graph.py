@@ -24,6 +24,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.drawn_file import DrawnFile
+from harness.graph.editable_facts import EditableFact, EditableFacts
 from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, ExplorerLevel, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
@@ -1390,6 +1391,16 @@ class GraphExplorer:
 
     @mcp
     @agent_tool
+    def editable_facts(self, node_id: str) -> list[EditableFact] | None:
+        """Return each value of the node node_id a person can change, such as a story's actor, kind and notes: what it is now, whether the graph has read it, the values it can have where they are fixed, and the node tool that writes another, with the arguments to call it with. The files the node is written in are read first. Empty for a node no tool edits; none for an id the graph does not hold."""
+        node = self.node(node_id)
+        if node is None:
+            return None
+        self.reads.open_viewed(node)
+        return list(EditableFacts(self.node(node_id) or node))
+
+    @mcp
+    @agent_tool
     def correction_prompt(self, node_id: str, rule: str) -> str:
         """Return what Correct on the Graph app's banner sends the chat about rule broken on the node node_id: how to fix it test first, the node, its file and lines, the rule, the code, and what is wrong. Empty when the node does not break rule, or the graph holds no such node."""
         node = self.node(node_id)
@@ -1448,6 +1459,7 @@ class GraphExplorer:
         """
         wanted = Filter(self, filter)
         self.reads.list_every_name()
+        self.reads.whole_check.look_again()
         opened = self.practices.opened.values()
         unchecked = UncheckedFiles(wanted)
         roots = [(practice.reading.in_graph.root, unchecked.said(practice)) for practice in opened]
@@ -1460,6 +1472,7 @@ class GraphExplorer:
         wanted = Filter(self, self.practices.narrowed(filter))
         if wanted.name:
             self.reads.list_every_name()
+        self.reads.whole_check.look_again()
         opened = self.practices.opened
         shown = self.practices.shown
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
@@ -1475,6 +1488,7 @@ class GraphExplorer:
         if node is None:
             return None
         self.reads.open_viewed(node)
+        self.reads.whole_check.look_again()
         node = self.node(node_id) or node
         level = ExplorerLevel(Filter(self, self.practices.narrowed(filter)))
         kept = level.opened(node, node.parent)
@@ -2684,6 +2698,7 @@ class Graph(GraphExplorer):
         if self.manifest is not None:
             self.manifest = self.manifest.read_again([path])
             self.reads.changed_unsaved()
+            self.reads.whole_check.file_written(path)
 
     def _about_to_write(self, path: Path, before: str | None, after: str | None, folder_made: Path | None) -> None:
         """Keep in the change log what the file at path holds before and after the write an edit is about to make of it

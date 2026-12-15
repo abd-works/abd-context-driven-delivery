@@ -27,6 +27,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 TOO_MANY_PARAMETERS = "limit-operation-parameters"
 OVER_LIMIT = "class Cart:\n    def add(self, title, author, price, count, shelf, shop, day):\n        return title\n"
+UNPARSED = "class Cart(:\n"
 WITHIN_LIMIT = "class Cart:\n    def add(self, title):\n        return title\n"
 
 
@@ -94,37 +95,58 @@ with description("a whole check of a graph opened by names") as self:
     with it("should hold the same graph for the next whole check"):
         expect(self.shop.whole()).to(be(self.whole))
 
-with description("a whole check made again") as self:
-    with before.each:
-        self.shop = NamedShop()
-        self.shop.whole()
+def mend_cart(shop: NamedShop) -> None:
+    shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
 
-    with after.each:
-        self.shop.removed()
+
+def mend_cart_beside_a_broken_till(shop: NamedShop) -> None:
+    mend_cart(shop)
+    (shop.root / "shop/till.py").write_text(OVER_LIMIT.replace("Cart", "Till"), encoding="utf-8")
+
+
+def let_check_go(shop: NamedShop) -> None:
+    shop.names.reads.whole_check.let_go()
+
+
+def write_card_not_utf8(shop: NamedShop) -> None:
+    module = shop.root / "shop/.context/module-context.md"
+    module.parent.mkdir()
+    module.write_bytes(b"# Shop\n\n## Purpose\n\nSells caf\xe9.\n")
+
+
+class CheckedAgain:
+    """What a whole check of the shop made after change finds too many parameters in, and what it tells of files not UTF-8, the
+    check after it too."""
+
+    def __init__(self, change: Callable[[NamedShop], None]) -> None:
+        shop = NamedShop()
+        shop.whole()
+        self.told: list[str] = []
+        shop.names.failures_told.not_utf8 = self.told.extend
+        change(shop)
+        whole = shop.whole()
+        self.too_many = [violation for violation in SavedGraph.from_graph(whole).violations() if violation.rule == TOO_MANY_PARAMETERS]
+        shop.whole()
+        self.root = shop.root
+        shop.removed()
+
+
+with description("a whole check made again") as self:
+    with before.all:
+        self.mended, self.written, self.let_go, self.not_utf8 = (CheckedAgain(change) for change in (mend_cart, mend_cart_beside_a_broken_till, let_check_go, write_card_not_utf8))
 
     with it("should find nothing broken in a file mended since"):
-        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
-        expect(broken_rules(self.shop.whole())).not_to(contain(TOO_MANY_PARAMETERS))
+        expect(self.mended.too_many).to(be_empty)
 
     with it("should find what is broken in a file written since"):
-        self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
-        (self.shop.root / "shop/till.py").write_text(OVER_LIMIT.replace("Cart", "Till"), encoding="utf-8")
-        found = [violation for violation in SavedGraph.from_graph(self.shop.whole()).violations() if violation.rule == TOO_MANY_PARAMETERS]
-        expect(found).to(have_len(1))
+        expect(self.written.too_many).to(have_len(1))
 
     with it("should find the same after its graph was let go of, as an idle session's is"):
-        self.shop.names.reads.whole_check.let_go()
-        expect(broken_rules(self.shop.whole())).to(contain(TOO_MANY_PARAMETERS))
+        expect(self.let_go.too_many).to(have_len(1))
 
     with it("should tell of a file that is not UTF-8 by its name, once, and find what is broken in the others"):
-        module = self.shop.root / "shop/.context/module-context.md"
-        module.parent.mkdir()
-        module.write_bytes(b"# Shop\n\n## Purpose\n\nSells caf\xe9.\n")
-        told: list[str] = []
-        self.shop.names.failures_told.not_utf8 = told.extend
-        expect(broken_rules(self.shop.whole())).to(contain(TOO_MANY_PARAMETERS))
-        self.shop.whole()
-        expect(told).to(equal([f"{module} is not UTF-8: byte 0xe9 at position 29 starts no UTF-8 character. Save it as UTF-8."]))
+        card = self.not_utf8.root / "shop/.context/module-context.md"
+        expect((self.not_utf8.told, len(self.not_utf8.too_many))).to(equal(([f"{card} is not UTF-8: byte 0xe9 at position 29 starts no UTF-8 character. Save it as UTF-8."], 1)))
 
 # CDR 0007: the first whole check of a checkout read this repository whole, over four minutes, though the main checkout
 # had saved one that held nearly all of it (a session.file with cross_file took 308 s on 2026-12-15).
@@ -264,54 +286,66 @@ with description("a search by name on a graph opened by names") as self:
         self.shop.names.reads.open_files_naming("till")
         expect(self.shop.names.reads.has_read(self.shop.cart)).to(be_false)
 
-with description("files refreshed on a graph opened by names") as self:
-    with before.each:
-        self.shop = NamedShop()
-        self.checked = self.shop.root / "checked.json"
+class RefreshedFile:
+    """What a refresh of the file at path, written as text when one is given, finds broken there, by rule and place: the
+    check after an edit with edited_only, else a validate's."""
 
-    with after.each:
-        self.shop.removed()
+    def __init__(self, path: str, edited_only: bool, text: str = "") -> None:
+        shop = NamedShop()
+        if text:
+            (shop.root / path).write_text(text, encoding="utf-8")
+        if not edited_only:
+            shop.names.reads.hold_whole()
+        checked = shop.root / "checked.json"
+        shop.names.reads.refreshed([path], checked, joins=edited_only)
+        self.broken = broken_in(checked)
+        self.parse_failures = [violation.location for violation in SavedGraph.from_file(checked).violations() if violation.rule == "source-parses"]
+        self.is_held_by_names = shop.names.reads.has_read(shop.root / path)
+        shop.removed()
+
+
+with description("files refreshed on a graph opened by names") as self:
+    with before.all:
+        self.validated, self.edited = RefreshedFile("shop/cart.py", edited_only=False), RefreshedFile("shop/cart.py", edited_only=True)
 
     with it("should be read by the whole check when the call asks for one"):
-        self.shop.names.reads.hold_whole()
-        self.shop.names.reads.refreshed(["shop/cart.py"], self.checked)
-        expect(broken_in(self.checked)).to(contain(TOO_MANY_PARAMETERS))
+        expect(self.validated.broken).to(contain(TOO_MANY_PARAMETERS))
 
     with it("should be read by the graph opened by names for the check after an edit, with their rules run"):
-        self.shop.names.reads.refreshed(["shop/cart.py"], self.checked, joins=True)
-        expect((TOO_MANY_PARAMETERS in broken_in(self.checked), self.shop.names.reads.has_read(self.shop.cart))).to(equal((True, True)))
+        expect((TOO_MANY_PARAMETERS in self.edited.broken, self.edited.is_held_by_names)).to(equal((True, True)))
+
+
+def labels_below_a_broken_file() -> list[str]:
+    """What the folder shop shows in the explorer tree of a whole check, one of its files not parsing."""
+    shop = NamedShop()
+    (shop.root / "shop/broken.py").write_text(UNPARSED, encoding="utf-8")
+    whole = shop.whole()
+    folder = next(node for node in next(iter(whole.practices.opened.values())).reading.in_graph.nodes() if node.name == "shop")
+    labels = [child.label for child in whole.explorer_branch(folder.node_id, {"violations": True}).children]
+    shop.removed()
+    return labels
+
 
 # The judge of 300fb6bcbc31: a validate of a file that does not parse said no graph rule ran on it, as its finding named
 # the folder that held the file, and a file in no folder was never reported.
 with description("a file that does not parse") as self:
-    with before.each:
-        self.shop = NamedShop()
-        self.checked = self.shop.root / "checked.json"
-
-    with after.each:
-        self.shop.removed()
-
-    def parse_failures(self, written: str, edited_only: bool) -> list[str]:
-        (self.shop.root / written).write_text("class Cart(:\n", encoding="utf-8")
-        if not edited_only:
-            self.shop.names.reads.hold_whole()
-        self.shop.names.reads.refreshed([written], self.checked, joins=edited_only)
-        return [violation.location for violation in SavedGraph.from_file(self.checked).violations() if violation.rule == "source-parses"]
+    with before.all:
+        self.validated = RefreshedFile("shop/broken.py", edited_only=False, text=UNPARSED)
+        self.edited = RefreshedFile("shop/broken.py", edited_only=True, text=UNPARSED)
+        self.in_no_folder = RefreshedFile("broken.py", edited_only=False, text=UNPARSED)
+        self.labels = labels_below_a_broken_file()
 
     with it("should be reported at its own path when a validate names it"):
-        expect(self.parse_failures("shop/broken.py", False)).to(equal(["shop/broken.py"]))
+        expect(self.validated.parse_failures).to(equal(["shop/broken.py"]))
 
     with it("should be reported by the check after an edit"):
-        expect(self.parse_failures("shop/broken.py", True)).to(equal(["shop/broken.py"]))
+        expect(self.edited.parse_failures).to(equal(["shop/broken.py"]))
 
     with it("should be reported though no folder holds it"):
-        expect(self.parse_failures("broken.py", False)).to(equal(["broken.py"]))
+        expect(self.in_no_folder.parse_failures).to(equal(["broken.py"]))
 
     with it("should be reported in the explorer tree, in the folder that holds it"):
-        (self.shop.root / "shop/broken.py").write_text("class Cart(:\n", encoding="utf-8")
-        whole = self.shop.whole()
-        shop = next(node for node in next(iter(whole.practices.opened.values())).reading.in_graph.nodes() if node.name == "shop")
-        expect([child.label for child in whole.explorer_branch(shop.node_id, {"violations": True}).children]).to(contain("broken.py"))
+        expect(self.labels).to(contain("broken.py"))
 
 def gave_way_around_an_edit() -> tuple[bool, bool, bool]:
     """Whether the reads a whole check runs in the background give way before an edit of the graph opened by names, while
@@ -510,7 +544,9 @@ class RestartedShop:
         self.shop = NamedShop()
         self.till = self.shop.root / "shop/till.py"
         self.till.write_text(WITHIN_LIMIT.replace("Cart", "Till"), encoding="utf-8")
-        self.shop.whole().reads.save_whole()
+        # A file no node is read from, which no check names, as a story test whose steps stand in its scenarios file.
+        (self.shop.root / "shop/drawers.py").write_text("DRAWERS = 1\n", encoding="utf-8")
+        self.shop.whole()
         self.found = self.shop.names.kept_in / WHOLE_CHECK_FOLDER / FINDINGS_FILE_NAME
         self.shop.names.reads.let_go()
         change(self)
@@ -534,9 +570,9 @@ class RestartedShop:
         self.shop.cart.write_text(WITHIN_LIMIT, encoding="utf-8")
 
     def cut_short(self) -> None:
-        """Leave the file as a write stopped halfway through its last line would."""
+        """Leave the file as a write stopped halfway through the line of shop/till.py would."""
         kept = self.found.read_bytes()
-        self.found.write_bytes(kept[: len(kept) - 40])
+        self.found.write_bytes(kept[: kept.rindex(b'"shop/till.py"') + 40])
 
     def made_unreadable(self) -> None:
         self.found.write_bytes(b"\xff\xfe not json")
@@ -570,7 +606,7 @@ with description("what a whole check found, after a restart of the server") as s
     with after.all:
         self.restarted.removed()
 
-    with it("should be counted on the tree before any file is opened"):
+    with it("should be counted on the tree before any file is opened, and say nothing of a file no node is read from"):
         expect(self.said).to(equal(["clean_engineering (2 files with broken rules not shown)"]))
 
     with it("should be shown on a file opened since, and no rule there as unchecked"):
@@ -578,13 +614,13 @@ with description("what a whole check found, after a restart of the server") as s
         expect([*self.cart.values(), *self.till.values()]).not_to(contain("unchecked"))
 
     with it("should leave a file changed since not checked, and say what it found in the others"):
-        expect(self.changed).to(equal((["clean_engineering (1 file not checked, 1 file with broken rules not shown)"], "unchecked", "passing")))
+        expect(self.changed).to(equal((["clean_engineering (1 file not checked, 1 file with broken rules not shown, 1 file changed since the whole check)"], "unchecked", "passing")))
 
     with it("should leave every file not checked once the practice's rules are others"):
-        expect(self.other_rules).to(equal((["clean_engineering (2 files not checked)"], "unchecked", "unchecked")))
+        expect(self.other_rules).to(equal((["clean_engineering (3 files not checked)"], "unchecked", "unchecked")))
 
     with it("should open the page all the same when the file that keeps it is cut short, what it says nothing of not checked"):
         expect(self.cut_short[0]).to(equal(["clean_engineering (1 file not checked, 1 file with broken rules not shown)"]))
 
     with it("should open the page all the same when the file that keeps it cannot be read, every file not checked"):
-        expect(self.unreadable).to(equal((["clean_engineering (2 files not checked)"], "unchecked", "unchecked")))
+        expect(self.unreadable).to(equal((["clean_engineering (3 files not checked)"], "unchecked", "unchecked")))

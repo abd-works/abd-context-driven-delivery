@@ -69,6 +69,12 @@ class ModuleDrawings:
                 is_drawn = self._again(drawing, format).renamed(self._kept_by.formats_of(drawing), self._graph, [self._root / self._there(document, left)], before, self._node.path) and is_drawn
         return is_drawn
 
+    def document_drawn(self, format: str, document: str) -> bool:
+        """Draw the classes of document, a model document by its path from the project, again in the drawing in format
+        beside it; whether it could. A document with no such drawing has nothing to draw."""
+        drawing = (self._root / document).with_suffix(Format(format).extension)
+        return not drawing.is_file() or self._again(drawing, format).drawn_from_graph(self._kept_by.formats_of(drawing), self._graph, [self._root / document])
+
     def added(self, drawing: Path, format: str, folder: str) -> bool:
         """Draw the module just added in folder on drawing, the modules drawing in format, with the modules it shows."""
         self._graph.reads.open_files(self._cards_on_disk)

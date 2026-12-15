@@ -78,12 +78,7 @@ class CardHeadings:
         each such link leading to the heading as it now reads, and one whose words are the class's old name alone, in
         prose as on a card, called its new one, when it has one; written are the lines of the documents the edit wrote already, which a
         link's line is taken from."""
-        anchors = {}
-        for document, lines in reworded.items():
-            reads = [lines.get(at, text) for at, text in enumerate(self._references.document_lines(document), 1)]
-            now = {line: anchor for anchor, line in _anchors(reads).items()}
-            # Another heading of the same words is numbered by its place among them, so its anchor may change too.
-            anchors |= {(document, line): now[line] for anchor, line in self._anchors_of(document).items() if now.get(line, anchor) != anchor}
+        anchors = {at: anchor for document, lines in reworded.items() for at, anchor in self._anchors_changed(document, lines)}
         if not anchors:
             return {}
         reworded_anchors = sorted({re.escape(old) for document in reworded for old, line in self._anchors_of(document).items() if (document, line) in anchors})
@@ -95,6 +90,15 @@ class CardHeadings:
             if now != lines:
                 changed[document] = now
         return changed
+
+    def _anchors_changed(self, document: Path, lines: dict[int, str]) -> Iterator[tuple[tuple[Path, int], str]]:
+        """Each heading of document that has another anchor once lines are written over its own, with that anchor:
+        another heading of the same words is numbered by its place among them, so it may change too."""
+        reads = [lines.get(at, text) for at, text in enumerate(self._references.document_lines(document), 1)]
+        now = {line: anchor for anchor, line in _anchors(reads).items()}
+        for anchor, line in self._anchors_of(document).items():
+            if now.get(line, anchor) != anchor:
+                yield (document, line), now[line]
 
     def led_to_again(self, document: Path, at: int, was: str) -> list[str]:
         """Have each link to the heading at line at of document, which an edit just wrote over was, lead to it as it now

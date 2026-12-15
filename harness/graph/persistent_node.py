@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import typing
+from collections import ChainMap
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -55,6 +56,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.graph.location import Location
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
+    from harness.guidance.schema import SchemaType
 
 Answer = TypeVar("Answer")
 
@@ -684,6 +686,47 @@ class PersistentNode(ModelNode):
             return EditWrite.NOTHING if edit in _NEITHER_DRAWN_NOR_CODED else EditWrite.DRAWN_AGAIN
         return EditWrite.RENDERED_ONCE_TAKEN if Format(format).is_code else EditWrite.RENDERED
 
+    def value_to_edit(self, fact: str) -> Any:
+        """What this node holds of fact, one its tools write (*EditableFacts*), as its tool takes it; none when it
+        holds nothing of it. A fact of a node above it, which ``get_fact`` answers too, is not this node's to edit."""
+        node = self._graph_node
+        if fact == "name":
+            return node.name
+        return node.get_fact(fact) if node.has_fact(fact) else None
+
+    def choices_of(self, fact: str) -> tuple[str, ...]:
+        """The values fact can have on this node, where its practice's schema writes them as a choice; none where any may
+        be given."""
+        return next((each.choices for kind in self.schema_kinds.values() for each in kind.relationships if each.name == fact and each.choices), ())
+
+    def is_editable(self, fact: str) -> bool:
+        """Whether a tool of its kind that writes fact can write this node's: a node its schema names by its place, as a
+        step is, has no name of its own to change."""
+        return fact != "name" or not any(kind.field("named_by") == "place" for kind in self.schema_kinds.values())
+
+    @property
+    def schema_kinds(self) -> dict[str, SchemaType]:
+        """What its practice's schema declares of its kind, by its key there, then each kind it is, the more general after:
+        those of the practice this one extends too, as a DDD aggregate is a Clean Engineering module."""
+        found: dict[str, SchemaType] = {}
+        practice = self._graph_node.practice
+        types = ChainMap(practice.schema.types, practice.working_set.extended.schema.types if practice.extends else {})
+        waiting = [key for key in practice.node_tools.edited_types(type(self)) if key in types]
+        while waiting:
+            key = waiting.pop(0)
+            if key not in found:
+                found[key] = types[key]
+                waiting.extend(each for each in (types[key].supertype,) if each in types)
+        return found
+
+    @property
+    def file_named_by_tools(self) -> str:
+        """The file this node is read from, as its tools name it by: a path from the project."""
+        node = self._graph_node
+        root, project = whole_path(node.practice.reading.in_graph.source_root), whole_path(node.graph.folder)
+        under = root.relative_to(project).as_posix() if root.is_relative_to(project) else root.as_posix()
+        return node.source.file if under == "." else f"{under}/{node.source.file}"
+
     def field_edited(self, field: str, text: str) -> PersistentNode:
         """Write text as field, one of the fields its kind edits (``editable_fields``), by rendering this node through
         its format's adapter (``rendered``), and have the knowledge graph take the value the text writes; answer the
@@ -786,6 +829,16 @@ class PersistentNode(ModelNode):
         if not self._has_lines(place):
             return None
         return self.span_lines(texts, place)
+
+    def read_in(self, format: str) -> PersistentNode | None:
+        """This node as format's adapter reads it from its own lines now, for a value the graph keeps none of; none when
+        it is written nowhere in format, or no format renders one node of its kind."""
+        place = self._graph_node.places.get(format)
+        if place is None:
+            return None
+        written = self._written_by(format)
+        lines = written.span_lines_read(self.persisted_on.file_texts, place)
+        return written.span_read(lines.text, self._formats_writing(format).adapter_class(format)) if lines is not None else None
 
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
         """This node's own span in its format's file, at place, else the lines it is read from, as this format's kind

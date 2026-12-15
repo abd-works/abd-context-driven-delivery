@@ -263,7 +263,7 @@ class SectionNode(DomainNode):
     numbered_anchor = ""
     # A section holds aggregates and building blocks, which their own tools add: a module card is not one of them.
     new_module = None
-    new_package = None
+    new_class = new_package = None
 
     @property
     def anchor(self) -> str:
@@ -369,6 +369,10 @@ class SectionNode(DomainNode):
         if why := links.refused_for_type(self, "Aggregate", named):
             raise LinkNotWritable(self, "dependencies", path, why)
         return links.target_for_type(self, "Aggregate", named)
+
+    def is_editable(self, fact: str) -> bool:
+        """Its section says its name and what it keeps true; the facts of a module card are written on none."""
+        return super().is_editable(fact) and fact not in Module.editable_fields
 
     def span_lines(self, texts: Any, place: Any) -> NodeLines:
         """Its section in its file, at place, else where it is read from: the lines its source spans, every node
