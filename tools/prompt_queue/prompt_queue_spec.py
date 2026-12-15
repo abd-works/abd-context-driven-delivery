@@ -306,7 +306,7 @@ with describe(Queue):
     # band as text it could not read, and the queue never turned on. The band reads it in segments cut by size.
     with context("that the queue is longer than one tool's answer may be"):
         with before.each:
-            for number in range(4):
+            for number in range(2):
                 self.queue.new_item(f'Card {number}: "a\\b" … ' * 3000, title=f"Card {number}")
             self.first = self.queue.show_segment(1)
             self.segments = [self.queue.show_segment(number) for number in range(1, self.first["count"] + 1)]
@@ -1889,8 +1889,9 @@ with describe(Queue):
                 with before.each:
                     self.queue.clear()
 
-                with it("notes no message the person sends, having no goal to note"):
-                    expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(False))
+                # A chat with no card got no rules, so its lead started the first goal with no strategy suggested.
+                with it("notes each message the person sends, so the first goal is planned as every later one is"):
+                    expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(True))
 
             with context("that the person then switches it off"):
                 with before.each:

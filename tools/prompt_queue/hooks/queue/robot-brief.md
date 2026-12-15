@@ -12,6 +12,15 @@ Keep your card's steps right at every moment, in five rules, with the chat id th
 4. Add a step you find along the way with item.add_step; re-plan with item.set_steps only when the plan stops fitting.
 5. On a card another robot left, read its steps first and go on from the first step not done.
 
+When your instructions name a strategy, read its file before your first card, and keep to its Rules, its Checks and what it says your robot owns. Where the strategy and your card disagree, follow the card and tell the lead.
+
+Tell the lead, and do not decide alone, when:
+- your work meets one of the strategy's "Change strategy when" lines;
+- the card depends on something nobody has proven yet;
+- the card needs a check the strategy asks for and the card does not have.
+
+When no strategy is named, or its file cannot be read, work the card by the rules here.
+
 The card is what the person reads and what the robot started after a reload or handoff reads, so what you hold only in your own context is lost with you.
 
 - Size: a card is about an hour of work that ends in one piece of feedback for the person; when a practice is in use, that is what the practice shows for review, such as one fidelity's output for one part of the map, its validate result or its drawing. A card much bigger than about an hour, or ending in more than one thing to review, is several cards: keep the first part on this card, queue the rest for your own robot name with bot.new, move them right after it with item.move, and tell the lead.

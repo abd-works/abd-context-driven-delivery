@@ -1877,10 +1877,10 @@ class Queue:
     @property
     @data_field
     def is_message_note_due(self) -> bool:
-        """Whether a message the person sends in the chat is noted with the queue's goals: the queue is on and holds a
-        card. A chat that handed its queue off has it off and empty, so its messages go out with no note."""
-        held = self._file.read()
-        return held.get(_IS_ON, False) is True and bool(held.get("prompts"))
+        """Whether a message the person sends in the chat is noted with the queue's rules and goals: the queue is on, with
+        or without a card, since the first goal is planned by the same rules as every later one. A chat that handed its
+        queue off has it off, so its messages go out with no note."""
+        return self._file.read().get(_IS_ON, False) is True
 
     @property
     @data_field

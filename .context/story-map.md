@@ -3386,6 +3386,20 @@ Requested 2026-12-08 (card 12297b0be37e): every prompt queue tool answered the w
 
 Requested (2026-12-11, card 9a9da22e4a1e, the person: "assess on every task what cdd tools should be used ... make cdd usage a property of the task: a cdd direction object has a collection of practices, fidelities, formats and actions", and "when creating items you assign it in a type safe way into the data"), not built: when the agent queues a card or a step it gives it a CDD direction, the practices, fidelities, formats and actions the work uses, as typed fields of the card, not words in its text. The queue refuses a direction naming a practice, fidelity, format or action CDD does not have, and the band shows each step's direction as its CDD marks.
 
+## (E) Plan Queue With Strategy
+
+Requested (2026-12-14, the person: "we want a rule in place where bots suggest one of the strategies when making a single or even multi bot queue"): before a goal goes on the queue, the lead suggests one strategy, with who does the work, and applies the one the person agrees to. Each strategy is one markdown file of `cdd_guidance/practices/kanban/strategies/`, read through the `queue-planning.*` tools (`cdd_guidance/practices/kanban/queue_planning.py`).
+
+### (S) Lead --> List Strategies
+
+### (S) Lead --> Read Strategy
+
+### (S) Lead --> Suggest Strategy For Goal
+
+### (S) Lead --> Apply Agreed Strategy
+
+### (S) Lead --> List Next Strategies
+
 # (E) Draw Practice Models On Claude Whiteboard
 
 Requested (2026-11-15, ticket claude-whiteboard): Claude Whiteboard becomes one more channel a practice renders to and loads from, with the same architecture and object model as drawio and miro. The channel-agnostic diagram types (`DiagramNode`, `DiagramClass`, `DiagramModule` in `clean_engineering/model/diagram/diagram_node.py`; `DiagramStoryNode`, `DiagramStoryMap` in `stories/model/diagram_story_map.py`) are extended by whiteboard types exactly as `DrawIOClass`, `DrawIOModule` (`clean_engineering/model/drawio/diagram_node.py`) and `MiroStory`, `MiroEpic`, `MiroStoryMap` (`stories/model/miro/nodes.py`) extend them. The code every practice shares (the whiteboard element, the board and its writes) goes in `harness/whiteboard`; each practice's whiteboard types go in `cdd_guidance/practices/{practice}/model/whiteboard`; and the format is registered with the practice's adapters (`PracticeFormats`, `harness/guidance/practice_formats.py`) as `drawio` and `miro` are. A board is a Claude Artifact made from the Whiteboard type: `board/meta` holds its title and back-to-front order, and each `elements/<id>` is one shape, section, text or arrow, written and read through the artifact's store. The difference from drawio and miro is only that: the artifacts are whiteboards in Claude, loaded into the graph from what was rendered.
