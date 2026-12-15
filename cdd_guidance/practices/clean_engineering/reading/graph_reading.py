@@ -473,15 +473,19 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     def files_toward(self, node: Node, below: str) -> list[Path]:
         """Of a folder, the model documents that card its classes, and of its own files only those declaring a class at
-        the first part of below, or none when that part is a folder of its own; any other node's are its files behind.
+        the first part of below, or none when that part is a folder of its own or below is empty; any other node's are
+        its files behind. A tool of a module writes its card or its folder and reads for itself each file it changes:
+        with the module's files read first, the first edit of harness/graph's card waited over 30 s (card 1e5640d04bbb).
         An edit of a class card names the class by the path its code gives it, so the read joins the card to that code
         without reading the module: reading every file of harness/graph made each edit of graph-populate-model.md take
         25 to 78 s (card 9eb5fa46b8a1). A class the folder cards and none of its own files declares is looked for in the
         folders under it, whose code gives the class another path, so an edit at the card's own path is refused naming
         that one rather than written on the card alone (card e8ba6f4fecb3)."""
-        if node.type not in FOLDER_TYPES or not below:
+        if node.type not in FOLDER_TYPES:
             return self.files_behind(node)
         files = self._folder_files(node)
+        if not below:
+            return sorted(files.described())
         part = below.split("/")[0]
         if any(each.type in FOLDER_TYPES for each in self.in_graph.nodes_at_path(f"{node.path}/{part}")):
             return sorted(files.described())

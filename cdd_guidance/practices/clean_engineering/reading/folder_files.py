@@ -48,6 +48,11 @@ class FolderFiles:
         return any(Name(name).kebab == part for path in self.described() for name in _CARD.findall(_text_of(path)))
 
 
+def card_headings(text: str) -> list[tuple[str, str]]:
+    """Each heading of text, a model document, that names a class, with the name it gives."""
+    return [(found[0], found[1]) for found in _CARD.finditer(text)]
+
+
 def declaring(files: list[Path], parts: set[str]) -> list[Path]:
     """Those of files whose text declares a type at one of parts, each the last part of a class's path."""
     return [path for path in files if not parts.isdisjoint(Name(name).kebab for name in _DECLARED_TYPE.findall(_text_of(path)))]

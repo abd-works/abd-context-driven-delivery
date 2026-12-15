@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import unquote
 
+from harness.annotations.name import Name
 from harness.graph.skipped_folders import CONTEXT_FOLDER, WALKS, scanned_files
 from harness.markdown.markdown import MarkdownText
 
@@ -120,10 +121,16 @@ def document_describing(root: Path, folder: str) -> str | None:
     """The model document nearest above folder, a folder by its path from the project at root, or in it; none when none
     is."""
     for each in (PurePosixPath(folder), *PurePosixPath(folder).parents):
-        found = sorted((root / each / CONTEXT_FOLDER).glob(MODEL_DOCUMENTS))
-        if found:
-            return found[0].relative_to(root).as_posix()
+        if found := model_document_in(root / each):
+            return found.relative_to(root).as_posix()
     return None
+
+
+def model_document_in(folder: Path) -> Path | None:
+    """The model document of folder: the one named for it where it has several, as `harness/graph` has `graph-model.md`
+    beside two of its parts; else the first; none when it has none."""
+    found = sorted((folder / CONTEXT_FOLDER).glob(MODEL_DOCUMENTS))
+    return next((each for each in found if each.name == f"{Name(folder.name).kebab}{MODEL_DOCUMENTS[1:]}"), next(iter(found), None))
 
 
 def leaves_its_document(document: str, folder: str) -> bool:

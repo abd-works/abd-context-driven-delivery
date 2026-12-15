@@ -132,16 +132,17 @@ with description("a class moved to another file"):
             expect((self.unchanged, sorted(self.named), self.written_besides)).to(equal((True, sorted([LEDGER, "desk/ledger.py", _REPORT, SHOP_CARD, DESK_CARD]), [])))
 
 
-with description("a class moved out of a file that held no other"):
+with description("a class moved away that alone needed what its file imports"):
     with before.all:
         cards = {f"{module}/.context/module-context.md": f"# {module}\n" for module in ("shop", "desk")}
-        self.project = EditedProject({**cards, "shop/coin.py": "class Coin:\n    pass\n", "shop/parts/__init__.py": "", "desk/clerk.py": "",
-                                      "shop/parts/bolt.py": "from shop.coin import Coin\n\n\nclass Bolt:\n    coin: Coin\n"})
-        self.project.call("ooad-class.move_to", file="shop/parts/bolt.py", read_path="shop/parts/bolt", to="desk/bolt.py")
-        self.difference = self.project.differences
+        bolt, self.differences = "from shop.coin import Coin\n\n\nclass Bolt:\n    coin: Coin\n", []
+        for beside in ("", "\n\nclass Pin:\n    size: int = 0\n"):
+            project = EditedProject({**cards, "shop/coin.py": "class Coin:\n    pass\n", "shop/parts/__init__.py": "", "desk/clerk.py": "", "shop/parts/bolt.py": bolt + beside})
+            project.call("ooad-class.move_to", file="shop/parts/bolt.py", read_path="shop/parts/bolt", to="desk/bolt.py")
+            self.differences.append(project.differences)
 
     with after.all:
         projects_closed()
 
-    with it("should leave the folder it left depending on nothing the file imported"):
-        expect(self.difference).to(equal(set()))
+    with it("should leave its folder depending on that no more, whether the file is gone or holds another class"):
+        expect(self.differences).to(equal([set(), set()]))

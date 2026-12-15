@@ -17,7 +17,7 @@ from harness.graph.persistent_node import DRAWN_FORMATS
 from harness.graph.skipped_folders import CONTEXT_FOLDER, skips_folder
 from harness.markdown.format import Format
 
-from cdd_guidance.practices.clean_engineering.model.moved_cards import MODEL_DOCUMENTS, CardAt, CardsOfFolder, MovedCards, documents_linking
+from cdd_guidance.practices.clean_engineering.model.moved_cards import CardAt, CardsOfFolder, MovedCards, documents_linking, model_document_in
 from cdd_guidance.practices.clean_engineering.model.moved_folder import MovedFolder, lines_told
 from cdd_guidance.practices.clean_engineering.model.project_texts import ProjectTexts, is_drawing
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow
@@ -129,9 +129,8 @@ class ModuleMove:
         for each in (PurePosixPath(folder), *PurePosixPath(folder).parents):
             place = each.as_posix()
             stands = f"{self._left}{place[len(self.to):]}" if place == self.to or place.startswith(f"{self.to}/") else place
-            found = sorted((self._root / stands / CONTEXT_FOLDER).glob(MODEL_DOCUMENTS))
-            if found:
-                return f"{place}/{CONTEXT_FOLDER}/{found[0].name}"
+            if found := model_document_in(self._root / stands):
+                return f"{place}/{CONTEXT_FOLDER}/{found.name}"
         raise self._refusal(f"{card.document} describes a class of it, at line {card.line}, and no model document describes {folder}; write one there first")
 
     def _refusal(self, why: str) -> ModuleNotMovable:

@@ -239,9 +239,11 @@ class CodeClass(OoadClass):
 
     def declared_beside(self, name: str, description: str, adapter: type) -> List[str]:
         """The declaration of a new class of its language called name, description its doc comment, as adapter, its
-        language's model, writes a class (``render_class``): a blank line first, which parts it from the class above."""
-        model = adapter()
-        return model.render_class(type(self)(name, 1, intent=description.strip()), [], model)
+        language's model, writes a class (``render_class``): a blank line first, which parts it from the class above; a
+        script exports it as it does this class."""
+        model, declared = adapter(), type(self)(name, 1, intent=description.strip())
+        declared.exported = self.exported
+        return model.render_class(declared, [], model)
 
     def _doc_comment_start(self, held: List[str], start: int) -> int:
         """The line the doc comment just above line start opens on, `/**` to `*/`, in held, its file's lines; start
