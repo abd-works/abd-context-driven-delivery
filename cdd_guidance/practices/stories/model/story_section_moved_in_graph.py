@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING
 
 from harness.graph.graph import WRITTEN_IN_FACT
 
-from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
+from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph, code_kept, code_of
 
 if TYPE_CHECKING:
+    from harness.graph.code_body import CodeBody
     from harness.graph.graph import Node, PracticeNodes
     from harness.guidance.guidance import PracticeGuidance
 
@@ -24,11 +25,13 @@ _FRONT_MATTER_FACT = "front_matter"
 class WrittenElsewhere:
     """*WrittenElsewhere* is where the nodes of a section moved from left, a scenarios file, to into, another or the same
     one, both named from the source root, are written besides, such as in their story tests, which the section's nodes,
-    read again from into, keep."""
+    read again from into, keep, and the code their story tests give them."""
 
     def __init__(self, nodes: PracticeNodes, left: str, into: str) -> None:
         self._nodes = nodes
         self._left, self._into = left, into
+        # The code its story test gives each step of, by its path, the section's nodes are asked for (``of``).
+        self._code: dict[str, CodeBody] = {}
 
     def of(self, parts: list[Node]) -> dict[str, dict]:
         """By its path, where each of parts and each node under them read from left is written besides left, such
@@ -45,6 +48,8 @@ class WrittenElsewhere:
                 held[WRITTEN_IN_FACT] = {**held.get(WRITTEN_IN_FACT, {}), **places}
             if again:
                 held[_HEADED_IN_FACT] = again
+            if held and not (code := code_of(node)).is_empty:
+                self._code[node.path] = code
             pending.extend(child for child in self._nodes.edge_index.direct_children(node) if child.source is not None and child.source.file == self._left)
         return found
 
@@ -56,6 +61,8 @@ class WrittenElsewhere:
                 if node.source is not None and node.source.file == self._into:
                     node.data.update({**places, WRITTEN_IN_FACT: {**(node.data.get(WRITTEN_IN_FACT) or {}), **places.get(WRITTEN_IN_FACT, {})}})
                     node.files_changed()
+                    if path in self._code:
+                        code_kept(node, self._code[path])
 
 
 class StorySectionMovedInGraph:

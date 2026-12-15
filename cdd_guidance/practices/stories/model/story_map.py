@@ -577,7 +577,10 @@ class StoryNode(PersistentNode, ABC):
         """Rename this node of its story map, save the map, and return it. The name is saved as plain text
         (``plain_name``), as the map's files read it back: only the heading of each file that writes it is written
         (``OpenedStoryMap.save_renamed``). Each link from another practice's file to a path the rename changed is
-        rewritten to the new path (*LinksFollowed*)."""
+        rewritten to the new path (*LinksFollowed*). The folder of an epic or a story goes to the one its new path
+        names (``moves_its_folder``)."""
+        if self.moves_its_folder and (called := Name(plain_name(name)).kebab) != self.read_path.rpartition("/")[2]:
+            self.story_map.opened.folder_made_ready_to_move(self, called)
         followed = self.story_map.opened.links_followed()
         self.name = plain_name(name)
         return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
@@ -981,18 +984,19 @@ class StoryNode(PersistentNode, ABC):
         return written
 
     def written_everywhere(self, change: NodeChange) -> None:
-        """Warn, once every format wrote the rename of an epic, sub-epic or story, of the scenarios and story tests still
-        kept in the folder its old path names (``OpenedStoryMap.folders_disagree``): a rename changes the node at its
-        own fidelity only, so those folders keep the old name until the next fidelity is generated. Once every format
-        moved its own story files for a move of the node's folder (``_story_folder_moved_from``), move every other file
+        """Once every format moved its own story files for a rename or a move that moves the node's folder (``_story_folder_moved_from``), move every other file
         left in the old folder, the story tests written in a language no active format writes, such as the board's
         story test in TypeScript, and the screenshots a walk keeps beside them, so the folder still gives each its path
         (``OpenedStoryMap.story_folder_moved_whole``, cards b96239eac850 and 9dd645c9121d)."""
-        if change.operation == "rename":
-            self.story_map.opened.folders_disagree(self, change.node_path)
         moved_from = self._story_folder_moved_from(change)
         if moved_from is not None:
             self.story_map.opened.story_folder_moved_whole(moved_from, self.read_path, self.formats_active)
+
+    @property
+    def moves_its_folder(self) -> bool:
+        """Whether the node's path names a folder under story_tests that holds its story files, so a rename moves it, as
+        it does for an epic, a sub-epic and a story; no other kind has one."""
+        return False
 
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
         """The path whose folder under story_tests change moved this node's story files from; none for a change that
@@ -3603,8 +3607,12 @@ class Story(Grounded):
     @agent_tool
     @persisted
     def rename(self, name: str) -> "StoryMap":
-        """Rename this story, save its story map and return it. A name another story on the map has is refused with
-        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        """Rename this story, save its story map and return it. The story's own folder under ``story_tests`` goes to the
+        one its new path names, with every file in it, since the folder alone gives each file its path; a file it shares
+        with its sub-epic's other stories stays where it is. A name another story on the map has is refused with
+        StoryMapEditRefused (``StoryMap.refuse_story_named``), as is a rename to the name of a folder that is there already,
+        and one that would move a file changed outside this session since the graph read it
+        (``OpenedStoryMap.folder_made_ready_to_move``)."""
         self.story_map.refuse_story_named(plain_name(name), self, "rename")
         return super().rename(name)
 
@@ -3717,7 +3725,9 @@ class Story(Grounded):
             opened = self.story_map.opened
             now = opened.path_now(self)
             named = opened.story_names_in(format).named(now, self.name)
-            return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
+            written = self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
+            opened.story_folder_moved(change.node_path, now, Format(format).extension)
+            return written
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actor})
         if change.operation in ("change_kind", "edit_field"):
@@ -3733,10 +3743,15 @@ class Story(Grounded):
             return all([self._missing_put_in_code(format, scenario) for scenario in self.scenarios if not scenario.tested_apart_from(format)])
         return super().code_edit_written(format, change)
 
+    @property
+    def moves_its_folder(self) -> bool:
+        return True
+
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The story's path before a move under another epic or before a story of one, which moves its own folder; none
-        for any other change. A move among its siblings keeps its path, and moves nothing."""
-        return change.node_path if change.operation in ("move_under", "move_before") else None
+        """The story's path before its rename, or before a move under another epic or before a story of one, each of
+        which moves its own folder; none for any other change. A move among its siblings keeps its path, and moves
+        nothing."""
+        return change.node_path if change.operation in ("rename", "move_under", "move_before") else None
 
     def _missing_put_in_code(self, format: str, scenario: "Scenario") -> bool:
         """Put what the story tests of format lack of scenario in them: the scenario of each row of an outline whose
@@ -3806,7 +3821,7 @@ class Story(Grounded):
 @agent_toolset
 class Epic(CodeHeld):
     # A story test names the epic and the sub-epic its story sits in, in its comments.
-    code_shapes = ("# Epic: {name}", "# Sub-epic: {name}")
+    code_shapes = ("# Epic: {name}", "# Sub-epic: {name}", "* Epic: {name}", "* Sub-epic: {name}")
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"
@@ -3877,6 +3892,17 @@ class Epic(CodeHeld):
     @mcp
     @agent_tool
     @persisted
+    def rename(self, name: str) -> "StoryMap":
+        """Rename this epic or sub-epic, save its story map and return it. Its folder under ``story_tests`` goes to the
+        one its new path names, with the story files of every story under it, since the folder alone gives each file its
+        path. Refused with StoryMapEditRefused: a name that names a folder that is there already, and a rename that would
+        move a file changed outside this session since the graph read it
+        (``OpenedStoryMap.folder_made_ready_to_move``)."""
+        return super().rename(name)
+
+    @mcp
+    @agent_tool
+    @persisted
     def new_epic(self, name: str) -> "StoryMap":
         """Add a sub-epic called name after this epic's sub-epics; save its story map and return it. A name that gives
         the path of a sub-epic this epic holds already is refused with StoryMapEditRefused
@@ -3932,9 +3958,14 @@ class Epic(CodeHeld):
         under another epic or before an epic of another parent moves the story tests of format from the folder its path
         named under story_tests to the folder its path names now, and so does a move of story files a move left behind
         (``OpenedStoryMap.story_folder_moved``), so the folder still gives each its path; a move among its siblings
-        changes no path and moves nothing."""
+        changes no path and moves nothing. A rename writes the epic's new name where they name it, then moves them
+        alike."""
         if change.operation in ("new_epic", "new_story", "remove", "edit_field"):
             return True
+        if change.operation == "rename":
+            written, opened = super().code_edit_written(format, change), self.story_map.opened
+            opened.story_folder_moved(change.node_path, opened.path_now(self), Format(format).extension)
+            return written
         if change.operation in ("move_under", "move_before"):
             self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
             return True
@@ -3943,10 +3974,14 @@ class Epic(CodeHeld):
             return True
         return super().code_edit_written(format, change)
 
+    @property
+    def moves_its_folder(self) -> bool:
+        return True
+
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The epic's path before a move under another epic or before an epic of another parent, or the folder a move of
-        the story files left behind names (``move_story_tests``); none for any other change."""
-        if change.operation in ("move_under", "move_before"):
+        """The epic's path before its rename, or before a move under another epic or before an epic of another parent, or
+        the folder a move of the story files left behind names (``move_story_tests``); none for any other change."""
+        if change.operation in ("rename", "move_under", "move_before"):
             return change.node_path
         if change.operation == "move_story_tests":
             return str(change.arguments["old_path"])

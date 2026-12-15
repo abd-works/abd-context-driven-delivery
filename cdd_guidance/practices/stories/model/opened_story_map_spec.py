@@ -176,8 +176,8 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with after.all:
             self.project.removed()
 
-        with it("should be the map each was made on, not one made again"):
-            expect(self.same_map).to(equal([True, True, True]))
+        with it("should be the map each was made on, made again only where the rename moved a folder of story files"):
+            expect(self.same_map).to(equal([True, False, False]))
 
         with it("should say each part, its path and its links as the graph holds them"):
             expect(self.said).to(equal(self.held))
