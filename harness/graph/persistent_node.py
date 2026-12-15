@@ -1147,7 +1147,7 @@ class PersistentNode(ModelNode):
         elif not node.lines_written_in(format, change):
             raise OwnLinesNotWritten(node, change.operation)
         root = Path(left.practice.reading.in_graph.source_root)
-        graph.reads.refresh([str(root / each) for each in dict.fromkeys((file, change.file, *node.renamed_files_taken()))], apart=False, checks=False)
+        graph.reads.refresh([str(root / each) for each in dict.fromkeys((file, change.file, *node.renamed_files_taken()))], checks=False)
         return [file]
 
     @classmethod
@@ -1167,7 +1167,7 @@ class PersistentNode(ModelNode):
         root, path = Path(graph.practices.named(change.practice).reading.in_graph.source_root), change.node_path
         if not (root / file).is_file() and (left := graph.left_in(change, Format.from_extension(Path(file).suffix).name)) is not None:
             file, path = left.source_file, left.path
-        graph.reads.refresh([str(root / file)], apart=False, checks=False)
+        graph.reads.refresh([str(root / file)], checks=False)
         practice = graph.practices.named(change.practice)
         in_graph = practice.reading.in_graph
         found = next((node for node in in_graph.nodes_at_path(path) if cls.loads_type(node.type) and node.source_file == file), None)
@@ -1187,7 +1187,7 @@ class PersistentNode(ModelNode):
         format removes a node (``removed``); whether it was written. A card that no longer holds the node holds the
         removal already, so it counts as written there."""
         root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
-        graph.reads.refresh([str(root / card)], apart=False, checks=False)
+        graph.reads.refresh([str(root / card)], checks=False)
         try:
             node = cls.load(card, change.node_path, call=call)
         except PersistentNodeNotFound:
@@ -1927,7 +1927,7 @@ class PersistentNode(ModelNode):
         graph = self.persisted_on
         if call is None or graph.replaying_log:
             return None
-        graph.reads.refresh([str(refused.path)], apart=False, checks=False)
+        graph.reads.refresh([str(refused.path)], checks=False)
         try:
             node = graph.node_changed_by(change, call)
         except LookupError:

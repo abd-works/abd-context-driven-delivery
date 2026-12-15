@@ -138,7 +138,7 @@ class _CheckOfOneFile:
         spec's own folder, then open it from there in a new graph, as a start opens the session's saved graph."""
         self.graph.kept_in = self.kept
         self.graph.reads.open_saved(_REPOSITORY)
-        self.graph.reads.current(True)
+        self.graph.reads.current()
         self.graph.save_json()
         self.graph = Graph()
         self.graph.kept_in = self.kept
@@ -158,7 +158,7 @@ class _CheckOfOneFile:
         none of them. The checked file still named the file while it kept the facts on the practices' roots, which name
         it, until 8205d7d20 kept them out of a check's file, so the spec went red then (card b60121333034)."""
         checked = self.kept / name
-        self.graph.reads.refreshed(paths, checked, apart=True, joins=True)
+        self.graph.reads.refreshed(paths, checked, joins=True)
         return checked
 
     def leave(self) -> None:

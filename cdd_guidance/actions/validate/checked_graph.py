@@ -363,12 +363,11 @@ class CheckedGraph:
         whole working copy is read first only for every other call, since on a large checkout that read takes minutes.
         Such a call also joins the refreshes of the other after-edit checks waiting for the graph, so a burst of edits
         costs one more build, not one each (defect #129); every other call refreshes its files alone."""
-        apart = self._call is not None and self._call.request.answers_a_chat
         reads = self._session.graph.reads
         if self._holds_whole and not reads.opened_by_names:
-            reads.hold_whole(apart)
+            reads.hold_whole()
         practices = [practice.key for practice in self._scoped_practices]
-        self.files_left = reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole, practices=practices)
+        self.files_left = reads.refreshed(self._built_from, destination, joins=not self._holds_whole, practices=practices)
         self._checked = SavedGraph.from_file(destination)
         return destination
 

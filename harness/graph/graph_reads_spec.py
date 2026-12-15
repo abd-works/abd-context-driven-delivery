@@ -102,7 +102,7 @@ def shop(folder: Path) -> Graph:
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
     graph.scope = LoadScope(folder)
-    graph.reads.load(True, False)
+    graph.reads.load(True)
     return graph
 
 
@@ -216,7 +216,7 @@ with description("a graph's refresh in this process with an edit in place made o
         self.folder = Path(SPEC_FOLDERS.made(prefix="edit-waits-"))
         graph = shop(self.folder)
         build = HeldBuild(graph)
-        refresh = threading.Thread(target=graph.reads.refresh, args=([str(self.folder / FIRST)],), kwargs={"apart": False, "checks": False})
+        refresh = threading.Thread(target=graph.reads.refresh, args=([str(self.folder / FIRST)],), kwargs={"checks": False})
         refresh.start()
         build.started.wait(10)
         self.made_after_let_go: list[bool] = []
@@ -322,8 +322,8 @@ with description("a graph's load of its practices' session roots, made again") a
         with before.all:
             graph = rooted_shop(self.folder / "same")
             self.build = counted(graph)
-            graph.reads.practice_roots(False)
-            self.again = graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
+            self.again = graph.reads.practice_roots()
             self.held = {node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")}
 
         with it("should build once"):
@@ -339,9 +339,9 @@ with description("a graph's load of its practices' session roots, made again") a
         with before.all:
             graph = rooted_shop(self.folder / "changed")
             self.build = counted(graph)
-            graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
             (self.folder / "changed" / FIRST).write_text("class Cart:\n    def paid(self) -> int:\n        return 1\n", encoding="utf-8")
-            graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
 
         with it("should read the roots again"):
             expect(self.build.runs).to(equal(2))
@@ -350,9 +350,9 @@ with description("a graph's load of its practices' session roots, made again") a
         with before.all:
             graph = rooted_shop(self.folder / "other")
             self.build = counted(graph)
-            graph.reads.practice_roots(False)
-            graph.reads.refresh([FIRST], False)
-            graph.reads.practice_roots(False)
+            graph.reads.practice_roots()
+            graph.reads.refresh([FIRST])
+            graph.reads.practice_roots()
 
         with it("should read the roots again"):
             expect(self.build.runs).to(equal(3))
@@ -367,7 +367,7 @@ def saved_shop(folder: Path) -> None:
         (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
-    graph.reads.current(False)
+    graph.reads.current()
 
 
 def opened_again(folder: Path) -> Graph:
@@ -396,7 +396,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             saved_shop(self.folder / "changed")
             (self.folder / "changed" / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
             graph = opened_again(self.folder / "changed")
-            graph.reads.current(False, ["clean_engineering"], [self.folder / "changed" / WAITING[0]])
+            graph.reads.current(["clean_engineering"], [self.folder / "changed" / WAITING[0]])
             self.held = classes_held(graph)
 
         with it("should read the changed file the first time a view of its practice asks, whatever files it names"):
@@ -406,9 +406,9 @@ with description("a graph opened again from the graph saved for its folder") as 
         with before.all:
             saved_shop(self.folder / "checked")
             graph = opened_again(self.folder / "checked")
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             self.build = counted(graph)
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
 
         with it("should read no file for the next view of it"):
             expect(self.build.runs).to(equal(0))
@@ -418,7 +418,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             folder = self.folder / "shown-by-hand"
             saved_shop(folder)
             graph = opened_again(folder)
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
             graph.reads.read_changed_by_hand([folder / FIRST])
             self.held = classes_held(graph)
@@ -431,7 +431,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             folder = self.folder / "unshown-by-hand"
             saved_shop(folder)
             graph = opened_again(folder)
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
             graph.reads.read_changed_by_hand([folder / WAITING[0]])
             self.held = classes_held(graph)
@@ -460,7 +460,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.board.write_text('{"elements": {}}\n', encoding="utf-8")
             stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             stories.reads.open(folder)
-            stories.reads.current(False)
+            stories.reads.current()
             # Written by a server whose save of the graph after the write was lost, as a restart can lose it.
             self.board.write_bytes(b'{"elements": {"story.user.1": {}}}\n')
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
@@ -482,7 +482,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.drawing.write_text(formats.adapter_class("drawio")().render(formats.adapter_class("markdown")().parse(text)), encoding="utf-8")
             stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             stories.reads.open(folder)
-            stories.reads.current(False)
+            stories.reads.current()
             stories.save_json()
             self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", '<mxCell id="by-hand" value="drawn by hand" vertex="1" parent="1"/></root>'), encoding="utf-8")
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
@@ -557,7 +557,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             saved.write_text(json.dumps(document), encoding="utf-8")
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             self.again.reads.open_saved(folder)
-            self.rebuilt = self.again.reads.current(False)
+            self.rebuilt = self.again.reads.current()
 
         with it("should read the whole graph again, since the saved graph is in another shape"):
             expect(self.rebuilt).not_to(equal(None))
@@ -574,7 +574,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.drawing, self.changed = stamped_and_saved(folder)
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in ("stories", "clean_engineering")])
             self.again.reads.open(folder)
-            self.loaded = self.again.reads.load(False, False)
+            self.loaded = self.again.reads.load(False)
 
         with it("should read the whole graph again, since the saved graph holds other practices"):
             expect(self.loaded.rebuilt_because).not_to(equal(""))
@@ -598,7 +598,7 @@ with description("a graph opened again from the graph saved for its folder") as 
             self.drawing.write_text(formats.adapter_class("drawio")().render(formats.adapter_class("markdown")().parse(text)), encoding="utf-8")
             stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
             stories.reads.open(folder)
-            stories.reads.current(False)
+            stories.reads.current()
             stories.save_json()
             self.drawing.write_text("not a drawing", encoding="utf-8")
             self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
@@ -622,7 +622,7 @@ def stamped_and_saved(folder: Path) -> tuple[Path, Path]:
     changed = (folder / "ux" / "cart.drawio").resolve()
     stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
     stories.reads.open(folder)
-    stories.reads.current(False)
+    stories.reads.current()
     stories.render_stamps.write(drawing, "<mxfile/>\n", RenderedBy("ux", "mockup"))
     stories.render_stamps.write(changed, "<mxfile/>\n", RenderedBy("ux", "mockup"))
     stories.save_json()
@@ -641,8 +641,8 @@ def stories_read(folder: Path) -> Graph:
     (folder / ".context" / "story-map.md").write_text(SELL_BOOKS_MAP, encoding="utf-8")
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
     graph.reads.open(folder)
-    graph.reads.current(False)
-    graph.reads.current(False, ["stories"])
+    graph.reads.current()
+    graph.reads.current(["stories"])
     return graph
 
 
@@ -789,12 +789,12 @@ with description("a graph opened again from the graph saved for its folder, then
             saved_shop(self.folder / "current")
             graph = opened_again(self.folder / "current")
             graph.overlays = ["cdd_architecture"]
-            graph.reads.current(False)
+            graph.reads.current()
             self.kept = overlays_kept(self.folder / "current")
             again = opened_again(self.folder / "current")
             again.overlays = ["cdd_architecture"]
             self.build = counted(again)
-            again.reads.current(False)
+            again.reads.current()
 
         with it("should save the overlays with a manifest made with them"):
             expect(self.kept).to(equal((["cdd_architecture"], ["cdd_architecture"])))
@@ -816,7 +816,7 @@ class ReplayedLog:
 
         def replayed() -> None:
             before = build.runs
-            graph.reads.current(False, ["clean_engineering"])
+            graph.reads.current(["clean_engineering"])
             self.builds_while_replaying = build.runs - before
             self.found = classes_held(graph)
 
@@ -833,7 +833,7 @@ with description("a graph opened again from the graph saved for its folder, repl
         (self.folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
         graph = opened_again(self.folder)
         self.replay = ReplayedLog(graph)
-        graph.reads.current(False, ["ux"])
+        graph.reads.current(["ux"])
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -856,7 +856,7 @@ with description("a graph opened again by a chat's call, two of its files change
         graph = opened_again(self.folder)
         self.replay = ReplayedLog(graph)
         with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
-            graph.reads.current(False, ["ux"])
+            graph.reads.current(["ux"])
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -890,11 +890,11 @@ with description("a graph opened by names, replaying its Change Log as a node ed
 
         def replayed() -> None:
             before = build.runs
-            graph.reads.current(False, ["clean_engineering"], [self.folder / WAITING[0]])
+            graph.reads.current(["clean_engineering"], [self.folder / WAITING[0]])
             self.builds_while_replaying = build.runs - before
 
         graph.replayed_from_log = replayed
-        graph.reads.current(False, ["clean_engineering"], [self.folder / FIRST])
+        graph.reads.current(["clean_engineering"], [self.folder / FIRST])
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -1171,7 +1171,7 @@ def bookshop(folder: Path) -> Graph:
     graph = Graph(PRACTICE_CATALOGUE.create_all())
     graph.reads.open(folder)
     graph.scope = LoadScope(folder)
-    graph.reads.load(True, False)
+    graph.reads.load(True)
     return graph
 
 
@@ -1214,7 +1214,7 @@ def checked_with_second_edit_between_steps(graph: Graph, folder: Path, checked: 
 
     def second_edit() -> None:
         (folder / FIRST).write_text(CART_EMPTIED, encoding="utf-8")
-        graph.reads.refresh([str(folder / FIRST)], apart=False, checks=False)
+        graph.reads.refresh([str(folder / FIRST)], checks=False)
 
     def given_way(reads: GraphReads) -> None:
         given.append(1)

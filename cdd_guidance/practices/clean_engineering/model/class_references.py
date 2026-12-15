@@ -603,7 +603,7 @@ class ClassReferences:
         except FileChangedOutside:
             if file in {self._root / place.file for place in self._places.values()}:
                 raise
-            self._persisted_on.reads.refresh([str(file)], apart=False, checks=False)
+            self._persisted_on.reads.refresh([str(file)], checks=False)
             return self._texts.of(file)
 
     def _put(self, written: dict[Path, list[str]]) -> list[Path]:

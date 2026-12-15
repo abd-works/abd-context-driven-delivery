@@ -38,14 +38,14 @@ class ChecksAfterManyChanges:
         self.seconds: list[float] = []
         self.left: list[int] = []
         first = self._opened()
-        first.reads.whole_check.checked_at(["."], None, self._folder / "whole.json", apart=True)
+        first.reads.whole_check.checked_at(["."], None, self._folder / "whole.json")
         first.reads.let_go()
         self._change_files()
         started = self._opened()
         for named in _NAMED:
             began = time.monotonic()
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, self._root, ToolRequest(tool="validate.validate", answers_a_chat=True))):
-                self.left.append(started.reads.refreshed([named], self._folder / "checked.json", True, practices=["clean_engineering"]))
+                self.left.append(started.reads.refreshed([named], self._folder / "checked.json", practices=["clean_engineering"]))
             self.seconds.append(time.monotonic() - began)
         started.reads.let_go()
 

@@ -66,7 +66,7 @@ class _SessionsOfTheRepository:
         self.sessions.switch(_SESSIONS[0], root, create=True)
         first = self.sessions.current()
         graph = first.session_graph.graph
-        graph.reads.current(True)
+        graph.reads.current()
         self.nodes = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
         self.with_one_mb = self.server.kept()
         self.with_one_objects = self.server.objects_kept()

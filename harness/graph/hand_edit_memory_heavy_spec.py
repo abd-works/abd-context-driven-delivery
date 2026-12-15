@@ -111,7 +111,7 @@ class _HandEditsOfTheRepository:
         kept.mkdir()
         self.graph.kept_in = kept
         self.graph.reads.open_saved(self.copy)
-        self.graph.reads.current(True)
+        self.graph.reads.current()
         self.held = self.held_nodes
         self.not_run_at_first = self._not_run()
         self.opened_mb = self.memory.kept()
@@ -152,7 +152,7 @@ class _HandEditsOfTheRepository:
         working_before = self.memory.working_set()
         with self.memory:
             started = time.perf_counter()
-            while self.graph.reads.run_rules_batch_not_yet_run(apart=False):
+            while self.graph.reads.run_rules_batch_not_yet_run():
                 pass
             seconds = time.perf_counter() - started
         self.not_run_once_run = self._not_run()

@@ -234,7 +234,7 @@ class ProjectTools:
 
     def read_into_graph(self, ticket: str, files: list[str]) -> None:
         """Have the graph of ticket's session read files, by their paths from the project."""
-        SERVED_SESSIONS.of_project(self.root).named(ticket).graph.reads.refresh([str(self.root / file) for file in files], apart=False, checks=False)
+        SERVED_SESSIONS.of_project(self.root).named(ticket).graph.reads.refresh([str(self.root / file) for file in files], checks=False)
 
     def ticket(self, name: str, *log_lines: str, **fields) -> Path:
         folder = self.sessions / name

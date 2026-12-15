@@ -246,7 +246,7 @@ with description("a session's graph"):
             sessions.current().graph.reads.refreshed(["."], root / "main-check.json")
             sessions.switch("desk", self.session.checkout.root, create=True)
             check = Sessions(self.session.checkout.root).current().graph.reads.whole_check
-            check.checked_at(["."], None, root / "desk-check.json", apart=False)
+            check.checked_at(["."], None, root / "desk-check.json")
             self.read = [file.name for file in root.rglob("*.py") if check.graph.reads.has_read(file)]
 
         with after.all:
@@ -775,7 +775,7 @@ with description("a session's graph"):
                 self.session.session_graph.forget()
 
             with it("should refuse the call, naming the graph let go of"):
-                expect(lambda: self.let_go_graph.reads.current(False)).to(raise_error(GraphLetGo))
+                expect(lambda: self.let_go_graph.reads.current()).to(raise_error(GraphLetGo))
 
     # Card 9b99bbcde8f2: no call is being answered once an edit's drawing is written, so what the draw had to say went to
     # the chat the checkout was assigned to, or to the server's log alone.

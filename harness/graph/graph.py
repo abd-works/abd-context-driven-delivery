@@ -2608,8 +2608,7 @@ class Graph(GraphExplorer):
     last made (``scope``, a *LoadScope* each read makes for itself), its build (``build``), the schema edges between its
     model objects (``schema_edges``), and its reads (``reads``). Its MCP operations are the one entry: its own loads and
     saves, and the explorer's queries, which *GraphExplorer* publishes under the same toolset name. The call a tool
-    answers stops here: a tool says whether its build is for a chat's call (``apart``), which reads the practices its views show first, as it does for a call the cdd
-    server answers for a chat."""
+    answers stops here."""
 
     def __init__(self, practices: Iterable[PracticeGuidance] | None = None) -> None:
         # The File node of any file a view opens, and the links drawn to or from a file no practice reads.
@@ -3044,7 +3043,7 @@ class Graph(GraphExplorer):
             return
         practice = self.practices.named(change.practice)
         files = [place.file for place in (left.source, *left.places.values()) if place is not None]
-        self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], apart=False, checks=False)
+        self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], checks=False)
         if (left := self.left_in(change, format, part)) is not None:
             raise NodeLeftAsItWas(change, left.source.file, part)
 
@@ -3316,7 +3315,7 @@ class Graph(GraphExplorer):
             self.scope = LoadScope(whole_path(database or folder))
             self.practices.choose({self.practices.named(key): whole_path(Path(folder) / root) for key, root in practices.items()})
             self.overlays = list(overlays or [])
-            return self.reads.load(force, _builds_apart(call))
+            return self.reads.load(force)
 
     @long_call
     @mcp
@@ -3330,7 +3329,7 @@ class Graph(GraphExplorer):
         turned off offers no tree, no roots, and no filter choice. Made again, the load reads only the files changed or
         added since, and an edit made after it leaves the graph holding what it gave. A practice no session works in
         has no root, and one whose folders are not written yet has nothing to read: both are left out."""
-        return self.reads.practice_roots(_builds_apart(call))
+        return self.reads.practice_roots()
 
     @long_call
     @mcp
@@ -3355,13 +3354,13 @@ class Graph(GraphExplorer):
             self.scope = LoadScope.of_paths(root, files)
             self.practices.choose({self.practices.named(key): root for key in practices})
             self.overlays = list(overlays or [])
-            return self.reads.edited_files(_builds_apart(call))
+            return self.reads.edited_files()
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
         """Make the graph hold the whole working copy as it is now before it is read: every practice it holds read
         from its folder, only the files changed, added, or removed since it was read read again, in one refresh that
         saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
-        return self.reads.current(_builds_apart(call))
+        return self.reads.current()
 
     def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Hold the graph saved in its JSON file for folder, as ``save_json`` wrote it, and read again only the files
@@ -3371,7 +3370,7 @@ class Graph(GraphExplorer):
         code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds.
         With practices named, only the files they read are checked and read again (``GraphReads.current``); with files
         named too, only those, the files of the nodes a view shows."""
-        return self.reads.load_saved(Path(folder), _builds_apart(call), practices, files)
+        return self.reads.load_saved(Path(folder), practices, files)
 
     @long_call
     @mcp
@@ -3383,7 +3382,7 @@ class Graph(GraphExplorer):
         only once refresh is called with it.
         paths: the files written, absolute or from the graph's folder (the session's root); a folder stands for the
         source files under it. A file that is gone is dropped from the graph."""
-        return self.reads.refresh(paths, _builds_apart(call))
+        return self.reads.refresh(paths)
 
     @mcp
     @agent_tool
@@ -3436,7 +3435,7 @@ class Graph(GraphExplorer):
     @agent_tool
     def set_overlays(self, overlays: list[str], call: ToolCall | None = None) -> AppliedOverlays:
         """Apply pattern overlays, folders holding practices/, and rebuild the explorer tree from the open folder; answer with the graph's inventory."""
-        return AppliedOverlays(self.reads.apply_overlays(overlays, _builds_apart(call)))
+        return AppliedOverlays(self.reads.apply_overlays(overlays))
 
     @contextmanager
     def synch_turn(self) -> Iterator[None]:
@@ -3447,7 +3446,3 @@ class Graph(GraphExplorer):
             yield
 
 
-def _builds_apart(call: ToolCall | None) -> bool:
-    """Whether the build a call asks for is for a chat's call (``apart``), which reads the practices its views show first: it
-    does for a call the cdd server answers for a chat. The build runs in this process, as every build does."""
-    return call is not None and call.request.answers_a_chat

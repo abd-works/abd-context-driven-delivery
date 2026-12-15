@@ -414,7 +414,7 @@ with description("a graph made current before it is read"):
         with before.each:
             self.graph, self.build = _read_whole(self.folder)
             _write(self.folder, "src/item_4.py", "class Item4:\n    sold = True\n")
-            self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], apart=False, checks=False)
+            self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], checks=False)
             self.build.runs.clear()
 
         with context("that a validate refreshes again with the rules"):
@@ -428,7 +428,7 @@ with description("a graph made current before it is read"):
         with context("that a view refreshes again running no rule"):
 
             with before.each:
-                self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], apart=False, checks=False)
+                self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], checks=False)
 
             with it("should run no build, since the graph holds the file as it is now"):
                 expect(self.build.runs).to(equal([]))

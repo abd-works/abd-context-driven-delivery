@@ -241,7 +241,7 @@ with description("a link from a UX map to a story map's node") as self:
             self.project.session_graph.graph.reads.open_path("stories", STORY)
             self.refreshed = []
             refresh = GraphReads.refresh
-            GraphReads.refresh = lambda reads, paths, apart, checks=True: (self.refreshed.append(paths), refresh(reads, paths, apart, checks))[1]
+            GraphReads.refresh = lambda reads, paths, checks=True: (self.refreshed.append(paths), refresh(reads, paths, checks))[1]
             try:
                 self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
             finally:

@@ -57,7 +57,7 @@ class _SmallBatchesOfTheRepository:
         kept.mkdir()
         self.graph.kept_in = kept
         self.graph.reads.open_saved(self.copy)
-        self.graph.reads.current(True)
+        self.graph.reads.current()
         self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
 
     def _run_rounds(self) -> list[float]:

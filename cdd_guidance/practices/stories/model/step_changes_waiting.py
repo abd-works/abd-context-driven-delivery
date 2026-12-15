@@ -146,7 +146,7 @@ class StepChangesWaiting:
             raise StepChangeNotWritten(self._change, self._format, left[0])
         files = sorted({file for _, file in places})
         root = Path(self._graph.practices.named(self._change.practice).reading.in_graph.source_root)
-        self._graph.reads.refresh([str(root / file) for file in files], apart=False, checks=False)
+        self._graph.reads.refresh([str(root / file) for file in files], checks=False)
         return files
 
     def _scenario(self) -> Scenario | None:

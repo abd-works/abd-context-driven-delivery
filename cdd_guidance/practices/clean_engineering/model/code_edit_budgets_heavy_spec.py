@@ -71,7 +71,7 @@ class _GraphCodeCopied:
         changed = text.replace(_BODY, _CHANGED_BODY, 1) if _CHANGED_BODY not in text else text.replace(_CHANGED_BODY, _BODY, 1)
         path.write_text(changed, encoding="utf-8", newline="\n")
         started = time.perf_counter()
-        self.graph.reads.refresh([str(self.root / _CODE)], apart=False, checks=False)
+        self.graph.reads.refresh([str(self.root / _CODE)], checks=False)
         return time.perf_counter() - started
 
 

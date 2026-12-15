@@ -534,7 +534,7 @@ class ReadBesideAnEdit:
     def dropped_or_waiting(self) -> None:
         # A file the last refresh read is read again only once the graph changed since.
         self._graph.build.changed()
-        self._reading = threading.Thread(target=lambda: self._graph.reads.refresh([self._file], apart=False, checks=False))
+        self._reading = threading.Thread(target=lambda: self._graph.reads.refresh([self._file], checks=False))
         self._reading.start()
         self._came.wait(10)
 
@@ -569,7 +569,7 @@ def _subject(part: dict) -> dict:
 def _built_again(project: StoryMapProject) -> None:
     """Have the session's knowledge graph read its whole working copy again, from nothing, as a full rebuild does; the
     change log is kept."""
-    ToolCall({}, project.root).session.graph.reads.load(True, False)
+    ToolCall({}, project.root).session.graph.reads.load(True)
 
 
 def _name_facts(project: StoryMapProject) -> dict[tuple[str, str], dict]:
@@ -784,8 +784,6 @@ class _files_read_again:
         read, read_with = self._read, self.read_with
 
         def recorded(reads, files, *arguments, **keywords):
-            if keywords.get("apart", True):
-                raise AssertionError("a file was read again into the graph in a worker")
             root = Path(reads._graph.scope.folder).resolve()
             read.append([Path(file).resolve().relative_to(root).as_posix() for file in files])
             named = reads._graph.scope.refreshing(files).named or []

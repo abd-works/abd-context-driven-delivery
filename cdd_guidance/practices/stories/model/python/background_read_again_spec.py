@@ -44,7 +44,7 @@ class _ReadAgain:
     def __init__(self, scenarios: str, story_test: str) -> None:
         self.project = BoardsProject({MAP_FILE: FILES[MAP_FILE], SCENARIOS_FILE: scenarios, TEST: story_test})
         self.graph = ToolCall({}, self.project.root).session.graph
-        self.graph.reads.refresh([str(self.project.root / TEST)], apart=False, checks=False)
+        self.graph.reads.refresh([str(self.project.root / TEST)], checks=False)
 
     @property
     def backgrounds(self) -> list[tuple[str, str, int]]:

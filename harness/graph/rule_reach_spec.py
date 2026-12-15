@@ -509,7 +509,7 @@ def _refreshed_unchecked_then_checked(files: dict[str, str], price_list: str, sa
     graph = held.practice.reading.graph
     written = held.root / "shop/price_list.py"
     written.write_text(price_list, encoding="utf-8")
-    graph.reads.refresh([str(written)], apart=False, checks=False)
+    graph.reads.refresh([str(written)], checks=False)
     if saved_between:
         graph.practices.hold(SavedGraph.from_text(SavedGraph.from_graph(graph).text))
     progress: list[str] = []

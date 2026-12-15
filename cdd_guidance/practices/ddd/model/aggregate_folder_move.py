@@ -292,7 +292,7 @@ class CodeOfSection:
         if written:
             graph = self._reading.graph
             graph.file_texts.write_held()
-            graph.reads.refresh([str(self._reading.root / file) for file in [*written, *(held.relative for held in self._reading.domain_documents.held)]], apart=False, checks=False)
+            graph.reads.refresh([str(self._reading.root / file) for file in [*written, *(held.relative for held in self._reading.domain_documents.held)]], checks=False)
 
 
 def _respelled(named: str, reached: str, there: str) -> str | None:

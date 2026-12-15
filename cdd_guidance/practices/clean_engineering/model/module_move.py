@@ -106,7 +106,7 @@ class ModuleMove:
             raise self._refusal(f"{self._texts.from_root(changed_now.path)} changed as the module moved; move it again") from changed_now
         shutil.rmtree(long_path(self._root / self._left), ignore_errors=True)
         read_again = [*moved, *map(self._folder.there, moved), *changed, *folders, *map(self._folder.there, folders)]
-        self._graph.reads.refresh([*(str(self._root / each) for each in dict.fromkeys(read_again)), *map(str, read_with)], apart=False, checks=False)
+        self._graph.reads.refresh([*(str(self._root / each) for each in dict.fromkeys(read_again)), *map(str, read_with)], checks=False)
 
     def _cards_taken(self) -> None:
         """Take the card of each class of the folder that a model document outside it describes no more to the document

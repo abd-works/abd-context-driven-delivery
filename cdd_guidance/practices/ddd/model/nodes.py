@@ -1356,7 +1356,7 @@ class BoundedContext(SectionNode, Module):
         reading.graph.file_texts.take_away(own)
         if not any(own.parent.iterdir()):
             own.parent.rmdir()
-        reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], apart=False, checks=False)
+        reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], checks=False)
         return self
 
     @mcp

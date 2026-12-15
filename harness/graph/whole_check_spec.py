@@ -62,7 +62,7 @@ class NamedShop:
     def whole(self) -> Graph:
         """The graph of a check of every file, as a validate of the repository makes it."""
         check = self.names.reads.whole_check
-        check.checked_at(["."], None, self.root / "whole.json", apart=False)
+        check.checked_at(["."], None, self.root / "whole.json")
         return check.graph
 
     def removed(self) -> None:
@@ -383,7 +383,7 @@ class CheckedCart:
 
     def read_cart_changed(self) -> None:
         self.shop.cart.write_text(OVER_LIMIT.replace("day", "week"), encoding="utf-8")
-        self.names.reads.refresh(["shop/cart.py"], apart=False, checks=False)
+        self.names.reads.refresh(["shop/cart.py"], checks=False)
 
 
 # The judge of 300fb6bcbc31: a filter for broken rules still called a file just validated unchecked, and left out the

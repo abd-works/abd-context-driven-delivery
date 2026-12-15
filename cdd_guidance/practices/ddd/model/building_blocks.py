@@ -659,7 +659,7 @@ class DomainClass(DomainNode, OoadClass):
         if change.operation != "remove" or not change.written_at.code:
             return
         files = {change.file, *change.written_at.cards.values(), *(file for declaring in change.written_at.code.values() for file in declaring)}
-        self.persisted_on.reads.refresh([str(self._source_root / file) for file in sorted(files)], apart=False, checks=False)
+        self.persisted_on.reads.refresh([str(self._source_root / file) for file in sorted(files)], checks=False)
 
     @mcp
     @agent_tool
@@ -758,7 +758,7 @@ class DomainClass(DomainNode, OoadClass):
     def _block_read_again(self, path: str, document: str) -> "Node":
         """The block at path, once the graph read document, which writes its card, again beside its class in the code
         the class went to, so the two are joined as a read of both files joins them."""
-        self.persisted_on.reads.refresh([str(self._source_root / document)], apart=False, checks=False)
+        self.persisted_on.reads.refresh([str(self._source_root / document)], checks=False)
         return next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.type in BUILDING_BLOCK_KINDS)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:

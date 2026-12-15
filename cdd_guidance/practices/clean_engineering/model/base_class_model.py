@@ -1220,7 +1220,7 @@ class OoadClass(OoadNode):
         """Have the graph read files, just written, again, and this class stand on the node it then holds."""
         node = self._graph_node
         node_id, graph = node.node_id, self.persisted_on
-        graph.reads.refresh([str(self._source_root / file) for file in files], apart=False, checks=False)
+        graph.reads.refresh([str(self._source_root / file) for file in files], checks=False)
         held = graph.node(node_id)
         if held is not None and held is not self:
             self.standing_on(held)

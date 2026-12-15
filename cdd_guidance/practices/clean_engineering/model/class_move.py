@@ -159,7 +159,7 @@ class ClassMove:
         written = [*after, *self._card_moved(target)]
         self._texts.write_held()
         self._removed_if_empty(source)
-        self._class.persisted_on.reads.refresh([str(self._root / file) for file in dict.fromkeys(written)], apart=False, checks=False)
+        self._class.persisted_on.reads.refresh([str(self._root / file) for file in dict.fromkeys(written)], checks=False)
         return next((node for node in self._in_graph.nodes() if self._class.loads_type(node.type) and node.name == self._class.name and node.source is not None and node.source.file == target), None)
 
     @property

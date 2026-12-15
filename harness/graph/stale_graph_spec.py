@@ -87,7 +87,7 @@ def _names_graph_whose_refresh_failed(folder: Path) -> tuple[Graph, _BuildsInPro
     builds = _BuildsInProcess(graph)
     builds.refresh_fails = True
     try:
-        graph.reads.refresh([str(folder / "shop" / "cart.py")], apart=False, checks=False)
+        graph.reads.refresh([str(folder / "shop" / "cart.py")], checks=False)
     except ValueError:
         pass
     builds.tasks.clear()
@@ -141,7 +141,7 @@ with description("a graph whose refresh failed"):
     with context("that is loaded next"):
         with before.all:
             self.graph, self.build = _graph_whose_refresh_failed(self.folder)
-            self.loaded, self.messages = _reported(lambda: self.graph.reads.load(False, False))
+            self.loaded, self.messages = _reported(lambda: self.graph.reads.load(False))
 
         with it("should read the whole working copy, never the saved graph"):
             expect(self.build.steps).to(equal([BuildStep.REFRESH, BuildStep.READ]))
@@ -207,7 +207,7 @@ with description("a load whose saved graph cannot be used"):
         self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
         self.graph.reads.open(self.folder)
         self.build = self.graph.build = _FailingRefresh()
-        self.loaded, self.messages = _reported(lambda: self.graph.reads.load(False, False))
+        self.loaded, self.messages = _reported(lambda: self.graph.reads.load(False))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -228,7 +228,7 @@ with description("a load asked to read the working copy again"):
         self.graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
         self.graph.reads.open(self.folder)
         self.build = self.graph.build = _FailingRefresh()
-        self.loaded, self.messages = _reported(lambda: self.graph.reads.load(True, False))
+        self.loaded, self.messages = _reported(lambda: self.graph.reads.load(True))
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -257,7 +257,7 @@ with description("a graph opened by names whose refresh failed"):
     with context("that is made current next"):
         with before.all:
             self.graph, self.builds = _names_graph_whose_refresh_failed(self.folder / "current")
-            self.rebuilt = self.graph.reads.current(False)
+            self.rebuilt = self.graph.reads.current()
 
         with it("should open by names again"):
             expect(self.builds.names_read).to(equal(1))
@@ -277,7 +277,7 @@ with description("a graph opened by names whose refresh failed"):
     with context("that is refreshed next"):
         with before.all:
             self.graph, self.builds = _names_graph_whose_refresh_failed(self.folder / "refreshed")
-            self.refreshed = self.graph.reads.refresh([str(self.folder / "refreshed" / "shop" / "cart.py")], apart=False, checks=False)
+            self.refreshed = self.graph.reads.refresh([str(self.folder / "refreshed" / "shop" / "cart.py")], checks=False)
 
         with it("should open by names again, then read the file named"):
             expect([task.step for task in self.builds.tasks]).to(equal([BuildStep.NAMES, BuildStep.REFRESH]))

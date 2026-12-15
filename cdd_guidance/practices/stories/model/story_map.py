@@ -2144,7 +2144,7 @@ class Step(CodeHeld):
         held by the step it continues, ``step-1/step-2``, and only its own block is taken out, at its place in that
         step's chain (card d38c48929817). A block that has no step there holds the removal already
         (``step_gone_from_code``)."""
-        graph.reads.refresh([str(Path(graph.practices.named(change.practice).reading.in_graph.source_root) / file)], apart=False, checks=False)
+        graph.reads.refresh([str(Path(graph.practices.named(change.practice).reading.in_graph.source_root) / file)], checks=False)
         holder_path, _, leaf = change.node_path.rpartition("/")
         holder = StoryMap.load(change.file, call=call).part_with(holder_path)
         if isinstance(holder, Step):
@@ -3130,7 +3130,7 @@ class Scenario(Grounded):
         written = self.rendered_in_code(path, format, "rename", {"name": self.name})
         if left:
             root = Path(self.persisted_on.practices.named(change.practice).reading.in_graph.source_root)
-            self.persisted_on.reads.refresh([str(root / file) for file in dict.fromkeys(files)], apart=False, checks=False)
+            self.persisted_on.reads.refresh([str(root / file) for file in dict.fromkeys(files)], checks=False)
         return written
 
     def _replayed_as(self, files: Iterable[str], format: str, old: str, new: str) -> None:
@@ -3160,7 +3160,7 @@ class Scenario(Grounded):
         if len(files) < 2:
             return change
         in_graph = graph.practices.named(change.practice).reading.in_graph
-        graph.reads.refresh([str(Path(in_graph.source_root) / file) for file in files], apart=False, checks=False)
+        graph.reads.refresh([str(Path(in_graph.source_root) / file) for file in files], checks=False)
         held_in = {node.source_file for node in in_graph.nodes_at_path(change.node_path)}
         ordered = sorted(files, key=lambda file: file not in held_in)
         return replace(change, written_at=replace(change.written_at, code={**change.written_at.code, format: ordered}))

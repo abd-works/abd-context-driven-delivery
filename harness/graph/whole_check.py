@@ -124,24 +124,24 @@ class WholeCheck:
         shutil.copyfile(found, own)
         self._kept = None
 
-    def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path, apart: bool) -> int:
+    def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path) -> int:
         """Check the files and folders at paths by the rules of practices, or of every practice, and write their nodes at
         checked, as ``GraphReads.checked_at`` says; how many files changed since the check before are left out.
         What it found is kept for the filter for broken rules, which then says what the report says, whatever the files read
         for the next check leave for the rules to run again."""
         with self._reading:
-            return self._checked(paths, practices, checked, apart)
+            return self._checked(paths, practices, checked)
 
-    def broken_in(self, file: Path, apart: bool) -> BrokenInFile:
+    def broken_in(self, file: Path) -> BrokenInFile:
         """What the rules find broken in file as it reads now, for a view of it, with the changed files that bear on it read
         first and the others left out, as a check that names it does (``checked_at``)."""
         path = Path(os.path.relpath(file, self._names.folder)).as_posix()
         with self._reading:
-            left = self._checked([path], None, None, apart)
+            left = self._checked([path], None, None)
             with self._graph.reads.taken():
                 return BrokenInFile.in_graph(self._graph, file, left)
 
-    def _checked(self, paths: list[str], practices: list[str] | None, checked: Path | None, apart: bool) -> int:
+    def _checked(self, paths: list[str], practices: list[str] | None, checked: Path | None) -> int:
         """Run the rules of practices on what is at paths, as ``GraphReads.checked_at`` does, reading only the files
         whose findings no longer stand, and keep what they found. A file whose findings stand, as one an earlier server
         checked and nobody changed since, is not read: what it found is written at checked beside what was read."""
@@ -150,7 +150,7 @@ class WholeCheck:
         under = self._files_under(paths, keys)
         named = [file for file, reading in under.items() if not self._found_stands(reading, file)]
         standing = [file for file in under if file not in named]
-        left = graph.reads.checked_at([*named, *self._changed_around(standing, keys)], paths, practices, apart=apart, checked=checked)
+        left = graph.reads.checked_at([*named, *self._changed_around(standing, keys)], paths, practices, checked=checked)
         with graph.reads.taken():
             files = graph.reads.files_at(paths)
             checked_keys = [key for key in graph.practices.opened if key in keys]

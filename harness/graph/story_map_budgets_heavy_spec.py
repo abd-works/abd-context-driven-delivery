@@ -122,7 +122,7 @@ class _StoryMapProject:
             (self.root / path).write_text(self.text_of(path).replace(old, new), encoding="utf-8")
         graph = ToolCall({}, self.root).session.graph
         started = time.perf_counter()
-        graph.reads.refresh([str(self.root / path) for path in drawings], apart=False)
+        graph.reads.refresh([str(self.root / path) for path in drawings])
         return time.perf_counter() - started, len(graph.scope.named)
 
     def first(self, kind: str, file: str) -> dict:

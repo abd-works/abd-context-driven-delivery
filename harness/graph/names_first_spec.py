@@ -188,7 +188,7 @@ with description("a graph opened by names given other overlays") as self:
     with before.all:
         self.shop = OpenedBookshop()
         self.shop.graph.overlays = ["lern_domain_driven"]
-        self.shop.graph.reads.current(apart=False, files=[self.shop.root / "shop/cart.py"])
+        self.shop.graph.reads.current(files=[self.shop.root / "shop/cart.py"])
         self.listed = self.shop.names("clean_engineering", "OoadClass")
         self.shop.graph.set_overlays([])
 
@@ -326,7 +326,7 @@ with description("a file a chat's edit opens on a graph opened by names") as sel
                         self.owed_before = self.shop.graph.build.links_owed.owed
                         self.scope_before = self.shop.graph.scope
                         self.before_call = len(self.read.keys)
-                        self.shop.graph.reads.current(False, ["ddd"])
+                        self.shop.graph.reads.current(["ddd"])
 
         with after.all:
             self.shop.removed()
@@ -617,12 +617,12 @@ with description("a file a node tool names, changed on disk by no tool after its
     with before.all:
         self.shop = OpenedBookshop()
         graph = self.shop.graph
-        graph.reads.current(False, ["stories"])
+        graph.reads.current(["stories"])
         story_map = self.shop.root / ".context" / "story-map.md"
         story_map.write_text(FILES[".context/story-map.md"].replace("Sell Books", "Sell Used Books"), encoding="utf-8")
         self.read = read = PracticesRead()
         with read.counted():
-            graph.reads.current(False, ["stories"], [story_map])
+            graph.reads.current(["stories"], [story_map])
 
     with after.all:
         self.shop.removed()
@@ -635,10 +635,10 @@ with description("a file a node tool names, unchanged since its practice was che
     with before.all:
         self.shop = OpenedBookshop()
         graph = self.shop.graph
-        graph.reads.current(False, ["stories"])
+        graph.reads.current(["stories"])
         self.read = read = PracticesRead()
         with read.counted():
-            graph.reads.current(False, ["stories"], [self.shop.root / ".context" / "story-map.md"])
+            graph.reads.current(["stories"], [self.shop.root / ".context" / "story-map.md"])
 
     with after.all:
         self.shop.removed()

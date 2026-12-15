@@ -99,9 +99,9 @@ with describe("a practice a refresh reads again only because a practice it reads
                 original = path.read_text(encoding="utf-8")
                 assert held in original, held
                 path.write_text(original.replace(held, edited, 1), encoding="utf-8")
-                graph.reads.refresh([str(path)], apart=False)
+                graph.reads.refresh([str(path)])
                 path.write_text(original, encoding="utf-8")
-                graph.reads.refresh([str(path)], apart=False)
+                graph.reads.refresh([str(path)])
 
     with after.all:
         shutil.rmtree(self.root.parent, ignore_errors=True)

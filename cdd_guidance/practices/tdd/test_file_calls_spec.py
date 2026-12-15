@@ -129,7 +129,7 @@ with description("the calls of test files kept across a refresh with no rules in
         self.walked = dict(self.calls._calls)
         shelf = self.fixture.root / "shop/shelf.py"
         shelf.write_text(_SHELF_TOTALLED, encoding="utf-8")
-        reading.graph.reads.refresh([str(shelf)], apart=False, checks=False)
+        reading.graph.reads.refresh([str(shelf)], checks=False)
         reading.graph.refresh([str(shelf)])
         self.called = self.calls.called(reading, _TESTS)
 

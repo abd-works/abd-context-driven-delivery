@@ -119,7 +119,7 @@ class MarkdownProject:
 
     def nodes_read_again(self) -> list[tuple]:
         """The nodes the graph holds of the file once it reads the file again (``nodes_held``)."""
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file)], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file)], checks=False)
         return self.nodes_held()
 
     def fact_held(self, path: str, fact: str) -> object:
@@ -130,7 +130,7 @@ class MarkdownProject:
 
     def fact_read_again(self, path: str, fact: str) -> object:
         """The fact the graph holds on the node at path once it reads the file again (``fact_held``)."""
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file)], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file)], checks=False)
         return self.fact_held(path, fact)
 
     def places_held(self) -> list[tuple]:
@@ -145,7 +145,7 @@ class MarkdownProject:
 
     def places_read_again(self) -> list[tuple]:
         """The places of the file the graph holds once it reads the files again (``places_held``)."""
-        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file), *(str(path) for path in self.root.rglob("*.py"))], apart=False, checks=False)
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file), *(str(path) for path in self.root.rglob("*.py"))], checks=False)
         return self.places_held()
 
     def lines_changed(self) -> list[tuple[str, str]]:

@@ -164,7 +164,7 @@ class StoryNamesInCode:
         log needs on a graph that read the story tests with the old name in them."""
         for left in self._left_over(node):
             self._left_named(left)
-            self._graph.reads.refresh(self._on_disk(left.files), apart=False, checks=False)
+            self._graph.reads.refresh(self._on_disk(left.files), checks=False)
 
     def scenario_left_at(self, scenario: Scenario, old: str) -> str:
         """The path the story tests hold scenario at while they still call it as before its rename: the one its name then, in

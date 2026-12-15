@@ -82,19 +82,19 @@ class _StoppedProject:
         (*RenderStamps* ``changed_by_hand``), and a graph opened by names reads no drawing as it loads."""
         replayed_once, drawing = self._replayed_once, self.root / _DRAWING
 
-        def hand_edited(reads: GraphReads, apart: bool) -> None:
+        def hand_edited(reads: GraphReads) -> None:
             if not reads._replayed and reads.holds_whole_read:
                 reads._graph.render_stamps.stamp(drawing, drawing.read_text(encoding="utf-8"))
                 drawing.write_text(drawing.read_text(encoding="utf-8").replace("</root>", _HAND_CELL), encoding="utf-8")
-            replayed_once(reads, apart)
+            replayed_once(reads)
         return hand_edited
 
     def _counted_refresh(self):
         refresh, refreshed = self._refresh, self.refreshed
 
-        def counted(reads: GraphReads, paths: list[str], apart: bool, checks: bool = True):
+        def counted(reads: GraphReads, paths: list[str], checks: bool = True):
             refreshed.append(list(paths))
-            return refresh(reads, paths, apart, checks)
+            return refresh(reads, paths, checks)
         return counted
 
     def leave(self) -> None:

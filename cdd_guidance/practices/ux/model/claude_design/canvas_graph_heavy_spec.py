@@ -33,7 +33,7 @@ with description("this repository's design canvas, drawn from its whole knowledg
         graph = Graph()
         graph.kept_in = self.kept
         graph.reads.open_saved(_REPO)
-        graph.reads.current(False)
+        graph.reads.current()
         canvas = ProjectStoryCanvas(project_root=_REPO, ux_root=_UX_ROOT, stories_root=_REPO, graph=graph,
                                     fixtures=CddArchitecture().canvas_fixtures(_REPO))
         self.script = canvas.drawn(canvas.ux_map()).files()[f"project/{GRAPH_SCRIPT}"]

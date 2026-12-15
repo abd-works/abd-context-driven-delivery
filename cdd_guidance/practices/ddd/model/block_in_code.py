@@ -74,7 +74,7 @@ class BlockInCode:
         imports.put_in(ReadImports([*needed.lines, *marks], needed.type_lines))
         texts.write_held()
         document = self._aggregate.practice.reading.document_place(self._aggregate).file
-        written.persisted_on.reads.refresh([str(root / self.code), str(root / document)], apart=False, checks=False)
+        written.persisted_on.reads.refresh([str(root / self.code), str(root / document)], checks=False)
 
     def _last_class(self) -> Node:
         """The class the code declares last of the aggregate's blocks, each joined to its class by `isA`; refused when

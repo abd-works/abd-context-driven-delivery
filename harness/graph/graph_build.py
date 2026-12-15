@@ -86,15 +86,14 @@ class CheckedFiles:
 class BuildTask:
     """What one build does: its step, then whether it saves the graph it built in its folder's ``graph.json`` (saves),
     the files a validate checks, whose nodes it writes for it (checked), whether it was asked for by a call the cdd
-    server answers for a chat (apart), and whether it
+    server answers for a chat, and whether it
     runs the rules on what it read (checks). A view that shows no violations, such as the Story UI, reads without running
     them, so the rules run again only when a person asks, as a validate does."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, links_after: bool = False, rules_left: RulesLeft | None = None) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, checks: bool = True, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, links_after: bool = False, rules_left: RulesLeft | None = None) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
-        self.apart = apart
         self.checks = checks
         # What a refresh that runs the rules runs of what the graph's refreshes with none have not yet run (*RulesBatchNotYetRun*): every rule
         # not yet run; only those of the nodes read from the files it reads, as a check after an edit runs,
@@ -109,7 +108,7 @@ class BuildTask:
 
     def reading_again(self) -> BuildTask:
         """The task that reads again, with no rules to run, the files changed while this task built."""
-        return BuildTask(BuildStep.REFRESH, apart=self.apart, checks=False, links_after=self.links_after)
+        return BuildTask(BuildStep.REFRESH, checks=False, links_after=self.links_after)
 
 
 class GraphBuild:

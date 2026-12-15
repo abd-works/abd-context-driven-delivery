@@ -62,7 +62,7 @@ class _RepositorySlice:
     def _refresh_after_changing(self, file: str) -> float:
         self._change(file)
         started = time.perf_counter()
-        self._graph.reads.refresh([str(self.root / file)], apart=False)
+        self._graph.reads.refresh([str(self.root / file)])
         return time.perf_counter() - started
 
     def _change(self, file: str) -> None:
