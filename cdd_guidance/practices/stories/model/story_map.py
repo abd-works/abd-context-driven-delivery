@@ -293,6 +293,9 @@ class StoryNode(PersistentNode, ABC):
     # Whether its formats write it in its file: every node but the epic a scenarios file read by itself is put under,
     # which holds the sub-epic the file's heading names and is written nowhere, so it never carries an identity.
     written = True
+    # Whether a drawing of a story map or of its thin slice draws it: epics, sub-epics, stories and increments are
+    # drawn, and a scenario, a step, an example or a background is not, so an edit of one changes no drawing.
+    is_drawn = True
 
     @property
     def slug(self) -> str:
@@ -959,12 +962,26 @@ class StoryNode(PersistentNode, ABC):
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in format, a format other than its story map's own file's; whether it could. A drawing draws
-        the map (``drawn_in``), a story test in code writes the stories' scenarios and steps (``written_in_code``)."""
+        the map (``drawn_in``), unless it writes nothing of the edit (``writes_edit_in``); a story test in code writes
+        the stories' scenarios and steps (``written_in_code``)."""
         if Format(format).group == DRAWN_GROUP:
-            return self.drawn_in(format, change)
+            return self.writes_edit_in(format, change.operation) is EditWrite.NOTHING or self.drawn_in(format, change)
         if Format(format).is_code:
             return self.written_in_code(format, change)
         return super().lines_written_in(format, change)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit, the one answer the write of an edit (``lines_written_in``) and the coverage of the
+        node tools read. A drawing of the story map or its thin slice, any format but its own file's, takes a removal off
+        (*EditWrite* ``REMOVAL``), gives a rename the ids a render now gives (``RENAMED``) and draws any other edit again
+        (``DRAWN_AGAIN``), a story's kind and actor and an increment's stories included; it writes nothing of a
+        description, of story files a move left behind, or of a kind it does not draw (``is_drawn``). Any other format
+        as every node's (``PersistentNode.writes_edit_in``)."""
+        if Format(format).group != DRAWN_GROUP or format == self.lines_format:
+            return super().writes_edit_in(format, edit)
+        if not self.is_drawn or edit in ("edit_description", "move_story_tests"):
+            return EditWrite.NOTHING
+        return {"remove": EditWrite.REMOVAL, "rename": EditWrite.RENAMED}.get(edit, EditWrite.DRAWN_AGAIN)
 
     def keep_models_held_still(self) -> None:
         """Keep the story map this node stands on, when the graph took no edit since it was shown, as the map each
@@ -995,10 +1012,7 @@ class StoryNode(PersistentNode, ABC):
         ``slice_taken_out``); any other edit draws the map again over the drawing, keeping what only the drawing held
         (``OpenedStoryMap.drawn_again``). A story map with no drawing yet, its drawing just chosen, is drawn whole
         (``OpenedStoryMap.first_drawn``); another file the session keeps no drawing of, such as a scenarios file, draws
-        only its thin slice. A move of story files a move left behind changes nothing a drawing draws. Whether it
-        could."""
-        if change.operation in ("edit_description", "move_story_tests"):
-            return True
+        only its thin slice. Whether it could."""
         opened = self.story_map.opened
         if change.operation not in ("rename", "remove"):
             if opened.draws_in(format):
@@ -1121,6 +1135,7 @@ class Example(StoryNode):
     """
 
     _semantic_type_name = "Example"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"row": "edit_field"}
     facts_not_edited = {
@@ -1413,10 +1428,6 @@ class Example(StoryNode):
                 self.scope.examples.rename(row, f"example-{place}")
         self.parent = None
 
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no example, so an example's edit has nothing to write there."""
-        return True
-
     def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
         """What a story test calls the scenario that runs this row of an outline alone before the edit changes its cells
         or takes it out (*OutlineRuns*), which is how the edit is found there; none for any other example. For a rename,
@@ -1706,6 +1717,7 @@ class Increment(StoryNode):
 @agent_toolset
 class Step(CodeHeld):
     _semantic_type_name = "Step"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     schema_types = ("step", "given", "when", "then", "storyNode")
     fact_tools = {
@@ -2002,10 +2014,6 @@ class Step(CodeHeld):
         continued = self.continue_with(keyword, text)
         alone.extend(self._held_in.browser_tests_not_taking(continued))
         return _told_left_alone(followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited()), alone)
-
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no step, so a step's edit has nothing to write there."""
-        return True
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each story test of format that writes it (``_edit_put_in_code``), and, for a step of
@@ -2512,6 +2520,7 @@ class Background(CodeHeld):
     says anew, ``step.new_continuation`` chains an And or a But onto and ``step.remove`` takes out."""
 
     _semantic_type_name = "Background"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"given": "step.rename", "decomposedInto": "new_given"}
     facts_not_edited = {
@@ -2725,10 +2734,6 @@ class Background(CodeHeld):
             return True
         return super().code_edit_written(format, change)
 
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no background, so a background's edit has nothing to write there."""
-        return True
-
     def _copy_fields(self, original: "Background", copy_part: CopyPart) -> None:
         self.sequential_order = original.sequential_order
         self.source = original.source
@@ -2786,6 +2791,7 @@ class Scenario(Grounded):
     """
 
     _semantic_type_name = "Scenario"
+    is_drawn = False
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
     fact_tools = {"decomposedInto": "new_step", "shownOn": "screen.link", "is_outline": "make_outline"}
     facts_not_edited = {
@@ -3044,10 +3050,6 @@ class Scenario(Grounded):
         if isinstance(first.value, str):
             return ["example"]
         return [column for column in first.cells() if column != "group"]
-
-    def drawn_in(self, format: str, change: NodeChange) -> bool:
-        """A drawing of a story map draws no scenario, so a scenario's edit has nothing to write there."""
-        return True
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the scenario's edit in each block the story tests of format write it as: its name, the scenario

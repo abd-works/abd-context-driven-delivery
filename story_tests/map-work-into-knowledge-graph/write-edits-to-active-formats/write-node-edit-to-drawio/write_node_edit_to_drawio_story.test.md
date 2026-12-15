@@ -77,6 +77,8 @@ node.persist(change)
 | practice | fact | node | file |
 |----------|------|------|------|
 | Clean Engineering | stereotype *Value Object* | class *NodeChange* | `harness/graph/.context/change-log-persistence-model.drawio` |
+| Stories | kind *system* | story *Add Book* | `.context/story-map.drawio` |
+| Stories | actor *Clerk* | story *Add Book* | `.context/story-map.drawio` |
 
 #### Scenario Outline: A class's member edit is drawn again in its drawio file from the class the graph holds
 

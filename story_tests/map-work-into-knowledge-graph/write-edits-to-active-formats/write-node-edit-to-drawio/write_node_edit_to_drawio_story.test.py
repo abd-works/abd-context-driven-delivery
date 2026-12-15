@@ -57,6 +57,7 @@ DOMAIN_MODEL_DRAWING = ".context/domain-model.drawio"
 BOUNDED_CONTEXT_MAP_DRAWING = ".context/bounded-context-map.drawio"
 UX_MAP_DRAWING = "ux/ux.drawio"
 # Where a domain model's drawing names the aggregate Order or a card drawn inside it: a cell's id, or an arrow's end.
+ADD_BOOK = "sell-books/fill-cart/add-book"
 ORDER_DRAWN = re.compile(r'(?<![\w-])(?:id|source|target)="(?:aggregate-ordering-custom-order"|ordering-custom-order--)')
 
 
@@ -161,6 +162,17 @@ def without_cells(drawing: str, *cell_ids: str) -> str:
     for cell_id in cell_ids:
         drawing = re.sub(rf'[ \t]*<(mxCell|UserObject)\b[^>]*?\bid="{re.escape(cell_id)}"(?:[^>]*?/>|[^>]*>.*?</\1>)[ \t]*\n?', "", drawing, count=1, flags=re.DOTALL)
     return drawing
+
+
+def story_drawn(drawing: str, name: str):
+    """The story called name as the Stories drawio format reads drawing back."""
+    read = Stories().formats.adapter_class("drawio")().parse(drawing)
+    return next(story for story in read.descendants.stories() if story.name == name)
+
+
+def cells_but(drawing: str, path: str) -> list[str]:
+    """What drawing writes for each of its cells but those drawn for the node at path or a node under it."""
+    return [cell for cell in cells_in(drawing) if not re.search(rf'\bid="{re.escape(path)}(?:/[^"]*)?"', cell)]
 
 
 def drawn_by(practice: type, text: str, written_in: str = "markdown") -> str:
@@ -379,6 +391,36 @@ with story("Write Node Edit To Drawio"):
         with and_("the cell of the class ChangeLog is as it was"):
             expect(cell_of(self.project.written, "change-log-persistence-model--changelog")).to(equal(cell_of(self.project.drawn, "change-log-persistence-model--changelog")))
         with and_("the drawio format has passed the stereotype in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on its node's cell in its drawio file | Stories | kind system | story Add Book | .context/story-map.drawio"):
+        with given("the drawio format is active for the Stories practice"):
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map").rendered()
+        with when("the Agent marks the story Add Book with the kind system through its node tool"):
+            # Agent -> story.change_kind -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("story.change_kind", file=STORY_MAP, read_path=ADD_BOOK, kind="system")
+        with then("the cell of the story Add Book in .context/story-map.drawio shows the kind system"):
+            expect(story_drawn(self.project.written, "Add Book").story_type.value).to(equal("system"))
+        with and_("every other cell is as it was"):
+            expect(cells_but(self.project.written, ADD_BOOK)).to(equal(cells_but(self.project.drawn, ADD_BOOK)))
+        with and_("the drawio format has passed the kind in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on its node's cell in its drawio file | Stories | actor Clerk | story Add Book | .context/story-map.drawio"):
+        with given("the drawio format is active for the Stories practice"):
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map").rendered()
+        with when("the Agent marks the story Add Book with the actor Clerk through its node tool"):
+            # Agent -> story.change_actor -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> StoryNode.lines_written_in (Story.writes_edit_in: drawn again) -> OpenedStoryMap.drawn_again
+            #   -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("story.change_actor", file=STORY_MAP, read_path=ADD_BOOK, actor="Clerk")
+        with then("the cell of the story Add Book in .context/story-map.drawio shows the actor Clerk"):
+            expect(story_drawn(self.project.written, "Add Book").actor).to(equal("Clerk"))
+        with and_("every other cell is as it was"):
+            expect(cells_but(self.project.written, ADD_BOOK)).to(equal(cells_but(self.project.drawn, ADD_BOOK)))
+        with and_("the drawio format has passed the actor in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
     with scenario("A removal the drawing missed is taken off it by a later synch, the node already off the graph | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):

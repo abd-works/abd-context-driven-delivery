@@ -77,6 +77,8 @@ node.persist(change)
 | practice | fact | node | file |
 |----------|------|------|------|
 | Clean Engineering | stereotype *Value Object* | class *NodeChange* | `harness/graph/.context/change-log-persistence-model.whiteboard` |
+| Stories | kind *system* | story *Add Book* | `.context/story-map.whiteboard` |
+| Stories | actor *Clerk* | story *Add Book* | `.context/story-map.whiteboard` |
 
 #### Scenario Outline: A class's member edit is drawn again on its whiteboard file from the class the graph holds
 
