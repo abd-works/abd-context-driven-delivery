@@ -16,6 +16,7 @@ from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 UNUSED = "delete-unused-operations"
+SMALL = "keep-operations-small-focused"
 # A drawing of one class card, as a module keeps beside its code.
 SHOP_DRAWING = (
     '<mxfile><diagram name="shop"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>'
@@ -81,10 +82,10 @@ class CheckedShop:
         return said_of(self.names, UNUSED)
 
 
-def said_of(names: Graph, slug: str) -> dict[str, Said]:
+def said_of(names: Graph, slug: str, class_name: str = "Cart") -> dict[str, Said]:
     in_graph = names.practices.named("clean_engineering").reading.in_graph
-    names.reads.open_path("clean_engineering", "shop/cart")
-    declaring = next(node for node in in_graph.nodes("OoadClass") if node.name == "Cart" and node.source_file.endswith(".py"))
+    names.reads.open_path("clean_engineering", f"shop/{class_name.lower()}")
+    declaring = next(node for node in in_graph.nodes("OoadClass") if node.name == class_name and node.source_file.endswith(".py"))
     return {child.node.name: Said(rule.status, slug in child.outdated_rules) for child in names.explorer_branch(declaring.node_id).children for rule in child.rules if rule.slug == slug}
 
 
@@ -198,3 +199,45 @@ with description("a whole check of practices their session gives a folder each")
 
     with it("should count a file the check read as gone once it is gone from disk"):
         expect(self.gone).to(equal(["shop/.context/shop-model.drawio"]))
+
+
+def measures_of_cart(names: Graph) -> dict[str, object]:
+    """Each measure the tree shows on the cart of *ShopOfTwoModules*, its code opened, by name."""
+    in_graph = names.practices.named("clean_engineering").reading.in_graph
+    names.reads.open_path("clean_engineering", CART)
+    declared = next(node for node in in_graph.nodes("OoadClass") if node.name == "Cart" and node.source_file.endswith(".py"))
+    return {metric.name: metric.value for metric in names.explorer_branch(declared.node_id).metrics}
+
+
+# The judge of b87917ef2e1a: after 24 operations were added to a class by ooad-class.new_member, the tree still said it had
+# 6 methods, where it had 30, and no validate or whole check mended it.
+with description("the measures of a class a node tool edits") as self:
+    with before.all:
+        shop = ShopOfTwoModules({".context/config.json": '{"code_measures": {}}'})
+        names = shop.graph
+        self.before = measures_of_cart(names)
+        shop.new_member(CART_CODE, CART, "late(): None")
+        self.after = measures_of_cart(names)
+
+    with it("should count the member the edit added"):
+        expect((self.before.get("method_count"), self.after.get("method_count"))).to(equal((1, 2)))
+
+
+def cart_totals(root: Path) -> None:
+    (root / "shop/cart.py").write_text(CART_OF_TWO + "\n    def total(self) -> int:\n        return 0\n", encoding="utf-8")
+
+
+# The judge of b87917ef2e1a: a rule that reads another file than its node's, such as interaction-carries-a-whole-pair, which
+# reads the steps of a scenarios file, kept saying "passing" once that file changed.
+with description("what a whole check found on an operation, once a file holding what it calls changed") as self:
+    with before.all:
+        said: dict[str, dict[str, Said]] = {}
+        CheckedShop(lambda _root: None, then=lambda names: said.update(same=said_of(names, SMALL, "Till")))
+        CheckedShop(cart_totals, then=lambda names: said.update(changed=said_of(names, SMALL, "Till")))
+        self.said = said
+
+    with it("should say a rule that may read that file is not checked, never that it passes"):
+        expect(self.said["changed"]["run"]).to(equal(Said("unchecked", False)))
+
+    with it("should say nothing may be out of date while no file it links to changed"):
+        expect(self.said["same"]["run"]).to(equal(Said("passing", False)))

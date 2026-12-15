@@ -2702,6 +2702,7 @@ class Graph(GraphExplorer):
             self.manifest = self.manifest.read_again([path])
             self.reads.changed_unsaved()
             self.reads.whole_check.file_written(path)
+            self.reads.written_by_edit(path)
 
     def _about_to_write(self, path: Path, before: str | None, after: str | None, folder_made: Path | None) -> None:
         """Keep in the change log what the file at path holds before and after the write an edit is about to make of it

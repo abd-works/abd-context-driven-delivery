@@ -268,12 +268,26 @@ class WholeCheck:
             return rule.scope == SCOPE_ALL
         if rule.slug in told.left_to_run:
             return True
-        if rule.scope != SCOPE_ALL and not told.folder:
-            return False
         changed = self._since.of(rule.node.practice) - told.seen
+        if rule.scope != SCOPE_ALL and not told.folder:
+            return bool(changed) and not self._linked_files(rule.node).isdisjoint(name for name, _now in changed)
         if rule.scope == SCOPE_ALL:
             return told.is_older or bool(changed)
         return any(name.startswith(f"{told.folder}/") for name, _now in changed)
+
+    def _linked_files(self, node: Node) -> set[str]:
+        """The files, by their paths from the graph's folder, of each node an edge other than one that places a node
+        under another links node with, either way, but node's own: what a rule of node may read beside its own file,
+        as an interaction reads the steps it pairs."""
+        names = self._names
+        if names.manifest is None:
+            return set()
+        key, own = names.manifest.file_key, node.source_file
+        indexes = [practice.reading.in_graph.edge_index for practice in names.practices.opened.values()]
+        edges = [*node.practice.reading.in_graph.edge_index.leaving(node), *(edge for index in indexes for edge in index.reaching(node))]
+        linked = (edge.child if edge.parent is node else edge.parent for edge in edges if edge.display != "direct")
+        return {key.name_of(Path(each.practice.reading.in_graph.source_root_path or names.folder, each.source.file))
+                for each in linked if each.source is not None and each.source.file and each.source_file != own}
 
     def _state_of(self, graph: Graph | None) -> object:
         """What tells whether graph, the whole, read a file or ran a rule since it was last asked."""

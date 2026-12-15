@@ -218,6 +218,9 @@ class GraphReads:
         self._folders_named: list[Path] = []
         # Why each file whose names could not be held last was not, by its path, so its chat is told once.
         self._names_not_listed: dict[str, str] = {}
+        # The files an edit wrote since the graph opened by names last read them, each whole: what the edit's nodes hold is
+        # written, but what a read works out of a whole file, as a class's measures, is as before (``written_by_edit``).
+        self._written_unread: set[Path] = set()
 
     def let_go(self) -> None:
         """Let go of the graph, as a session does of a graph it no longer holds: once no call reads or changes it, its
@@ -369,7 +372,27 @@ class GraphReads:
             reading = node.practice.reading
             if reading.names_listed.add(reading.folders_listed_by(node)):
                 self._names_held_again()
-            self.open_files(reading.files_viewed(node))
+            viewed = reading.files_viewed(node)
+            self.open_files(viewed)
+            self._read_written_again(viewed)
+
+    def written_by_edit(self, path: Path) -> None:
+        """An edit made on the graph's nodes wrote the file at path: on a graph opened by names, the next view showing it
+        reads it again, so what a read works out of the whole file, as how many methods a class has, is shown as it is
+        now. Read at the view, not at the next edit, so a batch of edits of one file reads it once."""
+        if self.opened_by_names:
+            self._written_unread.add(whole_path(path))
+
+    def _read_written_again(self, files: list[Path]) -> None:
+        """Read again each of files an edit wrote since the graph read it (``written_by_edit``), as a refresh does."""
+        written = [file for file in dict.fromkeys(whole_path(Path(each)) for each in files) if file in self._written_unread]
+        if not written:
+            return
+        self._written_unread.difference_update(written)
+        with self.taken():
+            with self._graph.files_waiting.opened_beside():
+                self.refresh([str(file) for file in written if file.is_file()], apart=False, checks=False)
+            self.whole_check.tell_names()
 
     def list_every_name(self) -> None:
         """Hold each name the text of a practice's files gives (``PracticeReading.names_listed``), as a search by name and
