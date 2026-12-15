@@ -119,6 +119,8 @@ class OpenedStoryMap(OpenedSections):
         # What a move of a story's scenarios left in the scenarios file they left, and why, as its answer says it
         # (``scenarios_moved_to``); empty when it left nothing.
         self.text_left = ""
+        # Each scenario a write of a story's missing scenarios left out, as its answer says it (``missing_scenarios_told``).
+        self.scenarios_left = ""
 
     @property
     def keeps_increments(self) -> bool:
@@ -568,6 +570,27 @@ class OpenedStoryMap(OpenedSections):
         self.text_left = " ".join(said for said in kept if said)
         # What is left is said by the answer of this move alone, so the map is not kept for the next call.
         return self._made_from_graph() if self.text_left else self._shown_as_held()
+
+    def missing_scenarios_told(self, story: StoryNode) -> StoryMap:
+        """The map as the graph holds it, ``scenarios_left`` naming each scenario of story its story tests are not to
+        hold, before each code format writes the others it lacks (``Story.write_missing_scenarios``). Refused
+        (*StoryMapEditRefused*) when the map shows none of story's scenarios, as a story map does, or no story test
+        writes story or a story beside it."""
+        if not story.scenarios:
+            raise StoryMapEditRefused(story, "write_missing_scenarios", f"{self.file} holds no scenario of {story.name}: open it from its scenarios file")
+        tested_in = self._story_test_formats(story)
+        if not tested_in:
+            raise StoryMapEditRefused(story, "write_missing_scenarios", f"no story test writes {story.name}, or a story beside it in {self.file}, so its scenarios have nowhere to go")
+        left = [scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)]
+        self.scenarios_left = "; ".join(f"{scenario.name}, tested by {', '.join(scenario.test_files)}" for scenario in left)
+        # What is left is said by the answer of this write alone, so the map is not kept for the next call.
+        return self._made_from_graph() if left else self._shown_as_held()
+
+    def _story_test_formats(self, story: StoryNode) -> list[str]:
+        """Each code format a story test writes story in, or names a story beside it in (*StoryNamesInCode*)."""
+        languages = {Path(ending).suffix for reader in self._story_files.code_readers for ending in reader.story_file_suffixes}
+        formats = sorted({Format.from_extension(suffix).name for suffix in languages})
+        return [format for format in formats if self.code_places_of(story.read_path, format) or self.story_names_in(format).last_naming(story.read_path, "") or self.story_names_in(format).last_beside(story)]
 
     def _scenarios_file_joined(self, left: Path, into: Path) -> str:
         """Take left, a scenarios file a move of scenarios into into left heading no story, off the disk, once into writes
@@ -1580,6 +1603,7 @@ class UnopenedStoryMap:
     file = ""
     refusal = "it was opened from no file"
     text_left = ""
+    scenarios_left = ""
     keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:

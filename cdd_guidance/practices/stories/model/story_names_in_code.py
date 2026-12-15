@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import PracticeGuidance
 
-    from cdd_guidance.practices.stories.model.story_map import Scenario, StoryNode
+    from cdd_guidance.practices.stories.model.story_map import Scenario, Story, StoryNode
 
 
 @dataclass(frozen=True)
@@ -77,11 +77,22 @@ class StoryNamesInCode:
                 last[block.node.places[self._format].file] = block
         return list(last.values())
 
-    def scenario_put(self, scenario: Scenario, block: StoryTestBlock) -> Location:
-        """Put scenario in beside block, the last of its story's in a story test, written as that block's own scenario
-        is (``block_beside``); where it is written."""
+    def last_beside(self, story: Story) -> list[StoryTestBlock]:
+        """What the first scenario of story goes after, in a story test that names the other stories of its file and not
+        story: the last block of the nearest story before it that one names, else of the nearest after it; none when no
+        story test names any of them."""
+        held = story.parent.holding(story) if story.parent is not None else []
+        at = next((number for number, each in enumerate(held) if each is story), 0)
+        for other in (*reversed(held[:at]), *held[at + 1:]):
+            if last := self.last_naming(other.read_path, ""):
+                return last[:1]
+        return []
+
+    def scenario_put(self, scenario: Scenario, story: str, block: StoryTestBlock) -> Location:
+        """Put scenario, of the story called story, in beside block, the last of its story's in a story test or of the
+        story before it, written as that block's own scenario is (``block_beside``); where it is written."""
         written = self._written(self._scenario_of(block), block.node)
-        return block.put_beside(written.block_beside(block.text, scenario, self._writing))
+        return block.put_beside(written.block_beside(block.text, scenario, story, self._writing))
 
     def replayed_as(self, file: str, old: str, new: str) -> None:
         """Have every list beside file, a story test named from the source root, that names its scenario old so another

@@ -5,7 +5,6 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 
 from __future__ import annotations
 
-import copy
 import json
 import operator
 from contextlib import nullcontext
@@ -78,6 +77,9 @@ NOTE_FACT = "note"
 SHARED_BACKGROUND = "background"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 _STEP_NAME_LENGTH = 80
+# The line of a scenario, in its description or its note, that names the story tests it is tested by, and each file there.
+_TEST_LINE = "Test:"
+_TEST_FILE = re.compile(r"[\w./\\-]+\.\w+")
 # A line a step is said on: its keyword, in italics or not, and its words.
 _GIVEN_LINE = re.compile(r"^\*?(Given|And|But|When|Then)\*?\s+(.*)$", re.IGNORECASE)
 # A markdown link, `[plan](domain-model.md#plan)`, whose words are its first group; and the marks markdown puts around
@@ -1970,6 +1972,7 @@ class Scenario(Grounded):
 
     def _copy_fields(self, original: "Scenario", copy_part: CopyPart) -> None:
         self.sequential_order, self.is_outline, self.note = original.sequential_order, original.is_outline, original.note
+        self.description_text = original.description_text
         self.evidence, self.source = list(original.evidence), original.source
         self.code_written, self.code_file = original.code_written, original.code_file
         self.other_code = list(original.other_code)
@@ -2164,10 +2167,22 @@ class Scenario(Grounded):
             StoryNamesInCode(graph, graph.practices.named(change.practice), format).replayed_as(file, change.node_name, "")
         return super().removed_from_code(graph, change, format)
 
+    @property
+    def test_files(self) -> List[str]:
+        """The story tests its ``Test:`` line, in its description or its note, names; none when it has no such line."""
+        lines = [line.lstrip("> ") for text in (self.description_text, self.note) for line in text.splitlines()]
+        return [file for line in lines if line.startswith(_TEST_LINE) for file in _TEST_FILE.findall(line)]
+
+    def tested_apart_from(self, format: str) -> bool:
+        """Whether its ``Test:`` line names the story tests it is tested by, and none of them is in format."""
+        files = self.test_files
+        return bool(files) and not any(file.endswith(Format(format).extension) for file in files)
+
     def without_steps(self) -> "Scenario":
         """This scenario, at its path, with none of its steps: what a story test writes for it before its steps are put
         in one by one."""
-        shell = copy.copy(self)
+        shell = self.clone()
+        shell.read_path = self.read_path
         shell.steps = []
         return shell
 
@@ -2687,11 +2702,26 @@ class Story(Grounded):
         outside those folders is refused with StoryMapEditRefused."""
         return self.story_map.opened.scenarios_moved_to(self, into)
 
+    @mcp
+    @agent_tool
+    @persisted
+    def write_missing_scenarios(self) -> "StoryMap":
+        """Write in this story's story tests each scenario, and each step of one, its scenarios file holds and they
+        lack, for a story whose scenarios its story tests never received. Open the story from its scenarios file. Each
+        scenario goes after the story's last one, or, where a story test names the sub-epic's other stories and not
+        this one, after those of the story before it; each step raises NotImplementedError until its code is written,
+        and no line already there changes. The scenarios file is left as it is. A scenario whose ``Test:`` line names a
+        test in another language is left out, and ``scenarios_left`` names it; written once, asking again changes
+        nothing. Returns the story map. A story no story test of its sub-epic could hold is refused with
+        StoryMapEditRefused."""
+        return self.story_map.opened.missing_scenarios_told(self)
+
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit: a move of the story's scenarios to another file is written in the scenarios files
         alone, as it is made, and nothing else changes, since the story keeps its path and its story tests their
-        blocks; any other edit as every node's (``PersistentNode.writes_edit_in``)."""
-        if edit == "move_scenarios_to":
+        blocks; its missing scenarios are written in its story tests alone; any other edit as every node's
+        (``PersistentNode.writes_edit_in``)."""
+        if edit == "move_scenarios_to" or (edit == "write_missing_scenarios" and not Format(format).is_code):
             return EditWrite.OWN_LINES if format == self.lines_format else EditWrite.NOTHING
         return super().writes_edit_in(format, edit)
 
@@ -2728,7 +2758,11 @@ class Story(Grounded):
         if change.operation == "new_example":
             return self.examples_written_in_code(format)
         if change.operation == "new_scenario":
-            return self._scenario_written_in_code(format, change)
+            path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
+            return self._scenario_written_in_code(format, self._scenario_added_at(path, change))
+        if change.operation == "write_missing_scenarios":
+            missing = [scenario for scenario in self.scenarios if not scenario.tested_apart_from(format)]
+            return all([self._scenario_written_in_code(format, scenario) for scenario in missing])
         return super().code_edit_written(format, change)
 
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
@@ -2736,27 +2770,28 @@ class Story(Grounded):
         change. A move among its siblings keeps its path, and moves nothing."""
         return change.node_path if change.operation == "move_before" else None
 
-    def _scenario_written_in_code(self, format: str, change: NodeChange) -> bool:
-        """Put the scenario change added in after the block of the story's last scenario at each place a story test of
-        format writes the story (``put_in_code``), or, where none writes a block of the story, in each shared story file
-        that writes its scenarios (*StoryNamesInCode* ``scenario_put``), so the scenario is written once and each later
-        edit of it finds it there, with none of its steps, then each step it has, each put at its own
+    def _scenario_written_in_code(self, format: str, added: "Scenario") -> bool:
+        """Put added, a scenario of the story, in after the block of the story's last scenario at each place a story
+        test of format writes the story (``put_in_code``), or, where none writes a block of the story, in each shared
+        story file that writes its scenarios, or else the one that writes those of the stories beside it
+        (*StoryNamesInCode* ``last_naming``, ``last_beside``, ``scenario_put``), so the scenario is written once and
+        each later edit of it finds it there, with none of its steps, then each step it has, each put at its own
         path (``steps_put_in_code``), so a change written again, as a replay writes one from the map as it now stands,
-        puts no scenario or step twice. A story no story test of format writes has nothing to write there,
+        puts no scenario or step twice. A story no story test of format could hold has nothing to write there,
         and passes; a story test that writes none of its scenarios has no place for a new one."""
         opened = self.story_map.opened
+        names = opened.story_names_in(format)
+        path = added.read_path
+        if opened.code_places_of(path, format):
+            return added.steps_put_in_code(format)
         places = opened.code_places_of(self.read_path, format)
-        path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
-        beside = [] if places else opened.story_names_in(format).last_naming(self.read_path, path)
+        beside = [] if places else names.last_naming(self.read_path, path) or names.last_beside(self)
         if not beside and (not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format))):
             return not opened.files_under(self, frozenset({Format(format).extension}))
-        added = self._scenario_added_at(path, change)
-        if any(opened.lines_holding(added, format, file) for file in (*(at.file for _, at in places), *(block.node.places[format].file for block in beside))):
-            return added.steps_put_in_code(format)
         shell = added.without_steps()
         put = all([self.put_in_code(holder, at, "scenario_put", {"scenario": shell}, shell) for holder, at in places])
         for block in beside:
-            opened.placed_in(shell, format, opened.story_names_in(format).scenario_put(shell, block))
+            opened.placed_in(shell, format, names.scenario_put(shell, self.name, block))
         return put and added.steps_put_in_code(format)
 
     @classmethod
@@ -3241,6 +3276,13 @@ class StoryMap(StoryNode, FormatAdapter):
         """The scenarios file a move of a story's scenarios (``Story.move_scenarios_to``) left heading no story yet kept,
         and the text in it the other file has no place for; empty on every other answer."""
         return self.opened.text_left
+
+    @property
+    @data_field
+    def scenarios_left(self) -> str:
+        """Each scenario a write of a story's missing scenarios (``Story.write_missing_scenarios``) left out of its story
+        tests, with the test in another language its ``Test:`` line names; empty on every other answer."""
+        return self.opened.scenarios_left
 
     @mcp
     @agent_tool

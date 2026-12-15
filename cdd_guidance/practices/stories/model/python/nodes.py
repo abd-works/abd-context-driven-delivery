@@ -210,11 +210,12 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         decorated = FunctionDecorator.read(lines[0]) if lines else None
         return decorated.name if decorated is not None and decorated.call == "scenario" else ""
 
-    def block_beside(self, lines: List[str], scenario: "Scenario", writing: Any) -> List[str]:
-        """scenario, another of its story's, as the function a shared story file writes it as beside lines, its own block
-        there: its decorator called on what its own is, naming the story its own names, over a function taking the
+    def block_beside(self, lines: List[str], scenario: "Scenario", story: str, writing: Any) -> List[str]:
+        """scenario, of the story called story, as the function a shared story file writes it as beside lines, its own
+        block there: its decorator called on what its own is, naming story, over a function taking the
         parameter its own takes, its body as writing writes it."""
         decorated = FunctionDecorator.read(lines[0])
+        decorated.story = story
         parameter = _parameter_of(lines[decorated_through(lines, 1) - 1]) or "s"
         return [decorated.named(scenario.name, writing), f"def _({parameter}):", *writing.scenario_block(scenario, "")[1:]]
 
