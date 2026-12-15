@@ -455,6 +455,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + answer_from_panel(step: int, answer: str): dict
 	// the person's answer from the right panel, taken as item.answer takes the band's (approval ticks a review step, another answer to a review sends the card back, a question keeps the answer with today's date), then kept among the queue's answers_to_deliver for the band to send on; an answer of only spaces raises AnswerEmpty and a decision no longer waiting DecisionNotWaiting, and nothing is kept
 	-> Queue.change
++ decisions_left(): list[DecisionLeft]
 ---<<changes through>>--> Queue
 ---<<creates>>--> PastedFile
 ---<<answers>>--> WaitingDecision
@@ -542,6 +543,7 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 	// a human step marked done that was not done before raises HumanStepIsThePersons; a step's direction is checked (CddDirection.from_record), and a step given none keeps the direction of the step of the same words, so the agent's task list copied onto the card loses none
 + add(text: str, title: str = "", direction: DirectionRecord | None = None)
 + take_off_interruptions(): list[str]
++ not_done_before(number: int): list[int]
 ---<<raises>>--> StepNotPlanned
 ---<<raises>>--> StepStateUnknown
 ---<<raises>>--> HumanStepIsThePersons
