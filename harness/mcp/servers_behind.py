@@ -163,14 +163,14 @@ class ServersBehind:
     def swap_in_for_this_server(self) -> BackServer:
         """``swap_in``, asked by the server the door forwards to, as ``cdd.restart`` asks it: that server is retired on
         a thread of its own, once its calls end, the restart among them, so it answers the restart first; then its
-        process ends, since no process stops itself through its pid file. A front door to renew
-        (``McpDaemon.front_door_renewal_reason``), as after an install that copied a new one, is started again on the new
+        process ends, since no process stops itself through its pid file. A front door running an older copy of its
+        own code than the lane's folder holds, as after an install that copied a new one, is started again on the new
         copy first, on that thread, once the restart is answered, and the new door swaps to the new server; the old
         door never swaps, so its code, whatever it does at a swap, runs no more (card fe762bc7ebbd). A restart that
         fails is logged and raised as *ServerNotRestarted*, and this server goes on answering."""
         with self._telling_failure():
             started = self._started()
-            if self._daemon.front_door_renewal_reason:
+            if self._daemon.front_door_runs_older_code:
                 self._retire_on_own_thread(self._behind_new_front_door_then_ended, started)
                 return started
             previous = self._swapped_to(started)
@@ -195,7 +195,7 @@ class ServersBehind:
             self._daemon.renew_front_door()
         # started is still swapped in, so the lane serves the new code either way.
         except _DOOR_NOT_RENEWED as failed:
-            self._daemon.log.write_line(f"the front door on port {self._daemon.port} was not started again: {failed}")
+            self._daemon.log.write_line(f"the front door on port {self._daemon.port} was not started again on its new code: {failed}")
         return self._swapped_to(started)
 
     def _swapped_to(self, started: BackServer) -> BackServer | None:

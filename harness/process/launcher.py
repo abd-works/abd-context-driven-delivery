@@ -41,9 +41,7 @@ _SCHTASKS_SECONDS = 15
 # How often a start looks for the launcher's answer.
 _ANSWER_POLL_SECONDS = 0.05
 # The task: started only on demand, as many at once as asked, with no time limit and on battery too, run as the user
-# with no elevation and no window. Priority 4 is the priority of a program a person starts, for the processor, memory and
-# the disk alike, and what the task starts inherits it. Left out, Windows takes 7, which puts a server behind every other
-# program for all three: on a busy machine on 2026-12-15 the cdd server stood still for 81 seconds, its heartbeat with it.
+# with no elevation and no window.
 _LAUNCHER_TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Starts the CDD servers and background runs outside every chat's Windows job.</Description></RegistrationInfo>
@@ -54,7 +52,6 @@ _LAUNCHER_TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
     <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
     <AllowStartOnDemand>true</AllowStartOnDemand>
     <Hidden>true</Hidden>
-    <Priority>4</Priority>
   </Settings>
   <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Actions Context="Author"><Exec><Command>{python}</Command><Arguments>{arguments}</Arguments></Exec></Actions>

@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from expects import contain, equal, expect
+from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.cdd_home import CddHome
@@ -21,7 +21,6 @@ from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, R
 from harness.process.left_behind_clearing import LeftBehindClearing, RemovedFolder
 from harness.process.examples.outside_job_examples import CHAT_ENVIRONMENT, LauncherStub
 from harness.process.launcher import LaunchedProcess
-from harness.process.process_priority import ProcessPriority
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 PORT = 47999
@@ -179,17 +178,9 @@ with description("the cdd server process") as self:
     with before.each:
         self.home = CddHome(SPEC_FOLDERS.made(prefix="home-"))
         self.serving = ServingProcess(self.home, McpAddress(PORT))
-        self.serving.priority = ProcessPriority.normal()
 
     with after.each:
         shutil.rmtree(self.home.folder, ignore_errors=True)
-
-    # On 2026-12-15 such a server stood still for 81 seconds on a busy machine, and its log did not say why.
-    with context("that publishes its address, started below the priority of other programs"):
-        with it("should log what it waits behind them for, and how to have it started at normal priority"):
-            self.serving.priority = ProcessPriority(0x4000, 1, 2)
-            self.serving.publish(SERVED, SimpleNamespace(getsockname=lambda: (McpAddress.HOST, PRIVATE_PORT)))
-            expect(_lines_logged(self.home)[-1]).to(contain("for the processor, the disk, memory", "run the CDD install"))
 
     with context("that has published its address"):
         with before.each:

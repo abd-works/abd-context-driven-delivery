@@ -11,7 +11,6 @@ import os
 import shutil
 import time
 from pathlib import Path
-from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
@@ -25,7 +24,6 @@ from harness.mcp.mcp_daemon_doubles import NoFrontDoor, PortStub
 from harness.mcp.servers_behind import ServersBehind
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.lock_file import LockFile
-from harness.process.process_priority import ProcessPriority
 from harness.process.server_daemon import ServerDidNotStart
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -60,7 +58,7 @@ class _Lane:
         self.log = CappedLogFile(home.log_path)
         self.port = PORT
         self.front_door = door
-        self.front_door_renewal_reason = "its front door runs older code" if runs_older_code else ""
+        self.front_door_runs_older_code = runs_older_code
         self.story = door._story
         self._renewal_fails = renewal_fails
 
@@ -139,7 +137,7 @@ with description("cdd.restart asked of the server behind a lane's front door") a
             with it("should say in the lane's log that the door was not started again, and why"):
                 _restarted(_Lane(self.home, _FrontDoor("old", self.story), runs_older_code=True, renewal_fails=True))
                 logged = [line.split(" ", 1)[1] for line in self.home.log_path.read_text(encoding="utf-8").splitlines()]
-                expect(logged).to(equal([f"the front door on port {PORT} was not started again: the new front door did not answer"]))
+                expect(logged).to(equal([f"the front door on port {PORT} was not started again on its new code: the new front door did not answer"]))
 
 
 with description("a lane's front door") as self:
@@ -156,22 +154,16 @@ with description("a lane's front door") as self:
         return McpDaemon(self.home, McpAddress(PORT), PortStub(PORT, None), door)
 
     with context("running the copy of its code the lane's folder holds"):
-        with it("should give no reason to start it again"):
-            expect(self.lane_with(_FrontDoor(self.current, [])).front_door_renewal_reason).to(equal(""))
-
-        # One an earlier CDD started came last for the processor, disk and memory, as the server behind it did (2026-12-15).
-        with context("below the priority of other programs"):
-            with it("should be started again for that"):
-                with patch.object(ProcessPriority, "of", lambda _pid: ProcessPriority(0x4000, 1, 2)):
-                    expect(self.lane_with(_FrontDoor(self.current, [])).front_door_renewal_reason).to(equal("its front door runs below normal priority"))
+        with it("should not be taken for one running older code"):
+            expect(self.lane_with(_FrontDoor(self.current, [])).front_door_runs_older_code).to(equal(False))
 
     with context("running another copy, as after an install copied a new one"):
-        with it("should be started again for running older code"):
-            expect(self.lane_with(_FrontDoor("an older hash", [])).front_door_renewal_reason).to(equal("its front door runs older code"))
+        with it("should be taken for one running older code"):
+            expect(self.lane_with(_FrontDoor("an older hash", [])).front_door_runs_older_code).to(equal(True))
 
     with context("that does not answer"):
-        with it("should give no reason, since there is none to start again"):
-            expect(self.lane_with(NoFrontDoor()).front_door_renewal_reason).to(equal(""))
+        with it("should not be taken for one running older code, since there is none to start again"):
+            expect(self.lane_with(NoFrontDoor()).front_door_runs_older_code).to(equal(False))
 
 
 _OLD_CODE = "runtime-659072877b3d"
