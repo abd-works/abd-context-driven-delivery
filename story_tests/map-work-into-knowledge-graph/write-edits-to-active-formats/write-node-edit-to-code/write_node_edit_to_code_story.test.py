@@ -538,7 +538,7 @@ with story("Write Node Edit To Code"):
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
 
-    with scenario("Each practice writes its node's edit on the node's own lines in its code file | UX | screen Story Map | with no pattern overlay"):
+    with scenario("A screen renamed with no pattern overlay in play changes no code file"):
         with given("the code format is active for the UX practice, and no pattern overlay is in play"):
             self.project = CodeProject({UX_MAP: UX_MAP_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT}, "ux", {"front_end_code": "typescript"})
         with when("the Agent renames the screen Catalog through its node tool"):
