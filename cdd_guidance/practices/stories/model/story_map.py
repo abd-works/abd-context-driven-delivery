@@ -52,6 +52,7 @@ from .outline_runs import OutlineRuns, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
+from .scenario_code_taken import ScenarioCodeTaken
 from .story_calls import says_no_code
 from .story_test_left import StoryTestLeft
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
@@ -587,6 +588,21 @@ class StoryNode(PersistentNode, ABC):
         self._blocks_before = self._code_blocks_of([self])
         self.leave()
         return followed.saved_with(lambda: story_map.opened.save_removed(self), edited)
+
+    def _removed_with_code(self, paths: Dict[str, List[str]], with_code: bool, remove: Callable[[], "StoryMap"]) -> "StoryMap":
+        """The map remove leaves, its answer naming the code it takes out of the story tests with the scenarios at paths,
+        by code format (*ScenarioCodeTaken*). Refused (*StoryMapEditRefused*), unless with_code, when one of them holds a
+        line a person wrote outside its steps."""
+        taken = ScenarioCodeTaken(self.story_map.opened, paths)
+        held = taken.outside_steps
+        if held is not None and not with_code:
+            raise StoryMapEditRefused(
+                self, "remove", f"{held.file} line {held.number}, `{held.line.strip()}`, which a person wrote in the scenario outside its steps, would be lost: "
+                "move what you keep out of the scenario, or ask again with with_code true to take it out too"
+            )
+        saved = remove()
+        code = code_told(taken.by_file)
+        return saved.opened.code_taken_told(code) if code else saved
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
@@ -1160,6 +1176,20 @@ class Example(StoryNode):
             self.value[column] = name
         self.scope.examples.rename(self, name)
         return self._saved_with_code_left(column, code)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self, with_code: bool = False) -> "StoryMap":
+        """Take this example, its row, off its scenario's Examples table, and, where a story test writes each row of an
+        outline as a scenario of its own, that scenario out of it; save its story map and return it, ``code_taken``
+        naming each line of code a person wrote in that scenario's steps, by story test and line. Refused with
+        StoryMapEditRefused, unless with_code is true, when that scenario holds a line a person wrote outside its steps,
+        such as a helper or a comment, which the refusal names."""
+        if not self.outline_row or not self.scope.is_outline:
+            return super().remove()
+        paths = {format: [self.scope.runs_in(format).scenario_of(self).read_path] for format in self.formats_active if Format(format).is_code}
+        return self._removed_with_code(paths, with_code, super().remove)
 
     def _saved_with_code_left(self, column: str, code: List[str]) -> "StoryMap":
         """The map its cell under column is saved on, saying code, the lines of people the edit leaves as they were."""
@@ -2657,6 +2687,18 @@ class Scenario(Grounded):
         ordered = sorted(files, key=lambda file: file not in held_in)
         return replace(change, written_at=replace(change.written_at, code={**change.written_at.code, format: ordered}))
 
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self, with_code: bool = False) -> "StoryMap":
+        """Take this scenario off its story, in its scenarios file and in each story test, with the scenario a story test
+        writes for each row of its Examples table; save the map and return it, ``code_taken`` naming each line of code a
+        person wrote in its steps, by story test and line. Each link from another practice's file to a path the removal
+        changed is rewritten. Refused with StoryMapEditRefused, unless with_code is true, when it holds a line a person
+        wrote outside its steps, such as a helper or a comment, which the refusal names."""
+        paths = {format: self.paths_in_code(format) for format in self.formats_active if Format(format).is_code}
+        return self._removed_with_code(paths, with_code, super().remove)
+
     @property
     def test_files(self) -> List[str]:
         """The story tests its ``Test:`` line, in its description or its note, names; none when it has no such line."""
@@ -3810,8 +3852,8 @@ class StoryMap(StoryNode, FormatAdapter):
     @property
     @data_field
     def code_taken(self) -> str:
-        """Each line of code a person wrote in a given of a background that the given's removal (``Step.remove``) took out
-        with it, under its story test and its line there; empty on every other answer."""
+        """Each line of code a person wrote in a step, a scenario or an example's scenario that its removal (``remove``)
+        took out with it, under its story test and its line there; empty on every other answer."""
         return self.opened.code_taken
 
     @property

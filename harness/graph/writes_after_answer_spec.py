@@ -8,12 +8,14 @@ import threading
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from expects import be_false, be_true, contain, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
+from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, WaitedLock
-from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import ChangeLog
 from harness.graph.graph_reads import GraphReads
 from harness.graph.writes_after_answer import DrawingsAwaitedInsideATurn, WritesAfterAnswer
@@ -139,6 +141,28 @@ with description("the drawings of node edits drawn after each edit's answer") as
 
         with it("should wait for the call to be answered, then make the write"):
             expect([self.written_meanwhile, self.written.wait(_WAIT_SECONDS)]).to(equal([False, True]))
+
+    # Card 9b99bbcde8f2: what a drawing written after an edit's answer said went to the chat the checkout was assigned to.
+    with context("asked for by a chat's edit"):
+        with before.each:
+            self.drawn_for, self.drawn = [], threading.Event()
+            self.call_of = lambda chat: CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(chat=ChatPointer(chat))))
+            self.noted = lambda: (self.drawn_for.append(WritesAfterAnswer.drawn_for()), self.drawn.set()) and None
+
+        with it("should be drawn for that chat once its call is answered"):
+            with self.call_of("chat-editing"):
+                self.edits.writes.add(self.noted)
+            expect([self.drawn.wait(_WAIT_SECONDS), self.drawn_for]).to(equal([True, ["chat-editing"]]))
+
+        with it("should be drawn for that chat in another chat's call, and for none after it"):
+            with patch.object(CALLS_BEING_ANSWERED, "once_answered", lambda follow: None):
+                with self.call_of("chat-editing"):
+                    self.edits.writes.add(self.noted)
+                    self.edits.writes.add_drawings_behind([self.noted])
+                self.edits.writes.add(self.noted)
+            with self.call_of("chat-rendering"):
+                self.edits.writes.write_waiting()
+            expect([self.drawn_for, WritesAfterAnswer.drawn_for()]).to(equal([["chat-editing", "", "chat-editing"], None]))
 
     with context("with no drawing rendering"):
         with it("should draw every drawing still waiting when asked for them"):
