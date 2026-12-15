@@ -400,7 +400,8 @@ class ChangeLog:
         self._taken: dict[str, set[int]] = {}
         # The passes held (``passes_held``) while they are; none while they are not.
         self._held: HeldPasses | None = None
-        # The changes taken out of the log since it was read, by their positions (``withdraw``).
+        # The changes taken out of the log, by their positions (``withdraw``), as the log now on disk says: one that
+        # replaced it counts its positions from the start again.
         self._withdrawn: set[int] = set()
         # The size and modification time of the file as this log last read or wrote it, so a file deleted or replaced
         # since, as a session's folder taken away between two runs is, is read again; none for a file not there.
@@ -736,7 +737,7 @@ class ChangeLog:
             if on_disk == self._seen:
                 return
             self._positions, self._taken, self._last, self._failed = {}, {}, 0, {}
-        self._changes, self._seen = [], on_disk
+        self._changes, self._withdrawn, self._seen = [], set(), on_disk
         if self._seen is None:
             return
         try:
@@ -769,6 +770,7 @@ class ChangeLog:
     def _take_said(self, said: dict) -> None:
         if "withdrawn" in said:
             self._changes = [each for each in self._changes if each.position != int(said["withdrawn"])]
+            self._withdrawn.add(int(said["withdrawn"]))
         elif "last" in said:
             self._last = max(self._last, int(said["last"]))
         elif "took" in said:

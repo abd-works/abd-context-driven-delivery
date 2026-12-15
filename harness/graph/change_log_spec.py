@@ -147,6 +147,18 @@ with description("the change log a graph keeps its edits in"):
             with it("should hold it no more, read back too"):
                 expect(ChangeLog(self.file).after(0)).to(equal([]))
 
+            with it("should say so of it, read back too"):
+                read_back = ChangeLog(self.file)
+                read_back.after(0)
+                expect([log.is_withdrawn(self.logged) for log in (self.log, read_back)]).to(equal([True, True]))
+
+            # A change of a log that replaced this one was taken for the withdrawn change of its position, so no format
+            # wrote it and nobody was told.
+            with it("should not say so of the change at its position in a log that replaced this one"):
+                self.file.unlink()
+                again = self.log.append(_change("Refunds"))
+                expect([again.position, self.log.is_withdrawn(again)]).to(equal([1, False]))
+
             with it("should give the next change a position never given"):
                 expect(self.log.append(_change("Payments")).position).to(equal(2))
 
