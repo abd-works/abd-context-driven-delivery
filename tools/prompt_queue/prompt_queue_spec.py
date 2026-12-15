@@ -957,7 +957,7 @@ with describe(Queue):
                     self.accepted = self.queue.bot("Bolt").accept_reviews()
 
                 with it("answers how many reviews it accepted"):
-                    expect(self.accepted).to(equal({"ok": True, "accepted": 1}))
+                    expect(self.accepted["accepted"]).to(equal(1))
 
                 with it("approves the robot's review, recording the acceptance with the date"):
                     expect(self.queue.item(self.goal).listed_steps[1]).to(equal({"text": f'[human review] Look at the story map — answered {self.today}: "Accepted"', "state": "done"}))
@@ -973,7 +973,7 @@ with describe(Queue):
                     self.accepted = self.queue.accept_reviews()
 
                 with it("approves every robot's review"):
-                    expect(self.accepted).to(equal({"ok": True, "accepted": 2}))
+                    expect(self.accepted["accepted"]).to(equal(2))
 
                 with it("leaves only the decisions cards ask themselves"):
                     expect([decision["item"] for decision in self.queue.waiting_decisions]).to(equal([self.asking]))
@@ -2387,3 +2387,109 @@ with description("a queue answered in segments to every robot polling it"):
             Queue("chat-1", self.path).prompts[0].done()
             segments = [Queue("chat-1", self.path).show_segment(number) for number in range(1, self.first["count"] + 1)]
             expect(json.loads("".join(segment["text"] for segment in segments))["prompts"][0]["is_done"]).to(equal(True))
+
+
+# Real questions put to the person, as their cards asked them (cards 1d7ebeb7ac96, be16aedd4456 and 29eec4f84d4a).
+CHOICES_ON_LINES = "[human review] Should the file menu add to an area?\nProblems:\n1. It is slow.\nChoices:\n1. Yes, as written (recommended).\n2. No: the story goes.\nReferences: story-map.md."
+CHOICES_IN_A_SENTENCE = "[human review] Safe to keep.\nChoices: 1) Refuse it, on one small card (recommended). 2) Keep it allowed.\nReferences: building_blocks.py ~322."
+CHOICES_BY_LETTER = "[human review] What target should a refresh have?\n   a. (recommended) 5 seconds a file.\n   b. 1 second, as an edit."
+
+
+def queue_of(*cards: tuple[str, list[tuple[str, str]]]) -> Queue:
+    """A queue of cards, each its text and its steps, a step its words and its state."""
+    folder = SPEC_FOLDERS.made()
+    queue = Queue("chat-1", Path(folder) / "prompt-queue.json")
+    for text, steps in cards:
+        card = queue.new_item(text, title=text)["id"]
+        queue.item(card).set_steps([{"text": words, "state": state} for words, state in steps])
+    return queue
+
+
+def answered(question: str, answer: str) -> SimpleNamespace:
+    """The person's answer to question, the one step of a card: what item.answer answered, the step as it stands after
+    it, and how many cards the queue then holds."""
+    queue = queue_of(("Build the menu", [(question, "pending")]))
+    outcome = queue.item(queue.prompts[0].id).answer(1, answer)
+    return SimpleNamespace(outcome=outcome, step=queue.prompts[0].listed_steps[0], cards=len(queue.prompts))
+
+
+with description("the person's answer to a decision that asks several questions or lists choices"):
+    with before.all:
+        prompt_queue_module.JsonFile = InMemoryJsonFile
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
+
+    with after.all:
+        prompt_queue_module.JsonFile = JsonFile
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
+
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+
+    with after.each:
+        self.made.remove()
+
+    with context("with a yes on every line"):
+        with it("should approve the decision, however each line is numbered"):
+            outcomes = {answer: answered(CHOICES_ON_LINES, answer).outcome["outcome"] for answer in ("1 yes\n2 yes", "1. yes\n\n2) ok", "yes\nyes", "1 yes")}
+            expect(outcomes).to(equal(dict.fromkeys(outcomes, "approved")))
+
+        with it("should open no card"):
+            expect(answered(CHOICES_ON_LINES, "1 yes\n2 yes").cards).to(equal(1))
+
+    with context("with a yes on one line and something else on another"):
+        with it("should send the card back"):
+            outcomes = {answer: answered(CHOICES_ON_LINES, answer).outcome["outcome"] for answer in ("1 yes\n2 no", "1 yes\n2 yes, but move the legend", "1 yes\n2 the second one is slow")}
+            expect(outcomes).to(equal(dict.fromkeys(outcomes, "sent back")))
+
+    with context("with only the number or the letter of a choice"):
+        with it("should answer the words of the choice made, for its robot to act on"):
+            choices = [answered(question, answer).outcome for question, answer in ((CHOICES_ON_LINES, "1"), (CHOICES_ON_LINES, "2."), (CHOICES_IN_A_SENTENCE, "1"), (CHOICES_IN_A_SENTENCE, "option 2"), (CHOICES_BY_LETTER, "A"))]
+            expect(choices).to(equal([{"ok": True, "outcome": "choice made", "choice": choice} for choice in (
+                "Yes, as written (recommended).", "No: the story goes.", "Refuse it, on one small card (recommended).", "Keep it allowed.", "(recommended) 5 seconds a file.")]))
+
+        with it("should tick the step, keeping the choice's words beside the person's"):
+            step = answered(CHOICES_BY_LETTER, "b").step
+            expect([step["state"], step["text"].removeprefix(CHOICES_BY_LETTER)]).to(equal(["done", f' — answered {time.strftime("%Y-%m-%d")}: "b", choosing: 1 second, as an edit.']))
+
+        with it("should open no card for further work"):
+            expect(answered(CHOICES_IN_A_SENTENCE, "2").cards).to(equal(1))
+
+    with context("with a number the question gives no choice"):
+        with it("should send the card back"):
+            outcomes = [answered(question, answer).outcome["outcome"] for question, answer in ((CHOICES_ON_LINES, "3"), (CHOICES_BY_LETTER, "c"), ("[human review] Two faults:\n1. It is slow.\n2. It is wrong.", "1"))]
+            expect(outcomes).to(equal(["sent back"] * 3))
+
+
+with description("the person's Accept all on a queue holding reviews it does not reach"):
+    with before.all:
+        prompt_queue_module.JsonFile = InMemoryJsonFile
+        prompt_queue_module.KeptJsonFile = InMemoryJsonFile
+
+    with after.all:
+        prompt_queue_module.JsonFile = JsonFile
+        prompt_queue_module.KeptJsonFile = KeptJsonFile
+
+    with before.each:
+        self.made = SPEC_FOLDERS.since()
+
+    with after.each:
+        self.made.remove()
+
+    with it("should name a review left on a card marked done before the work in front of it was"):
+        queue = queue_of(("Refuse the rename", [("Read it", "done"), ("Fix it", "in_progress"), ("Commit it", "pending"), ("[human review] Is it refused now?", "pending")]))
+        card = queue.prompts[0].id
+        queue.item(card).done()
+        expect(queue.accept_reviews()).to(equal({"ok": True, "accepted": 0, "left": [
+            {"item": card, "step": 4, "question": "Is it refused now?", "why": "its card is marked done, with steps 2, 3 before it not done", "is_card_done": True}]}))
+
+    with it("should name a review left behind work not done on an open card"):
+        queue = queue_of(("Draw the map", [("Draw it", "in_progress"), ("[human review] Does it read well?", "pending")]))
+        expect(queue.accept_reviews()["left"]).to(equal([{"item": queue.prompts[0].id, "step": 2, "question": "Does it read well?", "why": "step 1 before it is not done", "is_card_done": False}]))
+
+    with it("should name a decision a card asks itself, which only an answer settles"):
+        queue = queue_of(("[decision required] Merge to main now?", []))
+        expect(queue.accept_reviews()["left"]).to(equal([{"item": queue.prompts[0].id, "step": 0, "question": "[decision required] Merge to main now?", "why": "the card asks it itself, so it needs the person's answer", "is_card_done": False}]))
+
+    with it("should name nothing when it accepted every review"):
+        queue = queue_of(("Draw the map", [("Draw it", "done"), ("[human review] Does it read well?", "pending")]))
+        expect(queue.accept_reviews()).to(equal({"ok": True, "accepted": 1, "left": []}))

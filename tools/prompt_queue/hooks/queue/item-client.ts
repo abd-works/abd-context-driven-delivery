@@ -40,15 +40,17 @@ export async function itemAddStep($: EngineInterface, item: string, text: string
   return changeTool($, 'item.add_step', { item, text })
 }
 
-/** How the cdd server handled the person's answer to a decision: the review step approved and ticked, closed with a new
- * card for the further work it asks (its id answered with it), or the card's own decision answered, as Item.answer answers it. */
-export type AnswerOutcome = 'approved' | 'sent back' | 'answered'
+/** How the cdd server handled the person's answer to a decision: the review step approved and ticked, ticked with
+ * the choice the person made of those its question lists (its words answered with it), closed with a new card for the
+ * further work it asks (its id answered with it), or the card's own decision answered, as Item.answer answers it. */
+export type AnswerOutcome = 'approved' | 'choice made' | 'sent back' | 'answered'
+export type AnswerHandled = { outcome: AnswerOutcome; id?: string; choice?: string }
 
 /** The person's answer to the decision on the item's step, 0 for the item's own: kept with its date, and off the
  * decisions waiting at once. Answers how it came out. */
-export async function itemAnswer($: EngineInterface, item: string, step: number, answer: string): Promise<Answered & { outcome: AnswerOutcome }> {
+export async function itemAnswer($: EngineInterface, item: string, step: number, answer: string): Promise<Answered & AnswerHandled> {
   const answered = await changeTool($, 'item.answer', { item, step, answer })
-  return answered as Answered & { outcome: AnswerOutcome }
+  return answered as Answered & AnswerHandled
 }
 
 export async function itemSplit($: EngineInterface, item: string): Promise<Answered> {

@@ -13,3 +13,9 @@
 *Given* Bolt's and Sparky's cards each wait on a review, and Bolt's card ++Merge to main++ asks ++[decision required] Merge to main now?++
 *When* the person presses Accept all on the Outstanding decisions heading
 *Then* both reviews are done, answered ++Accepted++, each robot goes on with its card, and only ++Merge to main now?++ still waits on the person
+
+#### Scenario: Accept all names each review it leaves, and why
+
+*Given* Sparky's card ++Run the unit tier++ was marked done while its step ++Run it++ and its review ++[human review] Look at the report++ were not  
+*When* the person presses Accept all on the Outstanding decisions heading  
+*Then* ++Look at the report++ is not accepted, and the band names it as left, because its card is marked done with step 1 before it not done

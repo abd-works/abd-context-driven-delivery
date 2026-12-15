@@ -141,9 +141,13 @@ export async function ticketClose($: EngineInterface, ticket: string, leaving: s
   await callTool<object>($, 'ticket.close', { ticket, leaving })
 }
 
+/** What Accept all answers: how many reviews it approved, and each decision it left, with why and whether its card is
+ * marked done, where the band lists no decision. */
+export type ReviewsAccepted = Answered & { accepted: number; left: { item: string; step: number; question: string; why: string; is_card_done: boolean }[] }
+
 /** The person's Accept all at the top of the band: every review waiting on the queue is approved, as queue.accept_reviews does. */
-export async function queueAcceptReviews($: EngineInterface): Promise<Answered> {
-  return changeTool($, 'queue.accept_reviews')
+export async function queueAcceptReviews($: EngineInterface): Promise<ReviewsAccepted> {
+  return (await changeTool($, 'queue.accept_reviews')) as ReviewsAccepted
 }
 
 export async function queueFlush($: EngineInterface): Promise<Answered> {

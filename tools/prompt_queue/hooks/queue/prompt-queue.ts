@@ -9,10 +9,10 @@ import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queu
 import { botAcceptReviews, botFlush, botPause, botStart, botLeaveSession, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
-import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
+import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerHandled, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepDone, itemStepEdit, itemStepMove, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { askOverConversation } from './ask-over-conversation'
-import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard, type ReviewsAccepted } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -945,11 +945,11 @@ async function robotCardInHand($: EngineInterface, robot: string): Promise<Queue
 }
 
 /** The words that say what the cdd server did with an answer, by how it came out (Item.answer). */
-const ANSWER_OUTCOME_SECTIONS: Record<AnswerOutcome, string> = { approved: 'Answer approved', 'sent back': 'Answer sent back', answered: 'Answer to the card' }
+const ANSWER_OUTCOME_SECTIONS: Record<AnswerOutcome, string> = { approved: 'Answer approved', 'choice made': 'Answer made a choice', 'sent back': 'Answer sent back', answered: 'Answer to the card' }
 
 /** The person's answer to a waiting decision is handled in code, with no turn of the agent in between: the cdd server
- * keeps it on the card with its date and takes it off the decisions waiting at once (an approval ticks the review step,
- * any other answer sends the card back for further work), then the answer goes straight to the sub-agent of the card's
+ * keeps it on the card with its date and takes it off the decisions waiting at once (an approval, or one of the choices its
+ * question lists, ticks the review step, any other answer sends the card back for further work), then the answer goes straight to the sub-agent of the card's
  * robot, and the lead is sent only a report of what was done. The lead's own card, a robot with no sub-agent, or a send
  * the engine did not deliver has the answer go to the lead to act on. An answer of only spaces, or one to a decision no
  * longer waiting, sends nothing. */
@@ -959,7 +959,7 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   const decision = (held.waiting_decisions ?? []).find(waiting => waiting.item === edit.item && waiting.step === edit.step)
   if (answer === '' || !decision) return
   await hideDecision($, decision.item, decision.step)
-  let handled: { outcome: AnswerOutcome; id?: string }
+  let handled: AnswerHandled
   try {
     const taken = await decisionCallTried(() => itemAnswer($, decision.item, decision.step, answer))
     await drawQueue($).catch(thrown => showCallFailure($, thrown))
@@ -971,7 +971,7 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   }
   const words = await queueInstructions($)
   const step = decision.step > 0 ? ` step ${decision.step}` : ''
-  const filled = { card: decision.item, step, question: decision.question, answer, outcome: words.of(ANSWER_OUTCOME_SECTIONS[handled.outcome], { opened: handled.id ?? '' }) }
+  const filled = { card: decision.item, step, question: decision.question, answer, outcome: words.of(ANSWER_OUTCOME_SECTIONS[handled.outcome], { opened: handled.id ?? '', choice: handled.choice ?? '' }) }
   const robot = held.prompts.find(prompt => prompt.id === decision.item)?.robot ?? ''
   const agentId = robot && !isSameRobot(robot, LEAD_ROBOT) ? (await read($, robotAgents))[robot] : undefined
   const isSent = agentId !== undefined && (await isAnswerDelivered($, agentId, robot, words.of('Answer sent to a robot', filled)))
@@ -980,11 +980,14 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
 }
 
 /** How an answer came out, read from its card as the server now holds it, for an answer whose reply was lost in a
- * server swap: its step sent back, with the card it opened, or answered by its mark, else approved. */
-async function outcomeRead($: EngineInterface, decision: WaitingDecision): Promise<{ outcome: AnswerOutcome; id?: string }> {
+ * server swap: its step sent back, with the card it opened, or answered by its mark, ticked with the choice made, else
+ * approved. */
+async function outcomeRead($: EngineInterface, decision: WaitingDecision): Promise<AnswerHandled> {
   const card = (await heldQueue($)).prompts.find(prompt => prompt.id === decision.item)
   const text = (card?.steps ?? [])[decision.step - 1]?.text ?? ''
   if (decision.step === 0) return { outcome: 'answered' }
+  const choice = / — answered [\d-]+: "[^"]*", choosing: ([\s\S]+)$/.exec(text)?.[1]
+  if (choice) return { outcome: 'choice made', choice }
   if (!text.startsWith('[sent back]')) return { outcome: 'approved' }
   return { outcome: 'sent back', id: /→ card \[(\w+)\]$/.exec(text)?.[1] }
 }
@@ -1052,7 +1055,7 @@ export async function flushRobot($: EngineInterface, robot: string): Promise<voi
  * does, and each card that waited on the person goes on as after the person's tick. A decision a card asks itself
  * still waits for an answer. */
 export async function acceptRobotReviews($: EngineInterface, robot: string, cards: QueuedPrompt[]): Promise<void> {
-  if (await changeQueue($, () => botAcceptReviews($, robot))) await goOnAfterAccepting($, cards)
+  await goOnAfterAccepting($, cards, await changeQueue($, () => botAcceptReviews($, robot)))
 }
 
 /** Pause on a robot's line: the cdd server keeps it paused (bot.pause), so it is handed no card and nobody is asked to
@@ -1081,11 +1084,15 @@ export async function startRobot($: EngineInterface, robot: string): Promise<voi
 /** Accept all on the Outstanding decisions heading: every review waiting on the queue is approved, as
  * queue.accept_reviews does, and each robot whose card waited goes on as after the person's tick. */
 export async function acceptAllReviews($: EngineInterface, cards: QueuedPrompt[]): Promise<void> {
-  if (await changeQueue($, () => queueAcceptReviews($))) await goOnAfterAccepting($, cards)
+  await goOnAfterAccepting($, cards, await changeQueue($, () => queueAcceptReviews($)))
 }
 
-/** Each robot of the cards accepted goes on once, as after a tick on one of its cards. */
-async function goOnAfterAccepting($: EngineInterface, cards: QueuedPrompt[]): Promise<void> {
+/** Once Accept all answered: a toast names each review it left on a card marked done, which the band lists nowhere, with
+ * why; then each robot of the cards accepted goes on once, as after a tick on one of its cards. */
+async function goOnAfterAccepting($: EngineInterface, cards: QueuedPrompt[], accepted: ReviewsAccepted | undefined): Promise<void> {
+  if (!accepted) return
+  const unseen = accepted.left.filter(decision => decision.is_card_done).map(decision => `"${decision.question}" (${decision.why})`)
+  if (unseen.length) $.ui.toast(`Accepted ${accepted.accepted}. Still not reviewed, on cards marked done: ${unseen.join('; ')}`)
   const robots = new Set<string>()
   for (const card of cards) {
     const robot = (card.robot ?? '').toLowerCase()

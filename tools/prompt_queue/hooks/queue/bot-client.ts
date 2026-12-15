@@ -1,6 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
-import { changeTool, type Answered } from './queue-client'
+import { changeTool, type Answered, type ReviewsAccepted } from './queue-client'
 
 /** One item a bot is created with: its text, its title and its planned steps, each not started. */
 export type NewItem = { text: string; title: string; steps?: string[] }
@@ -33,8 +33,8 @@ export async function botFlush($: EngineInterface, bot: string): Promise<Answere
 }
 
 /** The person's Accept all on the bot's line: every review waiting on its cards is approved, as bot.accept_reviews does. */
-export async function botAcceptReviews($: EngineInterface, bot: string): Promise<Answered> {
-  return changeTool($, 'bot.accept_reviews', { bot })
+export async function botAcceptReviews($: EngineInterface, bot: string): Promise<ReviewsAccepted> {
+  return (await changeTool($, 'bot.accept_reviews', { bot })) as ReviewsAccepted
 }
 
 /** The bot's done session is closed: it has no session, so with session per robot on it starts again only once given one. */

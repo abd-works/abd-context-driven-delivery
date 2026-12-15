@@ -34,9 +34,11 @@ body{background:var(--chat);color:var(--text);font:13px/1.5 ui-monospace,"Cascad
 .add{align-self:flex-start;background:none;border:1px solid var(--keycap);color:var(--text);border-radius:6px;font:inherit;padding:0 8px;margin-top:2px}
 .decisions{color:var(--human);font-weight:bold}
 .dlist{display:flex;flex-direction:column;gap:6px;margin:2px 0 8px}
-.dec{display:flex;gap:10px;align-items:center;border:1px solid var(--human);border-radius:8px;padding:4px 10px}
-.dq{flex:1;color:var(--human)}
-.dact{display:flex;gap:10px;white-space:nowrap}
+.dec{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1px solid var(--human);border-radius:8px;padding:4px 10px}
+.dq{flex:1 1 260px;color:var(--human)}
+.dact{display:flex;gap:10px;align-items:flex-start;white-space:nowrap}
+.dact .words{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--keycap);border-radius:6px;padding:0 6px;width:200px;max-width:45vw;max-height:40vh;resize:vertical;field-sizing:content;min-width:140px}
+.dact .words:focus{outline:none;border-color:var(--human)}
 .dact b{cursor:pointer;font-weight:normal;border:1px solid var(--keycap);border-radius:6px;padding:0 6px}
 .dact b:hover{border-color:var(--human)}
 .buttons{display:flex;gap:12px;margin-top:6px;font-size:16px}
@@ -82,7 +84,7 @@ const all=DATA.prompts, bots=[...new Set(all.map(p=>p.robot).filter(Boolean))];
 let h='';
 const W=DATA.waiting_decisions||[];
 if(W.length){h+=`<div class="decisions">◆ ${W.length} ${W.length===1?'decision':'decisions'} waiting</div><div class="dlist">`+W.map(w=>{const it=all.find(i=>i.id===w.item)||{},n=all.indexOf(it)+1;
- return `<div class="dec"><div class="dq"><span class="dim">${esc(it.robot||'no robot')} · ${n?'card '+n:esc((w.context&&w.context.card)||'card left out')}${w.step?' step '+w.step:' (whole card)'}</span><br>${esc(bare(w.question))}</div><div class="dact">${w.step?`<b title="Reviewed" ${call('item-step.review_done',{item:w.item,step:w.step})}>✓</b>`:`<b title="Stop waiting" ${call('item.stop_waiting',{item:w.item})}>✓</b>`}<b title="Answer" ${call('answer',w.step?{item:w.item,step:w.step,answer:''}:{item:w.item,answer:''})}>✎ answer</b></div></div>`}).join('')+'</div>';}
+ return `<div class="dec"><div class="dq"><span class="dim">${esc(it.robot||'no robot')} · ${n?'card '+n:esc((w.context&&w.context.card)||'card left out')}${w.step?' step '+w.step:' (whole card)'}</span><br>${esc(bare(w.question))}</div><div class="dact">${w.step?`<b title="Reviewed" ${call('item-step.review_done',{item:w.item,step:w.step})}>✓</b>`:`<b title="Stop waiting" ${call('item.stop_waiting',{item:w.item})}>✓</b>`}<textarea class="words" rows="1" placeholder="Type your answer" aria-label="Your answer"></textarea><b title="Answer" onclick="answer(this,'${q(w.step?{item:w.item,step:w.step}:{item:w.item})}')">✎ answer</b></div></div>`}).join('')+'</div>';}
 h+=bots.map((b,p)=>{const items=all.filter(i=>i.robot===b),d=items.filter(i=>i.is_done).length,kind=DATA.kinds[b]||'';
  const begun=items.some(i=>!i.is_done&&(i.steps||[]).some(s=>s.state!=='pending'));
  const state=items.every(i=>i.is_done)?'done':begun?'working':'not started';
@@ -94,8 +96,14 @@ band.innerHTML=h;
 function toggle(id){document.getElementById('st-'+id).classList.toggle('shown')}
 function foldDone(id,b){const el=document.getElementById('st-'+id),f=el.querySelectorAll('.folded'),show=f[0].style.display==='none';f.forEach(x=>x.style.display=show?'flex':'none');b.textContent=(show?'▾':'▸')+b.textContent.slice(1)}
 if(DATA.next)toggle(DATA.next.id);
+function answer(button,decision){
+ const field=button.closest('.dact').querySelector('.words'),words=field.value.trim();
+ if(!words){tell('Type your answer first.',2500);field.focus();return}
+ cp('answer '+JSON.stringify({...JSON.parse(decision),answer:words}));
+}
+function tell(html,ms){toast.innerHTML=html;toast.style.display='block';clearTimeout(tell.t);tell.t=setTimeout(()=>toast.style.display='none',ms)}
 function cp(t){
- const done=ok=>{toast.innerHTML=(ok?'Copied: ':'Select and copy: ')+'<code>'+esc(t)+'</code>';toast.style.display='block';clearTimeout(cp.t);cp.t=setTimeout(()=>toast.style.display='none',ok?2500:8000)};
+ const done=ok=>tell((ok?'Copied: ':'Select and copy: ')+'<code>'+esc(t)+'</code>',ok?2500:8000);
  const old=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();done(ok)};
  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(()=>done(true),old);else old();
 }

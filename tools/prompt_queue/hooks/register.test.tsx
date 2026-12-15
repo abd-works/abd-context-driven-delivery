@@ -155,7 +155,9 @@ function promptQueueTools(prompts: Prompt[]) {
         accepted += 1
       }
     }
-    return { ok: true, accepted }
+    const left = prompts.filter(picked).flatMap(prompt => (prompt.steps ?? []).flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done'
+      ? [{ item: prompt.id, step: place + 1, question: step.title ?? step.text.slice('[human review]'.length).trim(), why: prompt.is_done ? 'its card is marked done, with step 1 before it not done' : 'step 1 before it is not done', is_card_done: prompt.is_done === true }] : []))
+    return { ok: true, accepted, left }
   }
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
   const itemOf = (args: Record<string, unknown>) => prompts[at(args.item)]!
@@ -371,7 +373,8 @@ function promptQueueTools(prompts: Prompt[]) {
       stepsOf(args).splice(Number(args.step) - 1, 1)
       return ok
     },
-    // As Item.answer: the person's words kept on the card; an approval ticks the review step, any other answer makes it
+    // As Item.answer: the person's words kept on the card; an approval, or the number of a choice the question lists one
+    // to a line, ticks the review step, any other answer makes it
     // a [sent back] step, its robot's again, and an answer to the card's own question clears its wait.
     'item.answer': args => {
       const item = itemOf(args)
@@ -386,6 +389,11 @@ function promptQueueTools(prompts: Prompt[]) {
       if (/^(yes|ok)\b/i.test(words) && !/\bbut\b/i.test(words)) {
         Object.assign(reviewed, { text: `${reviewed.text}${kept}`, state: 'done' })
         return { ok: true, outcome: 'approved' }
+      }
+      const choice = /^\d$/.test(words) ? new RegExp(`^${words}\\. (.+)$`, 'm').exec(reviewed.text)?.[1] : undefined
+      if (choice) {
+        Object.assign(reviewed, { text: `${reviewed.text}${kept}, choosing: ${choice}`, state: 'done' })
+        return { ok: true, outcome: 'choice made', choice }
       }
       // Any other answer closes the decision and opens a card for the further work, right after it, given its robot.
       const opened = made(`[sent back] The person sent back step ${step} of card [${item.id}]: "${words}"`, [], item.robot ?? '', words)
@@ -2233,6 +2241,16 @@ test("an answer asking for more work tells the lead the further work is a new ca
   expect(submitted[0]?.includes('the further work it asks is a new card')).toBe(true)
 })
 
+// Card 0be7520af059: the person answered 1 to a question listing its choices, and it was filed as sent back.
+/** DECIDING with its review asking the person to choose one of two choices. */
+const CHOOSING = DECIDING.map(prompt => (prompt.id === 'b' ? { ...prompt, steps: prompt.steps!.map(step => (step.text.startsWith('[human review]') ? { ...step, text: `${step.text}\nChoices:\n1. Keep the legend.\n2. Move the legend left.` } : step)) } : prompt))
+
+test("an answer that only names a choice tells the lead the choice's words and that no card was opened", async ($, on) => {
+  const { submitted } = await answerSent($, on, 'decision-answer-card-b-2', '2', CHOOSING)
+
+  expect(['They made this choice of those the question lists: Move the legend left.', 'no card was opened'].map(words => submitted[0]?.includes(words))).toEqual([true, true])
+})
+
 test("a lead's prompt no longer says a [human review] step stays the person's to tick", async ($, on) => {
   const { submitted } = await answerSent($, on, 'decision-answer-card-b-2', 'Move the legend left')
 
@@ -3624,6 +3642,21 @@ test('Accept all on the Outstanding decisions heading approves every review on t
   const seeded = await acceptAllPressed($, on, 'outstanding-accept-all')
 
   expect([seeded.calls.filter(call => call.tool.endsWith('accept_reviews')).map(call => call.tool), decisionsLeft(seeded)]).toEqual([['queue.accept_reviews'], [['d', 0]]])
+})
+
+// Card 0be7520af059: the person approved everything, and reviews on cards marked done stayed waiting where nothing shows them.
+test('Accept all names each review it left on a card marked done, with why', async ($, on) => {
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => {
+    toasts.push(JSON.stringify(e))
+    return { value: undefined }
+  })
+  groupedQueue(on, [...REVIEWING_ROBOTS, { description: 'Refuse the rename', prompts: ['Refuse the rename'], name: 'Atlas' }], [...REVIEWS_WAITING, { id: 'e', text: 'Refuse the rename', is_done: true, steps: [{ text: 'Fix it', state: 'pending' }, { text: '[human review] Is it refused now?', state: 'pending' }] } as Prompt])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'outstanding-accept-all' })
+  await ui.unmount()
+
+  expect(['Accepted 2', 'Is it refused now?', 'its card is marked done'].map(words => toasts[0]?.includes(words))).toEqual([true, true, true])
 })
 
 test('a robot line with no review waiting shows no Accept all', async ($, on) => {

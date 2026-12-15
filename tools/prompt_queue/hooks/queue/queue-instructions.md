@@ -278,6 +278,10 @@ The person answered the decision waiting on {robot}'s card [{card}]{step} in the
 
 The answer is kept on the step with today's date, and the step is ticked.
 
+## Answer made a choice
+
+They made this choice of those the question lists: {choice} The choice is kept on the step with today's date, the step is ticked, and no card was opened. When the choice asks for work, put that work on a card before you start it, so it is not lost.
+
 ## Answer sent back
 
 The answer is kept on the step with today's date and the decision is closed; the further work it asks is a new card, [{opened}], right after this one and given the same robot, which refers to the decision: do that card's work, then end it with a new [human review] step for the person to look again.

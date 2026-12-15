@@ -68,9 +68,10 @@ HUMAN_STEP_MARKS = (HUMAN_STEP_MARK, REVIEW_SUMMARY_MARK)
 SENT_BACK_MARK = "[sent back]"
 # What marks the step that records the person's answer to a card that asked a decision itself.
 ANSWERED_MARK = "[answered]"
-# How each answer the band saved comes out: a review step approved and ticked, a card sent back for further work, or a
-# card's own decision answered.
+# How each answer the band saved comes out: a review step approved and ticked, one of the choices its question lists
+# made, the step ticked too, a card sent back for further work, or a card's own decision answered.
 APPROVED = "approved"
+CHOICE_MADE = "choice made"
 SENT_BACK = "sent back"
 ANSWERED = "answered"
 # What the band shows on a collapsed robot's line, in place of its count, when one of its cards waits on the person: a
@@ -253,10 +254,21 @@ class SentMessage:
 _APPROVAL_OPENING = re.compile(
     r"^(?:y|yes|yeah|yep|ok|okay|k|sure|approved?|accepted?|lgtm|looks good(?: to me)?|looks right|all good|good"
     r"|great|fine|perfect|correct|right|agreed?|done|ship it|go|go ahead|do it|👍|✓)(?=[\s.,;:!]|$)", re.IGNORECASE)
+# The number of the question a line of an answer is for, such as the 1 of "1 yes" or "1) yes".
+_QUESTION_NUMBER = re.compile(r"^\s*\d{1,2}\s*[.):-]?\s*(?=\D)")
 # The words that hold back or change what the person asked for, so an answer holding one sends the card back.
 _QUALIFIER = re.compile(
     r"\b(?:but|except|however|though|although|not|no|don't|doesn't|isn't|missing|wrong|fix|change|instead|still"
     r"|move|remove|add|should|needs?)\b", re.IGNORECASE)
+
+# An answer that only names a choice, by its number or its letter, such as 1, a), or option 2.
+_ONLY_A_CHOICE = re.compile(r"^(?:option|choice)?\s*\(?(\d{1,2}|[a-z])[.)]*$", re.IGNORECASE)
+# What opens the choices a question lists, and what ends them.
+_CHOICES_HEADING = re.compile(r"\b(?:choices|options)\s*:", re.IGNORECASE)
+_AFTER_CHOICES = re.compile(r"\bReferences\s*:")
+# One choice on a line of its own, and what opens each choice listed one after another in a sentence.
+_CHOICE_LINE = re.compile(r"^\s*(?:[-*]\s+)?\(?(\d{1,2}|[a-z])[.)]\s+(\S.*)$", re.IGNORECASE | re.MULTILINE)
+_CHOICE_OPENING = re.compile(r"(?:^|(?<=\s))\(?(\d{1,2}|[a-z])[.)]\s+", re.IGNORECASE)
 
 
 def _title_of(title: str) -> str:
@@ -296,13 +308,68 @@ class PersonsAnswer:
     @property
     def is_approval(self) -> bool:
         """Whether the answer approves: it opens with a yes, such as yes, ok or looks good, and nothing after the yes
-        holds it back or asks for a change, as but, not or move do. Anything else asks for further work."""
-        opening = _APPROVAL_OPENING.match(self._words)
-        return opening is not None and not _QUALIFIER.search(self._words[opening.end():])
+        holds it back or asks for a change, as but, not or move do; or every line of it does, each with or without the
+        number of the question it answers, as "1 yes" over "2 yes". Anything else asks for further work."""
+        lines = [_QUESTION_NUMBER.sub("", line).strip() for line in self._words.splitlines() if line.strip()]
+        return self._approves(self._words) or (bool(lines) and all(self._approves(line) for line in lines))
 
-    def recorded(self, on: str) -> str:
-        """What a step keeps of the answer: the date it was given on and the person's words."""
-        return f' — answered {on}: "{self._words}"'
+    @staticmethod
+    def _approves(words: str) -> bool:
+        opening = _APPROVAL_OPENING.match(words)
+        return opening is not None and not _QUALIFIER.search(words[opening.end():])
+
+    def choice_among(self, question: str) -> str:
+        """The words of the choice the answer makes when it only names one question lists, such as 1, a or option 2;
+        empty when it says anything else, or question lists no such choice."""
+        named = _ONLY_A_CHOICE.match(self._words)
+        return ListedChoices(question).words_of(named.group(1)) if named else ""
+
+    def recorded(self, on: str, choice: str = "") -> str:
+        """What a step keeps of the answer: the date it was given on, the person's words, and the words of the choice
+        they made, when they named one."""
+        return f' — answered {on}: "{self._words}"' + (f", choosing: {choice}" if choice else "")
+
+
+class ListedChoices:
+    """The choices a decision's question lists for the person to pick from by number or letter, each with its words: one
+    to a line, or one after another in a sentence, after the question's Choices: or Options:. A question with neither
+    heading lists choices only by letter, one to a line, since its numbers count something else, such as the problems
+    found."""
+
+    def __init__(self, question: str) -> None:
+        headings = list(_CHOICES_HEADING.finditer(question))
+        self._has_heading = bool(headings)
+        self._listed = _AFTER_CHOICES.split(question[headings[-1].end():] if headings else question, maxsplit=1)[0]
+
+    def words_of(self, label: str) -> str:
+        """The words of the choice label names, whatever its case; those of each, one after another, when several
+        questions each list a choice of that letter; empty when none is listed."""
+        return "; ".join(words for listed, words in self._choices if listed.casefold() == label.casefold())
+
+    @property
+    def _choices(self) -> list[tuple[str, str]]:
+        """Each choice listed, its label and its words, in order."""
+        on_lines = [(label, words.strip()) for label, words in _CHOICE_LINE.findall(self._listed)]
+        if not self._has_heading:
+            return [(label, words) for label, words in on_lines if not label.isdigit()]
+        # A first line holding several choices is a sentence of them, each opened by its label in turn.
+        return self._in_a_sentence if len(self._in_a_sentence) > len(on_lines) else on_lines
+
+    @property
+    def _in_a_sentence(self) -> list[tuple[str, str]]:
+        """The choices written one after another: each runs to the next label in turn, so a number in a choice's own
+        words, such as a step it names, opens none."""
+        openings: list[re.Match] = []
+        for opening in _CHOICE_OPENING.finditer(self._listed):
+            if opening.group(1).casefold() in (self._label_after(openings[-1].group(1)) if openings else ("1", "a")):
+                openings.append(opening)
+        ends = [*(opening.start() for opening in openings[1:]), len(self._listed)]
+        return [(opening.group(1), " ".join(self._listed[opening.end():end].split())) for opening, end in zip(openings, ends)]
+
+    @staticmethod
+    def _label_after(label: str) -> tuple[str]:
+        """The label of the choice after the one of label: 2 after 1, b after a."""
+        return (str(int(label) + 1) if label.isdigit() else chr(ord(label.casefold()) + 1),)
 
 
 # The answer the person's Accept all records on each review it approves.
@@ -385,6 +452,17 @@ class WaitingDecision(TypedDict):
     title: str
     is_open: bool
     context: DecisionContext
+
+
+class DecisionLeft(TypedDict):
+    """A decision Accept all did not approve: its item and step, 0 for the item's own, its question in one line, why it was
+    left, and whether its card is marked done, where no list of decisions shows it to the person."""
+
+    item: str
+    step: int
+    question: str
+    why: str
+    is_card_done: bool
 
 
 class DecisionReference(TypedDict):
@@ -621,8 +699,7 @@ class ItemSteps:
     def _is_question_reached(self, number: int) -> bool:
         """Whether step number is a [human review] question every step of work before it is done for; the person's own
         steps before it, done or not, hold nothing back."""
-        return self._steps[number - 1]["text"].startswith(HUMAN_STEP_MARK) and all(
-            step["state"] == "done" or step["text"].startswith(HUMAN_STEP_MARKS) for step in self._steps[:number - 1])
+        return self._steps[number - 1]["text"].startswith(HUMAN_STEP_MARK) and not self.not_done_before(number)
 
     @property
     def is_question_reached(self) -> bool:
@@ -715,9 +792,10 @@ class ItemSteps:
         """Whether step number is a human step the person has not ticked, so it waits on their tick or answer."""
         return any(asking == number for asking, _ in self.decision_steps_not_done)
 
-    def keep_answer(self, number: int, answer: PersonsAnswer, on: str) -> None:
-        """Step number keeps the person's answer to it, given on the date on, after its own text."""
-        self._step(number)["text"] += answer.recorded(on)
+    def keep_answer(self, number: int, answer: PersonsAnswer, on: str, choice: str = "") -> None:
+        """Step number keeps the person's answer to it, given on the date on, after its own text, with the words of the
+        choice they made when they named one."""
+        self._step(number)["text"] += answer.recorded(on, choice)
 
     def send_back(self, number: int, answer: PersonsAnswer, on: str, card: str) -> None:
         """The person answered human step number with further work on the date on: it becomes a [sent back] step keeping
@@ -785,6 +863,17 @@ class ItemSteps:
         if not 1 <= number <= len(self._steps):
             raise StepNotPlanned(self._prompt, number, len(self._steps))
         return self._steps[number - 1]
+
+    def not_done_before(self, number: int) -> list[int]:
+        """The number, from 1, of each step of work before step number that is not done, which holds back the question
+        step number asks; the person's own steps hold nothing back."""
+        return [place for place, step in enumerate(self._steps[:number - 1], start=1) if step["state"] != "done" and not step["text"].startswith(HUMAN_STEP_MARKS)]
+
+    @property
+    def human_steps_not_done(self) -> list[tuple[int, str]]:
+        """Each human step the person has not ticked, reached by the work or not: its number, from 1, and its question
+        in one line, its title or its words cut short."""
+        return [(number, self.title_of(number) or _title_cut_from(self._step(number)["text"])) for number in self.human_steps if self._step(number)["state"] != "done"]
 
 
 # The keys of a card that *Item* reads and writes itself; any other key a card holds it writes back as it read it.
@@ -1094,7 +1183,7 @@ class Item:
     @mcp
     @agent_tool
     def answer(self, step: int, answer: str) -> dict:
-        """The person's answer from the queue band, never the agent's, to the decision waiting on this item: on its [human review] step number step, or, with step 0, on the item itself when its text starts with [decision required]. The answer is kept on the item with today's date and the person's words, and the decision comes off the decisions waiting at once: an approval, such as yes or looks good, ticks the step; any other answer closes it as a [sent back] step naming a new card, right after this one and given its robot, that refers to the decision and holds the further work it needs; an answer to the item itself is kept as an [answered] step and clears its wait. A decision that no longer waits, or an answer with no words, is refused. Answers that it worked, with its outcome: approved, sent back or answered, and the new card's id when it sent back."""
+        """The person's answer from the queue band, never the agent's, to the decision waiting on this item: on its [human review] step number step, or, with step 0, on the item itself when its text starts with [decision required]. The answer is kept on the item with today's date and the person's words, and the decision comes off the decisions waiting at once: an approval, such as yes, looks good, or a yes on every line for a decision with several questions, ticks the step; an answer that only names a choice the question lists, such as 1 or a, ticks it too, keeping the choice's words; any other answer closes it as a [sent back] step naming a new card, right after this one and given its robot, that refers to the decision and holds the further work it needs; an answer to the item itself is kept as an [answered] step and clears its wait. A decision that no longer waits, or an answer with no words, is refused. Answers that it worked, with its outcome: approved, choice made, sent back or answered, the new card's id when it sent back, and the words of the choice made, which says what to do next: when it asks for work, put that work on a card first, so it is not lost."""
         words = PersonsAnswer(answer)
         if not words.words:
             raise AnswerEmpty(self._id, step)
@@ -1201,15 +1290,15 @@ class Item:
 
     def _answer(self, step: int, answer: PersonsAnswer, on: str, card: str = "") -> str:
         """Keep the person's answer on the decision waiting at step, 0 for the item's own, and answer how it came out:
-        either way the decision closes, and an answer that is no approval names card, the card opened for its work."""
+        every way the decision closes; an approval, or one of the choices the question lists, ticks the step, and any
+        other answer names card, the card opened for its work."""
         if not step:
             return self._answer_own_decision(answer, on)
-        if not any(asking == step for asking, _ in self._decision_steps):
-            raise DecisionNotWaiting(self._id, step)
-        if answer.is_approval:
-            self.steps.keep_answer(step, answer, on)
+        choice = answer.choice_among(self.decision_at(step)["question"])
+        if answer.is_approval or choice:
+            self.steps.keep_answer(step, answer, on, choice)
             self._review_step(step)
-            return APPROVED
+            return CHOICE_MADE if choice else APPROVED
         self.steps.send_back(step, answer, on, card)
         self._review_step(step)
         return SENT_BACK
@@ -1357,6 +1446,22 @@ class Item:
         if self._refers_to:
             kept["refers_to"] = dict(self._refers_to)
         return kept
+
+    @property
+    def decisions_left(self) -> list[DecisionLeft]:
+        """Each decision on it that Accept all leaves, with why: a human step the work has not reached, or any on an
+        item marked done, whose questions no longer wait on the person; and the question the item asks itself."""
+        steps = [DecisionLeft(item=self._id, step=number, question=question, why=self._why_left(number), is_card_done=self.is_done) for number, question in self.steps.human_steps_not_done]
+        own = [DecisionLeft(item=self._id, step=0, question=decision["title"] or _title_cut_from(decision["question"]), why="the card asks it itself, so it needs the person's answer", is_card_done=False)
+               for decision in self.waiting_decisions if not decision["step"]]
+        return [*steps, *own]
+
+    def _why_left(self, step: int) -> str:
+        before = self.steps.not_done_before(step)
+        numbers = f"step{'s' if len(before) > 1 else ''} {', '.join(map(str, before))} before it"
+        if self.is_done:
+            return f"its card is marked done, with {numbers} not done" if before else "its card is marked done"
+        return f"{numbers} {'are' if len(before) > 1 else 'is'} not done"
 
 
 @noCatalog
@@ -1544,7 +1649,7 @@ class Bot:
     @mcp
     @agent_tool
     def accept_reviews(self) -> dict:
-        """The person's Accept all on this bot's line in the queue band, never the agent's: approve every review waiting on the person on this bot's cards, each [human review] or [review summary] step reached, as an approving item.answer does, recorded as "Accepted" with today's date, so each card goes on to its next step. A card asking a decision itself ([decision required]) still waits for the person's answer. Answers how many reviews it accepted."""
+        """The person's Accept all on this bot's line in the queue band, never the agent's: approve every review waiting on the person on this bot's cards, each [human review] or [review summary] step reached, as an approving item.answer does, recorded as "Accepted" with today's date, so each card goes on to its next step. A card asking a decision itself ([decision required]) still waits for the person's answer. Answers how many reviews it accepted, and each decision it left on those cards with why: a review whose earlier work is not done, one on a card marked done, or a question the card asks itself. Tell the person each one left on a card marked done, since nothing else shows it to them."""
         return self._queue.accept_reviews_of(self._holds)
 
     @mcp
@@ -2062,7 +2167,7 @@ class Queue:
     @command(name="display-queue")
     @agent_tool
     def display(self) -> dict:
-        """Show the person this chat's prompt queue as a page they can open on any device: each robot with its cards, each card with its steps, and every decision waiting on them with its question. Writes the page beside the queue's file and answers its path; show that page to the person, in the Claude desktop app by sending it with SendUserFile, display render. Each button on the page copies the CDD tool call it stands for, such as item-step.done {"item": "…", "step": 4}, which the person pastes into the chat: run that tool with those arguments. A pasted answer {"item", "step", "answer"} is the person's answer to the decision on that item's step, or on the whole item when it names no step: run item.answer with them, which keeps it on the card and takes the decision off the decisions waiting, then send it to the card's robot, or act on it for your own card. Then display the queue again, so the page shows the change."""
+        """Show the person this chat's prompt queue as a page they can open on any device: each robot with its cards, each card with its steps, and every decision waiting on them with its question. Writes the page beside the queue's file and answers its path; show that page to the person, in the Claude desktop app by sending it with SendUserFile, display render. Each button on the page copies the CDD tool call it stands for, such as item-step.done {"item": "…", "step": 4}, which the person pastes into the chat: run that tool with those arguments. The answer button copies the words the person typed beside it, and with none typed asks for them and copies nothing. A pasted answer {"item", "step", "answer"} is the person's answer to the decision on that item's step, or on the whole item when it names no step: run item.answer with them, which keeps it on the card and takes the decision off the decisions waiting, then send it to the card's robot, or act on it for your own card. Then display the queue again, so the page shows the change."""
         data = data_of(self)
         data["prompts"] = [data_of(prompt) for prompt in self._answered(self.prompts, keeping=self._items_waited_on)]
         page = QueuePage(data).write(self._folder)
@@ -2268,18 +2373,18 @@ class Queue:
     @mcp
     @agent_tool
     def accept_reviews(self) -> dict:
-        """The person's Accept all at the top of the queue band, never the agent's: approve every review waiting on the person on every card, each [human review] or [review summary] step reached, as an approving item.answer does, recorded as "Accepted" with today's date, so each card goes on to its next step. A card asking a decision itself ([decision required]) still waits for the person's answer. Answers how many reviews it accepted."""
+        """The person's Accept all at the top of the queue band, never the agent's: approve every review waiting on the person on every card, each [human review] or [review summary] step reached, as an approving item.answer does, recorded as "Accepted" with today's date, so each card goes on to its next step. A card asking a decision itself ([decision required]) still waits for the person's answer. Answers how many reviews it accepted, and each decision it left on those cards with why: a review whose earlier work is not done, one on a card marked done, or a question the card asks itself. Tell the person each one left on a card marked done, since nothing else shows it to them."""
         return self.accept_reviews_of(lambda item: True)
 
     def accept_reviews_of(self, picked: Callable[[Item], bool]) -> dict:
         """Approve every review waiting on the cards picked chooses, holding the queue's file from its read to its write,
-        and answer how many it approved."""
+        and answer how many it approved and each decision it left on those cards, with why."""
         on = datetime.now().date().isoformat()
         with self._file.held():
             held = self.prompts
             accepted = sum(item._accept_reviews(on) for item in held if picked(item))
             self._keep(held)
-        return _ok(accepted=accepted)
+        return _ok(accepted=accepted, left=[left for item in held if picked(item) for left in item.decisions_left])
 
     def take_off_items(self, taken: Callable[[Item], bool]) -> dict:
         """Take the items taken picks off the queue into its archive, deleting their files, holding the queue's file from
@@ -2408,17 +2513,19 @@ class Queue:
 
     def answer_item(self, item: str, step: int, answer: PersonsAnswer, on: str) -> dict:
         """Keep the person's answer on the decision waiting at step of the item whose id is item, given on the date on;
-        an answer that is no approval to a human step opens a card for the further work, right after the item and given
-        its robot, referring to the decision. Answers that it worked, with the outcome and any card opened."""
+        an answer to a human step that neither approves it nor makes one of the choices its question lists opens a card
+        for the further work, right after the item and given its robot, referring to the decision. Answers that it
+        worked, with the outcome, any card opened, and the words of the choice made."""
         with self._file.held():
             held = self.prompts
             found = self._found(held, item)
             decision = found.decision_at(step)
-            opened = Item.sent_back(decision, answer, found.robot) if step and not answer.is_approval else None
+            choice = answer.choice_among(decision["question"]) if step else ""
+            opened = Item.sent_back(decision, answer, found.robot) if step and not answer.is_approval and not choice else None
             outcome = found._answer(step, answer, on, opened.id if opened else "")
             place = held.index(found) + 1
             self._keep([*held[:place], *([opened] if opened else []), *held[place:]])
-        return _ok(outcome=outcome, **({"id": opened.id} if opened else {}))
+        return _ok(outcome=outcome, **({"id": opened.id} if opened else {}), **({"choice": choice} if choice else {}))
 
     def split_item(self, item: str) -> dict:
         """Put each interruption the item whose id is item has not done on an item of its own, right after it."""
