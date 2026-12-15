@@ -149,7 +149,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 ## WrittenLinks
 
-*WrittenLinks* is how the formats of a kind of node write its links of one relation (`PersistentNode.editable_links`): the relation, the fact that holds each link as it is written, and the edge each target records back. It reads and writes them on a node, finds the node a path leads to among the types the practice's schema lets the relation lead to (`PracticeSchema.linked_types`), says whether that schema lets it lead to one node or to many (`PracticeSchema.leads_to_one`), and says why a path cannot be linked. A practice extends it for a relation whose links it writes another way or that asks more of its target.
+*WrittenLinks* is how the formats of a kind of node write its links of one relation (`PersistentNode.editable_links`): the relation, the fact that holds each link as it is written, and the edge each target records back. It reads and writes them on a node, finds the node a path leads to among the types the practice's schema lets the relation lead to (`PracticeSchema.linked_types`), and says why an edit of them cannot be made, each time by asking the practice's schema: a path that leads to no node of those types (`refused`), a second link where the schema lets the relation lead to one node (`refused_as_second`, `PracticeSchema.leads_to_one`), and the last link of one the schema requires (`refused_as_last`, `PracticeSchema.requires`), which is the question the conforms-to-schema rule asks of every node. `refused_for_type` and `target_for_type` say the same for a node not on the graph yet, such as one being added. A practice asks here and repeats none of it; it extends *WrittenLinks* for a relation whose links it writes another way, or that asks of its target what no schema says, such as that another aggregate is entered only by its root.
 
 + WrittenLinks(relation: str, fact: str, back: str = "")
 ------
@@ -170,9 +170,13 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 	// why node cannot be linked to the node at path; empty when it can
 	-> PracticeSchema.linked_types(node_type, relation)
 
+## JoinedLinks
+
+*JoinedLinks* are the *WrittenLinks* of a relation a node's file writes in words of its own, such as a member's type or a link to a heading of another document, so no fact holds them by the paths they lead to. The node holds those the knowledge graph joins it to by the relation, as a read of its file joined them. DDD's blocks and aggregates and UX's screens link this way.
+
 ## LinkEdit
 
-*LinkEdit* is one link of a node added, taken out, or put in another's place. Before any line is written it refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, a link to take out that the node does not have (*LinkNotHeld*), and a link to put in that the relation cannot hold (*LinkNotWritable*): one that leads where the relation cannot, or a second one where the schema lets the relation lead to one node, refused with the relink call that puts it in the first one's place.
+*LinkEdit* is one link of a node added, taken out, or put in another's place. Every practice's link tools check an edit here, before any line is written. It refuses a relation the node's kind does not write (*RelationNotEditable*), saying which tool edits it or why none does, and one the schema gives the node's type no link of, saying which it gives it; a link to take out that the node does not have (*LinkNotHeld*); the last link of a relation the schema requires of the node (*LinkRequired*), with the relink call that leads it to another node; and a link to put in that the relation cannot hold (*LinkNotWritable*): one that leads where the relation cannot, or a second one where the schema lets the relation lead to one node, refused with the relink call that puts it in the first one's place. A relation the schema writes optional (`name?:`) may lose its last link.
 
 + LinkEdit(node: PersistentNode, relation: str, taken_out: str, put_in: str)
 ------
