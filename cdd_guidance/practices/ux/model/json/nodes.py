@@ -454,9 +454,9 @@ class JsonRecordNode:
             raise
 
     def _put_in_slice(self, add: NodeAdd) -> Node:
-        """Put the new node add puts under this one on the graph, among its kind where add puts it, an interaction
-        linked to its When→Then pair as a read of the slice links it, and write the slice again from the graph
-        (*UxGraphSlice*); answer the graph's new node."""
+        """Put the new node add puts under this one on the graph, among its kind where add puts it, a transition joined
+        to its screens and an interaction linked to its When→Then pair as a read of the slice links them, and write the
+        slice again from the graph (*UxGraphSlice*); answer the graph's new node."""
         node = self._graph_node
         in_graph = node.practice.reading.in_graph
         kind = _HELD_IN[add.kind]
@@ -467,6 +467,9 @@ class JsonRecordNode:
         UxGraphSlice(node.practice.reading.graph).part_recorded(part, node, kind)
         if sibling is not None:
             MovedInGraph(in_graph, node.source.file).made(part.path, sibling.path)
+        if add.kind == "Transition":
+            for links in part.editable_links.values():
+                links.recorded(MovedInGraph(in_graph, node.source.file), part)
         if add.kind == "Interaction":
             node.practice.reading.pair_linked(part)
         self._placed_again(node)

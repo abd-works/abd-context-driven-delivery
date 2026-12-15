@@ -77,7 +77,7 @@ class _SlicedShop:
         restored, as ``PersistentNode.load`` makes it."""
         from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen
 
-        made = {"Screen": JsonScreen, "Region": JsonRegion, "Control": JsonControl}[kind]
+        made = {"UxMap": JsonUxMap, "Screen": JsonScreen, "Region": JsonRegion, "Control": JsonControl}[kind]
         return made.from_graph_node(self.node(kind, name), self.graph.practices.named("ux"), "ux.json")
 
     def slice_nodes(self, node_type: str) -> list[dict]:
@@ -87,6 +87,11 @@ class _SlicedShop:
         """The child of each edge of kind the slice keeps, from the node called parent_name when one is named."""
         ids = {node["node_id"]: node["name"] for node in self.held["practices"]["ux"]["nodes"]}
         return [edge["child"] for edge in self.held["practices"]["ux"]["edges"] if edge["kind"] == kind and (not parent_name or ids.get(edge["parent"]) == parent_name)]
+
+    def joined(self, name: str) -> list[tuple[str, str]]:
+        """The screens the graph's transition called name leaves from and goes to, each by its path."""
+        transition = self.node("Transition", name)
+        return [(kind, edge.child.path) for kind in ("from", "to") for edge in self.graph.edges.from_parent(kind, transition)]
 
     def paired(self, name: str) -> list[tuple[str, str]]:
         """Each step edge of the graph's interaction called name, its kind and the step's place."""
@@ -257,3 +262,13 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
         with it("should keep both on the graph at their paths under that screen once the slice is read again"):
             shop = self.shop.read_again()
             expect([shop.node("Region", "Books").path, shop.node("Control", "Open").path]).to(equal(["shop/book-details/books", "shop/book-details/books/open"]))
+
+    with context("a transition added to the map with the screens it joins"):
+        with before.all:
+            self.shop = _SlicedShop()
+            inspect.unwrap(JsonUxMap.new_transition)(self.shop.tool_node("UxMap", "Shop"), "Open Details", "open",
+                                                     from_screen="shop/book-list", to_screen="shop/book-details")
+
+        with it("should join it to both screens on the graph, as a read of the slice again does"):
+            joined = [("from", "shop/book-list"), ("to", "shop/book-details")]
+            expect((self.shop.joined("Open Details"), self.shop.read_again().joined("Open Details"))).to(equal((joined, joined)))

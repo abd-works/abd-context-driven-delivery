@@ -14,6 +14,7 @@ from mamba import before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonNavComponent, JsonRegion, JsonScreen, JsonTransition, JsonUxContext, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import ContentType, InteractionNotFound, NavComponent, Transition
+from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap
 from harness.graph.field_text import FieldNotEditable, FieldTextUnreadable
 from harness.graph.graph import Graph
 from harness.graph.node_links import LinkNotWritable
@@ -444,6 +445,35 @@ with description("a UX map kept in its JSON document, edited through the tools o
 
         with it("should join it to those screens on the graph"):
             expect(self.shop.joined("Reopen List")).to(equal(self.shop.read_again().joined("Reopen List")))
+
+    with context("a transition added to the map with the screens it joins"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonUxMap, "UxMap", "Shop"), "new_transition", "Reopen List", "reopen",
+                  from_screen="shop/book-details", to_screen="[Book List](#shop/book-list)")
+
+        with it("should write both screens by their paths in its record"):
+            written = self.shop.transitions[-1]
+            expect((written["from_screen"], written["to_screen"])).to(equal(({"path": "book-details"}, {"path": "book-list"})))
+
+        with it("should join it to both screens on the graph, as a read of the map again does"):
+            joined = [("from", "shop/book-details"), ("to", "shop/book-list")]
+            expect((self.shop.joined("Reopen List"), self.shop.read_again().joined("Reopen List"))).to(equal((joined, joined)))
+
+        with it("should give each drawing an arrow between them to draw"):
+            drawn = self.shop.graph.practices.named("ux").formats.drawn_in(self.shop.graph, [self.shop.root / _MAP_FILE])
+            expect(drawn.transitions[-1].drawn_ids).to(equal(Transition("Reopen List", 0).joining(drawn.screens[1], drawn.screens[0]).drawn_ids))
+
+    with context("a transition added to the map with a screen the map does not hold"):
+        with before.all:
+            self.shop = _Shop()
+
+        with it("should be refused naming that screen, the map left as it was"):
+            before_add = self.shop.text
+            shop = self.shop.tool(JsonUxMap, "UxMap", "Shop")
+            expect(lambda: _call(shop, "new_transition", "Check Out", from_screen="shop/book-list", to_screen="shop/cart")).to(
+                raise_error(ScreenNotOnMap, contain("shop/cart")))
+            expect(self.shop.text).to(equal(before_add))
 
     with context("a transition unlinked from the screen it goes to"):
         with before.all:

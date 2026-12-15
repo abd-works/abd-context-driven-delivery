@@ -49,6 +49,11 @@ class ScreenLinks(WrittenLinks):
         if hasattr(graph_node, self.attribute):
             setattr(graph_node, self.attribute, targets if self.many else next(iter(targets), None))
 
+    def recorded(self, moved: MovedInGraph, part: Node) -> None:
+        """Have part, a new node of the knowledge graph, lead to the screens it was made to refer to."""
+        held = getattr(part, self.attribute)
+        moved.links_given(part, self.relation, held if self.many else [screen for screen in (held,) if screen is not None], self.back)
+
     def refused(self, node: PersistentNode, path: str) -> str:
         """Why node cannot refer to the screen at path: none is there, or it is a screen of another map, which no record
         of this one can name."""

@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, List
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.edit_write import EditWrite
 from harness.graph.model_node import ModelChildren
+from harness.graph.node_links import LinkText
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.mcp.mcp_annotations import mcp
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, Node
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
 
 from .collections import ContentTypes, NavComponents, Transitions
@@ -48,7 +50,7 @@ class UxMap(UxNode, FormatAdapter):
     schema_types = ("map",)
     editable_fields = {"scope": str, "position_settings": list, "story_references": list, "object_references": list,
                        "theme": str, "theme_tokens": str, "prototype_screen": dict, "production_views": dict}
-    child_kinds = {"Screen": {"layout": str}, "Transition": {"trigger": str, "nav_type": str}, "ContentType": {"hierarchy": str},
+    child_kinds = {"Screen": {"layout": str}, "Transition": {"trigger": str, "nav_type": str, "from_screen": str, "to_screen": str}, "ContentType": {"hierarchy": str},
                    "NavComponent": {"ux_type": str}}
     facts_not_edited = {"context": "a map makes its one context with itself, which every read of the map makes; its notes and invariants "
                                    "are edited on the context (``ux-context.edit_field``)"}
@@ -60,8 +62,10 @@ class UxMap(UxNode, FormatAdapter):
                       "the stylesheet that holds that theme's design tokens, whose colours a screen draws with (``colours-from-the-theme``); "
                       "prototype_screen, the component of the story canvas that draws every screen; and production_views, each view's "
                       "production component by its path (``screen-files-from-production``).",
-        "new_transition": "A new transition joins no screens: transition.link then sets the screen it leaves from (relation from) "
-                          "and the one it goes to (relation to), and transition.relink puts another screen in the place of either.",
+        "new_transition": "from_screen is the screen it leaves from and to_screen the one it goes to, each a screen of this map named by its "
+                          "path, or by a markdown link to it, ``[Cart](#shop/cart)``; a drawing draws it once it joins both. A screen the map "
+                          "does not hold is refused before any line is written (*ScreenNotOnMap*). One added without a screen is given it by "
+                          "transition.link (relation from or to), and transition.relink puts another screen in the place of either.",
     }
 
     screen_type: type[Screen] = Screen
@@ -110,6 +114,22 @@ class UxMap(UxNode, FormatAdapter):
         (*StepLinkNotStale*), no place for a link that keeps none (*PlaceNotKept*) and a place no step is at
         (*NoStepAtPlace*) are refused before any line is written."""
         return self.stale_step_relinked(link, place)
+
+    def added(self, kind: str, name: str, before: str = "", fields: Mapping[str, Any] | None = None) -> UxMap:
+        """Add a new part of the map as every node adds one (``PersistentNode.added``), a transition joining the screens of
+        the map its from_screen and to_screen name; a screen the map does not hold is refused (*ScreenNotOnMap*) before
+        any line is written."""
+        joined = {links.attribute for links in Transition.editable_links.values()} if kind == "Transition" else set()
+        return super().added(kind, name, before, {field: self._screen_at(value) if field in joined else value for field, value in (fields or {}).items()})
+
+    def _screen_at(self, link: str) -> Node:
+        """The knowledge graph's node of the map's screen link names, by its path or a markdown link to it."""
+        path = LinkText(link).path
+        screens = (child for child in self.persisted_on.edges.direct_children(self._graph_node) if child.type == "Screen")
+        found = next((screen for screen in screens if screen.path == path), None)
+        if found is None:
+            raise ScreenNotOnMap(path)
+        return found
 
     def stale_step_relinked(self, link: str, place: str) -> UxMap:
         """Relink link to the step at place: a format that keeps the map as the knowledge graph's slice says how; any
