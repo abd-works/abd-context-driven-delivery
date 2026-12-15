@@ -1,0 +1,189 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:19:29.369853+00:00",
+  "prompts": [
+    {
+      "id": "0b14034d3d3b",
+      "text": "From the review of card b87917ef2e1a, and the person, 2026-12-15: \"when you delete a step you need to remove any edges to that step, regardless of the practice it's in, same for a move and add ... then when you load UX it has an out of date node\", \"it's not about those nodes, it's EVERY NODE\", \"you remove a node, you remove its edges. FULL STOP\" and \"you remove its children, you remove the children's edges. FULL STOP\". Today a removed scenario step leaves the UX interaction that pairs with it still linked to the step's path in the UX map, and its saved \"passing\" from the whole check stays. Done looks like: for every node of every practice, removing it removes its children all the way down and every edge to and from it and each child, wherever the edge is held, in the same edit, with the files holding them written; a move or rename leads the edges of the node and its children to the new paths; the node at the other end of each edge counts as changed since the whole check, so its saved results say \"not checked\" until checked again. Built once in the shared graph edit path every node tool goes through, never per practice or kind. No \"leave the link and report it at the next read\". First find out on main what removes, moves and renames do today to an edge held in another file, across at least three practices, including a node with children whose edges are held elsewhere: failing example first. If it is more than about an hour, split it into one card for edges kept right and one for the other end counting as changed, and tell the lead. Also: when a file changes, mark only the rules that read other files, if that is no bigger. Code: the shared node edit path (harness/graph, persistent node), harness/graph/whole_check.py, files_since_check.py.",
+      "steps": [
+        {
+          "text": "Found on main a89da9ee4: removal handled nowhere in the shared path; rename and move led per practice. Split: moves and renames to card 553fc9c6c837, the other end counting as changed to card 79d402375658; this card keeps removal",
+          "state": "done"
+        },
+        {
+          "text": "Removal through the graph's edges, pushed b27afdbb8 (LinksToRemoved, harness/graph/links_to_removed.py): every edge reaching the node or a node under it from a node the removal leaves is taken out by its holder's own unlink edit, one FilesOfEdit with the removal",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The UX pair, pushed f241c974e (links_to_removed_spec: When removed, one of two Thens, the only Then). PairLinks, links_written_elsewhere and link_fields: replaced in step 5 by the schema-driven path (the person, 2026-12-15)",
+          "state": "done"
+        },
+        {
+          "text": "Pushed 77059b372: DeclaredLinks (harness/graph/declared_links.py) classifies each relationship of each of the five schemas as placing (belongsTo, a child list, or a list of a type that belongs under it), back (a writer's back, or another type's kept relationship leading back; a type's own links to its kind are no back of each other), derived (facts_not_edited 'derived:' on a kind loading the type) or written (today: editable_links or links_written_elsewhere of a kind loading the type). declared_links_spec.py: Stories and BDD green; NOT_YET_COVERED lists UX (screen.domainTerms, storyDemoControl.boundField), DDD (contextMapping.local/remote, entityRoot.identity, domainEvent.producer/payload), Clean Engineering (module.dependsOn, class.baseClass, class.relationships, relationship.target, operation.returnType, operation.invokes, property.hasType, property.invokes: the last three are 'derived' marks keyed operation.X on OoadClass, whose part_types _kinds_loading does not read yet). Background's given: fact_tools entry moved to facts_not_edited 'derived:' (its own Given steps). Step 5 switches WRITTEN from the kinds' maps to the schema",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "The schema drives every link (the person, 2026-12-15: 'fix the schema, the schema drives everything; the code and schema and json HAVE TO AGREE'; 'every crud; move, rename etc needs to work like above'; 'EVERY SCHEMA, DON'T BE SPECIFIC TO UX'). Design found by the Graph robot, sized at a day or more, sent to the lead: (1) harness/guidance/schema.py: a 'written:' block under a type, beside 'where:' and 'rules:' (an inline form would be read as target types by SchemaRelationship.targets), each line relationship: field path (interaction whenStep: pair.when, thenSteps: pair.thens; screen/control showsScenarios: scenario_keys, shows: story_keys; screen domainTerms: domain_terms; storyDemoControl boundField: bound_property; increment retires: its bullets) or the name of a writer for a shape no path describes. (2) Writers kept as classes, registered by name with a ClassRegistry, named by the schema: ModelLinks and CellLinks (heading links inside a step's words, an example table's headings; stories/model/term_links.py, story_map.py:1121), ScreenLinks (attribute holds screen objects; ux/model/screen_links.py), PairLinks (whole or none; ux/model/pair_links.py), BDD BlockLinks (bdd/model/block_links.py), DDD BlockLinks and CE DependencyLinks on their cards. (3) Replace every editable_links table and links_written_elsewhere/link_fields with the schema's written entries: DeclaredTools (link/unlink/relink made from it), NodeToolCoverage, node_links.LinkEdit, links_to_removed._kind_writing, DeclaredLinks WRITTEN. BDD (alignsWith, specifies) has no split card, so it moves here with Stories and UX. (4) One base path: edge.source.unlink(edge) and edge.source.relink(edge, new_target) on PersistentNode, the relationship read from the source's schema by edge.kind; removal (LinksToRemoved) uses unlink; 553fc9c6c837 uses relink and deletes LinksFollowed and UX's in-file rewrite. (5) Spec: declared_links_spec over the schemas (unit), plus 'every link a file holds is declared and sits where the schema says' over fixture projects (unit: ShopProject, BoardsProject) and over the real repository (heavy, for the lead). Failing example first for each of domainTerms and boundField removal (a class or property removed leaves the screen's link today; 265 real json/md lines hold domain_terms, 25 bound_property)",
+          "state": "in_progress",
+          "title": "The schema says where every link is written, and one base-node path keeps it",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "[interruption] [interruption] The person, 2026-12-15, on \"whenStep is written at pair.when, showsScenarios at scenario_keys\": \"no, make the schema match exactly\". This replaces the \"schema says where each link is written\" step. No mapping of any kind, neither in the schema nor per kind: each relationship has one name, and the schema, the code and the file all use it. Where the schema and the files use different names today (interaction whenStep/thenSteps vs pair.when/pair.thens, screen showsScenarios/shows vs scenario_keys/story_keys, storyDemoControl boundField vs bound_property, and every other one found), the schema takes the file's name and shape (a nested pair declared as nested), and the code reads and writes that one name. The spec over all five schemas and the real files checks that every key a file holds is a name the schema declares and every relationship the schema declares is a key the files use, with no translation between them.",
+          "state": "pending",
+          "title": "Schema names are the file's names exactly, no mapping"
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph",
+      "title": "A rule never says passing after the file it pairs with changed",
+      "is_open": true
+    },
+    {
+      "id": "e483c43b84bf",
+      "text": "The person, 2026-12-15: \"you read the overall hierarchy, you read anything open for the lower level nodes, thats all you ever would wait for\", \"kill all these multiple routes we shouldnt have multiple ways to do the same thing it makes no sense\" and \"make sure all dead code is removed!\". Part 1 of 2 (part 2: the apart flag sweep, card after this). Done looks like: the graph core has one way to read: the hierarchy by names, then each node's file when it is opened or edited. Callers on origin/main (Graph clean-up's trace, graph_reads.py): (1) _rebuild from _made_current_held (~1018-1033, 1103-1116) when stale or key/overlays changed, reached by every current/load_json/load_drawing; (3) _rebuild_stale (~1870). Both reopen by names with open_names, as apply_overlays already does. (2) Graph.load_working_copy (graph.py ~3319) -> reads.load/_read_whole (570-584), _whole_held (1564), _hold_saved: deleted, and validate.py:147's advice changed. Delete ViewsFirst (views_first.py and its specs), _read_views_first, _read_rest, _rest_read, _changed_since_read_again, _rest_waited_for*, _taken_beside_views, _waits_for_rest, after_rest and shows_first (session_graph.py 315-320 and 375, ux.py:289, graph.py:3380, ux_spec.py), PracticeReading.read_first and read_first = True in Stories and UX, answers_a_chat() as a build option (answers_a_chat on ToolRequest stays). WholeCheck (4) waits on the person's answer whether a whole check may read every file once. Failing example first, on the real in-process build as views_first_spec's _BuildsInProcess does (stale_graph_spec's _FailingRefresh is too thin): a graph opened by names, marked stale, current() reopens by names and runs no whole read. Leave the apart parameter itself to part 2. Keep out of persistent_node.py, node_links.py, links_to_removed.py, editable_facts.py and moved_in_graph.py (Graph robot). Update CDR 0005, 0007, 0008 and the graph module card. Report every name deleted.",
+      "steps": [
+        {
+          "text": "Trace on main: whole reads start at _rebuild (from _made_current_held, for any graph not opened by names: WholeCheck's open_saved graph, load_working_copy/load_files graphs), _rebuild_stale (refresh of a stale graph, names graph included: it sets opened_by_names False), _whole_held/read_whole (a stale names graph reads whole), load()/_read_whole (load_working_copy; the Graph app calls it only for a chosen folder outside a project; ~50 spec files and rule_fixture use it), made_whole (WholeCheck). A stale names graph's current() ignores stale. ViewsFirst reaches session_graph current_drawing/after_rest/_waited_for_warming, ux.render_story_canvas, graph.load_drawing",
+          "state": "done"
+        },
+        {
+          "text": "Delete ViewsFirst and every name it leaves: done in 7e4c692ca and 997866548 (pushed). Deleted: views_first.py, views_first_spec.py, views_first_heavy_spec.py, GraphReads._taken_beside_views, _rest_waited_for, _rest_waited_for_holding_nothing, _waits_for_rest, _rest_waited_for_unless_shown, _reads_views_first, _read_views_first, _read_rest, _rest_read, _changed_since_read_again, _file_of, _nothing_read_of, reads_some_first, shows_first, after_rest, _read_first_or_waited, the drawn argument of current/load_saved/_made_current, Graph.load_drawing, SessionGraph.current_drawing and after_rest, PracticeReading.read_first (and read_first = True in Stories and UX), BACKGROUND_RUNS.joined's needed argument, Ux._rendered_with_classes, the canvas's classes_read (ProjectStoryCanvas, RenderedStoryCanvas, StoryCanvasSetup, ClaudeDesignStoryMap), CLASSES_STILL_READ, EXPLORER_CLASSES_STILL_READ, _CLASSES_NOTICE and the explorer template's __CLASSES_NOTICE__, changed_in_place's practices argument. Specs run green: graph_reads, graph_current, session_graph, ux, project_story_canvas, thread_waits, opened_story_map, scenarios_moved_under, story_files_moved_in_graph, story_map_edits, links_followed, opened_model",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Failing example first (stale_graph_spec 'a graph opened by names whose refresh failed', real in-process builds, 6 red for the right reasons: refresh and read_whole read the whole working copy and turned the graph off names; current ignored stale), then GraphReads._opened_again_if_stale: current, refresh and read_whole reopen a stale names graph by names and say why; open_names clears stale. Pushed ee53a5f14. _rebuild/_rebuild_stale/_whole_held remain only for graphs not opened by names (load_working_copy, load_files, the whole check's), which step 4 deletes",
+          "state": "done",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "WholeCheck by names and load_working_copy gone (person: 'why the f would i read every file'). NOT STARTED; trace for the next robot: the whole read is now reached only by graphs not opened by names. (a) WholeCheck (whole_check.py) keeps its own Graph, opened with GraphReads.open_saved (WholeCheck._opened, seeded by CDR 0007's SeedGraph) and made whole by GraphReads.made_whole -> _made_current -> _made_current_held -> _hold_manifest/_rebuild -> _read_whole; callers asking for everything: checked_graph.py:363 (reads.hold_whole), GraphReads.read_held -> WholeCheck.read_saved -> held, render.py:284 (reads.read_whole on the session graph, fine now), GraphReads.checked_at -> made_whole when not answers_a_chat, when _changed_since_held is None, or over FILES_READ_AROUND files. Target: the check reads the hierarchy by names, then the files named plus ChangedUses (what they use and what uses them); a check of the repository checks the files changed since the last check. (b) load_working_copy -> reads.load/_read_whole/_hold_saved/_whole_held: callers are the Graph app's chosen-folder load (harness/graph/app/explorer/graph-load.ts:86 and app.test.tsx), validate.py:147's advice, rule_fixture.py:32, ux every_node_tool_fixture.py:211 and map_edits_fixture.py:206, and about 50 spec files (git grep -l load_working_copy); open_saved is used by about 25 specs and canvas_rule_examples.py:218. Then _rebuild, _rebuild_stale, _read_whole, _manifest_before_read, _hold_manifest, _whole_held, load, _hold_saved, made_whole, open_saved, _open_seeded go, and GraphRebuilt's 'Rebuilding the whole graph' words become 'opening by names again'. Failing example first. This is several hours: worth splitting into (a) and (b)",
+          "state": "in_progress",
+          "direction": {
+            "practices": [
+              "tdd",
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-code"
+            ],
+            "formats": [
+              "python"
+            ],
+            "actions": [
+              "generate"
+            ]
+          }
+        },
+        {
+          "text": "Correct the graph model and decisions to one way to read, with the node tools for model files: module-context.md line 2 (load_working_copy reads a whole folder), line 5 (a failed build reads whole: it reopens by names, ee53a5f14), line 6 (the ViewsFirst paragraph, deleted in 7e4c692ca), the WholeCheck paragraph; graph-populate-model.md ~104-137 (load, drawn, _read_views_first, the rest read, the ViewsFirst card) and ~521 (read_first), and graph-populate-model.drawio's boxes; CDR 0005, 0007 (seeded whole check), 0008 (names ViewsFirst and the apart flag). NOT STARTED. module-context.md has another chat's uncommitted 2-line edit; graph-model.drawio has uncommitted edits too",
+          "state": "pending",
+          "direction": {
+            "practices": [
+              "clean-engineering"
+            ],
+            "fidelities": [
+              "clean-engineering-model"
+            ],
+            "formats": [
+              "markdown",
+              "drawio"
+            ],
+            "actions": [
+              "document"
+            ]
+          }
+        }
+      ],
+      "is_done": true,
+      "robot": "Graph clean-up",
+      "title": "One way to read the graph: the hierarchy, then the nodes opened",
+      "is_open": true
+    },
+    {
+      "id": "51fdc1b35c79",
+      "text": "Found by the Graph robot on card 0b14034d3d3b: cdd_guidance/practices/stories/model/editable_facts_spec.py, 1 example fails with \"expected: ['.context/story-map.md'] to be empty\". It fails the same way at dfd963e98 (MovedInGraph._drop places again the tree of every practice a dropped edge touched) without the Graph robot's change. Reproduce on main, find the commit that broke it (dfd963e98 is the suspect), fix the cause, with the failing example as the test. If the cause is in harness/graph, say so and hand it back to the lead instead of editing there.",
+      "steps": [
+        {
+          "text": "[review summary] Safe to keep: the story map facts test failed only because its sample map had a story heading without its link, which a rename now adds on purpose; the test now starts with that link, and it still checks that giving each value back leaves every file as it was. No problems found. The shared sample the other 35 tests use is unchanged, and those 30 unit tests pass. One small note: if the sample's heading text ever changes, this test fails again with the same visible message, never a silent pass. References: 49215b659; cdd_guidance/practices/stories/model/editable_facts_spec.py lines 33-34; cause ea481c6a0; fixture edited_bookshop.py unchanged. \u2014 answered 2026-12-15: \"Accepted\"",
+          "state": "done",
+          "title": "Safe: the test's sample map now starts as a heading edit leaves it"
+        }
+      ],
+      "is_done": true,
+      "robot": "Stories",
+      "title": "Story map's facts spec fails on main"
+    }
+  ]
+}

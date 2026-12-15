@@ -1,0 +1,12 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:19:26.261384+00:00",
+  "prompts": [
+    {
+      "id": "8eb30dc466d8",
+      "text": "From the review of card b87917ef2e1a. After a killed server, files checked by name since the whole check still count as changed at the restart, because KeptFindings.add appends findings but never updates the file states in the findings file's first line; their rules say not checked until a whole check. Done looks like: adding findings also records each file's new state, so after a restart those files count as checked. Reproduce on main first, failing example first. Code: harness/graph/kept_findings.py (add, _read), whole_check.py. The cut line left by a kill mid-write is not part of this card: the person, 2026-12-15, \"dont care\".",
+      "robot": "Graph",
+      "title": "Findings kept after a killed server stay useful"
+    }
+  ]
+}

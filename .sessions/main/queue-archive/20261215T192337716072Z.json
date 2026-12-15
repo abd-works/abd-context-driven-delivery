@@ -1,0 +1,12 @@
+{
+  "chat": "3532605b-06b6-4975-b720-fd4b2af0d96a",
+  "taken_off": "2026-12-15T19:23:37.716072+00:00",
+  "prompts": [
+    {
+      "id": "72351e86e0a5",
+      "text": "From card 0b14034d3d3b step 5(c) (the person, 2026-12-15: \"the code and schema and json HAVE TO AGREE\"). Start after the card before it is pushed. Done looks like: a unit spec over the fixture projects (ShopProject, BoardsProject) and a heavy spec over this repository's real files check, for Stories, UX and BDD: every link key a file holds is a relationship its schema declares under that exact name, and every declared relationship is held under that name, with no translation. Where real files and schemas disagree, the schema is fixed (or the file, when the file is the one out of line, through the node tools). The heavy spec is listed for the lead, not run.",
+      "robot": "Graph",
+      "title": "A check that every practice's schema, code and files use the same names"
+    }
+  ]
+}

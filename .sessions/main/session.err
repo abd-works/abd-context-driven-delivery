@@ -45636,3 +45636,297 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\space\kanban\card_name.py", line 65, in for_new_card
     raise TitleTooLongError(self._title, name, NAME_LENGTH_LIMIT)
 space.kanban.card_name.TitleTooLongError: the title 'Every node edit is checked by the schema and required rules in the base node' makes a name of 76 characters; shorten it to 64 or fewer
+2026-12-15T19:17:37Z item.set_steps CddGuidanceUnknown: No format 'json' in ux-mockup; ux-mockup has: html, drawio, claude_artifact.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1270, in set_steps
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2523, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1270, in <lambda>
+    return self._held_queue.change(self._id, lambda found: found._plan(steps))
+                                                           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1308, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1308, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 845, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 853, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'json' in ux-mockup; ux-mockup has: html, drawio, claude_artifact.
+2026-12-15T19:25:58Z ooad-class.remove_member PersistentNodeNotFound: no OoadClass at 'screen' in cdd_guidance/practices/ux/model/.context/ux-model.md, as the knowledge graph reads it; the OoadClass nodes written in cdd_guidance/practices/ux/model/.context/ux-model.md are at: practices/ux/model/claude-design/class-card, practices/ux/model/claude-design/class-cards, practices/ux/model/claude-design/claude-design-ux-map, practices/ux/model/claude-design/example-tables, practices/ux/model/claude-design/story-canvas-graph, practices/ux/model/content-type, practices/ux/model/control, practices/ux/model/drawio/drawio-ux-map, practices/ux/model/explorer-tree, practices/ux/model/formats, practices/ux/model/half-step-pair, practices/ux/model/html/html-control, practices/ux/model/html/html-ux-map, practices/ux/model/html/ux-map-not-embedded, practices/ux/model/interaction, practices/ux/model/json/json-ux-map, practices/ux/model/markdown/context-file, practices/ux/model/markdown/markdown-ux-context, practices/ux/model/markdown/markdown-ux-map, practices/ux/model/nav-component, practices/ux/model/nav-type, practices/ux/model/reference-paths, practices/ux/model/region, practices/ux/model/screen, practices/ux/model/screen-not-on-map, practices/ux/model/served, practices/ux/model/shown-steps, practices/ux/model/step-pair, practices/ux/model/step-place-out-of-range, practices/ux/model/story-demo-control, practices/ux/model/story-link, practices/ux/model/story-link-without-target, practices/ux/model/story-step, practices/ux/model/transition, practices/ux/model/ux-component, practices/ux/model/ux-component-collection, practices/ux/model/ux-context, practices/ux/model/ux-map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 335, in load
+    return super().load(file, read_path, call=call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 428, in load
+    cls._refused_before_waiting(held, file, read_path, graph.graph, key)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 448, in _refused_before_waiting
+    cls._held_at(held, file, read_path, graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 466, in _held_at
+    raise PersistentNodeNotFound(file, read_path, cls, held_at, waits=graph.files_waiting.is_waiting(held))
+harness.graph.persistent_node.PersistentNodeNotFound: no OoadClass at 'screen' in cdd_guidance/practices/ux/model/.context/ux-model.md, as the knowledge graph reads it; the OoadClass nodes written in cdd_guidance/practices/ux/model/.context/ux-model.md are at: practices/ux/model/claude-design/class-card, practices/ux/model/claude-design/class-cards, practices/ux/model/claude-design/claude-design-ux-map, practices/ux/model/claude-design/example-tables, practices/ux/model/claude-design/story-canvas-graph, practices/ux/model/content-type, practices/ux/model/control, practices/ux/model/drawio/drawio-ux-map, practices/ux/model/explorer-tree, practices/ux/model/formats, practices/ux/model/half-step-pair, practices/ux/model/html/html-control, practices/ux/model/html/html-ux-map, practices/ux/model/html/ux-map-not-embedded, practices/ux/model/interaction, practices/ux/model/json/json-ux-map, practices/ux/model/markdown/context-file, practices/ux/model/markdown/markdown-ux-context, practices/ux/model/markdown/markdown-ux-map, practices/ux/model/nav-component, practices/ux/model/nav-type, practices/ux/model/reference-paths, practices/ux/model/region, practices/ux/model/screen, practices/ux/model/screen-not-on-map, practices/ux/model/served, practices/ux/model/shown-steps, practices/ux/model/step-pair, practices/ux/model/step-place-out-of-range, practices/ux/model/story-demo-control, practices/ux/model/story-link, practices/ux/model/story-link-without-target, practices/ux/model/story-step, practices/ux/model/transition, practices/ux/model/ux-component, practices/ux/model/ux-component-collection, practices/ux/model/ux-context, practices/ux/model/ux-map
+2026-12-15T19:26:10Z ooad-class.remove_member MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/shows_scenarios'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 96, in logged
+    return _with_links_to_removed_taken_out(node, persisted) if edit.__name__ == _REMOVE else persisted()
+                                                                                              ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 95, in <lambda>
+    persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 511, in persist
+    answer = super().persist(change, made, replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1517, in persist
+    logged = change if replaying else log.append(self._with_places_kept(change))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 601, in _with_places_kept
+    named = self.names_before_edit(change.operation, change.arguments)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 895, in names_before_edit
+    named = {name: self._member_at(arguments[name]).name for name in ("member", "other") if name in arguments}
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 917, in _member_at
+    raise MemberNotOnClass(self, path)
+cdd_guidance.practices.clean_engineering.model.base_class_model.MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/shows_scenarios'
+2026-12-15T19:26:31Z ooad-class.remove_member MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/shows'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 96, in logged
+    return _with_links_to_removed_taken_out(node, persisted) if edit.__name__ == _REMOVE else persisted()
+                                                                                              ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 95, in <lambda>
+    persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 511, in persist
+    answer = super().persist(change, made, replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1517, in persist
+    logged = change if replaying else log.append(self._with_places_kept(change))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 601, in _with_places_kept
+    named = self.names_before_edit(change.operation, change.arguments)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 895, in names_before_edit
+    named = {name: self._member_at(arguments[name]).name for name in ("member", "other") if name in arguments}
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 917, in _member_at
+    raise MemberNotOnClass(self, path)
+cdd_guidance.practices.clean_engineering.model.base_class_model.MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/shows'
+2026-12-15T19:26:48Z ooad-class.remove_member MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/shows_scenarios'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 96, in logged
+    return _with_links_to_removed_taken_out(node, persisted) if edit.__name__ == _REMOVE else persisted()
+                                                                                              ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 95, in <lambda>
+    persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 511, in persist
+    answer = super().persist(change, made, replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1517, in persist
+    logged = change if replaying else log.append(self._with_places_kept(change))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 601, in _with_places_kept
+    named = self.names_before_edit(change.operation, change.arguments)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 895, in names_before_edit
+    named = {name: self._member_at(arguments[name]).name for name in ("member", "other") if name in arguments}
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 917, in _member_at
+    raise MemberNotOnClass(self, path)
+cdd_guidance.practices.clean_engineering.model.base_class_model.MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/shows_scenarios'
+2026-12-15T19:26:53Z ooad-class.rename_member MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/story_keys'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\member_overrides.py", line 58, in together
+    answer = renamed(oclass, member, name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 96, in logged
+    return _with_links_to_removed_taken_out(node, persisted) if edit.__name__ == _REMOVE else persisted()
+                                                                                              ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 95, in <lambda>
+    persisted = lambda: node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 511, in persist
+    answer = super().persist(change, made, replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1517, in persist
+    logged = change if replaying else log.append(self._with_places_kept(change))
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 601, in _with_places_kept
+    named = self.names_before_edit(change.operation, change.arguments)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 895, in names_before_edit
+    named = {name: self._member_at(arguments[name]).name for name in ("member", "other") if name in arguments}
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\clean_engineering\model\base_class_model.py", line 917, in _member_at
+    raise MemberNotOnClass(self, path)
+cdd_guidance.practices.clean_engineering.model.base_class_model.MemberNotOnClass: Screen holds no property or operation at 'practices/ux/model/screen/story_keys'
+2026-12-15T19:28:23Z queue.new_item CddGuidanceUnknown: No format 'whiteboard' in stories-story-map; stories-story-map has: markdown, drawio, claude_artifact, thin_slice.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 908, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2232, in new_item
+    made = Item.new(text, steps, title=title, about=about)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 936, in new
+    made._plan([_pending(step) for step in steps])
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1308, in _plan
+    self._change_steps(lambda planned: planned.plan(steps))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1380, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1308, in <lambda>
+    self._change_steps(lambda planned: planned.plan(steps))
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 845, in plan
+    worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
+                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 853, in _direction_of
+    return CddDirection.from_record(step["direction"]).record
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 180, in from_record
+    "formats": _once([_HELD_PRACTICES.format_named(fidelities, word) for word in given.get("formats", [])]),
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\cdd_direction.py", line 96, in format_named
+    raise CddGuidanceUnknown("format", word, " and ".join(fidelity.slug for fidelity in writing) or "CDD", known)
+tools.prompt_queue.cdd_direction.CddGuidanceUnknown: No format 'whiteboard' in stories-story-map; stories-story-map has: markdown, drawio, claude_artifact, thin_slice.
+2026-12-15T19:29:03Z item.add_step PromptNotQueued: no prompt '61dc55ac7e6a' is on the queue of chat 3532605b-06b6-4975-b720-fd4b2af0d96a, which holds 23b4b00b0916, a4716a83b308, 73aa30d325d5, 375e81706663, 2e797714f7f9, 553fc9c6c837, f054c80586a2, 0fdd09eed92b, d78046b87675, 370723f14282, 76b4ee2bb43f; 61dc55ac7e6a was taken off the queue at 2026-12-15T19:28:32.387519+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 964, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2120, in item
+    return handed.item(item) if handed is not None else self._found(held, item)
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2785, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt '61dc55ac7e6a' is on the queue of chat 3532605b-06b6-4975-b720-fd4b2af0d96a, which holds 23b4b00b0916, a4716a83b308, 73aa30d325d5, 375e81706663, 2e797714f7f9, 553fc9c6c837, f054c80586a2, 0fdd09eed92b, d78046b87675, 370723f14282, 76b4ee2bb43f; 61dc55ac7e6a was taken off the queue at 2026-12-15T19:28:32.387519+00:00
+2026-12-15T19:30:41Z graph.discard ChangeNotDiscarded: Change 4228 was not discarded, and nothing was written: markdown does not wait for it. No change waits
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 982, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 570, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1079, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 833, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2781, in discard
+    discarded.in_format(format)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\change_discarded.py", line 62, in in_format
+    raise self._refused(f"{format} does not wait for it. {self._what_waits}")
+harness.graph.change_discarded.ChangeNotDiscarded: Change 4228 was not discarded, and nothing was written: markdown does not wait for it. No change waits
