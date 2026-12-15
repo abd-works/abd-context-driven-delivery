@@ -78,6 +78,7 @@ The person's definition (2026-12-05): All files is every file under the session'
 *When* the Files app opens on All files
 *Then* the file bar lists the story test, a file of Stories
 *And* it lists the design canvas, a file of UX, a practice turned off
+  *And* it leaves out *README.md*, a file no fidelity declares, while a practice is selected  
 *And* it lists *README.md*, a file no fidelity declares, while a practice is selected
 
 #### Scenario: List each file once when roots overlap

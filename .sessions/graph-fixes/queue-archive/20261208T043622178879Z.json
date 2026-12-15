@@ -1,0 +1,29 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-08T04:36:22.178879+00:00",
+  "prompts": [
+    {
+      "id": "8b2d2f08771a",
+      "text": "Split the classes the Clean Engineering model validate found too large or too coupled (70 class-level violations, such as ClaudeDesignStoryMap's 38 methods and ProjectStoryCanvas's 33 dependencies)",
+      "steps": [
+        {
+          "text": "Baseline: run the clean-engineering-model validate again on the same paths and list each class still too large or too coupled, with the robot that owns its file; leave opened_story_map (Sparky), identity code (Nova) and graph build and session (Bolt) out",
+          "state": "in_progress"
+        },
+        {
+          "text": "UX canvas: split ClaudeDesignStoryMap, ClaudeDesignStory, ProjectStoryCanvas, StoryCanvasGraph and the design canvas's Artboard along the concepts each holds; run the claude_design and design_canvas unit specs; commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "Stories: split the diagram formats (diagram, drawio, whiteboard, miro, json), code_story_map, brace_story, story_writing, term_links, moved_in_graph and story_map.py's classes; take the outline_node_lines duplicate if no robot is changing that file; decide whether story_map.__init__ and BDD's are one concept; run the Stories unit specs; commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Validate again to confirm; report on card 8b2d2f08771a as Gizmo, listing the heavy and e2e specs these changes touch and asking before running them (DDD classes are not split: the person said no)",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    }
+  ]
+}

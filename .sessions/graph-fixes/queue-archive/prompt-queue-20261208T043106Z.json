@@ -1,0 +1,118 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "8a1011e7fb93",
+      "text": "Story UI performance: measure opening an unchanged graph, changing, moving and deleting an element through the Playwright e2e and heavy tests, find the bottlenecks and group them before fixing any",
+      "steps": [
+        {
+          "text": "Done (Bolt): measure, #155 resolved, theme 4 warm read; #159 resolved (2d49f5567, progress 0.68 s to 0.26 s)",
+          "state": "done"
+        },
+        {
+          "text": "#157 part 1 done (f5239d629): warm read saved once quiet; swapped-out server writes unsaved graphs before os._exit. Verified live",
+          "state": "done"
+        },
+        {
+          "text": "#157 part 2: refresh of changed files after restart. Done: CodeIndex.member_declared index (call links 194 s to 78 s), CodeReach._owner map built once. In-process 71-file refresh 138 s. Left: call links, rules and TDD overlay still run over the whole code on every refresh",
+          "state": "in_progress"
+        },
+        {
+          "text": "#160 (Bolt): time story/scenario.edit_description on my own server (wt160 copy) with py-spy; fix if still slow, else comment #159 removed it; close; failure-fix.report fixed",
+          "state": "in_progress"
+        },
+        {
+          "text": "#157: comment and close, failure-fix.report fixed, tell the coordinator the dev lane can be restarted; final report",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "0027de96bb03",
+      "text": "Move list-all-files-for-selection.story.ui_e2e_spec.py to its story's path, and every other Files app story test that sits outside its story's path",
+      "steps": [
+        {
+          "text": "List the Files app story tests whose folder is not their story's path on the story map (10 files in review-generated-work-in-file-viewer, 23 stories)",
+          "state": "done"
+        },
+        {
+          "text": "Move each to its story's path folder, splitting the shared files story by story and naming each story as the map does; pushed a775dd504",
+          "state": "done"
+        },
+        {
+          "text": "Check the moved specs import (every import resolves, no undefined name); e2e runs wait for the person's yes",
+          "state": "done"
+        },
+        {
+          "text": "List Every File In Session Folders: description on the story map done (e9ea9b069); removing it from the scenarios file and the first scenario's step 6 are blocked: story.edit_description on the scenarios file runs past minutes, step.edit_text answers StoryNodeNotFound for .../list-every-file-in-the-session-s-folders/step-6",
+          "state": "in_progress"
+        },
+        {
+          "text": "Report, with the off-map story_tests folders outside the Files app",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "8b2d2f08771a",
+      "text": "Split the classes the Clean Engineering model validate found too large or too coupled (70 class-level violations, such as ClaudeDesignStoryMap's 38 methods and ProjectStoryCanvas's 33 dependencies)",
+      "steps": [
+        {
+          "text": "Baseline: run the clean-engineering-model validate again on the same paths and list each class still too large or too coupled, with the robot that owns its file; leave opened_story_map (Sparky), identity code (Nova) and graph build and session (Bolt) out",
+          "state": "in_progress"
+        },
+        {
+          "text": "UX canvas: split ClaudeDesignStoryMap, ClaudeDesignStory, ProjectStoryCanvas, StoryCanvasGraph and the design canvas's Artboard along the concepts each holds; run the claude_design and design_canvas unit specs; commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "DDD: split the reading's _WorkingCopyRead, _DescribedDomain, _DomainClasses and _DomainDocument, and the model's BoundedContext, Integration, DomainClass, DddFormats and the drawio, drawn and markdown maps; run the DDD unit specs; commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Stories: split the diagram formats (diagram, drawio, whiteboard, miro, json), code_story_map, brace_story, story_writing, term_links, moved_in_graph and story_map.py's classes; take the outline_node_lines duplicate if no robot is changing that file; decide whether story_map.__init__ and BDD's are one concept; run the Stories unit specs; commit and push",
+          "state": "pending"
+        },
+        {
+          "text": "Validate again to confirm; report on card 8b2d2f08771a as Gizmo, listing the heavy and e2e specs these changes touch and asking before running them",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "1690738a80ca",
+      "text": "The UX reading reports a story link without a path as a finding on its node instead of stopping the whole working copy read (StoryLinkWithoutTarget for '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)', 86 times in the stable server log)",
+      "steps": [
+        {
+          "text": "Find where the old-form link lives: a file in the working copy, or a saved node in .sessions/main/graph.json",
+          "state": "pending"
+        },
+        {
+          "text": "Failing spec: a UX read with one link that names no path finishes and reports that link as a finding on its node",
+          "state": "pending"
+        },
+        {
+          "text": "Fix _ServedStoryLinks._link_served in ux/model/graph_reading.py so it records the finding instead of raising; run the UX reading unit specs",
+          "state": "pending"
+        },
+        {
+          "text": "Fix or migrate the old link where it lives; commit --only, push; tell the main chat it is ready",
+          "state": "pending"
+        }
+      ],
+      "robot": "Nova"
+    }
+  ],
+  "themes": {
+    "Bolt": "Story UI performance: time opening and editing the story map, and fix the slow spots",
+    "Sparky": "Path identity and the Story UI edit strategy: nodes named by path, edits that write only their own lines",
+    "Gizmo": "Clean Engineering validation of the path-identity and Story UI edit changes",
+    "Rivet": "Model files edited only through their node tools: stories, scenarios, architecture pattern and the refusal hook",
+    "Nova": "Path identity for DDD, Clean Engineering, BDD, boards and ideas, and the ticket-scope fix"
+  }
+}

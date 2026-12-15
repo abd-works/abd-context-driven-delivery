@@ -1,0 +1,60 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-08T06:21:52.835837+00:00",
+  "prompts": [
+    {
+      "id": "8a1011e7fb93",
+      "text": "[decision required] Story UI performance: measure opening an unchanged graph, changing, moving and deleting an element through the Playwright e2e and heavy tests, find the bottlenecks and group them before fixing any",
+      "steps": [
+        {
+          "text": "#155/#157 part 1/#159/#160 fixed and pushed (f5239d629, 2d49f5567, b63d22da1); #157 refresh part 1: TDD overlay keeps test-file calls, test-code asks cached (98cdfc29a)",
+          "state": "done"
+        },
+        {
+          "text": "#157 2b: a scenarios-file refresh reads its unchanged story test .py with it, so Clean Engineering reads again and reruns ComparedFacts and its whole-practice checks; keep CE out when the story test is unchanged",
+          "state": "pending"
+        },
+        {
+          "text": "#157 2c: whole-practice checks on every refresh that reaches CE (unused_classes, unused_operations, code_reach operations, about 18 s) to run only on what the change reached",
+          "state": "pending"
+        },
+        {
+          "text": "#157 2d: Stories read_with/_files_held walks every scenario's ancestors (8 s), NodeTree rebuild (8 s), loading the saved graph runs a whole CHECK pass; or the first open answers from the saved graph and refreshes after (needs graph_reads.py, coordinator's word)",
+          "state": "pending"
+        },
+        {
+          "text": "Time the first open after a restart on C:/b157 until seconds; comment #157 Status: resolved, close, failure-fix.report fixed; tell the coordinator",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e9037acc7ae0",
+      "text": "Finish what graph-fixes left: the List Every File In Session Folders scenarios edits, and the heavy and e2e specs its changes touch, run only on the person's yes",
+      "steps": [
+        {
+          "text": "Once the lane serves graph-fixes (18adad988, b63d22da1): take the story description out of the notes in the List Every File In Session Folders scenarios file with story.edit_description, and bring its first scenario's steps 6 and 7 to the 2026-12-05 All files definition with step.edit_text (they answered StoryNodeNotFound and ran for minutes on the old lane)",
+          "state": "pending"
+        },
+        {
+          "text": "Decide the uncommitted line 'And it leaves out README.md' in list_files_in_file_explorer_story.test.md (not written by a robot; contradicts the line below)",
+          "state": "pending"
+        },
+        {
+          "text": "Ask the person, then run the heavy specs: story_map_edits_through_graph_heavy_spec, session_graph_heavy_spec, put_off_save_heavy_spec, front_door_heavy_spec, graph_build_heavy_spec, graph_incremental_heavy_spec, project_story_canvas_heavy_spec, the DDD heavy specs",
+          "state": "pending"
+        },
+        {
+          "text": "Ask the person, then run the e2e specs: the 23 Files app story tests moved by a775dd504, the canvas e2e and the Story UI Playwright e2e",
+          "state": "pending"
+        },
+        {
+          "text": "Off-map story_tests folders still to place: comment-on-any-window (story map links point at the old folder), read-classes-in-class-boxes, integrate-practice-content-editor-apps-in-chat-bar, seven single-story folders whose stories left the map",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

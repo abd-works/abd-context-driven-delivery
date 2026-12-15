@@ -1,0 +1,34 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-08T04:31:06.466837+00:00",
+  "prompts": [
+    {
+      "id": "0027de96bb03",
+      "text": "Move list-all-files-for-selection.story.ui_e2e_spec.py to its story's path, and every other Files app story test that sits outside its story's path",
+      "steps": [
+        {
+          "text": "List the Files app story tests whose folder is not their story's path on the story map (10 files in review-generated-work-in-file-viewer, 23 stories)",
+          "state": "done"
+        },
+        {
+          "text": "Move each to its story's path folder, splitting the shared files story by story and naming each story as the map does; pushed a775dd504",
+          "state": "done"
+        },
+        {
+          "text": "Check the moved specs import (every import resolves, no undefined name); e2e runs wait for the person's yes",
+          "state": "done"
+        },
+        {
+          "text": "List Every File In Session Folders: description on the story map done (e9ea9b069); removing it from the scenarios file and the first scenario's step 6 are blocked: story.edit_description on the scenarios file runs past minutes, step.edit_text answers StoryNodeNotFound for .../list-every-file-in-the-session-s-folders/step-6",
+          "state": "in_progress"
+        },
+        {
+          "text": "Report, with the off-map story_tests folders outside the Files app",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    }
+  ]
+}

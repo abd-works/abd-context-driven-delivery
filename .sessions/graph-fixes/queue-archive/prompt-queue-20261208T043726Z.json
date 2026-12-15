@@ -1,0 +1,64 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "8a1011e7fb93",
+      "text": "Story UI performance: measure opening an unchanged graph, changing, moving and deleting an element through the Playwright e2e and heavy tests, find the bottlenecks and group them before fixing any",
+      "steps": [
+        {
+          "text": "Done (Bolt): measure, #155 resolved, theme 4 warm read; #159 resolved (2d49f5567, progress 0.68 s to 0.26 s)",
+          "state": "done"
+        },
+        {
+          "text": "#157 part 1 done (f5239d629): warm read saved once quiet; swapped-out server writes unsaved graphs before os._exit. Verified live",
+          "state": "done"
+        },
+        {
+          "text": "#157 part 2: refresh of changed files after restart. Done: CodeIndex.member_declared index (call links 194 s to 78 s), CodeReach._owner map built once. In-process 71-file refresh 138 s. Left: call links, rules and TDD overlay still run over the whole code on every refresh",
+          "state": "in_progress"
+        },
+        {
+          "text": "#160 (Bolt): time story/scenario.edit_description on my own server (wt160 copy) with py-spy; fix if still slow, else comment #159 removed it; close; failure-fix.report fixed",
+          "state": "in_progress"
+        },
+        {
+          "text": "#157: comment and close, failure-fix.report fixed, tell the coordinator the dev lane can be restarted; final report",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "1690738a80ca",
+      "text": "The UX reading reports a story link without a path as a finding on its node instead of stopping the whole working copy read (StoryLinkWithoutTarget for '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)', 86 times in the stable server log)",
+      "steps": [
+        {
+          "text": "Find where the old-form link lives: a file in the working copy, or a saved node in .sessions/main/graph.json",
+          "state": "done"
+        },
+        {
+          "text": "Failing spec: a UX read with one link that names no path finishes and reports that link as a finding on its node",
+          "state": "done"
+        },
+        {
+          "text": "Fix _ServedStoryLinks._link_served in ux/model/graph_reading.py so it records the finding instead of raising; run the UX reading unit specs",
+          "state": "done"
+        },
+        {
+          "text": "Fix or migrate the old link where it lives; commit --only, push; tell the main chat it is ready",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Nova"
+    }
+  ],
+  "themes": {
+    "Bolt": "Story UI performance: time opening and editing the story map, and fix the slow spots",
+    "Sparky": "Path identity and the Story UI edit strategy: nodes named by path, edits that write only their own lines",
+    "Gizmo": "Clean Engineering validation of the path-identity and Story UI edit changes",
+    "Rivet": "Model files edited only through their node tools: stories, scenarios, architecture pattern and the refusal hook",
+    "Nova": "Path identity for DDD, Clean Engineering, BDD, boards and ideas, and the ticket-scope fix"
+  }
+}
