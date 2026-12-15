@@ -413,13 +413,28 @@ A factory, a specification or a domain service as the document that describes th
 
 ## WholeCard
 
-The card of a class or an event in the document that describes the domain, from its heading to the next one, with every word a person wrote in it (`whole_card.py`). An edit that takes the card out names those words in its answer, and one that moves it to another aggregate takes them along, so nothing a person wrote is lost without being told.
+The card of a class or an event in the document that describes the domain, from its heading to the next one, with every word a person wrote in it (`whole_card.py`). An edit that moves the card to another aggregate takes those words along; one that takes the card out has them named in its answer by *PersonsWords*, so nothing a person wrote is lost without being told.
 
 ------
-+ words: list[str]
 ----
 + written_plain(): None
 + words_put_back(): None
+
+## EventMentions
+
+Where an event's old name is still written once the event is renamed or removed (`event_mentions.py`). Made before the edit writes a line, it then reads every document that describes the domain, such as the model of another context that reacts to the event, and, when code declares the event, every file a class's rename looks in (*NamesLeft*), and tells each file with its lines, so no document keeps the old name without a person being told.
+
+------
+----
++ told(): list[str]
+
+## PersonsWords
+
+The words a person wrote in a document that describes the domain (`persons_words.py`): a card's description, a property's note or comment, the words beside an event's name in a list and the Notes cell of the event map, each apart from what a tool writes there. Read from the lines before an edit, it tells each line whose words the lines after the edit hold nowhere, so an edit that takes out a person's words names them in its answer.
+
+------
+----
++ told_gone(file: str, after: list[str]): list[str]
 
 ## EventUnlinkedInCode : ClassInCode
 
@@ -622,6 +637,15 @@ An aggregate's own lines, as markdown writes them under its `###` heading and a 
 	-> Aggregate.take_root_card
 + integration_lines(): list[str]
 	// the arcs under `Integrations:`, the root's events under `emits events:`, the events it reacts to under `consumes events:`
+
+## EventList
+
+The entries an aggregate writes under `emits events:` or `consumes events:` (`event_list.py`), each read by its event's name alone, whatever words, bullet or comment stand beside it. A rename changes the name and an entry taken out takes its own words, so every other entry stays as the person wrote it.
+
+------
+----
++ renamed(old: str, name: str): None
++ lines(names: list[str]): list[str]
 
 ## SketchDddModel : BoundedContextMap
 

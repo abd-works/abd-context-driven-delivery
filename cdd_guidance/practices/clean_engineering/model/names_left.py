@@ -62,7 +62,7 @@ class NamesLeft:
         # The files that import the class, as the rename of a member found them already; a rename of the class writes
         # each, so those it changed say the same.
         self._meaning = {*self._own_files} if self._is_class else references.files_meaning(self._owners[0], {})
-        self._searched = [path for path in self._files() if self._word.search(references.text_of(path))]
+        self._searched = [path for path in self._files() if old in references.text_of(path) and self._word.search(references.text_of(path))]
         # The files that import another class of the name: after the rename no file passes this one on as old any more.
         self._of_another = {path for path in self._searched if references.imports_another(path, old)} if self._is_class else set()
         self._unread_configs = self._configs_unread()
