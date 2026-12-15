@@ -22,6 +22,11 @@ with description("the bracket that closes another"):
             nested = _CODE.index("{", 1 + _CODE.index("{"))
             expect(BracketStructure(_CODE).closing_bracket(nested)).to(equal(_CODE.index("}")))
 
+    with context("read in a script, with one in a text, a comment, a pattern and a page between backticks"):
+        with it("should answer the one its code closes it with"):
+            code = 'run(() => { say("})"); /* }) */ find(/[})]/); // })\n  show(`})`); });'
+            expect(BracketStructure.of_script(code).closing_bracket(code.index("{"))).to(equal(len(code) - 3))
+
     with context("that the text never closes"):
         with it("should answer none"):
             expect(BracketStructure("run({ a: (1, 2)").closing_bracket(0 + "run(".index("("), "(", ")")).to(be_none)

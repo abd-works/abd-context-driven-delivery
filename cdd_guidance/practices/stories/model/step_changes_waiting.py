@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 
+from cdd_guidance.practices.stories.model.written_in_every import written_in_every
+
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
     from harness.graph.change_log import NodeChange
@@ -133,7 +135,7 @@ class StepChangesWaiting:
         if not places or not all(self._lined_up(self._steps_in(*each)) for each in places):
             return []
         # Each read from its file as the one before left it, since a file may write several of an outline's examples.
-        if not all([self._write(self._steps_in(*each)) for each in places]):
+        if not written_in_every(self._graph, lambda: all([self._write(self._steps_in(*each)) for each in places])):
             raise StepChangeNotWritten(self._change, self._format)
         files = sorted({file for _, file in places})
         root = Path(self._graph.practices.named(self._change.practice).reading.in_graph.source_root)

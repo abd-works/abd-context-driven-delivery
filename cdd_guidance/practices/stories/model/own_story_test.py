@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, every_call, says_no_code, story_calls
+from cdd_guidance.practices.stories.model.story_calls import CodeNotRead, every_call, lines_with_code, story_calls
 from cdd_guidance.practices.stories.model.story_map_files import STORY_TESTS_FOLDER
 from cdd_guidance.practices.stories.model.story_test_kept import StoryTestKept
 from cdd_guidance.practices.stories.model.story_test_left import StoryTestLeft
@@ -62,7 +62,8 @@ class OwnStoryTest:
             raise StoryTestLeft(f"it does not read as code, so what a person wrote in it is not known: {unread}") from unread
         made = {line.strip() for line in self.written(set())[1].splitlines()}
         opened = {text.count("\n", 0, call.start) for call in calls}
-        given_up = [line for at, line in enumerate(lines) if at in opened or line.strip() in made or says_no_code(line)]
+        written = set(lines_with_code(lines))
+        given_up = [line for at, line in enumerate(lines) if at in opened or line.strip() in made or at not in written]
         StoryTestKept(lines, [], is_python).refuse_lost(given_up, [call.said or "" for call in calls if call.verb == "scenario"])
 
     def other_stories(self, path: Path, text: str) -> list[str]:

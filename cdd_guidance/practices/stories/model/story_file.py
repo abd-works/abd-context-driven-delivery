@@ -204,8 +204,9 @@ class BlockStoryFile(StoryFile, ABC):
         for block, lead in zip(blocks, leads):
             story = story_class.from_block(block, lead, "\n".join([imports, self.comment_above(block), block.text]))
             story.source = source_at(self.path, block.line_span[0] + 1, block.line_span[1] + 1)
-            for scenario in story.scenarios:
-                scenario.source = source_at(self.path, scenario.source.start_line, scenario.source.end_line)
+            owners = [*story.backgrounds, *(owner for scenario in story.scenarios for owner in (scenario, *scenario.backgrounds))]
+            for part in [*story.scenarios, *(step for owner in owners for step in flat_steps(owner.steps) if step.source is not None and step.source.start_line)]:
+                part.source = source_at(self.path, part.source.start_line, part.source.end_line)
             stories.append(story)
         return stories, written
 

@@ -13,12 +13,14 @@ from harness.graph.change_log import RemovalPlaces
 
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.stories.model.story_names_in_code import StoryNamesInCode
+from cdd_guidance.practices.stories.model.written_in_every import written_in_every
 
 if TYPE_CHECKING:
     from harness.graph.change_log import NodeChange
     from harness.graph.graph import Graph, Node
 
     from cdd_guidance.practices.stories.model.story_map import Example, Scenario, Step
+    from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 _PARTED = " | "
 # The place of a step under its scenario, at the end of its path: ``step-2``, or ``step-2/step-1`` for one chained.
@@ -114,6 +116,13 @@ class OutlineRuns:
         outline; whether each still held it."""
         return all([self.taken_out(run, change) for run in dict.fromkeys(node.name for node in self.of(change.node_name))])
 
+    def blocks_of(self, outline: Scenario, step: Step) -> list[StoryTestBlock]:
+        """The block of step, and of each step chained onto it, in the scenario a story test writes for each row of
+        outline."""
+        place, opened = step.read_path[len(outline.read_path):], outline.story_map.opened
+        places = [place, *(f"{place}/step-{at}" for at in range(1, len(step.ands) + 1))]
+        return [block for run in dict.fromkeys(node.path for node in self.of(outline.name)) for each in places for block in opened.story_test_blocks(f"{run}{each}", self._format)]
+
     def lacking(self, outline: Scenario) -> list[Example]:
         """Each row of outline that no scenario runs, where a story test writes others of its rows so; none where none
         does, as when a story test carries the rows on a comment line."""
@@ -202,26 +211,35 @@ class OutlineRuns:
     def step_edited(self, outline: Scenario, change: NodeChange, step: Step | None = None) -> bool:
         """Write change, an edit of outline's steps, in the scenario of each of its rows: step, as it now says, with the
         row's cells in it; a step added; or the step at the place change names taken out or moved. Whether each was
-        written. The story tests are then read again, since no scenarios file holds those scenarios. Refused as
-        ``scenarios_of`` is, before any is written, so a change written again by a synch takes no second step out."""
+        written: all of them are, or none (*WrittenInEvery*), and the first story test that could not be is kept as the
+        one the edit waits for. The story tests are then read again, since no scenarios file holds those scenarios.
+        Refused as ``scenarios_of`` is, before any is written."""
         runs = self.scenarios_of(outline)
         if not runs:
             return True
         opened = outline.story_map.opened
         files = {run.read_path: sorted({place.file for _, place in opened.code_places_of(run.read_path, self._format)}) for run in runs}
-        written = all([self._step_edited_in(run, files[run.read_path], change, step) for run in runs])
-        opened.story_tests_read_again({file for held in files.values() for file in held})
-        return written
+        left = []
 
-    def _step_edited_in(self, run: Scenario, files: list[str], change: NodeChange, step: Step | None) -> bool:
-        """Write change in run, the scenario of one row, in each of files, as ``step_edited`` does."""
+        def write() -> bool:
+            left.extend(file for run in runs for file in files[run.read_path] if not self._step_edited_in(run, file, change, step))
+            return not left
+
+        if not written_in_every(self._graph, write):
+            (step or outline).left_unwritten_in(self._format, left[0])
+            return False
+        opened.story_tests_read_again({file for held in files.values() for file in held})
+        return True
+
+    def _step_edited_in(self, run: Scenario, file: str, change: NodeChange, step: Step | None) -> bool:
+        """Write change in run, the scenario of one row, in file, as ``step_edited`` does."""
         if change.operation in ("new_step", "new_continuation"):
             return run.steps_put_in_code(self._format)
         place = _step_place(change.node_path)
         if change.operation == "remove":
-            return all([run.step_gone_from_code(self._format, file, place) or run.step_taken_out_in_code(self._format, file, place) for file in files])
+            return run.step_gone_from_code(self._format, file, place) or run.step_taken_out_in_code(self._format, file, place)
         if change.operation == "move_before":
-            return all([run.step_moved_in_code(self._format, file, place, _step_place(change.arguments["other"])) for file in files])
+            return run.step_moved_in_code(self._format, file, place, _step_place(change.arguments["other"]))
         said = next((each for first in run.steps for each in (first, *first.ands) if each.read_path == f"{run.read_path}/{place}"), None)
         return said is not None and step is not None and step.rendered_in_code(said.read_path, self._format, "step_said", {"keyword": said.keyword, "text": said.words_in_code})
 

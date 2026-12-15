@@ -28,6 +28,10 @@ _SAYS_NO_CODE = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:given|when|then|
 _RUNS_ON_ITS_LINE = re.compile(r"=>\s*(?!\{?\s*\}?[)\];,\s]*(?://.*)?$)\S|,\s*[A-Za-z_$][\w$.]*\s*\)|\):\s*(?!#|pass\b|raise NotImplementedError)\S")
 _STEP_CALLED = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:given|when|then|and_|but_)\(|\}?\)?\.(?:and|but)\()")
 _TEXTS = re.compile(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`")
+# The first line of a story test's call whose words a formatter wrapped onto the next, and what such a line below it
+# holds: its words, and what opens its function or closes the call.
+_CALL_WRAPPED = re.compile(r"^\s*(?:(?:with\s+)?(?:await\s+)?(?:story|shareStory|scenario|background|given|when|then|and_|but_)|@\w+\.(?:scenario|given|when|then|and_|but_)|\}?\)?\.(?:and|but))\(\s*$")
+_CALL_GOES_ON = re.compile(rf"^\s*(?:(?:{_TEXTS.pattern}),?|(?:async\s*)?\([^()]*\)\s*=>\s*\{{|\):?)\s*$")
 _CLOSED_BY = {"(": ")", "[": "]", "{": "}"}
 
 
@@ -73,6 +77,17 @@ def says_no_code(line: str) -> bool:
     """Whether line is only a call of a background or of a step, what closes one, or what a new one holds until a person
     writes its code; a call that runs its code on the same line says some."""
     return _SAYS_NO_CODE.match(line) is not None and not (_STEP_CALLED.match(line) and _RUNS_ON_ITS_LINE.search(_TEXTS.sub('""', line)))
+
+
+def lines_with_code(lines: List[str]) -> List[int]:
+    """Which of lines, counted from the first, say code a person wrote (``says_no_code``): not those a formatter wrapped
+    a story test's own call over, such as the words of a step and the line that opens its function."""
+    written, wrapped = [], False
+    for at, line in enumerate(lines):
+        wrapped = _CALL_WRAPPED.match(line) is not None or (wrapped and _CALL_GOES_ON.match(line) is not None)
+        if line.strip() and not wrapped and not says_no_code(line):
+            written.append(at)
+    return written
 
 
 def story_calls(text: str, is_python: bool) -> List[StoryCall]:

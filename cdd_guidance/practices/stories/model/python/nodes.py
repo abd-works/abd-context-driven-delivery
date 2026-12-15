@@ -3,14 +3,14 @@ from __future__ import annotations
 
 import ast
 import re
-from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.code_story_map import CodeEpic, CodeScenario, CodeStory, StorySyntax, unescaped
 from cdd_guidance.practices.stories.model.declared_names import PythonDeclaredNames
 from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, actors_in
-from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, decorated_through, depth_of, inside_long_texts
+from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, call_through, depth_of, inside_long_texts, opened_through
 from cdd_guidance.practices.stories.model.story_test_spans import EXAMPLES_SAID, SpanAsRead, StoryTestLines
 from cdd_guidance.practices.stories.model.story_writing import actor_lines, scenario_examples_lines
 
@@ -27,15 +27,15 @@ class PythonSyntax(StorySyntax):
     """How a Python story file writes stories: `with story(...)`, `with scenario(...)` and `with given(...)` blocks,
     a story's comment lines opening with `#`."""
 
-    # A step call, its words in double or single quotes.
-    _CALL = re.compile(r'with (?P<kw>given|when|then|and_|but_)\((?P<q>["\'])(?P<text>(?:\\.|(?!(?P=q))[^\\])*)(?P=q)\)')
-    scenario_pattern = re.compile(r'with scenario\((?P<q>["\'])(?P<name>(?:\\.|(?!(?P=q))[^\\])*)(?P=q)\)\s*:')
+    # A step call, its words in double or single quotes, on a line of their own where a formatter wrapped it.
+    _CALL = re.compile(r'with (?P<kw>given|when|then|and_|but_)\(\s*(?P<q>["\'])(?P<text>(?:\\.|(?!(?P=q))[^\\])*)(?P=q),?\s*\)')
+    scenario_pattern = re.compile(r'with scenario\(\s*(?P<q>["\'])(?P<name>(?:\\.|(?!(?P=q))[^\\])*)(?P=q),?\s*\)\s*:')
     import_pattern = re.compile(r"from\s+\S*examples\S*\s+import\s+(?P<names>.+)")
     description_mark = r"^#\s*"
     story_start = re.compile(r"(?=^# Story:)", re.M)
-    story_mark = re.compile(r'with story\(["\']')
+    story_mark = re.compile(r'with story\(\s*["\']')
     suffix = ".py"
-    story_name_pattern = re.compile(r'with story\((?P<q>["\'])(?P<name>(?:(?!(?P=q)).)+)(?P=q)\)')
+    story_name_pattern = re.compile(r'with story\(\s*(?P<q>["\'])(?P<name>(?:(?!(?P=q)).)+)(?P=q),?\s*\)')
 
     _BACKGROUND = re.compile(r"with background\.(?P<scope>\w+)\s*:")
 
@@ -85,19 +85,58 @@ def _blocks(lines: List[str], opening: re.Pattern) -> Iterator[Tuple[re.Match, i
             yield opened, start, after
 
 
-def _opened(line: str) -> Optional[tuple]:
-    """The call a ``with`` line opens and the words it is called with, such as ("when", "the Customer pays"); none for
-    a line that opens no call with words."""
-    try:
-        statement = ast.parse(line.strip() + "\n    pass\n").body[0]
-    except SyntaxError:
-        return None
-    if not isinstance(statement, ast.With):
-        return None
-    call = statement.items[0].context_expr
-    if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.args and isinstance(call.args[0], ast.Constant)):
-        return None
-    return call.func.id, str(call.args[0].value)
+class WithCall(NamedTuple):
+    """The call the ``with`` line of a block opens, on one line or several: its name, the words it is called with, and
+    where the call from its name through its words stands in the text of those lines, such as "when", "the Customer
+    pays" and that of ``when("the Customer pays"``."""
+
+    call: str
+    words: str
+    at: tuple[int, int]
+
+    @classmethod
+    def read(cls, lines: List[str]) -> Optional["WithCall"]:
+        """The call the first of lines, a block's, opens; none for one that opens no call with words."""
+        opening = "\n".join(_opening_of(lines))
+        try:
+            statement = ast.parse(opening.strip() + "\n    pass\n").body[0]
+        except (SyntaxError, IndexError):
+            return None
+        if not isinstance(statement, ast.With):
+            return None
+        call = statement.items[0].context_expr
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.args and isinstance(call.args[0], ast.Constant)):
+            return None
+        said, text = call.args[0], opening.lstrip()
+        starts = [0, *(at + 1 for at, each in enumerate(text) if each == "\n")]
+        first, last = (starts[line - 1] + _characters(text[starts[line - 1]:], column) for line, column in ((call.lineno, call.col_offset), (said.end_lineno, said.end_col_offset)))
+        off = len(opening) - len(text)
+        return cls(call.func.id, str(said.value), (off + first, off + last))
+
+    def written_as(self, span: SpanAsRead, opening: str) -> List[str]:
+        """span's lines with its call saying what opening, the line the story test's writing opens the block with, says:
+        the line written as opening, or only the call's name and its words where a formatter wrapped the call."""
+        if span.opened == span.opening + 1:
+            return span.opening_rendered(opening)
+        written = WithCall.read([opening])
+        if written is None or (written.call, written.words) == (self.call, self.words):
+            return list(span.lines)
+        held = "\n".join(span.lines[span.opening:span.opened])[slice(*self.at)]
+        between = re.match(r"\w+(\(\s*)", held).group(1)
+        said = opening[slice(*written.at)]
+        return span.call_said(self.at, f"{written.call}{between}{said[len(written.call) + 1:]}")
+
+
+def _characters(line: str, column: int) -> int:
+    """How many characters of line column, counted in bytes as a syntax tree counts it, is."""
+    return len(line.encode("utf-8")[:column].decode("utf-8"))
+
+
+def _opening_of(lines: List[str]) -> List[str]:
+    """The lines a formatter wrapped the first of lines, a block's, over: that one alone where the call stands on it."""
+    if not lines or lines[0].strip().startswith("#"):
+        return lines[:1]
+    return lines[:opened_through(lines, 1, "#")]
 
 
 class FunctionDecorator:
@@ -110,12 +149,14 @@ class FunctionDecorator:
         self.target, self.call, self.story, self.name = target, call, story, name
 
     @classmethod
-    def read(cls, line: str) -> Optional["FunctionDecorator"]:
-        """The decorator line writes; none for a line that is no decorator calling a method of a name with words."""
-        if not line.strip().startswith("@"):
+    def read(cls, lines: List[str]) -> Optional["FunctionDecorator"]:
+        """The decorator the first of lines writes, on that line or on those a formatter wrapped it over; none for a line
+        that is no decorator calling a method of a name with words."""
+        if not lines or not lines[0].strip().startswith("@"):
             return None
+        written = lines[:call_through(lines, 1, "#")]
         try:
-            function = ast.parse(line.strip() + "\ndef _():\n    pass\n").body[0]
+            function = ast.parse("\n".join(written).strip() + "\ndef _():\n    pass\n").body[0]
         except SyntaxError:
             return None
         call = function.decorator_list[0] if isinstance(function, ast.FunctionDef) and function.decorator_list else None
@@ -129,8 +170,14 @@ class FunctionDecorator:
     @classmethod
     def scenarios_in(cls, text: str) -> set[str]:
         """The scenarios the decorators of text, a shared story file, name."""
-        read = [cls.read(line) for line in text.splitlines() if line.startswith("@")]
+        lines = text.splitlines()
+        read = [cls.read(lines[at:]) for at, line in enumerate(lines) if line.startswith("@")]
         return {each.name for each in read if each is not None and each.call == "scenario"}
+
+    def written_as(self, span: SpanAsRead, opening: str) -> List[str]:
+        """span's lines with its decorator written as opening, on one line where a formatter had wrapped it."""
+        through = call_through(span.lines, span.opening + 1, "#")
+        return [*span.lines[:span.opening], span.opening_rendered(opening)[span.opening], *span.lines[through:]]
 
     def named(self, name: str, writing: Any) -> str:
         """The decorator written again naming the scenario name, under the story it names, each quoted as writing, the
@@ -147,6 +194,8 @@ class PythonCodeLines(StoryTestLines):
     taken out as the edit says (*StoryTestLines*)."""
 
     declared_names = PythonDeclaredNames
+    # The call its block opens, as it was read; none for a block a decorated function opens.
+    called: Optional["WithCall"] = None
 
     def span_lines(self, texts: "FileTexts", place: "Optional[Location]") -> "StoryTestBlock":
         """Its block in the story test at place, else where the knowledge graph places it."""
@@ -165,14 +214,15 @@ class PythonStep(PythonCodeLines, Step):
     def span_read(self, lines: List[str], adapter: type) -> Optional["PythonStep"]:
         """The step its block opens, with the keyword and words its call, or in a shared story file its function's
         decorator, says; none when the block opens no step."""
-        decorated = FunctionDecorator.read(lines[0]) if lines else None
-        opened = (decorated.call, decorated.name) if decorated is not None else (_opened(lines[0]) if lines else None)
+        decorated = FunctionDecorator.read(lines)
+        called = WithCall.read(lines) if decorated is None else None
+        opened = (decorated.call, decorated.name) if decorated is not None else called
         if opened is None or opened[0] not in _STEP_CALLS:
             return None
         keyword, step_type = _STEP_CALLS[opened[0]]
         read = type(self)(opened[1], step_type)
         read.keyword = keyword
-        read.decorated = decorated
+        read.decorated, read.called = decorated, called
         read.span_as_read = SpanAsRead.from_lines(lines, adapter().writing)
         return read
 
@@ -181,8 +231,8 @@ class PythonStep(PythonCodeLines, Step):
         keyword with its words."""
         span = read.span_as_read
         if read.decorated is None:
-            return span.edit_rendered(span.opening_rendered(span.writing.step_block(read, "")[0]))
-        return span.edit_rendered(span.opening_rendered(f"@{read.decorated.target}.{_decorated_call(read)}({span.writing.quoted(read.text)})"))
+            return span.edit_rendered(read.called.written_as(span, span.writing.step_block(read, "")[0]))
+        return span.edit_rendered(read.decorated.written_as(span, f"@{read.decorated.target}.{_decorated_call(read)}({span.writing.quoted(read.text)})"))
 
     def span_edited(self, read: "PythonStep", operation: str, arguments: Dict[str, Any]) -> None:
         """Make operation's edit on read: what it says, and the keyword it opens with, or its block taken out."""
@@ -215,12 +265,13 @@ class PythonScenario(PythonCodeLines, CodeScenario):
     def span_read(self, lines: List[str], adapter: type) -> Optional["PythonScenario"]:
         """The scenario its block opens, called as its call or, in a shared story file, its function's decorator says,
         with the examples its comment lines carry; none when the block opens no scenario."""
-        decorated = FunctionDecorator.read(lines[0]) if lines else None
-        opened = (decorated.call, decorated.name) if decorated is not None else (_opened(lines[0]) if lines else None)
+        decorated = FunctionDecorator.read(lines)
+        called = WithCall.read(lines) if decorated is None else None
+        opened = (decorated.call, decorated.name) if decorated is not None else called
         if opened is None or opened[0] != "scenario":
             return None
         read = type(self)(opened[1])
-        read.decorated = decorated
+        read.decorated, read.called = decorated, called
         read.take_example_rows("\n".join(lines))
         read.span_as_read = SpanAsRead.from_lines(lines, adapter().writing, 0, EXAMPLES_SAID, range(1, len(lines)))
         return read
@@ -231,32 +282,32 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         none was found, and what the edit puts in or takes out."""
         span = read.span_as_read
         opening = read.decorated.named(read.name, span.writing) if read.decorated is not None else span.writing.scenario_block(read, "")[0]
-        lines = span.opening_rendered(opening)
+        lines = (read.decorated or read.called).written_as(span, opening)
         return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), read._body_at()))
 
     def story_named_in(self, lines: List[str]) -> str:
         """The story the decorator lines open with names, as a shared story file's does; empty for any other block."""
-        decorated = FunctionDecorator.read(lines[0]) if lines else None
+        decorated = FunctionDecorator.read(lines)
         return decorated.story or "" if decorated is not None and decorated.call == "scenario" else ""
 
     def scenario_named_in(self, lines: List[str]) -> str:
         """The scenario the decorator lines open with names, as a shared story file's does; empty for any other line."""
-        decorated = FunctionDecorator.read(lines[0]) if lines else None
+        decorated = FunctionDecorator.read(lines)
         return decorated.name if decorated is not None and decorated.call == "scenario" else ""
 
     def block_beside(self, lines: List[str], scenario: "Scenario", story: str, writing: Any) -> List[str]:
         """scenario, of the story called story, as the function a shared story file writes it as beside lines, its own
         block there: its decorator called on what its own is, naming story, over a function taking the
         parameter its own takes, its body as writing writes it."""
-        decorated = FunctionDecorator.read(lines[0])
+        decorated = FunctionDecorator.read(lines)
         decorated.story = story
-        parameter = _parameter_of(lines[decorated_through(lines, 1) - 1]) or "s"
+        parameter = _parameter_of(lines[opened_through(lines, 1, "#") - 1]) or "s"
         return [decorated.named(scenario.name, writing), f"def _({parameter}):", *writing.scenario_block(scenario, "")[1:]]
 
     def _body_at(self) -> int:
         """The first line of its body, counted from its block's first line: the one after its decorators and its
-        function's `def`, or after its `with scenario(...)` line."""
-        return decorated_through(self.span_as_read.lines, 1)
+        function's `def`, or after its `with scenario(...)` line, or lines."""
+        return self.span_as_read.opened
 
     def _step_written(self, read: "PythonScenario", step: "Step") -> List[str]:
         """The lines step is put in as among read's steps: its block as the writing writes it, or, in a shared story
@@ -330,10 +381,11 @@ class PythonStory(PythonCodeLines, CodeStory):
         that names it; none when the first line after them opens no story."""
         writing = adapter().writing
         opening = next((at for at, line in enumerate(lines) if not line.strip().startswith(writing.language.line_comment)), len(lines))
-        opened = _opened(lines[opening]) if opening < len(lines) else None
-        if opened is None or opened[0] != "story":
+        called = WithCall.read(lines[opening:])
+        if called is None or called.call != "story":
             return None
-        read = type(self)(opened[1], 1)
+        read = type(self)(called.words, 1)
+        read.called = called
         read._read_description("\n".join(lines[:opening]))
         read.span_as_read = SpanAsRead.from_lines(lines, writing, opening, _ACTOR_SAID, range(opening))
         return read
@@ -343,7 +395,7 @@ class PythonStory(PythonCodeLines, CodeStory):
         them, the actor line its read found written as the writing writes it, put in just above the opening line when
         none was found, or taken out when it has no actor; and a scenario put in or its scenarios moved."""
         span = read.span_as_read
-        lines = span.named_rendered(span.opening_rendered(span.writing.story_open(read)[-1]), read.name)
+        lines = span.named_rendered(read.called.written_as(span, span.writing.story_open(read)[-1]), read.name)
         return span.edit_rendered(span.marked_rendered(lines, actor_lines(read, ""), span.opening))
 
     def span_edited(self, read: "PythonStory", operation: str, arguments: Dict[str, Any]) -> None:

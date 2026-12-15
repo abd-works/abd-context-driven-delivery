@@ -49,13 +49,14 @@ from .step_changes_waiting import StepChangesWaiting
 from .story_copies import StoryCopies
 from .story_map_files import STORY_FILE_SUFFIXES, source_at
 from .outline_runs import OutlineRuns, columns_named, scenario_path_of
+from .written_in_every import written_in_every
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
 from .code_taken import CodeTaken, code_told
 from .givens_not_run import GivensNotRun
 from .scenario_code_taken import ScenarioCodeTaken
-from .story_calls import says_no_code
+from .story_calls import lines_with_code
 from .story_test_left import StoryTestLeft
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
@@ -793,10 +794,13 @@ class StoryNode(PersistentNode, ABC):
         return self._parts_edited_in_code(format, file, taken[0], "parts_taken", {"first": taken[0], "last": taken[1]})
 
     def step_gone_from_code(self, format: str, file: str, place: str) -> bool:
-        """Whether file, a story test of format, writes its block with no step at place (``step_taken_out_in_code``), so
-        a removal of the step has nothing left to take out there, as once a person took it out by hand. A block file
-        writes no step of, or no block at all, says nothing of the step."""
-        chains = self.step_chains_written_in_code(format, file)
+        """Whether file, a story test of format, writes its block without the step that stood at place, which its
+        scenarios file holds no more (``step_taken_out_in_code``), so a removal of the step has nothing left to take out
+        there, as once a person took it out by hand: the block writes the steps the scenarios file does now, or none at
+        place. A block file writes no step of, or no block at all, says nothing of the step."""
+        chains = self.steps_written_in_code(format, file)
+        if chains and [[chain[0][1], len(chain)] for chain in chains] == [[step.phase, 1 + len(step.ands)] for step in self.steps]:
+            return True
         first, _, chained = place.partition("/")
         at, under = _place_named(first), _place_named(chained) if chained else 0
         return bool(chains) and (at > len(chains) or under >= len(chains[at - 1]))
@@ -830,7 +834,9 @@ class StoryNode(PersistentNode, ABC):
         """The first line in file, a story test of format, of each step its block there writes, with its phase, given,
         when or then, in order, each followed by those of each step chained onto it: each part of its block read as a
         step by the format's kind of step (``span_read``), a continuation, And or But, put in the chain of the step it
-        continues. None when file writes no block of it, or holds it at no line (``span_lines_read``)."""
+        continues. None when file writes no block of it, or holds it at no line (``span_lines_read``), or writes a step
+        of it elsewhere than among those parts, such as under a helper of a person's: a step is found by its place
+        among them, so each place would then be another step's."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file]
         if not held:
             return []
@@ -841,13 +847,15 @@ class StoryNode(PersistentNode, ABC):
         read = written.span_read(lines.text, adapter) if lines is not None else None
         if read is None:
             return []
-        return self._chains_of(read.span_as_read, lines.location_of(0, 0).line, Step.kind_written_by(adapter), adapter)
+        chains = self._chains_of(read.span_as_read, lines.location_of(0, 0).line, Step.kind_written_by(adapter), adapter)
+        among = {line for chain in chains for line, _ in chain}
+        return chains if all(block.line in among for block in self.story_map.opened.step_blocks_under(self.read_path, format) if block.file == file) else []
 
     def _chains_of(self, span: Any, top: int, step_kind: Any, adapter: Any) -> List[List[Tuple[int, str]]]:
         """The first line, from top, and the phase of each part of span its format reads as a step of step_kind, a
         continuation put in the chain of the step before it."""
         chains: List[List[Tuple[int, str]]] = []
-        for start, end in span.parts:
+        for start, end in span.placed:
             step = step_kind.named("").span_read(span.lines[start:end + 1], adapter)
             if step is not None and step.continuation and chains:
                 chains[-1].append((top + start, step.phase))
@@ -1672,9 +1680,14 @@ class Step(CodeHeld):
         return taken.told_by(super().remove())
 
     def _code_written_with_it(self) -> List[Tuple[str, List[Tuple[int, str]]]]:
-        """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, under the
-        story test: what a removal takes with it."""
-        return _code_written_in([block for parts in self._code_blocks_of([self]).values() for held in parts for block in held])
+        """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, in each
+        scenario one writes for a row of its outline's Examples table among them, under the story test: what a removal
+        takes with it."""
+        held = [block for parts in self._code_blocks_of([self]).values() for blocks in parts for block in blocks]
+        outline = self._held_in
+        if isinstance(outline, Scenario) and outline.is_outline:
+            held += [block for format in self.formats_active if Format(format).is_code for block in outline.runs_in(format).blocks_of(outline, self)]
+        return _code_written_in(held)
 
     @mcp
     @agent_tool
@@ -1706,12 +1719,14 @@ class Step(CodeHeld):
         return (self.keyword, self.text, self.body.text)
 
     def read_code(self, block: "StoryBlock") -> None:
-        """The body of the step block found where this step sits in its file, when that block is this step's call, and
-        the realization its comments open with, as a story file writes it, so a scenarios file written from the step
-        holds it again. The body keeps those comments, so code written from the step writes the realization once. A
-        step whose text differs keeps neither."""
+        """The body of the step block found where this step sits in its file, when that block is this step's call, the
+        lines it is written on, from the one its call opens on, wherever the call says the step's words, in the file its
+        story names, and the realization its comments open with, as a story file writes it, so a scenarios file written
+        from the step holds it again. The body keeps those comments, so code written from the step writes the
+        realization once. A step whose text differs keeps none of them."""
         if self.text != block.name:
             return
+        self.source = source_at("", block.opening_line + 1, block.line_span[1] + 1)
         self.body = block.body
         realization = block.realization()
         if realization:
@@ -1768,10 +1783,15 @@ class Step(CodeHeld):
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each story test of format that writes it (``_edit_put_in_code``), and, for a step of
         an outline, in the scenario a story test writes for each row of its Examples table (*OutlineRuns*
-        ``step_edited``); whether it was written in each."""
-        written = self._edit_put_in_code(format, change)
+        ``step_edited``); whether it was written in each. A removal or a move, which a second write would make on the
+        step that now stands there, is written in all of them or in none (*WrittenInEvery*)."""
         outline = next((each for each in self.scenarios_edited() if isinstance(each, Scenario) and each.is_outline), None)
-        return (outline is None or outline.runs_in(format).step_edited(outline, change, self)) and written
+
+        def write() -> bool:
+            written = self._edit_put_in_code(format, change)
+            return (outline is None or outline.runs_in(format).step_edited(outline, change, self)) and written
+
+        return written_in_every(self.persisted_on, write) if change.operation in ("remove", "move_before") else write()
 
     @property
     def _not_written(self) -> Dict[str, str]:
@@ -1846,7 +1866,7 @@ class Step(CodeHeld):
         written = True
         for file in dict.fromkeys(block.file for block in blocks):
             lines = sorted({block.line for block in blocks if block.file == file})
-            written = self.parent.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
+            written = self._held_in.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
         return written
 
     @classmethod
@@ -1860,9 +1880,13 @@ class Step(CodeHeld):
             return super().removal_replayed_in(graph, change, format, call)
         if Background.holds_given_of(graph, change, call):
             return Background.given_replayed_out(graph, change, format, call)
-        written = all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
         outline = Scenario.load(change.file, scenario_path_of(change.node_path), call=call)
-        return (not outline.is_outline or outline.runs_in(format).step_edited(outline, change)) and written
+
+        def write() -> bool:
+            written = all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
+            return (not outline.is_outline or outline.runs_in(format).step_edited(outline, change)) and written
+
+        return written_in_every(graph, write)
 
     @classmethod
     def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
@@ -2220,7 +2244,7 @@ def _code_written_in(blocks: List["StoryTestBlock"]) -> List[Tuple[str, List[Tup
     numbers there."""
     written: Dict[str, Dict[int, str]] = {}
     for block in blocks:
-        written.setdefault(block.file, {}).update({block.line + at: line for at, line in enumerate(block.text) if not says_no_code(line)})
+        written.setdefault(block.file, {}).update({block.line + at: block.text[at] for at in lines_with_code(block.text)})
     return [(file, sorted(lines.items())) for file, lines in written.items()]
 
 
