@@ -2356,7 +2356,8 @@ class Story(Grounded):
     tool_details = {
         "edit_field": "Each is written in the scenarios file that holds the story: notes are what it says under the story's heading, "
                       "domain_terms and evidence the lists the notes hold under headings of those names, a term the list holds already "
-                      "keeping its line, and front_matter what the file opens with.",
+                      "keeping its line and an empty list [] taking its heading out, and front_matter what the file opens with, "
+                      "empty text taking it out. Each story test that writes the story carries them on its comment.",
         "new_background": "Each given is the line it is written as, such as Given an empty Cart, or And a Customer for one that continues it. "
                           "The one its scenarios share is called background; any other name heads a Story Background of that name.",
     }

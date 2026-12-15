@@ -35,13 +35,15 @@ class NotesListing:
 
     def written(self, items: List[str]) -> str:
         """The notes with items as the list: an item that names only a term the list holds already keeps that term's line,
-        with its link and what is said of it; no heading is left over no items."""
+        with its link and what is said of it. A list the notes hold left with no items is written as its heading alone,
+        which the notes' description reads as the list taken out (*DescribedNotes*); none is written for notes with no
+        such list."""
         held = {term_said(item): item for item in self.items}
         lines = [f"- {held.get(item.strip().casefold(), item.strip())}" for item in items]
         place = self._place
         first, last = place if place else (len(self._lines), len(self._lines))
         heading = self._lines[first] if place else f"### {self._heading}"
-        block = [heading, "", *lines] if lines else []
+        block = [heading, "", *lines] if lines else [heading] * bool(place)
         parts = ["\n".join(part).strip("\n") for part in (self._lines[:first], block, self._lines[last:])]
         return "\n\n".join(part for part in parts if part)
 
@@ -61,7 +63,9 @@ class DescribedNotes:
     written in: the description's text before its first heading takes the place of the notes' text before theirs, each
     section the description heads takes the place of the notes' section of the same heading, or follows the others when
     the notes have none, and every other section stays as written. A description of one paragraph then keeps the
-    Domain terms and Evidence the notes hold under their own headings (card df1025fcc70a)."""
+    Domain terms and Evidence the notes hold under their own headings (card df1025fcc70a). A section the description
+    heads with no lines under its heading takes the notes' section of that heading out (card 7d75879f25c3), as a story's
+    last domain term or evidence taken out leaves no heading over nothing."""
 
     def __init__(self, notes: str) -> None:
         self._notes = notes
@@ -70,9 +74,10 @@ class DescribedNotes:
         """The notes with description written in."""
         paragraph, given = _parted(description)
         _held_paragraph, held = _parted(self._notes)
+        emptied = {key for key, section in given if not any(line.strip() for line in section[1:])}
         by_heading = {key: section for key, section in given}
-        sections = [by_heading.pop(key, section) for key, section in held]
-        sections += [section for key, section in given if key in by_heading]
+        sections = [by_heading.pop(key, section) for key, section in held if key not in emptied]
+        sections += [section for key, section in given if key in by_heading and key not in emptied]
         parts = ["\n".join(part).strip("\n") for part in (paragraph, *sections)]
         return "\n\n".join(part for part in parts if part)
 

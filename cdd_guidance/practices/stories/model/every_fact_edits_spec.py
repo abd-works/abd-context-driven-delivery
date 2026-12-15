@@ -3,10 +3,11 @@ of cases, each naming the tool's call and what each file that holds the node say
 in ``CASES``."""
 
 import json
+import time
 from pathlib import Path
 from typing import NamedTuple
 
-from expects import be_empty, expect
+from expects import be_empty, equal, expect
 from mamba import after, before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -35,6 +36,7 @@ FOLDER = "story_tests/sell-books/fill-cart"
 SCENARIOS = f"{FOLDER}/fill_cart_story.test.md"
 PYTHON = f"{FOLDER}/add-book-to-cart/add_book_to_cart_story.test.py"
 TYPESCRIPT = f"{FOLDER}/add-book-to-cart/add_book_to_cart_story.test.ts"
+JAVASCRIPT = f"{FOLDER}/add-book-to-cart/add_book_to_cart_story.test.js"
 DRAWIO = ".context/story-map.drawio"
 WHITEBOARD = ".context/story-map.whiteboard"
 
@@ -218,6 +220,7 @@ story("Add Book To Cart", () => {
 });
 ''',
 }
+FILES[JAVASCRIPT] = FILES[TYPESCRIPT].replace('"../../../story-test"', '"../../../story-test.js"')
 EPIC = "sell-books"
 STORY = f"{EPIC}/fill-cart/add-book-to-cart"
 OTHER_STORY = f"{EPIC}/fill-cart/change-quantity"
@@ -228,6 +231,8 @@ COPIES = f"{STORY}/add-some-copies"
 CART = "../../../.context/domain-model.md#cart-aggregate-root-entity"
 BOOK = "../../../.context/domain-model.md#book-aggregate-root-entity"
 
+# The time one node edit may take, end to end, as the scenarios of Keep Node Edit In Change Log set it.
+EDIT_TARGET_SECONDS = 5
 # What opens a text a file says no more once its case is made.
 GONE = "~"
 CART_CLASS = "ordering/cart/cart"
@@ -254,36 +259,63 @@ class Case(NamedTuple):
 
 def _said(text: str) -> dict:
     """text in each format a scenario, a step and a background are written in."""
-    return {SCENARIOS: text, PYTHON: text, TYPESCRIPT: text}
+    return {SCENARIOS: text, PYTHON: text, TYPESCRIPT: text, JAVASCRIPT: text}
+
+
+def _in_code(python: str, brace: str) -> dict:
+    """What a story test says, as a Python one writes it and as a TypeScript and a JavaScript one write it."""
+    return {PYTHON: python, TYPESCRIPT: brace, JAVASCRIPT: brace}
 
 
 CASES = (
     Case("an epic's estimate", "epic.edit_field", MAP, EPIC, {"field": "estimate", "text": "approx 4 more stories"}, {MAP: "\n* approx 4 more stories\n"}),
     Case("a story's notes", "story.edit_field", MAP, OTHER_STORY, {"field": "notes", "text": "Never below one."}, {SCENARIOS: "## Story: Change Quantity\n\nNever below one.\n\n### Behaviors"}),
     Case("a story's domain terms", "story.edit_field", MAP, STORY, {"field": "domain_terms", "text": '["Cart", "Book - what is sold"]'}, {
-        SCENARIOS: f"- ++[Cart]({CART})++ - the Books a Customer means to buy\n- Book - what is sold\n", PYTHON: "# | - Book - what is sold", TYPESCRIPT: " * | - Book - what is sold",
+        SCENARIOS: f"- ++[Cart]({CART})++ - the Books a Customer means to buy\n- Book - what is sold\n", **_in_code("# | - Book - what is sold", " * | - Book - what is sold"),
+    }),
+    Case("a story's domain term changed", "story.edit_field", MAP, STORY, {"field": "domain_terms", "text": '["Cart", "Book - what a Customer buys"]'}, {
+        SCENARIOS: f"- ++[Cart]({CART})++ - the Books a Customer means to buy\n- Book - what a Customer buys\n", **_in_code("# | - Book - what a Customer buys", " * | - Book - what a Customer buys"),
+    }),
+    Case("a story's domain term taken out", "story.edit_field", MAP, STORY, {"field": "domain_terms", "text": '["Book - what a Customer buys"]'}, {
+        SCENARIOS: "### Domain terms\n\n- Book - what a Customer buys\n", **_in_code("~[Cart]", "~[Cart]"),
+    }),
+    Case("a story's last domain term taken out", "story.edit_field", MAP, STORY, {"field": "domain_terms", "text": "[]"}, {**_said("~Domain terms"), SCENARIOS: "~### Domain terms"}),
+    Case("a story's domain term added where it has none", "story.edit_field", MAP, STORY, {"field": "domain_terms", "text": '["Cart - the Books a Customer means to buy"]'}, {
+        SCENARIOS: "A Customer may buy several.\n\n### Domain terms\n\n- Cart - the Books a Customer means to buy\n", **_in_code("# | - Cart - the Books a Customer means to buy", " * | - Cart - the Books a Customer means to buy"),
     }),
     Case("a story's evidence", "story.edit_field", MAP, STORY, {"field": "evidence", "text": '["Shop interview, page 3"]'}, _said("- Shop interview, page 3")),
+    Case("a story's evidence changed", "story.edit_field", MAP, STORY, {"field": "evidence", "text": '["Shop interview, page 4"]'}, {**_said("- Shop interview, page 4"), **_in_code("~page 3", "~page 3")}),
+    Case("a story's evidence taken out", "story.edit_field", MAP, STORY, {"field": "evidence", "text": "[]"}, {**_said("~Evidence"), SCENARIOS: "~### Evidence"}),
+    Case("a story's notes changed", "story.edit_field", MAP, STORY, {"field": "notes", "text": "A Customer may buy many."}, {
+        SCENARIOS: "## Story: Add Book To Cart\n\nA Customer may buy many.\n\n### Domain terms\n\n- Cart", **_in_code("# | A Customer may buy many.", " * | A Customer may buy many."),
+    }),
+    Case("a story's notes taken out", "story.edit_field", MAP, STORY, {"field": "notes", "text": ""}, {
+        **_said("~A Customer may buy"), SCENARIOS: "## Story: Add Book To Cart\n\n### Domain terms\n\n- Cart", **_in_code("# | - Cart - the Books", " * | - Cart - the Books"),
+    }),
     Case("a story's front matter", "story.edit_field", MAP, STORY, {"field": "front_matter", "text": "artifact: [story-scenarios, shop]"}, {
-        SCENARIOS: "---\nartifact: [story-scenarios, shop]\n---\n\n# Sub-epic", PYTHON: "artifact: [story-scenarios, shop]", TYPESCRIPT: "artifact: [story-scenarios, shop]",
+        SCENARIOS: "---\nartifact: [story-scenarios, shop]\n---\n\n# Sub-epic", **_in_code("# ^ artifact: [story-scenarios, shop]", " * ^ artifact: [story-scenarios, shop]"),
+    }),
+    Case("a story's front matter taken out", "story.edit_field", MAP, STORY, {"field": "front_matter", "text": ""}, {**_said("~artifact:"), SCENARIOS: "~---\nartifact"}),
+    Case("a story's front matter added where it has none", "story.edit_field", MAP, STORY, {"field": "front_matter", "text": "artifact: [story-scenarios]"}, {
+        SCENARIOS: "---\nartifact: [story-scenarios]\n---\n\n# Sub-epic", **_in_code("# ^ artifact: [story-scenarios]", " * ^ artifact: [story-scenarios]"),
     }),
     Case("a story's several actors", "story.change_actor", MAP, STORY, {"actor": "Customer, Clerk"}, {
-        MAP: "### (S) Customer, Clerk --> Add Book To Cart", PYTHON: "# Actor: Customer, Clerk", TYPESCRIPT: " * Actor: Customer, Clerk", DRAWIO: "Customer, Clerk", WHITEBOARD: "Customer, Clerk",
+        MAP: "### (S) Customer, Clerk --> Add Book To Cart", **_in_code("# Actor: Customer, Clerk", " * Actor: Customer, Clerk"), DRAWIO: "Customer, Clerk", WHITEBOARD: "Customer, Clerk",
     }),
-    Case("a story's kind", "story.change_kind", MAP, STORY, {"kind": "system"}, {MAP: "### (S:system)", PYTHON: "# Kind: system", TYPESCRIPT: " * Kind: system"}),
+    Case("a story's kind", "story.change_kind", MAP, STORY, {"kind": "system"}, {MAP: "### (S:system)", **_in_code("# Kind: system", " * Kind: system")}),
     Case("a background a story's scenarios share", "story.new_background", MAP, STORY, {"name": "background", "givens": ["Given a stocked Shop", "And an open till"]}, {
-        SCENARIOS: "### Background\n\n*Given* a stocked Shop  \n  *And* an open till\n\n### Behaviors", PYTHON: "a stocked Shop", TYPESCRIPT: "a stocked Shop",
+        **_said("a stocked Shop"), SCENARIOS: "### Background\n\n*Given* a stocked Shop  \n  *And* an open till\n\n### Behaviors",
     }),
     Case("a given of that background", "step.rename", SCENARIOS, f"{STORY}/background/step-1", {"name": "a Shop full of Books"}, _said("a Shop full of Books")),
     Case("a background one scenario starts from", "scenario.new_background", SCENARIOS, ONE_BOOK, {"name": "background", "givens": ["Given a quiet morning"]}, {
-        SCENARIOS: "#### Scenario: Add one book\n\n##### Background\n\n*Given* a quiet morning\n\n*Given*", PYTHON: "a quiet morning", TYPESCRIPT: "a quiet morning",
+        **_said("a quiet morning"), SCENARIOS: "#### Scenario: Add one book\n\n##### Background\n\n*Given* a quiet morning\n\n*Given*",
     }),
     Case("a given of a scenario's own background", "step.rename", SCENARIOS, f"{ONE_BOOK}/background/step-1", {"name": "a busy morning"}, _said("a busy morning")),
     Case("a scenario's own background taken out", "background.remove", SCENARIOS, f"{ONE_BOOK}/background", {}, _said("~a busy morning")),
     Case("a story's background taken out", "background.remove", SCENARIOS, f"{STORY}/background", {}, _said("~a Shop full of Books")),
     Case("a scenario's note", "scenario.edit_field", SCENARIOS, ONE_BOOK, {"field": "note", "text": "Built 2026-12-14."}, {SCENARIOS: "total is 5\n\n> Built 2026-12-14.\n\n#### Scenario Outline"}),
     Case("a scenario's note taken out", "scenario.edit_field", SCENARIOS, ONE_BOOK, {"field": "note", "text": ""}, {SCENARIOS: "total is 5\n\n#### Scenario Outline"}),
-    Case("an outline's last example taken out", "example.remove", SCENARIOS, f"{COPIES}/two-copies", {}, {SCENARIOS: "~| two copies", PYTHON: "~two copies", TYPESCRIPT: "~two copies"}),
+    Case("an outline's last example taken out", "example.remove", SCENARIOS, f"{COPIES}/two-copies", {}, {**_said("~two copies"), SCENARIOS: "~| two copies"}),
     Case("a scenario back from an outline", "scenario.make_plain", SCENARIOS, COPIES, {}, {SCENARIOS: "#### Scenario: Add some copies"}),
     Case("a step's actor", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-1", {"actor": "Clerk"}, _said("the **Clerk** has an empty Cart")),
     Case("an actor a step did not mark", "step.change_actor", SCENARIOS, f"{ONE_BOOK}/step-2", {"actor": "Customer"}, _said("the **Customer** adds Tiny Tales")),
@@ -310,8 +342,10 @@ class Shop:
             target.write_text(text, encoding="utf-8")
         self._server = ProjectToolsets(project=self.root)
         self._server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
+        # How long each case's call took, in seconds, by its fact.
+        self.took: dict = {}
         self.call("sessions.switch", name="shop", create=True)
-        for fidelity, format in (("story_map", "drawio"), ("story_map", "claude_artifact"), ("acceptance_tests", "python"), ("acceptance_tests", "typescript")):
+        for fidelity, format in (("story_map", "drawio"), ("story_map", "claude_artifact"), ("acceptance_tests", "python"), ("acceptance_tests", "typescript"), ("acceptance_tests", "javascript")):
             self.call("fidelity-session-output.choose_format", session=SESSION, practice="stories", fidelity=fidelity, format=format, is_chosen=True)
 
     def call(self, tool: str, **arguments):
@@ -348,11 +382,14 @@ class Shop:
 
     def missed(self, case: Case) -> list[str]:
         """What case's call did not write: the failure that stopped it, or each file that does not say what it should."""
+        started = time.perf_counter()
         try:
             self.call(case.tool, file=case.file, read_path=case.path, **case.arguments)
         except Exception as failure:  # noqa: BLE001 - the case's example shows it
             return [f"{type(failure).__name__}: {failure}"]
-        wrong = [f"{format} failed: {failed}" for format in ("drawio", "claude_artifact", "python", "typescript") if (failed := self.graph.changes.failure_of(format))]
+        finally:
+            self.took[case.fact] = time.perf_counter() - started
+        wrong = [f"{format} failed: {failed}" for format in ("drawio", "claude_artifact", "python", "typescript", "javascript") if (failed := self.graph.changes.failure_of(format))]
         for file, text in case.says.items():
             held, gone = self.text(file), text.startswith(GONE)
             if (text.removeprefix(GONE) in held) is gone:
@@ -365,6 +402,7 @@ with description("A story map's facts, each edited through its node tool") as se
         self.made = SPEC_FOLDERS.since()
         shop = Shop()
         self.missed = {case.fact: shop.missed(case) for case in CASES}
+        self.took = shop.took
         self.held, self.read_anew = shop.said_by_the_graph(), Shop.read_again_from(shop).said_by_the_graph()
 
     with after.all:
@@ -379,11 +417,41 @@ with description("A story map's facts, each edited through its node tool") as se
     with it("should write a story's domain terms"):
         expect(self.missed["a story's domain terms"]).to(be_empty)
 
+    with it("should write a story's domain term changed"):
+        expect(self.missed["a story's domain term changed"]).to(be_empty)
+
+    with it("should write a story's domain term taken out"):
+        expect(self.missed["a story's domain term taken out"]).to(be_empty)
+
+    with it("should write a story's last domain term taken out"):
+        expect(self.missed["a story's last domain term taken out"]).to(be_empty)
+
+    with it("should write a story's domain term added where it has none"):
+        expect(self.missed["a story's domain term added where it has none"]).to(be_empty)
+
     with it("should write a story's evidence"):
         expect(self.missed["a story's evidence"]).to(be_empty)
 
+    with it("should write a story's evidence changed"):
+        expect(self.missed["a story's evidence changed"]).to(be_empty)
+
+    with it("should write a story's evidence taken out"):
+        expect(self.missed["a story's evidence taken out"]).to(be_empty)
+
+    with it("should write a story's notes changed"):
+        expect(self.missed["a story's notes changed"]).to(be_empty)
+
+    with it("should write a story's notes taken out"):
+        expect(self.missed["a story's notes taken out"]).to(be_empty)
+
     with it("should write a story's front matter"):
         expect(self.missed["a story's front matter"]).to(be_empty)
+
+    with it("should write a story's front matter taken out"):
+        expect(self.missed["a story's front matter taken out"]).to(be_empty)
+
+    with it("should write a story's front matter added where it has none"):
+        expect(self.missed["a story's front matter added where it has none"]).to(be_empty)
 
     with it("should write a story's several actors"):
         expect(self.missed["a story's several actors"]).to(be_empty)
@@ -450,6 +518,9 @@ with description("A story map's facts, each edited through its node tool") as se
 
     with it("should write a story an increment delivers in place of another"):
         expect(self.missed["a story an increment delivers in place of another"]).to(be_empty)
+
+    with it("should make each edit of a story's notes, domain terms, evidence and front matter within its 5 s target"):
+        expect({fact: round(seconds, 2) for fact, seconds in self.took.items() if fact.startswith("a story's") and seconds > EDIT_TARGET_SECONDS}).to(equal({}))
 
     with it("should leave the knowledge graph holding what a read of the files anew gives"):
         expect([said for said in self.held if said not in self.read_anew] + [f"missing {said}" for said in self.read_anew if said not in self.held]).to(be_empty)
