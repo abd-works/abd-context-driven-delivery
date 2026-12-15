@@ -72,8 +72,20 @@ class FileSwap:
             return open(self._target, "rb")
         import msvcrt
 
-        handle = _windows_handle(self._target, _GENERIC_READ)
-        return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY), "rb")
+        return os.fdopen(msvcrt.open_osfhandle(self._read_handle(), os.O_RDONLY | os.O_BINARY), "rb")
+
+    def _read_handle(self) -> int:
+        """A Windows handle reading target. Windows answers an open made the moment a swap puts a new file in target's
+        place as if target were not there, though it never stops being there (card 54c25a8ad980), so that answer is
+        tried again until seconds pass while target is still there; a target truly taken away is refused at once."""
+        deadline = time.monotonic() + self._seconds
+        while True:
+            try:
+                return _windows_handle(self._target, _GENERIC_READ)
+            except FileNotFoundError:
+                if time.monotonic() >= deadline or not self._target.exists():
+                    raise
+                time.sleep(self._retry_seconds)
 
     @property
     def version(self) -> tuple[int, int, int] | None:

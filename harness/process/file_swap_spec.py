@@ -9,10 +9,12 @@ import stat
 import threading
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_a, be_below, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.process import file_swap
 from harness.process.file_swap import STAGED_SUFFIX, FileSwap
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -211,3 +213,38 @@ with description("a file written whole by staging its text beside it") as self:
 
         with it("should keep the staged text of another file"):
             expect(self.other.exists()).to(equal(True))
+
+    # Card 54c25a8ad980: Windows answers an open made the moment a rename with POSIX semantics puts the new file in
+    # the target's place as if the target were not there (about 3 opens in 100 while another thread swaps it in again
+    # and again), though the target never stops being there; a queue read then failed as unreadable.
+    with context("that a reader opens the moment a swap takes its place"):
+        with before.each:
+            FileSwap(self.file).write_text("after")
+            opens = iter([FileNotFoundError(2, "The system cannot find the file specified", str(self.file))])
+
+            def not_found_once(path, access):
+                failure = next(opens, None)
+                if failure is not None:
+                    raise failure
+                return opened(path, access)
+
+            opened = file_swap._windows_handle
+            with patch("harness.process.file_swap._windows_handle", side_effect=not_found_once):
+                self.read = FileSwap(self.file).read_bytes()
+
+        with it("should open it once the swap is done and read the new text"):
+            expect(self.read).to(equal(b"after"))
+
+    with context("that is taken away before a reader opens it"):
+        with before.each:
+            self.file.unlink()
+            began = time.monotonic()
+            try:
+                FileSwap(self.file).read_bytes()
+                self.refused = None
+            except FileNotFoundError as refused:
+                self.refused = refused
+            self.seconds = time.monotonic() - began
+
+        with it("should refuse the reader at once, naming the file"):
+            expect((self.refused.filename, self.seconds < _AT_ONCE_SECONDS)).to(equal((str(self.file), True)))
