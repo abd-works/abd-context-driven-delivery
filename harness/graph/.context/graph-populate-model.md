@@ -98,7 +98,7 @@ worker process; the graph's tools work it out from the call they answer.
 + edited_files(apart): GraphLoaded
 	// build from only the edited files the scope names
 + practice_roots(apart): GraphLoaded
-	// every practice on the project's folder, reading the files under each practice's session_roots that are there, as load_files reads them; nothing saved
+	// every practice on the project's folder, reading the files under each practice's session_folders that are there, as load_files reads them; nothing saved
 + refresh(paths, apart): GraphLoaded
 + hold_whole(apart=False): None
 	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first as it takes the reads (taken), letting them go if it held them

@@ -693,7 +693,7 @@ class GraphReads:
         graph = self._graph
         with self.taken():
             folder = graph.scope.folder
-            roots = {practice: folders for practice in graph.practices.shown.values() if (folders := [root for root in practice.session_roots if root.is_dir()])}
+            roots = {practice: folders for practice in graph.practices.shown.values() if (folders := [root for root in practice.session_folders if root.is_dir()])}
             if folder is None or not roots:
                 return GraphLoaded("No practice root of a session is there to read, so nothing was loaded.")
             scope = LoadScope.of_paths(folder, [str(root) for folders in roots.values() for root in folders])

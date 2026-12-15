@@ -15,7 +15,7 @@ class PracticeGuidance:
     editor: ClassVar[App | None] = None
 
     @property
-    def session_roots(self) -> list[Path]:
+    def session_folders(self) -> list[Path]:
         # -> self._session_output.folder, then each fidelity's session_output.roots; none outside a session
         ...
 

@@ -1,4 +1,4 @@
-"""The folders a session names for a practice (``PracticeGuidance.session_roots``), which every refresh and every view
+"""The folders a session names for a practice (``PracticeGuidance.session_folders``), which every refresh and every view
 of the graph asks for many times in one answer: worked out once for each answer the session gives."""
 
 from pathlib import Path
@@ -12,7 +12,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 
 
 class _CountedOutput:
-    """What a session holds for a practice: its folder, counted each time it is asked for, and no further roots."""
+    """What a session holds for a practice: its folder, counted each time it is asked for, and no further folders."""
 
     def __init__(self, folder: Path) -> None:
         self.session = SimpleNamespace(answer=1)
@@ -35,10 +35,10 @@ with description("a practice working in a session"):
         self.output = _CountedOutput(Path.cwd())
         self.practice.work_in(self.output)
 
-    with context("asked for its roots twice in one answer"):
+    with context("asked for its folders twice in one answer"):
 
         with before.each:
-            self.first, self.second = self.practice.session_roots, self.practice.session_roots
+            self.first, self.second = self.practice.session_folders, self.practice.session_folders
 
         with it("should answer the same folders both times"):
             expect(self.second).to(equal(self.first))
@@ -46,12 +46,12 @@ with description("a practice working in a session"):
         with it("should work out its folders once"):
             expect(self.output.asked).to(equal(1))
 
-    with context("asked for its roots in a new answer"):
+    with context("asked for its folders in a new answer"):
 
         with before.each:
-            _ = self.practice.session_roots
+            _ = self.practice.session_folders
             self.output.session.answer = 2
-            _ = self.practice.session_roots
+            _ = self.practice.session_folders
 
         with it("should work out its folders again"):
             expect(self.output.asked).to(equal(2))

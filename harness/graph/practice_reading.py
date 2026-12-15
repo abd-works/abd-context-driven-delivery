@@ -326,14 +326,14 @@ class PracticeReading:
     def folders_read(self) -> list[Path]:
         """The folders a read of this practice takes its files from, each absolute, so a session holds its own artifacts
         and not another session's kept in the same project: those a build order names, in a graph worker; else the
-        folders its session names for it (``PracticeGuidance.session_roots``), and those it names for each practice the
+        folders its session names for it (``PracticeGuidance.session_folders``), and those it names for each practice the
         graph reads that builds on this one's nodes, as DDD finds its building blocks among the classes Clean
         Engineering reads, so the code in DDD's folders is read. None for the whole folder, outside a session, or when
         one of those practices reads the whole folder."""
         named = self.in_graph.reads_under
         if named is not None:
             return named
-        each = [list(practice.session_roots) for practice in (self.practice, *self._built_on_by())]
+        each = [list(practice.session_folders) for practice in (self.practice, *self._built_on_by())]
         if not all(each):
             return []
         return list(dict.fromkeys(folder for folders in each for folder in folders))

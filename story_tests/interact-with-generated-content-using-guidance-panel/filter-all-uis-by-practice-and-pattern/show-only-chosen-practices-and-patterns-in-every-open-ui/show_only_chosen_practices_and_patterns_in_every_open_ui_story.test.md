@@ -17,14 +17,14 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 - ++graph widget++ — the control on a ticket, beside its folder and file icons, that opens the Graph app on the ticket ([Graph.load_practice_roots](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#graph-extended)).
 - ++story map++ — the session's epics, sub-epics and stories, shown by the Story UI editor ([StoryMap](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
 - ++knowledge graph++ — the practice trees the Graph app shows of a session's checkout, narrowed to the session's areas.
-- ++practice folder++ — the folder one of a session's enabled practices writes in, as the repository's `.context/config.json` names it or by the practice's default ([PracticeGuidance.session_roots](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
+- ++practice folder++ — the folder one of a session's enabled practices writes in, as the repository's `.context/config.json` names it or by the practice's default ([PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended)).
 - ++generated adapter++ — the `{Object}Adapter` and `{Object}ClientGenerated` the cdd_architecture pattern generates for a Python domain object.
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
 
 ## Examples
 
-### tickets ([Ticket](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#ticket-extended), [PracticeGuidance.session_roots](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
+### tickets ([Ticket](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#ticket-extended), [PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
 
 | ticket | stage | practices | practice folders | stories its session names |
 | --- | --- | --- | --- | --- |

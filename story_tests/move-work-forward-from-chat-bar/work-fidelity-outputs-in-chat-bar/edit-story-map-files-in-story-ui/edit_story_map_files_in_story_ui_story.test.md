@@ -20,7 +20,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 
 ## Examples
 
-### sessions ([Session](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_roots](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
+### sessions ([Session](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_folders](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
 
 | session | practices enabled | practice folders | stories it names |
 | --- | --- | --- | --- |

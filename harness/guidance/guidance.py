@@ -590,7 +590,7 @@ class PracticeGuidance(Guidance):
         reports itself."""
         self.session = session_output.session
         self._session_output = session_output
-        self._session_roots_held = HeldForAnswer()
+        self._session_folders_held = HeldForAnswer()
         for fidelity in self.fidelities:
             fidelity.work_in(session_output.of_fidelity(fidelity))
 
@@ -598,20 +598,20 @@ class PracticeGuidance(Guidance):
     _session_output: PracticeOutput | None = None
     # The folders the session names for it, worked out once for each answer the session gives, since every refresh and
     # view of the graph asks for them many times in one, and each folder is resolved on disk.
-    _session_roots_held: HeldForAnswer[list[Path]] | None = None
+    _session_folders_held: HeldForAnswer[list[Path]] | None = None
 
     @property
-    def session_roots(self) -> list[Path]:
+    def session_folders(self) -> list[Path]:
         """The folders the session this practice works in names for it, where it writes and the Graph app reads it
-        from: the practice's own folder, then each further folder a person added to one of its fidelities, such as a
-        second bounded context's folder added to DDD's tactics. None outside a session."""
+        from: the practice's own folder, the one the project's ``.context/config.json`` names for it or else its
+        default, then each folder its fidelities declare their outputs under. None outside a session."""
         if self._session_output is None:
             return []
-        return list(self._session_roots_held.get(getattr(self.session, "answer", None), self._session_roots_now))
+        return list(self._session_folders_held.get(getattr(self.session, "answer", None), self._session_folders_now))
 
-    def _session_roots_now(self) -> list[Path]:
-        roots = [self._session_output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
-        return [Path(root).resolve() for root in dict.fromkeys(Path(root) for root in roots)]
+    def _session_folders_now(self) -> list[Path]:
+        folders = [self._session_output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
+        return [Path(folder).resolve() for folder in dict.fromkeys(Path(folder) for folder in folders)]
 
     @agent_instructions
     def generate_output(self) -> str:
