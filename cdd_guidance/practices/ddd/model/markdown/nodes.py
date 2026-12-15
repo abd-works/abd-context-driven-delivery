@@ -10,7 +10,8 @@ import re
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.ddd.model.aggregate_lines import AggregateLines
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, owner_from, plain_name
-from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSection, cards_of
+from cdd_guidance.practices.ddd.model.card_node_lines import leaves_card
+from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSection, card_in_root, cards_of
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.replaced_document import ReplacedDocument
 from harness.guidance.practice_formats import Written
@@ -31,8 +32,6 @@ _MODULE = "**Module:**"
 _PART_OF = "**Part of:**"
 # `*Group*`: the heading a sketch grouped the following aggregates under.
 _GROUP = re.compile(r"^\*([^*].*?)\*$")
-# Lines that end a card's section and return to the aggregate's own lines: its arcs, its events, the next aggregate.
-_LEAVES_CARD = ("integrations:", "emits events:", "consumes events:", "### ")
 
 
 # The part of an aggregate's section that holds its cards, beside its arcs and its events.
@@ -72,7 +71,7 @@ class AggregateSection:
                 current = [raw]
                 cards.append(current)
                 continue
-            if current is not None and not raw.startswith((" ", "\t")) and line.lower().startswith(_LEAVES_CARD):
+            if current is not None and (leaves_card(raw) or raw.startswith(_AGGREGATE)):
                 current = None
             if current is None:
                 rest.append(raw)
@@ -164,7 +163,7 @@ class ContextSection:
 
     def lines(self) -> list[str]:
         context = self._context
-        written = [f"{_CONTEXT}{context.name} | {context.owner or ''}", ""]
+        written = [f"{_CONTEXT}{context.label}", ""]
         part_of = context.parent.heading_link if isinstance(context.parent, BoundedContext) else context.part_of
         if part_of:
             written.extend([f"{_PART_OF} {part_of}", ""])
@@ -292,9 +291,12 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         return self._read_context_at(0)
 
     def card_read(self, lines: list[str]) -> DomainClass | None:
-        """The building block its `####` card, lines, writes, read as a read of the whole document reads each card under
-        an aggregate (``cards_of``); none when the first line heads no card."""
-        return cards_of(lines)[0] if lines and lines[0].startswith(CARD) else None
+        """The building block its card, lines, writes, a `####` card or a repository inside its root's, read as a read of
+        the whole document reads each card under an aggregate (``cards_of``, ``card_in_root``); none when the first line
+        heads no card."""
+        if not lines:
+            return None
+        return cards_of(lines)[0] if lines[0].startswith(CARD) else card_in_root(lines)
 
     def card_rendered(self, card: DomainClass) -> list[str]:
         """card's `####` section as a whole render of the document writes it (*CardSection*)."""

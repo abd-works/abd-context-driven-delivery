@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING
 from harness.annotations.name import Name
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.edit_write import EditWrite
-from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotWritable, LinkText
 from harness.graph.node_move import NodeMove
@@ -37,6 +36,7 @@ from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts, Agg
 from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
+from cdd_guidance.practices.ddd.model.card_node_lines import CardNodeLines
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
 from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
@@ -247,6 +247,7 @@ class DomainClass(DomainNode, OoadClass):
     facts_not_edited = {}
     movable_under = ("Aggregate",)
     document_edits = frozenset({"move_under", "new_class_after"})
+    heading_lines_class = CardNodeLines
     # What each link writes is a member's type, on the card and in the code (*BlockLinks*).
     editable_links = OoadClass.editable_links | {links.relation: links for links in LINKS_OF_KIND.values()}
     tool_details = {
@@ -283,15 +284,15 @@ class DomainClass(DomainNode, OoadClass):
         write each block as its card; the class a code format's model declares in code."""
         return super().kind_written_by(adapter) if issubclass(adapter, CleanEngineeringModel) else cls
 
-    def span_lines(self, texts: "FileTexts", place: "Location | None") -> "HeadingNodeLines | None":
-        """Its `####` card in the DDD document: its heading and the lines under it up to the next heading, at place,
-        else where it is read from; none for a repository written inside its root's card. In code, its class's
+    def span_lines(self, texts: "FileTexts", place: "Location | None") -> "CardNodeLines | None":
+        """Its card in the DDD document, its `####` heading or the `**Name** «Repository»` line inside its root's card
+        with the lines under it (*CardNodeLines*), at place, else where it is read from. In code, its class's
         declaration as the code's language spans it, the decorators that write its stereotypes with it, so a removal
         takes them out with the class."""
         format = Format.from_extension(PurePath(place.file if place is not None else self._graph_node.source.file).suffix).name
         if Format(format).is_code:
             return self._written_by(format).span_lines(texts, place)
-        return None if self.written_in_root else HeadingNodeLines(self._graph_node, texts, place)
+        return CardNodeLines(self._graph_node, texts, place)
 
     def span_read(self, lines: list[str], adapter: type) -> "DomainClass | None":
         """The block its card, lines, writes, as adapter, the class of a DDD format's adapter, reads one card
@@ -482,6 +483,14 @@ class DomainClass(DomainNode, OoadClass):
         self._document_read_again({node.path, *(each.path for each in naming)})
         return renamed
 
+    def moved_before(self, other: PersistentNode) -> "DomainClass":
+        """Move this block's card to just before other's, as any node's, then have the graph order the aggregate's blocks
+        as the document now does: a root takes the repository written inside its card along."""
+        super().moved_before(other)
+        if Format(self.lines_format).name == "markdown":
+            self._graph_node.practice.reading.sections_read_again(self.change_file)
+        return self
+
     def moved_under(self, parent: PersistentNode, before: str = "") -> "DomainClass":
         """Move this block's card under parent, another aggregate of its document or its own, the base class's
         ``move_under`` tool, whether the document or the code that declares it names it; the class code declares it as
@@ -662,6 +671,9 @@ class DomainClass(DomainNode, OoadClass):
             identity_set(read, read.member_of(arguments["declaration"]))
         elif operation == "reference_renamed":
             read.reference_renamed(arguments["members"], arguments["old"], arguments["name"])
+        elif operation in ("set_stereotypes", "set_bases") and isinstance(read, DomainClass) and read.written_in_root:
+            # Its line in the root's card says it is a repository and no more, so it would take the edit and lose it.
+            raise OwnLinesNotWritten(self, operation)
         elif operation == "edit_description" and isinstance(read, DomainClass):
             read.intent = arguments["description"].strip()
         elif operation in ("edit_description", "new_member") and not isinstance(read, DomainClass):

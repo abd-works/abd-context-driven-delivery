@@ -32,7 +32,7 @@ _TWO_BASKETS = BOOKSHOP.replace(
 _TWO_BASKETS_LINKED = {**CONTEXT_FILES, _CATALOGUE_FILE: f"{CONTEXT_FILES[_CATALOGUE_FILE]}- [Basket]({_LINK}#basket-1)\n"}
 # Seed: the bookshop whose Basket keeps a value object called Address, and the one whose Order keeps another.
 _ADDRESS = "#### Address <<Value Object>>\n\n------\n+ {member}: Text\n\n"
-_ONE_ADDRESS = BOOKSHOP.replace("## Catalogue | custom", _ADDRESS.format(member="town") + "## Catalogue | custom")
+_ONE_ADDRESS = BOOKSHOP.replace("## Catalogue", _ADDRESS.format(member="town") + "## Catalogue")
 _TWO_ADDRESSES = _ONE_ADDRESS.replace("### Basket\n", _ADDRESS.format(member="street") + "### Basket\n")
 
 
@@ -77,7 +77,7 @@ class _EditedShop:
     def section(self, context_name: str) -> str:
         """The domain model's lines under the heading of the context called context_name, up to the next context's."""
         text = self.shop.text
-        start = text.index(f"## {context_name} | custom")
+        start = text.index(f"\n## {context_name}") + 1
         end = text.find("\n## ", start + 1)
         return text[start:end if end != -1 else len(text)]
 

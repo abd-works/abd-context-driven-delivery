@@ -44,6 +44,19 @@ class RenderedOver:
             return None
         return start, end, put[1]
 
+    def edits(self, after: list[str]) -> tuple[tuple[int, int, int] | None, list[tuple[int, int, list[str]]]] | None:
+        """How after, the node rendered once edited, is written over the file's lines: the stretch of them to move first
+        and the line it goes before (``in_file``), none when the edit moves none, then each change left to write once
+        it is moved (``changes``), both worked out before either is written, so a move is never written alone; none when
+        a changed line is written nowhere the render places it in the file, so nothing is written."""
+        moved = self.moved(after)
+        in_file = self.in_file(moved) if moved is not None else None
+        rest = self.once_moved(moved, in_file).changes(after) if moved is not None and in_file is not None else None
+        if rest is not None:
+            return in_file, rest
+        changes = self.changes(after)
+        return None if changes is None else (None, changes)
+
     def once_moved(self, moved: tuple[int, int, int], in_file: tuple[int, int, int]) -> RenderedOver:
         """These lines once the move is written: rendered as ``moved_before`` gives them, and held with the file's own
         lines of the stretch (``in_file``) where they go. A move keeps the node's count of lines, so a blank line the

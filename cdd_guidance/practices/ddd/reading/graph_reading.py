@@ -43,7 +43,7 @@ from cdd_guidance.practices.clean_engineering.reading.drawn_documents import Dra
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
-from cdd_guidance.practices.clean_engineering.model import Operation
+from cdd_guidance.practices.clean_engineering.model import Operation, Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
 from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
@@ -638,7 +638,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         edit a document refuses raises its refusal here, before any line is written."""
         for file in files:
             lines, before, edited = self._document_edit(node, file, edit)
-            if not _written_over(before, lines.text, edited.lines):
+            if RenderedOver(before, lines.text).edits(edited.lines) is None:
                 return False
         return True
 
@@ -1433,8 +1433,8 @@ class _DescribedDomain:
         """Have block hold one node for each member card declares, in the card's order: one it declares still keeps its
         node and takes its facts, one it declares no longer is dropped, and one written anew is added."""
         index = self._in_graph.edge_index
-        written = {each.local_name: each for each in [*(prop for prop in card.properties if not isinstance(prop, DomainEvent)), *card.operations]}
-        held = {each.local_name: each for each in index.direct_children(block) if each.type in _MEMBER_KINDS and _posix(each.source.file) == document.relative}
+        written = {_member_key(each): each for each in [*(prop for prop in card.properties if not isinstance(prop, DomainEvent)), *card.operations]}
+        held = {_member_key(each): each for each in index.direct_children(block) if each.type in _MEMBER_KINDS and _posix(each.source.file) == document.relative}
         self._dropped([each for name, each in held.items() if name not in written])
         self._dropped([each for each in index.direct_children(block) if each.type == "Concept" and _posix(each.source.file) == document.relative])
         for name, member in written.items():
@@ -1446,13 +1446,13 @@ class _DescribedDomain:
                 _placed_at(held[name], document.relative, (member.line or card.line, member.line or card.line))
         self._read_members(document, block, card, owner, set(held) & set(written))
         following = None
-        members = {each.local_name: each for each in index.direct_children(block) if each.type in _MEMBER_KINDS}
+        members = {_member_key(each): each for each in index.direct_children(block) if each.type in _MEMBER_KINDS}
         for name in reversed(written):
             if following is not None and name in members:
                 index.move_before("owns", members[name], following)
             following = members.get(name, following)
         for concept in card.concepts:
-            for member in (members[each.local_name] for each in concept.members if each.local_name in members):
+            for member in (members[_member_key(each)] for each in concept.members if _member_key(each) in members):
                 self._edges.relate("groups", concept, member)
 
     def _hold_sections(self, document: _DomainDocument) -> None:
@@ -1489,20 +1489,21 @@ class _DescribedDomain:
                 continue
             document.written.place(card)
             _placed_at(block, document.relative, (card.line, card.end_line or card.line))
-            members = {child.name: child for child in index.direct_children(block) if child.type in _MEMBER_KINDS}
-            for written in (each for each in (*card.properties, *card.operations) if each.name in members and each.line):
-                if _is_written_in(members[written.name], document.relative):
-                    _placed_at(members[written.name], document.relative, (written.line, written.line))
+            members = {_member_key(child): child for child in index.direct_children(block) if child.type in _MEMBER_KINDS}
+            for written in (each for each in (*card.properties, *card.operations) if _member_key(each) in members and each.line):
+                if _is_written_in(members[_member_key(written)], document.relative):
+                    _placed_at(members[_member_key(written)], document.relative, (written.line, written.line))
             index.drop_edges([edge for node in (block, *members.values()) for edge in index.leaving(node) if edge.kind in _CARD_RELATIONS and edge.child.practice is block.practice])
             self._described.setdefault(document.relative, []).append((block, card))
             if block.type == "EntityRoot":
                 self._roots[key] = block
             typed = self._typed.setdefault(document.relative, [])
-            for prop in (each for each in card.properties if each.name in members):
-                typed.append((members[prop.name], "hasType", getattr(prop, "type_hint", "") or ""))
-            for operation in (each for each in card.operations if each.name in members):
-                typed.append((members[operation.name], "returnType", operation.return_type or ""))
-                typed.extend((members[operation.name], "invokes", _callee_receiver(callee.strip())) for callee in operation.callees)
+            for prop in (each for each in card.properties if _member_key(each) in members):
+                typed.append((members[_member_key(prop)], "hasType", getattr(prop, "type_hint", "") or ""))
+            for operation in (each for each in card.operations if _member_key(each) in members):
+                held_operation = members[_member_key(operation)]
+                typed.append((held_operation, "returnType", operation.return_type or ""))
+                typed.extend((held_operation, "invokes", _callee_receiver(callee.strip())) for callee in operation.callees)
 
     def aggregate_added(self, document: _DomainDocument, described: Aggregate, context: Node) -> Node:
         """The aggregate described, just put in document under context's heading, read under context as a read of the
@@ -1627,13 +1628,13 @@ class _DescribedDomain:
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
         return next((block for block in found if block.type in BLOCK_KINDS and Name(block.name).kebab == name and not block.has_fact(DESCRIBED_FACT)), None)
 
-    def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str, held: set[str] = frozenset()) -> None:
+    def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str, held: set[tuple[str, str]] = frozenset()) -> None:
         """Each property the card declares, then each domain operation, under its block at the line that declares it, so
         a view that shows the class's card, such as the story explorer's class box, reads its members from the graph, and
         a scenario's realization that names an operation links its step to it, as a story test's step links to the code
         it calls. An event the event map puts on the root's card is read by ``_read_events``, under the aggregate that
         emits it, not as a property. Each member's id names its card owner. The members block holds already, named in held, are left as they are."""
-        for prop in (item for item in oclass.properties if not isinstance(item, DomainEvent) and item.local_name not in held):
+        for prop in (item for item in oclass.properties if not isinstance(item, DomainEvent) and _member_key(item) not in held):
             prop.keep_owner()
             line = prop.line or block.source.start_line
             node = self._in_graph.add(prop, f"ddd:Property:{document.relative}:{prop.name}:{owner}", Location(document.relative, line, line))
@@ -1652,8 +1653,8 @@ class _DescribedDomain:
             self._edges.link("concepts", block, node)
             concept.members.record_all()
 
-    def _read_operations(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str, held: set[str]) -> None:
-        for operation in (item for item in oclass.operations if item.local_name not in held):
+    def _read_operations(self, document: _DomainDocument, block: Node, oclass: OoadClass, owner: str, held: set[tuple[str, str]]) -> None:
+        for operation in (item for item in oclass.operations if _member_key(item) not in held):
             operation.keep_owner()
             operation.source_facts.load()
             line = operation.line or block.source.start_line
@@ -1892,6 +1893,12 @@ class _HeadingKeys:
         return self._by_heading.get(id(described))
 
 
+def _member_key(member: Property | Operation | Node) -> tuple[str, str]:
+    """What tells member, a property or an operation as a card writes it or the graph holds it, from its class's others:
+    its kind beside its name, since a class may hold a property and an operation of one name, such as `received`."""
+    return ("Operation" if isinstance(member, Operation) or getattr(member, "type", "") == "Operation" else "Property", member.local_name)
+
+
 def _facts_taken(node: Node, facts: dict) -> None:
     """Have node hold facts, those a read of its lines now gives it; the class a member names as its owner is kept as
     the member keeps it (``keep_owner``)."""
@@ -1993,15 +2000,3 @@ class _DocumentClasses:
             return []
         line = self._document.line_anchored(link.group("anchor"))
         return [block for block in self._blocks if line is not None and any((place.file, place.line) == (self._relative, line) for place in block.places.values())]
-
-
-def _written_over(before: list[str], held: list[str], after: list[str]) -> bool:
-    """Whether after, a document rendered once edited, is written over held, the document as its file holds it, which
-    rendered as before, the way *NodeLines* ``rendered_over`` writes it: one stretch of lines moved, then each other line
-    changed found where the render places it; nothing is written."""
-    rendered = RenderedOver(before, held)
-    moved = rendered.moved(after)
-    if moved is None:
-        return rendered.changes(after) is not None
-    before = rendered.moved_before(moved)
-    return before == after or RenderedOver(before, RenderedOver(held, held).moved_before(moved)).changes(after) is not None

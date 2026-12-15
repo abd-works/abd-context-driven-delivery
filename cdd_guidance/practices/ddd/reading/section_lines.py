@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
+from cdd_guidance.practices.ddd.model.card_node_lines import ends_card
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model import OoadClass
@@ -45,10 +47,28 @@ class SectionLines:
 
     def place(self, card: OoadClass) -> None:
         """Put card, one of the map's, at its lines, and each of its members at the line that declares it
-        (``CardLines.place``)."""
+        (``CardLines.place``); a repository written inside its root's card at the lines of its own there."""
         holder = self._holders.get(id(card))
+        if holder is not None and card.written_in_root:
+            lines = self._in_root(card.name, self.of_aggregate(holder))
+            if lines is not None:
+                self._cards.place_at(card, lines)
+            return
         shared = self._cards_called[card.name] > 1 and holder is not None
         (self._within(self.of_aggregate(holder)) if shared else self._cards).place(card)
+
+    def _in_root(self, name: str, section: tuple[int, int]) -> tuple[int, int] | None:
+        """The first and last line of the repository called name inside its root's card, in section, its aggregate's
+        lines: from its `**Name** «Repository»` line through the last line with text before what ends it
+        (``ends_card``); none when no line opens it."""
+        first, last = section
+        start = next((number for number in range(first, last + 1) if (opens := REPOSITORY_IN_ROOT.match(self._lines[number - 1].strip())) and opens.group(1) == name), None)
+        if start is None:
+            return None
+        end = next((number - 1 for number in range(start + 1, last + 1) if ends_card(self._lines[number - 1])), last)
+        while end > start and not self._lines[end - 1].strip():
+            end -= 1
+        return start, end
 
     def _within(self, lines: tuple[int, int]) -> CardLines:
         """The document from the first of lines to the last, each line numbered as the whole document numbers it."""

@@ -443,6 +443,14 @@ the section's own card, then the repository a `**Name** «Repository»` line wri
 	// its members in the class-card notation, then the invariants its **Invariants** lists
 + lines(): list[str]
 
+## CardNodeLines : HeadingNodeLines
+
+The lines of one building block's card in a document (`card_node_lines.py`), up to the next card or the aggregate's own arcs and events. The `**Name** «Repository»` line that opens a repository inside its root's card is a heading one level below the root's: an edit of the root's own lines leaves the repository's, one that moves the root or takes it out takes them along, and an edit of the repository writes only its own.
+
+------
+----
++ moved_before(other: Node): bool
+
 ## AggregateLines
 
 An aggregate's own lines, as markdown writes them under its `###` heading and a sketch inside its fence

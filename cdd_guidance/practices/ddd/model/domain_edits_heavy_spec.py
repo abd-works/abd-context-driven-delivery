@@ -53,16 +53,16 @@ with description("the edits of a domain model") as self:
                  ("## Payments | vendor\n\n**Part of:** [Ordering](#ordering--custom)\n\nWhere money is taken.\n",))
 
         with it("should add a context beside another"):
-            made("ordering", "new_context_after", ("Shipping", "custom"), ("## Shipping | custom\n\n## Catalogue | custom",))
+            made("ordering", "new_context_after", ("Shipping", "custom"), ("## Shipping | custom\n\n## Catalogue",))
 
         with it("should move a context under another"):
-            made("catalogue", "move_under", ("ordering",), ("## Catalogue | custom\n\n**Part of:** [Ordering](#ordering--custom)\n",))
+            made("catalogue", "move_under", ("ordering",), ("## Catalogue\n\n**Part of:** [Ordering](#ordering--custom)\n",))
 
         with it("should remove a context with its aggregates"):
             made("catalogue", "remove", (), (), ("## Catalogue", "### Book", "### Shelf"))
 
         with it("should move an aggregate under another context"):
-            made("ordering/basket", "move_under", ("catalogue",), ("## Catalogue | custom\n\n### Book",))
+            made("ordering/basket", "move_under", ("catalogue",), ("## Catalogue\n\n### Book",))
 
         with it("should add an aggregate with its root"):
             made("catalogue", "new_aggregate", ("Author", "An author writes books.", "Author"),

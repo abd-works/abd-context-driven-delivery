@@ -30,12 +30,29 @@ def cards_of(section: list[str]) -> list[DomainClass]:
         if in_root is None:
             bodies[-1].append(line)
             continue
-        cards.append(DomainClass.from_heading(f"{in_root.group(1)} <<Repository>>"))
-        cards[-1].written_in_root = True
+        cards.append(_repository_in_root(in_root.group(1)))
         bodies.append([])
     for card, body in zip(cards, bodies):
         CardSection(card).read_body(body)
     return cards
+
+
+def card_in_root(lines: list[str]) -> DomainClass | None:
+    """The repository lines write inside their root's card, from its `**Name** «Repository»` line; none when the first
+    line opens none."""
+    opening = REPOSITORY_IN_ROOT.match(lines[0].strip())
+    if opening is None:
+        return None
+    card = _repository_in_root(opening.group(1))
+    CardSection(card).read_body([line.rstrip() for line in lines[1:] if line.strip()])
+    return card
+
+
+def _repository_in_root(name: str) -> DomainClass:
+    """An empty card of the repository called name, written inside its root's."""
+    card = DomainClass.from_heading(f"{name} <<Repository>>")
+    card.written_in_root = True
+    return card
 
 
 class CardSection:
@@ -56,5 +73,5 @@ class CardSection:
         card = self._card
         heading = f"**{card.name}** «Repository»" if card.written_in_root else f"{CARD}{card.heading}"
         members = _MEMBERS if card.divides_no_operations else _MEMBERS_UNDIVIDED
-        about = [*card.intent.splitlines(), ""] if card.intent and not card.written_in_root else []
+        about = [*card.intent.splitlines(), ""] if card.intent else []
         return [heading, "", *about, *members.lines_of(card, card.plain_properties), ""]

@@ -23,9 +23,9 @@ def _nested(name: str, holder: str) -> str:
 
 # Seed: Ordering and Catalogue each have a Stock nested in them, and each Stock a Depot nested in it.
 _TWO_STOCKS = BOOKSHOP.replace(
-    "## Catalogue | custom",
-    _nested("Stock", "[Ordering](#ordering--custom)") + _nested("Depot", "[Stock](#stock--custom)") + "## Catalogue | custom",
-).replace("## Event Map", _nested("Stock", "[Catalogue](#catalogue--custom)") + _nested("Depot", "[Stock](#stock--custom-1)") + "## Event Map")
+    "## Catalogue",
+    _nested("Stock", "[Ordering](#ordering--custom)") + _nested("Depot", "[Stock](#stock--custom)") + "## Catalogue",
+).replace("## Event Map", _nested("Stock", "[Catalogue](#catalogue)") + _nested("Depot", "[Stock](#stock--custom-1)") + "## Event Map")
 
 
 class _EditedModel:
@@ -91,18 +91,18 @@ with description("a domain model with two headings of one name"):
             def parts(edited: _EditedModel) -> list[str]:
                 return [line for line in edited.links if line.startswith("**Part of:**")]
 
-            ordering, catalogue = "**Part of:** [Ordering](#ordering--custom)", "**Part of:** [Catalogue](#catalogue--custom)"
+            ordering, catalogue = "**Part of:** [Ordering](#ordering--custom)", "**Part of:** [Catalogue](#catalogue)"
             expect(parts(self.first_renamed)).to(equal([ordering, "**Part of:** [Store](#store--custom)", catalogue, "**Part of:** [Stock](#stock--custom)"]))
             expect(parts(self.first_removed)).to(equal([catalogue, "**Part of:** [Stock](#stock--custom)"]))
             expect(parts(self.second_renamed)).to(equal([ordering, "**Part of:** [Stock](#stock--custom)", catalogue, "**Part of:** [Store](#store--custom)"]))
 
         with it("should write an edit of the second on the second's own lines"):
-            first, second = _TWO_STOCKS.split("## Catalogue | custom")
-            expect(self.described.text).to(equal(f"{first}## Catalogue | custom{second.replace('### Bin', '### Bin' + chr(10) * 2 + 'Never over its size.', 1)}"))
+            first, second = _TWO_STOCKS.split("## Catalogue")
+            expect(self.described.text).to(equal(f"{first}## Catalogue{second.replace('### Bin', '### Bin' + chr(10) * 2 + 'Never over its size.', 1)}"))
 
         with it("should hold a new one named like a context elsewhere as a node of its own"):
             expect([self.added_alike.shop.node(path).name for path in ("ordering", "catalogue/ordering")]).to(equal(["Ordering", "Ordering"]))
-            expect(self.added_alike.text).to(contain("## Ordering | custom\n\n**Part of:** [Catalogue](#catalogue--custom)\n\nWhere copies are ordered.\n"))
+            expect(self.added_alike.text).to(contain("## Ordering | custom\n\n**Part of:** [Catalogue](#catalogue)\n\nWhere copies are ordered.\n"))
 
         with it("should refuse a name that holds an owner after a bar, and write nothing"):
             for each in self.barred:

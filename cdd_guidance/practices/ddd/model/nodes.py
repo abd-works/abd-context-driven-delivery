@@ -398,7 +398,8 @@ class SectionNode(DomainNode):
         if read is None:
             super().span_taken(moved, operation, arguments)
             return
-        for fact in arguments:
+        # A context's description stays in its document: a read of the document gives its node none.
+        for fact in (each for each in arguments if each in self.graph_facts):
             moved.fact_given(self._graph_node, fact, getattr(read, fact))
 
     def _document_adapter(self) -> BoundedContextMap:

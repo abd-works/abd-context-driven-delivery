@@ -109,7 +109,7 @@ A basket is filled before an order.
 consumes events:
   - OrderPlaced
 
-## Catalogue | custom
+## Catalogue
 
 ### Book
 
@@ -120,6 +120,13 @@ consumes events:
 + price: Money
 ----
 + reprice(price: Money): void
+
+**BookRepository** «Repository»
+
+------
++ << aggregation >> books: Collection<Book>
+----
++ load(bookId: BookId): Book
 
 ### Shelf
 

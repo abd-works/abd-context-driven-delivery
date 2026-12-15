@@ -70,7 +70,7 @@ with description("the files that follow an edit of an aggregate or a bounded con
 
         with it("should move the folder of its code there, each line that names its place naming the new one"):
             expect(self.moved.refusal).to(equal(""))
-            expect([self.moved.after.get(file) for file in (BASKET_CODE, "catalogue/basket/basket.py")]).to(equal([None, BASKET_PY.replace("Ordering | custom", "Catalogue | custom")]))
+            expect([self.moved.after.get(file) for file in (BASKET_CODE, "catalogue/basket/basket.py")]).to(equal([None, BASKET_PY.replace("Ordering | custom", "Catalogue")]))
             expect(self.moved.after[CODE]).to(equal(ORDER_PY))
 
         with it("should answer within the target of one node edit"):
