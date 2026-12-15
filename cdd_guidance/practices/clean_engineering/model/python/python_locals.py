@@ -28,14 +28,15 @@ _Edit = tuple[int, int, int, str]
 
 class LocalValue:
     """One value a local is given: the name it is written under, none for the local's own, the expression that gives
-    it, and, for a local a check says is of one class, the values it had before the check. is_each says it is one of
-    what that expression holds, as a loop's local is."""
+    it, and, for a local a check says is of one class, that class and the values it had before the check. is_each says
+    it is one of what that expression holds, as a loop's local is."""
 
     def __init__(self, name: str | None, given_by: ast.expr | None = None, before: "frozenset[LocalValue]" = frozenset()) -> None:
         self.name = name
         self.is_each = False
         self.given_by = given_by
         self.before = before
+        self.checked_as: ast.expr | None = None
 
     @property
     def is_nothing(self) -> bool:
@@ -171,9 +172,11 @@ class PythonLocals:
         return ast.unparse(_Renamed(self._names(way)).visit(copy.deepcopy(expression)))
 
     def names_behind(self, expression: ast.expr) -> frozenset[str]:
-        """Each name the code reaches expression through: its own, and those of what gives its locals their values."""
+        """Each name the code reaches expression through: its own, and those of what gives its locals their values, or
+        says what they are."""
         head = self._head_of(expression)
-        given = [value.given_by for use in (self._uses_behind(head) if head is not None else ()) for value in use.values if value.given_by is not None]
+        values = [value for use in (self._uses_behind(head) if head is not None else ()) for value in use.values]
+        given = [each for value in values for each in (value.given_by, value.checked_as) if each is not None]
         nodes = [node for each in (expression, *given) for node in ast.walk(each)]
         return frozenset(node.id if isinstance(node, ast.Name) else node.attr for node in nodes if isinstance(node, (ast.Name, ast.Attribute)))
 
@@ -571,6 +574,7 @@ class PythonLocals:
         if checked is None or checked.id not in values:
             return values, values
         value = self._value_of(checked, checked.id, before=values[checked.id] or frozenset({_OWN_NAME}))
+        value.checked_as = test.args[1]
         use = _Use(self._scope, "")
         use.reached_by([value])
         self._uses[_span(checked)] = use

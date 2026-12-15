@@ -86,7 +86,7 @@ PUBLIC_SOURCES_NOT_READ = "public_sources_not_read"
 # The fidelities a class is read at, by name: model while none of its operations has a body, code once one has.
 MODEL_FIDELITY, CODE_FIDELITY = "model", "code"
 # A name a type hint writes, as the code spells an identifier: each is resolved by the file the hint is written in.
-_HINT_NAME = re.compile(r"[A-Za-z_$][\w$]*")
+_HINT_NAME = re.compile(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*")
 # The edges link_types links from a member to the classes its type names, and the members that have them.
 _TYPE_EDGES = ("hasType", "returns")
 _TYPED_MEMBERS = ("Property", "Operation", "Parameter")
@@ -613,7 +613,7 @@ class ClassNodes:
         fresh build of the files leaves it."""
         hint = prop.get_fact("value_type")
         named = self._classes_named_in(hint, cls.source.file)
-        imported = any(self._index.file(cls.source.file).imports_class_from_a_file_left_unread(name) for name in _HINT_NAME.findall(hint or ""))
+        imported = any(self._index.file(cls.source.file).imports_class_from_a_file_left_unread(name) for written in _HINT_NAME.findall(hint or "") for name in written.split("."))
         if not named and not imported:
             self._unrelate(cls, prop)
             return
@@ -643,7 +643,9 @@ class ClassNodes:
         the file declares or imports; a collection's hint names the class it holds. A name the file neither declares
         nor imports names no class."""
         code_file = self._index.file(file)
-        found = (code_file.class_named(name) for name in dict.fromkeys(_HINT_NAME.findall(hint or "")))
+        written = dict.fromkeys(_HINT_NAME.findall(hint or ""))
+        names = (each for name in written for each in ([name] if code_file.names_module(name.rpartition(".")[0]) else name.split(".")))
+        found = (code_file.class_named(name) for name in names)
         return [named for named in found if named is not None]
 
 

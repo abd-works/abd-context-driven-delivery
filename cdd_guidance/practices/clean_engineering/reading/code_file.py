@@ -112,6 +112,8 @@ _OPTIONAL = re.compile(r"^(?:Optional\[(.+)\]|(.+?)\s*\|\s*(?:None|null|undefine
 _GENERIC = re.compile(r"^([A-Za-z_][\w.]*)\s*[\[<](.*)[\]>]$")
 _ARRAY = re.compile(r"^([A-Za-z_]\w*)\s*\[\]$")
 _NAME = re.compile(r"^[A-Za-z_]\w*$")
+# A name, or one reached through a module the file imports whole, `job.Job`.
+_QUALIFIED_NAME = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$")
 _INTEGER = re.compile(r"^-?\d+$")
 # The generic types that hold many of one kind, that one kind is the last they name, and those that hold one of it.
 _SEQUENCES = frozenset({
@@ -364,7 +366,7 @@ class _HintTypes:
         if array:
             each = self.typed(array.group(1), owner)
             return Typed(each=each) if each is not None else None
-        return self._named(written, owner) if _NAME.match(written) else None
+        return self._named(written, owner) if _QUALIFIED_NAME.match(written) else None
 
     def _named(self, name: str, owner: "Node | None") -> "Typed | None":
         """What one name a hint writes says: an object of the class this file means by it, else, in a script, of the
@@ -459,6 +461,7 @@ class CodeFile:
         # that relinked 905 files asked for them millions of times (card 2f5349326f11).
         self._classes_meant: dict[str, "Node | None"] = {}
         self._renamed_on_import: dict[str, ClassReference] | None = None
+        self._modules_named: dict[str, str] | None = None
         self._functions_meant: dict[str, "Node | None"] = {}
         self.members_meant: dict[tuple[int, str], tuple["Node", "Node | None"]] = {}
         self.bases_meant: dict[int, tuple["Node", "list[Node]"]] = {}
@@ -472,11 +475,31 @@ class CodeFile:
 
     def class_named(self, name: str) -> "Node | None":
         """The class this file means by name: the one it declares, else the one it imports, by that name or as it
-        (`import Job as Work`); none when it names neither."""
+        (`import Job as Work`), or the one a module it imports whole declares or passes on (`job.Job`, ``_of_module``);
+        none when it names none of them."""
         if name not in self._classes_meant:
-            imported = self._import_bringing(name)
-            self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name) if imported is None else self._brought_in(name, imported)
+            holder, _dot, last = name.rpartition(".")
+            imported = self._import_bringing(name) if not holder else None
+            if holder:
+                self._classes_meant[name] = self._of_module(holder, last)
+            else:
+                self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name) if imported is None else self._brought_in(name, imported)
         return self._classes_meant[name]
+
+    def names_module(self, name: str) -> bool:
+        """Whether this file imports a module whole and reaches it through name, `job` for `import work.job as job`."""
+        if self._modules_named is None:
+            self._modules_named = self._imports_of_text("modules_named")
+        return name in self._modules_named
+
+    def _of_module(self, holder: str, name: str) -> "Node | None":
+        """The class called name the module this file reaches through holder declares or passes on; of two classes of
+        one name, the other module's is never it. None when this file imports no such module."""
+        if not self.names_module(holder):
+            return None
+        reference = ClassReference(self._modules_named[holder], name)
+        files = {path for path in reference.files() if reference.through_adapter() or _language_of(path) == _language_of(self.relative)}
+        return self._passed_on_from(files, self._index.classes_named(name), name, frozenset({self.relative}))
 
     def _brought_in(self, name: str, imported: ClassReference) -> "Node | None":
         """The class that imported, the import of name in a file that renames one, brings in: of two of one name, `from
@@ -492,8 +515,13 @@ class CodeFile:
     def _import_bringing(self, name: str) -> ClassReference | None:
         """The import that brings name in, in a file that renames a class it imports; none in any other."""
         if self._renamed_on_import is None:
-            self._renamed_on_import = ScriptImports(self._index.answers.text_of(self.relative)).renamed_on_import(Path(self.relative))
+            self._renamed_on_import = self._imports_of_text("renamed_on_import")
         return self._renamed_on_import.get(name)
+
+    def _imports_of_text(self, asked: str) -> dict:
+        """What the imports this file's text writes answer to asked, an operation of *ScriptImports*."""
+        root = Path(self._index.source_root)
+        return getattr(ScriptImports(self._index.answers.text_of(self.relative)), asked)(root / self.relative, root)
 
     def function_named(self, name: str) -> "Node | None":
         """The module function this file means by name: its own, else the one it imports."""
@@ -1331,7 +1359,8 @@ class _Expressions:
         """Narrow a local a check names to the one class the check names, as the code that runs once the check holds
         sees it: a local the code typed no other way, or typed as a class the named one extends. It keeps no new local."""
         name, written = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
-        named = self._file.class_named(written.split(".")[-1])
+        holder, _dot, last = written.rpartition(".")
+        named = self._file.class_named(written if self._file.names_module(holder) else last)
         if named is None:
             return []
         held = self._locals.typed(name)
@@ -1461,14 +1490,30 @@ class _Heads:
     def _through_module(self, head: str, steps: list, found: SpanReach | None) -> "tuple[Typed | None, int, str]":
         """A class the file reaches through a module it imports: built when called, which runs its constructor, else
         the class itself; or a function that module declares, called or read and passed on."""
-        named = self._file.class_named(steps[0].text) if _is_class_name(steps[0].text) else None
+        named, past = self._class_of_module(head, steps)
         if named is None:
             return self._module_function(head, steps, found)
-        if len(steps) > 1 and steps[1].kind == "call":
+        if len(steps) > past and steps[past].kind == "call":
             if found is not None:
                 found.members.extend(self._span.index.constructors_of(named))
-            return Typed(named), 2, self._span.creates
-        return Typed(named), 1, _THE_CLASS
+            return Typed(named), past + 1, self._span.creates
+        return Typed(named), past, _THE_CLASS
+
+    def _class_of_module(self, head: str, steps: list) -> "tuple[Node | None, int]":
+        """The class the chain names through the module it opens with, `job.Job` or `work.job.Job`, and the step after
+        it. On a name the file imports no module by, the one class of the file's language called that, since of two the
+        code does not say which."""
+        holder = head
+        for at, step in enumerate(steps):
+            if step.kind != "member":
+                break
+            if _is_class_name(step.text):
+                if self._file.names_module(holder):
+                    return self._file.class_named(f"{holder}.{step.text}"), at + 1
+                alike = [each for each in self._span.index.classes_named(step.text) if _language_of(each.source.file) == _language_of(self._file.relative)]
+                return (self._file.class_named(step.text) if len(alike) == 1 else None), at + 1
+            holder = f"{holder}.{step.text}"
+        return None, 0
 
     def _module_function(self, head: str, steps: list, found: SpanReach | None) -> "tuple[Typed | None, int, str]":
         """The function the module head names declares, `polish.shine()`: joined whether it is called or read and passed

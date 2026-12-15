@@ -63,13 +63,14 @@ class CodeScopes:
         code = f"{self._code(self._lines_around(blocks))}\n{_STATE.sub('', expression)}.{name}"
         return self._file.reach_of(CodeSpan(code, before=self._innermost_first(blocks))).read_on.get(len(code) - len(name))
 
-    def given_in_scope(self, name: str, line: int) -> list[int]:
-        """The lines in scope at line that give name, a local or what a spec keeps on `self`, a value, in the innermost
-        block that does: that one's value is read before an outer block's."""
+    def given_in_scope(self, name: str, line: int) -> tuple[list[int], list[int]]:
+        """The lines in scope at line that give name, a local or what a spec keeps on `self`, a value in the innermost
+        block that does, whose value is the one there, then those of the blocks around it."""
         giving = re.compile(rf"(?<![\w.$]){re.escape(name)}\s*(?::[^=]+)?=(?!=)")
         lines = sorted(each for each in self._lines_around(self._around[line - 1]) if giving.search(self._held[each - 1]))
         innermost = max((self._around[each - 1] for each in lines), key=len, default=frozenset())
-        return [each for each in lines if self._around[each - 1] == innermost]
+        within = [each for each in lines if self._around[each - 1] == innermost]
+        return within, [each for each in lines if each not in within]
 
     def around(self, line: int) -> ScopeRead:
         """What the code in scope at line reaches."""

@@ -231,12 +231,13 @@ class ClassReferences:
         return any(not self._is_unread(path) for path in unread)
 
     def files_followed(self, file: Path, names: set[str]) -> list[Path]:
-        """Each file not read yet that file, one of the code, imports the type of one of names from, as its code says
-        it: in a type hint, in what the name is given, or in what an operation of that name answers."""
+        """Each file not read yet that file, one of the code, imports one of names from, which may pass it on from
+        another (`from shop import Order`), or the type of one, as its code says it: in a type hint, in what the name
+        is given, or in what an operation of that name answers."""
         if not self._persisted_on.reads.opened_by_names:
             return []
         typed = (next(filter(None, found.group("hint", "given", "answered")), "") for found in _TYPED.finditer(self.text_of(file)) if found.group("name") in names)
-        words = {word for said in typed for word in _WORD.findall(said)}
+        words = {*names, *(word for said in typed for word in _WORD.findall(said))}
         references = ScriptImports(self.text_of(file)).class_references(file, self._root)
         found = [self._root / each for reference in references if words & {reference.name, *reference.names()} for each in reference.files()]
         return [path for path in dict.fromkeys(found) if path.is_file() and self._is_unread(path)]

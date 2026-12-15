@@ -13,7 +13,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import MODU
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, ValueRead, placed_in
 from cdd_guidance.practices.clean_engineering.model.code_scopes import CodeScopes
 from cdd_guidance.practices.clean_engineering.reading.code_file import ReadOn
-from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_OUTSIDE_OBJECTS, OTHERWISE
+from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_OUTSIDE_OBJECTS, ON_UNTYPED_VALUES, OTHERWISE
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 _MEMBERS = ("Operation", "Property")
 # What the object itself is called in its class's code, before one of its fields: `self.job`, `this.job`.
 _OWN_FIELD = re.compile(r"(?:self|this)\.([\w$]+)$")
+_WORD = re.compile(r"[A-Za-z_$][\w$]*")
 _NOTHING = re.compile(r"(?:None|null|undefined)\b")
 
 
@@ -65,8 +66,11 @@ class MemberReads:
         self._is_type_unread = False
         whose = self._of_all(values, caller, lambda value: self._read_at(value, caller))
         if self._is_type_unread and whose is not Whose.ITS_CLASS:
-            self.names_not_told |= {each for value in values or () for name in value.names for each in (name, name.lstrip("_"))}
+            self._keep_not_told(name for value in values or () for name in value.names)
         return whose
+
+    def _keep_not_told(self, names: Iterable[str]) -> None:
+        self.names_not_told |= {each for name in names for each in (name, name.lstrip("_"))}
 
     def whose_copy(self, copied: CopiedObject) -> Whose:
         """Whose field the copy of an object gives another value."""
@@ -100,7 +104,7 @@ class MemberReads:
         return next(iter(found)) if len(found) == 1 else Whose.EITHER if Whose.ITS_CLASS in found else Whose.NOT_TOLD
 
     def _whose_read(self, read: ReadOn | None) -> Whose:
-        if read is None or read.holder is None and read.cause == OTHERWISE or read.holder is not None and read.member is None:
+        if read is None or read.holder is None and read.cause in (OTHERWISE, ON_UNTYPED_VALUES) or read.holder is not None and read.member is None:
             self._is_type_unread = True
         if read is None or read.holder is None:
             return Whose.ANOTHERS if read is not None and read.cause in ("", ON_OUTSIDE_OBJECTS) else Whose.NOT_TOLD
@@ -180,22 +184,32 @@ class MemberReads:
         given = {line: expression for line, expression in given.items() if not _NOTHING.match(expression)}
         if len(set(given.values())) < 2:
             return set()
-        whose = {self._whose_read(self._read_expression(lines, expression, self._caller_at(line), line)) for line, expression in given.items()}
-        return whose - {Whose.NOT_TOLD}
+        return self._whose_each_given((expression, self._read_expression(lines, expression, self._caller_at(line), line)) for line, expression in given.items())
+
+    def _whose_each_given(self, given: "Iterable[tuple[str, ReadOn | None]]") -> set[Whose]:
+        """Whose the member is by each object a field is given, by the code that gives it."""
+        found = set()
+        for written, read in given:
+            whose = self._whose_read(read)
+            if whose is Whose.NOT_TOLD:
+                self._keep_not_told(_WORD.findall(written))
+            found.add(whose)
+        return found
 
     def _whose_state(self, value: ValueRead, name: str) -> set[Whose]:
-        """The same of what a spec keeps on `self` in its setups, given more than once in the block that sets it."""
-        given = self._scope_of(value).given_in_scope(name, value.place.line)
-        if len(given) < 2:
+        """The same of what a spec keeps on `self` in its setups, given more than once in the block that sets it, or
+        in a block around that one too, whose value is never the one read."""
+        given, around = self._scope_of(value).given_in_scope(name, value.place.line)
+        if len(given) + len(around) < 2:
             return set()
-        whose = set()
+        reads = []
         for kept in given:
             lines = list(value.lines)
-            for line in given:
+            for line in (*given, *around):
                 if line != kept:
                     lines[line - 1] = "\n"
-            whose.add(self._whose_read(self._scopes_of(lines, (value.key, kept)).read_at(value.place)))
-        return whose - {Whose.NOT_TOLD}
+            reads.append((self._names.code_line(kept), self._scopes_of(lines, (value.key, kept)).read_at(value.place)))
+        return self._whose_each_given(reads)
 
     ## where a line is
 

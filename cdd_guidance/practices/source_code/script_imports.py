@@ -101,22 +101,31 @@ class ScriptImports:
     def class_references(self, file: Path, root: Path) -> List[ClassReference]:
         """Each class name the file at file imports or re-exports, or reaches as `module.Class` through a module it
         imports, with the module it names it from, in order, each once."""
-        package = file.parent.relative_to(root).as_posix()
-        found = PythonImports(self._text, package) if file.suffix == ".py" else ScriptImportClauses(self._text, package, path_aliases(file, root))
-        return list(dict.fromkeys(found.references()))
+        return list(dict.fromkeys(self._read_in(file, root).references()))
 
-    def renamed_on_import(self, file: Path) -> dict[str, ClassReference]:
-        """The import of each name the file at file, from the source root, imports, by the name it has here, in a file
-        that gives one another name: `{"Work": ClassReference("work/job", "Job")}` for `from work.job import Job as
-        Work` and `import { Job as Work } from '../work/job'`; none in a file that renames none."""
+    def modules_named(self, file: Path, root: Path) -> dict[str, str]:
+        """Each module the file at file imports whole, by the name its code reaches it through, as a path from the source
+        root: `{"g": "harness/graph/graph"}` for `import harness.graph.graph as g` and for `import * as g from
+        './harness/graph/graph'`; by its dotted name, `harness.graph.graph`, when the import gives it no other. A name
+        a `from` import brings that may be a module of its package is among them."""
+        read = self._read_in(file, root)
+        read.references()
+        return read.modules
+
+    def _read_in(self, file: Path, root: Path) -> "PythonImports | ScriptImportClauses":
+        package = file.parent.relative_to(root).as_posix()
+        return PythonImports(self._text, package) if file.suffix == ".py" else ScriptImportClauses(self._text, package, path_aliases(file, root))
+
+    def renamed_on_import(self, file: Path, root: Path) -> dict[str, ClassReference]:
+        """The import of each name the file at file imports, by the name it has here, in a file that gives one another
+        name: `{"Work": ClassReference("work/job", "Job")}` for `from work.job import Job as Work` and `import { Job as
+        Work } from '../work/job'`; none in a file that renames none."""
         if " as " not in self._text:
             return {}
-        package, python = file.parent.as_posix(), file.suffix == ".py"
-        if python:
-            module_path = PythonImports(self._text, package).module_path
+        module_path = self._read_in(file, root).module_path
+        if file.suffix == ".py":
             clauses = [(module_path(module), _PY_COMMENT.sub("", names)) for module, names in _PY_FROM_IMPORT.findall(self._text)]
         else:
-            module_path = ScriptImportClauses(self._text, package).module_path
             clauses = [(module_path(module), clause.partition("{")[2].partition("}")[0]) for _keyword, clause, module in _JS_FROM.findall(self._text) if "{" in clause]
         items = [(module, _ALIAS.split(item.strip(" \t\n()\\").removeprefix("type "))) for module, names in clauses for item in names.split(",")]
         return {parts[-1].strip(): ClassReference(module, parts[0].strip()) for module, parts in items if parts[0].strip()}
@@ -157,6 +166,11 @@ class QualifiedNames:
         self._text = text
         self._modules: dict[str, str] = {}
 
+    @property
+    def modules(self) -> dict[str, str]:
+        """The module each local is bound to."""
+        return dict(self._modules)
+
     def bind(self, local: str, module: str) -> None:
         """The file reaches module through local, such as `g` for `import harness.graph.graph as g`."""
         self._modules[local] = module
@@ -191,6 +205,11 @@ class PythonImports:
         for listed in _PY_IMPORT.findall(self._text):
             self._bind_imports(listed)
         return found + self._qualified.references()
+
+    @property
+    def modules(self) -> dict[str, str]:
+        """Each module its references read, by the name the file reaches it through."""
+        return self._qualified.modules
 
     def _from_import(self, module: str, names: str) -> List[ClassReference]:
         """The names one `from module import names` brings in. A lower-case name may be a module of its package, which
@@ -239,6 +258,11 @@ class ScriptImportClauses:
                 found.extend(self._clause(keyword, shape, self.module_path(specifier)))
         return found + self._qualified.references()
 
+    @property
+    def modules(self) -> dict[str, str]:
+        """Each module its references read, by the name the file reaches it through."""
+        return self._qualified.modules
+
     def _clause(self, keyword: str, shape: re.Match, module: str) -> List[ClassReference]:
         default, braced, namespace = shape.groups()
         names = [default] if default and keyword == "import" else []
@@ -264,13 +288,13 @@ def path_aliases(file: Path, root: Path) -> dict[str, str]:
     the prefix an import writes and the folder it means, from the source root: a script imports its test support and
     its own source by them as it does by a relative path. An alias of a folder outside the source root, and the
     language adapters' alias, keep their spelling, and so does every import of a file under no tsconfig."""
-    folder = file.parent
-    while folder == root or root in folder.parents:
+    for folder in file.parents:
+        if folder != root and root not in folder.parents:
+            break
         tsconfig = folder / "tsconfig.json"
         if tsconfig.is_file():
             status = tsconfig.stat()
             return dict(_aliases_named_in(str(tsconfig), str(root), (status.st_mtime_ns, status.st_size)))
-        folder = folder.parent
     return {}
 
 
