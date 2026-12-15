@@ -19,6 +19,7 @@ from harness.graph.rules_code import RulesCode
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.kept_findings import FINDINGS_FILE_NAME
 from harness.graph.whole_check import WHOLE_CHECK_FOLDER
+from harness.graph.uses_around import UsesAround
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -114,6 +115,9 @@ def checked_by_names(shop: NamedShop, paths: list[str], checked: str) -> Path:
 with description("a check of one file of a graph opened by names") as self:
     with before.all:
         self.shop = NamedShop({"shop/till.py": TILL, "shop/far.py": FAR})
+        # A folder no reading reads, such as the sessions' records, holding a copy of the till: a search of it for what
+        # the cart declares took a validate of one file over 60 s on this repository, before it timed out (card 5596f56e27ef).
+        (self.shop.root / ".sessions/main/till.py").write_text(TILL, encoding="utf-8")
         self.checked = checked_by_names(self.shop, ["shop/cart.py"], "checked.json")
         self.read = self.shop.names.reads.whole_check.graph.reads.has_read
 
@@ -128,6 +132,10 @@ with description("a check of one file of a graph opened by names") as self:
 
     with it("should leave unread a file that neither uses the named file nor is used by it"):
         expect(self.read(self.shop.root / "shop/far.py")).to(be_false)
+
+    with it("should not search a folder no reading reads for what the named file declares"):
+        graph = self.shop.names.reads.whole_check.graph
+        expect(UsesAround(graph, [self.shop.cart]).files).not_to(contain(self.shop.root / ".sessions/main/till.py"))
 
     with it("should find what is broken in the file it names"):
         expect(broken_in(self.checked)).to(contain(TOO_MANY_PARAMETERS))

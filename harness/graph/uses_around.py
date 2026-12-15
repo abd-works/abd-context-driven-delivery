@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from harness.git.git import Git
+from harness.graph.skipped_folders import CONTEXT_FOLDER, SKIPPED_FOLDERS
 from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
@@ -85,8 +86,17 @@ class UsesAround:
             # The names go in a file of patterns, since a document declares more than a command line holds.
             patterns = Path(held, "names")
             patterns.write_text("\n".join(names) + "\n", encoding="utf-8")
-            found = Git(folder).found("grep", "--no-index", "--exclude-standard", "-l", "-w", "-F", "-f", str(patterns))
+            found = Git(folder).found("grep", "--no-index", "--exclude-standard", "-l", "-w", "-F", "-f", str(patterns), paths=(".", *self._unread_folders(folder)))
         return {whole_path(folder / name) for name in found}
+
+    @staticmethod
+    def _unread_folders(folder: Path) -> list[str]:
+        """The folders no reading reads, as git pathspecs the search leaves out (*skipped_folders*): each skipped name at
+        any depth, and every dot-folder at the top but the one a practice keeps its documents in. The sessions' records
+        alone made a search of this repository for ten names take over 60 s (card 5596f56e27ef)."""
+        dot_folders = [entry.name for entry in folder.iterdir() if entry.is_dir() and entry.name.startswith(".") and entry.name != CONTEXT_FOLDER]
+        names = sorted(SKIPPED_FOLDERS - {CONTEXT_FOLDER})
+        return [*(f":(exclude,glob)**/{name}/**" for name in names), *(f":(exclude){name}" for name in sorted(dot_folders))]
 
 
 class _NamedFile:
