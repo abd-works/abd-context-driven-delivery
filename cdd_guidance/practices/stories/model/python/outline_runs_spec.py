@@ -2,6 +2,7 @@
 the outline's name and the row's cells. ``example.remove`` took the row off the scenarios file and left its scenario in
 the story test (card d8a4494eed73)."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from expects import contain, equal, expect, start_with
@@ -147,8 +148,69 @@ with description("an outline whose Python story test writes each row as a scenar
         with it("should leave the story test as it was"):
             expect(self.project.text_of(TEST)).to(equal(f"{HEAD}{run('white board', 'its cards')}\n{DRAWING}"))
 
-        with it("should say which scenario Python did not find"):
-            expect(self.project.python_failure).to(contain("Open a board by its kind | whiteboard | its cards"))
+        with it("should say which scenario no row names, which one Python looked for, and what to do about it"):
+            expect(self.project.python_failure).to(contain("'Open a board by its kind | white board | its cards'", "'Open a board by its kind | whiteboard | its cards'", "a name of its own"))
+
+    # graph.synch ended on change 3257 for every chat: the row's scenario had been taken out by hand, and the refusal
+    # asked for a name to be given to a scenario that was in no file.
+    with context("with a row's removal waiting in Python until graph.synch, its scenario taken out already"):
+        with before.all:
+            left = FILES[SCENARIOS].replace("| *whiteboard* | `its cards` |\n", "")
+            self.project = BoardsProject({**FILES, SCENARIOS: left, TEST: f"{HEAD}{DRAWING}"}, (REMOVED,), python_passed=0)
+            self.waiting = self.project.synch()
+
+        with it("should leave nothing waiting"):
+            expect(self.waiting).to(equal([]))
+
+        with it("should leave the story test as it was"):
+            expect(self.project.text_of(TEST)).to(equal(f"{HEAD}{DRAWING}"))
+
+    with context("with a row's removal waiting in Python until graph.synch, its scenario called otherwise"):
+        with before.all:
+            left = FILES[SCENARIOS].replace("| *whiteboard* | `its cards` |\n", "")
+            self.project = BoardsProject({**FILES, SCENARIOS: left, TEST: f"{HEAD}{run('white board', 'its cards')}\n{DRAWING}"}, (REMOVED,), python_passed=0)
+            self.waiting = self.project.synch()
+
+        with it("should answer it under waiting, naming the scenario no row names"):
+            expect(" ".join(self.waiting)).to(contain("'Open a board by its kind | white board | its cards'"))
+
+        with it("should leave the story test as it was"):
+            expect(self.project.text_of(TEST)).to(equal(f"{HEAD}{run('white board', 'its cards')}\n{DRAWING}"))
+
+    with context("with a row's removal, then the outline's, waiting in Python until graph.synch"):
+        with before.all:
+            left = FILES[SCENARIOS].partition("#### Scenario Outline")[0]
+            outline_out = replace(waiting("Scenario", OUTLINE, "Open a board by its kind"), position=2)
+            self.project = BoardsProject({**FILES, SCENARIOS: left}, (REMOVED, outline_out), python_passed=0)
+            self.waiting = self.project.synch()
+
+        with it("should take every row's scenario out of the story test"):
+            expect(self.project.text_of(TEST)).not_to(contain("with scenario("))
+
+        with it("should leave nothing waiting"):
+            expect(self.waiting).to(equal([]))
+
+    with context("with a row removed from a chat whose scenario is gone already"):
+        with before.all:
+            self.project = BoardsProject({**FILES, TEST: f"{HEAD}{DRAWING}"})
+            edit(self.project, "example.remove", "example-1")
+
+        with it("should leave the story test as it was"):
+            expect(self.project.text_of(TEST)).to(equal(f"{HEAD}{DRAWING}"))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with a row removed in a batch whose scenario is gone already"):
+        with before.all:
+            self.project = BoardsProject({**FILES, TEST: f"{HEAD}{DRAWING}"})
+            self.answer = self.project.call_from_chat("graph.batch", edits=[{"tool": "example.remove", "arguments": {"file": SCENARIOS, "read_path": f"{OUTLINE}/example-1"}}])
+
+        with it("should take the row out of the scenarios file"):
+            expect((self.answer["failed"], "whiteboard" in self.project.text_of(SCENARIOS))).to(equal((False, False)))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
 
     # An edit of the outline or of one of its steps is an edit of every scenario that runs one of its rows.
     with context("that is renamed"):

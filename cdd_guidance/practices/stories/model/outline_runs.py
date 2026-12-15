@@ -28,12 +28,15 @@ _COLUMN_NAMED = re.compile(r"\$?\{([^}]*)\}|<([^>]*)>")
 
 
 class RunNotFound(LookupError):
-    """A story test writes the rows of an outline as scenarios of their own, and none of them is called by the row an
-    edit changed, as when a person worded one otherwise: its file is left as it was."""
+    """A story test writes the rows of an outline as scenarios of their own, none of them called by the row an edit
+    changed and one, stray, called by no row, as when a person worded the row's otherwise: its file is left as it was."""
 
-    def __init__(self, run: str, files: list[str]) -> None:
-        super().__init__(f"no scenario of {', '.join(files)} is called '{run}', though others of its outline are: give the one that runs that row this name, then synch")
-        self.run, self.files = run, files
+    def __init__(self, run: str, stray: str, file: str) -> None:
+        super().__init__(
+            f"{file} holds no scenario called '{run}', and one, '{stray}', that no row of its outline names: "
+            "if it runs the row changed, rename it to the first; if it runs no row, give it a name of its own, not opening with the outline's; then synch"
+        )
+        self.run, self.stray, self.file = run, stray, file
 
 
 class RunOfNoExample(LookupError):
@@ -41,7 +44,7 @@ class RunOfNoExample(LookupError):
     holds, so what an edit of the outline's steps makes it say is not known: no scenario of the outline is written."""
 
     def __init__(self, run: str, file: str) -> None:
-        super().__init__(f"the scenario '{run}' of {file} is called by no example its outline holds: give it the name of the example it runs, or take it out, then synch")
+        super().__init__(f"the scenario '{run}' of {file} is called by no example its outline holds: give it the name of the example it runs, or, if it runs none, a name of its own, not opening with the outline's; then synch")
         self.run, self.file = run, file
 
 
@@ -87,12 +90,19 @@ class OutlineRuns:
     def scenarios_of(self, outline: Scenario) -> list[Scenario]:
         """The scenario of each row of outline a story test writes so (``scenario_of``). Refused (*RunOfNoExample*)
         when a story test writes one no row gives its name."""
-        rows = {self._path(self.called(example)): example for example in outline.examples.values() if example.outline_row}
-        written = {node.path: node for node in self.of(outline.name)}
-        stray = next((node for path, node in written.items() if path not in rows), None)
-        if stray is not None:
+        if (stray := self._stray(outline)) is not None:
             raise RunOfNoExample(stray.name, stray.places[self._format].file)
-        return [self.scenario_of(rows[path]) for path in written]
+        rows = self._rows(outline)
+        return [self.scenario_of(rows[path]) for path in dict.fromkeys(node.path for node in self.of(outline.name))]
+
+    def _rows(self, outline: Scenario) -> dict[str, Example]:
+        """Each row of outline, by the path of the scenario that runs it."""
+        return {self._path(self.called(example)): example for example in outline.examples.values() if example.outline_row}
+
+    def _stray(self, outline: Scenario) -> Node | None:
+        """The first scenario a story test writes as a row of outline that no row gives its name; none when each is."""
+        rows = self._rows(outline)
+        return next((node for node in self.of(outline.name) if node.path not in rows), None)
 
     def outline_renamed(self, old: str, new: str) -> None:
         """Call the scenario of each row of the outline called old by its new name, the row's cells as they were."""
@@ -114,30 +124,33 @@ class OutlineRuns:
         """The node of each scenario a story test writes a row of the outline called outline as."""
         return [node for node in self._in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == self._story and node.name.startswith(f"{outline}{_PARTED}") and self._format in node.places]
 
-    def renamed(self, run: str, now: str) -> None:
+    def renamed(self, run: str, now: str, outline: Scenario | None = None) -> None:
         """Call the scenario run now, in each story test that writes it, in each list that names it there, and on the
-        graph; nothing once one is called now, as when a later edit of the row was written first. Refused
-        (*RunNotFound*) when the story tests call none of its outline's scenarios run."""
+        graph; nothing once one is called now, as when a later edit of the row was written first, or where no story test
+        writes the row. Refused (*RunNotFound*) as ``_held`` is, for outline, the one that holds the row."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Scenario
 
         if run == now or any(node.path == self._path(now) for node in self.of(now.partition(_PARTED)[0])):
             return
-        held = self._held(run)
+        held = self._held(run, outline)
         for node in held:
             self._names.replayed_as(node.places[self._format].file, run, now)
             Scenario(node.name).rendered_on(node, node.places[self._format], "rename", {"name": now})
         if held:
             MovedInGraph(self._in_graph, held[0].places[self._format].file).renamed({held[0].path: now})
 
-    def taken_out(self, run: str, change: NodeChange) -> bool:
+    def taken_out(self, run: str, change: NodeChange, outline: Scenario | None = None) -> bool:
         """Take the scenario run out of each story test that writes it, for change, the removal of its row, as a
-        scenario's own removal is written there (``Scenario.removed_from_code``); whether each still held it. Refused
-        (*RunNotFound*) as ``renamed`` is."""
+        scenario's own removal is written there (``Scenario.removed_from_code``); whether each still held it, which is
+        so where none writes it, as once a person took it out. Refused (*RunNotFound*) as ``_held`` is, for outline, the
+        one that held the row."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Scenario
 
-        held = self._held(run)
+        held = self._held(run, outline)
+        if not held:
+            return True
         files = {self._format: [node.places[self._format].file for node in held]}
         removal = replace(change, node_path=self._path(run), node_name=run, written_at=RemovalPlaces(code=files))
         return Scenario.removed_from_code(self._graph, removal, self._format)
@@ -162,20 +175,20 @@ class OutlineRuns:
             return run.steps_put_in_code(self._format)
         place = _step_place(change.node_path)
         if change.operation == "remove":
-            return all([run.step_taken_out_in_code(self._format, file, place) for file in files])
+            return all([run.step_gone_from_code(self._format, file, place) or run.step_taken_out_in_code(self._format, file, place) for file in files])
         if change.operation == "move_before":
             return all([run.step_moved_in_code(self._format, file, place, _step_place(change.arguments["other"])) for file in files])
         said = next((each for first in run.steps for each in (first, *first.ands) if each.read_path == f"{run.read_path}/{place}"), None)
         return said is not None and step is not None and step.rendered_in_code(said.read_path, self._format, "step_said", {"keyword": said.keyword, "text": said.text})
 
-    def _held(self, run: str) -> list[Node]:
-        """The node of the scenario run in each story test; refused (*RunNotFound*) when others of its outline are
-        written and it is not."""
+    def _held(self, run: str, outline: Scenario | None) -> list[Node]:
+        """The node of the scenario run in each story test; none where no story test writes it. Refused (*RunNotFound*)
+        when none does and one is written as a row of outline that no row gives its name, since that is most likely run,
+        worded otherwise; outline is none where it has left the scenarios file too, and then nothing tells which is."""
         path = self._path(run)
-        others = self.of(run.partition(_PARTED)[0])
-        held = [node for node in others if node.path == path]
-        if others and not held:
-            raise RunNotFound(run, sorted({node.places[self._format].file for node in others}))
+        held = [node for node in self.of(run.partition(_PARTED)[0]) if node.path == path]
+        if not held and outline is not None and (stray := self._stray(outline)) is not None:
+            raise RunNotFound(run, stray.name, stray.places[self._format].file)
         return held
 
     def _path(self, run: str) -> str:

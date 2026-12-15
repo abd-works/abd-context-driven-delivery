@@ -25,6 +25,7 @@ from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads
 from cdd_guidance.practices.stories.model.opened_sections import OpenedSections
+from cdd_guidance.practices.stories.model.own_story_test import OwnStoryTest
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
 from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
@@ -586,16 +587,105 @@ class OpenedStoryMap(OpenedSections):
         tested_in = self._story_test_formats(story)
         if not tested_in:
             raise StoryMapEditRefused(story, "write_missing_scenarios", f"no story test writes {story.name}, or a story beside it in {self.file}, so its scenarios have nowhere to go")
-        left = [scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)]
+        return self._scenarios_left_told([scenario for scenario in story.scenarios if any(scenario.tested_apart_from(format) for format in tested_in)])
+
+    def _scenarios_left_told(self, left: list[StoryNode]) -> StoryMap:
+        """The map as the graph holds it, ``scenarios_left`` naming each scenario of left and the test that covers it."""
         self.scenarios_left = "; ".join(f"{scenario.name}, tested by {', '.join(scenario.test_files)}" for scenario in left)
         # What is left is said by the answer of this write alone, so the map is not kept for the next call.
         return self._made_from_graph() if left else self._shown_as_held()
 
+    def story_test_told(self, story: StoryNode, language: str) -> StoryMap:
+        """The map as the graph holds it, before language, a code format, writes story's own story test
+        (``story_test_made``). Refused (*StoryMapEditRefused*) when the map shows none of story's scenarios, Stories
+        writes no story test in language, the session has it switched off, or a story test in it writes story."""
+        format = self._story_test_format(story, "make_story_test", language)
+        if not story.scenarios:
+            raise StoryMapEditRefused(story, "make_story_test", f"{self.file} holds no scenario of {story.name}: open it from its scenarios file")
+        tested = sorted(self._story_tests_naming(story, format))
+        path, _ = self._own_story_test(story, format).written(set())
+        if tested or long_path(self._root_of_files / path).exists():
+            raise StoryMapEditRefused(story, "make_story_test", f"{', '.join(tested) or path} writes it already: story.write_missing_scenarios writes there what it lacks")
+        return self._scenarios_left_told([scenario for scenario in story.scenarios if scenario.tested_apart_from(format)])
+
+    def story_test_made(self, story: StoryNode, format: str) -> bool:
+        """Write story's own story test in format, in the story's folder under ``story_tests``, with each scenario no
+        ``Test:`` line gives another test (*OwnStoryTest*), and have the graph read it; nothing once one writes story."""
+        if self._story_tests_naming(story, format):
+            return True
+        path, text = self._own_story_test(story, format).written({scenario.name for scenario in story.scenarios if scenario.tested_apart_from(format)})
+        file = long_path(self._root_of_files / path)
+        if file.exists():
+            return False
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8", newline="")
+        self.story_tests_read_again([path])
+        return True
+
+    def story_test_removal_told(self, story: StoryNode, language: str, with_code: bool) -> StoryMap:
+        """The map as the graph holds it, before language, a code format, takes story's own story test away
+        (``story_test_taken_away``). Refused (*StoryMapEditRefused*) when no story test in language writes story, one
+        writes another story too, or, without with_code, a step of it holds code."""
+        format = self._story_test_format(story, "remove_story_test", language)
+        files = sorted(self._story_tests_naming(story, format))
+        if not files:
+            raise StoryMapEditRefused(story, "remove_story_test", f"no story test in {format} writes {story.name}")
+        if shared := sorted({block.node.places[format].file for block in self.story_names_in(format).last_naming(story.read_path, "")}):
+            raise StoryMapEditRefused(story, "remove_story_test", f"{', '.join(shared)} holds scenarios other files run, which would no longer load: remove each scenario of {story.name} instead (scenario.remove)")
+        own = self._own_story_test(story, format)
+        for file in files:
+            path = self._root_of_files / file
+            text = "".join(self._session.graph.file_texts.of(path))
+            if others := own.other_stories(path, text):
+                raise StoryMapEditRefused(story, "remove_story_test", f"{file} writes {', '.join(others)} too: remove each scenario of {story.name} instead (scenario.remove)")
+            if not with_code and (coded := own.steps_with_code(path, text)):
+                raise StoryMapEditRefused(story, "remove_story_test", f"{file} holds the code of {len(coded)} steps, the first '{coded[0]}', which would be lost: ask again with with_code true to remove it too")
+        return self._shown_as_held()
+
+    def story_test_taken_away(self, story: StoryNode, format: str) -> bool:
+        """Take each story test of format that writes story off the disk, and off the graph; nothing once none does."""
+        files = sorted(self._story_tests_naming(story, format))
+        texts = self._session.graph.file_texts
+        # A write of one still held would put it back once the writes held are made.
+        texts.write_held()
+        for file in files:
+            long_path(self._root_of_files / file).unlink(missing_ok=True)
+        self.story_tests_read_again(files)
+        return True
+
+    def _story_test_format(self, story: StoryNode, operation: str, language: str) -> str:
+        """The code format language names, refused for operation when Stories writes no story test in it or the session
+        has it switched off."""
+        formats = self._code_formats()
+        if language not in formats:
+            raise StoryMapEditRefused(story, operation, f"Stories writes no story test in {language or 'a language with no name'}: choose from {', '.join(formats)}")
+        if language not in story.formats_active:
+            raise StoryMapEditRefused(story, operation, f"{language} is switched off in this session: switch it on first")
+        return language
+
+    def _story_tests_naming(self, story: StoryNode, format: str) -> set[str]:
+        """Each story test of format that writes story, or names it in its scenarios, as a shared story file does."""
+        return {place.file for _, place in self.code_places_of(story.read_path, format)} | {block.node.places[format].file for block in self.story_names_in(format).last_naming(story.read_path, "")}
+
+    def _own_story_test(self, story: StoryNode, format: str) -> OwnStoryTest:
+        reading = self._practice.reading
+        node = reading.in_graph.node_at_path(story.read_path)
+        file = self._path.resolve().relative_to(self._root_of_files.resolve()).as_posix()
+        return OwnStoryTest(self._practice.formats.adapter_class(format), story, file, reading.story_tree.order_of(node) if node is not None else "")
+
+    @property
+    def _root_of_files(self) -> Path:
+        """The folder the graph names its files from."""
+        return Path(self._practice.reading.in_graph.source_root)
+
     def _story_test_formats(self, story: StoryNode) -> list[str]:
         """Each code format a story test writes story in, or names a story beside it in (*StoryNamesInCode*)."""
+        return [format for format in self._code_formats() if self.code_places_of(story.read_path, format) or self.story_names_in(format).last_naming(story.read_path, "") or self.story_names_in(format).last_beside(story)]
+
+    def _code_formats(self) -> list[str]:
+        """Each code format Stories writes story tests in."""
         languages = {Path(ending).suffix for reader in self._story_files.code_readers for ending in reader.story_file_suffixes}
-        formats = sorted({Format.from_extension(suffix).name for suffix in languages})
-        return [format for format in formats if self.code_places_of(story.read_path, format) or self.story_names_in(format).last_naming(story.read_path, "") or self.story_names_in(format).last_beside(story)]
+        return sorted({Format.from_extension(suffix).name for suffix in languages})
 
     def _scenarios_file_joined(self, left: Path, into: Path) -> str:
         """Take left, a scenarios file a move of scenarios into into left heading no story, off the disk, once into writes

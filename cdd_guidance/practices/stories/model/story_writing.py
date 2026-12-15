@@ -56,6 +56,9 @@ class StoryFilePlace:
     stories: List[Story]
     epic_folder: str
     examples_folder: str
+    story_order: str = ""
+    """Where the first story comes on the story map, where epic is read from a scenarios file, which holds that story
+    alone and so says nothing of its place (*StoryTree* ``order_of``); empty where epic is the map's own."""
 
     @property
     def folder(self) -> str:
@@ -66,7 +69,7 @@ class StoryFilePlace:
     def orders(self) -> str:
         """Where the file comes among the story files of the map: its epic's order, then its first story's place
         among the epic's stories, so the files are read back in the map's order whatever their names."""
-        return f"{self.epic.order_path()}.{self.epic.stories.index(self.stories[0]) + 1}"
+        return self.story_order or f"{self.epic.order_path()}.{self.epic.stories.index(self.stories[0]) + 1}"
 
 
 def as_read(written: Optional[WrittenBlock], language: Optional[CodeLanguage], key: WrittenKey) -> Optional[WrittenBlock]:

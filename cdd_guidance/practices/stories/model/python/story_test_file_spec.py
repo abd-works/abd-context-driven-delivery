@@ -1,0 +1,194 @@
+"""A story's own story test in code, made from a chat for a story no story test writes (``story.make_story_test``), and
+taken away again (``story.remove_story_test``): no node tool made or removed one, so an agent wrote the file by hand
+(card d8a4494eed73)."""
+
+from pathlib import Path
+
+from expects import contain, equal, expect
+from mamba import after, before, context, description, it
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
+
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
+
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
+
+FOLDER = "story_tests/show-boards/open-boards/close-any-board"
+SCENARIOS = f"{FOLDER}/close_any_board_story.test.md"
+TEST = f"{FOLDER}/close_any_board_story.test.py"
+TYPESCRIPT = f"{FOLDER}/close_any_board_story.test.ts"
+SHARED = f"{FOLDER}/close-any-board.story.shared.py"
+SHARED_TEXT = (
+    'from story_test import SharedStories, then, when\n\nshared_stories = SharedStories("Open Boards")\n\n\n'
+    '@shared_stories.scenario("Close Any Board", "Close a board")\ndef _(s):\n'
+    '    with when("the Person closes the board"):\n        s.close_board()\n    with then("the list of boards shows"):\n        s.expect_list()\n'
+)
+STORY = "show-boards/open-boards/close-any-board"
+STORY_MAP = "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n### (S) Person --> Close Any Board\n"
+FILES = {
+    MAP_FILE: STORY_MAP,
+    SCENARIOS: (
+        "# Sub-epic: Open Boards\n\n## Story: Close Any Board\n\n#### Scenario: Close a board\n\n*When* the Person closes the board  \n*Then* the list of boards shows\n\n"
+        "#### Scenario: Fade the board out\n\nTest: `app/src/board/fade.spec.ts`.\n\n*When* the Person closes the board  \n*Then* the board fades out\n"
+    ),
+}
+MADE = (
+    "from __future__ import annotations\n\nfrom story_test import and_, background, but_, given, scenario, story, then, when\n\n# Epic: Open Boards\n# Orders: 0.0.0.2\n\n"
+    '# Story: Close Any Board\n# Actor: Person\nwith story("Close Any Board"):\n    with scenario("Close a board"):\n'
+    '        with when("the Person closes the board"):\n            raise NotImplementedError\n        with then("the list of boards shows"):\n            raise NotImplementedError\n'
+)
+
+
+def asked(project: BoardsProject, tool: str, **arguments) -> dict:
+    return project.call_from_chat(tool, **{"file": SCENARIOS, "read_path": STORY, "language": "python", **arguments})
+
+
+def refusal(project: BoardsProject, tool: str, **arguments) -> str:
+    try:
+        asked(project, tool, **arguments)
+    except Exception as refused:
+        return str(refused)
+    return ""
+
+
+with description("a story's own story test in Python") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+
+    with context("made for a story no story test writes"):
+        with before.all:
+            self.project = BoardsProject(FILES)
+            self.answer = asked(self.project, "story.make_story_test")
+
+        with it("should write the story's scenarios in the story's folder, each step failing until its code is written"):
+            expect(self.project.text_of(TEST)).to(equal(MADE))
+
+        with it("should say which scenario it left to a test in another language"):
+            expect(self.project.sent["scenarios_left"]).to(contain("Fade the board out", "app/src/board/fade.spec.ts"))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+        with context("and made again"):
+            with before.all:
+                self.refused = refusal(self.project, "story.make_story_test")
+
+            with it("should be refused, naming the file that writes the story"):
+                expect(self.refused).to(contain(TEST))
+
+        with context("and a step of the story then renamed"):
+            with before.all:
+                self.project.call_from_chat("step.rename", file=SCENARIOS, read_path=f"{STORY}/close-a-board/step-2", name="every board shows")
+
+            with it("should write the step there"):
+                expect(self.project.text_of(TEST)).to(equal(MADE.replace("the list of boards shows", "every board shows")))
+
+        with context("and then removed"):
+            with before.all:
+                asked(self.project, "story.remove_story_test")
+
+            with it("should take the file away and leave the scenarios file"):
+                expect(sorted(path.name for path in (self.project.root / FOLDER).iterdir())).to(equal(["close_any_board_story.test.md"]))
+
+            with it("should fail in Python for nothing"):
+                expect(self.project.python_failure).to(equal(""))
+
+        with context("and then removed and made once more"):
+            with before.all:
+                asked(self.project, "story.make_story_test")
+
+            with it("should write it as at first"):
+                expect(self.project.text_of(TEST)).to(contain('with scenario("Close a board"):'))
+
+    with context("asked for where none can be made or removed"):
+        with before.all:
+            self.project = BoardsProject(FILES)
+            self.from_the_map = refusal(self.project, "story.make_story_test", file=MAP_FILE)
+            self.in_ruby = refusal(self.project, "story.make_story_test", language="ruby")
+            self.removed = refusal(self.project, "story.remove_story_test")
+
+        with it("should be refused from the story map, which shows no scenario, naming the file to open the story from"):
+            expect(self.from_the_map).to(contain("open it from its scenarios file"))
+
+        with it("should be refused in a language Stories writes no story test in, naming those it writes"):
+            expect(self.in_ruby).to(contain("ruby", "python"))
+
+        with it("should be refused a removal, saying no story test writes the story"):
+            expect(self.removed).to(contain("no story test in python writes Close Any Board"))
+
+    with context("that holds code a person wrote, removed"):
+        with before.all:
+            self.written = MADE.replace("            raise NotImplementedError\n", "            close_board()\n", 1)
+            self.project = BoardsProject({**FILES, TEST: self.written})
+            self.refused = refusal(self.project, "story.remove_story_test")
+
+        with it("should be refused, naming a step whose code would be lost"):
+            expect(self.refused).to(contain("the Person closes the board", "with_code"))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text_of(TEST)).to(equal(self.written))
+
+        with context("and removed with its code"):
+            with before.all:
+                asked(self.project, "story.remove_story_test", with_code=True)
+
+            with it("should take the file away"):
+                expect((self.project.root / TEST).exists()).to(equal(False))
+
+    with context("that writes another story too, removed"):
+        with before.all:
+            project = BoardsProject({**FILES, TEST: f'{MADE}\nwith story("Open Any Board"):\n    pass\n'})
+            self.refused = refusal(project, "story.remove_story_test")
+
+        with it("should be refused, naming the other story"):
+            expect(self.refused).to(contain("Open Any Board"))
+
+    with context("that is a shared story file other files run, removed"):
+        with before.all:
+            project = BoardsProject({**FILES, SHARED: SHARED_TEXT})
+            self.refused = refusal(project, "story.remove_story_test", with_code=True)
+            self.kept = project.text_of(SHARED)
+
+        with it("should be refused, saying other files run it"):
+            expect(self.refused).to(contain(SHARED, "other files run"))
+
+        with it("should leave it as it was"):
+            expect(self.kept).to(equal(SHARED_TEXT))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()
+
+
+with description("a story's own story test in TypeScript") as self:
+    with before.all:
+        self.made_describe = SPEC_FOLDERS.since()
+        self.project = BoardsProject(FILES)
+        self.switched_off = refusal(self.project, "story.make_story_test", language="typescript")
+        self.project.call_from_chat("story-map.activate_format", file=SCENARIOS, format="typescript")
+        asked(self.project, "story.make_story_test", language="typescript")
+        self.written = self.project.text_of(TYPESCRIPT)
+        asked(self.project, "story.remove_story_test", language="typescript")
+
+    with it("should be refused while the session has TypeScript switched off, saying so"):
+        expect(self.switched_off).to(contain("typescript is switched off"))
+
+    with it("should be written with its scenarios"):
+        expect(self.written).to(contain("story('Close Any Board'", "scenario('Close a board'"))
+
+    with it("should write no Python story test"):
+        expect((self.project.root / TEST).exists()).to(equal(False))
+
+    with it("should be gone once removed"):
+        expect((self.project.root / TYPESCRIPT).exists()).to(equal(False))
+
+    with after.all:
+        made = getattr(self, "made_describe", None)
+        if made is not None:
+            made.remove()
+        OPEN_PROJECTS.close_all()

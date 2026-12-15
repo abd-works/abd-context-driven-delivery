@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -100,7 +101,8 @@ class BoardsProject:
     def call_from_chat(self, tool: str, **arguments):
         """tool called as an agent in a chat calls it: answered while the call is being answered, and its writes in the
         other formats made after its answer, before this returns."""
-        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True))
+        # A batch answers each of its edits through the host answering it.
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=SimpleNamespace(checkout_toolsets=self.server), answers_a_chat=True))
         with CALLS_BEING_ANSWERED.answering(call):
             answered = self.server.answer(tool, call)
             answer = json.loads(json.dumps(answered, default=data_of))
