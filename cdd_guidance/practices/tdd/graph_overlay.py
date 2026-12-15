@@ -50,6 +50,8 @@ _SCRIPT_CONSTRUCTOR = "constructor"
 _CAPITALISED_WORD = re.compile(r"\b[A-Z]\w+")
 # The node types a test file's code calls or reads.
 _CALLED_TYPES = ("Operation", "Property")
+# What a member declares of the class a call chained after it is looked up on.
+_TYPE_FACTS = ("return_type", "value_type", "type_hint")
 # Each word a test file's text writes, kept by the text: a test file whose words name nothing Clean Engineering holds
 # reaches none of it, so it is not walked (``TestFileCalls._names_held``).
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
@@ -434,9 +436,11 @@ class WalkedTestFile:
 
     def found_again(self, in_graph, held: set[int]) -> WalkedTestFile:
         """This walk with each member no longer held, by its id among held, moved to the node of its identity in_graph
-        read in its place, of the same type. A refresh reads every node of a changed file again, and a test calls a member
-        by its identity, which a body written again does not change; one gone, or of another type, is left, and the file
-        is walked again. This is the one rule by which a walk follows the nodes a refresh read again. A check of graph.py
+        read in its place, of the same type and the same declared type (``_TYPE_FACTS``). A refresh reads every node of a
+        changed file again, and a test calls a member by its identity, which a body written again does not change; one
+        gone, of another type or declaring another return or value type, is left, and the file is walked again, since a
+        call chained after it is looked up on the class it now returns. This is the one rule by which a walk follows
+        the nodes a refresh read again. A check of graph.py
         walked every test file calling a Graph member again after a change elsewhere in it, 8 to 21 s (card
         6d6f0b9bd93e)."""
         moved: dict[int, Node] = {}
@@ -444,7 +448,7 @@ class WalkedTestFile:
             if id(member) in held:
                 continue
             now = in_graph.node(member.node_id)
-            if now is not None and id(now) in held and now.type == member.type:
+            if now is not None and id(now) in held and now.type == member.type and all(now.get_fact(fact) == member.get_fact(fact) for fact in _TYPE_FACTS):
                 moved[id(member)] = now
         return self.moved(moved) if moved else self
 
