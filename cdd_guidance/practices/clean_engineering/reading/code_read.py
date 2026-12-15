@@ -16,6 +16,7 @@ from harness.annotations.name import Name
 from harness.graph.kept_scans import KeptScans
 from harness.graph.skipped_folders import skips_folder
 from harness.graph.edge import NAMED_ON_FACT
+from harness.graph.file_node import HOLDS
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.location import Location
 from harness.graph.saved_graph import WRITTEN_IN_FACT
@@ -746,6 +747,17 @@ class ClassJoins:
         dropped = [held, *owned, *parameters]
         self._in_graph.drop(dropped)
         self._in_graph.edge_index.drop_touching(dropped)
+        self._drop_emptied_document(relative)
+
+    def _drop_emptied_document(self, relative: str) -> None:
+        """Drop the File node of the document at relative once it holds no node, its last class joined to its code: a
+        graph opened by names reads a document before the code its cards describe, and a read of the two together holds
+        no File node for a document whose every class code declares (card 7a4bfdc236ea)."""
+        document = self._in_graph.file_node(relative)
+        if document is None or any(self._in_graph.holds_this(edge.child) for edge in self._graph.edges.from_parent(HOLDS, document)):
+            return
+        self._in_graph.drop([document])
+        self._in_graph.edge_index.drop_touching([document])
 
 
 def _is_scanned(folder: Path, root: Path) -> bool:

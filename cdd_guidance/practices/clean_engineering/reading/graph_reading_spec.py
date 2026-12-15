@@ -1050,6 +1050,24 @@ with description("Clean Engineering reading the classes its model documents desc
         with it("should mark the class as one a model document describes, not one code declares"):
             expect(self.ledger and self.ledger.get_fact(DESCRIBED_FACT)).to(be_true)
 
+    # Card 7a4bfdc236ea: a graph opened by names reads a model document before the code its cards describe, so the
+    # document's File node held the classes until the code joined them, and stayed, holding nothing, where a read of the
+    # two together holds none: every edit of the document's cards then left the graph unlike a fresh read.
+    with context("with the model document read before the code that declares its class and every member of its card"):
+        with before.all:
+            card = "# shop\n\n## Ledger <<Entity>>\n\n------\n----\n+ record(entry: str): str\n"
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/.context/shop-model.md": card})
+            (self.fixture.root / "shop" / "ledger.py").write_text(_LEDGER_CODE, encoding="utf-8")
+            checked = Path(SPEC_FOLDERS.made(prefix="checked-")) / "checked.json"
+            self.fixture.practice.reading.graph.reads.refreshed([str(self.fixture.root / "shop" / "ledger.py")], checked)
+
+        with it("should hold the class once, at its code"):
+            expect([node.source.file for node in _classes(self.fixture)]).to(equal(["shop/ledger.py"]))
+
+        with it("should hold no File node of the document, as a read of the document and the code together holds none"):
+            files = [node.source.file for node in self.fixture.practice.reading.in_graph.nodes("File")]
+            expect(files).not_to(contain("shop/.context/shop-model.md"))
+
     with context("with code that declares a class of the card's name in a folder its own model document describes"):
         with before.all:
             self.fixture = practice_from_files(
