@@ -315,7 +315,8 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         cells = {str(shape.id): cell for shape in board.shapes if (cell := _BoardCell(shape)).role}
         cells = cells if any(cell.role == "epic" for cell in cells.values()) else {}
         boxes = {str(element.id): place for element in board.whole_elements if (place := _place_seen(element)) is not None}
-        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()))
+        worded = frozenset(str(element.id) for element in board.whole_elements if str(element.record.get("text") or "").strip())
+        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), worded=worded)
 
     room: Optional[RoomMade] = None
     """The room made on that board for new bars; none while it stands as it was."""

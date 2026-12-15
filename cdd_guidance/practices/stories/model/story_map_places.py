@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 from bisect import bisect_left
-from typing import Callable, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
+from typing import Callable, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import BarsInColumns, DiagramStoryCell, DiagramStoryMap, LaidOutEpic, LaidOutStory
 from cdd_guidance.practices.stories.model.story_map import Epic, Story
@@ -14,16 +14,21 @@ from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
 from harness.guidance.practice_formats import PartDrawnWhole
 from harness.whiteboard import Box
 
+# How much higher than a card a frame round it is drawn to have a line for words of its own, such as its title.
+_LINE_OF_WORDS = 20
+
 
 class HeldStoryMap(NamedTuple):
     """The story map drawing a render is drawn over, as it stood: the cell of each bar, card, actor and estimate it held,
     by its id, the box of every element on its page, a person's own too, the drawing a render makes of the map it reads
-    back as, with no drawing before it, and the container each element a person put in one is in."""
+    back as, with no drawing before it, the container each element a person put in one is in, and the elements that say
+    words."""
 
     cells: Dict[str, DiagramStoryCell]
     boxes: Dict[str, Box]
     laid_out: "Callable[[], HeldStoryMap]"
     containers: Dict[str, str] = {}
+    worded: FrozenSet[str] = frozenset()
 
     @property
     def places(self) -> List[tuple]:
@@ -36,11 +41,12 @@ class HeldStoryMap(NamedTuple):
 
     @property
     def frames(self) -> Set[str]:
-        """Each element of the person's drawn round a bar or a card, which stands in no card's way."""
+        """Each element of the person's drawn round a bar or a card, which stands in no card's way. One whose words have
+        no line of their own above or below what it is drawn round is none: a card put in it would cover them."""
         drawn = [cell.box for cell in self.cells.values()]
         narrowest = min((box.w for box in drawn), default=0)
         own = ((name, box) for name, box in self.boxes.items() if name not in self.cells and box.w >= narrowest)
-        return {name for name, box in own if any(_is_round(box, each) for each in drawn)}
+        return {name for name, box in own if any(_is_round(box, each) and (name not in self.worded or box.h >= each.h + _LINE_OF_WORDS) for each in drawn)}
 
 
 class MapPart(NamedTuple):

@@ -578,7 +578,7 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             while holder:
                 boxes[name] = boxes[name].shifted(vertices[holder].box.x, vertices[holder].box.y)
                 holder = containers.get(holder, "")
-        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), containers)
+        return HeldStoryMap(cells, boxes, lambda: cls.held_in(cls().parse(text).save()), containers, frozenset(name for name, cell in vertices.items() if cell.label.strip()))
 
     # Where the cells of the drawing this one replaces stood; none while the map is drawn afresh.
     kept_places: Optional[_KeptPlaces] = None

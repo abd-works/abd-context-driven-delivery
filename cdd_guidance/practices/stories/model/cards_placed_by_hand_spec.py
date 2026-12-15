@@ -327,3 +327,17 @@ with description("the drawings of a story map whose cards a person moved, drawn 
             expect(moved).to(equal([{ESTIMATE}] * 2))
             bars = [(again.boxes["Check Out"], again.boxes[ESTIMATE]) for again, _ in self.dragged]
             expect([bar.x <= estimate.x < _right(bar) for bar, estimate in bars]).to(equal([True] * 2))
+
+    with context("with a note a person drew round a card, no higher than it, and an estimate or a card added beside that card"):
+        with before.all:
+            self.noted = []
+            for drawn in self.by_hand:
+                card = drawn.boxes["Count Books"]
+                held = drawn.with_cards_moved({}, {NOTE: Box(card.x - 4, card.y - 2, 4 * card.w, card.h + 4)})
+                self.noted += [(held.again(markdown), held, words) for markdown, words in ((COUNT_STOCK_ESTIMATED, ESTIMATE), (STORY_MAP + WRAP, "Wrap Gift"))]
+
+        with it("should put what is added where it covers none of the note's words"):
+            expect([again.boxes[words].overlaps(again.boxes[NOTE]) for again, _, words in self.noted]).to(equal([False] * 4))
+
+        with it("should move nothing"):
+            expect([set(again.moved_from(held).values()) for again, held, _ in self.noted]).to(equal([{(0, 0)}] * 4))
