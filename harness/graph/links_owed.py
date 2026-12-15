@@ -31,6 +31,11 @@ class LinksOwed:
         with self._guard:
             return bool(self._practices)
 
+    def owes_any(self, practices: set[str]) -> bool:
+        """Whether a practice keyed in practices owes its links."""
+        with self._guard:
+            return not self._practices.isdisjoint(practices)
+
     @property
     def files(self) -> list[Path]:
         """The files the refreshes that owe links read, each once."""

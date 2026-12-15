@@ -729,11 +729,35 @@ class GraphReads:
                 rebuilt = self._names_read_again(folder)
                 self._unchecked -= set(practices or graph.practices.roots_by_key)
         self.open_files(files or [])
-        if practices is None:
-            # A call naming no practice, such as a view drawing the whole graph, finds every practice linked.
+        if practices is None or self._owes_links_to(practices):
+            # A call naming no practice, such as a view drawing the whole graph, finds every practice linked, and a call
+            # naming a practice that owes its links finds it linked.
             with self.taken():
                 self._owed_links_made()
         return rebuilt
+
+    def _owes_links_to(self, practices: list[str]) -> bool:
+        """Whether a practice keyed in practices, or one they read after, owes its links (*LinksOwed*): a call naming
+        it right after an edit's read would see it without its links to what that read read, so a node tool following
+        a link could fail or edit the wrong node (card 204fa5da6bd6). Clean Engineering, read before every practice that
+        owes, owes none."""
+        owed = self._graph.build.links_owed
+        return owed.owed and owed.owes_any(self._with_practices_read_before(practices))
+
+    def _with_practices_read_before(self, practices: list[str]) -> set[str]:
+        """The keys of practices and of each open practice they read after (``PracticeReading.reads_after``), and so on."""
+        graph = self._graph
+        keys: set[str] = set()
+        left = list(practices)
+        while left:
+            key = left.pop()
+            if key in keys:
+                continue
+            keys.add(key)
+            practice = graph.practices.opened.get(key)
+            if practice is not None:
+                left.extend(found for kind in practice.reading.reads_after if (found := graph.practices.key_of(kind)) is not None)
+        return keys
 
     def _names_read_again(self, folder: Path) -> GraphRebuilt | None:
         """Read again what changed of the files the graph has read, and the files of names added since; open the graph
@@ -1043,6 +1067,7 @@ class GraphReads:
         if held_before:
             with self._taken_beside_views():
                 self._rest_waited_for_unless_shown(practices, held_before)
+                self._owed_links_made_for(practices)
                 with self._graph.build.editing_in_place():
                     yield
             return
@@ -1055,6 +1080,7 @@ class GraphReads:
                     # A whole read began while this thread waited for the turn: the turn is let go for the wait too.
                     continue
                 self._rest_waited_for_unless_shown(practices, held_before)
+                self._owed_links_made_for(practices)
                 with self._graph.build.editing_in_place():
                     yield
                 return
@@ -1127,7 +1153,10 @@ class GraphReads:
         """Have the links refreshes for edits owe made (*LinksOwed*): for a chat's call, on a thread of its own once the
         call lets the graph's reads go, giving way to every call waiting for them, so an edit answers without reading
         every practice that links to the file it opened (card 68a06042552d); for any other caller, such as a spec or a
-        command, at once, so its next read finds every practice linked. Only a graph opened by names owes links."""
+        command, at once, so its next read finds every practice linked. Only a graph opened by names owes links. The
+        build reads in this process, as every build of a graph opened by names does, so it lets no reads go while it
+        runs (``BuildTask.lets_reads_go`` is for a worker's build): it gives way before it starts, and a call arriving
+        during it waits for it, about 0.07 s on this repository."""
         if not self.opened_by_names:
             return
         owed = self._graph.build.links_owed
@@ -1157,11 +1186,21 @@ class GraphReads:
         if not self.opened_by_names or not graph.build.links_owed.owed:
             return
         owed = graph.build.links_owed
+        scope = graph.scope
         try:
             graph.scope = graph.scope.refreshing([str(path) for path in owed.files])
             self._build_or_mark_stale(BuildTask(BuildStep.LINK, checks=False))
         finally:
+            # The scope of the read the caller made stays the graph's, as a call naming DDD after an edit reads it.
+            graph.scope = scope
             owed.settled()
+
+    def _owed_links_made_for(self, practices: list[str] | None) -> None:
+        """Make the links owed first (``_owed_links_made``) for an edit of the nodes of practices when one of them, or
+        one they read after, owes them (``_owes_links_to``); an edit naming none goes on as the block holding the
+        graph's reads decided."""
+        if practices is not None and self._owes_links_to(practices):
+            self._owed_links_made()
 
     def catch_up(self) -> None:
         """After a restart, read every file changed since the graph was saved, in every practice, after this call

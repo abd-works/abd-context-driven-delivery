@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Iterator
 from unittest.mock import patch
 
-from expects import be_empty, be_false, be_true, contain, equal, expect
+from expects import be, be_empty, be_false, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -16,6 +16,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import GraphBuild
+from harness.graph.links_owed import LinksOwed
 from harness.graph.practice_reading import PracticeReading
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -226,6 +227,76 @@ with description("a file a chat's edit opens on a graph opened by names") as sel
 
         with it("should read every practice that links to the code after the edit answers"):
             expect(self.read.keys[len(self.before_answer):]).to(contain("ddd", "stories", "ux"))
+
+    # Card 204fa5da6bd6, the review of 68a06042552d: a call naming DDD right after the edit's answer, before the thread
+    # making the owed links ran, saw DDD without its links to the code, so a node tool following a link could fail or
+    # edit the wrong node.
+    with context("that is code, then made current for a call naming DDD before the owed links are made") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.read = read = PracticesRead()
+            with read.counted():
+                with patch.object(LinksOwed, "starts_thread", return_value=False):
+                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                        self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                        self.owed_before = self.shop.graph.build.links_owed.owed
+                        self.scope_before = self.shop.graph.scope
+                        self.before_call = len(self.read.keys)
+                        self.shop.graph.reads.current(False, ["ddd"])
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should owe DDD its links once the edit answers"):
+            expect(self.owed_before).to(be_true)
+
+        with it("should read DDD again for the call before it answers"):
+            expect(self.read.keys[self.before_call:]).to(contain("ddd"))
+
+        with it("should owe no practice its links when the call answers"):
+            expect(self.shop.graph.build.links_owed.owed).to(be_false)
+
+        with it("should leave the graph's scope as the edit left it"):
+            expect(self.shop.graph.scope).to(be(self.scope_before))
+
+    with context("that is code, then a node of DDD edited before the owed links are made") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.read = read = PracticesRead()
+            with read.counted():
+                with patch.object(LinksOwed, "starts_thread", return_value=False):
+                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                        self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                        self.before_edit = len(self.read.keys)
+                        reads = self.shop.graph.reads
+                        with reads.unchanging(["ddd"]):
+                            self.owed_in_edit = self.shop.graph.build.links_owed.owed
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should owe no practice its links while the edit is made"):
+            expect(self.owed_in_edit).to(be_false)
+
+        with it("should read DDD again before the edit is made"):
+            expect(self.read.keys[self.before_edit:]).to(contain("ddd"))
+
+    with context("that is code, then a node of Clean Engineering edited before the owed links are made") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            with patch.object(LinksOwed, "starts_thread", return_value=False):
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                    self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                    reads = self.shop.graph.reads
+                    with reads.unchanging(["clean_engineering"]):
+                        self.owed_in_edit = self.shop.graph.build.links_owed.owed
+
+        with after.all:
+            self.shop.removed()
+
+        # Clean Engineering reads before every practice that owes, so its edit waits for none of their links.
+        with it("should still owe the practices that read after it their links while the edit is made"):
+            expect(self.owed_in_edit).to(be_true)
 
     with context("that is a story's scenarios") as self:
         with before.all:
