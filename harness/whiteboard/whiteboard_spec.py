@@ -501,6 +501,10 @@ with description("an element's id"):
         board = Whiteboard.from_text(board_of_two_cards().save())
         expect(board.element("story.a1").id.role).to(equal("story"))
 
+    with it("should tell an id a render gives from one a person's element has"):
+        ids = ["story.user.0aedc74188", "lane.0aedc74188~2", "person-note", "order", "note.draft"]
+        expect([written for written in ids if ElementId.read(written).is_given_by_a_render]).to(equal(ids[:2]))
+
 
 with description("a board drawn over the file it replaces"):
     with it("should keep each element where the file had it"):

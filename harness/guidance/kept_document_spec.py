@@ -343,3 +343,20 @@ with description("a document rendered onto one that is already there") as self:
             worded = {"type": "text", "text": "Any customer", "x": 7777, "y": 300, "w": 80, "h": 40}
             kept = KeptDocument(Format("claude_artifact"), rewritten=("cart/actor",)).onto(_board(20, **{"cart/actor": worded}), _board(20))
             expect((kept.text, kept.dropped)).to(equal((_board(20), ["cart/actor 'Any customer', taken off by the render"])))
+
+    with context("as a whiteboard whose file holds elements saying the words of a card the render draws"):
+        with before.each:
+            words, self.own = {"type": "text", "text": "Order"}, {"type": "text", "text": "Order", "x": 900, "y": 900, "w": 80, "h": 40}
+            self.older, again = {**words, "x": 700, "y": 900, "w": 80, "h": 40}, {"type": "shape", **words, "x": 200, "y": 40, "w": 120, "h": 60}
+            board = _board(20, **{"person-order": self.own, "order": self.older, "class.0aedc74188": again})
+            self.kept = KeptDocument(Format("claude_artifact"), layout_kept=True).onto(board, _board(20, **{"class.f271c07704": again}))
+            self.elements = json.loads(self.kept.text)["elements"]
+
+        with it("should keep a person's own element, whose id no render gives"):
+            expect((self.elements.get("person-order"), "person-order 'Order'" in self.kept.kept)).to(equal((self.own, True)))
+
+        with it("should keep an element of an older board whose id does not tell whose it is"):
+            expect((self.elements.get("order"), "order 'Order'" in self.kept.kept)).to(equal((self.older, True)))
+
+        with it("should leave out a card an earlier render drew, drawn again under another key, and name it"):
+            expect(("class.0aedc74188" in self.elements, self.kept.dropped)).to(equal((False, ["class.0aedc74188 'Order', drawn again as class.f271c07704"])))

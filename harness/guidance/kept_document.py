@@ -17,15 +17,17 @@ A cell or element is the one the render drew when both have one name: its cell i
 works out from the node's path, so a node the source renamed is at another path and drawn as a new one; a markdown line
 is the render's when the render wrote the same line.
 
-A cell or element the render does not draw under the name the file gives it is kept, with one exception: a format
-that names its cells anew on every render draws the same cards again under other names, and adding the file's cells
-back would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under
-another name. A cell with no words on it, such as an arrow, cannot be told apart that way: it is kept when the render
-drew at least half of the file's other cells under the names the file gives them, which is a format that keeps its
-names, and left out otherwise. A cell or element the render names by its id as one it takes off
-(``Rendered.rewritten``), such as the actor of a story that has none now, is left out too, wherever a person moved it and
-whatever they wrote on it, and named as dropped. Nothing else here asks who made a cell or a line:
-whether a person added it or an earlier render drew it plays no part.
+A cell or element the render does not draw under the name the file gives it is kept, with one exception: a format that
+names its cells anew on every render draws the same cards again under other names, and adding the file's cells back
+would draw them twice. So a file's cell is left out when the render drew a cell saying the same words under another
+name, one the file did not hold. On a whiteboard the element left out is one whose id a render gave
+(``ElementId.is_given_by_a_render``): an element a person drew there, or one whose id does not tell, is kept, since a
+card too many can be deleted and a lost one is gone. A cell with no words on it, such as an arrow, cannot be told apart
+that way: it is kept when the render drew at least half of the file's other cells under the names the file gives them,
+which is a format that keeps its names, and left out otherwise. A cell or element the render names by its id as one it
+takes off (``Rendered.rewritten``), such as the actor of a story that has none now, is left out too, wherever a person
+moved it and whatever they wrote on it, and named as dropped. Nothing else here asks who made a cell or a line: whether
+a person added it or an earlier render drew it plays no part.
 
 What is kept this way is named in the result, each line, cell or element by itself, with what the render wrote that the
 file did not hold, which may have replaced it: an agent decides each by reading it against what the source now holds.
@@ -41,6 +43,7 @@ from typing import Optional
 from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import ExistingText, KeptMark, Reshaped
 from harness.markdown.format import Format
+from harness.whiteboard import ElementId
 
 _HEADING = f"## Kept from this file, {KeptMark.WORDS}"
 _HEADING_NOTE = "The lines below were in this file and the render did not write them. Move each to where it belongs, then delete it from here."
@@ -108,24 +111,28 @@ class KeptDocument:
         keeps its names. One that names its cells anew draws few or none of them."""
         return bool(held) and 2 * sum(1 for name in held if name in drawn) >= len(held)
 
-    def _is_kept(self, words: str, said: set[str], keeps_names: bool) -> bool:
-        """Whether a cell only the file holds goes back into the drawing: one whose words no drawn cell says; one with
-        no words only when the format keeps its names."""
-        return words not in said if words else keeps_names
+    def _drawn_again(self, held: dict, drawn: dict) -> dict[str, str]:
+        """Each element only the file holds that the render drew again under another id, with that id: one a render gave
+        its id, saying the words of an element the file did not hold. A person's own element, and one of an older board
+        whose id does not tell whose it is, is never one: a card too many can be deleted, and a lost one is gone."""
+        new = {str(element.get("text") or ""): name for name, element in drawn.items() if name not in held}
+        words = {name: str(element.get("text") or "") for name, element in held.items() if name not in drawn}
+        return {name: new[said] for name, said in words.items() if said and said in new and ElementId.read(name).is_given_by_a_render}
 
     def _whiteboard(self, existing: str, rendered: str) -> Reshaped:
         before, after = json.loads(existing), json.loads(rendered)
         drawn = after["elements"]
         held = dict(before["elements"])
-        said = {str(element.get("text") or "") for element in drawn.values()}
+        again = self._drawn_again(held, drawn)
         keeps_names = self._are_mostly_drawn(held, drawn)
         taken_off = [name for name in held if name in self._rewritten and name not in drawn]
         only_in_file = [
             name for name in before.get("order", list(held))
-            if name in held and name not in drawn and name not in taken_off and self._is_kept(str(held[name].get("text") or ""), said, keeps_names)
+            if name in held and name not in drawn and name not in taken_off and name not in again and (held[name].get("text") or keeps_names)
         ]
         moved = [] if self._layout_kept else [name for name in held if name in drawn and any(held[name].get(side) != drawn[name].get(side) for side in _PLACE if side in held[name])]
         dropped = [f"{name} '{held[name].get('text', '')}', taken off by the render" for name in taken_off]
+        dropped += [f"{name} '{held[name].get('text', '')}', drawn again as {new}" for name, new in again.items() if name not in taken_off]
         if not only_in_file and not moved:
             return Reshaped(rendered, [], [], dropped=dropped)
         for name in moved:
