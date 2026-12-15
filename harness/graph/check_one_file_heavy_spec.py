@@ -51,9 +51,8 @@ _CHECKED = "harness/graph/json_parts.py"
 _FIRST_CHECKED_FIRST = ["harness/graph/saved_graph.py", _CHECKED]
 _GRAPH_CODE = "harness/graph"
 _CHECK_BUDGET_SECONDS = 1.2
-# The first check after a start, once the start has warmed the graph's worker (``GraphReads.warm_worker``): the worker
-# was sent the graph's saved file and read again the file each practice read that was written last, so the check reads
-# with its caches warm. Cold, it took 42 s on 2026-12-12, 19.4 s once the saved graph kept what every test file's code
+# The first check after a start, with nothing warmed before it: a start once warmed the graph's worker first, which
+# session graphs opened by names no longer use (card 1032736f2259). Cold, it took 42 s on 2026-12-12, 19.4 s once the saved graph kept what every test file's code
 # calls (card 62a0e1cfa506), and 12.85 s once the worker was sent the saved file (card 2f5349326f11); warmed, it took
 # 3.8 s on a copy of this repository against 2.7 s for the check after it, so this budget is a warm check's with a
 # margin for a loaded machine: a first check that reads cold again fails here. It took 6.2 to 6.8 s on two files whose
@@ -66,9 +65,6 @@ _FIRST_CHECK_BUDGET_SECONDS = 5.0
 # machine: a check that reads every story file again fails here.
 _STORY_TEST_ALONE = "story_tests/author-story-maps/view-story-map/view_story_map_story.test.md"
 _STORY_TEST_BUDGET_SECONDS = 3.0
-# The warm itself runs in the background as a start restores the session's graph; on a copy of this repository it took
-# 24 s in the worker. A warm that reads far more than one file for each practice fails here.
-_WARM_BUDGET_SECONDS = 60.0
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 
@@ -120,9 +116,6 @@ class _CheckOfOneFile:
         self.held = self.held_nodes
         self.not_run_at_start = self._not_run()
         self.first_checked = self._held_as_saved()
-        started = time.monotonic()
-        self.graph.reads.warm_worker()
-        self.warm_seconds = time.monotonic() - started
         started = time.monotonic()
         self._checked(self.first_checked, "warm.json")
         self.first_seconds = time.monotonic() - started
@@ -203,9 +196,6 @@ with description("the check after an edit of one file, on this repository's grap
 
     with it("should find two code files the saved graph holds as they are, for the first check"):
         expect(len(self.run.first_checked)).to(be_above(1))
-
-    with it("should warm the graph's worker after a start under its budget, 60 seconds"):
-        expect(self.run.warm_seconds).to(be_below(_WARM_BUDGET_SECONDS))
 
     with it("should take about a warm check's time over the first check after a start, under 5 seconds"):
         expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))

@@ -5,7 +5,7 @@ waited it out (card c62eddea46ce)."""
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from harness.graph.rules_not_run import BATCH_SECONDS, EVERY_RULE_NOT_YET_RUN, FEWEST_BATCH_NODES, MOST_BATCH_NODES, NODES_NOT_YET_RUN_A_BATCH, RULES_NOT_RUN_FACT, RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesNotRun, RulesNotRunChange
+from harness.graph.rules_not_run import BATCH_SECONDS, EVERY_RULE_NOT_YET_RUN, FEWEST_BATCH_NODES, MOST_BATCH_NODES, NODES_NOT_YET_RUN_A_BATCH, RULES_NOT_RUN_FACT, BatchSizes, RulesBatchNotYetRun, RulesNotRun, RulesNotRunChange
 
 
 class _Root:
@@ -82,7 +82,7 @@ with description("what a run of the rules runs, as a build's order carries it to
         expect(RulesBatchNotYetRun.from_document(runs.document)).to(equal(runs))
 
     with it("should run what the files read have not yet run for a check after an edit"):
-        expect(RulesBatchNotYetRun.from_document(RULES_OF_READ_FILES_NOT_YET_RUN.document).runs_read).to(equal(True))
+        expect(RulesBatchNotYetRun.from_document(RulesBatchNotYetRun("read").document).runs_read).to(equal(True))
 
     with it("should run every rule not yet run for an order that names none"):
         expect(RulesBatchNotYetRun.from_document(None)).to(equal(EVERY_RULE_NOT_YET_RUN))

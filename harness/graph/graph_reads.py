@@ -20,7 +20,7 @@ from harness.graph.explorer import GraphLoaded
 from harness.graph.files_naming import FilesNaming
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import SERVER_TURN, BuildOrderNotWritten, BuildStep, BuildTask, CheckedFiles, WorkerAnswerNotWritten, answers_a_chat
-from harness.graph.graph_manifest import CheckoutCommits, FileKey, GraphManifest, content_hash
+from harness.graph.graph_manifest import FileKey, GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
@@ -31,7 +31,7 @@ from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
 from harness.graph.rules_code import RULES_CODE
-from harness.graph.rules_not_run import RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesLeft, RulesNotRun
+from harness.graph.rules_not_run import BatchSizes, RulesBatchNotYetRun, RulesLeft, RulesNotRun
 from harness.graph.saved_graph import SavedFiles, SavedGraph, SavedGraphFile, SavedGraphUnusable, SavedPractice
 from harness.graph.seed_graph import CheckoutMove, SeedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -204,11 +204,6 @@ class GraphReads:
         self._background_guard = threading.Lock()
         # The files calls asked the graph to read after answering (``read_later``).
         self.put_off = PutOffReads(self)
-        # The commits of the graph's checkout, as git tells them (``read_landed``); none reads them from the graph's
-        # folder, and a spec gives its own.
-        self.checkout_commits: CheckoutCommits | None = None
-        # The commit that landed last, kept as the one the graph was read from once its files are read (``_landed_kept``).
-        self._landed: str | None = None
         # The save of the graph's changes, put off until they stop or its file is read (``PutOffSave``).
         self.saving = PutOffSave(self, graph)
         # The refreshes whose files the manifest keeps as read before the graph holds what they read.
@@ -1378,36 +1373,6 @@ class GraphReads:
             with self.taken():
                 self._owed_links_made_for(practices)
 
-    def catch_up(self) -> None:
-        """After a restart, read every file changed since the graph was saved, in every practice, after this call
-        answers (*PutOffReads*, no rules run on them), a batch at a time, giving way to the calls waiting for the graph,
-        then save the graph, so the next restart catches up only what changed after it (card 01e03b756548), and run the
-        rules those reads, and those the saved graph had not yet run, a batch at a time (``run_rules_batch_not_yet_run``), even with no file changed. A graph held
-        as it was saved is otherwise made current only for the practice a view or a node load names, and its saved file
-        written only as the server's process ends, which a swap cut short: the main session's file was hours and 241
-        files behind, and every restart, and every check after it, read them again. Only for a chat's call, whose reads
-        go to a worker; nothing for a graph that does not hold the whole working copy, or whose saved graph cannot be
-        compared with the working copy, which the next ``current`` then reads whole, saying why."""
-        if self.opened_by_names:
-            return
-        if not answers_a_chat():
-            return
-        graph = self._graph
-        with self.taken():
-            if graph.scope.folder is None or not self.holds_whole_read:
-                return
-            self._choose_every_practice(graph.scope.folder)
-            if not self.holds_whole_read:
-                return
-            sources = GraphSources(graph)
-            check = graph.manifest.check(sources.key, sources.files)
-            if check.rebuilt is not None:
-                return
-            changed = [str(check.manifest.project / name) for name in check.files.files_to_read]
-            has_not_run = self._has_rules_not_run()
-        if changed or has_not_run:
-            self.put_off.add(changed, checks=False, saves=True)
-
     def run_rules_batch_not_yet_run(self, apart: bool = True) -> bool:
         """Run the next batch of the rules the graph's refreshes that ran none have not yet run (*RulesNotRun*, *RulesBatchNotYetRun*), in the
         graph's worker unless apart is off, as a refresh of no files that runs the rules: one check over the whole of a
@@ -1478,7 +1443,6 @@ class GraphReads:
         when it can hold what the graph holds (``_saved_by_worker``): written here, this repository's 245 MB graph took
         the interpreter 7 s, twice in each catch-up, while every call beside it, board.overview and a ping among them,
         waited for the interpreter (card a173d234a52f)."""
-        self._landed_kept()
         with BACKGROUND_RUNS.running("saving the graph caught up after a restart"), SAVE_TURNS.giving_way_while(lambda: self.must_give_way):
             while True:
                 self.give_way()
@@ -1805,46 +1769,6 @@ class GraphReads:
         with self.changing.let_go():
             joined.answer()
 
-    def warm_worker(self) -> None:
-        """Have the graph's kept worker hold the graph and read again, running the rules, the file each open practice
-        warms its caches with that the working copy wrote last (Clean Engineering's newest code file), each in a refresh
-        of its own, as the check after an edit reads its file:
-        only while the graph stands on its saved file, as a start opens it, and holds the whole working copy, so no
-        build has given the worker the graph yet. The first check after a start otherwise made the worker's graph from
-        the saved file and read with every cache cold, about 13 s on this repository against about 3 s for the check
-        after it (card 2f5349326f11). Each refresh lets the graph's reads go while the worker reads, as a check does, so
-        every call reads and changes the graph meanwhile, and a check that arrives between two of them is carried out
-        between them. The warm runs in the background (``in_background``): a call waiting for the graph's worker takes it
-        before the next refresh of the warm."""
-        if self.opened_by_names:
-            return
-        with self.taken():
-            if not self.holds_whole_read or not self._graph.build.stands_on_saved_file:
-                return
-            manifest, opened = self._graph.manifest, list(self._graph.practices.opened.values())
-        # Chosen without holding the graph's reads: asking each practice of each file written last whether it may read it
-        # takes a few tenths of a second on this repository, which every call waiting for the graph would wait out.
-        with self.in_background():
-            for file in self._written_last_by_practice(manifest, opened):
-                with self.taken():
-                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True, rules_batch=RULES_OF_READ_FILES_NOT_YET_RUN))
-
-    @staticmethod
-    def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:
-        """The file each practice of opened warms its caches with (``PracticeReading.warms_caches_with``) that manifest
-        says was written last, each once, the one written last first: the file a person is working on is the one checked
-        next."""
-        left = list(opened)
-        files: list[Path] = []
-        for file in manifest.file_key.written_last_first():
-            reading = [practice for practice in left if practice.reading.warms_caches_with(file)]
-            if reading:
-                files.append(file)
-                left = [practice for practice in left if practice not in reading]
-            if not left:
-                break
-        return files
-
     def _join(self, checked: CheckedFiles, apart: bool) -> JoinedRefresh:
         """The joined refresh waiting for the graph, built where apart says, with checked added to it; a new one when
         none waits."""
@@ -2094,64 +2018,6 @@ class GraphReads:
         practice that builds one tree from several files, read from only some of them, would leave a different graph
         than the load that read them all."""
         return [path for practice in self._graph.practices.chosen for path in practice.reading.read_with(files)]
-
-    def read_landed(self) -> None:
-        """Read, after this call answers, only the files the commits that landed on the branch the graph's checkout has
-        checked out changed since the commit the graph was read from (``CheckoutCommits.changed_between``), those a
-        practice reads (``_landed_files``), with no rules run, as a catch-up reads them (*PutOffReads*), and save the
-        graph once they are read, keeping the commit its checkout is at now as the one it was read from
-        (``_landed_kept``). The cdd server calls it each time it sees the main clone's HEAD move: nothing read committed
-        changes until a call asked, so main's saved graph was 664 files behind, and a ticket's worktree seeded from it
-        (CDR 0007) read 689 files, minutes holding every chat (card fd5a40a82018). A commit git no longer knows is caught
-        up as after a restart (``catch_up``), every file compared. Only for a chat's call, whose reads go to a worker;
-        nothing for a graph that does not hold the whole working copy, or whose checkout is still at its commit."""
-        if self.opened_by_names or not answers_a_chat():
-            return
-        graph = self._graph
-        with self.taken():
-            if graph.scope.folder is None or not self.holds_whole_read:
-                return
-            self._choose_every_practice(graph.scope.folder)
-            if not self.holds_whole_read:
-                return
-            commits = self.checkout_commits or CheckoutCommits(graph.manifest.project)
-            since, head = graph.manifest.git_key.commit, commits.head
-            if since == head:
-                return
-            changed = commits.changed_between(since, head)
-            files = None if changed is None else self._landed_files(changed)
-            self._landed = None if changed is None else head
-        if files is None:
-            self.catch_up()
-            return
-        self.put_off.add(files, checks=False, saves=True)
-
-    def _landed_files(self, changed: list[str]) -> list[str]:
-        """Of changed, the files a commit changed by their path from the graph's folder, each the graph must read
-        again, absolute: one its manifest keeps whose content is not what it keeps, or that is gone, and one it does not
-        keep that a chosen practice may read (``_created_since_read``). A file a node edit read before it was committed
-        is kept as it is, so it is not read twice."""
-        manifest = self._graph.manifest
-        key = manifest.file_key
-        paths = [manifest.project / name for name in changed]
-        kept = [path for path in paths if key.keeps(path)]
-        gone = [path for path in kept if not long_path(path).exists()]
-        read_again = [manifest.project / name for name in key.changed_among(kept)]
-        added = [path for path in paths if self._created_since_read(key, path)]
-        return sorted({str(path) for path in [*read_again, *gone, *added]})
-
-    def _landed_kept(self) -> None:
-        """Keep the commit that landed last as the one the graph was read from (``GraphManifest.landed_at``) once
-        nothing put off is left to read, the graph then holding every file it changed, and have the graph saved with it
-        (``changed_unsaved``). While files are left, as a long catch-up's save now and then finds them, the commit read
-        from before stays, so a restart meanwhile reads again what the commit changed."""
-        graph = self._graph
-        with self.taken():
-            if self._landed is None or graph.manifest is None or self.put_off.waiting:
-                return
-            graph.manifest = graph.manifest.landed_at(self._landed)
-            self._landed = None
-            self.changed_unsaved()
 
     def _manifest_before_read(self, sources: GraphSources) -> GraphManifest:
         """The manifest of every file a whole read of sources reads, hashed before the read, so a file changed while it

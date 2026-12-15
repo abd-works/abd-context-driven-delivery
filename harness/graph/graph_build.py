@@ -193,7 +193,6 @@ class BuildTaskDocument(TypedDict):
     saves: bool
     checked: CheckedFilesDocument | None
     checks: bool
-    warms: bool
     rules_batch: RulesBatchNotYetRunDocument
 
 
@@ -205,7 +204,7 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, warms: bool = False, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, beside_views: bool = False, links_after: bool = False, rules_left: RulesLeft | None = None) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, stays_apart: bool = False, rules_batch: RulesBatchNotYetRun = EVERY_RULE_NOT_YET_RUN, beside_views: bool = False, links_after: bool = False, rules_left: RulesLeft | None = None) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
@@ -214,12 +213,8 @@ class BuildTask:
         # Whether a worker carries the task out even when it reads only a few files with no rules to run, which otherwise
         # read in this process (``GraphBuild.run``): a few code files read in process link every call over the code index.
         self.stays_apart = stays_apart
-        # Whether the build warms the caches a later check reads with, as a start's warm of the kept worker does
-        # (``GraphReads.warm_worker``): a reading that works out only what a refresh changed works it all out instead, so
-        # the answers it keeps from one refresh to the next are all there for the first check (``GraphBuild.warming``).
-        self.warms = warms
         # What a refresh that runs the rules runs of what the graph's refreshes with none have not yet run (*RulesBatchNotYetRun*): every rule
-        # not yet run; only those of the nodes read from the files it reads, as a check after an edit and a start's warm run,
+        # not yet run; only those of the nodes read from the files it reads, as a check after an edit runs,
         # since the first check after a restart run every rule a catch-up not yet run and took 92 s (card 369967716e8d); or one
         # batch of a catch-up's running in the background (card c62eddea46ce).
         self.rules_batch = rules_batch
@@ -253,12 +248,12 @@ class BuildTask:
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
         checked = CheckedFiles.from_document(document.get("checked"))
-        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)), warms=bool(document.get("warms")), rules_batch=RulesBatchNotYetRun.from_document(document.get("rules_batch")))
+        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)), rules_batch=RulesBatchNotYetRun.from_document(document.get("rules_batch")))
 
     @property
     def document(self) -> BuildTaskDocument:
         checked = None if self.checked is None else self.checked.document
-        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks, "warms": self.warms, "rules_batch": self.rules_batch.document}
+        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks, "rules_batch": self.rules_batch.document}
 
 
 # The exit code a kept worker answers an order with when the answer the order starts from is gone: the worker no longer
@@ -1067,8 +1062,6 @@ class GraphBuild:
         self._dropped = 0
         # What the last refresh carried out in this process changed (*RuleReach*); none after any other build.
         self._reach: RuleReach | None = None
-        # Whether the build under way warms the caches a later check reads with (``BuildTask.warms``).
-        self._warming = False
         self._checking = False
         # How many changes to which nodes and edges the graph holds were counted, facts set on a node left out (``shape``).
         self._shape = 0
@@ -1189,12 +1182,6 @@ class GraphBuild:
         """The names of the facts a reading set to another value on a node practice held before the refresh under way,
         so far (*RuleReach* ``facts_set_of``); none outside a refresh."""
         return self._reach.facts_set_of(practice) if self._reach is not None else frozenset()
-
-    @property
-    def warming(self) -> bool:
-        """Whether the build under way warms the caches a later check reads with (``BuildTask.warms``): a reading that
-        keeps answers from one refresh to the next, and works out only what a refresh changed, works them all out."""
-        return self._warming
 
     @property
     def checking(self) -> bool:
@@ -1496,14 +1483,12 @@ class GraphBuild:
         """Carry task out in this process, from state when one is given, else from what the graph holds now."""
         if state is not None:
             self._hold(state)
-        self._warming = task.warms
         self._checking = task.checks
         try:
             self._carry_out(task)
-            self._warming = False
             self._finish(task)
         finally:
-            self._warming = self._checking = False
+            self._checking = False
             self._reach_let_go()
 
     def _reach_let_go(self) -> None:

@@ -385,15 +385,6 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         path = PurePosixPath(file)
         return path.parent.name == ".context" and path.name.endswith(MODEL_DOCUMENT_ENDING)
 
-    def warms_caches_with(self, file: Path) -> bool:
-        """Whether file is production code in a language the practice reads: reading one again warms the parse, the
-        compared facts, the rules of production code and its measures, which a check of code reads. A module card or a
-        model document warms none of them, and a test no rule or measure of production code."""
-        if file.suffix.lower() not in self.practice.formats.suffixes or is_drawing(file):
-            return False
-        root = Path(self.in_graph.source_root)
-        return file.is_relative_to(root) and not self.test_code.is_test_code(file.relative_to(root).as_posix())
-
     def _may_read_file(self, file: Path) -> bool:
         if file.is_dir() or (file.suffix.lower() in self.practice.formats.suffixes and not is_drawing(file)) or self.keeps_drawing(file):
             return True

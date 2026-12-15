@@ -268,7 +268,6 @@ class RulesBatchNotYetRun:
 
 
 EVERY_RULE_NOT_YET_RUN = RulesBatchNotYetRun("every")
-RULES_OF_READ_FILES_NOT_YET_RUN = RulesBatchNotYetRun("read")
 
 
 class RulesLeft:
@@ -310,7 +309,7 @@ class RulesLeft:
 
     def batch_of(self, practice: str) -> RulesBatchNotYetRun:
         """What the stage runs of practice's rules not yet run: what the read left of it, with the node rules not yet run of
-        every node read from the files the graph's refresh names (``RULES_OF_READ_FILES_NOT_YET_RUN``)."""
+        every node read from the files the graph's refresh names."""
         checks, nodes = self._left.get(practice, (frozenset(), frozenset()))
         return RulesBatchNotYetRun("read", practice, nodes, checks)
 

@@ -38,9 +38,6 @@ _REPOSITORY = Path(__file__).resolve().parents[2]
 # check of the graph's own model, much larger, took 2.4 s on a graph that not yet run nothing.
 _FIRST_CHECKED = ["harness/graph/.context/graph-model.md", "harness/graph/.context/graph-model.drawio"]
 _THEN_CHECKED = ["space/session/spec_support/.context/spec_support-model.md", "space/session/spec_support/.context/spec_support-model.drawio"]
-# The warm after a start, which runs in the background: on a copy of this repository it took 24 s in the worker with
-# nothing not yet run (check_one_file_heavy_spec). A warm that runs every rule not yet run again fails here.
-_WARM_BUDGET_SECONDS = 60.0
 # The first check after a start, the worker warmed: about a warm check's time, as check_one_file_heavy_spec's first check
 # budget, with a margin for a loaded machine. Running every rule not yet run took 60.7 s.
 _FIRST_CHECK_BUDGET_SECONDS = 5.0
@@ -125,9 +122,6 @@ class _CheckBehindCatchUp:
         self._saved_owing()
         self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
         self.not_run_at_start = _not_run_nodes(self.graph)
-        started = time.monotonic()
-        self.graph.reads.warm_worker()
-        self.warm_seconds = time.monotonic() - started
         started = time.monotonic()
         self.first_checked = self._checked(_FIRST_CHECKED, "first.json")
         self.first_seconds = time.monotonic() - started
@@ -215,9 +209,6 @@ with description("the check after an edit, on this repository's graph owing ever
 
     with it("should write the nodes read from the first checked files"):
         expect(Path(_FIRST_CHECKED[0]).name in self.run.first_checked.read_text(encoding="utf-8")).to(be_true)
-
-    with it("should warm the graph's worker after a start under its budget, 60 seconds"):
-        expect(self.run.warm_seconds).to(be_below(_WARM_BUDGET_SECONDS))
 
     with it("should take about a warm check's time over the first check after a start, under 5 seconds"):
         expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))

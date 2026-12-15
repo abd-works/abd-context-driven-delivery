@@ -571,23 +571,13 @@ with description("a graph's load of its practices' session roots, made again") a
             expect(self.build.runs).to(equal(3))
 
 
-def saved_shop(folder: Path, written_last: str | None = None, card_written_after: bool = False) -> None:
+def saved_shop(folder: Path) -> None:
     """The shop of one class a file read whole by a graph made current on folder, which saves it with the manifest of
-    the files it read, as a cdd server saves a session's graph; the file at written_last, when named, written a minute
-    after the others, and the shop's module card two minutes after them when card_written_after."""
+    the files it read, as a cdd server saves a session's graph."""
     for path in [FIRST, *WAITING]:
         name = Path(path).stem.capitalize()
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
-    if written_last is not None:
-        later = time.time() + 60
-        os.utime(folder / written_last, (later, later))
-    if card_written_after:
-        card = folder / SHOP_CARD
-        card.parent.mkdir(parents=True, exist_ok=True)
-        card.write_text("# Shop\n\nThe shop's till and basket.\n", encoding="utf-8")
-        latest = time.time() + 120
-        os.utime(card, (latest, latest))
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
     graph.reads.current(False)
@@ -988,71 +978,6 @@ with description("a graph opened from the graph saved for its folder, whose next
             graph.build.changed()
             graph.save_json()
             expect(os.path.samefile(first_order_starts_from(graph), graph.saved_file.path)).to(equal(True))
-
-
-def warm_refreshes(graph: Graph) -> list[tuple[BuildTask, list[Path]]]:
-    """Each build graph's worker is given as graph's reads warm it (``GraphReads.warm_worker``), with the files it names,
-    the builds themselves left out, as a spec of when and what the warm reads."""
-    runs: list[tuple[BuildTask, list[Path]]] = []
-    with patch.object(graph.build, "run", side_effect=lambda task, state=None: runs.append((task, list(graph.scope.named or [])))):
-        graph.reads.warm_worker()
-    return runs
-
-
-# Card 2f5349326f11: the first check after a start made the worker's graph from the saved file and read with every cache
-# cold, about 13 s on this repository against about 3 s for the check after it; a start now warms the worker first.
-with description("a graph opened from the graph saved for its folder, as a start opens it, warming its worker") as self:
-    with before.all:
-        self.folder = Path(SPEC_FOLDERS.made(prefix="opened-warms-"))
-        saved_shop(self.folder, written_last=WAITING[0])
-
-    with after.all:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-    with it("should refresh in a worker the file its practice read that was written last"):
-        runs = warm_refreshes(opened_again(self.folder))
-        expect([named for _, named in runs]).to(equal([[(self.folder / WAITING[0]).resolve()]]))
-
-    with it("should run the rules on it, as a check after an edit does"):
-        task, _ = warm_refreshes(opened_again(self.folder))[0]
-        expect((task.step, task.apart, task.checks)).to(equal((BuildStep.REFRESH, True, True)))
-
-    with it("should let the graph's reads go while the worker reads, as a check does"):
-        task, _ = warm_refreshes(opened_again(self.folder))[0]
-        expect(task.lets_reads_go).to(equal(True))
-
-    # The warm reads its file again unchanged, so a reading that works out only what a refresh changed would work out
-    # nothing and keep its answers cold: the first body edit after a start compared every operation of this repository's
-    # code with every part's answers empty, 1.8 s against 0.45 s for the edit after it.
-    with it("should say it warms, sent to the worker with its order, so each reading works out all it keeps"):
-        task, _ = warm_refreshes(opened_again(self.folder))[0]
-        expect(BuildTask.from_document(task.document).warms).to(equal(True))
-
-    # A start warmed Clean Engineering on the module card or model document written last, so the first check of a code
-    # file after it still parsed and compared code with every cache cold.
-    with context("whose module card was written after its code"):
-        with it("should refresh the code file written last, so the caches of the code's check warm"):
-            folder = Path(SPEC_FOLDERS.made(prefix="opened-warms-card-"))
-            try:
-                saved_shop(folder, written_last=WAITING[0], card_written_after=True)
-                runs = warm_refreshes(opened_again(folder))
-                expect([named for _, named in runs]).to(equal([[(folder / WAITING[0]).resolve()]]))
-            finally:
-                shutil.rmtree(folder, ignore_errors=True)
-
-    with context("that changed since it was opened, as a call's build does"):
-        with it("should warm nothing, since that build gave the worker the graph"):
-            graph = opened_again(self.folder)
-            graph.build.changed()
-            expect(warm_refreshes(graph)).to(equal([]))
-
-    with context("opened on a folder no graph was saved for"):
-        with it("should warm nothing, since a whole read gives the worker the graph"):
-            empty = Path(SPEC_FOLDERS.made(prefix="opened-warms-none-"))
-            try:
-                expect(warm_refreshes(opened_again(empty))).to(equal([]))
-            finally:
-                shutil.rmtree(empty, ignore_errors=True)
 
 
 # Card 2f5349326f11: a validate of the session's graph wrote the graph this process held to its saved file and parsed

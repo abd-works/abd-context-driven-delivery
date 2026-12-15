@@ -25,7 +25,6 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
-from harness.git.git import Git, RepoConnectError
 from harness.git.git_facts import GitFolder
 from harness.graph.file_lines import bytes_on_disk, long_path, opened_on_disk
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
@@ -170,10 +169,6 @@ class FileKey:
         """Each file the key keeps, by its path from the project: the same for a key after a read of files it keeps
         again, as an edit's read of its own file gives."""
         return frozenset(self._states)
-
-    def written_last_first(self) -> list[Path]:
-        """Each file the key keeps, as an absolute path, the one written last first, by the time the key keeps for it."""
-        return [self._project / name for name in sorted(self._states, key=lambda name: self._states[name].mtime_ns, reverse=True)]
 
     def holds_same_as(self, other: FileKey) -> bool:
         """Whether the key keeps the files other does, each with the same content."""
@@ -364,31 +359,6 @@ class GitKey:
         return hash(tuple(self.record.values()))
 
 
-class CheckoutCommits:
-    """The commits of the checkout a graph is read from, as git tells them: the one its HEAD names, and the files changed between two of them."""
-
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder
-
-    @property
-    def head(self) -> str:
-        """The commit the checkout's HEAD names, read from its git folder with no git run (``GitKey.of_checkout``);
-        empty for a folder in no checkout."""
-        return GitKey.of_checkout(self.folder).commit
-
-    def changed_between(self, since: str, until: str) -> list[str] | None:
-        """Each file under the checkout's folder, by its path from that folder, that git says changed between the
-        commits since and until, a rename as the file removed and the file added; none when git cannot tell, as for a
-        commit it no longer knows once a history is rewritten, or a since that names none: the graph then compares every
-        file instead (``GraphReads.catch_up``), which is slower and never wrong."""
-        if not since:
-            return None
-        try:
-            return Git(self.folder).listed("diff", "--name-only", "--no-renames", "--relative", since, until)
-        except RepoConnectError:
-            return None
-
-
 def _read_from(root: Path, folders: list[Path]) -> str:
     """Where a practice is read from, as a graph's key names it: its root, and the folders under it the read keeps to."""
     named = whole_path(root).as_posix()
@@ -531,10 +501,3 @@ class GraphManifest:
             return GraphRebuilt.from_changes(changed, files)
         return None
 
-    def landed_at(self, commit: str) -> GraphManifest:
-        """This manifest of a graph that read the files a commit changed once it landed on the branch its checkout has
-        checked out (``GraphReads.read_landed``): commit kept as the one the graph was read from, the hashes of the
-        checkout's HEAD and index as they were. A commit changes the index, so the next check still finds the git key
-        changed and hashes every file, as it must: a file changed outside any commit is not read by a commit's read."""
-        git_key = GitKey(self.git_key.head_hash, self.git_key.index_hash, self.git_key.head, commit)
-        return GraphManifest(self.project, self.graph_key, self.file_key, git_key, self._hashed_since_open)
