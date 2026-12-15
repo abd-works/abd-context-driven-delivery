@@ -17,6 +17,7 @@ from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderC
 from harness.guidance.worked_session import NamedPaths
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import long_call, mcp
+from harness.process.answer_reads import HeldForAnswer
 
 from cdd_guidance.practices.ux.model.graph_reading import UxReading
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
@@ -182,8 +183,10 @@ class Ux(PracticeGuidance):
     first_fidelity = "ia"
 
     default_workspace_folder = "ux"
-    # The folder default_folder found under each root the session worked in, held on this instance once searched.
+    # The folder default_folder found under each root the session worked in, held on this instance once found.
     _default_folders: dict[Path, str] | None = None
+    # Each root searched where no folder was found, held for one answer of the session alone.
+    _roots_without_one: HeldForAnswer[set[Path]] | None = None
     # A Claude artifact is drawn as a Claude Whiteboard board at the information architecture and as the Claude Design
     # canvas at the mockup (CDR 0006), so each fidelity names its own adapter of it (``PracticeFormats.at``).
     format_adapters = {
@@ -204,8 +207,10 @@ class Ux(PracticeGuidance):
         """The folder UX writes into while nobody chose a root for it: the folder under the session's root that holds
         the project's UX map (``ux.json``) or its design canvas (``design-canvas/``), the nearest first, else ``ux``.
         A project that keeps its UX work elsewhere is then read where it is, rather than in an empty ``ux`` folder.
-        Searched once for each root the session works in, since the session asks for its practices' folders often; a
-        root not there yet answers ``ux`` without being searched, and is searched once it is there."""
+        A folder found is kept for each root the session works in, since the session asks for its practices' folders
+        often; a root that holds none is searched once for each answer the session gives, since opening its graph asks
+        before the project's first UX map is written, and the map is then found wherever it is. A root not there yet
+        answers ``ux`` without being searched, and is searched once it is there."""
         if self.session is None:
             return self.default_workspace_folder
         root = self.session.work_root
@@ -217,11 +222,15 @@ class Ux(PracticeGuidance):
             # once it is there.
             return self.default_workspace_folder
         if self._default_folders is None:
-            self._default_folders = {}
-        if root not in self._default_folders:
+            self._default_folders, self._roots_without_one = {}, HeldForAnswer()
+        without_one = self._roots_without_one.get(self.session.answer, set)
+        if root not in self._default_folders and root not in without_one:
             found = UxFolderSearch(root).nearest()
-            self._default_folders[root] = self.default_workspace_folder if found is None else Path(found).relative_to(root).as_posix()
-        return self._default_folders[root]
+            if found is None:
+                without_one.add(root)
+            else:
+                self._default_folders[root] = Path(found).relative_to(root).as_posix()
+        return self._default_folders.get(root, self.default_workspace_folder)
 
     def placed_under(self, declared: PurePosixPath, root: Path) -> Path | None:
         """Where a path a UX fidelity declares lands under root. A design canvas (``design-canvas/...``) lands in the
