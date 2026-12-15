@@ -124,6 +124,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// the place labels as one module name, joined by ` · ` (`joined_module_path`)
 + module_path: str
 	// its context's module_path, then its name: `Sales | custom/ShoppingCart`
++ coded_blocks: set[str]
 ----
 + take_root(entity: Entity): None
 	// the entity becomes the root, its only way in, and records this aggregate
@@ -150,6 +151,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 + load_root(): None
 	// -> take_root(root)
 	// -> root.load_invariant_objects()
++ drawn_on_aggregate_view(card: DomainClass): bool
 
 ## Integration
 
