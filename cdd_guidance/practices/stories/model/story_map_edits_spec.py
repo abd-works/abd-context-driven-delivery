@@ -153,6 +153,12 @@ NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat B
 | not running | not running |
 | running | running :8778 |
 """
+# The same outline with its Examples heading as high as its own, as 37 of this repository's scenarios files write it,
+# each example named by its place in the table.
+LEVEL_EXAMPLES = NAMED_EXAMPLES.replace("##### Examples", "#### Examples").replace(
+    "| example | status row reads |\n| --- | --- |\n| not installed | not installed |\n| not running | not running |\n| running | running :8778 |\n",
+    "| status row reads | shown |\n| --- | --- |\n| not installed | install button |\n| not running | start button |\n| running :8778 | the editor |\n",
+)
 # A scenario that holds only a Given and the But that continues it, as chat fix's red icon scenario did.
 GIVEN_BUT_FILE = f"story_tests/{CHAT_BAR_FOLDER}/given_but_story.test.md"
 GIVEN_BUT = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
@@ -437,10 +443,11 @@ def _scenario_project() -> tuple[StoryMapProject, str, dict, dict]:
     return project, project.text(SCENARIO_FILE), shown, project.story_at(shown, "Refactor Story UI App To Web Domain Access")
 
 
-def _named_examples_project() -> tuple[StoryMapProject, dict]:
-    """A project holding a scenario file whose examples are named: the project and its scenario as shown."""
+def _named_examples_project(text: str = NAMED_EXAMPLES) -> tuple[StoryMapProject, dict]:
+    """A project holding a scenario file whose examples are named, written as text: the project and its scenario as
+    shown."""
     project = StoryMapProject.fresh()
-    project.write(NAMED_EXAMPLES_FILE, NAMED_EXAMPLES)
+    project.write(NAMED_EXAMPLES_FILE, text)
     shown = project.call("story-map.show", file=NAMED_EXAMPLES_FILE)
     return project, project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
 
@@ -1826,6 +1833,24 @@ with description("a story map edited through its tools") as self:
 
             with it("should take only that example's row out of the file"):
                 expect(_changed(NAMED_EXAMPLES, self.project.text(NAMED_EXAMPLES_FILE))).to(equal((["| not running | not running |"], [])))
+
+        # Card af5f9589588c: 37 scenarios files write "#### Examples" under "#### Scenario Outline"; the row was looked for
+        # only up to that heading, so none was found and example.remove wrote nothing.
+        with context("with an example removed under an Examples heading as high as its outline's"):
+            with before.all:
+                self.project, scenario = _named_examples_project(LEVEL_EXAMPLES)
+                self.project.call("example.remove", **_subject(scenario["examples"][1]))
+
+            with it("should take only that example's row out of the file"):
+                expect(_changed(LEVEL_EXAMPLES, self.project.text(NAMED_EXAMPLES_FILE))).to(equal((["| not running | start button |"], [])))
+
+        with context("with an example's field edited under an Examples heading as high as its outline's"):
+            with before.all:
+                self.project, scenario = _named_examples_project(LEVEL_EXAMPLES)
+                self.project.call("example.edit_field", **_subject(scenario["examples"][1]), field="shown", text="restart button")
+
+            with it("should change only that cell of its row"):
+                expect(_changed(LEVEL_EXAMPLES, self.project.text(NAMED_EXAMPLES_FILE))).to(equal((["| not running | start button |"], ["| not running | restart button |"])))
 
     # (S) Refactor Story UI App To Web Domain Access: acceptance-test files are linked, not edited.
     with context("whose story has an acceptance-test file in the session"):
