@@ -20,7 +20,7 @@ from harness.chat.chat import Chat, ChatNotConnectedError, Chats
 from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.edits_taken_out import EditsTakenOutTold
 from harness.graph.graph import Graph
-from harness.graph.write_failures import FailedWrite, HandEdit, PutBackOn, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
@@ -269,6 +269,10 @@ class SessionGraph(WriteFailuresTold):
         """Tell the chat which places a person gave the cards of a drawing an edit's draw did not keep, so the person
         puts back by hand those they want."""
         self._told(put_back.said, "Tell the person: nothing is lost but the places, and nothing needs fixing. A card dragged again stays while it is under its own sub-epic's bar.")
+
+    def kept_by_hand(self, kept: KeptByHand) -> None:
+        """Tell the chat what a person changed on a drawing that the model changed too, so the person says which stands."""
+        self._told(kept.said, "Ask the person which stands. For theirs, make the change in the model with a node tool; for the model's, render the drawing again with render.render.")
 
     def edits_taken_out(self, told: EditsTakenOutTold) -> None:
         """Tell the chat which edits files saved outside the session took out, so it makes those still wanted again."""

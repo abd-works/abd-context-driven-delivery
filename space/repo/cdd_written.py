@@ -8,6 +8,7 @@ from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME
+from harness.graph.drawings_last_drawn import LAST_DRAWN_FOLDER
 from harness.graph.drawn_places import DRAWN_PLACES_FOLDER
 from harness.graph.render_stamps_file import RENDER_STAMPS_FILE_NAME
 from harness.graph.saved_graph import GRAPH_FILE_NAME
@@ -53,7 +54,7 @@ class CddWrittenFiles:
     _FILES = (*LEFT_BESIDE, GRAPH_FILE_NAME, EDITED_GRAPH_FILE, CHANGE_LOG_FILE_NAME, RENDER_STAMPS_FILE_NAME, PROGRESS_CACHE_FILE, SESSION_ERROR_FILE,
               LAST_INJECTED_RULES_FILE, INJECTED_RULES_FILE, VIOLATION_HISTORY_FILE)
     # The names of the folders in the session folders CDD writes every file of.
-    _FOLDERS = (CHECKED_GRAPHS_FOLDER, DRAWN_PLACES_FOLDER, CHAT_INJECTIONS_FOLDER, HOOK_LOGS_FOLDER, E2E_RESULTS_FOLDER, f"{BEING_REMOVED_PREFIX}*")
+    _FOLDERS = (CHECKED_GRAPHS_FOLDER, DRAWN_PLACES_FOLDER, LAST_DRAWN_FOLDER, CHAT_INJECTIONS_FOLDER, HOOK_LOGS_FOLDER, E2E_RESULTS_FOLDER, f"{BEING_REMOVED_PREFIX}*")
     # The folders in the session folders, each with the names of the files in it CDD writes.
     _IN_FOLDERS = ((VALIDATION_REPORTS_FOLDER, "*.json"),)
     # The names of the files CDD writes into any .context: the project's saved graph and what its writes leave beside it.

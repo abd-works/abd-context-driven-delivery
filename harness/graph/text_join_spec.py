@@ -28,6 +28,11 @@ with description("a file a person and a tool changed from one beginning") as sel
         with it("should hold a line each side added at places of their own"):
             expect(_joined(_MAP + "\n### Leave\n", _MAP.replace("## Cart\n", "## Cart\n\nThe cart.\n"))).to(equal(_MAP.replace("## Cart\n", "## Cart\n\nThe cart.\n") + "\n### Leave\n"))
 
+    with context("on lines beside each other"):
+        with it("should be joined only where each line says a thing of its own, as a member in a class's box does"):
+            members, reworded, added = "open()\nshow()\n", "opened()\nshow()\n", "open()\ntotal()\nshow()\n"
+            expect([getattr(JoinedText.of(members, added, reworded, alone), "text", None) for alone in (False, True)]).to(equal([None, "opened()\ntotal()\nshow()\n"]))
+
     with context("on the same line"):
         with it("should not be joined, whatever words of it each changed"):
             expect(_joined(_MAP.replace("Add Book", "Add Novel"), _MAP.replace("Add Book", "Put Book"))).to(equal(None))

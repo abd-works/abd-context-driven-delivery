@@ -1,15 +1,18 @@
 """A model's drawing a person changes by hand after the cdd server drew it, with the server started again before or after
-the hand edit: no edit of the model and no graph.synch draws over it, the edits wait, and the chat is told what to do,
-until the drawing is rendered again (card 335eeb2ad3ed)."""
+the hand edit: the next edit is drawn and what the person changed stays (*DrawingMerge*, card 8821c7a75dd6). Where the
+server keeps no text of the drawing as a tool last drew it, nothing is drawn over it, the edits wait, and the chat is told
+what to do, until the drawing is rendered again (card 335eeb2ad3ed)."""
 
+import shutil
 import xml.etree.ElementTree as ET
 
-from expects import be_empty, be_true, contain, equal, expect, not_
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.render import Render
 from harness.agent_tools.tool_call import ToolCall
-from harness.graph.two_module_shop_spec_support import CART, CART_CARD, ShopOfTwoModules
+from harness.graph.drawings_last_drawn import LAST_DRAWN_FOLDER
+from harness.graph.two_module_shop_spec_support import CART, CART_CARD, VOUCHER, ShopOfTwoModules
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 
 _DRAWING = "cart/.context/cart-model.drawio"
@@ -25,13 +28,15 @@ def _drawn(shop: ShopOfTwoModules, member: str) -> None:
 
 
 def _drawn_then(*done: str) -> ShopOfTwoModules:
-    """The shop, its drawing drawn, then each of done in turn: the server started again, or a person's hand edit of the
-    drawing, which writes a note in it."""
+    """The shop, its drawing drawn, then each of done in turn: the server started again, the text of the drawing as a tool
+    last drew it lost, or a person's hand edit of the drawing, which gives an operation other words."""
     shop = ShopOfTwoModules({_DRAWING: _EMPTY}, _FORMATS)
     _drawn(shop, "open(): bool")
     for each in done:
         if each == "restart":
             shop.server_started_again()
+        elif each == "last drawn lost":
+            shutil.rmtree(shop.root / ".sessions" / "main" / LAST_DRAWN_FOLDER)
         else:
             shop.by_hand(_DRAWING, "open(", "opened by hand(")
     return shop
@@ -50,18 +55,25 @@ def _changed_in_drawing(shop: ShopOfTwoModules, change) -> None:
     (shop.root / _DRAWING).write_text(ET.tostring(drawing, encoding="unicode"), encoding="utf-8")
 
 
-def _kept_by_a_synch(change) -> bool:
-    """Whether graph.synch leaves the drawing as a person saved it once change was made to the cell of a class, the edit
-    of another class still waiting."""
+def _voucher(shop: ShopOfTwoModules) -> ET.Element | None:
+    """The cell of the voucher on the drawing, none once it is off it."""
+    return next((cell for cell in ET.fromstring(shop.text(_DRAWING)).iter() if "Voucher" in cell.get("label", "")), None)
+
+
+def _edited_after(change) -> ShopOfTwoModules:
+    """The shop once a person made change to the voucher's cell, then another class was edited twice, the server started
+    again between the two."""
     shop = _drawn_then()
-    try:
-        _changed_in_drawing(shop, change)
-        by_hand = shop.text(_DRAWING)
-        _drawn(shop, "total(): int")
-        shop.synched()
-        return (shop.text(_DRAWING), shop.waiting("drawio")) == (by_hand, [CART])
-    finally:
-        shop.removed()
+    _changed_in_drawing(shop, change)
+    _drawn(shop, "total(): int")
+    shop.server_started_again()
+    _drawn(shop, "close(): bool")
+    return shop
+
+
+def _fills_red(cells: ET.Element, voucher: ET.Element) -> None:
+    cell = voucher.find("mxCell")
+    cell.set("style", f"{cell.get('style')}fillColor=#ff0000;")
 
 
 with description("a model's drawing, the cdd server started again since it was drawn"):
@@ -79,10 +91,10 @@ with description("a model's drawing, the cdd server started again since it was d
         expect((self.shop.waiting("drawio"), self.shop.failure_told("drawio"))).to(equal(([], "")))
 
 
-with description("a model's drawing a person changed by hand"):
+with description("a model's drawing a person changed by hand, the text a tool last drew of it lost"):
     with context("after the cdd server was started again, then the model edited"):
         with before.all:
-            self.shop = _drawn_then("restart", "hand edit")
+            self.shop = _drawn_then("restart", "last drawn lost", "hand edit")
             self.by_hand = self.shop.text(_DRAWING)
             _drawn(self.shop, "total(): int")
 
@@ -118,7 +130,7 @@ with description("a model's drawing a person changed by hand"):
 
     with context("before the cdd server was started again, then the model edited"):
         with before.all:
-            self.shop = _drawn_then("hand edit", "restart")
+            self.shop = _drawn_then("last drawn lost", "hand edit", "restart")
             self.by_hand = self.shop.text(_DRAWING)
             _drawn(self.shop, "total(): int")
 
@@ -132,18 +144,78 @@ with description("a model's drawing a person changed by hand"):
             expect(self.shop.failure_told("drawio")).to(contain("changed by hand"))
 
 
-# graph.synch drew the drawing again over each of these, though its refusal had told the person to call it.
-with description("a class's box a person changed by hand on a model's drawing, graph.synch called with an edit of another class waiting"):
+with description("a class's box a person changed by hand on a model's drawing, another class then edited twice, the server started again between"):
+    with context("whose colour they changed"):
+        with before.all:
+            self.shop = _edited_after(_fills_red)
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should keep the colour"):
+            expect(_voucher(self.shop).find("mxCell").get("style")).to(contain("fillColor=#ff0000"))
+
+        with it("should be beside both edits, with nothing waiting and nothing told"):
+            expect(self.shop.text(_DRAWING)).to(contain("total(", "close("))
+            expect((self.shop.waiting("drawio"), self.shop.failure_told("drawio"))).to(equal(([], "")))
+
+        with context("then the class renamed"):
+            with before.all:
+                self.shop.call("ooad-class.rename", file=CART_CARD, read_path=VOUCHER, name="Voucher Card")
+                WRITES_AFTER_ANSWER.of(self.shop.graph.changes).write_waiting()
+                self.box = _voucher(self.shop)
+
+            with it("should show its new name in the colour the person gave it"):
+                expect(self.box.get("label")).to(contain("Voucher Card"))
+                expect(self.box.find("mxCell").get("style")).to(contain("fillColor=#ff0000"))
+
+        with context("then the drawing rendered again"):
+            with before.all:
+                _rendered(self.shop)
+                _drawn(self.shop, "empty(): bool")
+
+            with it("should show the next edit"):
+                expect(self.shop.text(_DRAWING)).to(contain("empty("))
+
+    with context("whose words they changed"):
+        with before.all:
+            self.shop = _edited_after(lambda cells, voucher: voucher.set("label", voucher.get("label").replace("show(", "shown by hand(")))
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should keep the words, beside both edits"):
+            expect(_voucher(self.shop).get("label")).to(contain("shown by hand("))
+            expect(self.shop.text(_DRAWING)).to(contain("total(", "close("))
+
+    with context("that they took off"):
+        with before.all:
+            self.shop = _edited_after(lambda cells, voucher: cells.remove(voucher))
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should stay off, with both edits drawn"):
+            expect(_voucher(self.shop)).to(equal(None))
+            expect(self.shop.text(_DRAWING)).to(contain("total(", "close("))
+
+
+with description("words a person gave an operation on a model's drawing, the operation then renamed in the model"):
     with before.all:
-        self.words = _kept_by_a_synch(lambda cells, voucher: voucher.set("label", voucher.get("label").replace("show(", "shown by hand(")))
-        self.colour = _kept_by_a_synch(lambda cells, voucher: voucher.find("mxCell").set("style", f"{voucher.find('mxCell').get('style')}fillColor=#ff0000;"))
-        self.taken_off = _kept_by_a_synch(lambda cells, voucher: cells.remove(voucher))
+        self.shop = _drawn_then("hand edit")
+        self.told = []
+        self.shop.graph.failures_told.kept_by_hand = lambda kept: self.told.append(kept.said)
+        self.shop.call("ooad-class.rename_member", file=CART_CARD, read_path=CART, member=f"{CART}/open", name="unlock")
+        WRITES_AFTER_ANSWER.of(self.shop.graph.changes).write_waiting()
+        _drawn(self.shop, "total(): int")
 
-    with it("should keep the words the person wrote in it"):
-        expect(self.words).to(be_true)
+    with after.all:
+        self.shop.removed()
 
-    with it("should keep the colour the person gave it"):
-        expect(self.colour).to(be_true)
+    with it("should stay on the drawing, beside an operation added since"):
+        expect(self.shop.text(_DRAWING)).to(contain("opened by hand(", "total("))
+        expect(self.shop.text(_DRAWING)).not_to(contain("unlock("))
 
-    with it("should stay off the drawing once the person took it off"):
-        expect(self.taken_off).to(be_true)
+    with it("should be told once, with what the model says"):
+        expect(len(self.told)).to(equal(1))
+        expect(self.told[0]).to(contain("cart-model.drawio", "'+ opened by hand(): bool'", "'+ unlock(): bool'"))

@@ -39,7 +39,7 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_reads import GraphLetGo, GraphReads
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.saved_graph import GraphChanges
-from harness.graph.write_failures import FailedWrite, HandEdit, PutBackOn
+from harness.graph.write_failures import FailedWrite, HandEdit, KeptByHand, PutBackOn
 from harness.graph.writes_after_answer import WritesAfterAnswer
 from harness.guidance.cells_placed import CellsPlaced
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -1064,6 +1064,7 @@ with description("a session's graph"):
             chats_folder = Path(SPEC_FOLDERS.made(prefix="chats-"))
             change = NodeChange("", "sell-books", ".context/story-map.md", "rename", {}, position=4)
             told = [lambda: session.session_graph.places_put_back(PutBackOn("story-map.drawio", ("'Add Book' stood elsewhere.",))),
+                    lambda: session.session_graph.kept_by_hand(KeptByHand("story-map.drawio", ("'Add a Book' stays.",))),
                     lambda: session.session_graph.hand_edit(HandEdit(change, "story-map.drawio", "drawio", "")),
                     lambda: session.session_graph.failed(FailedWrite(change, "drawio", "story-map.drawio", "it is read only"))]
             try:
@@ -1083,8 +1084,8 @@ with description("a session's graph"):
                 shutil.rmtree(chats_folder, ignore_errors=True)
                 home.close()
 
-        with it("should tell the chat that made the edit which places were put back, that the drawing was changed by hand, and that it was not written"):
-            expect(self.sent["chat-editing"]).to(contain_only(contain("stood elsewhere"), contain("was changed by hand"), contain("it is read only")))
+        with it("should tell the chat that made the edit which places were put back, what a person's words there hid, that the drawing was changed by hand, and that it was not written"):
+            expect(self.sent["chat-editing"]).to(contain_only(contain("stood elsewhere"), contain("'Add a Book' stays"), contain("was changed by hand"), contain("it is read only")))
 
         with it("should tell the other chat nothing"):
             expect(self.sent["chat-rendering"]).to(equal([]))

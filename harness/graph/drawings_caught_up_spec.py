@@ -4,7 +4,7 @@ by one draw of the model as it stands (card d8a4494eed73)."""
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
-from expects import be_empty, contain, equal, expect, not_
+from expects import be_empty, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.render import Render
@@ -169,20 +169,19 @@ with description("a class model's drawing switched off while its model was edite
         with before.all:
             self.held = _DrawnShop()
             _edited_while_off(self.held)
-            self.held.shop.by_hand(_DRAWING, "open(", "opened by hand(")
-            self.by_hand = self.held.shop.text(_DRAWING)
+            # The words in its box: the drawing also keeps the document it was drawn from, which nobody sees there.
+            self.held.shop.by_hand(_DRAWING, "open(): bool&lt;", "opened by hand(): bool&lt;")
             self.held.switched(True)
             self.held.started_again()
 
         with after.all:
             self.held.shop.removed()
 
-        with it("should keep what the person changed"):
-            expect(self.held.shop.text(_DRAWING)).to(equal(self.by_hand))
+        with it("should keep what the person changed, beside every edit it missed"):
+            expect(self.held.shop.text(_DRAWING)).to(contain("opened by hand(", "Coupon", "worth(", "total("))
 
-        with it("should wait, the hand edit told"):
-            expect(self.held.shop.waiting("drawio")).to(not_(be_empty))
-            expect(self.held.shop.failure_told("drawio")).to(contain("changed by hand"))
+        with it("should leave nothing waiting, and no failure told"):
+            expect((self.held.shop.waiting("drawio"), self.held.shop.failure_told("drawio"))).to(equal(([], "")))
 
     with context("and its one draw fails"):
         with before.all:

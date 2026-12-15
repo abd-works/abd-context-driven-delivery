@@ -2,8 +2,9 @@
 beside a model document: the file's size, its modification time, a hash of what was written, the practice and fidelity
 whose render wrote it and, for a drawing of a practice that says the parts its drawings show, a hash of the parts of the
 model it draws, never its text or a model of it (CDR 0006). A render reads the file from disk only while it writes it, so a person's layout is kept, then lets the text
-go; a stamp that no longer matches the file says a person changed it since, and the next write is refused rather than
-written over (*FileChangedOutside*). Each stamp is kept on disk as it is taken (*RenderStampsFile*), so a drawing changed
+go; a stamp that no longer matches the file says a person changed it since, and the next write keeps what they changed
+(*DrawingMerge*), or is refused (*FileChangedOutside*) where no text of the drawing as a tool last drew it is kept to tell
+that from (*DrawingsLastDrawn*). Each stamp is kept on disk as it is taken (*RenderStampsFile*), so a drawing changed
 while no server ran is still refused by the next one, whose graph opens by names and reads no saved graph (card
 335eeb2ad3ed). A graph saved whole keeps them too, beside its manifest rather than in it (cards 264a2f807953,
 24d58cf0409a)."""
@@ -22,13 +23,17 @@ from pathlib import Path
 from typing import Any
 
 from harness.git.git import RepoConnectError
+from harness.graph.drawing_content import DrawingUnreadable
+from harness.graph.drawing_merge import DrawingMerge
 from harness.graph.drawings_in_git import DrawingsInGit
+from harness.graph.drawings_last_drawn import DrawingsLastDrawn
 from harness.graph.drawn_places import DrawnPlaces
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps_file import RenderStampsFile
-from harness.graph.write_failures import PutBackOn
+from harness.graph.write_failures import KeptByHand, PutBackOn
 from harness.guidance.cells_placed import CellsPlaced
+from harness.markdown.format import Format
 from harness.process.file_swap import FileSwap
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,7 +62,8 @@ class RenderStamp:
     person's, the practice and fidelity whose render wrote it (by; none when the writer did not say), and the hash of
     the parts of the model the text draws (parts_hash; none when the render did not say them), with the hash of those
     under each part at the top of the model, by its path (top_hashes), about a hundred bytes for each file and twenty
-    more for each part at the top. Unsure when it was taken within a clock tick of the file's time."""
+    more for each part at the top; with the hash of what the tool drew (drawn_hash) when what was written holds a person's
+    changes beside it. Unsure when it was taken within a clock tick of the file's time."""
 
     size: int
     modified: int
@@ -66,6 +72,12 @@ class RenderStamp:
     by: RenderedBy | None = None
     parts_hash: bytes | None = None
     top_hashes: tuple[tuple[str, bytes], ...] | None = None
+    drawn_hash: bytes | None = None
+
+    @property
+    def tools_hash(self) -> bytes:
+        """The hash of the text the tool drew, whatever a person's changes made of it in the file."""
+        return self.drawn_hash or self.written_hash
 
     @classmethod
     def from_written(cls, file: Path, written: str, by: RenderedBy | None, clock: Callable[[], int] = time.time_ns) -> RenderStamp:
@@ -111,6 +123,7 @@ class RenderStamp:
             fields.rendered_by(),
             fields.hash("parts") if fields.holds("parts") else None,
             fields.tops(),
+            fields.hash("drawn") if fields.holds("drawn") else None,
         )
 
     @property
@@ -126,6 +139,8 @@ class RenderStamp:
             record["parts"] = self.parts_hash.hex()
         if self.top_hashes is not None:
             record["tops"] = [[top, kept.hex()] for top, kept in self.top_hashes]
+        if self.drawn_hash is not None:
+            record["drawn"] = self.drawn_hash.hex()
         return record
 
 
@@ -277,11 +292,13 @@ class RenderStamps:
     """*RenderStamps* keep, for each render-format file the graph wrote, only its *RenderStamp*. A file with no stamp
     has not been written by the graph, so it is read over as it is, though each drawing git knows is given one as a server
     opens its checkout (``opened_on``); a file whose stamp no longer matches was changed by
-    hand, and a write of it is refused until it is rendered again (``stamp``). With a folder to keep
+    hand. A drawing is then read for a write as a tool last drew it, at the places the person gave its cells (``read``),
+    and what else they changed is put onto what is written (``write``, *DrawingMerge*); a write of one whose last drawn
+    text is not kept, and of any other file, is refused until it is rendered again (``stamp``). With a folder to keep
     them in (kept_in), each is written there as it is taken and let go, and what another server of the folder wrote
     there since is read before any is asked for."""
 
-    def __init__(self, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns, kept_in: Callable[[], Path | None] = lambda: None, put_back: Callable[[PutBackOn], None] = lambda put_back: None) -> None:
+    def __init__(self, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns, kept_in: Callable[[], Path | None] = lambda: None, put_back: Callable[[PutBackOn], None] = lambda put_back: None, kept_by_hand: Callable[[KeptByHand], None] = lambda kept: None) -> None:
         # Told each file written, as *FileTexts* tells the graph, which then keeps the file in its manifest as it is.
         self._written = written
         # The time now in nanoseconds, which a stamp is judged against; a spec fixes it.
@@ -303,6 +320,10 @@ class RenderStamps:
         self.places = DrawnPlaces(kept_in)
         # Told the places a person gave that an edit's draw did not keep, once the drawing is written (``redrawn``).
         self._put_back = put_back
+        # The text of each drawing as a tool last drew it, in the same folder.
+        self._last_drawn = DrawingsLastDrawn(kept_in)
+        # Told each thing both a person and the model changed on a drawing, where the person's stays (``write``).
+        self._kept_by_hand = kept_by_hand
         self._file: RenderStampsFile | None = None
         # The checkout whose drawings with no stamp are still to be stamped (``opened_on``); none once they are.
         self._in_git: DrawingsInGit | None = None
@@ -333,6 +354,7 @@ class RenderStamps:
         if stamp is None:
             self._stamps.pop(drawing, None)
             self._let_go.add(drawing)
+            self._last_drawn.let_go(drawing)
         else:
             self._stamps[drawing] = stamp
             self._let_go.discard(drawing)
@@ -390,12 +412,47 @@ class RenderStamps:
         self.restored({file: stamp for file, stamp in stamps.items() if stamp.matches(Path(file))})
 
     def read(self, file: Path) -> str:
-        """The file's text as it is on disk, empty for a file that is not there, read for one write and kept nowhere;
-        refused when the file changed by hand since the graph last wrote it (*FileChangedOutside*)."""
+        """The file's text as the next write is made over it, empty for a file that is not there, read for one write and
+        kept nowhere: as it is on disk, or, for a drawing that holds what a person changed, as a tool last drew it, each
+        cell where the person put it and the cells of their own kept (*DrawingMerge* ``as_last_drawn``); refused when the
+        file changed by hand since the graph last wrote it and what the person changed is not known
+        (*FileChangedOutside*)."""
         resolved = Path(file).resolve()
         if self.changed_by_hand(resolved):
-            raise FileChangedOutside(resolved, [], _lines_of(resolved))
+            return self._by_hand_on(resolved).as_last_drawn
+        stamp = self._stamp_of(resolved)
+        if stamp is not None and stamp.drawn_hash is not None:
+            last_drawn = self._as_last_drawn(resolved, stamp)
+            if last_drawn is not None:
+                return last_drawn
         return self.as_it_is(resolved)
+
+    def holds_changes_by_hand(self, file: Path) -> bool:
+        """Whether the file holds what a person changed: since the graph last wrote it, or before, beside what it wrote."""
+        stamp = self._stamp_of(Path(file).resolve())
+        return self.changed_by_hand(file) or stamp is not None and stamp.drawn_hash is not None
+
+    def _by_hand_on(self, drawing: Path) -> DrawingMerge:
+        """What a person changed on the drawing since a tool last drew it; refused (*FileChangedOutside*) when the text it
+        was drawn with is not kept, or the drawing cannot be read."""
+        stamp = self._stamp_of(drawing)
+        last_drawn = self._as_last_drawn(drawing, stamp) if stamp is not None and long_path(drawing).is_file() else None
+        if last_drawn is None:
+            raise FileChangedOutside(drawing, [], _lines_of(drawing))
+        try:
+            return DrawingMerge(Format.from_extension(drawing.suffix), last_drawn, self.as_it_is(drawing))
+        except (DrawingUnreadable, UnicodeDecodeError) as unread:
+            raise FileChangedOutside(drawing, [], []) from unread
+
+    def _as_last_drawn(self, drawing: Path, stamp: RenderStamp) -> str | None:
+        """The text a tool last drew the drawing with, none when what is kept is not the text stamp was taken of."""
+        kept = self._last_drawn.text_of(drawing)
+        return kept.decode("utf-8") if kept is not None and _hash_of_bytes(kept) == stamp.tools_hash else None
+
+    def _stamp_of(self, drawing: Path) -> RenderStamp | None:
+        with self._guard:
+            self._read_kept()
+            return self._stamps.get(drawing)
 
     def as_it_is(self, file: Path) -> str:
         """The file's text as it is on disk, a hand edit included, empty for a file that is not there: what the cells
@@ -403,29 +460,47 @@ class RenderStamps:
         resolved = Path(file).resolve()
         return _read(resolved) if long_path(resolved).is_file() else ""
 
-    def write(self, file: Path, written: str, by: RenderedBy | None = None) -> RenderStamp:
+    def write(self, file: Path, written: str, by: RenderedBy | None = None, over: str | None = None, ids: Mapping[str, str] = {}) -> RenderStamp:
         """Write written as the whole file and keep its stamp, the text let go, with by, whose render wrote it (none
-        keeps whose the file's stamp already says); refused when the file changed by hand since the graph last wrote it
-        (*FileChangedOutside*), so a person's edit is never written over. The file is staged beside and swapped in
-        (*FileSwap*), as *FileTexts* writes, then told to written."""
+        keeps whose the file's stamp already says). What a person changed on a drawing is put onto written first, ids
+        giving each cell named again its new id, and what the model changed there too is told (*DrawingMerge* ``onto``).
+        Refused (*FileChangedOutside*), so a person's edit is never written over, when the file changed by hand since the
+        graph last wrote it and either what the person changed is not known or over, the text written was made from
+        (``read``), is not what the file answers now, as once a cell is moved meanwhile. The file is staged beside and
+        swapped in (*FileSwap*), as *FileTexts* writes, then told to written."""
         resolved = Path(file).resolve()
+        text, told = written, ()
         if self.changed_by_hand(resolved):
-            raise FileChangedOutside(resolved, [], _lines_of(resolved))
-        FileSwap(long_path(resolved)).write_text(written, newline="")
-        stamp = self.stamp(resolved, written, by)
+            by_hand = self._by_hand_on(resolved)
+            if by_hand.as_last_drawn != over:
+                raise FileChangedOutside(resolved, [], _lines_of(resolved))
+            text, told = by_hand.onto(written, ids)
+        elif self.holds_changes_by_hand(resolved):
+            text, told = self._by_hand_on(resolved).onto(written, ids)
+        FileSwap(long_path(resolved)).write_text(text, newline="")
+        stamp = self._stamped(resolved, text, by, written)
         self._written(resolved)
+        if told:
+            self._kept_by_hand(KeptByHand(str(resolved), told))
         return stamp
 
     def stamp(self, file: Path, written: str, by: RenderedBy | None = None) -> RenderStamp:
         """Keep the stamp of written, just written as the file, by whose render, by, wrote it: none keeps the practice
         and fidelity the file's stamp already names, so a drawing a render wrote stays that render's when an edit draws
-        it again."""
-        resolved = Path(file).resolve()
+        it again. All of a drawing stamped so counts as what a tool drew, whatever a person changed before."""
+        return self._stamped(Path(file).resolve(), written, by, written)
+
+    def _stamped(self, resolved: Path, written: str, by: RenderedBy | None, drawn: str) -> RenderStamp:
+        """Keep the stamp of written, just written as the file, and drawn, the text a tool drew before a person's changes
+        were put onto it, as what the drawing was last drawn with."""
         with self._guard:
             self._read_kept()
             held = self._stamps.get(resolved)
             stamp = RenderStamp.from_written(resolved, written, by or (held.by if held is not None else None), self._clock)
-            if held is not None and held.written_hash == stamp.written_hash:
+            if drawn != written:
+                stamp = dataclasses.replace(stamp, drawn_hash=_hash_of(drawn))
+            self._last_drawn.keep(resolved, drawn.encode("utf-8"))
+            if held is not None and held.tools_hash == stamp.tools_hash:
                 # The same text draws the same parts.
                 stamp = dataclasses.replace(stamp, parts_hash=held.parts_hash, top_hashes=held.top_hashes)
             self._hold(resolved, stamp)
@@ -453,13 +528,13 @@ class RenderStamps:
                 self._hold(resolved, dataclasses.replace(held, parts_hash=said[0], top_hashes=said[1]))
 
     def draws(self, drawing: Path, text: str, parts: Sequence[Any]) -> bool:
-        """Whether text, the drawing as it is on disk, is what the graph last wrote there, and that text draws parts:
+        """Whether text, the drawing as it is read for a write, is what a tool last drew there, and that text draws parts:
         every cell of the drawing then stands as a render of a model showing parts writes it, so an edit that changes one
         part draws only that part (card 1c8992500983)."""
         with self._guard:
             self._read_kept()
             held = self._stamps.get(Path(drawing).resolve())
-        return held is not None and held.parts_hash is not None and (held.written_hash, held.parts_hash) == (_hash_of(text), _hash_of(repr(tuple(parts))))
+        return held is not None and held.parts_hash is not None and (held.tools_hash, held.parts_hash) == (_hash_of(text), _hash_of(repr(tuple(parts))))
 
     def tops_without(self, drawing: Path, path: str) -> tuple[tuple[str, bytes], ...] | None:
         """The hashes of the parts under each part at the top of the model that the drawing's stamp keeps, by its path,
@@ -485,14 +560,14 @@ class RenderStamps:
 
     def top_changed(self, drawing: Path, text: str, parts: Sequence[Any]) -> str:
         """The path of the one part at the top of the model whose parts differ from those the drawing's stamp keeps,
-        when text, the drawing as it is on disk, is what the graph last wrote there, every other part at the top the same
+        when text, the drawing as it is read for a write, is what a tool last drew there, every other part at the top the same
         and in the same order: the part an edit inside it changed, such as the epic a story was added to, drawn alone
         over its own cells (*DrawnAgain*). Empty when the text is not what was written, the stamp keeps no parts, no part
         differs, more than one does, or a part at the top is added, taken off or moved."""
         with self._guard:
             self._read_kept()
             held = self._stamps.get(Path(drawing).resolve())
-        if held is None or held.top_hashes is None or held.written_hash != _hash_of(text):
+        if held is None or held.top_hashes is None or held.tools_hash != _hash_of(text):
             return ""
         now = _top_hashes(parts)
         if [top for top, _ in held.top_hashes] != [top for top, _ in now] or len({top for top, _ in now}) != len(now):
@@ -548,7 +623,12 @@ class RenderStamps:
             _LOGGER.warning("the drawings with no stamp were not stamped: %s", unanswered)
             return
         for drawing in unstamped:
-            self._hold(drawing, RenderStamp.of_no_known_text() if drawing in uncommitted else RenderStamp.as_it_is(drawing, self._clock))
+            if drawing in uncommitted:
+                self._hold(drawing, RenderStamp.of_no_known_text())
+            else:
+                self._hold(drawing, RenderStamp.as_it_is(drawing, self._clock))
+                # What git holds counts as what a tool drew, so a hand edit made from now on is told from it.
+                self._last_drawn.keep(drawing, long_path(drawing).read_bytes())
         self._in_git = None
 
     def let_go_of_deleted(self) -> list[Path]:
@@ -578,12 +658,16 @@ def _top_hashes(parts: Sequence[Any]) -> tuple[tuple[str, bytes], ...]:
 
 
 def _hash_of(text: str) -> bytes:
-    return hashlib.blake2b(text.encode("utf-8"), digest_size=_HASH_BYTES).digest()
+    return _hash_of_bytes(text.encode("utf-8"))
+
+
+def _hash_of_bytes(text: bytes) -> bytes:
+    return hashlib.blake2b(text, digest_size=_HASH_BYTES).digest()
 
 
 def _hash_on_disk(file: Path) -> bytes:
     """The hash ``_hash_of`` gives the file's text, taken of its bytes, so a file that is no UTF-8 text has one too."""
-    return hashlib.blake2b(long_path(file).read_bytes(), digest_size=_HASH_BYTES).digest()
+    return _hash_of_bytes(long_path(file).read_bytes())
 
 
 def _read(file: Path) -> str:
