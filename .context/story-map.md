@@ -1349,15 +1349,15 @@ Requested (2026-12-09, "for when I say hey don't do that; do this"): the pass as
 
 Replaces [Offer Correction Log Entry](../story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/capture-session-knowledge/capture_session_knowledge_story.test.md#story-offer-correction-log-entry) (2026-12-09, "why do we need a correction log if we are putting it in git"). 
 
-### (S) Person --> [View Changes In Panel](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-panel)
+### (S) Person --> [View Changes In Panel](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-panel)
 
 Requested (2026-12-10, canvas comment 8349d919): the guidance panel shows how many files the session changed since its last commit, as the Files app's This session button does today, and pressing it filters every open pane to the changes.
 
-### (S) Person --> [View Changes In Every UI](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-every-ui)
+### (S) Person --> [View Changes In Every UI](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-every-ui)
 
 Requested (2026-12-10, canvas comment 8349d919, "ALL viewers now need to show changes"): every pane marks what changed since the last commit, as the Files app does today: the File Explorer shows a changed file and the folders above it in orange, the Content Viewer marks each changed line with a bar on its left, and the Story UI, the Story Explorer and the Knowledge Graph app mark each changed node.
 
-### (S) Person --> [Push Change On Accept](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-push-change-on-accept)
+### (S) Person --> [Push Change On Accept](../story_tests/interact-with-generated-content-using-guidance-panel/track-and-sync-changes-in-git/track_changes_in_git_story.test.md#story-push-change-on-accept)
 
 Requested (2026-12-10, canvas comment 8349d919): accepting a change commits and pushes it, so it stops showing as changed in every pane and the repository holds it; there is no commit panel.
 

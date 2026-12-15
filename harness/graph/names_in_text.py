@@ -24,24 +24,44 @@ class NameInText(NamedTuple):
 
 
 class NamesInText:
-    """*NamesInText* keeps the names found in each file beside the time and the size of the file they were found in, so
-    only a file changed since is searched again."""
+    """*NamesInText* keeps the names found in each file, and the names the file uses, beside the time and the size of the
+    file they were found in, so only a file changed since is searched again."""
 
-    def __init__(self, find: Callable[[Path, str], "list[NameInText]"]) -> None:
-        """find gives the names in the text of a file."""
+    def __init__(self, find: Callable[[Path, str], "list[NameInText]"], find_used: Callable[[Path, str], "frozenset[str]"]) -> None:
+        """find gives the names in the text of a file, and find_used those its text uses of other files."""
         self._find = find
-        self._kept: dict[Path, tuple[tuple, list[NameInText]]] = {}
+        self._find_used = find_used
+        self._kept: dict[Path, tuple[tuple, list[NameInText], frozenset[str]]] = {}
+        # The files using each name, made once for what is kept: a tree asks of every folder it shows.
+        self._using: dict[str, list[Path]] | None = None
 
     def of(self, file: Path) -> "list[NameInText]":
         """The names the text of file gives now; none for a file that is gone."""
         stamp = _stamp_of(file)
         if stamp is None:
-            self._kept.pop(file, None)
+            if self._kept.pop(file, None) is not None:
+                self._using = None
             return []
         kept = self._kept.get(file)
         if kept is None or kept[0] != stamp:
-            kept = self._kept[file] = (stamp, self._find(file, _text_of(file)))
+            text = _text_of(file)
+            kept = self._kept[file] = (stamp, self._find(file, text), self._find_used(file, text))
+            self._using = None
         return kept[1]
+
+    def files_using(self, *names: str) -> list[Path]:
+        """Each file whose text used one of names when it was last searched, once."""
+        if self._using is None:
+            self._using = {}
+            for file, (_stamp, _names, used) in self._kept.items():
+                for name in used:
+                    self._using.setdefault(name, []).append(file)
+        using = self._using
+        return list(dict.fromkeys(file for name in names for file in using.get(name, ())))
+
+    def used_by(self, file: Path) -> frozenset[str]:
+        """The names the text of file, one ``files_using`` gave, used when it was last searched."""
+        return self._kept[file][2]
 
     def changed(self, files: Iterable[Path]) -> list[Path]:
         """Those of files not searched since they were written, and each file searched before that is gone."""
@@ -66,6 +86,10 @@ class NamesListed:
         if self._is_whole:
             return self._reading.files_named_in_text()
         return sorted({file for folder in self._folders for file in self._reading.files_listed_in(folder)})
+
+    @property
+    def holds_every_name(self) -> bool:
+        return self._is_whole
 
     def holds(self, folder: Path) -> bool:
         return self._is_whole or folder in self._folders

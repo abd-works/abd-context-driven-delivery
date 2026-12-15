@@ -346,3 +346,39 @@ with description("a member of a common name renamed"):
 
     with it("should tell the first files and how many more there are"):
         expect((len(self.mentions), self.mentions[-1])).to(equal((41, "and 30 more lines, in 2 files")))
+
+
+with description("a member renamed whose name files that never name its class write as text"):
+    with before.all:
+        counted = "class Line:\n    def line_count(self) -> int:\n        return 1\n"
+        own = 'class Receipt:\n    total: int = 0\n\n    def said(self) -> str:\n        return getattr(self, "total")\n'
+        files = {
+            "a/line.py": _LINE,
+            "b/receipt.py": own,
+            "c/get.py": 'def shown(one, total) -> list:\n    return [total, one.get_fact("total")]\n',
+            "web/tool.ts": "export const total = 3;\nexport const told = call('line.total');\n",
+            "web/line.json": '{\n  "of": "the total",\n  "total": 3\n}\n',
+            "web/package-lock.json": '{"total": 3}\n',
+            "docs/far.md": "# Far\n\nThe total is read by `total`.\nSee the total.\n",
+        }
+        self.told = {is_read: _renamed(files, _TOTAL, is_read)[1]["mentions_left"] for is_read in (True, False)}
+        script = "export const shown = (answer: any) => answer.line_count;\n"
+        self.of_its_own = _renamed({"a/line.py": counted, "web/shown.ts": script}, (_MEMBER, {"member": "a/line/line-count", "name": "size"}))[1]["mentions_left"]
+        many = {f"c/get_{at:02}.py": 'def shown(one) -> list:\n' + "".join(f'    one.get_fact("total", {each})\n' for each in range(6)) for at in range(15)}
+        self.common = _renamed({"a/line.py": _LINE, **many}, _TOTAL)[1]["mentions_left"]
+
+    with after.all:
+        projects_closed()
+
+    with it("should tell those files together, and none whose own class holds a member of that name"):
+        expect(self.told[True]).to(equal(['"total" in files that never name Line: c/get.py line 2; web/tool.ts line 2; web/line.json line 3; docs/far.md line 3']))
+
+    with it("should tell the same as the first call of a fresh server"):
+        expect(self.told[False]).to(equal(self.told[True]))
+
+    with it("should tell the code of another language that reads it, when the name is no word of a sentence"):
+        expect(self.of_its_own).to(equal(['"line_count" in files that never name Line: web/shown.ts line 1']))
+
+    with it("should tell the first files of a common word, the first lines of each, and how many more files there are"):
+        expect(self.common[0].split("; ")[0]).to(equal('"total" in files that never name Line: c/get_00.py lines 2, 3, 4 and 3 more'))
+        expect(self.common[0].endswith("c/get_11.py lines 2, 3, 4 and 3 more; and 3 more files")).to(equal(True))

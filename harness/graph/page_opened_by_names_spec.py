@@ -231,3 +231,47 @@ with description("whether a file nobody opened may hold the other end of a node'
 
         with it("should never be so"):
             expect(self.whole["has_unread_links"]).to(equal(False))
+
+
+BASKET = "shop/basket.py"
+_BASKET_TEXT = (
+    "from shop.cart import Cart\nfrom store.shelf import Shelf\n\n\n"
+    "class Basket(Cart):\n    def __init__(self) -> None:\n        self._shelf = Shelf()\n\n"
+    "    def taken(self, shelf: Shelf) -> None:\n        self._shelf.put('Emma')\n"
+)
+
+
+def _class_links(project: EditedProject, name: str) -> set[tuple[str, str]]:
+    """Each kind of link the class called name has to another class, with that class's name."""
+    in_graph = project.graph.practices.named("clean_engineering").reading.in_graph
+    cls = next(node for node in in_graph.nodes("OoadClass") if node.name == name)
+    return {(edge.kind, edge.child.name) for edge in in_graph.edge_index.of() if edge.parent is cls and edge.child.type == "OoadClass"}
+
+
+with description("the links of a class to the classes its own file names, in files nobody opened") as self:
+    with before.all:
+        with patch.dict(FILES, {BASKET: _BASKET_TEXT}):
+            self.links_read_whole = _class_links(EditedProject(FILES), "Basket")
+            self.page = _Page()
+        self.page.read.clear()
+        self.page.branch("Module", "shop")
+        self.page.branch("OoadClass", "shop/basket")
+        self.read_to_show = set(self.page.read)
+        self.links = _class_links(self.page.project, "Basket")
+
+    with after.all:
+        projects_closed()
+
+    with it("should be those a graph read whole holds, its base and the class it holds among them, having opened neither file"):
+        expect(self.links).to(equal(self.links_read_whole))
+        expect({child for _kind, child in self.links}).to(equal({"Cart", "Shelf"}))
+        expect(self.read_to_show).to(equal({BASKET}))
+
+    with context("once the other file is opened"):
+        with before.all:
+            self.page.branch("OoadClass", "store/shelf")
+
+        with it("should be the same, the call of that class's member beside them"):
+            expect(_class_links(self.page.project, "Basket")).to(equal(self.links_read_whole))
+            invokes = self.page.project.graph.practices.named("clean_engineering").reading.in_graph.edge_index.of("invokes")
+            expect([(edge.parent.name, edge.child.name) for edge in invokes if edge.parent.source.file == BASKET]).to(contain(("taken", "put")))

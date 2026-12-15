@@ -51,16 +51,25 @@ class GraphLoaded:
 
 class ExplorerTrees:
     """The explorer trees a view of a graph made current answers: each practice's tree, kept by the view's filter, and,
-    when making the graph current read it whole again, why, so a rebuild is never silent."""
+    when making the graph current read it whole again, why, so a rebuild is never silent; and the files listed that it
+    has not read yet, so a tree with some of their nodes is never taken for one with all."""
 
-    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None) -> None:
+    def __init__(self, trees: list[ExplorerEntry], rebuilt: GraphRebuilt | None = None, files_waiting: list[str] | None = None) -> None:
         self._trees = trees
         self._rebuilt = rebuilt
+        self._files_waiting = list(files_waiting or [])
 
     @property
     @data_field
     def trees(self) -> list[ExplorerEntry]:
         return list(self._trees)
+
+    @property
+    @data_field
+    def files_waiting(self) -> list[str]:
+        """The files listed whose nodes the trees do not show yet, as the graph has not read them, each named from the
+        project: a call reads the first few of them, so the same call again shows more."""
+        return list(self._files_waiting)
 
     @property
     @data_field
@@ -247,6 +256,16 @@ class ExplorerEntry(NodeAnswer):
         uses it (``PracticeReading.has_unread_links``): the links an answer shows may then not be all of them. Never on a
         graph read whole, nor for a story, a scenario or a step."""
         return self._node.practice is not None and self._node.practice.reading.has_unread_links(self._node)
+
+    @property
+    @data_field
+    def unread_files_naming_it(self) -> int | None:
+        """How many files the graph has not read yet name its node in their text, each of which may use it: a class, an
+        operation or a property by its name, and a folder of code by an import (``PracticeReading.files_unread_naming``).
+        A file may use a class without naming it, through what another class answers, so 0 does not say nobody else uses
+        it while ``has_unread_links`` is true. None for a node of any other practice, and until the names are listed."""
+        files = self._node.practice.reading.files_unread_naming(self._node) if self.has_unread_links else []
+        return None if files is None else len(files)
 
     @property
     @data_field
@@ -574,9 +593,10 @@ class FilteredNode(NodeAnswer):
     """One node a filter matches, with the ids of the nodes above and below it, by which a view finds each, its rules
     and its metrics, the figures measured of it among them."""
 
-    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "") -> None:
+    def __init__(self, node: Node, ancestors: list[Node], rules: list[GraphRule], metrics: list[NodeMetric] | None = None, unchecked: str = "", not_read: str = "") -> None:
         super().__init__(node)
         self._unchecked = unchecked
+        self._not_read = not_read
         self._metrics = list(metrics or [])
         self._ancestors = list(ancestors)
         self._rules = list(rules)
@@ -592,6 +612,13 @@ class FilteredNode(NodeAnswer):
         """On a practice's root, answered when broken rules are asked for: the files of the practice no check has run
         the rules on (*UncheckedFiles*), where a broken rule is not shown. Empty on any other node."""
         return self._unchecked
+
+    @property
+    @data_field
+    def not_read(self) -> str:
+        """On a practice's root, answered when a file the graph has not read yet may hold a node asked for: how many such
+        files there are, the first of them, and how to have them read. Empty on any other node."""
+        return self._not_read
 
     @property
     @data_field

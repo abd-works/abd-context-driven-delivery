@@ -195,7 +195,7 @@ class OpenedStoryMap(OpenedSections):
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
         old_path = part.read_path
         shown = self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(slice_file, old, part.name) if slice_file else None, headings, EditKind.RENAME))
-        moved = part.moves_its_folder and self.story_folder_moved(old_path, self.path_now(part), Format("markdown").extension)
+        moved = part.moves_its_folder and self.story_folder_moved(old_path, self.path_now(part))
         return self._shown_as_held() if moved else shown
 
     @property
@@ -391,8 +391,9 @@ class OpenedStoryMap(OpenedSections):
         old_path, new_path = moved.read_path, self._path_under(before.read_path.rpartition("/")[0], moved)
         kind = EditKind.MOVE if new_path == old_path else None
         self._sections_left_held_at_lines(moved, old_path, new_path)
+        self._own_files_read(old_path, new_path)
         shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path), kind=kind))
-        folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
+        folder_moved = self.story_folder_moved(old_path, new_path)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
     def save_scenario_moved(self, scenario: StoryNode, story: StoryNode, before: StoryNode | None) -> StoryMap:
@@ -430,9 +431,12 @@ class OpenedStoryMap(OpenedSections):
             files[own] = self._first_scenarios_file_of(story, scenario, moved, named)
         else:
             files[own] = moved.put_before(put_in, line, named) if before is not None else moved.put_last_in(put_in, line, named)
+        # Taken out, then put in, each a write of its own: a file that has both in one would pair the lines of one of two
+        # scenarios alike with the other's, and each node of the file moves with its own lines.
+        self._file_rewritten(root / left, moved.left)
         for file, text in files.items():
             long_path(file.parent).mkdir(parents=True, exist_ok=True)
-            texts.write(file, text.splitlines(keepends=True))
+            self._file_rewritten(file, text)
         read_own = None if place is not None else lambda: self._session.session_graph.read_again([own])
         self._session.session_graph.changed_in_place(list(files), lambda: made.made(read_own), [self._practice.key])
         # What is left is said by the answer of this move alone, so the map is not kept for the next call.
@@ -584,8 +588,9 @@ class OpenedStoryMap(OpenedSections):
             self._refused_off_own_lines()
         old_path, new_path = moved.read_path, self._path_under(parent.read_path, moved)
         self._sections_left_held_at_lines(moved, old_path, new_path)
+        self._own_files_read(old_path, new_path)
         shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_under(parents[0]), lambda in_graph: in_graph.moved_under(nodes[0], parents[0], getattr(moved, "recorded_id", nodes[0].node_id))))
-        folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
+        folder_moved = self.story_folder_moved(old_path, new_path)
         return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
     def folder_made_ready_to_move(self, part: StoryNode, called: str) -> None:
@@ -603,61 +608,53 @@ class OpenedStoryMap(OpenedSections):
         there = own.with_name(called)
         if long_path(there).exists():
             raise StoryMapEditRefused(self._model, "rename", f"the folder {self._named_in_graph(there)} is there already, and the files of {part.name} would go into it: give {part.name} another name, or move that folder away first")
-        files = [own / file.relative_to(long_path(own)) for file in sorted(long_path(own).rglob("*")) if file.is_file()]
+        files = _files_under(own)
         changed = [self._named_in_graph(file) for file in files if graph.files_waiting.is_waiting(file) or graph.manifest is not None and graph.manifest.file_key.changed_since_read(file)]
         if changed:
             raise StoryMapEditRefused(self._model, "rename", f"{', '.join(changed)} changed outside this session, and the rename moves the folder of {part.name}: call graph.refresh with them, and graph.synch when one waits to be written, then rename {part.name} again")
         graph.reads.open_files([file for file in files if not graph.reads.has_read(file)])
 
-    def story_folder_moved(self, old_path: str, new_path: str, suffix: str) -> bool:
-        """Move each story file ending with suffix from the folder old_path names under the story_tests beside this map
-        to the same place under the folder new_path names, as a move of an epic or story across epics moved the node
-        (*StoryFolderMoved*), and have the knowledge graph take the move in place, each node read from a moved file read
-        from its new place and no file read again (*StoryFilesMovedInGraph*); whether any file moved. A file the graph
-        never read, or holding a story it kept placed under no epic, is read again at its new place, in process, so the
-        graph holds it where its folder places it when the call answers (card d61f64bfe8b3). A path the move did not
-        change, or a folder holding no such file, as once the move was made, moves nothing. Refused (*StoryMapEditRefused*) when a file is already at its
-        new place with other text."""
-        return self._folder_moved(old_path, new_path, suffix, read_unheld_again=True)
+    def _own_files_read(self, old_path: str, new_path: str) -> None:
+        """Have the graph read each file it has not read yet of the folder old_path names, before a move of its epic or
+        story to new_path is written, so the graph takes each of them to the new folder with it."""
+        story_tests, reads = self._story_tests_folder, self._session.graph.reads
+        if story_tests is not None and old_path != new_path:
+            reads.open_files([file for file in _files_under(story_tests / old_path) if not reads.has_read(file)])
 
-    def story_folder_moved_whole(self, old_path: str, new_path: str, written: list[str]) -> None:
-        """Move what the formats written, those a move was written in, left in the folder old_path names under
-        story_tests to the one new_path names, once each moved its own story files: the story tests in each language
-        Stories reads story tests in that none of written writes (``story_folder_moved``), each by its extension, such
-        as the board's story test in TypeScript beside story tests in Python (card b96239eac850), then every other file
-        left there, such as the screenshots a walk of a story keeps beside its story tests (card 9dd645c9121d). Left
-        behind, its folder no longer gives a file its path. A file no story file reader reads is taken into the graph
-        only where the graph holds a node read from it, and never read again."""
-        taken = {Format(format).extension for format in written}
-        languages = {Path(ending).suffix for reader in self._story_files.code_readers for ending in reader.story_file_suffixes}
-        for suffix in sorted(languages - taken):
-            self.story_folder_moved(old_path, new_path, suffix)
-        self._folder_moved(old_path, new_path, "", read_unheld_again=False)
+    def story_folder_moved(self, old_path: str, new_path: str) -> bool:
+        """Move every file in the folder old_path names under the story_tests beside this map to the same place under the
+        folder new_path names, as a rename or a move of an epic or story moved the node (*StoryFolderMoved*): its
+        scenarios files, its story tests in every language, and every other file there, such as the screenshots a walk
+        of a story keeps beside its story tests. All go in one step, whatever formats are active, and the knowledge
+        graph takes the move in place, each node read from a moved file read from its new place and no file read again
+        (*StoryFilesMovedInGraph*): a file read while another was still in the old folder gave the epic a second time,
+        under its old name. Whether any file moved; a path the edit did not change, or an empty folder, as once the
+        move was made, moves nothing. Refused (*StoryMapEditRefused*) when a file is already at its new place with
+        other text."""
+        return self._folder_moved(old_path, new_path) is not None
 
-    def _folder_moved(self, old_path: str, new_path: str, suffix: str, read_unheld_again: bool) -> bool:
-        """Move each file ending with suffix, every file for none, from the folder old_path names under story_tests to
-        the same place under the one new_path names (*StoryFolderMoved*), and have the graph take the move in place
-        (*StoryFilesMovedInGraph*); with read_unheld_again, a moved file the graph holds no node of in place is read
-        again at its new place. Whether any file moved."""
+    def _folder_moved(self, old_path: str, new_path: str, placed_anew: bool = False) -> StoryFilesMovedInGraph | None:
+        """Move the files of the folder old_path names to the one new_path names and have the graph take it
+        (``story_folder_moved``), but for the files whose stories are placed_anew (*StoryFilesMovedInGraph*); the move
+        as the graph took it, none when no file moved."""
         story_tests = self._story_tests_folder
         if story_tests is None:
-            return False
-        folder_moved = StoryFolderMoved(story_tests, old_path, new_path, suffix, self._session.graph.file_texts)
+            return None
+        folder_moved = StoryFolderMoved(story_tests, old_path, new_path, self._session.graph.file_texts)
         try:
             moved = folder_moved.moved()
         except StoryFileInTheWay as in_the_way:
             raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
         # The map's links first, so a read of the moved files again finds each link of the map leading to a file there.
         self._links_to_moved_files(story_tests / old_path, story_tests / new_path)
-        in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
-        held = in_graph.held
-        # The last files to leave take the old folder away, so a node read from a folder under it, such as a package
-        # of story tests, is read from the new folder now, though the graph read none of the files themselves.
-        if held or (moved and not read_unheld_again and in_graph.practices):
-            self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made, in_graph.practices)
-        if read_unheld_again and in_graph.read_again:
-            self._session.session_graph.read_again([place for pair in in_graph.read_again for place in pair])
-        return bool(moved)
+        if not moved:
+            return None
+        in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten, placed_anew=placed_anew)
+        # The old folder is gone, so a node read from a folder under it, such as a package of story tests, is read from
+        # the new folder now, though the graph read none of the files themselves.
+        if in_graph.held or in_graph.practices:
+            self._session.session_graph.changed_in_place([place for pair in in_graph.held for place in pair], in_graph.made, in_graph.practices)
+        return in_graph
 
     def _links_to_moved_files(self, old_folder: Path, new_folder: Path) -> None:
         """Have each link the story map writes to a story file under old_folder that is now at the same place under
@@ -1211,13 +1208,23 @@ class OpenedStoryMap(OpenedSections):
         return found
 
     def save_story_tests_moved(self, part: StoryNode, old_path: str) -> StoryMap:
-        """Save the move of part's markdown story files, its scenarios files, from the folder old_path names under the
-        story_tests beside this map to the folder its path names now (``story_folder_moved``), for an epic or story a
-        move left behind; answer the map as the graph then holds it."""
+        """Save the move of part's story files from the folder old_path names under the
+        story_tests beside this map to the folder its path names now, for an epic or story a move left behind; answer the
+        map as the graph then holds it. A story the graph kept under no epic, since its folder named none, has its place
+        now, and a file the graph never read is read from its path, so when there is either, the story files moved are
+        read again there, all together (card d61f64bfe8b3)."""
         if self.refusal:
             raise StoryMapEditRefused(self._model, "save", self.refusal)
-        self.story_folder_moved(old_path, part.read_path, Format("markdown").extension)
+        in_graph = self._folder_moved(old_path, part.read_path, placed_anew=True)
+        read = [pair for pair in in_graph.moved if self._reads_stories_in(pair[1])] if in_graph is not None else []
+        if any(pair not in in_graph.held for pair in read):
+            self._session.session_graph.read_again([place for pair in read for place in pair])
         return self._shown_as_held()
+
+    def _reads_stories_in(self, file: Path) -> bool:
+        """Whether Stories reads files of file's extension: markdown, or the language of a story test."""
+        endings = [ending for reader in self._story_files.code_readers for ending in reader.story_file_suffixes]
+        return file.suffix in {Format("markdown").extension, *(Path(ending).suffix for ending in endings)}
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
         """Save the removal of removed, and every node under it, made on the map last shown, by taking out the lines it
@@ -2228,6 +2235,12 @@ class UnopenedStoryMap:
 
     def grounds_of(self, owner: StoryNode) -> list[StoryNode]:
         return list(owner.backgrounds)
+
+
+def _files_under(folder: Path) -> list[Path]:
+    """Every file in folder and the folders under it; none when there is no such folder."""
+    there = long_path(folder)
+    return [folder / file.relative_to(there) for file in sorted(there.rglob("*")) if file.is_file()] if there.is_dir() else []
 
 
 class StepMove(NamedTuple):

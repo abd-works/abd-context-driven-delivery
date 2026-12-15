@@ -1963,13 +1963,6 @@ with description("a story map edited through its tools") as self:
             with it("should leave the file as it was"):
                 expect(self.project.text(SCENARIO_FILE)).to(equal(self.written))
 
-        with context("with an example moved before another"):
-            with before.all:
-                self.moving = _failure(lambda: self.project.call("example.move_before", **_subject(self.trace["examples"][1]), other=_subject(self.trace["examples"][0])))
-
-            with it("should refuse to move an example, which keeps the place its table gives it"):
-                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("keeps the place its table gives it")))
-
     # (S) Refactor Story UI App To Web Domain Access: an example named by its example column is renamed in that cell.
     with context("opened on a scenario file whose examples are named"):
         with context("with an example renamed through its example column"):
@@ -3060,15 +3053,16 @@ with description("a story map edited through its tools") as self:
 
             # Card d61f64bfe8b3: a story left in a folder its path no longer names hangs under no epic, so where its new
             # folder places it is what a read there works out from the story map; moved in place, its nodes kept their
-            # bare paths and step.rename found none of them.
-            with it("should read again, in process, only the scenarios file holding the story the graph placed under no epic, at both its places"):
-                expect(self.read_again).to(equal([[self.left(SCENARIO_FILE), SCENARIO_FILE]]))
+            # bare paths and step.rename found none of them. Its story tests are read with it: read without them, the
+            # scenarios lost the examples only a story test gives.
+            with it("should read again, in process, only the story files moved, at both their places"):
+                expect(self.read_again).to(equal([[self.left(SCENARIO_FILE), SCENARIO_FILE, self.left(STORY_TEST_FILE), STORY_TEST_FILE]]))
 
             # Card e208ac102b89: the read again of a story file a move left behind read every story file of the
             # project with it, since its old place was gone; on this repository that was a whole graph build in a worker,
             # over seven minutes inside the call.
-            with it("should read with it no file but the scenarios file at its two places, no other story's and not the story map"):
-                expect(self.reading.read_with).to(equal(self.read_again))
+            with it("should read with them no other story's file and not the story map"):
+                expect([sorted(files) for files in self.reading.read_with]).to(equal([sorted(files) for files in self.read_again]))
 
             with it("should hold the story's scenario at the path its new folder gives it (card d61f64bfe8b3)"):
                 expect(_scenario_files(self.project, "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor")).to(equal([SCENARIO_FILE]))

@@ -284,6 +284,10 @@ The parameters of one operation between their brackets in the code, written agai
 
 The lines that still write the old name of a class or a member once it is renamed, which the rename names in its answer: found before the rename, while the code and the cards say what each name means (names_left.py).
 
+## NameElsewhere
+
+The files that write a renamed member's old name as text and name neither its class nor its module, such as one that asks for a fact or a tool by it, told together and kept short for a common word (names_left.py).
+
 ## TextOfCode
 
 The lines of one code file told apart, where a place is code and where a string or a comment, read from the text alone, so a file the graph has not read can be searched (names_left.py).

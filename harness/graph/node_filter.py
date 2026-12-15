@@ -200,7 +200,7 @@ class Filter:
             return False
         if self.name and node.name != self.name:
             return False
-        if self.node_types and not self._of_chosen_type(node.type):
+        if self.node_types and not self.is_of_chosen_type(node.type):
             return False
         if self.practices and node.practice.key not in self.practices:
             return False
@@ -221,7 +221,7 @@ class Filter:
             return False
         if self.practices and node.practice.key not in self.practices:
             return False
-        if self.node_types and not any(self._of_chosen_type(node_type) for node_type in node.practice.reading.in_graph.node_types):
+        if self.node_types and not any(self.is_of_chosen_type(node_type) for node_type in node.practice.reading.in_graph.node_types):
             return False
         if self.areas and not (self._in_areas(node) or self._is_above_area(node)):
             return False
@@ -230,7 +230,7 @@ class Filter:
     def _is_above_area(self, node: Node) -> bool:
         return any(path.startswith(f"{node.path}/") for path in self.areas.get(node.practice.key, ()))
 
-    def _of_chosen_type(self, node_type: str) -> bool:
+    def is_of_chosen_type(self, node_type: str) -> bool:
         """Whether node_type is one the request chose, named in any case: Description, description or ooad-class."""
         chosen = self._type_chosen.get(node_type)
         if chosen is None:
@@ -274,6 +274,10 @@ class Filter:
         """True when file, named as a viewer lists it, is one of the chosen paths or sits under one: the same test a
         node's file passes to stay in the trees, for a file a link names, which no node stands for."""
         return self._under_paths(file)
+
+    def names_file(self, file: str) -> bool:
+        """Whether one of the chosen paths is file itself, named as a viewer lists it, not a folder above it."""
+        return self._posix(file) in self._listed_files
 
     def collect(self, roots: Iterable[Node]) -> list[FilteredNode]:
         """Every node under roots, the roots included, that this filter matches, each once, with its ancestors' names

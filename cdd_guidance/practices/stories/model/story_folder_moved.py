@@ -1,6 +1,6 @@
-"""StoryFolderMoved: the story files of one format moved from the folder under story_tests that an epic's old path names
-to the folder its path names now, so the folder still gives each file its path (the graph-identity rule): a move of an
-epic under another epic moves the story files under it, each format its own files. A markdown file moved has each
+"""StoryFolderMoved: every file moved from the folder under story_tests that an epic's old path names
+to the folder its path names now, so the folder still gives each file its path (the graph-identity rule): a rename
+or a move of an epic moves the files under it, in every format, in one step. A markdown file moved has each
 relative link it writes rewritten to reach what it reached from its old folder, and a TypeScript or JavaScript file each
 module it imports by a relative path."""
 
@@ -52,16 +52,15 @@ class StoryFileInTheWay(FileExistsError):
 
 
 class StoryFolderMoved:
-    """The files ending with suffix under the folder of story_tests an epic's or story's old path names, each moved to
+    """Every file under the folder of story_tests an epic's or story's old path names, each moved to
     the same place under the folder its path names now, and every folder the move emptied taken away, up to
     story_tests."""
 
-    def __init__(self, story_tests: Path, old_path: str, new_path: str, suffix: str, texts: FileTexts) -> None:
+    def __init__(self, story_tests: Path, old_path: str, new_path: str, texts: FileTexts) -> None:
         self._story_tests = story_tests
         self._texts = texts
         self._old = story_tests / old_path
         self._new = story_tests / new_path
-        self._suffix = suffix
         # Each relative link target a moved markdown file writes that its move rewrote, old to new, by its new place.
         self.links_rewritten: dict[Path, dict[str, str]] = {}
 
@@ -85,7 +84,7 @@ class StoryFolderMoved:
         return pairs
 
     def _files(self) -> list[Path]:
-        return sorted(file for file in Path(long_path(self._old)).rglob(f"*{self._suffix}") if file.is_file())
+        return sorted(file for file in Path(long_path(self._old)).rglob("*") if file.is_file())
 
     def _text_moved(self, file: Path, there: Path) -> bytes:
         """What file holds once at there: as it is, but for a markdown file, whose relative links each reach from there

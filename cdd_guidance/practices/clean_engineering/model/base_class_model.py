@@ -482,7 +482,9 @@ class OoadClass(OoadNode):
         names the class or its module and still writes the old name, with its lines and the first of them, such as
         `desk/use.py lines 4, 9: getattr(line, "total")`, but for those ``calls_left_alone`` and ``cards_left_alone``
         tell and those that mean another class. Look at each and write the new name where it means this class; the files
-        where the name is a word of a sentence alone come last. A script project's config that could not be read is
+        where the name is a word of a sentence alone come last, then, after a member is, those that never name the class and
+        write the name as text, `"total" in files that never name Line: c/get.py line 2`, as one that asks for a fact or a
+        tool by it does, or a field of a JSON file. A script project's config that could not be read is
         named first, since no import through its aliases was followed. After the class is moved to another file, each line
         that still takes it from the old one, `tools/use.py line 3: from ledger import Ledger`. Empty after any other edit."""
         return self.__dict__.get("_mentions_left", [])

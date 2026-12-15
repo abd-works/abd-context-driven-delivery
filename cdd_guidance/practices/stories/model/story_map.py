@@ -1001,25 +1001,11 @@ class StoryNode(PersistentNode, ABC):
         opened.first_drawn(format)
         return written
 
-    def written_everywhere(self, change: NodeChange) -> None:
-        """Once every format moved its own story files for a rename or a move that moves the node's folder (``_story_folder_moved_from``), move every other file
-        left in the old folder, the story tests written in a language no active format writes, such as the board's
-        story test in TypeScript, and the screenshots a walk keeps beside them, so the folder still gives each its path
-        (``OpenedStoryMap.story_folder_moved_whole``, cards b96239eac850 and 9dd645c9121d)."""
-        moved_from = self._story_folder_moved_from(change)
-        if moved_from is not None:
-            self.story_map.opened.story_folder_moved_whole(moved_from, self.read_path, self.formats_active)
-
     @property
     def moves_its_folder(self) -> bool:
         """Whether the node's path names a folder under story_tests that holds its story files, so a rename moves it, as
         it does for an epic, a sub-epic and a story; no other kind has one."""
         return False
-
-    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The path whose folder under story_tests change moved this node's story files from; none for a change that
-        moves no folder, as for every kind of node but an epic and a story."""
-        return None
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description
@@ -1124,6 +1110,8 @@ class Example(StoryNode):
     fact_tools = {"row": "edit_field"}
     facts_not_edited = {
         "decomposedInto": "an example holds no nodes under it",
+        "belongsTo": "an example stays in its table: take it out with example.remove and add it to the other with scenario.new_example or story.new_example",
+        "sequential_order": "an example keeps the place its table gives it",
         "description_text": "an example is one line of its table, which holds no description",
         "retrievedUsing": "derived: the operation the example's code in its examples module calls to fetch it, which that code changes",
     }
@@ -1345,6 +1333,10 @@ class Example(StoryNode):
         """An example's row holds no description, so none is kept: refused with StoryMapEditRefused, and no tool offers
         it."""
         raise StoryMapEditRefused(self, "edit_description", f"{self.name} is a row of its table, which holds no description")
+
+    def move_before(self, other: "StoryNode") -> "StoryMap":
+        """An example keeps the place its table gives it: refused with StoryMapEditRefused, and no tool offers it."""
+        raise StoryMapEditRefused(self, "move_before", "an example keeps the place its table gives it")
 
     @property
     def is_named_by_its_row(self) -> bool:
@@ -1709,6 +1701,7 @@ class Step(CodeHeld):
         "given.invokes": "derived: read from the code its step test calls", "when.invokes": "derived: read from the code its step test calls",
         "then.observes": "derived: read from the examples its step test checks",
         "description_text": "a step says only what its line says",
+        "belongsTo": "a step stays in its scenario: take it out with step.remove and add it to the other with scenario.new_step or step.new_continuation",
     }
     editable_links = {"names": ModelLinks("names", "")}
     tool_details = {
@@ -1812,10 +1805,15 @@ class Step(CodeHeld):
     @agent_tool
     @persisted
     def move_before(self, other: "StoryNode") -> "StoryMap":
-        """Move this step, with the And and But lines chained onto it, to just before other, a step of its own scenario
-        or of another on the same story map; save the map and return it. Each link from another practice's file to a path
+        """Move this step, with the And and But lines chained onto it, to just before other, a step of its own scenario;
+        save the map and return it. Each link from another practice's file to a path
         the move changed is rewritten to the new path (*LinksFollowed*). ``code_left`` names each line of a story test
-        left where it is, since it says another step than this one."""
+        left where it is, since it says another step than this one. A step of another scenario is refused with
+        StoryMapEditRefused: the code of this step stays with its scenario, so take it out with ``step.remove`` and add it
+        there with ``scenario.new_step`` or ``step.new_continuation``."""
+        there = self.story_map.part_with(other.read_path)
+        if isinstance(there, Step) and there._held_in is not self._held_in:
+            raise StoryMapEditRefused(self, "move_before", f"{there.name} is a step of {there._held_in.name}, another scenario: take {self.name} out with step.remove, then add it there with scenario.new_step or step.new_continuation")
         alone = self._lines_left_alone([self, *self.ands])
         return _told_left_alone(super().move_before(other), alone)
 
@@ -2857,8 +2855,6 @@ class Scenario(Grounded):
         return [*self.steps, *self.examples.values()]
 
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
-        if isinstance(part, Example):
-            raise StoryMapEditRefused(part, "move", "an example keeps the place its table gives it")
         return self._steps
 
     @mcp
@@ -3910,13 +3906,12 @@ class Story(Grounded):
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
         left; a move of its scenarios to another scenarios file writes nothing in code either (``writes_edit_in``), since
-        the move itself gives each story test named for the file it leaves its new name. A move under another epic, or before a story of one, moves the story tests of format in the story's own folder under
-        story_tests to the folder its new path names (``OpenedStoryMap.story_folder_moved``), and its block out of a
-        story test it shares with its sub-epic's other stories into its own there (``story_blocks_moved``). A story no story test
+        the move itself gives each story test named for the file it leaves its new name. A move under another epic, or before a story of one, moves its block out of a story test of format it shares with its
+        sub-epic's other stories into its own, in the folder its new path names (``story_blocks_moved``); its own folder
+        went there when the move was made (``OpenedStoryMap.story_folder_moved``). A story no story test
         writes has nothing to write there; a story test that writes none of its scenarios has no place for a new one,
         and fails loudly."""
         if change.operation in ("move_under", "move_before"):
-            self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
             self.story_map.opened.story_blocks_moved(self, change.node_path, self.read_path, format)
             return True
         if change.operation in ("make_story_test", "remove_story_test"):
@@ -3930,9 +3925,7 @@ class Story(Grounded):
             opened = self.story_map.opened
             now = opened.path_now(self)
             named = opened.story_names_in(format).named(now, self.name)
-            written = self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
-            opened.story_folder_moved(change.node_path, now, Format(format).extension)
-            return written
+            return self.rendered_in_code(now, format, "rename", {"name": self.name}) and named
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": self.actor})
         if change.operation in ("change_kind", "edit_field"):
@@ -3951,12 +3944,6 @@ class Story(Grounded):
     @property
     def moves_its_folder(self) -> bool:
         return True
-
-    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The story's path before its rename, or before a move under another epic or before a story of one, each of
-        which moves its own folder; none for any other change. A move among its siblings keeps its path, and moves
-        nothing."""
-        return change.node_path if change.operation in ("rename", "move_under", "move_before") else None
 
     def _missing_put_in_code(self, format: str, scenario: "Scenario") -> bool:
         """Put what the story tests of format lack of scenario in them: the scenario of each row of an outline whose
@@ -4149,7 +4136,7 @@ class Epic(CodeHeld):
     @persisted
     def move_story_tests(self, old_path: str) -> "StoryMap":
         """Move the story files a move left in the folder old_path names under story_tests, this epic's path before the
-        move, to the folder its path names now, each format its own files, as a move under another epic now moves them
+        move, to the folder its path names now, as a move under another epic now moves them
         (``OpenedStoryMap.story_folder_moved``); save the map and return it. A folder that holds none of them, as once
         they moved, changes nothing."""
         return self.story_map.opened.save_story_tests_moved(self, old_path)
@@ -4160,38 +4147,16 @@ class Epic(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the epic's edit in the story tests of format, which write no estimate: a new sub-epic or story has no story test yet, and a
-        removal leaves the story tests under it for the person to keep or delete, so neither writes anything; a move
-        under another epic or before an epic of another parent moves the story tests of format from the folder its path
-        named under story_tests to the folder its path names now, and so does a move of story files a move left behind
-        (``OpenedStoryMap.story_folder_moved``), so the folder still gives each its path; a move among its siblings
-        changes no path and moves nothing. A rename writes the epic's new name where they name it, then moves them
-        alike."""
-        if change.operation in ("new_epic", "new_story", "remove", "edit_field"):
-            return True
-        if change.operation == "rename":
-            written, opened = super().code_edit_written(format, change), self.story_map.opened
-            opened.story_folder_moved(change.node_path, opened.path_now(self), Format(format).extension)
-            return written
-        if change.operation in ("move_under", "move_before"):
-            self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
-            return True
-        if change.operation == "move_story_tests":
-            self.story_map.opened.story_folder_moved(str(change.arguments["old_path"]), self.read_path, Format(format).extension)
+        removal leaves the story tests under it for the person to keep or delete, so neither writes anything; a move of
+        the epic, or of story files a move left behind, took its story tests with its folder when it was made
+        (``OpenedStoryMap.story_folder_moved``). A rename writes the epic's new name where they name it."""
+        if change.operation in ("new_epic", "new_story", "remove", "edit_field", "move_under", "move_before", "move_story_tests"):
             return True
         return super().code_edit_written(format, change)
 
     @property
     def moves_its_folder(self) -> bool:
         return True
-
-    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The epic's path before its rename, or before a move under another epic or before an epic of another parent, or
-        the folder a move of the story files left behind names (``move_story_tests``); none for any other change."""
-        if change.operation in ("rename", "move_under", "move_before"):
-            return change.node_path
-        if change.operation == "move_story_tests":
-            return str(change.arguments["old_path"])
-        return None
 
     @property
     def is_off_the_map(self) -> bool:

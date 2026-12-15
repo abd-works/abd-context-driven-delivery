@@ -455,6 +455,8 @@ class StoriesReading(PracticeReading):
         nearest = files.nearest()
         return sorted(found | ({nearest} if nearest is not None else set()))
 
+    types_held_by_name = ("Epic", "SubEpic", "Story", "Increment")
+
     def files_of_names(self) -> list[Path]:
         """The nearest story map with the thin slices beside it, which name every epic, story and increment; for a
         project with none, every story file, whose folders and names are its map."""

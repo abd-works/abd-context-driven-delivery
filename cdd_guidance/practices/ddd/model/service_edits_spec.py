@@ -3,7 +3,7 @@ tools on the bookshop, where the domain model alone writes the service and where
 the aggregates it works on and has no home on one object (``service-is-homeless``). Each edit is made once for its
 context, so each example only reads what it wrote."""
 
-from expects import be_below, be_empty, contain, equal, expect
+from expects import be_below, be_empty, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
@@ -96,7 +96,6 @@ _UNSHOWN_TS = {
 _UNREAD_TS = {
     "an arrow function": "  checkOut = (order: Order): void => {\n    throw new Error('not implemented');\n  };\n",
     "an arrow function with a type": "  readonly checkOut: (order: Order) => void = (order) => {\n    throw new Error('not implemented');\n  };\n",
-    "a generic operation": "  checkOut<T extends string>(order: Order, codes: T[]): void {\n    throw new Error('not implemented');\n  }\n",
     "one beside another": "  quote(order: Order): void {}\n  pay = async (order: Order): Promise<void> => {\n    throw new Error('not implemented');\n  };\n",
 }
 # What the operation of Checkout may take, besides or in place of the order alone.
@@ -453,6 +452,21 @@ with description("the domain services of an aggregate") as self:
 
         with it("should leave the knowledge graph holding what a read of every file gives"):
             expect(self.unlike_a_read).to(be_empty)
+
+    with context("whose operation names a type of its own"):
+        with before.all:
+            code = _ORDER_TS_WITH_SERVICE.replace("checkOut(order: Order)", "checkOut<T extends Order>(order: T)")
+            self.shop = DomainOnGraph(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: code, _BASKET_TS: _BASKET_TS_CODE})
+            self.shop.edited(*_EDITS["linked"])
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should keep that type, once the service works on one more aggregate"):
+            expect(_text_of(self.shop, _ORDER_TS)).to(contain("  checkOut<T extends Order>(order: T, basket: Basket): void {\n"))
+
+        with it("should leave the knowledge graph holding what a read of every file gives"):
+            expect(_is_as_read(self.shop)).to(be_true)
 
     with context("whose operation takes more than the aggregates it works on"):
         with before.all:
