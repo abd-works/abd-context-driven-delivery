@@ -5,6 +5,7 @@ only through what its own imports name, never through a name alone."""
 
 from __future__ import annotations
 
+import functools
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -14,6 +15,7 @@ from harness.graph.documents_read import DocumentsRead
 from harness.graph.file_lines import text_at
 from harness.annotations.name import Name
 from harness.graph.graph import Node
+from harness.graph.load_scope import LoadScope
 from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
 from harness.graph.practice_reading import PracticeReading, files_read_under
@@ -22,6 +24,7 @@ from harness.graph.realization_documents import RealizationDocuments, is_realiza
 from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.names_in_text import NameInText
 from harness.graph.skipped_folders import skips_folder
 from harness.process.whole_path import whole_path
 
@@ -35,6 +38,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.bdd.model.block_links import ALIGNS_WITH, BLOCK_LINKS
 from cdd_guidance.practices.bdd.model.realization import RealizationSpec
 from cdd_guidance.practices.bdd.model.spec_source import is_bdd_realization
+from cdd_guidance.practices.bdd.model.specs_named_in_text import spec_names_in
 from cdd_guidance.practices.bdd.model.relinked_specs import RelinkedSpecs
 
 if TYPE_CHECKING:
@@ -109,6 +113,70 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         if self._specs is None:
             self._specs = SpecsRead(self)
         return self._specs
+
+    types_held_by_name = ("Spec",)
+
+    def files_named_in_text(self) -> list[Path]:
+        """Each spec a whole read reads, written in code or drawn by a BDD realization whose code nobody wrote yet."""
+        root = Path(self.in_graph.source_root)
+        scope = LoadScope(self.graph.scope.folder).within(self.folders_taken_from)
+        named = [(file.parent, file) for file in scope.source_files(root, self.practice.formats.suffixes) if self._is_spec_by_name(file)]
+        # Asked of each folder once: every call that makes the graph current lists these files.
+        read_from = {folder for folder in {folder for folder, _file in named} if _folder_read_as_code(folder, root)}
+        drawn = (file for folder in scope.roots(root) for file in files_read_under(folder, {".md"}) if is_bdd_realization(file))
+        return [*(file for folder, file in named if folder in read_from), *(file for file in drawn if not self.files_read_with(file))]
+
+    def _is_spec_by_name(self, file: Path) -> bool:
+        """Whether file is a spec (``reads_spec``), asked of its text only where its name leaves that open. What the name
+        says is kept, since every call that makes the graph current asks it of every file of code."""
+        if file not in self._said_by_name:
+            named = TestFileName(file.as_posix())
+            self._said_by_name[file] = named.is_spec or (None if named.may_be_a_test_by_content else False)
+        said = self._said_by_name[file]
+        return self.test_code.is_spec(file) if said is None else said
+
+    @functools.cached_property
+    def _said_by_name(self) -> dict[Path, bool | None]:
+        return {}
+
+    def names_found_in(self, file: Path, text: str) -> list[NameInText]:
+        if not is_bdd_realization(file):
+            return spec_names_in(file, text)
+        drawn = RealizationSpec(text)
+        return [NameInText(drawn.spec.name, drawn.title_line, "Spec"), *(NameInText(each.name, each.line, "Description") for each in drawn.spec.descriptions)]
+
+    def folders_listed_by(self, node: Node) -> list[Path]:
+        """Every spec sits at the top of BDD's tree, so opening the practice itself lists them all, and opening one of
+        them lists no more."""
+        return [whole_path(Path(self.in_graph.source_root))] if node is self.in_graph.root else []
+
+    def files_listed_in(self, folder: Path) -> list[Path]:
+        return self.files_named_in_text()
+
+    def is_unread(self, node: Node) -> bool:
+        """The practice itself is unread until its specs are listed; any other node as ``PracticeReading`` says."""
+        if node is not self.in_graph.root:
+            return super().is_unread(node)
+        return self.graph.reads.opened_by_names and not any(self.names_listed.holds(folder) for folder in self.folders_listed_by(node))
+
+    def nodes_named(self, files: list[Path]) -> list[Node]:
+        """The node of each spec of files, under the practice, with the node of each describe at its top under it, each
+        at the id a read of the file gives it."""
+        root, nodes = Path(self.in_graph.source_root), []
+        for file in files:
+            relative = file.relative_to(root).as_posix()
+            spec = None
+            for found in self.names_in_text.of(file):
+                at = f"bdd:Spec:{relative}" if spec is None else f"bdd:Description:{relative}:{found.line}:{found.name}"
+                node = self.in_graph.add_named(found.node_type, found.name, at, Location(relative, found.line, found.line))
+                self.graph.edges.link("owns" if spec is None else "descriptions", spec or self.in_graph.root, node)
+                spec = spec or node
+                nodes.append(node)
+        return nodes
+
+    def read_names(self) -> None:
+        """Read no file: each spec is held by the name its file gives once the practice is opened (``names_listed``)."""
+        self.names_listed.forget()
 
     def reads_spec(self, file: Path) -> bool:
         """Whether the file at file is a spec this reading reads: in a language its formats read, and named or written
@@ -610,7 +678,12 @@ def _read_as_code(file: Path, root: Path) -> bool:
     """Whether a read of the whole working copy under root reads file as code: one named by a refresh, such as a file in
     a ``.context`` folder, where a practice keeps documents, or in an ``external`` folder, is read only where a whole
     read would read it, so the two reads hold the same specs."""
-    return not any(skips_folder(name) for name in file.parent.relative_to(root).parts)
+    return _folder_read_as_code(file.parent, root)
+
+
+def _folder_read_as_code(folder: Path, root: Path) -> bool:
+    """Whether a read of the whole working copy under root reads the files of folder as code (``_read_as_code``)."""
+    return not any(skips_folder(name) for name in folder.relative_to(root).parts)
 
 
 def _names_spec(lines: list[str], spec: str) -> bool:
