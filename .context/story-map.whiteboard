@@ -333,6 +333,18 @@
   "story.user.681e884f45",
   "story.user.1977ddf8cb",
   "story.user.395071bf6b",
+  "subepic.1.a40fa7ad76",
+  "story.user.1de4dc6b63",
+  "story.user.b015a6bc04",
+  "story.system.22cc1aa198",
+  "story.system.4a55f35055",
+  "story.system.b8a7b7f58b",
+  "story.system.aa1824272b",
+  "subepic.1.aa655506fa",
+  "story.user.5e93bbefb4",
+  "story.user.1d9c9f1d58",
+  "story.user.b373e3a459",
+  "story.user.8ea75ff051",
   "subepic.0.e496eeb0ea",
   "story.user.0654040e96",
   "story.user.e5c6144b15",
@@ -597,6 +609,11 @@
   "story.user.43f664f732",
   "story.user.0c49d6da31",
   "story.user.5cf6cbad32",
+  "subepic.1.511d04b6b1",
+  "story.system.ea45c2e2f3",
+  "story.system.1932f9c4d6",
+  "story.system.bde357d2e8",
+  "story.system.e02e70d76f",
   "subepic.0.b86d2bde75",
   "story.user.8b24af1a55",
   "story.user.e6ed9fb184",
@@ -616,7 +633,7 @@
   "story.user.a81e3c488c",
   "subepic.0.21f3738561",
   "story.user.0514a84efd",
-  "story.user.e36b88cff1",
+  "story.user.eef05eb9e5",
   "subepic.0.d81c707c40",
   "story.user.a33bae52de",
   "story.user.35ea3e89bc",
@@ -4010,7 +4027,7 @@
    "size": "body",
    "x": 37754.0,
    "y": 120,
-   "w": 4396.0,
+   "w": 5276.0,
    "h": 60
   },
   "epic.070fa44179~2": {
@@ -4018,9 +4035,9 @@
    "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 42150.0,
+   "x": 43030.0,
    "y": 120,
-   "w": 4396.0,
+   "w": 5276.0,
    "h": 60
   },
   "subepic.0.1b5d005f3f": {
@@ -4581,7 +4598,7 @@
    "size": "body",
    "x": 44970,
    "y": 195,
-   "w": 696,
+   "w": 2456,
    "h": 60
   },
   "story.system.11eb6c764b": {
@@ -4628,13 +4645,145 @@
    "w": 152,
    "h": 152
   },
+  "subepic.1.a40fa7ad76": {
+   "type": "shape",
+   "color": "green",
+   "text": "Hold Work To Performance Targets",
+   "kind": "rounded",
+   "size": "body",
+   "x": 45674,
+   "y": 263,
+   "w": 1048,
+   "h": 60
+  },
+  "story.user.1de4dc6b63": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Agent*\nName Performance Target Where Risk Is Real",
+   "kind": "rounded",
+   "size": "small",
+   "x": 45686,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.b015a6bc04": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Agent*\nPut Target Figure In Scenario Then Step",
+   "kind": "rounded",
+   "size": "small",
+   "x": 45862,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.22cc1aa198": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Validate*\nRefuse Target Without Dataset",
+   "kind": "rounded",
+   "size": "small",
+   "x": 46038,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.4a55f35055": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Heavy Budget Test*\nRecord Speed Fact On Each Commit",
+   "kind": "rounded",
+   "size": "small",
+   "x": 46214,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.b8a7b7f58b": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Validate*\nReport Target Without Budget Test",
+   "kind": "rounded",
+   "size": "small",
+   "x": 46390,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.aa1824272b": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Validate*\nRefuse Target Raised Without Person",
+   "kind": "rounded",
+   "size": "small",
+   "x": 46566,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "subepic.1.aa655506fa": {
+   "type": "shape",
+   "color": "green",
+   "text": "Find And Fix Performance Misses",
+   "kind": "rounded",
+   "size": "body",
+   "x": 46730,
+   "y": 263,
+   "w": 696,
+   "h": 60
+  },
+  "story.user.5e93bbefb4": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Agent*\nTrace Missed Scenario Target To Operations",
+   "kind": "rounded",
+   "size": "small",
+   "x": 46742,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.1d9c9f1d58": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Agent*\nSet Operation Target From Fixed Figure",
+   "kind": "rounded",
+   "size": "small",
+   "x": 46918,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.b373e3a459": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Agent*\nProfile Release On Throwaway Copy",
+   "kind": "rounded",
+   "size": "small",
+   "x": 47094,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.user.8ea75ff051": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Agent*\nMeasure Memory Growth Over Many Edits",
+   "kind": "rounded",
+   "size": "small",
+   "x": 47270,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
   "subepic.0.e496eeb0ea": {
    "type": "shape",
    "color": "green",
    "text": "Inject Guidance Into Chat Lifecycle",
    "kind": "rounded",
    "size": "body",
-   "x": 45674,
+   "x": 47434,
    "y": 195,
    "w": 872,
    "h": 60
@@ -4645,7 +4794,7 @@
    "text": "*Cursor*\nStart CDD Server On Session Start",
    "kind": "rounded",
    "size": "small",
-   "x": 45686,
+   "x": 47446,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4656,7 +4805,7 @@
    "text": "*Cursor*\nInject Action Rules After Action Call",
    "kind": "rounded",
    "size": "small",
-   "x": 45862,
+   "x": 47622,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4667,7 +4816,7 @@
    "text": "*Cursor*\nInject Practice Rules After File Edit",
    "kind": "rounded",
    "size": "small",
-   "x": 46038,
+   "x": 47798,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4678,7 +4827,7 @@
    "text": "*Cursor*\nAnnounce Running Action In Toast",
    "kind": "rounded",
    "size": "small",
-   "x": 46214,
+   "x": 47974,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4689,7 +4838,7 @@
    "text": "*Cursor*\nLog Prompts And Tool Calls",
    "kind": "rounded",
    "size": "small",
-   "x": 46390,
+   "x": 48150,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4700,7 +4849,7 @@
    "text": "Interact With Generated Content Using Guidance Panel",
    "kind": "rounded",
    "size": "body",
-   "x": 46564.0,
+   "x": 48324.0,
    "y": 120,
    "w": 7564.0,
    "h": 60
@@ -4710,7 +4859,7 @@
    "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 54128.0,
+   "x": 55888.0,
    "y": 120,
    "w": 7564.0,
    "h": 60
@@ -4721,7 +4870,7 @@
    "text": "Work In A Session",
    "kind": "rounded",
    "size": "body",
-   "x": 46564,
+   "x": 48324,
    "y": 195,
    "w": 1224,
    "h": 60
@@ -4732,7 +4881,7 @@
    "text": "*Person*\nCreate Session",
    "kind": "rounded",
    "size": "small",
-   "x": 46576,
+   "x": 48336,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4743,7 +4892,7 @@
    "text": "*Person*\nChoose Session Root And Practice Roots",
    "kind": "rounded",
    "size": "small",
-   "x": 46752,
+   "x": 48512,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4754,7 +4903,7 @@
    "text": "*Person*\nSelect Session Branch And Worktree",
    "kind": "rounded",
    "size": "small",
-   "x": 46928,
+   "x": 48688,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4765,7 +4914,7 @@
    "text": "*Person*\nSwitch Session",
    "kind": "rounded",
    "size": "small",
-   "x": 47104,
+   "x": 48864,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4776,7 +4925,7 @@
    "text": "*Person*\nHand Off Session",
    "kind": "rounded",
    "size": "small",
-   "x": 47280,
+   "x": 49040,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4787,7 +4936,7 @@
    "text": "*Person*\nRestrict Actions To Active Session",
    "kind": "rounded",
    "size": "small",
-   "x": 47456,
+   "x": 49216,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4798,7 +4947,7 @@
    "text": "*Person*\nList Session Files",
    "kind": "rounded",
    "size": "small",
-   "x": 47632,
+   "x": 49392,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4809,7 +4958,7 @@
    "text": "Track And Sync Changes In Git",
    "kind": "rounded",
    "size": "body",
-   "x": 47796,
+   "x": 49556,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -4820,7 +4969,7 @@
    "text": "*Person*\nPush Work",
    "kind": "rounded",
    "size": "small",
-   "x": 47808,
+   "x": 49568,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4831,7 +4980,7 @@
    "text": "*Person*\nPush Session To Main",
    "kind": "rounded",
    "size": "small",
-   "x": 47984,
+   "x": 49744,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4842,7 +4991,7 @@
    "text": "*Person*\nPull Latest",
    "kind": "rounded",
    "size": "small",
-   "x": 48160,
+   "x": 49920,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4853,7 +5002,7 @@
    "text": "*Person*\nRecord Accepted Pass Changes In Its Commit",
    "kind": "rounded",
    "size": "small",
-   "x": 48336,
+   "x": 50096,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4864,7 +5013,7 @@
    "text": "*Person*\nRecord Action Changes In Its Commit",
    "kind": "rounded",
    "size": "small",
-   "x": 48512,
+   "x": 50272,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4875,7 +5024,7 @@
    "text": "*Person*\nRecord Correction In Its Own Commit",
    "kind": "rounded",
    "size": "small",
-   "x": 48688,
+   "x": 50448,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4886,7 +5035,7 @@
    "text": "*Person*\nView Changes In Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 48864,
+   "x": 50624,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4897,7 +5046,7 @@
    "text": "*Person*\nView Changes In Every UI",
    "kind": "rounded",
    "size": "small",
-   "x": 49040,
+   "x": 50800,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4908,7 +5057,7 @@
    "text": "*Person*\nPush Change On Accept",
    "kind": "rounded",
    "size": "small",
-   "x": 49216,
+   "x": 50976,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4919,7 +5068,7 @@
    "text": "Filter All UIs By Stage And Fidelity",
    "kind": "rounded",
    "size": "body",
-   "x": 49380,
+   "x": 51140,
    "y": 195,
    "w": 520,
    "h": 60
@@ -4930,7 +5079,7 @@
    "text": "*Person*\nToggle Stages",
    "kind": "rounded",
    "size": "small",
-   "x": 49392,
+   "x": 51152,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4941,7 +5090,7 @@
    "text": "*Person*\nToggle Fidelities",
    "kind": "rounded",
    "size": "small",
-   "x": 49568,
+   "x": 51328,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4952,7 +5101,7 @@
    "text": "*Person*\nShow Only Chosen Stages And Fidelities In Every Open UI",
    "kind": "rounded",
    "size": "small",
-   "x": 49744,
+   "x": 51504,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4963,7 +5112,7 @@
    "text": "Filter All UIs By Practice And Pattern",
    "kind": "rounded",
    "size": "body",
-   "x": 49908,
+   "x": 51668,
    "y": 195,
    "w": 344,
    "h": 60
@@ -4974,7 +5123,7 @@
    "text": "*Person*\nToggle Practices And Patterns",
    "kind": "rounded",
    "size": "small",
-   "x": 49920,
+   "x": 51680,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4985,7 +5134,7 @@
    "text": "*Person*\nShow Only Chosen Practices And Patterns In Every Open UI",
    "kind": "rounded",
    "size": "small",
-   "x": 50096,
+   "x": 51856,
    "y": 407,
    "w": 152,
    "h": 152
@@ -4996,7 +5145,7 @@
    "text": "Filter All UIs By Format",
    "kind": "rounded",
    "size": "body",
-   "x": 50260,
+   "x": 52020,
    "y": 195,
    "w": 520,
    "h": 60
@@ -5007,7 +5156,7 @@
    "text": "*Person*\nToggle Formats",
    "kind": "rounded",
    "size": "small",
-   "x": 50272,
+   "x": 52032,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5018,7 +5167,7 @@
    "text": "*Chat Bar*\nKeep Chosen Formats Across Actions",
    "kind": "rounded",
    "size": "small",
-   "x": 50448,
+   "x": 52208,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5029,7 +5178,7 @@
    "text": "*Person*\nShow Only Chosen Formats In Every Open UI",
    "kind": "rounded",
    "size": "small",
-   "x": 50624,
+   "x": 52384,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5040,7 +5189,7 @@
    "text": "Filter All UIs By Rules And Violations",
    "kind": "rounded",
    "size": "body",
-   "x": 50788,
+   "x": 52548,
    "y": 195,
    "w": 520,
    "h": 60
@@ -5051,7 +5200,7 @@
    "text": "*Person*\nToggle Rules And Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 50800,
+   "x": 52560,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5062,7 +5211,7 @@
    "text": "*Person*\nCount Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 50976,
+   "x": 52736,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5073,7 +5222,7 @@
    "text": "*Person*\nOpen Violations Window",
    "kind": "rounded",
    "size": "small",
-   "x": 51152,
+   "x": 52912,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5084,7 +5233,7 @@
    "text": "Comment On Any Window",
    "kind": "rounded",
    "size": "body",
-   "x": 51316,
+   "x": 53076,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -5095,7 +5244,7 @@
    "text": "*Person*\nAdd Comment To Node Or Edge In Any Window",
    "kind": "rounded",
    "size": "small",
-   "x": 51328,
+   "x": 53088,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5106,7 +5255,7 @@
    "text": "*Person*\nEdit And Delete Comment On Node Or Edge",
    "kind": "rounded",
    "size": "small",
-   "x": 51504,
+   "x": 53264,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5117,7 +5266,7 @@
    "text": "*Person*\nSend Comments To Chat As Draft",
    "kind": "rounded",
    "size": "small",
-   "x": 51680,
+   "x": 53440,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5128,7 +5277,7 @@
    "text": "*Chat*\nMark Comment Processed",
    "kind": "rounded",
    "size": "small",
-   "x": 51856,
+   "x": 53616,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5139,7 +5288,7 @@
    "text": "*Person*\nClear Processed Comments",
    "kind": "rounded",
    "size": "small",
-   "x": 52032,
+   "x": 53792,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5150,7 +5299,7 @@
    "text": "*Files App*\nShow Changed File After Comment",
    "kind": "rounded",
    "size": "small",
-   "x": 52208,
+   "x": 53968,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5161,7 +5310,7 @@
    "text": "*Files App*\nShow AI Changes As Diff",
    "kind": "rounded",
    "size": "small",
-   "x": 52384,
+   "x": 54144,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5172,7 +5321,7 @@
    "text": "*Person*\nKeep A Node Comment When Its Lines Move",
    "kind": "rounded",
    "size": "small",
-   "x": 52560,
+   "x": 54320,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5183,7 +5332,7 @@
    "text": "*Person*\nComment On Lines Of A Plain File",
    "kind": "rounded",
    "size": "small",
-   "x": 52736,
+   "x": 54496,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5194,7 +5343,7 @@
    "text": "Manage Comments And Reviews",
    "kind": "rounded",
    "size": "body",
-   "x": 52900,
+   "x": 54660,
    "y": 195,
    "w": 2104,
    "h": 60
@@ -5205,7 +5354,7 @@
    "text": "Queue Comments As Cards",
    "kind": "rounded",
    "size": "body",
-   "x": 52900,
+   "x": 54660,
    "y": 263,
    "w": 520,
    "h": 60
@@ -5216,7 +5365,7 @@
    "text": "*Comments*\nResolve Comment To Its Node",
    "kind": "rounded",
    "size": "small",
-   "x": 52912,
+   "x": 54672,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5227,7 +5376,7 @@
    "text": "*Prompt Queue*\nQueue Sent Comment As Card",
    "kind": "rounded",
    "size": "small",
-   "x": 53088,
+   "x": 54848,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5238,7 +5387,7 @@
    "text": "*Lead*\nTriage Comment Card To Robot",
    "kind": "rounded",
    "size": "small",
-   "x": 53264,
+   "x": 55024,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5249,7 +5398,7 @@
    "text": "Show Queued Work On Each Node",
    "kind": "rounded",
    "size": "body",
-   "x": 53428,
+   "x": 55188,
    "y": 263,
    "w": 696,
    "h": 60
@@ -5260,7 +5409,7 @@
    "text": "*Person*\nSee Queue Stage Counts On Node",
    "kind": "rounded",
    "size": "small",
-   "x": 53440,
+   "x": 55200,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5271,7 +5420,7 @@
    "text": "*Person*\nList Queued Cards Of Node On Hover",
    "kind": "rounded",
    "size": "small",
-   "x": 53616,
+   "x": 55376,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5282,7 +5431,7 @@
    "text": "*Person*\nOpen Queued Cards Of Node In Right Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 53792,
+   "x": 55552,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5293,7 +5442,7 @@
    "text": "*Pane*\nDraw Node Status Through Common View Methods",
    "kind": "rounded",
    "size": "small",
-   "x": 53968,
+   "x": 55728,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5304,7 +5453,7 @@
    "text": "Accept Reviews And Decide In Right Panel",
    "kind": "rounded",
    "size": "body",
-   "x": 54132,
+   "x": 55892,
    "y": 263,
    "w": 872,
    "h": 60
@@ -5315,7 +5464,7 @@
    "text": "*Person*\nOpen Reports In One Right Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 54144,
+   "x": 55904,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5326,7 +5475,7 @@
    "text": "*Person*\nList Queued Cards By Robot In Right Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 54320,
+   "x": 56080,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5337,7 +5486,7 @@
    "text": "*Person*\nAccept Review In Right Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 54496,
+   "x": 56256,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5348,7 +5497,7 @@
    "text": "*Person*\nAnswer Decision In Right Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 54672,
+   "x": 56432,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5359,7 +5508,7 @@
    "text": "*Right Panel*\nKeep Right Panel Up To Date",
    "kind": "rounded",
    "size": "small",
-   "x": 54848,
+   "x": 56608,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5370,7 +5519,7 @@
    "text": "Drive Child Windows From A Parent",
    "kind": "rounded",
    "size": "body",
-   "x": 55012,
+   "x": 56772,
    "y": 195,
    "w": 1400,
    "h": 60
@@ -5381,7 +5530,7 @@
    "text": "*Person*\nEnable Or Disable Synchronization Across UIs",
    "kind": "rounded",
    "size": "small",
-   "x": 55024,
+   "x": 56784,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5392,7 +5541,7 @@
    "text": "*Person*\nSelect Parent UI To Drive Synchronization",
    "kind": "rounded",
    "size": "small",
-   "x": 55200,
+   "x": 56960,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5403,7 +5552,7 @@
    "text": "*Person*\nSync All Panes With Parent",
    "kind": "rounded",
    "size": "small",
-   "x": 55376,
+   "x": 57136,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5414,7 +5563,7 @@
    "text": "*Person*\nFilter Node Children To Edges From Selected Node In Explorer UI",
    "kind": "rounded",
    "size": "small",
-   "x": 55552,
+   "x": 57312,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5425,7 +5574,7 @@
    "text": "*Person*\nFilter Other Practice Node Children To Items Linked To Parent UI Selected Node",
    "kind": "rounded",
    "size": "small",
-   "x": 55728,
+   "x": 57488,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5436,7 +5585,7 @@
    "text": "*Person*\nSync And Filter Across Stories UX And Clean Engineering Practice Views",
    "kind": "rounded",
    "size": "small",
-   "x": 55904,
+   "x": 57664,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5447,7 +5596,7 @@
    "text": "*Person*\nDrive The Design Canvas From Another Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 56080,
+   "x": 57840,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5458,7 +5607,7 @@
    "text": "*Person*\nSelect A Node From A Design Canvas Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 56256,
+   "x": 58016,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5469,7 +5618,7 @@
    "text": "Send Work To Chat",
    "kind": "rounded",
    "size": "body",
-   "x": 56420,
+   "x": 58180,
    "y": 195,
    "w": 520,
    "h": 60
@@ -5480,7 +5629,7 @@
    "text": "*Person*\nChoose Chat For Messages",
    "kind": "rounded",
    "size": "small",
-   "x": 56432,
+   "x": 58192,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5491,7 +5640,7 @@
    "text": "*Person*\nSend To Chat Directly Or To Prompt First",
    "kind": "rounded",
    "size": "small",
-   "x": 56608,
+   "x": 58368,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5502,7 +5651,7 @@
    "text": "*Person*\nAdd File Or Selection To Chat Context",
    "kind": "rounded",
    "size": "small",
-   "x": 56784,
+   "x": 58544,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5513,7 +5662,7 @@
    "text": "Show And Fix Errors",
    "kind": "rounded",
    "size": "body",
-   "x": 56948,
+   "x": 58708,
    "y": 195,
    "w": 1224,
    "h": 60
@@ -5524,7 +5673,7 @@
    "text": "*Person*\nDisplay Error In Every UI",
    "kind": "rounded",
    "size": "small",
-   "x": 56960,
+   "x": 58720,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5535,7 +5684,7 @@
    "text": "*Person*\nList Every Error From Error Icon",
    "kind": "rounded",
    "size": "small",
-   "x": 57136,
+   "x": 58896,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5546,7 +5695,7 @@
    "text": "*Person*\nSend Error To Chat To Fix",
    "kind": "rounded",
    "size": "small",
-   "x": 57312,
+   "x": 59072,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5557,7 +5706,7 @@
    "text": "*Person*\nFix Error Automatically In Chat",
    "kind": "rounded",
    "size": "small",
-   "x": 57488,
+   "x": 59248,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5568,7 +5717,7 @@
    "text": "*Person*\nDefine Common Healing Instructions",
    "kind": "rounded",
    "size": "small",
-   "x": 57664,
+   "x": 59424,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5579,7 +5728,7 @@
    "text": "*Person*\nDefine Error Specific Healing Instructions",
    "kind": "rounded",
    "size": "small",
-   "x": 57840,
+   "x": 59600,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5590,7 +5739,7 @@
    "text": "*Person*\nHeal Errors With Healing Instructions",
    "kind": "rounded",
    "size": "small",
-   "x": 58016,
+   "x": 59776,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5601,7 +5750,7 @@
    "text": "Open UIs And Keep CDD Running",
    "kind": "rounded",
    "size": "body",
-   "x": 58180,
+   "x": 59940,
    "y": 195,
    "w": 520,
    "h": 60
@@ -5612,7 +5761,7 @@
    "text": "*Person*\nOpen Any UI",
    "kind": "rounded",
    "size": "small",
-   "x": 58192,
+   "x": 59952,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5623,7 +5772,7 @@
    "text": "*Person*\nReconnect And Restart CDD",
    "kind": "rounded",
    "size": "small",
-   "x": 58368,
+   "x": 60128,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5634,7 +5783,7 @@
    "text": "*Person*\nUpdate CDD",
    "kind": "rounded",
    "size": "small",
-   "x": 58544,
+   "x": 60304,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5645,7 +5794,7 @@
    "text": "Arrange Panes",
    "kind": "rounded",
    "size": "body",
-   "x": 58708,
+   "x": 60468,
    "y": 195,
    "w": 2984,
    "h": 60
@@ -5656,7 +5805,7 @@
    "text": "Show Every UI As A Pane",
    "kind": "rounded",
    "size": "body",
-   "x": 58708,
+   "x": 60468,
    "y": 263,
    "w": 1576,
    "h": 60
@@ -5667,7 +5816,7 @@
    "text": "*Person*\nPut Guidance Panel On Chat Bar",
    "kind": "rounded",
    "size": "small",
-   "x": 58720,
+   "x": 60480,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5678,7 +5827,7 @@
    "text": "*Person*\nShow Board As Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 58896,
+   "x": 60656,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5689,7 +5838,7 @@
    "text": "*Person*\nShow Story UI As Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 59072,
+   "x": 60832,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5700,7 +5849,7 @@
    "text": "*Person*\nShow File Explorer And Content Viewer As Panes",
    "kind": "rounded",
    "size": "small",
-   "x": 59248,
+   "x": 61008,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5711,7 +5860,7 @@
    "text": "*Person*\nShow Story Explorer As Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 59424,
+   "x": 61184,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5722,7 +5871,7 @@
    "text": "*Person*\nShow KG App As Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 59600,
+   "x": 61360,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5733,7 +5882,7 @@
    "text": "*Person*\nShow Design Canvas As A Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 59776,
+   "x": 61536,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5744,7 +5893,7 @@
    "text": "*Guidance Panel*\nRefactor Every Window Head Onto The Guidance Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 59952,
+   "x": 61712,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5755,7 +5904,7 @@
    "text": "*Guidance Panel*\nRefactor Error Display And Fixes Into One Errors Package",
    "kind": "rounded",
    "size": "small",
-   "x": 60128,
+   "x": 61888,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5766,7 +5915,7 @@
    "text": "Lay Out Panes Under Guidance Panel",
    "kind": "rounded",
    "size": "body",
-   "x": 60292,
+   "x": 62052,
    "y": 263,
    "w": 872,
    "h": 60
@@ -5777,7 +5926,7 @@
    "text": "*Person*\nShow Guidance Panel Across The Top",
    "kind": "rounded",
    "size": "small",
-   "x": 60304,
+   "x": 62064,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5788,7 +5937,7 @@
    "text": "*Person*\nShow Panes Left To Right",
    "kind": "rounded",
    "size": "small",
-   "x": 60480,
+   "x": 62240,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5799,7 +5948,7 @@
    "text": "*Person*\nResize Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 60656,
+   "x": 62416,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5810,7 +5959,7 @@
    "text": "*Person*\nReorder Panes",
    "kind": "rounded",
    "size": "small",
-   "x": 60832,
+   "x": 62592,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5821,7 +5970,7 @@
    "text": "*Person*\nStack Panes",
    "kind": "rounded",
    "size": "small",
-   "x": 61008,
+   "x": 62768,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5832,7 +5981,7 @@
    "text": "Choose Panes To Show",
    "kind": "rounded",
    "size": "body",
-   "x": 61172,
+   "x": 62932,
    "y": 263,
    "w": 520,
    "h": 60
@@ -5843,7 +5992,7 @@
    "text": "*Person*\nToggle Pane On Or Off",
    "kind": "rounded",
    "size": "small",
-   "x": 61184,
+   "x": 62944,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5854,7 +6003,7 @@
    "text": "*Person*\nTurn On Practice With Its Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 61360,
+   "x": 63120,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5865,7 +6014,7 @@
    "text": "*Guidance Panel*\nNotify Panes Of Change",
    "kind": "rounded",
    "size": "small",
-   "x": 61536,
+   "x": 63296,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5876,7 +6025,7 @@
    "text": "Interact With Knowledge Graph Using UI Components",
    "kind": "rounded",
    "size": "body",
-   "x": 61710,
+   "x": 63470,
    "y": 120,
    "w": 5800,
    "h": 60
@@ -5887,7 +6036,7 @@
    "text": "Explore Content With Practice Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 61710,
+   "x": 63470,
    "y": 195,
    "w": 1224,
    "h": 60
@@ -5898,7 +6047,7 @@
    "text": "*Person*\nRender Practice Graph In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 61722,
+   "x": 63482,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5909,7 +6058,7 @@
    "text": "*Person*\nLink To Other Nodes In Open Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 61898,
+   "x": 63658,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5920,7 +6069,7 @@
    "text": "*Person*\nDisplay Node In Practice Explorer From Explorer Selection",
    "kind": "rounded",
    "size": "small",
-   "x": 62074,
+   "x": 63834,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5931,7 +6080,7 @@
    "text": "*Person*\nOpen Node Source",
    "kind": "rounded",
    "size": "small",
-   "x": 62250,
+   "x": 64010,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5942,7 +6091,7 @@
    "text": "*Person*\nOpen Several Files From Graph Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 62426,
+   "x": 64186,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5953,7 +6102,7 @@
    "text": "*Person*\nKeep Open Nodes On The Pane",
    "kind": "rounded",
    "size": "small",
-   "x": 62602,
+   "x": 64362,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5964,7 +6113,7 @@
    "text": "*Person*\nWalk The Increment Tree",
    "kind": "rounded",
    "size": "small",
-   "x": 62778,
+   "x": 64538,
    "y": 407,
    "w": 152,
    "h": 152
@@ -5975,7 +6124,7 @@
    "text": "Review Violations In A Violations Window",
    "kind": "rounded",
    "size": "body",
-   "x": 62942,
+   "x": 64702,
    "y": 195,
    "w": 1400,
    "h": 60
@@ -5986,7 +6135,7 @@
    "text": "Read Violations In The Violations Window",
    "kind": "rounded",
    "size": "body",
-   "x": 62942,
+   "x": 64702,
    "y": 263,
    "w": 872,
    "h": 60
@@ -5997,7 +6146,7 @@
    "text": "*Person*\nOpen Validation Report",
    "kind": "rounded",
    "size": "small",
-   "x": 62954,
+   "x": 64714,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6008,7 +6157,7 @@
    "text": "*Board App*\nDisplay Report Without Header Noise",
    "kind": "rounded",
    "size": "small",
-   "x": 63130,
+   "x": 64890,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6019,7 +6168,7 @@
    "text": "*Board App*\nDisplay Report Errors In Code Fences",
    "kind": "rounded",
    "size": "small",
-   "x": 63306,
+   "x": 65066,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6030,7 +6179,7 @@
    "text": "*Person*\nOpen Violation In Source",
    "kind": "rounded",
    "size": "small",
-   "x": 63482,
+   "x": 65242,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6041,7 +6190,7 @@
    "text": "*Person*\nCopy Correct Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 63658,
+   "x": 65418,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6052,7 +6201,7 @@
    "text": "Act On Violations In The Violations Window",
    "kind": "rounded",
    "size": "body",
-   "x": 63822,
+   "x": 65582,
    "y": 263,
    "w": 520,
    "h": 60
@@ -6063,7 +6212,7 @@
    "text": "*Person*\nFix Report Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 63834,
+   "x": 65594,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6074,7 +6223,7 @@
    "text": "*Person*\nAccept Report Violation",
    "kind": "rounded",
    "size": "small",
-   "x": 64010,
+   "x": 65770,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6085,7 +6234,7 @@
    "text": "*Person*\nComment On Report Violation",
    "kind": "rounded",
    "size": "small",
-   "x": 64186,
+   "x": 65946,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6096,7 +6245,7 @@
    "text": "Mark Failing Nodes In Every Window",
    "kind": "rounded",
    "size": "body",
-   "x": 64350,
+   "x": 66110,
    "y": 195,
    "w": 344,
    "h": 60
@@ -6107,7 +6256,7 @@
    "text": "*Person*\nSee Rules Under Node",
    "kind": "rounded",
    "size": "small",
-   "x": 64362,
+   "x": 66122,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6118,7 +6267,7 @@
    "text": "*Person*\nHover Violating Rule For Message",
    "kind": "rounded",
    "size": "small",
-   "x": 64538,
+   "x": 66298,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6129,7 +6278,7 @@
    "text": "Edit Nodes In Practice Windows",
    "kind": "rounded",
    "size": "body",
-   "x": 64702,
+   "x": 66462,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -6140,7 +6289,7 @@
    "text": "*Person*\nEdit Node In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 64714,
+   "x": 66474,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6151,7 +6300,7 @@
    "text": "*Person*\nEdit Stories Graph In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 64890,
+   "x": 66650,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6162,7 +6311,7 @@
    "text": "*Person*\nEdit Story Map In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 65066,
+   "x": 66826,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6173,7 +6322,7 @@
    "text": "*Person*\nEdit DDD Node In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 65242,
+   "x": 67002,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6184,7 +6333,7 @@
    "text": "*Person*\nEdit UX Node In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 65418,
+   "x": 67178,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6195,7 +6344,7 @@
    "text": "*Person*\nEdit Clean Engineering Graph In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 65594,
+   "x": 67354,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6206,7 +6355,7 @@
    "text": "*Person*\nEdit BDD Node In Practice Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 65770,
+   "x": 67530,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6217,7 +6366,7 @@
    "text": "*Person*\nAdd An Allowed Child To A Node",
    "kind": "rounded",
    "size": "small",
-   "x": 65946,
+   "x": 67706,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6228,7 +6377,7 @@
    "text": "*Person*\nEdit A Node's Allowed Properties",
    "kind": "rounded",
    "size": "small",
-   "x": 66122,
+   "x": 67882,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6239,7 +6388,7 @@
    "text": "Decouple UIs",
    "kind": "rounded",
    "size": "body",
-   "x": 66286,
+   "x": 68046,
    "y": 195,
    "w": 1224,
    "h": 60
@@ -6250,7 +6399,7 @@
    "text": "*Files App*\nRefactor File Explorer To Be Independent And Synchronized",
    "kind": "rounded",
    "size": "small",
-   "x": 66298,
+   "x": 68058,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6261,7 +6410,7 @@
    "text": "*Files App*\nRefactor Content Viewer To Be Independent And Synchronized",
    "kind": "rounded",
    "size": "small",
-   "x": 66474,
+   "x": 68234,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6272,7 +6421,7 @@
    "text": "*Graph App*\nRefactor KG App To Be Independent And Synchronized",
    "kind": "rounded",
    "size": "small",
-   "x": 66650,
+   "x": 68410,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6283,7 +6432,7 @@
    "text": "*Files App*\nRefactor File Explorer To Use Practice Model Shaped UI Components",
    "kind": "rounded",
    "size": "small",
-   "x": 66826,
+   "x": 68586,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6294,7 +6443,7 @@
    "text": "*Files App*\nRefactor Content Viewer To Use Practice Model Shaped UI Components",
    "kind": "rounded",
    "size": "small",
-   "x": 67002,
+   "x": 68762,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6305,7 +6454,7 @@
    "text": "*Graph App*\nRefactor KG App To Use Practice Model Shaped UI Components",
    "kind": "rounded",
    "size": "small",
-   "x": 67178,
+   "x": 68938,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6316,7 +6465,7 @@
    "text": "*Board App*\nRefactor Kanban Board To Web Domain Access",
    "kind": "rounded",
    "size": "small",
-   "x": 67354,
+   "x": 69114,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6327,9 +6476,9 @@
    "text": "Map Work Into Knowledge Graph",
    "kind": "rounded",
    "size": "body",
-   "x": 67528.0,
+   "x": 69288.0,
    "y": 120,
-   "w": 5805.333333333333,
+   "w": 6040.0,
    "h": 60
   },
   "epic.d91d495970~2": {
@@ -6337,9 +6486,9 @@
    "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 73333.33333333333,
+   "x": 75328.0,
    "y": 120,
-   "w": 5805.333333333333,
+   "w": 6040.0,
    "h": 60
   },
   "epic.d91d495970~3": {
@@ -6347,9 +6496,9 @@
    "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 79138.66666666667,
+   "x": 81368.0,
    "y": 120,
-   "w": 5805.333333333333,
+   "w": 6040.0,
    "h": 60
   },
   "subepic.0.3722320697": {
@@ -6358,7 +6507,7 @@
    "text": "Load And Save Graph",
    "kind": "rounded",
    "size": "body",
-   "x": 67528,
+   "x": 69288,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -6369,7 +6518,7 @@
    "text": "*Knowledge Graph*\nReuse Saved Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 67540,
+   "x": 69300,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6380,7 +6529,7 @@
    "text": "*Knowledge Graph*\nRebuild Graph After Source Or Rule Changes",
    "kind": "rounded",
    "size": "small",
-   "x": 67716,
+   "x": 69476,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6391,7 +6540,7 @@
    "text": "*Person*\nForce Graph Reload",
    "kind": "rounded",
    "size": "small",
-   "x": 67892,
+   "x": 69652,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6402,7 +6551,7 @@
    "text": "*Agent*\nLoad Graph For Repo",
    "kind": "rounded",
    "size": "small",
-   "x": 68068,
+   "x": 69828,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6413,7 +6562,7 @@
    "text": "*Agent*\nLoad Only Edited Files",
    "kind": "rounded",
    "size": "small",
-   "x": 68244,
+   "x": 70004,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6424,7 +6573,7 @@
    "text": "*Knowledge Graph*\nSkip Build And Cache Folders",
    "kind": "rounded",
    "size": "small",
-   "x": 68420,
+   "x": 70180,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6435,7 +6584,7 @@
    "text": "*Knowledge Graph*\nReport Load Progress",
    "kind": "rounded",
    "size": "small",
-   "x": 68596,
+   "x": 70356,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6446,7 +6595,7 @@
    "text": "*Agent*\nSave Graph To Context Folder",
    "kind": "rounded",
    "size": "small",
-   "x": 68772,
+   "x": 70532,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6457,7 +6606,7 @@
    "text": "*Knowledge Graph*\nKeep Other Practices When Saving",
    "kind": "rounded",
    "size": "small",
-   "x": 68948,
+   "x": 70708,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6468,7 +6617,7 @@
    "text": "Edit And Validate Graph Using Agentic Operations",
    "kind": "rounded",
    "size": "body",
-   "x": 69112,
+   "x": 70872,
    "y": 195,
    "w": 1400,
    "h": 60
@@ -6479,7 +6628,7 @@
    "text": "*Guidance*\nRefactor Actions Onto Node Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 69124,
+   "x": 70884,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6490,7 +6639,7 @@
    "text": "*Guidance*\nAdd Edit Delete And Move Practice Graph Node",
    "kind": "rounded",
    "size": "small",
-   "x": 69300,
+   "x": 71060,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6501,7 +6650,7 @@
    "text": "*Guidance*\nBrowse Search And Filter Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 69476,
+   "x": 71236,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6512,7 +6661,7 @@
    "text": "*Guidance*\nGet Rule Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 69652,
+   "x": 71412,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6523,7 +6672,7 @@
    "text": "*Guidance*\nCorrect Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 69828,
+   "x": 71588,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6534,7 +6683,7 @@
    "text": "*Action*\nGenerate Structure Using Node Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 70004,
+   "x": 71764,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6545,7 +6694,7 @@
    "text": "*Guidance*\nHand Actions The Node Tools Of Each Fidelity",
    "kind": "rounded",
    "size": "small",
-   "x": 70180,
+   "x": 71940,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6556,7 +6705,7 @@
    "text": "*Guidance*\nRefuse Hand Edit Of Practice Model File",
    "kind": "rounded",
    "size": "small",
-   "x": 70356,
+   "x": 72116,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6567,7 +6716,7 @@
    "text": "Edit Each Practice Graph Using Agentic Operations",
    "kind": "rounded",
    "size": "body",
-   "x": 70520,
+   "x": 72280,
    "y": 195,
    "w": 872,
    "h": 60
@@ -6578,7 +6727,7 @@
    "text": "*Person*\nEdit And Validate Stories Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 70532,
+   "x": 72292,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6589,7 +6738,7 @@
    "text": "*Person*\nEdit DDD Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 70708,
+   "x": 72468,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6600,7 +6749,7 @@
    "text": "*Person*\nEdit UX Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 70884,
+   "x": 72644,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6611,7 +6760,7 @@
    "text": "*Person*\nEdit Clean Engineering Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 71060,
+   "x": 72820,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6622,7 +6771,7 @@
    "text": "*Person*\nEdit BDD Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 71236,
+   "x": 72996,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6633,7 +6782,7 @@
    "text": "Find Nodes For Agent",
    "kind": "rounded",
    "size": "body",
-   "x": 71400,
+   "x": 73160,
    "y": 195,
    "w": 872,
    "h": 60
@@ -6644,7 +6793,7 @@
    "text": "*Agent*\nReturn Matching Nodes With Relationships",
    "kind": "rounded",
    "size": "small",
-   "x": 71412,
+   "x": 73172,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6655,7 +6804,7 @@
    "text": "*Agent*\nReturn Only Failing Nodes And Rules",
    "kind": "rounded",
    "size": "small",
-   "x": 71588,
+   "x": 73348,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6666,7 +6815,7 @@
    "text": "*Agent*\nList Practice Inventory",
    "kind": "rounded",
    "size": "small",
-   "x": 71764,
+   "x": 73524,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6677,7 +6826,7 @@
    "text": "*Agent*\nList Filter Choices",
    "kind": "rounded",
    "size": "small",
-   "x": 71940,
+   "x": 73700,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6688,7 +6837,7 @@
    "text": "*Agent*\nRead Node Source With Members",
    "kind": "rounded",
    "size": "small",
-   "x": 72116,
+   "x": 73876,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6699,7 +6848,7 @@
    "text": "Record Graph Changes",
    "kind": "rounded",
    "size": "body",
-   "x": 72280,
+   "x": 74040,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -6710,7 +6859,7 @@
    "text": "*Knowledge Graph*\nCompute Delta Of Graph Change",
    "kind": "rounded",
    "size": "small",
-   "x": 72292,
+   "x": 74052,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6721,7 +6870,7 @@
    "text": "*Person*\nReview Proposed Graph Change",
    "kind": "rounded",
    "size": "small",
-   "x": 72468,
+   "x": 74228,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6732,7 +6881,7 @@
    "text": "*Knowledge Graph*\nKeep Node Edit In Change Log",
    "kind": "rounded",
    "size": "small",
-   "x": 72644,
+   "x": 74404,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6743,7 +6892,7 @@
    "text": "*Knowledge Graph*\nReplay Change Log On Load",
    "kind": "rounded",
    "size": "small",
-   "x": 72820,
+   "x": 74580,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6754,7 +6903,7 @@
    "text": "*Knowledge Graph*\nTell Chat About Failed Write Or Hand Edit",
    "kind": "rounded",
    "size": "small",
-   "x": 72996,
+   "x": 74756,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6765,7 +6914,7 @@
    "text": "*Knowledge Graph*\nTrim Change Log Once Every Format Holds It",
    "kind": "rounded",
    "size": "small",
-   "x": 73172,
+   "x": 74932,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6776,7 +6925,7 @@
    "text": "*Knowledge Graph*\nSave Change Into Split Saved Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 73348,
+   "x": 75108,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6787,7 +6936,7 @@
    "text": "*Person*\nScan Graph Changes Over Commits",
    "kind": "rounded",
    "size": "small",
-   "x": 73524,
+   "x": 75284,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6798,7 +6947,7 @@
    "text": "*Knowledge Graph*\nReport Often-Changed Modules Many Import",
    "kind": "rounded",
    "size": "small",
-   "x": 73700,
+   "x": 75460,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6809,7 +6958,7 @@
    "text": "Build Practice Trees From Source",
    "kind": "rounded",
    "size": "body",
-   "x": 73864,
+   "x": 75624,
    "y": 195,
    "w": 3160,
    "h": 60
@@ -6820,7 +6969,7 @@
    "text": "Read Practice Trees From Source",
    "kind": "rounded",
    "size": "body",
-   "x": 73864,
+   "x": 75624,
    "y": 263,
    "w": 1576,
    "h": 60
@@ -6831,7 +6980,7 @@
    "text": "*Knowledge Graph*\nRead Modules Classes And Operations",
    "kind": "rounded",
    "size": "small",
-   "x": 73876,
+   "x": 75636,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6842,7 +6991,7 @@
    "text": "*Knowledge Graph*\nRead Clean Engineering Model Documents",
    "kind": "rounded",
    "size": "small",
-   "x": 74052,
+   "x": 75812,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6853,7 +7002,7 @@
    "text": "*Knowledge Graph*\nRead A Class's Concepts As Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 74228,
+   "x": 75988,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6864,7 +7013,7 @@
    "text": "*Knowledge Graph*\nPlace DDD Building Blocks Under Aggregates",
    "kind": "rounded",
    "size": "small",
-   "x": 74404,
+   "x": 76164,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6875,7 +7024,7 @@
    "text": "*Knowledge Graph*\nRead Domain Documents And Code",
    "kind": "rounded",
    "size": "small",
-   "x": 74580,
+   "x": 76340,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6886,7 +7035,7 @@
    "text": "*Knowledge Graph*\nJoin Domain Blocks Across Documents And Code",
    "kind": "rounded",
    "size": "small",
-   "x": 74756,
+   "x": 76516,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6897,7 +7046,7 @@
    "text": "*Knowledge Graph*\nRead UX Maps",
    "kind": "rounded",
    "size": "small",
-   "x": 74932,
+   "x": 76692,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6908,7 +7057,7 @@
    "text": "*Knowledge Graph*\nJoin UX Controls To The Steps They Serve",
    "kind": "rounded",
    "size": "small",
-   "x": 75108,
+   "x": 76868,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6919,7 +7068,7 @@
    "text": "*Knowledge Graph*\nGive Each Node Its Fidelity",
    "kind": "rounded",
    "size": "small",
-   "x": 75284,
+   "x": 77044,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6930,7 +7079,7 @@
    "text": "Read Story And Spec Trees From Source",
    "kind": "rounded",
    "size": "body",
-   "x": 75448,
+   "x": 77208,
    "y": 263,
    "w": 872,
    "h": 60
@@ -6941,7 +7090,7 @@
    "text": "*Knowledge Graph*\nRead Story Maps And Story Tests",
    "kind": "rounded",
    "size": "small",
-   "x": 75460,
+   "x": 77220,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6952,7 +7101,7 @@
    "text": "*Knowledge Graph*\nReport Story Files The Map Does Not Hold",
    "kind": "rounded",
    "size": "small",
-   "x": 75636,
+   "x": 77396,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6963,7 +7112,7 @@
    "text": "*Knowledge Graph*\nRead Story Files In Any Language",
    "kind": "rounded",
    "size": "small",
-   "x": 75812,
+   "x": 77572,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6974,7 +7123,7 @@
    "text": "*Knowledge Graph*\nRead BDD Spec Trees",
    "kind": "rounded",
    "size": "small",
-   "x": 75988,
+   "x": 77748,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6985,7 +7134,7 @@
    "text": "*Knowledge Graph*\nPlace Story Nodes On Their Source Lines",
    "kind": "rounded",
    "size": "small",
-   "x": 76164,
+   "x": 77924,
    "y": 407,
    "w": 152,
    "h": 152
@@ -6996,7 +7145,7 @@
    "text": "Link Practice Trees Across Practices",
    "kind": "rounded",
    "size": "body",
-   "x": 76328,
+   "x": 78088,
    "y": 263,
    "w": 696,
    "h": 60
@@ -7007,7 +7156,7 @@
    "text": "*Knowledge Graph*\nLink Steps And Observations To Operations",
    "kind": "rounded",
    "size": "small",
-   "x": 76340,
+   "x": 78100,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7018,7 +7167,7 @@
    "text": "*Knowledge Graph*\nFind The Class A Step Calls",
    "kind": "rounded",
    "size": "small",
-   "x": 76516,
+   "x": 78276,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7029,7 +7178,7 @@
    "text": "*Knowledge Graph*\nLink Markdown Steps To Model Operations",
    "kind": "rounded",
    "size": "small",
-   "x": 76692,
+   "x": 78452,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7040,7 +7189,7 @@
    "text": "*Knowledge Graph*\nLink Examples To Classes And Steps",
    "kind": "rounded",
    "size": "small",
-   "x": 76868,
+   "x": 78628,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7051,7 +7200,7 @@
    "text": "Apply Pattern Overlays",
    "kind": "rounded",
    "size": "body",
-   "x": 77032,
+   "x": 78792,
    "y": 195,
    "w": 872,
    "h": 60
@@ -7062,7 +7211,7 @@
    "text": "*Person*\nAdd Named Overlay From Catalog",
    "kind": "rounded",
    "size": "small",
-   "x": 77044,
+   "x": 78804,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7073,7 +7222,7 @@
    "text": "*Person*\nAdd Overlay Folder",
    "kind": "rounded",
    "size": "small",
-   "x": 77220,
+   "x": 78980,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7084,7 +7233,7 @@
    "text": "*Person*\nRemove Overlay",
    "kind": "rounded",
    "size": "small",
-   "x": 77396,
+   "x": 79156,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7095,7 +7244,7 @@
    "text": "*Agent*\nRebuild Graph With Overlay Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 77572,
+   "x": 79332,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7106,7 +7255,7 @@
    "text": "*Graph App*\nRemember Applied Overlays",
    "kind": "rounded",
    "size": "small",
-   "x": 77748,
+   "x": 79508,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7117,7 +7266,7 @@
    "text": "Set Up Graph App",
    "kind": "rounded",
    "size": "body",
-   "x": 77912,
+   "x": 79672,
    "y": 195,
    "w": 1224,
    "h": 60
@@ -7128,7 +7277,7 @@
    "text": "*Person*\nChoose Repo Folder",
    "kind": "rounded",
    "size": "small",
-   "x": 77924,
+   "x": 79684,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7139,7 +7288,7 @@
    "text": "*Graph App*\nReopen Last Folder",
    "kind": "rounded",
    "size": "small",
-   "x": 78100,
+   "x": 79860,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7150,7 +7299,7 @@
    "text": "*Person*\nUnfold Calls And Classes In Source",
    "kind": "rounded",
    "size": "small",
-   "x": 78276,
+   "x": 80036,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7161,7 +7310,7 @@
    "text": "*Graph App*\nShow Load Steps While Loading",
    "kind": "rounded",
    "size": "small",
-   "x": 78452,
+   "x": 80212,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7172,7 +7321,7 @@
    "text": "*Person*\nSwitch Display Theme",
    "kind": "rounded",
    "size": "small",
-   "x": 78628,
+   "x": 80388,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7183,7 +7332,7 @@
    "text": "*Person*\nDisplay Drawio File As Diagram",
    "kind": "rounded",
    "size": "small",
-   "x": 78804,
+   "x": 80564,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7194,7 +7343,7 @@
    "text": "*Agent*\nTest Knowledge Graph Explorer On Session Files",
    "kind": "rounded",
    "size": "small",
-   "x": 78980,
+   "x": 80740,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7205,7 +7354,7 @@
    "text": "Check Nodes Against Graph Rules",
    "kind": "rounded",
    "size": "body",
-   "x": 79144,
+   "x": 80904,
    "y": 195,
    "w": 3336,
    "h": 60
@@ -7216,7 +7365,7 @@
    "text": "*Knowledge Graph*\nAttach Schema Rules To Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 79156,
+   "x": 80916,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7227,7 +7376,7 @@
    "text": "*Knowledge Graph*\nCheck Nodes Against Practice Rules",
    "kind": "rounded",
    "size": "small",
-   "x": 79332,
+   "x": 81092,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7238,7 +7387,7 @@
    "text": "*Knowledge Graph*\nInherit Clean Engineering Rules On DDD Types",
    "kind": "rounded",
    "size": "small",
-   "x": 79508,
+   "x": 81268,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7249,7 +7398,7 @@
    "text": "*Knowledge Graph*\nAdd Overlay Rules",
    "kind": "rounded",
    "size": "small",
-   "x": 79684,
+   "x": 81444,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7260,7 +7409,7 @@
    "text": "*Knowledge Graph*\nMark Prose Rules As Prompts",
    "kind": "rounded",
    "size": "small",
-   "x": 79860,
+   "x": 81620,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7271,7 +7420,7 @@
    "text": "*Knowledge Graph*\nPlace Violation At Node Lines",
    "kind": "rounded",
    "size": "small",
-   "x": 80036,
+   "x": 81796,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7282,7 +7431,7 @@
    "text": "*Knowledge Graph*\nName Rules By Practice Node And Rule",
    "kind": "rounded",
    "size": "small",
-   "x": 80212,
+   "x": 81972,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7293,7 +7442,7 @@
    "text": "Check Clean Engineering Code Through The Graph",
    "kind": "rounded",
    "size": "body",
-   "x": 80376,
+   "x": 82136,
    "y": 263,
    "w": 1048,
    "h": 60
@@ -7304,7 +7453,7 @@
    "text": "*Knowledge Graph*\nRecord Code Metrics As Node Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 80388,
+   "x": 82148,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7315,7 +7464,7 @@
    "text": "*Knowledge Graph*\nMeasure Code With The Project's Chosen Tools",
    "kind": "rounded",
    "size": "small",
-   "x": 80564,
+   "x": 82324,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7326,7 +7475,7 @@
    "text": "*Knowledge Graph*\nRecord Module Measures As Node Facts",
    "kind": "rounded",
    "size": "small",
-   "x": 80740,
+   "x": 82500,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7337,7 +7486,7 @@
    "text": "*Validate*\nCheck Code Metrics Against Clean Engineering Limits",
    "kind": "rounded",
    "size": "small",
-   "x": 80916,
+   "x": 82676,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7348,7 +7497,7 @@
    "text": "*Validate*\nJudge Clean Engineering Rules Across Files",
    "kind": "rounded",
    "size": "small",
-   "x": 81092,
+   "x": 82852,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7359,7 +7508,7 @@
    "text": "*Validate*\nJudge Passed Parameters And Second Registries",
    "kind": "rounded",
    "size": "small",
-   "x": 81268,
+   "x": 83028,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7370,7 +7519,7 @@
    "text": "Report Unused And Poorly Connected Code",
    "kind": "rounded",
    "size": "body",
-   "x": 81432,
+   "x": 83192,
    "y": 263,
    "w": 1048,
    "h": 60
@@ -7381,7 +7530,7 @@
    "text": "*Knowledge Graph*\nReport Unused Class For Deletion",
    "kind": "rounded",
    "size": "small",
-   "x": 81444,
+   "x": 83204,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7392,7 +7541,7 @@
    "text": "*Knowledge Graph*\nCount Indirect Uses Before Reporting Deletion",
    "kind": "rounded",
    "size": "small",
-   "x": 81620,
+   "x": 83380,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7403,7 +7552,7 @@
    "text": "*Knowledge Graph*\nReport Operation Used Only Inside Its Module",
    "kind": "rounded",
    "size": "small",
-   "x": 81796,
+   "x": 83556,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7414,7 +7563,7 @@
    "text": "*Knowledge Graph*\nReport Runtime Dependency That Should Be Owned",
    "kind": "rounded",
    "size": "small",
-   "x": 81972,
+   "x": 83732,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7425,7 +7574,7 @@
    "text": "*Knowledge Graph*\nReport Disconnected Class",
    "kind": "rounded",
    "size": "small",
-   "x": 82148,
+   "x": 83908,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7436,7 +7585,7 @@
    "text": "*Knowledge Graph*\nReport One-Class Package",
    "kind": "rounded",
    "size": "small",
-   "x": 82324,
+   "x": 84084,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7447,9 +7596,9 @@
    "text": "Report Graph Rules In Validate",
    "kind": "rounded",
    "size": "body",
-   "x": 82488,
+   "x": 84248,
    "y": 195,
-   "w": 1224,
+   "w": 1928,
    "h": 60
   },
   "story.user.8960d7c711": {
@@ -7458,7 +7607,7 @@
    "text": "*Validate*\nBuild Graph From Edited Files",
    "kind": "rounded",
    "size": "small",
-   "x": 82500,
+   "x": 84260,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7469,7 +7618,7 @@
    "text": "*Validate*\nReport Own Practice Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 82676,
+   "x": 84436,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7480,7 +7629,7 @@
    "text": "*Validate*\nReport Saved Graph Hits",
    "kind": "rounded",
    "size": "small",
-   "x": 82852,
+   "x": 84612,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7491,7 +7640,7 @@
    "text": "*Validate*\nLeave Unedited Files Out",
    "kind": "rounded",
    "size": "small",
-   "x": 83028,
+   "x": 84788,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7502,7 +7651,7 @@
    "text": "*Validate*\nRefuse Missing Path",
    "kind": "rounded",
    "size": "small",
-   "x": 83204,
+   "x": 84964,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7513,7 +7662,7 @@
    "text": "*Validate*\nSave Checked Graph Beside Report",
    "kind": "rounded",
    "size": "small",
-   "x": 83380,
+   "x": 85140,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7524,7 +7673,62 @@
    "text": "*Session Board*\nCount Graph Hits From Report",
    "kind": "rounded",
    "size": "small",
-   "x": 83556,
+   "x": 85316,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "subepic.1.511d04b6b1": {
+   "type": "shape",
+   "color": "green",
+   "text": "Hold Nodes To Measured Targets",
+   "kind": "rounded",
+   "size": "body",
+   "x": 85480,
+   "y": 263,
+   "w": 696,
+   "h": 60
+  },
+  "story.system.ea45c2e2f3": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Knowledge Graph*\nRecord Measured Fact For Commit",
+   "kind": "rounded",
+   "size": "small",
+   "x": 85492,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.1932f9c4d6": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Knowledge Graph*\nKeep Measured Facts In Repository",
+   "kind": "rounded",
+   "size": "small",
+   "x": 85668,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.bde357d2e8": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Validate*\nCheck Latest Fact Against Node Target",
+   "kind": "rounded",
+   "size": "small",
+   "x": 85844,
+   "y": 407,
+   "w": 152,
+   "h": 152
+  },
+  "story.system.e02e70d76f": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Validate*\nReport Stale Measurement",
+   "kind": "rounded",
+   "size": "small",
+   "x": 86020,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7535,7 +7739,7 @@
    "text": "Write Edits To Active Formats",
    "kind": "rounded",
    "size": "body",
-   "x": 83720,
+   "x": 86184,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -7546,7 +7750,7 @@
    "text": "*Practice Node*\nWrite Node Edit To Markdown",
    "kind": "rounded",
    "size": "small",
-   "x": 83732,
+   "x": 86196,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7557,7 +7761,7 @@
    "text": "*Practice Node*\nWrite Node Edit To Json",
    "kind": "rounded",
    "size": "small",
-   "x": 83908,
+   "x": 86372,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7568,7 +7772,7 @@
    "text": "*Practice Node*\nWrite Node Edit To Drawio",
    "kind": "rounded",
    "size": "small",
-   "x": 84084,
+   "x": 86548,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7579,7 +7783,7 @@
    "text": "*Practice Node*\nWrite Node Edit To Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 84260,
+   "x": 86724,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7590,7 +7794,7 @@
    "text": "*Practice Node*\nWrite Node Edit To Code",
    "kind": "rounded",
    "size": "small",
-   "x": 84436,
+   "x": 86900,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7601,7 +7805,7 @@
    "text": "*Person*\nSwitch Format On And Synch It",
    "kind": "rounded",
    "size": "small",
-   "x": 84612,
+   "x": 87076,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7612,7 +7816,7 @@
    "text": "Keep Every Edit In Change Log",
    "kind": "rounded",
    "size": "body",
-   "x": 84776,
+   "x": 87240,
    "y": 195,
    "w": 168,
    "h": 60
@@ -7623,7 +7827,7 @@
    "text": "Review Generated Work In File Windows",
    "kind": "rounded",
    "size": "body",
-   "x": 84962,
+   "x": 87426,
    "y": 120,
    "w": 2984,
    "h": 60
@@ -7634,7 +7838,7 @@
    "text": "Open Files In Files App",
    "kind": "rounded",
    "size": "body",
-   "x": 84962,
+   "x": 87426,
    "y": 195,
    "w": 1224,
    "h": 60
@@ -7645,7 +7849,7 @@
    "text": "*Person*\nOpen Stage Files From Chat Bar",
    "kind": "rounded",
    "size": "small",
-   "x": 84974,
+   "x": 87438,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7656,7 +7860,7 @@
    "text": "*Person*\nOpen Session Folder From Chat Bar",
    "kind": "rounded",
    "size": "small",
-   "x": 85150,
+   "x": 87614,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7667,7 +7871,7 @@
    "text": "*Story UI*\nOpen File From Another Page",
    "kind": "rounded",
    "size": "small",
-   "x": 85326,
+   "x": 87790,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7678,7 +7882,7 @@
    "text": "*Files App*\nList Files The Link Names",
    "kind": "rounded",
    "size": "small",
-   "x": 85502,
+   "x": 87966,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7689,7 +7893,7 @@
    "text": "*Person*\nOpen Diagram In Files App",
    "kind": "rounded",
    "size": "small",
-   "x": 85678,
+   "x": 88142,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7700,7 +7904,7 @@
    "text": "*Person*\nOpen File In File Browser",
    "kind": "rounded",
    "size": "small",
-   "x": 85854,
+   "x": 88318,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7711,7 +7915,7 @@
    "text": "*Person*\nSwitch File Bar Between Folders And List",
    "kind": "rounded",
    "size": "small",
-   "x": 86030,
+   "x": 88494,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7722,7 +7926,7 @@
    "text": "Act On Files From File Menu",
    "kind": "rounded",
    "size": "body",
-   "x": 86194,
+   "x": 88658,
    "y": 195,
    "w": 344,
    "h": 60
@@ -7733,18 +7937,18 @@
    "text": "*Person*\nDelete File Or Folder From File Menu",
    "kind": "rounded",
    "size": "small",
-   "x": 86206,
+   "x": 88670,
    "y": 407,
    "w": 152,
    "h": 152
   },
-  "story.user.e36b88cff1": {
+  "story.user.eef05eb9e5": {
    "type": "shape",
    "color": "yellow",
-   "text": "*Person*\nAdd File Or Folder To Practice",
+   "text": "*Person*\nAdd File Or Folder To Area",
    "kind": "rounded",
    "size": "small",
-   "x": 86382,
+   "x": 88846,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7755,7 +7959,7 @@
    "text": "List Files In File Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 86546,
+   "x": 89010,
    "y": 195,
    "w": 696,
    "h": 60
@@ -7766,7 +7970,7 @@
    "text": "*Person*\nResize File Bar",
    "kind": "rounded",
    "size": "small",
-   "x": 86558,
+   "x": 89022,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7777,7 +7981,7 @@
    "text": "*Person*\nList Only The Files The Branch Changed",
    "kind": "rounded",
    "size": "small",
-   "x": 86734,
+   "x": 89198,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7788,7 +7992,7 @@
    "text": "*Person*\nList Every File In Session Folders",
    "kind": "rounded",
    "size": "small",
-   "x": 86910,
+   "x": 89374,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7799,7 +8003,7 @@
    "text": "*Person*\nKeep Folders Open In Files App",
    "kind": "rounded",
    "size": "small",
-   "x": 87086,
+   "x": 89550,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7810,7 +8014,7 @@
    "text": "Count And Fix Violations From Chat Bar And Board",
    "kind": "rounded",
    "size": "body",
-   "x": 87250,
+   "x": 89714,
    "y": 195,
    "w": 168,
    "h": 60
@@ -7821,7 +8025,7 @@
    "text": "*Person*\nFix Graph Violations From Chat Bar",
    "kind": "rounded",
    "size": "small",
-   "x": 87262,
+   "x": 89726,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7832,7 +8036,7 @@
    "text": "Align Formats In Files App",
    "kind": "rounded",
    "size": "body",
-   "x": 87426,
+   "x": 89890,
    "y": 195,
    "w": 520,
    "h": 60
@@ -7843,7 +8047,7 @@
    "text": "*Person*\nDiagnose And Align Session Formats",
    "kind": "rounded",
    "size": "small",
-   "x": 87438,
+   "x": 89902,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7854,7 +8058,7 @@
    "text": "*Person*\nRender Formats Into Their Files",
    "kind": "rounded",
    "size": "small",
-   "x": 87614,
+   "x": 90078,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7865,7 +8069,7 @@
    "text": "*Person*\nDiagnose Drawings And Callouts",
    "kind": "rounded",
    "size": "small",
-   "x": 87790,
+   "x": 90254,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7876,7 +8080,7 @@
    "text": "Connect Sessions Across Channels And Apps",
    "kind": "rounded",
    "size": "body",
-   "x": 87964,
+   "x": 90428,
    "y": 120,
    "w": 2632,
    "h": 60
@@ -7887,7 +8091,7 @@
    "text": "Connect Chat Bar Board And Story UI",
    "kind": "rounded",
    "size": "body",
-   "x": 87964,
+   "x": 90428,
    "y": 195,
    "w": 520,
    "h": 60
@@ -7898,7 +8102,7 @@
    "text": "*Person*\nOpen Board Side Panel From Chat Bar",
    "kind": "rounded",
    "size": "small",
-   "x": 87976,
+   "x": 90440,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7909,7 +8113,7 @@
    "text": "*Person*\nStart Ticket Session From Increment",
    "kind": "rounded",
    "size": "small",
-   "x": 88152,
+   "x": 90616,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7920,7 +8124,7 @@
    "text": "*Board App*\nShow Increment Ticket In Story UI",
    "kind": "rounded",
    "size": "small",
-   "x": 88328,
+   "x": 90792,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7931,7 +8135,7 @@
    "text": "Check Work In Generate",
    "kind": "rounded",
    "size": "body",
-   "x": 88492,
+   "x": 90956,
    "y": 195,
    "w": 1224,
    "h": 60
@@ -7942,7 +8146,7 @@
    "text": "*Session*\nLoad Graph And Show Violations When A Session Opens",
    "kind": "rounded",
    "size": "small",
-   "x": 88504,
+   "x": 90968,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7953,7 +8157,7 @@
    "text": "*Generate*\nRefresh Graph After Generate",
    "kind": "rounded",
    "size": "small",
-   "x": 88680,
+   "x": 91144,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7964,7 +8168,7 @@
    "text": "*Knowledge Graph*\nAttach Violations To Latest Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 88856,
+   "x": 91320,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7975,7 +8179,7 @@
    "text": "*Generate*\nJudge Rules During Generate",
    "kind": "rounded",
    "size": "small",
-   "x": 89032,
+   "x": 91496,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7986,7 +8190,7 @@
    "text": "*Agent*\nFix Graph Violations",
    "kind": "rounded",
    "size": "small",
-   "x": 89208,
+   "x": 91672,
    "y": 407,
    "w": 152,
    "h": 152
@@ -7997,7 +8201,7 @@
    "text": "*Agent*\nValidate Fidelity On Demand",
    "kind": "rounded",
    "size": "small",
-   "x": 89384,
+   "x": 91848,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8008,7 +8212,7 @@
    "text": "*Claude Code*\nCheck Graph Rules When An Artifact Changes",
    "kind": "rounded",
    "size": "small",
-   "x": 89560,
+   "x": 92024,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8019,7 +8223,7 @@
    "text": "Change Stories From Canvas And Story UI",
    "kind": "rounded",
    "size": "body",
-   "x": 89724,
+   "x": 92188,
    "y": 195,
    "w": 872,
    "h": 60
@@ -8030,7 +8234,7 @@
    "text": "*Design Canvas*\nGive Each Map Card A Stable Node Id",
    "kind": "rounded",
    "size": "small",
-   "x": 89736,
+   "x": 92200,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8041,7 +8245,7 @@
    "text": "*Agent*\nChange Story Code From A Canvas Comment",
    "kind": "rounded",
    "size": "small",
-   "x": 89912,
+   "x": 92376,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8052,7 +8256,7 @@
    "text": "*Agent*\nRefresh Map Artboard From A Data File",
    "kind": "rounded",
    "size": "small",
-   "x": 90088,
+   "x": 92552,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8063,7 +8267,7 @@
    "text": "*Story UI*\nSave Story Map To Story Files",
    "kind": "rounded",
    "size": "small",
-   "x": 90264,
+   "x": 92728,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8074,7 +8278,7 @@
    "text": "*Person*\nRearrange Stories Inside The Canvas",
    "kind": "rounded",
    "size": "small",
-   "x": 90440,
+   "x": 92904,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8085,7 +8289,7 @@
    "text": "Read Files In Content Viewer",
    "kind": "rounded",
    "size": "body",
-   "x": 90614,
+   "x": 93078,
    "y": 120,
    "w": 4216,
    "h": 60
@@ -8096,7 +8300,7 @@
    "text": "Read Files In Source View",
    "kind": "rounded",
    "size": "body",
-   "x": 90614,
+   "x": 93078,
    "y": 195,
    "w": 696,
    "h": 60
@@ -8107,7 +8311,7 @@
    "text": "*Person*\nView File In Source View",
    "kind": "rounded",
    "size": "small",
-   "x": 90626,
+   "x": 93090,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8118,7 +8322,7 @@
    "text": "*Person*\nRender File As A Page",
    "kind": "rounded",
    "size": "small",
-   "x": 90802,
+   "x": 93266,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8129,7 +8333,7 @@
    "text": "*Person*\nLay Out Lines In Source View",
    "kind": "rounded",
    "size": "small",
-   "x": 90978,
+   "x": 93442,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8140,7 +8344,7 @@
    "text": "*Person*\nSave Edited File",
    "kind": "rounded",
    "size": "small",
-   "x": 91154,
+   "x": 93618,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8151,7 +8355,7 @@
    "text": "Fold And Mark Code In Source View",
    "kind": "rounded",
    "size": "body",
-   "x": 91318,
+   "x": 93782,
    "y": 195,
    "w": 872,
    "h": 60
@@ -8162,7 +8366,7 @@
    "text": "*Person*\nFold Classes And Operations",
    "kind": "rounded",
    "size": "small",
-   "x": 91330,
+   "x": 93794,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8173,7 +8377,7 @@
    "text": "*Person*\nFold With Keyboard Shortcuts",
    "kind": "rounded",
    "size": "small",
-   "x": 91506,
+   "x": 93970,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8184,7 +8388,7 @@
    "text": "*Person*\nMark Lines A Broken Rule Names",
    "kind": "rounded",
    "size": "small",
-   "x": 91682,
+   "x": 94146,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8195,7 +8399,7 @@
    "text": "*Person*\nFilter And Fold Graph In File Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 91858,
+   "x": 94322,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8206,7 +8410,7 @@
    "text": "*Files App*\nFold Open Files To Selected Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 92034,
+   "x": 94498,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8217,7 +8421,7 @@
    "text": "Open Links In Place In Content Viewer",
    "kind": "rounded",
    "size": "body",
-   "x": 92198,
+   "x": 94662,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -8228,7 +8432,7 @@
    "text": "*Person*\nOpen Calls And Classes In Place",
    "kind": "rounded",
    "size": "small",
-   "x": 92210,
+   "x": 94674,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8239,7 +8443,7 @@
    "text": "*Person*\nOpen Linked Sections In Place",
    "kind": "rounded",
    "size": "small",
-   "x": 92386,
+   "x": 94850,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8250,7 +8454,7 @@
    "text": "*Person*\nOpen Calls Across Files In Files App",
    "kind": "rounded",
    "size": "small",
-   "x": 92562,
+   "x": 95026,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8261,7 +8465,7 @@
    "text": "*Person*\nExpand A Class's Concepts In Files App",
    "kind": "rounded",
    "size": "small",
-   "x": 92738,
+   "x": 95202,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8272,7 +8476,7 @@
    "text": "*Person*\nFollow Links And Callouts In A File",
    "kind": "rounded",
    "size": "small",
-   "x": 92914,
+   "x": 95378,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8283,7 +8487,7 @@
    "text": "*Person*\nOpen Story Scenarios Across Files",
    "kind": "rounded",
    "size": "small",
-   "x": 93090,
+   "x": 95554,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8294,7 +8498,7 @@
    "text": "*Files App*\nShow Rules Story Tests Break",
    "kind": "rounded",
    "size": "small",
-   "x": 93266,
+   "x": 95730,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8305,7 +8509,7 @@
    "text": "*Person*\nOpen Any Edge In Place",
    "kind": "rounded",
    "size": "small",
-   "x": 93442,
+   "x": 95906,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8316,7 +8520,7 @@
    "text": "*Person*\nFollow A Callout Across Practices",
    "kind": "rounded",
    "size": "small",
-   "x": 93618,
+   "x": 96082,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8327,7 +8531,7 @@
    "text": "Show Callouts Beside Content",
    "kind": "rounded",
    "size": "body",
-   "x": 93782,
+   "x": 96246,
    "y": 195,
    "w": 520,
    "h": 60
@@ -8338,7 +8542,7 @@
    "text": "*User*\nSee Edge Callouts Beside Node Content",
    "kind": "rounded",
    "size": "small",
-   "x": 93794,
+   "x": 96258,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8349,7 +8553,7 @@
    "text": "*User*\nSee Stories And Classes Beside Content",
    "kind": "rounded",
    "size": "small",
-   "x": 93970,
+   "x": 96434,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8360,7 +8564,7 @@
    "text": "*Files App*\nFilter Step Callouts By Node Filter",
    "kind": "rounded",
    "size": "small",
-   "x": 94146,
+   "x": 96610,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8371,7 +8575,7 @@
    "text": "Edit Files In Content Viewer",
    "kind": "rounded",
    "size": "body",
-   "x": 94310,
+   "x": 96774,
    "y": 195,
    "w": 520,
    "h": 60
@@ -8382,7 +8586,7 @@
    "text": "*Person*\nEdit File In Content Viewer",
    "kind": "rounded",
    "size": "small",
-   "x": 94322,
+   "x": 96786,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8393,7 +8597,7 @@
    "text": "*Person*\nEdit Source File Of Knowledge Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 94498,
+   "x": 96962,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8404,7 +8608,7 @@
    "text": "*Person*\nEdit Callout Section Of Source File",
    "kind": "rounded",
    "size": "small",
-   "x": 94674,
+   "x": 97138,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8415,7 +8619,7 @@
    "text": "Author Story Maps",
    "kind": "rounded",
    "size": "body",
-   "x": 94848,
+   "x": 97312,
    "y": 120,
    "w": 4216,
    "h": 60
@@ -8426,7 +8630,7 @@
    "text": "View Story Map",
    "kind": "rounded",
    "size": "body",
-   "x": 94848,
+   "x": 97312,
    "y": 195,
    "w": 344,
    "h": 60
@@ -8437,7 +8641,7 @@
    "text": "*Story Designer*\nBrowse Story Hierarchy",
    "kind": "rounded",
    "size": "small",
-   "x": 94860,
+   "x": 97324,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8448,7 +8652,7 @@
    "text": "*Story Designer*\nAdjust Workspace View",
    "kind": "rounded",
    "size": "small",
-   "x": 95036,
+   "x": 97500,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8459,7 +8663,7 @@
    "text": "Build, Expand, Rearrange And Plan Story Map",
    "kind": "rounded",
    "size": "body",
-   "x": 95200,
+   "x": 97664,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -8470,7 +8674,7 @@
    "text": "*Story Designer*\nExpand And Collapse Story Cards",
    "kind": "rounded",
    "size": "small",
-   "x": 95212,
+   "x": 97676,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8481,7 +8685,7 @@
    "text": "*Story Designer*\nAdd, Remove And Rename Map Nodes",
    "kind": "rounded",
    "size": "small",
-   "x": 95388,
+   "x": 97852,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8492,7 +8696,7 @@
    "text": "*Story Designer*\nRearrange Map Nodes By Dragging",
    "kind": "rounded",
    "size": "small",
-   "x": 95564,
+   "x": 98028,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8503,7 +8707,7 @@
    "text": "*Story Designer*\nAdd, Rename, Reorder And Remove Increments",
    "kind": "rounded",
    "size": "small",
-   "x": 95740,
+   "x": 98204,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8514,7 +8718,7 @@
    "text": "*Story Designer*\nAssign Stories To Increments",
    "kind": "rounded",
    "size": "small",
-   "x": 95916,
+   "x": 98380,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8525,7 +8729,7 @@
    "text": "*Story Designer*\nChange Story Map With AI",
    "kind": "rounded",
    "size": "small",
-   "x": 96092,
+   "x": 98556,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8536,7 +8740,7 @@
    "text": "Author Scenarios And Steps",
    "kind": "rounded",
    "size": "body",
-   "x": 96256,
+   "x": 98720,
    "y": 195,
    "w": 1400,
    "h": 60
@@ -8547,7 +8751,7 @@
    "text": "*Story Designer*\nAdd Scenario To Story",
    "kind": "rounded",
    "size": "small",
-   "x": 96268,
+   "x": 98732,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8558,7 +8762,7 @@
    "text": "*Story Designer*\nRename Scenario Inline",
    "kind": "rounded",
    "size": "small",
-   "x": 96444,
+   "x": 98908,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8569,7 +8773,7 @@
    "text": "*Story Designer*\nRemove Scenario From Story",
    "kind": "rounded",
    "size": "small",
-   "x": 96620,
+   "x": 99084,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8580,7 +8784,7 @@
    "text": "*Story Designer*\nReorder Scenarios By Dragging",
    "kind": "rounded",
    "size": "small",
-   "x": 96796,
+   "x": 99260,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8591,7 +8795,7 @@
    "text": "*Story Designer*\nAdd Step To Scenario",
    "kind": "rounded",
    "size": "small",
-   "x": 96972,
+   "x": 99436,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8602,7 +8806,7 @@
    "text": "*Story Designer*\nEdit Step Keyword And Text",
    "kind": "rounded",
    "size": "small",
-   "x": 97148,
+   "x": 99612,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8613,7 +8817,7 @@
    "text": "*Story Designer*\nRemove Step From Scenario",
    "kind": "rounded",
    "size": "small",
-   "x": 97324,
+   "x": 99788,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8624,7 +8828,7 @@
    "text": "*Story Designer*\nReorder Steps By Dragging",
    "kind": "rounded",
    "size": "small",
-   "x": 97500,
+   "x": 99964,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8635,7 +8839,7 @@
    "text": "Author Examples",
    "kind": "rounded",
    "size": "body",
-   "x": 97664,
+   "x": 100128,
    "y": 195,
    "w": 520,
    "h": 60
@@ -8646,7 +8850,7 @@
    "text": "*Story Designer*\nAdd And Remove Examples On Scenario",
    "kind": "rounded",
    "size": "small",
-   "x": 97676,
+   "x": 100140,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8657,7 +8861,7 @@
    "text": "*Story Designer*\nAdd And Remove Example Fields",
    "kind": "rounded",
    "size": "small",
-   "x": 97852,
+   "x": 100316,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8668,7 +8872,7 @@
    "text": "*Story Designer*\nAdd, Edit, Remove And Reorder Example Lines",
    "kind": "rounded",
    "size": "small",
-   "x": 98028,
+   "x": 100492,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8679,7 +8883,7 @@
    "text": "Save And Share Changes",
    "kind": "rounded",
    "size": "body",
-   "x": 98192,
+   "x": 100656,
    "y": 195,
    "w": 872,
    "h": 60
@@ -8690,7 +8894,7 @@
    "text": "*Story UI*\nSave Valid Edits And Keep Their History",
    "kind": "rounded",
    "size": "small",
-   "x": 98204,
+   "x": 100668,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8701,7 +8905,7 @@
    "text": "*Story Designer*\nRecover Workspace View State",
    "kind": "rounded",
    "size": "small",
-   "x": 98380,
+   "x": 100844,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8712,7 +8916,7 @@
    "text": "*Story Designer*\nShare Real-Time Story Map Session",
    "kind": "rounded",
    "size": "small",
-   "x": 98556,
+   "x": 101020,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8723,7 +8927,7 @@
    "text": "*Agent*\nTest Story UI Editor On Session Story Map",
    "kind": "rounded",
    "size": "small",
-   "x": 98732,
+   "x": 101196,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8734,7 +8938,7 @@
    "text": "*Session Graph*\nRead Saved Story Map From Current Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 98908,
+   "x": 101372,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8745,7 +8949,7 @@
    "text": "Explore Stories In Story UI",
    "kind": "rounded",
    "size": "body",
-   "x": 99082,
+   "x": 101546,
    "y": 120,
    "w": 4040,
    "h": 60
@@ -8756,7 +8960,7 @@
    "text": "Show Screen Frames In Story UI",
    "kind": "rounded",
    "size": "body",
-   "x": 99082,
+   "x": 101546,
    "y": 195,
    "w": 520,
    "h": 60
@@ -8767,7 +8971,7 @@
    "text": "*Person*\nSwitch Story Map To Screen Frames View",
    "kind": "rounded",
    "size": "small",
-   "x": 99094,
+   "x": 101558,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8778,7 +8982,7 @@
    "text": "*Story UI*\nShow Screen Frame Under Each Story",
    "kind": "rounded",
    "size": "small",
-   "x": 99270,
+   "x": 101734,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8789,7 +8993,7 @@
    "text": "*Story UI*\nMark Story Without A Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 99446,
+   "x": 101910,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8800,7 +9004,7 @@
    "text": "Navigate The Story Tree",
    "kind": "rounded",
    "size": "body",
-   "x": 99610,
+   "x": 102074,
    "y": 195,
    "w": 872,
    "h": 60
@@ -8811,7 +9015,7 @@
    "text": "*Person*\nOpen The Explorer At A Story, Scenario And Step",
    "kind": "rounded",
    "size": "small",
-   "x": 99622,
+   "x": 102086,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8822,7 +9026,7 @@
    "text": "*Person*\nCollapse And Reset The Story Tree",
    "kind": "rounded",
    "size": "small",
-   "x": 99798,
+   "x": 102262,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8833,7 +9037,7 @@
    "text": "*Story UI*\nKeep The Selected Story In View",
    "kind": "rounded",
    "size": "small",
-   "x": 99974,
+   "x": 102438,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8844,7 +9048,7 @@
    "text": "*Person*\nCopy A Request To Open A Story In Its File",
    "kind": "rounded",
    "size": "small",
-   "x": 100150,
+   "x": 102614,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8855,7 +9059,7 @@
    "text": "*Person*\nPick An Outline Scenario's Example",
    "kind": "rounded",
    "size": "small",
-   "x": 100326,
+   "x": 102790,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8866,7 +9070,7 @@
    "text": "Play Stories In The Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 100490,
+   "x": 102954,
    "y": 195,
    "w": 696,
    "h": 60
@@ -8877,7 +9081,7 @@
    "text": "*Person*\nPlay The Next Story",
    "kind": "rounded",
    "size": "small",
-   "x": 100502,
+   "x": 102966,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8888,7 +9092,7 @@
    "text": "*Person*\nHide And Show The Story Panel",
    "kind": "rounded",
    "size": "small",
-   "x": 100678,
+   "x": 103142,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8899,7 +9103,7 @@
    "text": "*Person*\nReturn To Story UI Map",
    "kind": "rounded",
    "size": "small",
-   "x": 100854,
+   "x": 103318,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8910,7 +9114,7 @@
    "text": "*Agent*\nTest Story Explorer On Session Story Map",
    "kind": "rounded",
    "size": "small",
-   "x": 101030,
+   "x": 103494,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8921,7 +9125,7 @@
    "text": "Integrate Story Explorer With UX Canvas Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 101194,
+   "x": 103658,
    "y": 195,
    "w": 1928,
    "h": 60
@@ -8932,7 +9136,7 @@
    "text": "Show UX Screens In The Story Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 101194,
+   "x": 103658,
    "y": 263,
    "w": 1048,
    "h": 60
@@ -8943,7 +9147,7 @@
    "text": "*Story UI*\nShow Design Canvas Screen As Explorer Frame",
    "kind": "rounded",
    "size": "small",
-   "x": 101206,
+   "x": 103670,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8954,7 +9158,7 @@
    "text": "*Story UI*\nChoose The Screen For A Step",
    "kind": "rounded",
    "size": "small",
-   "x": 101382,
+   "x": 103846,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8965,7 +9169,7 @@
    "text": "*Story UI*\nJoin A Step Without A Screen To The Next Step",
    "kind": "rounded",
    "size": "small",
-   "x": 101558,
+   "x": 104022,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8976,7 +9180,7 @@
    "text": "*Story UI*\nShow A Screenshot When No Screen Runs",
    "kind": "rounded",
    "size": "small",
-   "x": 101734,
+   "x": 104198,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8987,7 +9191,7 @@
    "text": "*Story UI*\nKeep Each Screen's Own Stylesheets",
    "kind": "rounded",
    "size": "small",
-   "x": 101910,
+   "x": 104374,
    "y": 407,
    "w": 152,
    "h": 152
@@ -8998,7 +9202,7 @@
    "text": "*Person*\nOpen Story Explorer From Screen Frame",
    "kind": "rounded",
    "size": "small",
-   "x": 102086,
+   "x": 104550,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9009,7 +9213,7 @@
    "text": "Drive UX Screens From The Story Explorer",
    "kind": "rounded",
    "size": "body",
-   "x": 102250,
+   "x": 104714,
    "y": 263,
    "w": 872,
    "h": 60
@@ -9020,7 +9224,7 @@
    "text": "*Design Canvas*\nLoad The Explorer's Scenario Into The Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 102262,
+   "x": 104726,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9031,7 +9235,7 @@
    "text": "*Person*\nPick Another Scenario From Inside The Explorer",
    "kind": "rounded",
    "size": "small",
-   "x": 102438,
+   "x": 104902,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9042,7 +9246,7 @@
    "text": "*Person*\nFollow A Screen Link To The Next Story",
    "kind": "rounded",
    "size": "small",
-   "x": 102614,
+   "x": 105078,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9053,7 +9257,7 @@
    "text": "*Person*\nEdit A Screen On Its Own Artboard",
    "kind": "rounded",
    "size": "small",
-   "x": 102790,
+   "x": 105254,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9064,7 +9268,7 @@
    "text": "*Design Canvas*\nKeep A Clicked Link's Place For The Linked Artboard",
    "kind": "rounded",
    "size": "small",
-   "x": 102966,
+   "x": 105430,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9075,7 +9279,7 @@
    "text": "Build Design Canvas Screens",
    "kind": "rounded",
    "size": "body",
-   "x": 103140.0,
+   "x": 105604.0,
    "y": 120,
    "w": 4748.0,
    "h": 60
@@ -9085,7 +9289,7 @@
    "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 107888.0,
+   "x": 110352.0,
    "y": 120,
    "w": 4748.0,
    "h": 60
@@ -9096,7 +9300,7 @@
    "text": "Lay Out The Canvas Files",
    "kind": "rounded",
    "size": "body",
-   "x": 103140,
+   "x": 105604,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -9107,7 +9311,7 @@
    "text": "*Design Canvas*\nPlace Pages On The Canvas",
    "kind": "rounded",
    "size": "small",
-   "x": 103152,
+   "x": 105616,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9118,7 +9322,7 @@
    "text": "*Design Canvas*\nPlace Artboards On Their Pages",
    "kind": "rounded",
    "size": "small",
-   "x": 103328,
+   "x": 105792,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9129,7 +9333,7 @@
    "text": "*Design Canvas*\nWrite The Canvas Into A Project Folder",
    "kind": "rounded",
    "size": "small",
-   "x": 103504,
+   "x": 105968,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9140,7 +9344,7 @@
    "text": "*Design Canvas*\nName An Imported Screen After Its File",
    "kind": "rounded",
    "size": "small",
-   "x": 103680,
+   "x": 106144,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9151,7 +9355,7 @@
    "text": "*Design Canvas*\nGive Each Prototype Screen Its Own Page",
    "kind": "rounded",
    "size": "small",
-   "x": 103856,
+   "x": 106320,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9162,7 +9366,7 @@
    "text": "*Design Canvas*\nPlace A Read-Only Story Panel Beside A Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 104032,
+   "x": 106496,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9173,7 +9377,7 @@
    "text": "Load Scenario Fixtures With The Fixture Bar",
    "kind": "rounded",
    "size": "body",
-   "x": 104196,
+   "x": 106660,
    "y": 195,
    "w": 520,
    "h": 60
@@ -9184,7 +9388,7 @@
    "text": "*Person*\nLoad A Scenario Into A Standalone Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 104208,
+   "x": 106672,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9195,7 +9399,7 @@
    "text": "*Person*\nPaste Dev Seed Data Into A Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 104384,
+   "x": 106848,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9206,7 +9410,7 @@
    "text": "*Design Canvas*\nReport Where The Screen's Data Came From",
    "kind": "rounded",
    "size": "small",
-   "x": 104560,
+   "x": 107024,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9217,7 +9421,7 @@
    "text": "Browse The Story Map Artboard",
    "kind": "rounded",
    "size": "body",
-   "x": 104724,
+   "x": 107188,
    "y": 195,
    "w": 520,
    "h": 60
@@ -9228,7 +9432,7 @@
    "text": "*Design Canvas*\nDraw The Whole Story Map On One Artboard",
    "kind": "rounded",
    "size": "small",
-   "x": 104736,
+   "x": 107200,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9239,7 +9443,7 @@
    "text": "*Design Canvas*\nDraw Each Epic Bar Across Its Sub-Epics",
    "kind": "rounded",
    "size": "small",
-   "x": 104912,
+   "x": 107376,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9250,7 +9454,7 @@
    "text": "*Design Canvas*\nDraw The Map In The abd Engineering Look",
    "kind": "rounded",
    "size": "small",
-   "x": 105088,
+   "x": 107552,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9261,7 +9465,7 @@
    "text": "Start A Canvas Version",
    "kind": "rounded",
    "size": "body",
-   "x": 105252,
+   "x": 107716,
    "y": 195,
    "w": 696,
    "h": 60
@@ -9272,7 +9476,7 @@
    "text": "*Agent*\nStart The First Version",
    "kind": "rounded",
    "size": "small",
-   "x": 105264,
+   "x": 107728,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9283,7 +9487,7 @@
    "text": "*Agent*\nStart The Next Version As A Copy",
    "kind": "rounded",
    "size": "small",
-   "x": 105440,
+   "x": 107904,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9294,7 +9498,7 @@
    "text": "*Agent*\nWrite Into The Version Not Yet Published",
    "kind": "rounded",
    "size": "small",
-   "x": 105616,
+   "x": 108080,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9305,7 +9509,7 @@
    "text": "*Agent*\nRefuse To Add To A Published Version",
    "kind": "rounded",
    "size": "small",
-   "x": 105792,
+   "x": 108256,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9316,7 +9520,7 @@
    "text": "Publish And Release A Canvas Version",
    "kind": "rounded",
    "size": "body",
-   "x": 105956,
+   "x": 108420,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -9327,7 +9531,7 @@
    "text": "*Agent*\nTitle A Published Canvas By Its Version",
    "kind": "rounded",
    "size": "small",
-   "x": 105968,
+   "x": 108432,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9338,7 +9542,7 @@
    "text": "*Agent*\nRecord Each Version's Published Link",
    "kind": "rounded",
    "size": "small",
-   "x": 106144,
+   "x": 108608,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9349,7 +9553,7 @@
    "text": "*Agent*\nKeep A Published Version As A Release",
    "kind": "rounded",
    "size": "small",
-   "x": 106320,
+   "x": 108784,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9360,7 +9564,7 @@
    "text": "*Agent*\nRemove Older Versions When Keeping A Release",
    "kind": "rounded",
    "size": "small",
-   "x": 106496,
+   "x": 108960,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9371,7 +9575,7 @@
    "text": "*Agent*\nStart Numbering Again From A Release",
    "kind": "rounded",
    "size": "small",
-   "x": 106672,
+   "x": 109136,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9382,7 +9586,7 @@
    "text": "*Agent*\nFind A Release's Canvas Folder",
    "kind": "rounded",
    "size": "small",
-   "x": 106848,
+   "x": 109312,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9393,7 +9597,7 @@
    "text": "Reuse Production Assets On The Canvas",
    "kind": "rounded",
    "size": "body",
-   "x": 107012,
+   "x": 109476,
    "y": 195,
    "w": 3688,
    "h": 60
@@ -9404,7 +9608,7 @@
    "text": "Trace Canvas Files To Production",
    "kind": "rounded",
    "size": "body",
-   "x": 107012,
+   "x": 109476,
    "y": 263,
    "w": 872,
    "h": 60
@@ -9415,7 +9619,7 @@
    "text": "*Design Canvas*\nRecord Packaged Files In Sources Manifest",
    "kind": "rounded",
    "size": "small",
-   "x": 107024,
+   "x": 109488,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9426,7 +9630,7 @@
    "text": "*Design Canvas*\nFail Check When A Packaged File Drifts",
    "kind": "rounded",
    "size": "small",
-   "x": 107200,
+   "x": 109664,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9437,7 +9641,7 @@
    "text": "*Design Canvas*\nReport Version Traceability Percentage",
    "kind": "rounded",
    "size": "small",
-   "x": 107376,
+   "x": 109840,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9448,7 +9652,7 @@
    "text": "*Design Canvas*\nStore Each Screenshot Once By Content Hash",
    "kind": "rounded",
    "size": "small",
-   "x": 107552,
+   "x": 110016,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9459,7 +9663,7 @@
    "text": "*Design Canvas*\nFind Screen Files Through The Manifest",
    "kind": "rounded",
    "size": "small",
-   "x": 107728,
+   "x": 110192,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9470,7 +9674,7 @@
    "text": "Install Production Design System On The Canvas",
    "kind": "rounded",
    "size": "body",
-   "x": 107892,
+   "x": 110356,
    "y": 263,
    "w": 872,
    "h": 60
@@ -9481,7 +9685,7 @@
    "text": "*Agent*\nPackage Product Styles And Assets In Their Production Layout",
    "kind": "rounded",
    "size": "small",
-   "x": 107904,
+   "x": 110368,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9492,7 +9696,7 @@
    "text": "*Agent*\nPublish Product Package As Design System Artifact",
    "kind": "rounded",
    "size": "small",
-   "x": 108080,
+   "x": 110544,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9503,7 +9707,7 @@
    "text": "*Design Canvas*\nRecord Installed Design Systems In Canvas File",
    "kind": "rounded",
    "size": "small",
-   "x": 108256,
+   "x": 110720,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9514,7 +9718,7 @@
    "text": "*Agent*\nDerive Publish List From Sources Manifest",
    "kind": "rounded",
    "size": "small",
-   "x": 108432,
+   "x": 110896,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9525,7 +9729,7 @@
    "text": "*Agent*\nPull Hosted Edits Back Before Next Version",
    "kind": "rounded",
    "size": "small",
-   "x": 108608,
+   "x": 111072,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9536,7 +9740,7 @@
    "text": "Mount Production Views As Screens",
    "kind": "rounded",
    "size": "body",
-   "x": 108772,
+   "x": 111236,
    "y": 263,
    "w": 1224,
    "h": 60
@@ -9547,7 +9751,7 @@
    "text": "*Agent*\nBundle Product Views For The Canvas",
    "kind": "rounded",
    "size": "small",
-   "x": 108784,
+   "x": 111248,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9558,7 +9762,7 @@
    "text": "*Design Canvas*\nMount Production View In A Thin Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 108960,
+   "x": 111424,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9569,7 +9773,7 @@
    "text": "*Design Canvas*\nAnswer Screen Requests From Fixture Routes",
    "kind": "rounded",
    "size": "small",
-   "x": 109136,
+   "x": 111600,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9580,7 +9784,7 @@
    "text": "*Design Canvas*\nKeep Explorer Navigation Inside The Artboard",
    "kind": "rounded",
    "size": "small",
-   "x": 109312,
+   "x": 111776,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9591,7 +9795,7 @@
    "text": "*Design Canvas*\nKeep Product Styles Inside The Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 109488,
+   "x": 111952,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9602,7 +9806,7 @@
    "text": "*Person*\nType Scenario Values Into A Mounted Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 109664,
+   "x": 112128,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9613,7 +9817,7 @@
    "text": "*Agent*\nGenerate Attached Screens Without Markup",
    "kind": "rounded",
    "size": "small",
-   "x": 109840,
+   "x": 112304,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9624,7 +9828,7 @@
    "text": "Redesign A Screen By Detaching It",
    "kind": "rounded",
    "size": "body",
-   "x": 110004,
+   "x": 112468,
    "y": 263,
    "w": 696,
    "h": 60
@@ -9635,7 +9839,7 @@
    "text": "*Person*\nDetach A Screen To Editable Markup",
    "kind": "rounded",
    "size": "small",
-   "x": 110016,
+   "x": 112480,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9646,7 +9850,7 @@
    "text": "*Design Canvas*\nKeep Leaf Components Mounted In A Detached Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 110192,
+   "x": 112656,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9657,7 +9861,7 @@
    "text": "*Design Canvas*\nMark Detached Screen As Diverged",
    "kind": "rounded",
    "size": "small",
-   "x": 110368,
+   "x": 112832,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9668,7 +9872,7 @@
    "text": "*Person*\nReattach A Screen Once Its Change Reaches Production",
    "kind": "rounded",
    "size": "small",
-   "x": 110544,
+   "x": 113008,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9679,7 +9883,7 @@
    "text": "Check Screens Against Their Scenarios",
    "kind": "rounded",
    "size": "body",
-   "x": 110708,
+   "x": 113172,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -9690,7 +9894,7 @@
    "text": "*Agent*\nPackage End-To-End Results With The Canvas",
    "kind": "rounded",
    "size": "small",
-   "x": 110720,
+   "x": 113184,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9701,7 +9905,7 @@
    "text": "*Design Canvas*\nMark Each Explorer Scenario Passed Or Failed",
    "kind": "rounded",
    "size": "small",
-   "x": 110896,
+   "x": 113360,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9712,7 +9916,7 @@
    "text": "*Design Canvas*\nLabel Stale Test Results",
    "kind": "rounded",
    "size": "small",
-   "x": 111072,
+   "x": 113536,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9723,7 +9927,7 @@
    "text": "*Person*\nTest A Scenario's Thens On The Canvas",
    "kind": "rounded",
    "size": "small",
-   "x": 111248,
+   "x": 113712,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9734,7 +9938,7 @@
    "text": "*Person*\nPlay A Story's UI Steps On A Screen",
    "kind": "rounded",
    "size": "small",
-   "x": 111424,
+   "x": 113888,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9745,7 +9949,7 @@
    "text": "*Agent*\nCheck Screen Logic Against Scenarios From A Command",
    "kind": "rounded",
    "size": "small",
-   "x": 111600,
+   "x": 114064,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9756,7 +9960,7 @@
    "text": "Draw Linked Models On The Canvas",
    "kind": "rounded",
    "size": "body",
-   "x": 111764,
+   "x": 114228,
    "y": 195,
    "w": 872,
    "h": 60
@@ -9767,7 +9971,7 @@
    "text": "*Design Canvas*\nDraw Arrows From Drawio Waypoints",
    "kind": "rounded",
    "size": "small",
-   "x": 111776,
+   "x": 114240,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9778,7 +9982,7 @@
    "text": "*Agent*\nDraw Bounded Context Map As An Artboard",
    "kind": "rounded",
    "size": "small",
-   "x": 111952,
+   "x": 114416,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9789,7 +9993,7 @@
    "text": "*Agent*\nDraw Domain Model As An Artboard",
    "kind": "rounded",
    "size": "small",
-   "x": 112128,
+   "x": 114592,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9800,7 +10004,7 @@
    "text": "*Agent*\nDraw Module Class Models As Artboards",
    "kind": "rounded",
    "size": "small",
-   "x": 112304,
+   "x": 114768,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9811,7 +10015,7 @@
    "text": "*Design Canvas*\nMark Model Nodes That Fail Rules",
    "kind": "rounded",
    "size": "small",
-   "x": 112480,
+   "x": 114944,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9822,7 +10026,7 @@
    "text": "Queue Prompts For Later",
    "kind": "rounded",
    "size": "body",
-   "x": 112654.0,
+   "x": 115118.0,
    "y": 120,
    "w": 4660.0,
    "h": 60
@@ -9832,7 +10036,7 @@
    "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 117314.0,
+   "x": 119778.0,
    "y": 120,
    "w": 4660.0,
    "h": 60
@@ -9843,7 +10047,7 @@
    "text": "Build Prompt Queue",
    "kind": "rounded",
    "size": "body",
-   "x": 112654,
+   "x": 115118,
    "y": 195,
    "w": 1752,
    "h": 60
@@ -9854,7 +10058,7 @@
    "text": "*Person*\nQueue Draft Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 112666,
+   "x": 115130,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9865,7 +10069,7 @@
    "text": "*Person*\nPlace Draft Into Plan",
    "kind": "rounded",
    "size": "small",
-   "x": 112842,
+   "x": 115306,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9876,7 +10080,7 @@
    "text": "*Person*\nPlan Queue From Conversation",
    "kind": "rounded",
    "size": "small",
-   "x": 113018,
+   "x": 115482,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9887,7 +10091,7 @@
    "text": "*Person*\nAttach Images To Queued Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 113194,
+   "x": 115658,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9898,7 +10102,7 @@
    "text": "*Person*\nOpen Prompt Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 113370,
+   "x": 115834,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9909,7 +10113,7 @@
    "text": "*Person*\nEdit Queued Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 113546,
+   "x": 116010,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9920,7 +10124,7 @@
    "text": "*Person*\nReorder Queued Prompts",
    "kind": "rounded",
    "size": "small",
-   "x": 113722,
+   "x": 116186,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9931,7 +10135,7 @@
    "text": "*Person*\nRemove Queued Prompts",
    "kind": "rounded",
    "size": "small",
-   "x": 113898,
+   "x": 116362,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9942,7 +10146,7 @@
    "text": "*Person*\nFlush Prompt Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 114074,
+   "x": 116538,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9953,7 +10157,7 @@
    "text": "*Prompt Queue*\nShow Queue In Brief",
    "kind": "rounded",
    "size": "small",
-   "x": 114250,
+   "x": 116714,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9964,7 +10168,7 @@
    "text": "Keep Queue Files Safe",
    "kind": "rounded",
    "size": "body",
-   "x": 114414,
+   "x": 116878,
    "y": 195,
    "w": 520,
    "h": 60
@@ -9975,7 +10179,7 @@
    "text": "*Cdd Server*\nKeep Every Caller's Queue Change",
    "kind": "rounded",
    "size": "small",
-   "x": 114426,
+   "x": 116890,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9986,7 +10190,7 @@
    "text": "*Agent*\nRefuse Queue File That Holds No Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 114602,
+   "x": 117066,
    "y": 407,
    "w": 152,
    "h": 152
@@ -9997,7 +10201,7 @@
    "text": "*Agent*\nName Queue By Chat Id",
    "kind": "rounded",
    "size": "small",
-   "x": 114778,
+   "x": 117242,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10008,7 +10212,7 @@
    "text": "Work Through Prompt Queue",
    "kind": "rounded",
    "size": "body",
-   "x": 114942,
+   "x": 117406,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -10019,7 +10223,7 @@
    "text": "*Agent*\nQueue Prompts Through The Cdd Server",
    "kind": "rounded",
    "size": "small",
-   "x": 114954,
+   "x": 117418,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10030,7 +10234,7 @@
    "text": "*Cdd Server*\nQueue Handoff Steps On Session Start",
    "kind": "rounded",
    "size": "small",
-   "x": 115130,
+   "x": 117594,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10041,7 +10245,7 @@
    "text": "*Cdd Server*\nKeep Queue Across Handoff",
    "kind": "rounded",
    "size": "small",
-   "x": 115306,
+   "x": 117770,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10052,7 +10256,7 @@
    "text": "*Prompt Queue*\nShow Prompt Queue To Agent",
    "kind": "rounded",
    "size": "small",
-   "x": 115482,
+   "x": 117946,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10063,7 +10267,7 @@
    "text": "*Person*\nPlay Prompt Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 115658,
+   "x": 118122,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10074,7 +10278,7 @@
    "text": "*Person*\nPause Prompt Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 115834,
+   "x": 118298,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10085,7 +10289,7 @@
    "text": "*Prompt Queue*\nWait For Answer Before Moving On",
    "kind": "rounded",
    "size": "small",
-   "x": 116010,
+   "x": 118474,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10096,7 +10300,7 @@
    "text": "*Person*\nSend Queued Prompt Now",
    "kind": "rounded",
    "size": "small",
-   "x": 116186,
+   "x": 118650,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10107,7 +10311,7 @@
    "text": "*Person*\nMove Queue Pointer",
    "kind": "rounded",
    "size": "small",
-   "x": 116362,
+   "x": 118826,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10118,7 +10322,7 @@
    "text": "Nest Prompt Steps In Queue",
    "kind": "rounded",
    "size": "body",
-   "x": 116526,
+   "x": 118990,
    "y": 195,
    "w": 1400,
    "h": 60
@@ -10129,7 +10333,7 @@
    "text": "*Agent*\nSet Steps Of Queued Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 116538,
+   "x": 119002,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10140,7 +10344,7 @@
    "text": "*Agent*\nTick Off Prompt Step",
    "kind": "rounded",
    "size": "small",
-   "x": 116714,
+   "x": 119178,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10151,7 +10355,7 @@
    "text": "*Person*\nShow Prompt Steps In Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 116890,
+   "x": 119354,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10162,7 +10366,7 @@
    "text": "*Person*\nEdit Prompt Steps",
    "kind": "rounded",
    "size": "small",
-   "x": 117066,
+   "x": 119530,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10173,7 +10377,7 @@
    "text": "*Person*\nMove Step Pointer",
    "kind": "rounded",
    "size": "small",
-   "x": 117242,
+   "x": 119706,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10184,7 +10388,7 @@
    "text": "*Agent*\nStop At Human Step",
    "kind": "rounded",
    "size": "small",
-   "x": 117418,
+   "x": 119882,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10195,7 +10399,7 @@
    "text": "*Agent*\nTitle Card When Queued",
    "kind": "rounded",
    "size": "small",
-   "x": 117594,
+   "x": 120058,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10206,7 +10410,7 @@
    "text": "*Person*\nAccept All Reviews",
    "kind": "rounded",
    "size": "small",
-   "x": 117770,
+   "x": 120234,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10217,7 +10421,7 @@
    "text": "Track Working Prompt From Chat",
    "kind": "rounded",
    "size": "body",
-   "x": 117934,
+   "x": 120398,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -10228,7 +10432,7 @@
    "text": "*Prompt Queue*\nCopy Task List Onto Working Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 117946,
+   "x": 120410,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10239,7 +10443,7 @@
    "text": "*Prompt Queue*\nQueue Sent Prompt As Running",
    "kind": "rounded",
    "size": "small",
-   "x": 118122,
+   "x": 120586,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10250,7 +10454,7 @@
    "text": "*Prompt Queue*\nAdd Interruption To Working Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 118298,
+   "x": 120762,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10261,7 +10465,7 @@
    "text": "*Prompt Queue*\nTitle Goal From Sent Message",
    "kind": "rounded",
    "size": "small",
-   "x": 118474,
+   "x": 120938,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10272,7 +10476,7 @@
    "text": "*Person*\nSplit Goal Of Interruptions",
    "kind": "rounded",
    "size": "small",
-   "x": 118650,
+   "x": 121114,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10283,7 +10487,7 @@
    "text": "*Prompt Queue*\nGive Queue Rules Once Per Chat",
    "kind": "rounded",
    "size": "small",
-   "x": 118826,
+   "x": 121290,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10294,7 +10498,7 @@
    "text": "Share Queue Among Robots",
    "kind": "rounded",
    "size": "body",
-   "x": 118990,
+   "x": 121454,
    "y": 195,
    "w": 1576,
    "h": 60
@@ -10305,7 +10509,7 @@
    "text": "*Person*\nGroup Queue Into Robots",
    "kind": "rounded",
    "size": "small",
-   "x": 119002,
+   "x": 121466,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10316,7 +10520,7 @@
    "text": "*Cdd Server*\nAssign Queued Prompt To Robot",
    "kind": "rounded",
    "size": "small",
-   "x": 119178,
+   "x": 121642,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10327,7 +10531,7 @@
    "text": "*Person*\nSend Queued Prompts To Sub-Agents",
    "kind": "rounded",
    "size": "small",
-   "x": 119354,
+   "x": 121818,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10338,7 +10542,7 @@
    "text": "*Person*\nKeep Sub-Agent Mode As Set",
    "kind": "rounded",
    "size": "small",
-   "x": 119530,
+   "x": 121994,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10349,7 +10553,7 @@
    "text": "*Person*\nRename Robot",
    "kind": "rounded",
    "size": "small",
-   "x": 119706,
+   "x": 122170,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10360,7 +10564,7 @@
    "text": "*Person*\nCollapse Robot Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 119882,
+   "x": 122346,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10371,7 +10575,7 @@
    "text": "*Person*\nSend Queued Prompts To Another Chat",
    "kind": "rounded",
    "size": "small",
-   "x": 120058,
+   "x": 122522,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10382,7 +10586,7 @@
    "text": "*Person*\nStart And Pause Robot",
    "kind": "rounded",
    "size": "small",
-   "x": 120234,
+   "x": 122698,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10393,7 +10597,7 @@
    "text": "*Person*\nOpen Session For Robot",
    "kind": "rounded",
    "size": "small",
-   "x": 120410,
+   "x": 122874,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10404,7 +10608,7 @@
    "text": "Guide Robots Through Cards",
    "kind": "rounded",
    "size": "body",
-   "x": 120574,
+   "x": 123038,
    "y": 195,
    "w": 344,
    "h": 60
@@ -10415,7 +10619,7 @@
    "text": "*Robot*\nReport Failing Test In Another Robot's Area",
    "kind": "rounded",
    "size": "small",
-   "x": 120586,
+   "x": 123050,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10426,7 +10630,7 @@
    "text": "*Robot*\nStart Robot From Brief File",
    "kind": "rounded",
    "size": "small",
-   "x": 120762,
+   "x": 123226,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10437,7 +10641,7 @@
    "text": "Build Queue In One Call",
    "kind": "rounded",
    "size": "body",
-   "x": 120926,
+   "x": 123390,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -10448,7 +10652,7 @@
    "text": "*Agent*\nAdd Item With Its Steps",
    "kind": "rounded",
    "size": "small",
-   "x": 120938,
+   "x": 123402,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10459,7 +10663,7 @@
    "text": "*Agent*\nCreate Bot With Its Items",
    "kind": "rounded",
    "size": "small",
-   "x": 121114,
+   "x": 123578,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10470,7 +10674,7 @@
    "text": "*Agent*\nSave Queue To File",
    "kind": "rounded",
    "size": "small",
-   "x": 121290,
+   "x": 123754,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10481,7 +10685,7 @@
    "text": "*Agent*\nLoad Queue From File",
    "kind": "rounded",
    "size": "small",
-   "x": 121466,
+   "x": 123930,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10492,7 +10696,7 @@
    "text": "*Cdd Server*\nAnswer Queue Change With Success Only",
    "kind": "rounded",
    "size": "small",
-   "x": 121642,
+   "x": 124106,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10503,7 +10707,7 @@
    "text": "*Agent*\nGive Each Task Its CDD Direction",
    "kind": "rounded",
    "size": "small",
-   "x": 121818,
+   "x": 124282,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10514,7 +10718,7 @@
    "text": "Draw Practice Models On Claude Whiteboard",
    "kind": "rounded",
    "size": "body",
-   "x": 121992,
+   "x": 124456,
    "y": 120,
    "w": 3688,
    "h": 60
@@ -10525,7 +10729,7 @@
    "text": "Lay Out Shared Whiteboard Elements",
    "kind": "rounded",
    "size": "body",
-   "x": 121992,
+   "x": 124456,
    "y": 195,
    "w": 872,
    "h": 60
@@ -10536,7 +10740,7 @@
    "text": "*Whiteboard Node*\nPlace Element From Diagram Geometry",
    "kind": "rounded",
    "size": "small",
-   "x": 122004,
+   "x": 124468,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10547,7 +10751,7 @@
    "text": "*Whiteboard Node*\nWrite Node As Board Element",
    "kind": "rounded",
    "size": "small",
-   "x": 122180,
+   "x": 124644,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10558,7 +10762,7 @@
    "text": "*Whiteboard*\nOrder Board Elements Back To Front",
    "kind": "rounded",
    "size": "small",
-   "x": 122356,
+   "x": 124820,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10569,7 +10773,7 @@
    "text": "*Whiteboard*\nJoin Elements With Arrows",
    "kind": "rounded",
    "size": "small",
-   "x": 122532,
+   "x": 124996,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10580,7 +10784,7 @@
    "text": "*Whiteboard*\nKeep Element Ids Across Renders",
    "kind": "rounded",
    "size": "small",
-   "x": 122708,
+   "x": 125172,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10591,7 +10795,7 @@
    "text": "Render Practice Models To Whiteboard",
    "kind": "rounded",
    "size": "body",
-   "x": 122872,
+   "x": 125336,
    "y": 195,
    "w": 872,
    "h": 60
@@ -10602,7 +10806,7 @@
    "text": "*Agent*\nLay Out Story Map On Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 122884,
+   "x": 125348,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10613,7 +10817,7 @@
    "text": "*Agent*\nDraw Module Dependencies On Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 123060,
+   "x": 125524,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10624,7 +10828,7 @@
    "text": "*Agent*\nShow Class Members And Relationships On Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 123236,
+   "x": 125700,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10635,7 +10839,7 @@
    "text": "*Agent*\nGroup Aggregates In Bounded Context Sections",
    "kind": "rounded",
    "size": "small",
-   "x": 123412,
+   "x": 125876,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10646,7 +10850,7 @@
    "text": "*Agent*\nConnect Screens By Navigation Moves",
    "kind": "rounded",
    "size": "small",
-   "x": 123588,
+   "x": 126052,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10657,7 +10861,7 @@
    "text": "Publish Board To Claude",
    "kind": "rounded",
    "size": "body",
-   "x": 123752,
+   "x": 126216,
    "y": 195,
    "w": 696,
    "h": 60
@@ -10668,7 +10872,7 @@
    "text": "*Agent*\nCreate Whiteboard Artifact For Fidelity File",
    "kind": "rounded",
    "size": "small",
-   "x": 123764,
+   "x": 126228,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10679,7 +10883,7 @@
    "text": "*Agent*\nWrite Board Elements To Artifact Store",
    "kind": "rounded",
    "size": "small",
-   "x": 123940,
+   "x": 126404,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10690,7 +10894,7 @@
    "text": "*Agent*\nUpdate Changed Elements On Existing Board",
    "kind": "rounded",
    "size": "small",
-   "x": 124116,
+   "x": 126580,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10701,7 +10905,7 @@
    "text": "*Agent*\nLink Board From Fidelity Outputs",
    "kind": "rounded",
    "size": "small",
-   "x": 124292,
+   "x": 126756,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10712,7 +10916,7 @@
    "text": "Load Whiteboard Into Practice Model",
    "kind": "rounded",
    "size": "body",
-   "x": 124456,
+   "x": 126920,
    "y": 195,
    "w": 696,
    "h": 60
@@ -10723,7 +10927,7 @@
    "text": "*Agent*\nRead Board Into Whiteboard File",
    "kind": "rounded",
    "size": "small",
-   "x": 124468,
+   "x": 126932,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10734,7 +10938,7 @@
    "text": "*Whiteboard Story Model*\nParse Story Map From Board",
    "kind": "rounded",
    "size": "small",
-   "x": 124644,
+   "x": 127108,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10745,7 +10949,7 @@
    "text": "*Whiteboard Class Model*\nParse Classes And Modules From Board",
    "kind": "rounded",
    "size": "small",
-   "x": 124820,
+   "x": 127284,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10756,7 +10960,7 @@
    "text": "*Knowledge Graph*\nLoad Whiteboard File Into Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 124996,
+   "x": 127460,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10767,7 +10971,7 @@
    "text": "Choose Whiteboard Format In Channels",
    "kind": "rounded",
    "size": "body",
-   "x": 125160,
+   "x": 127624,
    "y": 195,
    "w": 520,
    "h": 60
@@ -10778,7 +10982,7 @@
    "text": "*Agent*\nGenerate Fidelity Into Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 125172,
+   "x": 127636,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10789,7 +10993,7 @@
    "text": "*Story Channel*\nRound Trip Story Map Through Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 125348,
+   "x": 127812,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10800,7 +11004,7 @@
    "text": "*Agent*\nScan Whiteboard Layout Rules",
    "kind": "rounded",
    "size": "small",
-   "x": 125524,
+   "x": 127988,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10811,7 +11015,7 @@
    "text": "Review End-To-End Screens",
    "kind": "rounded",
    "size": "body",
-   "x": 125698,
+   "x": 128162,
    "y": 120,
    "w": 3688,
    "h": 60
@@ -10822,7 +11026,7 @@
    "text": "Walk Scenarios By Hand",
    "kind": "rounded",
    "size": "body",
-   "x": 125698,
+   "x": 128162,
    "y": 195,
    "w": 696,
    "h": 60
@@ -10833,7 +11037,7 @@
    "text": "*Agent*\nScreenshot Each Step Of A Walk",
    "kind": "rounded",
    "size": "small",
-   "x": 125710,
+   "x": 128174,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10844,7 +11048,7 @@
    "text": "*Agent*\nJudge A Step's Screen Against Its Step Text",
    "kind": "rounded",
    "size": "small",
-   "x": 125886,
+   "x": 128350,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10855,7 +11059,7 @@
    "text": "*Agent*\nWrite The Walk Report",
    "kind": "rounded",
    "size": "small",
-   "x": 126062,
+   "x": 128526,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10866,7 +11070,7 @@
    "text": "*Person*\nAccept A Walk As The Reference",
    "kind": "rounded",
    "size": "small",
-   "x": 126238,
+   "x": 128702,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10877,7 +11081,7 @@
    "text": "Capture End-To-End Steps",
    "kind": "rounded",
    "size": "body",
-   "x": 126402,
+   "x": 128866,
    "y": 195,
    "w": 696,
    "h": 60
@@ -10888,7 +11092,7 @@
    "text": "*Story Test*\nScreenshot Each Step Of An E2E Run",
    "kind": "rounded",
    "size": "small",
-   "x": 126414,
+   "x": 128878,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10899,7 +11103,7 @@
    "text": "*Agent*\nCompare An E2E Run With The Accepted Walk",
    "kind": "rounded",
    "size": "small",
-   "x": 126590,
+   "x": 129054,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10910,7 +11114,7 @@
    "text": "*Agent*\nWalk A Disputed Step Again",
    "kind": "rounded",
    "size": "small",
-   "x": 126766,
+   "x": 129230,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10921,7 +11125,7 @@
    "text": "*Person*\nAccept An E2E Run As The First Baseline",
    "kind": "rounded",
    "size": "small",
-   "x": 126942,
+   "x": 129406,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10932,7 +11136,7 @@
    "text": "Review E2E Runs For Regressions",
    "kind": "rounded",
    "size": "body",
-   "x": 127106,
+   "x": 129570,
    "y": 195,
    "w": 1048,
    "h": 60
@@ -10943,7 +11147,7 @@
    "text": "*E2E Review*\nChoose The Baseline Run",
    "kind": "rounded",
    "size": "small",
-   "x": 127118,
+   "x": 129582,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10954,7 +11158,7 @@
    "text": "*E2E Review*\nList Changed Step Pairs By Pixels",
    "kind": "rounded",
    "size": "small",
-   "x": 127294,
+   "x": 129758,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10965,7 +11169,7 @@
    "text": "*Agent*\nJudge A Changed Step Pair",
    "kind": "rounded",
    "size": "small",
-   "x": 127470,
+   "x": 129934,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10976,7 +11180,7 @@
    "text": "*Agent*\nAdd A Failing Test For A Missed Change",
    "kind": "rounded",
    "size": "small",
-   "x": 127646,
+   "x": 130110,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10987,7 +11191,7 @@
    "text": "*Person*\nAccept A Reviewed Run As The Baseline",
    "kind": "rounded",
    "size": "small",
-   "x": 127822,
+   "x": 130286,
    "y": 407,
    "w": 152,
    "h": 152
@@ -10998,7 +11202,7 @@
    "text": "*CDD Server*\nReview The Daily E2E Run",
    "kind": "rounded",
    "size": "small",
-   "x": 127998,
+   "x": 130462,
    "y": 407,
    "w": 152,
    "h": 152
@@ -11009,7 +11213,7 @@
    "text": "Run Test Tiers One At A Time",
    "kind": "rounded",
    "size": "body",
-   "x": 128162,
+   "x": 130626,
    "y": 195,
    "w": 344,
    "h": 60
@@ -11020,7 +11224,7 @@
    "text": "*Person*\nRun Test Tier",
    "kind": "rounded",
    "size": "small",
-   "x": 128174,
+   "x": 130638,
    "y": 407,
    "w": 152,
    "h": 152
@@ -11031,7 +11235,7 @@
    "text": "*Test Runner*\nRecord Test Run",
    "kind": "rounded",
    "size": "small",
-   "x": 128350,
+   "x": 130814,
    "y": 407,
    "w": 152,
    "h": 152
@@ -11042,7 +11246,7 @@
    "text": "Read E2E Reports",
    "kind": "rounded",
    "size": "body",
-   "x": 128514,
+   "x": 130978,
    "y": 195,
    "w": 872,
    "h": 60
@@ -11053,7 +11257,7 @@
    "text": "*Person*\nOpen A Sub-Epic's Step Report",
    "kind": "rounded",
    "size": "small",
-   "x": 128526,
+   "x": 130990,
    "y": 407,
    "w": 152,
    "h": 152
@@ -11064,7 +11268,7 @@
    "text": "*Person*\nFilter A Report To Changed Or Missed Steps",
    "kind": "rounded",
    "size": "small",
-   "x": 128702,
+   "x": 131166,
    "y": 407,
    "w": 152,
    "h": 152
@@ -11075,7 +11279,7 @@
    "text": "*Person*\nOpen The E2E Story Map Report",
    "kind": "rounded",
    "size": "small",
-   "x": 128878,
+   "x": 131342,
    "y": 407,
    "w": 152,
    "h": 152
@@ -11086,7 +11290,7 @@
    "text": "*Person*\nRead Earlier E2E Runs",
    "kind": "rounded",
    "size": "small",
-   "x": 129054,
+   "x": 131518,
    "y": 407,
    "w": 152,
    "h": 152
@@ -11097,7 +11301,7 @@
    "text": "*Chat Bar*\nShow The Latest E2E Review In Server Health",
    "kind": "rounded",
    "size": "small",
-   "x": 129230,
+   "x": 131694,
    "y": 407,
    "w": 152,
    "h": 152

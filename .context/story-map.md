@@ -1229,7 +1229,7 @@ Requested (2026-12-14, the design agreed with the person for measuring nodes, se
 
 #### (S:system) Heavy Budget Test --> [Record Speed Fact On Each Commit](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-record-speed-fact-on-each-commit)
 
-Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Implementation each target has a heavy budget test that times what the target names and records one measured fact for the node on the current commit, naming the machine and the dataset (`harness/metrics` `Measurements`), so the figure is compared across commits.
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): at Implementation each target has a heavy budget test that times what the target names and records one measured fact for the node on the current commit, naming the product and the dataset (`harness/metrics` `Measurements`), so the figure is compared across commits.
 
 #### (S:system) Validate --> [Report Target Without Budget Test](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/hold_work_to_performance_targets_story.test.md#story-report-target-without-budget-test)
 
@@ -2240,11 +2240,11 @@ Observed: the session board reads the graph saved beside a validation report and
 
 ### (E) Hold Nodes To Measured Targets
 
-`harness/metrics` keeps targets and measured facts for any node of the graph: a *Target* and a *MeasuredFact* of one type (speed, memory, complexity, size, coupling, cohesion, duplication, maintainability, reuse), each fact a *PerformanceMeasurement* (speed and memory, naming its machine and dataset) or a *CleanCodeMeasurement*, recorded and read through *Measurements*. The rule is the same for every type: the latest measured fact of a type meets its node's target.
+`harness/metrics` keeps targets and measured facts for any node of the graph: a *Target* and a *MeasuredFact* of one type (speed, memory, complexity, size, coupling, cohesion, duplication, maintainability, reuse), each fact a *PerformanceMeasurement* (speed and memory, naming its product and dataset) or a *CleanCodeMeasurement*, recorded and read through *Measurements*. The rule is the same for every type: the latest measured fact of a type meets its node's target.
 
 #### (S:system) Knowledge Graph --> [Record Measured Fact For Commit](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-record-measured-fact-for-commit)
 
-Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a measured fact names the node by its path identity, never its name, the commit it measured, its type, figure and unit, and for speed and memory the machine and the dataset; one figure per node, type, machine and dataset on a commit, so a second is refused.
+Requested (2026-12-14, the design agreed with the person for measuring nodes, session performance-overlay): a measured fact names the node by its path identity, never its name, the commit it measured, its type, figure and unit, and for speed and memory the product measured, by its generic name and never a computer's, and the dataset; one figure per node, type, product and dataset on a commit, so a second is refused.
 
 #### (S:system) Knowledge Graph --> [Keep Measured Facts In Repository](../story_tests/map-work-into-knowledge-graph/report-graph-rules-in-validate/hold-nodes-to-measured-targets/hold_nodes_to_measured_targets_story.test.md#story-keep-measured-facts-in-repository)
 
@@ -2324,9 +2324,9 @@ A right-click on a file or folder in the file bar acts on it through the session
 
 Requested (2026-11-26): Delete deletes the file or folder after a confirmation that says it cannot be undone (`session.delete_file`, `SessionFiles.delete`). Refused: a path outside the session's roots, a root itself, the session's session.json or a folder holding it, and anything inside a .git folder.
 
-### (S) Person --> [Add File Or Folder To Practice](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-add-file-or-folder-to-practice)
+### (S) Person --> [Add File Or Folder To Area](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-add-file-or-folder-to-area)
 
-Requested (2026-11-26): Add to practice ▸ lists the session's practices; choosing one adds the file or folder as a root of every fidelity of that practice, kept in session.json (`practice-session-output.add_root`, through `FidelitySessionOutput.add_root`), and the file bar shows it at its top under its own name (`added_roots`). The person: "practice roots can take multiple folders and files; all folders and files get added to the whole of the practice at the point where added."
+Requested (2026-12-14, the person: "session now has a filter property remove all roots"; CDR 0007 in harness/graph), awaiting the person's word and not built yet: Add to area ▸ lists the session's three areas, primary area of change first, then areas impacted and areas depended on; choosing one adds what the file or folder holds to it, the highest nodes the knowledge graph reads from it, such as a package for its folder or each class of a code file (`session.add_to_area`). A node is taken out, and one with no file of its own is added, in the board's areas dialog. Was Add File Or Folder To Practice (2026-11-26), which made the file or folder a root of a practice; practice roots are gone (d45b29d8d).
 
 ## (E) List Files In File Explorer
 

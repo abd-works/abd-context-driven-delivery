@@ -455,7 +455,6 @@ section: body
 - *Accept Report Violation*
 - *Comment On Report Violation*
 - *Delete File Or Folder From File Menu*
-- *Add File Or Folder To Practice*
 - *List Every File In Session Folders*
 - *Keep Folders Open In Files App*
 - *Diagnose And Align Session Formats*
@@ -657,6 +656,7 @@ section: body
 - *View Changes In Panel*
 - *View Changes In Every UI*
 - *Push Change On Accept*
+- *Add File Or Folder To Area*
 
 **Merged on 2026-12-10**, at the person's request: Increment 3 (Graph And Model Shaped UI Components) and Increment 15 (Track Changes In Git) are worked together with this increment, so their stories and notes are part of it now.
 

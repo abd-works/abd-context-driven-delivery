@@ -72,49 +72,58 @@ Requested (the person, 2026-11-26): "a right-click menu on the file viewer's fol
 | board/ro, a folder holding a read-only file | ReadOnlyDeleteRefused, naming the read-only file |
 | board/missing.md, not there | NamedPathNotFoundError |
 
-## Story: Add File Or Folder To Practice
+## Story: Add File Or Folder To Area
 
-#### Scenario: Add a folder to a practice
+#### Scenario: Add a file to an area
 
-*Given* the session's practices are Stories, DDD and Clean Engineering
-*When* the Person right-clicks *story_tests/checkout* and points at *Add to practice*
-*Then* a submenu lists Stories, DDD and Clean Engineering
-*When* the Person chooses Stories
-*Then* *story_tests/checkout* is a root of each Stories fidelity beside the roots it had (`practice-session-output.add_root`), kept in session.json
-*And* the page says *story_tests/checkout added to Stories*
+*Given* the session's [areas](../../../space/session/.context/session-model.md#sessionfilter) impacted hold the story Pay, at sell-books/fill-cart/pay  
+  *And* the file *shop/cart.py* declares the class Cart, at shop/cart  
+*When* the Person opens the file menu on *shop/cart.py*  
+*Then* the menu offers Add to area, with Primary area of change, Areas impacted and Areas depended on, in that order  
+*When* the Person adds *shop/cart.py* to the areas impacted  
+*Then* the areas impacted hold Pay, then Cart at shop/cart  
+  *And* the page says *Cart added to Areas impacted*
 
-#### Scenario: Add a file to a practice
+#### Scenario Outline: Add what a file or folder holds
 
-*Given* *c/vb/hr/e/story-1.md* is a file deep in the project
-*When* the Person adds *story-1.md* to Stories
-*Then* the file itself is a root of each Stories fidelity (`practice-session-output.add_root`)
-*And* the file bar shows *story-1.md* at its top, under its own name (`PracticeSessionOutput.added_roots`)
+*Given* the session's primary area of change holds nothing  
+  *And* {path} is {what it is}  
+*When* the Person adds {path} to the primary area of change  
+*Then* the primary area of change holds {what it holds}, and nothing under it on its own
 
-#### Scenario: Show an added folder at the top of the file bar
+##### Examples
 
-*Given* the Person added *src/orders/refund* to Clean Engineering
-*When* the file bar shows its files in their folders
-*Then* *refund* is a folder at the top of the tree, holding the files under *src/orders/refund*
+| path | what it is | what it holds |
+| --- | --- | --- |
+| shop | a package of two classes | the package shop, at shop |
+| shop/orders.py | a code file of the classes Order and Refund | the class Order at shop/order and the class Refund at shop/refund |
+| story_tests/sell-books/fill-cart/fill_cart_story.test.md | a scenarios file of the scenario Add one book | the scenario Add one book, at sell-books/fill-cart/add-book/add-one-book |
+| .context/story-map.md | the story map of the epic Sell Books | the epic Sell Books, at sell-books |
 
-#### Scenario: Refuse a path outside the project
+#### Scenario: Keep what the area already holds once
 
-*When* a path outside the project is added to a practice
-*Then* the session refuses it with OutputRootRefused, and session.json is unchanged
+*Given* the session's areas impacted hold the class Cart, which *shop/cart.py* declares  
+*When* the Person adds *shop/cart.py* to the areas impacted again  
+*Then* the areas impacted hold Cart once  
+  *And* the page says *Cart is already in Areas impacted*
 
-#### Scenario: Refuse git's own folder
+#### Scenario: Add a file the graph has not read yet
 
-*When* *.git*, or a path inside it, is added to a practice
-*Then* the session refuses it with OutputRootRefused, saying it holds git's own record, and session.json is unchanged
+*Given* *shop/returns.py*, which declares the class Returns, was written after the knowledge graph was last read  
+*When* the Person adds *shop/returns.py* to the primary area of change  
+*Then* the primary area of change holds the class Returns, at shop/returns
 
-#### Scenario: Refuse a root the practice already has
+#### Scenario: Refuse a file the graph reads nothing from
 
-*Given* *board/.context* is a root of every Stories fidelity
-*When* the Person adds *board/.context* to Stories
-*Then* the session refuses it with OutputRootRefused, saying *board/.context is already a root of Stories*
-*And* the page says *board/.context was not added to Stories*, with that reason, and session.json is unchanged
+*Given* the session's areas depended on hold the class Cart  
+  *And* *docs/notes.md* holds notes no practice reads  
+*When* the Person adds *docs/notes.md* to the areas depended on  
+*Then* the page says *docs/notes.md was not added to Areas depended on: the knowledge graph reads nothing from it*  
+  *And* the areas depended on hold only Cart
 
-#### Scenario: Name the project's top folder added as a root
+#### Scenario: Refuse a file deleted since it was listed
 
-*Given* the session works in *board*
-*When* the Person adds the project's top folder to Stories
-*Then* the practice's added roots name it *.* (`PracticeSessionOutput.added_roots`), never an empty name
+*Given* *shop/old_cart.py* was deleted after the Files app listed it  
+*When* the Person adds *shop/old_cart.py* to the areas impacted  
+*Then* the page says *shop/old_cart.py was not added to Areas impacted*, saying the file is not there  
+  *And* the areas impacted hold what they held before
