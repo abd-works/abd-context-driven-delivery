@@ -232,13 +232,14 @@ with description("a filter for broken rules on a graph opened by names") as self
         expect(self.names.fix_prompt(self.wanted)).to(contain("1 file not checked: shop/cart.py"))
 
 # A person opens the folder on the Graph app's page after a check: what it found is shown, not worked out again.
-with description("a folder of code opened on the page after a whole check, its file as the check read it") as self:
+with description("a class of code opened on the page after a whole check, its file as the check read it") as self:
     with before.all:
         self.shop = NamedShop()
         self.shop.whole()
         shop = next(node for node in self.shop.names.practices.named("clean_engineering").reading.in_graph.nodes() if node.path == "shop")
-        self.cart = next(child for child in self.shop.names.explorer_branch(shop.node_id).children if child.node.name == "Cart")
-        self.sell = next(child for child in self.shop.names.explorer_branch(self.cart.node.node_id).children if child.node.type == "Operation")
+        cart = next(child for child in self.shop.names.explorer_branch(shop.node_id).children if child.node.name == "Cart")
+        self.cart = self.shop.names.explorer_branch(cart.node.node_id)
+        self.sell = next(child for child in self.cart.children if child.node.type == "Operation")
 
     with after.all:
         self.shop.removed()

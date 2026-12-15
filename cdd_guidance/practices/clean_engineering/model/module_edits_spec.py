@@ -493,10 +493,10 @@ with description("a module that cannot be moved"):
         expect(self.refused["where it is"][0]).to(end_with("that is the place it has"))
 
     with it("is refused under itself"):
-        expect(self.refused["under itself"][0]).to(end_with("that is inside the module itself"))
+        expect(self.refused["under itself"][0]).to(end_with("that is inside itself"))
 
     with it("is refused under a module it holds"):
-        expect(self.refused["under a module in it"][0]).to(end_with("that is inside the module itself"))
+        expect(self.refused["under a module in it"][0]).to(end_with("that is inside itself"))
 
     with it("is refused where a folder of its name is"):
         expect(self.refused["onto a folder"][0]).to(end_with("desk/ledger is there already"))

@@ -116,17 +116,6 @@ class OpenedSections(OpenedModel["StoryMap"]):
     def parts_linking(self, path: str) -> list[StoryNode]:
         """Each step whose words link the example at path, and each example a cell of which does, as the knowledge graph
         holds them now, on the map of the scenarios file that writes it."""
-        # The story map's module, which this links the examples of, imports this one.
-        from cdd_guidance.practices.stories.model.example_links import ExampleLinks
-
-        linking = ExampleLinks(self._practice.reading.story_tree).linking({path}).get(path, [])
-        root = Path(self._practice.reading.in_graph.source_root)
-        shown = {file: type(self)(root / file, self._session).shown() for file in dict.fromkeys(node.source.file for node in linking)}
-        return [shown[node.source.file].part_with(node.path) for node in linking]
-
-    def parts_linking(self, path: str) -> list[StoryNode]:
-        """Each step whose words link the example at path, and each example a cell of which does, as the knowledge graph
-        holds them now, on the map of the scenarios file that writes it."""
         # The examples' links import the recording of a story test, whose module imports this one.
         from cdd_guidance.practices.stories.model.example_links import ExampleLinks
 
@@ -134,6 +123,10 @@ class OpenedSections(OpenedModel["StoryMap"]):
         root = Path(self._practice.reading.in_graph.source_root)
         shown = {file: type(self)(root / file, self._session).shown() for file in dict.fromkeys(node.source.file for node in linking)}
         return [shown[node.source.file].part_with(node.path) for node in linking]
+
+    def node_in_graph(self, part: StoryNode) -> Node:
+        """The knowledge graph's node of part, the one read from this file before one read from another."""
+        return next(iter([*self._nodes_read_here(part), *self._graph_nodes(part)]))
 
     def example_at(self, path: str) -> Node | None:
         """The example the knowledge graph holds at path, once it has read the files behind it; none when it holds none."""

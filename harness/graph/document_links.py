@@ -153,7 +153,7 @@ class DocumentLinks:
         elif not path.is_file():
             return f"{named} is not there"
         elif beyond:
-            target = self._graph.documents.target(path)
+            target = self._graph.documents.held_by_none(path)
         else:
             return None
         if not link.anchor:

@@ -262,6 +262,9 @@ class HeldNodes:
     def nodes(self) -> list[SimpleNamespace]:
         return list(self._nodes)
 
+    def named_only(self) -> list[SimpleNamespace]:
+        return []
+
     def nodes_at_path(self, path: str) -> list[SimpleNamespace]:
         return [node for node in self._nodes if node.path == path and node.type != "File"]
 

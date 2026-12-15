@@ -172,7 +172,7 @@ class GraphNodePaths:
     def _meant_by(self, wanted: str, in_graph: PracticeNodes) -> list[Node]:
         """The nodes of one practice at the path wanted, else those of the model whose name holds it."""
         return in_graph.nodes_at_path(wanted) or [
-            node for node in in_graph.nodes()
+            node for node in (*in_graph.nodes(), *in_graph.named_only())
             if wanted in node.name.casefold() and node.type != FILE_NODE_TYPE and not node.is_group and node.path
         ]
 

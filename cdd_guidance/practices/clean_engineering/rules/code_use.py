@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.code_read import OTHER_FILES_FACT
+from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_UNTYPED_VALUES, OTHERWISE, UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.source_code.code_reach import CodeReach
 from cdd_guidance.practices.source_code.script_imports import ClassReference
@@ -35,7 +36,6 @@ RELATIONSHIPS = ("composition", "aggregation", "association", "dependsOn")
 # The calls the read could not join that may reach the project's own code: a call on a value no type says, and one
 # that failed for another reason. A call on an object from outside the code read cannot reach it.
 _UNSEEN_FACTS = (UNRESOLVED_CALLS_FACTS[ON_UNTYPED_VALUES], UNRESOLVED_CALLS_FACTS[OTHERWISE])
-_FOLDER_TYPES = ("Module", "Package")
 # Members a language calls by its own rules, never by name in the code: a constructor and every double-underscore one.
 _CONSTRUCTOR = "constructor"
 # The word that names a file as examples, which production may show or render.
@@ -129,7 +129,7 @@ class CodeUse:
             held = self._context.targets(package, "owns")
             classes = [node for node in held if node in self._class_set]
             keeps_other_files = bool(package.get_fact(OTHER_FILES_FACT)) if package.has_fact(OTHER_FILES_FACT) else False
-            if len(classes) == 1 and not keeps_other_files and not any(node.type in _FOLDER_TYPES for node in held):
+            if len(classes) == 1 and not keeps_other_files and not any(node.type in FOLDER_TYPES for node in held):
                 found.append((package, classes[0]))
         return found
 
@@ -392,7 +392,7 @@ class CodeUse:
 
     def _folder_of(self, declared: Node | None) -> Node | None:
         parent = self._graph.edges.direct_parent(declared) if declared is not None else None
-        return parent if parent is not None and parent.type in _FOLDER_TYPES else None
+        return parent if parent is not None and parent.type in FOLDER_TYPES else None
 
     def _is_production(self, node: Node) -> bool:
         """Whether node is production code: not test or example code, or example code a production file imports, which

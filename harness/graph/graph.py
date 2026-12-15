@@ -380,6 +380,10 @@ class Node:
     graph_facts: tuple[str, ...] = ()
     """The attributes of a parsed object that save with the graph, so a reloaded graph still answers ``get_fact``."""
 
+    is_named_only = False
+    """Whether the practice holds the node by the name its file's text gives it, the file not read yet, so the node says
+    nothing of what it holds (``PracticeNodes.named_only``)."""
+
     is_group = False
     """Whether the node is a *RelationshipGroup*, which the explorer tree makes to hold the edges of one kind; never a
     node a practice read, whatever its name, so a class named OoadClass is a class."""
@@ -1035,7 +1039,7 @@ class NodeTree:
         if self._placed_whole and touched is not None:
             self._place_again(touched)
             return
-        for node in [self._node, *in_graph.nodes()]:
+        for node in [self._node, *in_graph.nodes(), *in_graph.named_only()]:
             node.tree.leave()
         self.populate()
         self._placed_whole = True
@@ -1379,7 +1383,7 @@ class GraphExplorer:
         node = self.node(node_id)
         if node is None:
             return None
-        self.reads.open_viewed(node)
+        self.reads.open_own_file(node)
         node = self.node(node_id) or node
         reached = LinesReached([node, *self.member_nodes()])
         return NodeSource(node, members=self._sources_of(reached.members_from([node]), reached), reached=reached)
@@ -1443,6 +1447,7 @@ class GraphExplorer:
         paths: source path prefixes (relative to the folder, e.g. src/orders) a node must sit under.
         """
         wanted = Filter(self, filter)
+        self.reads.list_every_name()
         opened = self.practices.opened.values()
         unchecked = UncheckedFiles(wanted)
         roots = [(practice.reading.in_graph.root, unchecked.said(practice)) for practice in opened]
@@ -1453,6 +1458,8 @@ class GraphExplorer:
     def explorer_trees(self, filter: FilterRequest | None = None) -> list[ExplorerEntry]:
         """Return the explorer tree of each practice the filter names, or of every loaded practice the graph's views show (a session's graph shows the practices switched on) when it names none, keeping each practice's root, the nodes the filter matches with their rules, and the nodes on the way to them; a session's graph keeps only the nodes in the session's areas when it holds any (``GraphPractices.narrowed``). Each root comes with the entries below it, closed: each keeps its rules and says how many entries below it were left out (children_left_out), which explorer_branch answers. filter takes the keys return_nodes takes."""
         wanted = Filter(self, self.practices.narrowed(filter))
+        if wanted.name:
+            self.reads.list_every_name()
         opened = self.practices.opened
         shown = self.practices.shown
         named = [opened[key] for key in wanted.practices if key in opened] if wanted.practices else [practice for key, practice in opened.items() if key in shown]
@@ -1498,6 +1505,10 @@ class PracticeNodes:
         # (``holds_this``), never by walking every node of its type: a refresh that dropped a few hundred nodes asked it
         # of each, about a second of an add after a hand edit of a model document (card 3f1a7a65122c).
         self._held: set[int] = set()
+        # Each node held by its name only, by its ``id``, its file not read yet (``named_only``): found by id, by path, by
+        # file and in the tree, and left out of the nodes by type, so nothing a read works out of them takes one whose
+        # members nobody read for a class with none.
+        self._named_only: dict[int, Node] = {}
         # The relationship groups the explorer tree puts edges under, such as an operation's invokes; no node of the
         # practice, so the practice's nodes and rules leave them out, but an explorer opens them by id.
         self._groups: dict[str, Node] = {}
@@ -1575,10 +1586,27 @@ class PracticeNodes:
     ## nodes
 
     def nodes(self, type: str | None = None) -> list[Node]:
-        """Every node the practice holds, or only those of type."""
+        """Every node the practice holds, or only those of type, but for those held by their names only (``named_only``)."""
         if type is not None:
             return list(self._by_type.get(type, []))
         return [node for group in self._by_type.values() for node in group]
+
+    def named_only(self, type: str | None = None) -> list[Node]:
+        """The nodes held by the names the text of their files gives, or only those of type: each of a file not read yet,
+        whose read puts the node it makes in its place, under the same id."""
+        return [node for node in self._named_only.values() if type is None or node.type == type]
+
+    def add_named(self, type: str, name: str, node_id: str, location: Location) -> Node:
+        """The node of type called name the practice calls node_id, held by its name only at location, its file not read
+        yet: the one it holds, put at location, else one made with no parsed object behind it."""
+        held = self._by_id.get(node_id)
+        if held is None:
+            node = Node(self.practice, NodeIdentity(type=type, node_id=node_id, name=name), Source.from_root(self.source_root, location))
+            node.is_named_only = True
+            return self.add(node, node_id, location)
+        if held.source.start_line != location.start_line:
+            held.place(location)
+        return held
 
     def nodes_read_now(self, type: str | None = None) -> list[Node]:
         """The nodes of type that the load or refresh in progress read: every one on a load, of the whole folder or of
@@ -1700,7 +1728,10 @@ class PracticeNodes:
         if counted:
             self.graph.build.changed()
             self.graph.paths.held()
-        self._by_type.setdefault(node.type, []).append(node)
+        if node.is_named_only:
+            self._named_only[id(node)] = node
+        else:
+            self._by_type.setdefault(node.type, []).append(node)
         self._held.add(id(node))
         self._by_id[node.node_id] = node
         if node.has_rules_made:
@@ -1794,7 +1825,10 @@ class PracticeNodes:
         return id(node) in self._held
 
     def place_held_at(self, node: Node) -> tuple[int, int]:
-        """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's."""
+        """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's;
+        one held by its name only comes after every other."""
+        if node.is_named_only:
+            return len(self._by_type), next(index for index, key in enumerate(self._named_only) if key == id(node))
         place = next(index for index, each in enumerate(self._by_type[node.type]) if each is node)
         return list(self._by_type).index(node.type), place
 
@@ -1845,6 +1879,8 @@ class PracticeNodes:
             if kind in self._by_type:
                 self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
         self._held.difference_update(dropped)
+        for key in dropped:
+            self._named_only.pop(key, None)
         for node in dropped.values():
             self._ruled.pop(id(node), None)
             self.node_changed(node, node.path_kept)
@@ -1855,7 +1891,7 @@ class PracticeNodes:
     def cut_ties(self) -> None:
         """Cut the ties of the root, every node and every relationship group to the others (``Node.cut_ties``), as the
         graph lets go of them for good, so reference counting frees each as soon as nothing else holds it."""
-        held = [*self.nodes(), *self._groups.values()]
+        held = [*self.nodes(), *self.named_only(), *self._groups.values()]
         if self._root is not None:
             held.append(self._root)
         for node in held:
@@ -1869,6 +1905,7 @@ class PracticeNodes:
         self._by_id.clear()
         self._by_type.clear()
         self._held.clear()
+        self._named_only.clear()
         self._by_path.forget()
         self._by_file.forget()
         self._ruled.clear()

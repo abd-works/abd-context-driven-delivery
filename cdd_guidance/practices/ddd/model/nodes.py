@@ -263,6 +263,7 @@ class SectionNode(DomainNode):
     numbered_anchor = ""
     # A section holds aggregates and building blocks, which their own tools add: a module card is not one of them.
     new_module = None
+    new_package = None
 
     @property
     def anchor(self) -> str:

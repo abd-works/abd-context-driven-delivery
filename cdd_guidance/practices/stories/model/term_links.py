@@ -10,12 +10,14 @@ from typing import TYPE_CHECKING, Iterator, NamedTuple
 
 from harness.graph.file_lines import long_path, text_at
 from harness.graph.edge import EdgeFacts
+from harness.graph.node_links import JoinedLinks
 from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK, ExampleLinks, written_by
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+    from harness.graph.persistent_node import PersistentNode
     from harness.graph.practice_reading import PracticeReading
 
     from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
@@ -33,6 +35,8 @@ NAMED_TERMS = "terms"
 HEADINGS_FACT = "headings"
 # A domain term a story's notes link, underlined, `++[Cart](../.context/domain-model.md#cart-entity)++`.
 _NOTED_TERM = re.compile(r"\+\+\[([^\]\n]+)\]\(([^)\n]*)\)\+\+")
+
+
 def term_targets(notes: str) -> dict[str, str]:
     """The target each domain term a story's notes link names, by the term, as written
     (``../.context/domain-model.md#cart-entity``): what a story is read with, from whichever format holds its notes, so
@@ -128,6 +132,25 @@ class ModelHeadings:
         return self._heading_lines[document]
 
 
+class ModelLinks(JoinedLinks):
+    """*ModelLinks* are the links a step, or the table of an example, writes to the headings of classes in a model
+    document. One whose heading writes no class any more, as once the class was removed, joins the node to nothing: it is
+    held as it is written, `../.context/domain-model.md#cart-entity`, so it can be taken out, or led to another class."""
+
+    def held_by(self, node: PersistentNode) -> list[str]:
+        return [*super().held_by(node), *self._leading_nowhere(node._graph_node)]
+
+    def _leading_nowhere(self, node: "Node") -> list[str]:
+        """The target of each link node writes to a heading no model practice read a class from."""
+        reading = node.practice.reading
+        models = [ModelHeadings(Path(reading.in_graph.source_root), model) for model in (reading.domain_model, reading.object_model) if model is not None]
+        tables = node.get_fact("heading_links") if node.has_fact("heading_links") else {}
+        written = "\n".join([written_by(node), *(link for links in (tables or {}).values() for link in links)])
+        return [
+            f"{found.group('file')}#{found.group('anchor')}"
+            for found in _TERM_LINK.finditer(written)
+            if not any(headings.nodes_at(link) for headings in models for link in headings.links_in(node, found.group()))
+        ]
 
 
 class TermLinks:

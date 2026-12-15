@@ -153,10 +153,10 @@ with description("CleanEngineering action expansion"):
                 self.kit.assert_text_inlined(self.response.instructions, self.template)
 
         with context("the Validate kit is expanded with this Guidance"):
-            with before.each:
+            with before.all:
                 self.kit.action_name = "validate"
                 self.kit.arguments = {"guidance": [self.clean_engineering]}
-                self.response = self.kit.expand(Validate(session=ToolCall(project=self.project.root).session))
+                self.response = self.kit.expand(Validate(session=ToolCall(project=ThrowawayProject().root).session))
 
             with it("should inline validate.md from the validate kit"):
                 self.kit.kit_dir = _VALIDATE_DIR
