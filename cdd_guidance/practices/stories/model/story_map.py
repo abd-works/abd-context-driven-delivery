@@ -2622,7 +2622,9 @@ class Story(Grounded):
         named from the project: put in after the stories it holds, or making it when it is not there; and with them
         what the file they leave writes above its stories that they use, each domain term, Examples table and the
         Background (``OpenedStoryMap.scenarios_moved_to``). Save and return the story map. The story keeps its path,
-        so its story tests stay as they are. A file outside those folders is refused with StoryMapEditRefused."""
+        so its story tests stay in their folder; a file the move leaves heading no story is taken away, and each story
+        test named for it is given the name of into, naming into where it named that file. A file outside those
+        folders is refused with StoryMapEditRefused."""
         return self.story_map.opened.scenarios_moved_to(self, into)
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
