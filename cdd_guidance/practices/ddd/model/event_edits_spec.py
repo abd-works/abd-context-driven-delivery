@@ -85,6 +85,18 @@ export class Basket {
 }
 """
 _BASKET_TS_REACTING = 'import { OrderPlaced } from "../order/order";\n\n' + _BASKET_TS_CODE.replace("  bookIds: BookId[];\n", "  bookIds: BookId[];\n\n  clearAfter(placed: OrderPlaced): void {}\n")
+# What the event's class holds of its own beside its payload: a private field, a constant and one it holds once for every
+# event, in TypeScript and in Python, and a field no card names.
+_OWN_TS = "  static readonly TYPE = 'order.placed';\n  readonly kind = 'placed';\n  private readonly seen = new Set<string>();\n\n"
+_ORDER_TS_OWN = _ORDER_TS_WITH_EVENT.replace("  constructor(readonly orderId: OrderId) {}", _OWN_TS + "  constructor(readonly orderId: OrderId, private readonly clock: Clock) {}")
+_ORDER_PY_OWN = _ORDER_PY_WITH_EVENT.replace('Order"""\n\n    orderId: OrderId\n\n    def __init__', 'Order"""\n\n    VERSION: ClassVar[int] = 1\n    orderId: OrderId\n    late: bool\n\n    def __init__')
+# The event whose constructor takes one property a caller may leave out, on its card too, in TypeScript and as a data class.
+_BOOKSHOP_AT = BOOKSHOP.replace("+ orderId: OrderId\n\nIntegrations:", "+ orderId: OrderId\n+ at: Date\n\nIntegrations:")
+_ORDER_TS_AT = _ORDER_TS_WITH_EVENT.replace("constructor(readonly orderId: OrderId) {}", "constructor(readonly orderId: OrderId, readonly at?: Date) {\n    log(orderId);\n  }")
+_ORDER_PY_AT = ORDER_PY + _PLACED_PY[: _PLACED_PY.index("    def __init__")].rstrip("\n").replace("@domain_event", "@domain_event\n@dataclass") + "\n    at: int = 0\n"
+# Code that makes the event, in another folder.
+_VAN = "shipping/van.py"
+_VAN_PY = "from ordering.order.order import OrderPlaced\n\n\nclass Van:\n    def go(self) -> OrderPlaced:\n        return OrderPlaced(1)  # OrderPlaced(2) was the old one\n"
 # The document's line for an event nobody reacts to.
 _NOBODY_REACTS = "- OrderPlaced: emitted by [Order](#order)\n"
 # An edit of each kind that writes the code of Order.
@@ -119,6 +131,11 @@ def _in_document(*edit: object) -> DomainOnGraph:
 def _in_typescript(order: str, basket: str) -> DomainOnGraph:
     """The bookshop whose Order and Basket are declared in TypeScript, as order and basket write them."""
     return DomainOnGraph(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: order, _BASKET_TS: basket})
+
+
+def _in_typescript_at() -> DomainOnGraph:
+    """The bookshop whose event, in TypeScript, may be made without its `at`."""
+    return DomainOnGraph(text=_BOOKSHOP_AT, formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_AT})
 
 
 def _is_as_read(shop: DomainOnGraph) -> bool:
@@ -346,10 +363,12 @@ with description("the domain events of an aggregate"):
             self.left = self.worked_out.edited(_EVENT, "set_payload", ["orderId: OrderId", "total: Money"]).told_with_answer
             self.still_naming = DomainOnGraph(code=_ORDER_PY_WITH_EVENT + "        self.first = orderId\n", formats=BOTH_FILES)
             self.naming_left = self.still_naming.edited(_EVENT, "set_payload", []).told_with_answer
+            self.under_condition = DomainOnGraph(code=_ORDER_PY_WITH_EVENT.replace("        self.orderId = orderId\n", "        if True:\n            self.orderId = orderId\n") + _WRITTEN_MORE, formats=BOTH_FILES)
+            self.under_condition.edited(_EVENT, "set_payload", [])
             self.is_as_read = [_is_as_read(shop) for shop in (self.added, self.in_typescript, self.worked_out)]
 
         with after.all:
-            for shop in (self.added, self.in_typescript, self.worked_out, self.still_naming):
+            for shop in (self.added, self.in_typescript, self.worked_out, self.still_naming, self.under_condition):
                 shop.removed()
 
         with it("should have it take and set a property added beside the others, every other line as it was"):
@@ -370,6 +389,9 @@ with description("the domain events of an aggregate"):
 
         with it("should answer the file and the line that still names a property taken off"):
             expect(self.naming_left).to(equal({"code_left_alone": [_numbered(self.still_naming, "self.first = orderId")]}))
+
+        with it("should leave a condition with nothing to run where it set one taken off there alone"):
+            expect(self.under_condition.code).to(contain("    def __init__(self) -> None:\n        if True:\n            pass\n        self._seen = set()\n"))
 
         with it("should leave the knowledge graph holding what a read of every file gives"):
             expect(self.is_as_read).to(equal([True] * 3))
@@ -517,3 +539,88 @@ with description("the domain events of an aggregate"):
 
         with it("should take a fact whose verb is irregular or is not the last word"):
             expect(self.facts_refused).to(be_empty)
+
+    with context("with an event whose class holds more than its payload"):
+        with before.all:
+            self.shops = [DomainOnGraph(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: _ORDER_TS_OWN}), DomainOnGraph(code=_ORDER_PY_OWN, formats=BOTH_FILES)]
+            self.told = [shop.edited(_EVENT, "set_payload", ["orderId: OrderId", "total: Money"]).told_with_answer for shop in self.shops]
+            self.is_as_read = [_is_as_read(shop) for shop in self.shops]
+
+        with after.all:
+            for shop in self.shops:
+                shop.removed()
+
+        with it("should keep a private field, a constant and one the class holds for every event"):
+            held = [_OWN_TS + "  constructor(readonly orderId: OrderId, private readonly clock: Clock, readonly total: Money) {}" in self.shops[0].texts()[_ORDER_TS], "    VERSION: ClassVar[int] = 1\n    orderId: OrderId\n" in self.shops[1].code]
+            expect(held).to(equal([True, True]))
+
+        with it("should keep a field its card never named, answering its file and its line"):
+            expect(self.told[1]).to(equal({"code_left_alone": [_numbered(self.shops[1], "late: bool")]}))
+
+        with it("should leave the knowledge graph holding what a read of every file gives"):
+            expect(self.is_as_read).to(equal([True, True]))
+
+    with context("with an event that may be made without one of its properties"):
+        with before.all:
+            self.without, self.retyped, self.beside = (_in_typescript_at() for _each in range(3))
+            self.without.edited(_EVENT, "set_payload", ["orderId: OrderId"])
+            self.retyped.edited(_EVENT, "set_payload", ["orderId: OrderId", "at: Moment"])
+            self.beside.edited(_EVENT, "set_payload", ["orderId: OrderId", "at: Date", "total: Money"])
+            self.as_data_class = DomainOnGraph(code=_ORDER_PY_AT, text=_BOOKSHOP_AT, formats=BOTH_FILES)
+            self.as_data_class.edited(_EVENT, "set_payload", ["orderId: OrderId", "at: int", "total: Money"])
+            self.shops = [self.without, self.retyped, self.beside, self.as_data_class]
+            self.is_as_read = [_is_as_read(shop) for shop in self.shops]
+
+        with after.all:
+            for shop in self.shops:
+                shop.removed()
+
+        with it("should take that one off alone, what a person wrote in its constructor as it was"):
+            expect(self.without.texts()[_ORDER_TS]).to(equal(_ORDER_TS_AT.replace(", readonly at?: Date", "")))
+
+        with it("should give that one the type its payload gives it"):
+            expect(self.retyped.texts()[_ORDER_TS]).to(contain("constructor(readonly orderId: OrderId, readonly at?: Moment) {\n    log(orderId);\n  }"))
+
+        with it("should have a property added go before that one"):
+            added = ["constructor(readonly orderId: OrderId, readonly total: Money, readonly at?: Date) {" in self.beside.texts()[_ORDER_TS], "    orderId: OrderId\n    total: Money\n    at: int = 0\n" in self.as_data_class.code]
+            expect(added).to(equal([True, True]))
+
+        with it("should leave the knowledge graph holding what a read of every file gives"):
+            expect(self.is_as_read).to(equal([True] * 4))
+
+    with context("with an event that other code makes"):
+        with before.all:
+            self.shop = DomainOpenedByNames(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, other_code={_VAN: _VAN_PY})
+            self.retyped, self.added = (self.shop.edited(_EVENT, "set_payload", payload).told_with_answer for payload in (["orderId: OrderNumber"], ["orderId: OrderNumber", "total: Money"]))
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should answer the file and the line of each place that makes it once it takes something else"):
+            expect(self.added).to(equal({"code_left_alone": [f"{_VAN} line 6: return OrderPlaced(1)  # OrderPlaced(2) was the old one"]}))
+
+        with it("should answer none of them while it takes what it took"):
+            expect(self.retyped).to(be_empty)
+
+    with context("with code the knowledge graph has not read yet"):
+        with before.all:
+            self.reacting = DomainOpenedByNames(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, basket_code=_BASKET_PY_REACTING)
+            self.refused = [refusal_of(self.reacting, _EVENT, "unlink", "consumers", "ordering/basket"), refusal_of(self.reacting, _EVENT, "relink", "consumers", "ordering/basket", "catalogue/book")]
+            self.unlike_a_read = []
+            for edit in (*_CODE_EDITS, (_EVENT, "link", "consumers", "catalogue/book"), (_EVENT, "unlink", "consumers", "ordering/basket")):
+                unread, read = (kind(code=_ORDER_PY_WITH_EVENT, formats=BOTH_FILES, basket_code=BASKET_PY) for kind in (DomainOpenedByNames, DomainOnGraph))
+                for shop in (unread, read):
+                    shop.edited(*edit)
+                if unread.texts() != read.texts():
+                    self.unlike_a_read.append(edit)
+                for shop in (unread, read):
+                    shop.removed()
+
+        with after.all:
+            self.reacting.removed()
+
+        with it("should refuse taking an event off an aggregate whose code reads its class, or another in its place"):
+            expect([f"{BASKET_CODE} still reads its class OrderPlaced" in refused for refused in self.refused]).to(equal([True, True]))
+
+        with it("should write what it writes with every file read, whichever edit it is"):
+            expect(self.unlike_a_read).to(be_empty)

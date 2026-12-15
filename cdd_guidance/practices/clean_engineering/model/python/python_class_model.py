@@ -7,6 +7,7 @@ reads its own function from the tree.
 from __future__ import annotations
 
 import ast
+import warnings
 import io
 import re
 import tokenize
@@ -237,11 +238,14 @@ class PythonClass(CodeClass):
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
 
     def refused_if_unreadable(self, file: str, before: list[str], after: list[str]) -> None:
-        """Refuse after, the lines an edit would leave file with, when Python does not parse them (*UnreadableSource*)."""
+        """Refuse after, the lines an edit would leave file with, when Python would not load them (*UnreadableSource*):
+        compiled, not only parsed, since a parse takes what no module loads with, such as an operation with two
+        parameters of one name. Nothing of it is run."""
         try:
-            ast.parse("\n".join(after))
+            with warnings.catch_warnings(action="ignore"):
+                compile("\n".join(after), file, "exec", dont_inherit=True)
         except SyntaxError as error:
-            raise UnreadableSource(f"{file} is left as it was: Python would not parse the edit at line {error.lineno}: {error.msg}") from error
+            raise UnreadableSource(f"{file} is left as it was: Python would not load the edit at line {error.lineno}: {error.msg}") from error
 
     def needs_import(self, lines: list[str], name: str, file: str) -> bool:
         """Whether file, of lines, reads name only once it imports it: no builtin, and nothing the file imports, declares

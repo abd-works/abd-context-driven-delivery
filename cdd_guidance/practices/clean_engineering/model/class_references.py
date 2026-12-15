@@ -25,6 +25,8 @@ if TYPE_CHECKING:
     from harness.graph.location import Location
 
 _CLEAN_ENGINEERING = "clean_engineering"
+# The file of a spec or a test, by its name without its ending.
+_TEST_FILE = re.compile(r"(?:_spec|[._](?:spec|test))$")
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
 # Where code says what a name is: `name: hint`, `name = what it is given`, `name(...) -> what it answers`.
 _TYPED = re.compile(r"\b(?P<name>[A-Za-z_$][\w$]*)(?=[?!]?\s*(?::(?!:)\s*(?P<hint>[^\n,)=]+(?:\[[^\]\n]*\])?)|=(?![=>])\s*(?P<given>[^\n]+)|\((?:[^()]|\([^()]*\))*\)\s*(?:->|:)\s*(?P<answered>[^\n{]+)))")
@@ -137,7 +139,7 @@ class ClassReferences:
         """Each file whose imports bring in old from declared, or from another such file that passes it on under that
         name; and declared with every file that passes it on. They are those the read kept the imports of, and of the
         files named, those whose text imports it."""
-        kept = self._kept_imports(old)
+        kept = self.imports_called(old)
         for file in named:
             relative = file.relative_to(self._root).as_posix()
             if relative not in kept:
@@ -155,7 +157,17 @@ class ClassReferences:
                     asked.append(file)
         return sorted(set(importers)), passing
 
-    def _kept_imports(self, old: str) -> dict[str, list[ClassReference]]:
+    def files_declaring(self, name: str) -> list[str]:
+        """Each code file of the class's languages, the specs and the tests left out, whose text declares a class or
+        another type called name at its top level, by its path from the project: a graph opened by names holds no class
+        of a file nothing opened, so the text says it (card 73f62b9364a9)."""
+        if self._clean_engineering is None:
+            return []
+        declaring = re.compile(rf"^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:class|interface|enum|type)\s+{re.escape(name)}(?![\w$])", re.MULTILINE)
+        reads = self._clean_engineering.reading.may_read
+        return sorted(self.relative(path) for path, text in self.code_texts() if not _TEST_FILE.search(path.stem) and declaring.search(text) and reads([path]))
+
+    def imports_called(self, old: str) -> dict[str, list[ClassReference]]:
         """The imports called old, and the star imports, each production file and each spec writes, as the reads of the
         code and of the specs keep them, by file."""
         if self._clean_engineering is None:

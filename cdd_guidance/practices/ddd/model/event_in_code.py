@@ -4,18 +4,26 @@ it and of who reacts to it writes there, beside what an edit of any block does (
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames
 from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 from cdd_guidance.practices.ddd.model.aggregate_folder_move import AggregateCode
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateParts
 from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove, BlockInCode
 from cdd_guidance.practices.ddd.model.class_in_code import ClassInCode
 from cdd_guidance.practices.ddd.model.payload_fields import PayloadFields
+from harness.annotations.name import Name
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model import Property
     from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
     from harness.graph.graph import Node
+
+
+# How a class makes one of itself, in Python and in TypeScript.
+_MAKING_ITSELF = re.compile(r"(?<![\w$.])cls\s*\(|\bnew\s+this\s*\(")
 
 
 class EventUnlinkedInCode(ClassInCode):
@@ -41,19 +49,27 @@ class EventUnlinkedInCode(ClassInCode):
 
 
 class EventPayloadInCode(ClassInCode):
-    """The event carrying the properties of card and no other: a field of its class for each, declared as card declares
-    it, and every other field taken off, its methods as they were. The constructor that only stores each field stores
-    these; one a person wrote more in keeps what it does, and takes and sets these (*PayloadFields*). An event its aggregate's code
-    declares no class for yet is declared there (*BlockInCode*), once it carries something."""
+    """The event carrying the properties of card: a field of its class for each, declared as card declares it, and each
+    other it carried until now taken off, its own fields and its methods as they were. The constructor that only stores
+    each field stores these; one a person wrote more in keeps what it does, and takes and sets these (*PayloadFields*).
+    An event its aggregate's code declares no class for yet is declared there (*BlockInCode*), once it carries
+    something."""
 
     def __init__(self, event: Node, card: DomainClass) -> None:
         super().__init__(event)
         self._card = card
+        # What its card said it carried until now; none when it had no card.
+        self._carried: list[str] | None = None
         self._beside = None
         self._fields = None
         code = AggregateParts(self._aggregate).code_file
         if self._class is None and code and card.properties:
             self._beside = BlockInCode(self._aggregate, code).checked()
+
+    def carried_until_now(self, properties: list[Property]) -> None:
+        """Know properties, those its card wrote before the edit, as what the event carried, so nothing else is taken off
+        its class."""
+        self._carried = [Name(each.name).kebab for each in properties]
 
     @property
     def files(self) -> list[str]:
@@ -67,7 +83,7 @@ class EventPayloadInCode(ClassInCode):
             return
         lines = self._lines_of("set_payload")
         imports = TypeImports(self._class, self._format, lines.place)
-        fields = PayloadFields(self._class._written_by(self._format), self._declared.practice.formats.adapter_class(self._format), lines.text)
+        fields = PayloadFields(self._class._written_by(self._format), self._declared.practice.formats.adapter_class(self._format), lines.text, self._carried)
         self._fields = fields
         told, needed = imports.told(lines.text, fields.carrying(self._card), False)
         if lines.rendered_over(lines.text, told):
@@ -79,7 +95,28 @@ class EventPayloadInCode(ClassInCode):
             return []
         place = self._declared.source
         lines = [line.rstrip() for line in self._lines_at(place)]
-        return [f"{place.file} line {place.start_line + at}: {lines[at].strip()}" for at in self._fields.left_alone_in(lines)]
+        own = {(place.file, place.start_line + at): lines[at].strip() for at in self._fields.left_alone_in(lines)}
+        made = self._made_at() if self._fields.is_given_other else {}
+        return [f"{file} line {line}: {said}" for (file, line), said in sorted({**made, **own}.items())]
+
+    def _made_at(self) -> dict[tuple[str, int], str]:
+        """Each line of code that makes the event, with what it gives it, by its file and its number."""
+        place, name = self._declared_now().source, re.escape(self._class.name)
+        references = self._class.references
+        making = re.compile(rf"(?<!class )(?<![\w$]){name}\s*\(" if place.file.endswith(".py") else rf"\bnew\s+(?:[\w$]+\.)*{name}\s*\(")
+        found = {
+            (file, at): said
+            for file in {place.file, *(references.relative(path) for path in references.importing_files())}
+            for at, said in self._lines_saying(making, file)
+        }
+        itself = ((at, said) for at, said in self._lines_saying(_MAKING_ITSELF, place.file) if place.start_line <= at <= place.end_line)
+        return {**found, **{(place.file, at): said for at, said in itself}}
+
+    def _lines_saying(self, pattern: re.Pattern[str], file: str) -> list[tuple[int, str]]:
+        """Each line of file whose code, its comments and strings left out, pattern finds, with its number."""
+        lines = [line.rstrip() for line in self._reading.graph.file_texts.of(self._root / file)]
+        code = CodeNames([f"{line}\n" for line in lines], "", Path()).code.split("\n")
+        return [(at, line.strip()) for at, (line, said) in enumerate(zip(lines, code), 1) if pattern.search(said)]
 
 
 class EventMovedInCode(ClassInCode):

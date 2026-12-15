@@ -80,6 +80,11 @@ class ClassInCode:
     def _lines_at(self, place: Location) -> list[str]:
         return self._reading.graph.file_texts.of(self._root / place.file)[place.start_line - 1:place.end_line]
 
+    def _declared_now(self) -> Node:
+        """Its class in the graph once the edit is written: the read of what it wrote made the class a node anew."""
+        named = [each for each in self._declared.practice.reading.in_graph.nodes("OoadClass") if each.name == self._declared.name]
+        return next(each for each in named if each.source is not None and each.source.file == self._declared.source.file)
+
     def _read_again(self) -> None:
         graph, document = self._reading.graph, self._reading.document_place(self._aggregate).file
         graph.file_texts.write_held()
@@ -217,11 +222,6 @@ class ClassLinkedInCode(ClassInCode):
         operations = [each for each in in_graph.edge_index.direct_children(declared) if each.type == "Operation" and each.name in self._declared_again]
         called = {(file, place.line) for each in operations for file, places in references.callers_of(each).places.items() for place in places}
         return [f"{references.relative(file)} line {line}: {references.lines_now(file)[line - 1].strip()}" for file, line in sorted(called)]
-
-    def _declared_now(self) -> Node:
-        """Its class in the graph once the edit is written: the read of what it wrote made the class a node anew."""
-        named = [each for each in self._declared.practice.reading.in_graph.nodes("OoadClass") if each.name == self._declared.name]
-        return next(each for each in named if each.source is not None and each.source.file == self._declared.source.file)
 
 
 def _parameters_of(operation: Operation) -> str:

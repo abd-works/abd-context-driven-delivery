@@ -13,7 +13,7 @@ from cdd_guidance.practices.clean_engineering.model.type_refs import default_apa
 from cdd_guidance.practices.source_code import quotes_filled, split_top_level
 
 if TYPE_CHECKING:
-    from cdd_guidance.practices.clean_engineering.model.operation import Operation
+    from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 
 _ACCESS = re.compile(r"^\s*(?:([+\-#~])|(private)\b)\s*")
 
@@ -35,6 +35,12 @@ class DeclaredParameter:
         signature, default = default_apart(written)
         name, _, hint = signature.partition(":")
         return cls(name.strip().rstrip("?"), hint.strip(), name.strip().endswith("?"), default)
+
+    @classmethod
+    def as_it_is(cls, parameter: "Parameter", type_hint: str = "", was: str = "") -> "DeclaredParameter":
+        """parameter, one an operation has, as it stands, of type_hint when one is given: TypeScript marks one a caller
+        may leave out after its name (`at?`)."""
+        return cls(parameter.name.rstrip("?"), type_hint, parameter.name.endswith("?"), was=was.rstrip("?"))
 
     @property
     def held_as(self) -> str:

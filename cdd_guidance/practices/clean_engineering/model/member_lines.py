@@ -92,7 +92,7 @@ class MemberLines:
     def _constructor_setting(self, member: "Operation | Property") -> Optional[Operation]:
         """The constructor a parameter of which sets member, a field of its name; none for any other member."""
         constructor = self.read.constructor() if isinstance(member, Property) else None
-        is_set = constructor is not None and any(each.name == member.name for each in constructor.parameters)
+        is_set = constructor is not None and any(each.name.rstrip("?") == member.name for each in constructor.parameters)
         return constructor if is_set else None
 
     def _is_parameter(self, member: "Operation | Property") -> bool:
@@ -112,11 +112,27 @@ class MemberLines:
         kept = tuple(each for each in self._as_they_are(constructor) if each.name != members[0].name)
         lines = self.read.member_head(constructor, self.lines[start:end], constructor.line - 1 - start).redeclared(MemberDeclaration(constructor.name, True, parameters=kept))
         assigned = self.read.language.assignment(members[0].name)
-        lines = [line for line in lines if line.strip() != assigned]
-        if not self._closing and lines[-1].rstrip().endswith(":"):
-            lines.append("        pass")
+        lines = self._without(lines, assigned)
         without = [*self.lines[:start], *lines, *self.lines[end:]]
         return without if self._is_parameter(members[0]) else self._again(without).taken_out(name)
+
+    def _without(self, lines: List[str], statement: str) -> List[str]:
+        """lines, an operation's, without each that says statement and no more, with `pass` in its place where it was
+        all a Python block, such as an `if`, ran."""
+        kept: List[str] = []
+        for at, line in enumerate(lines):
+            if line.strip() != statement:
+                kept.append(line)
+            elif not self._closing and self._runs_alone(line, kept, [each for each in lines[at + 1:] if each.strip() != statement]):
+                kept.append(f"{line[:len(line) - len(line.lstrip())]}pass")
+        return kept
+
+    @staticmethod
+    def _runs_alone(line: str, above: List[str], below: List[str]) -> bool:
+        """Whether line, a Python statement between above and below, is all the block it is in runs."""
+        opens = next((each for each in reversed(above) if each.strip() and not each.strip().startswith("#")), "")
+        after = next((each for each in below if each.strip()), "")
+        return opens.rstrip().endswith(":") and not after.startswith(line[:len(line) - len(line.lstrip())])
 
     def _again(self, lines: List[str]) -> "MemberLines":
         """The members of the class as its language reads lines."""
@@ -124,7 +140,7 @@ class MemberLines:
 
     @staticmethod
     def _as_they_are(operation: Operation) -> tuple[DeclaredParameter, ...]:
-        return tuple(DeclaredParameter(each.name) for each in operation.parameters)
+        return tuple(DeclaredParameter.as_it_is(each) for each in operation.parameters)
 
     def _with_parameter(self, constructor: Operation, field: Property, declared: MemberDeclaration) -> MemberDeclaration:
         """constructor as it is, but for its parameter that sets field, of the name and type declared gives the field."""

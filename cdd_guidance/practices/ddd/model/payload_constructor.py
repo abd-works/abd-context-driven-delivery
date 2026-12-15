@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model import Operation
     from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLines
 
 # What a TypeScript parameter that declares a field starts with: `private readonly orderId: OrderId`.
@@ -25,6 +26,14 @@ class _Taken:
     starts: int
     ends: int
     modifiers: str
+    # Whether a caller may leave it out, so one that must be given goes before it.
+    is_optional: bool = False
+
+    @property
+    def modifiers_for_another(self) -> str:
+        """What declares another parameter a field as it is one, but for being private; nothing where it is none."""
+        words = [each for each in self.modifiers.split() if each not in ("private", "protected")]
+        return " ".join([*(words or ["readonly"]), ""]) if self.modifiers else ""
 
 
 class PayloadConstructor:
@@ -40,8 +49,9 @@ class PayloadConstructor:
     def taking(self, name: str, parameter: str) -> str | None:
         """Its text with the field called name taken by parameter and set just as the last of the others it takes and
         sets; none where it sets none that way, or where its language could not read it then."""
-        is_taken = any(each.name == name for each in self._constructor.parameters)
-        for beside in reversed(self._fields_taken()):
+        is_taken = name in self._parameters_of(self._constructor)
+        fields = self._fields_taken()
+        for beside in [*(each for each in reversed(fields) if not each.is_optional), *(each for each in fields if each.is_optional)]:
             text = self.text if is_taken else self._given(beside, parameter)
             if not beside.modifiers:
                 text = self._setting(text, beside.name, name)
@@ -50,19 +60,19 @@ class PayloadConstructor:
         return None
 
     def _fields_taken(self) -> list[_Taken]:
-        """Each parameter whose field it sets to it, or declares by it, and that a caller always gives."""
-        found = (self._taken(each.name) for each in self._constructor.parameters)
+        """Each parameter whose field it sets to it, or declares by it."""
+        found = (self._taken(each) for each in self._parameters_of(self._constructor))
         return [each for each in found if each is not None and (each.modifiers or self._assigned(self.text, each.name))]
 
     def _taken(self, name: str) -> _Taken | None:
-        """The parameter called name; none where its text is not found, or a caller may leave it out, since one that
-        must be given cannot follow it."""
-        found = re.compile(rf"(?<=[(,\s]){_DECLARING}{re.escape(name)}(?=\s*[:,)])").search(self.text, self._opens)
+        """The parameter called name; none where its text is not found."""
+        found = re.compile(rf"(?<=[(,\s]){_DECLARING}{re.escape(name)}(?P<optional>\??)(?=\s*[:,=)])").search(self.text, self._opens)
         if found is None:
             return None
         ends = self._ended(found.end())
         written = self.text[found.start():ends].rstrip()
-        return None if "=" in written.replace("=>", "") else _Taken(name, found.start(), found.start() + len(written), found["modifiers"])
+        is_optional = bool(found["optional"]) or "=" in written.replace("=>", "")
+        return _Taken(name, found.start(), found.start() + len(written), found["modifiers"], is_optional)
 
     def _ended(self, at: int) -> int:
         """Where the parameter written at at ends: its comma, or the bracket that closes them all."""
@@ -73,11 +83,15 @@ class PayloadConstructor:
         return at
 
     def _given(self, beside: _Taken, parameter: str) -> str:
-        """Its text with parameter after beside: on a line of its own where beside has one."""
+        """Its text with parameter after beside, or before it where a caller may leave beside out: on a line of its own
+        where beside has one. The field a parameter declares is read by whoever the event tells, so it is declared as
+        beside is, but for being private."""
         before, after = self.text[: beside.ends], self.text[beside.ends:]
-        added = f"{beside.modifiers}{parameter}"
+        added = f"{beside.modifiers_for_another}{parameter}"
         rest, below, following = after.partition("\n")
         indent = self.text[self.text.rfind("\n", 0, beside.starts) + 1: beside.starts]
+        if beside.is_optional:
+            return f"{self.text[:beside.starts]}{added},{' ' if indent.strip() else chr(10) + indent}{self.text[beside.starts:]}"
         is_alone = bool(below) and not indent.strip() and _COMMENT.fullmatch(rest.removeprefix(","))
         if not is_alone:
             return f"{before}, {added}{after}"
@@ -85,10 +99,11 @@ class PayloadConstructor:
 
     def _setting(self, text: str, beside: str, name: str) -> str:
         """text with name set on the line after the one that sets beside."""
-        line = self._assigned(text, beside).group()
+        found = self._assigned(text, beside)
+        line = found.group()
         said = self._members.read.language.assignment(name)
         indent = line[: len(line) - len(line.lstrip())]
-        return text.replace(line, f"{line}\n{indent}{said if ';' in line else said.rstrip(';')}", 1)
+        return f"{text[:found.end()]}\n{indent}{said if ';' in line else said.rstrip(';')}{text[found.end():]}"
 
     def _assigned(self, text: str, name: str) -> re.Match[str] | None:
         """The line of text, one of its body's own and under no condition, that sets the field called name to the
@@ -110,5 +125,10 @@ class PayloadConstructor:
         lines = "\n".join(self._members.lines).replace(self.text, text, 1).split("\n")
         read = self._members.read.span_read(lines, type(self._members.read.declared_in))
         constructor = read.constructor() if read is not None else None
-        held = {each.name for each in self._constructor.parameters}
-        return constructor is not None and sorted(each.name for each in constructor.parameters) == sorted({*held, name})
+        held = {*self._parameters_of(self._constructor), name}
+        return constructor is not None and sorted(self._parameters_of(constructor)) == sorted(held)
+
+    @staticmethod
+    def _parameters_of(constructor: Operation) -> list[str]:
+        """What constructor calls each of its parameters, without the mark of one a caller may leave out."""
+        return [each.name.rstrip("?") for each in constructor.parameters]

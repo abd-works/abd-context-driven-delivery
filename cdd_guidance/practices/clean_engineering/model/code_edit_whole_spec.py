@@ -112,7 +112,11 @@ with description("an edit of a class's code"):
 
         with it("should be refused, naming the file and the line, with the file as it was"):
             expect((type(self.refused), self.is_as_it_was)).to(equal((UnreadableSource, True)))
-            expect(str(self.refused)).to(contain("shop/ledger.py is left as it was: Python would not parse the edit at line 7"))
+            expect(str(self.refused)).to(contain("shop/ledger.py is left as it was: Python would not load the edit at line 7"))
+
+        with it("should be refused where Python parses it and would not load it"):
+            refused, _is_as_it_was = refused_with("edit_member", _LEDGER, "shop/ledger.py", {"shop/ledger.py": _PYTHON}, member=f"{_LEDGER}/close", declaration="close(sold: int, sold: int)")
+            expect(str(refused)).to(contain("duplicate argument 'sold'"))
 
     with context("that moves the class to a file that cannot be written"):
         with before.all:

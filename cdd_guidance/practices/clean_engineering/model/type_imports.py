@@ -10,10 +10,7 @@ from textwrap import dedent
 
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports, BaseNotImportable
 from cdd_guidance.practices.clean_engineering.model.python.python_imports import ReadImports
-from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
-
-# The fact of a folder that keeps the classes each of its files imports.
-_IMPORTED_BY_FILE = "imported_classes_by_file"
+from cdd_guidance.practices.clean_engineering.model.script_type_imports import ScriptTypeImports
 
 
 class TypeImports(BaseImports):
@@ -40,7 +37,7 @@ class TypeImports(BaseImports):
         declare, but for an edit the change log keeps (logged), which another file has written already."""
         types = self._written.types_of(before, after, self._held(), self._file)
         if types is None:
-            return after, ReadImports([], [])
+            return after, self._needed_by_script(before, after)
         statements = {types.bound_by(line): line for line in (*given.lines, *given.type_lines)}
         for name in types.names_to_import:
             if name not in statements and (module := self._module_of(name, logged)):
@@ -53,9 +50,17 @@ class TypeImports(BaseImports):
             (needed.type_lines if way or line in given.type_lines else needed.lines).append(line)
         return types.told({types.bound_by(line) for line in needed.lines}), needed
 
+    def _needed_by_script(self, before: list[str], after: list[str]) -> ReadImports:
+        """The imports after needs in TypeScript (*ScriptTypeImports*); none in a language whose types are not read."""
+        script = ScriptTypeImports.from_class(self._class, self._format, self._place)
+        return ReadImports([], script.needed_by(before, after) if script is not None else [])
+
     def put_in(self, needed: ReadImports) -> bool:
         """Write needed among the code's imports, those for its type annotations alone apart; whether it was written."""
-        if needed.lines or needed.type_lines:
+        script = ScriptTypeImports.from_class(self._class, self._format, self._place)
+        if script is not None:
+            script.put_in(needed.type_lines)
+        elif needed.lines or needed.type_lines:
             lines = self._written.file_imports(self._held(), self._file).with_lines(needed.lines)
             self._rewritten(self._written.file_imports(lines, self._file).with_type_lines(needed.type_lines))
         return True
@@ -80,10 +85,8 @@ class TypeImports(BaseImports):
     def _module_imported_elsewhere(self, name: str) -> str:
         """The module most of the project's files that import name import it from, as the read of the code keeps them;
         `typing` for a name it has when none does, and none for any other."""
-        in_graph = self._class._graph_node.practice.reading.in_graph
         suffix = PurePosixPath(self._file).suffix
-        kept = [folder.get_fact(_IMPORTED_BY_FILE) or {} for folder in folders_of(in_graph) if folder.has_fact(_IMPORTED_BY_FILE)]
-        sources = Counter(source for by_file in kept for file, references in by_file.items() if file.endswith(suffix) for source, imported in references if imported == name)
+        sources = Counter(source for file, references in self._references.imports_called(name).items() if file.endswith(suffix) for source, imported in references if imported == name)
         if sources:
             return sources.most_common(1)[0][0].replace("/", ".")
         return "typing" if hasattr(typing, name) else ""
