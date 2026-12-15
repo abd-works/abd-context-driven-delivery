@@ -36,6 +36,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.guidance.practice_formats import Written
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
     from harness.graph.file_texts import FileTexts
 
 
@@ -419,6 +420,17 @@ class CodeClass(OoadClass):
         """lines, the code of a file, with an import of each name of modules from its module put in where the language
         writes imports; as they are in a language whose code writes no import yet."""
         return list(lines)
+
+    def import_module_of(self, file: str) -> str:
+        """The module a file of the project, by its path from the project, is imported as in its language; empty in a
+        language whose code writes no import yet."""
+        return ""
+
+    def file_imports(self, lines: list[str], module: str) -> PythonImports | None:
+        """The imports of the file of its language whose lines are lines, imported as module, which a class moved out
+        of it takes with it and moves (*ClassMove*); none in a language whose code writes no import yet, which refuses
+        the move."""
+        return None
 
 
 class CodeModule(Module):

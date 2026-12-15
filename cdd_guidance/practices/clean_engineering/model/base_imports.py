@@ -52,7 +52,7 @@ class BaseImports:
             if len(files) > 1:
                 raise BaseNotImportable(self._class, name, files)
             if files:
-                modules[name] = _module_of(files[0])
+                modules[name] = self._written.import_module_of(files[0])
         return modules
 
     def written(self, modules: dict[str, str]) -> bool:
@@ -89,10 +89,3 @@ def _bare(base: str) -> str:
     """The name a base is read by, without the types it is given, such as `Generic` of `Generic[T]`."""
     return base.split("[", 1)[0].strip()
 
-
-def _module_of(file: str) -> str:
-    """The dotted module a Python file of the project is imported as."""
-    parts = list(PurePosixPath(file).with_suffix("").parts)
-    if parts[-1] == "__init__":
-        parts.pop()
-    return ".".join(parts)

@@ -187,6 +187,8 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 	// the class's concept of that name, whatever its case, made the first time a member a format reads names it, so every format's reader makes the same concepts
 + clone(): OoadClass
 + as_record(): dict
++ move_to(to: str): OoadClass
++ {static} replayed_at(change: NodeChange, call: ToolCall): PersistentNode
 
 ## ClassArrows
 
@@ -200,6 +202,18 @@ Where each relationship drawn from a class lands (`base_class_model.py`), which 
 	-> FieldArrow.take
 + depend_on(target: str, label: str): None
 	// what the class does to target at run time, labelled by the interaction; the same pair and label once
+
+## ClassMove
+
+A class moved to another code file (`ooad-class.move_to`): its declaration with the imports its lines read, every import of it rewritten, its card taken to the model document of its new folder, and the files read into the graph again (class_move.py).
+
+------
++ target: str
++ changes_nothing: bool
+----
++ checked(): ClassMove
++ made(): Node | None
++ {static} goes_to(file: str, to: str, name: str): bool
 
 ## Concept : OoadNode
 
@@ -1077,6 +1091,8 @@ A class as one language writes it. Only a class read from code is one, so only i
 + writes_properties_as_getters(): bool
 + needs_import(lines: List[str], name: str): bool
 + imports_put_in(lines: List[str], modules: dict[str, str]): List[str]
++ import_module_of(file: str): str
++ file_imports(lines: list[str], module: str): PythonImports | None
 
 ## ClassDeclarationLines : NodeLines
 
@@ -1167,6 +1183,8 @@ Python spelling. The stereotypes are decorators with no arguments: @aggregate_ro
 	// the whole operation from its own syntax tree: signature, body as written, and what the rules measure
 	-> PythonFunctionBody
 + imports_put_in(lines: List[str], modules: dict[str, str]): List[str]
++ import_module_of(file: str): str
++ file_imports(lines: list[str], module: str): PythonImports | None
 + PythonProperty.from_annotation(node: AnnAssign, order: int): PythonProperty
 
 ## TypeScriptCleanEngineeringModel : BraceCleanEngineeringModel

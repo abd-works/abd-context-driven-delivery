@@ -300,11 +300,12 @@ class Fact:
 class FactsEdited:
     """Each edit of a table made in turn on one example, named by the files of one kind, the classes' cards or their
     code: ``unwritten``, by each edit a file did not write, what it lacks, or why the edit was refused; and what the
-    graph held at the end (``held``) beside what a read of the files then gives (``read_afresh``)."""
+    graph held at the end (``held``) beside what a read of the files then gives (``read_afresh``); the example's files,
+or those given."""
 
-    def __init__(self, facts: tuple[Fact, ...], named_by: dict[str, str]) -> None:
+    def __init__(self, facts: tuple[Fact, ...], named_by: dict[str, str], files: dict[str, str] = FILES) -> None:
         self.unwritten: dict[str, list[str]] = {}
-        shop = ShopOnGraph()
+        shop = ShopOnGraph(files)
         for fact in facts:
             try:
                 shop.edited(fact.kind, fact.path, named_by[fact.path.split("/")[0]], fact.tool, fact.arguments)
@@ -317,13 +318,14 @@ class FactsEdited:
         shop.removed()
 
 
-def refusal_of(tool: str, path: str, file: str, **arguments: Any) -> tuple[str, bool]:
-    """The name of the failure tool refuses arguments with, on the class at path, and whether each file is as it was."""
-    shop = ShopOnGraph()
+def refusal_of(tool: str, path: str, file: str, files: dict[str, str] = FILES, **arguments: Any) -> tuple[str, bool]:
+    """The name of the failure tool refuses arguments with, on the class at path of the example's files, or those
+    given, and whether each file is as it was."""
+    shop = ShopOnGraph(files)
     try:
         shop.edited(OoadClass, path, file, tool, arguments)
     except Exception as refused:  # noqa: BLE001 - the spec asks which failure it is
-        return type(refused).__name__, all(shop.text_of(file) == text for file, text in FILES.items())
+        return type(refused).__name__, all(shop.text_of(file) == text for file, text in files.items())
     finally:
         shop.removed()
     return "", False

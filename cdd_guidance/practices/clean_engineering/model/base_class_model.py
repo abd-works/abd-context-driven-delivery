@@ -13,7 +13,7 @@ from harness.annotations.name import Name
 from harness.graph.edit_write import EditWrite
 from harness.graph.location import Location
 from harness.markdown.format import Format
-from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.fidelities_disagree import FidelitiesDisagree
@@ -27,6 +27,7 @@ from harness.guidance.practice_formats import FormatAdapter
 
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
+from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
@@ -53,6 +54,8 @@ _KEPT_MEMBER_EDITS = ("edit_member", "move_member_before", "move_member_to")
 # The steps a member is handed to another class's card in: read off the one, written on the other, then taken off.
 _HANDED_OVER = ("member_read", "member_taken_in", "member_handed_over")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
+# A class moved to another file, which writes every file it changes as it is made (*ClassMove*).
+_MOVE_TO = "move_to"
 _CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "edit_description", *_MEMBER_EDITS)
 
 
@@ -538,6 +541,8 @@ class OoadClass(OoadNode):
         writes over the other (card 9b7ac53f1672). A class added after it is written in the file its tools named it by
         alone, and drawn again: a class code declares needs no card, so a model markdown has nothing to write for it,
         and one left waiting there would hold back every later edit of markdown (card 1d714c1b67d9)."""
+        if edit == _MOVE_TO:
+            return EditWrite.NOTHING
         if edit in _MEMBER_EDITS and Format(format).is_code:
             return EditWrite.RENDERED
         if edit == "edit_description" and format != self.lines_format:
@@ -877,7 +882,7 @@ class OoadClass(OoadNode):
         "link": "It is an arrow to a class this one acts on as it runs, `---<<runs>>--> Git` on its card: the link's words are what the arrow says, `[runs](#space/repo/git)`, and a path alone says `uses`.",
     }
     fact_tools = {
-        "baseClass": "set_bases", "participants": "new_member",
+        "belongsTo": "move_to", "baseClass": "set_bases", "participants": "new_member",
         "operation.name": "rename_member", "property.name": "rename_member",
         "operation.returnType": "edit_member", "property.type": "edit_member", "property.value": "edit_member",
         "relationships": "new_relationship", "relationship.kind": "edit_relationship", "relationship.cardinality": "edit_relationship",
@@ -1162,6 +1167,49 @@ class OoadClass(OoadNode):
             for prop in self.properties
             if getattr(prop, "relationship", None) is not None
         ]
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_to(self, to: str) -> OoadClass:
+        """Move this class to to, a code file of the project by its path from the project, new or already there, or a
+        module's folder, where it goes in a file named for it, `ledger.py` for `Ledger`, and answer it there
+        (*ClassMove*): its declaration, decorators and body as they stand, at the end of that file, after the imports its
+        lines read; each file that imported it from its old module imports it from the new one, as do the lines left
+        where it was, and a file left declaring nothing is removed; its card goes to the model document that describes
+        the new folder, when its own does not; and the knowledge graph reads every file written again. Which files
+        import it is found by the graph's edges to it and its members: a file that imports it and never uses it is not
+        changed. What it reads of its old file is imported, as are that file's own names it reads. A move to the file
+        it is in changes nothing, as a replay of the move finds it. Refused before any line is written: a class no code
+        declares, code whose language writes no import yet, a file of another language, a folder not there, a file
+        declaring a class of its name, and a card no model document above the new file would hold (*ClassNotMovable*).
+        Its drawings are not drawn again yet."""
+        move = ClassMove(self, to).checked()
+        if move.changes_nothing:
+            return self
+        moved = move.made()
+        if moved is None:
+            raise OwnLinesNotWritten(self, "move_to")
+        self._added = moved
+        return type(self).from_graph_node(moved, moved.practice)
+
+    @classmethod
+    def replayed_at(cls, change: NodeChange, call: ToolCall) -> PersistentNode:
+        """The class at the change's path in its file, as the base node finds it; for a move to another file
+        (``move_to``) that left no class there, the class of its name the file it went to declares (*ClassMove*
+        ``target_of``), so the formats written after the move's answer find it, and a replay of the move finds it moved
+        already."""
+        try:
+            return super().replayed_at(change, call)
+        except PersistentNodeNotFound:
+            if change.operation != _MOVE_TO:
+                raise
+        graph = call.session.session_graph.graph
+        in_graph = graph.practices.of(cls.practice_class).reading.in_graph
+        moved = next((node for node in in_graph.nodes(cls._semantic_type_name) if node.name == change.node_name and node.source is not None and ClassMove.goes_to(node.source.file, change.arguments["to"], change.node_name)), None)
+        if moved is None:
+            raise PersistentNodeNotFound(change.file, change.node_path, cls)
+        return cls._standing_on_held(moved, moved.source.file)
 
 
 class ClassArrows:

@@ -118,10 +118,11 @@ class KindTools:
         return any(f"new_{Name(name).snake}" in self._tools for name in names)
 
     def moves(self, key: str, names: Iterable[str]) -> bool:
-        """Whether a tool moves a node of the type key under another parent: ``move_under``, or ``move_member_to`` for a
-        part called a member; one that only moves it before another under the same parent does not."""
+        """Whether a tool moves a node of the type key under another parent: the one the class names for its
+        ``belongsTo``, such as a class's ``move_to`` another file, else ``move_under``, or ``move_member_to`` for a part
+        called a member; one that only moves it before another under the same parent does not."""
         if key in self.own_types:
-            return "move_under" in self._tools
+            return (self.tool_named(key, _PARENT) or "move_under") in self._tools
         return any(f"move_{name}{place}" in self._tools for name in names for place in ("", "_to", "_under"))
 
     def removes(self, key: str, names: Iterable[str]) -> bool:

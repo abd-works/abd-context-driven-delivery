@@ -35,7 +35,7 @@ from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeProperty,
 )
 from cdd_guidance.practices.clean_engineering.model.member_head import PythonMemberHead
-from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports
+from cdd_guidance.practices.clean_engineering.model.python.python_imports import PythonImports, module_of
 from cdd_guidance.practices.clean_engineering.model.operation import Operation, Parameter
 from cdd_guidance.practices.clean_engineering.model.operation_metrics import OwnClass, PythonFunctionBody
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart, name_with_type
@@ -244,6 +244,14 @@ class PythonClass(CodeClass):
         for name, module in modules.items():
             lines = PythonImports(lines).with_import(module, name)
         return list(lines)
+
+    def import_module_of(self, file: str) -> str:
+        """The dotted module a Python file of the project is imported as (*PythonImports* ``module_of``)."""
+        return module_of(file)
+
+    def file_imports(self, lines: list[str], module: str) -> PythonImports | None:
+        """The imports of the Python file of lines, imported as module, by which its relative imports are read."""
+        return PythonImports(lines, module)
 
 
 def _documentation_of(tree: ast.Module, text: str) -> str:
