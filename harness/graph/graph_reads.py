@@ -738,27 +738,15 @@ class GraphReads:
         return rebuilt
 
     def _owes_links_to(self, practices: list[str]) -> bool:
-        """Whether a practice keyed in practices, or one they read after, owes its links (*LinksOwed*): a call naming
-        it right after an edit's read would see it without its links to what that read read, so a node tool following
-        a link could fail or edit the wrong node (card 204fa5da6bd6). Clean Engineering, read before every practice that
-        owes, owes none."""
+        """Whether a practice keyed in practices owes its links (*LinksOwed*): a call naming it right after an edit's
+        read would see it without its links to what that read read, so a node tool following a link could fail or edit
+        the wrong node (card 204fa5da6bd6). A practice that reads after one that owes owes too unless the read read it
+        (``PracticesReadAgain``), and its read made its own links, so a call naming it waits for no other practice's:
+        an observation.rename on a spec file made DDD's, Stories' and UX's links first, since BDD reads after them, and
+        DDD's read walked every folder of the repository, over 30 s beside other calls (card 9eb5fa46b8a1). Clean
+        Engineering, read before every practice that owes, owes none."""
         owed = self._graph.build.links_owed
-        return owed.owed and owed.owes_any(self._with_practices_read_before(practices))
-
-    def _with_practices_read_before(self, practices: list[str]) -> set[str]:
-        """The keys of practices and of each open practice they read after (``PracticeReading.reads_after``), and so on."""
-        graph = self._graph
-        keys: set[str] = set()
-        left = list(practices)
-        while left:
-            key = left.pop()
-            if key in keys:
-                continue
-            keys.add(key)
-            practice = graph.practices.opened.get(key)
-            if practice is not None:
-                left.extend(found for kind in practice.reading.reads_after if (found := graph.practices.key_of(kind)) is not None)
-        return keys
+        return owed.owed and owed.owes_any(set(practices))
 
     def _names_read_again(self, folder: Path) -> GraphRebuilt | None:
         """Read again what changed of the files the graph has read, and the files of names added since; open the graph
@@ -1068,7 +1056,6 @@ class GraphReads:
         if held_before:
             with self._taken_beside_views():
                 self._rest_waited_for_unless_shown(practices, held_before)
-                self._owed_links_made_for(practices)
                 with self._graph.build.editing_in_place():
                     yield
             return
@@ -1076,12 +1063,17 @@ class GraphReads:
         while True:
             if not turn_held_before:
                 self._rest_waited_for_holding_nothing(practices)
+                self._owed_links_made_holding_no_turn(practices)
             with self._graph.changes.taking_turns, self._taken_beside_views():
-                if not turn_held_before and self._waits_for_rest(practices):
-                    # A whole read began while this thread waited for the turn: the turn is let go for the wait too.
+                if not turn_held_before and (self._waits_for_rest(practices) or self._owes_links_to_named(practices)):
+                    # A whole read began, or a read left links owed, while this thread waited for the turn: the turn
+                    # is let go for the wait, or for the links, too.
                     continue
                 self._rest_waited_for_unless_shown(practices, held_before)
-                self._owed_links_made_for(practices)
+                if turn_held_before:
+                    # An edit of a batch, which made the links it owed before it took its turn: only those a read inside
+                    # the batch left owed since, on a practice it edits.
+                    self._owed_links_made_for(practices)
                 with self._graph.build.editing_in_place():
                     yield
                 return
@@ -1213,11 +1205,23 @@ class GraphReads:
             owed.settled()
 
     def _owed_links_made_for(self, practices: list[str] | None) -> None:
-        """Make the links owed first (``_owed_links_made``) for an edit of the nodes of practices when one of them, or
-        one they read after, owes them (``_owes_links_to``); an edit naming none goes on as the block holding the
-        graph's reads decided."""
-        if practices is not None and self._owes_links_to(practices):
+        """Make the links owed first (``_owed_links_made``) for an edit of the nodes of practices when one of them owes
+        them (``_owes_links_to``); an edit naming none goes on as the block holding the graph's reads decided."""
+        if self._owes_links_to_named(practices):
             self._owed_links_made()
+
+    def _owes_links_to_named(self, practices: list[str] | None) -> bool:
+        """Whether an edit naming practices owes their links first (``_owes_links_to``); one naming none never does."""
+        return practices is not None and self._owes_links_to(practices)
+
+    def _owed_links_made_holding_no_turn(self, practices: list[str] | None) -> None:
+        """Make the links an edit of the nodes of practices owes (``_owed_links_made_for``) before it takes the Change
+        Log's turn, holding only the graph's reads: made inside the turn, the build kept every other edit waiting for it
+        (the review of 44d0f8eac). The thread writing drawings after an edit's answer, which holds the turn and the
+        reads already, makes none: its node was edited already."""
+        if self._owes_links_to_named(practices):
+            with self.taken():
+                self._owed_links_made_for(practices)
 
     def catch_up(self) -> None:
         """After a restart, read every file changed since the graph was saved, in every practice, after this call

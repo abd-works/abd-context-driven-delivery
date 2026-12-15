@@ -3,7 +3,7 @@ down to stories, modules, bounded contexts, aggregates and screens, from the few
 every other file that it is not read yet."""
 
 import json
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Iterator
 from unittest.mock import patch
@@ -16,6 +16,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import GraphBuild
+from harness.graph.graph_reads import GraphReads
 from harness.graph.links_owed import LinksOwed
 from harness.graph.practice_reading import PracticeReading
 from cdd_guidance.practices.stories.model.graph_reading import StoriesReading
@@ -234,6 +235,18 @@ class PracticesRead:
 # BDD again, 1.9 s on this repository's graph, 4.8 s once a session had opened 352 files, and a story test read DDD and
 # UX. The lead's choice: only the practices that may read the file read it before the edit answers, and every other
 # practice's links are made after the answer.
+def owed_while_drawn(graph: Graph, practices: list[str]) -> bool:
+    """Whether the graph owes links while the formats of nodes of practices are written after an edit's answer, as
+    the drawing thread writes them holding the Change Log's turn (*WritesAfterAnswer*)."""
+    stack = ExitStack()
+    stack.enter_context(graph.changes.taking_turns)
+    stack.enter_context(graph.reads.unchanging_after_answer(practices))
+    try:
+        return graph.build.links_owed.owed
+    finally:
+        stack.close()
+
+
 with description("a file a chat's edit opens on a graph opened by names") as self:
     with context("that is code") as self:
         with before.all:
@@ -326,6 +339,80 @@ with description("a file a chat's edit opens on a graph opened by names") as sel
         # Clean Engineering reads before every practice that owes, so its edit waits for none of their links.
         with it("should still owe the practices that read after it their links while the edit is made"):
             expect(self.owed_in_edit).to(be_true)
+
+    # Card 9eb5fa46b8a1: an observation.rename on a spec file, after another edit had opened it, made DDD's, Stories' and
+    # UX's owed links first, since BDD reads after them; on the server that read walked every folder of the repository
+    # for DDD, over 30 s beside other calls. BDD's own read made BDD's links, so its edit owes none of theirs.
+    with context("that is code with its spec, then a node of BDD edited before the owed links are made") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.read = read = PracticesRead()
+            with read.counted():
+                with patch.object(LinksOwed, "starts_thread", return_value=False):
+                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                        self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py", self.shop.root / "shop" / "cart_spec.py"])
+                        self.read_by_open = list(self.read.keys)
+                        reads = self.shop.graph.reads
+                        with reads.unchanging(["bdd"]):
+                            self.owed_in_edit = self.shop.graph.build.links_owed.owed
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should read BDD for the spec when it is opened"):
+            expect(self.read_by_open).to(contain("bdd"))
+
+        with it("should read no practice that owes its links before the edit is made"):
+            expect(self.read.keys[len(self.read_by_open):]).to(be_empty)
+
+        with it("should still owe the practices BDD reads after their links while the edit is made"):
+            expect(self.owed_in_edit).to(be_true)
+
+    # The review of 44d0f8eac: links made inside the Change Log's turn kept every other edit waiting for the build.
+    with context("that is code, then a node of DDD edited before the owed links are made, as the turn is taken") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.turn_held_while_linked: list[bool] = []
+            graph = self.shop.graph
+            made = GraphReads._owed_links_made
+            with patch.object(LinksOwed, "starts_thread", return_value=False):
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                    graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                    with patch.object(GraphReads, "_owed_links_made", side_effect=lambda reads: self.turn_held_while_linked.append(graph.changes.holds_turn) or made(reads), autospec=True):
+                        reads = graph.reads
+                        with reads.unchanging(["ddd"]):
+                            self.owed_in_edit = graph.build.links_owed.owed
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should make the owed links before the edit takes the Change Log's turn"):
+            expect(self.turn_held_while_linked).to(equal([False]))
+
+        with it("should owe no practice its links while the edit is made"):
+            expect(self.owed_in_edit).to(be_false)
+
+    # The drawing thread writes after an edit's answer holding the Change Log's turn; its node was edited already, so it
+    # makes no links, which would keep every edit behind it waiting for the build.
+    with context("that is code, then the formats of a node of DDD written after the edit's answer") as self:
+        with before.all:
+            self.shop = OpenedBookshop()
+            self.read = read = PracticesRead()
+            with read.counted():
+                with patch.object(LinksOwed, "starts_thread", return_value=False):
+                    with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                        self.shop.graph.reads.open_files([self.shop.root / "shop" / "cart.py"])
+                        self.before_write = len(self.read.keys)
+                        self.owed_in_write = owed_while_drawn(self.shop.graph, ["ddd"])
+
+        with after.all:
+            self.shop.removed()
+
+        with it("should read no practice while the formats are written"):
+            expect(self.read.keys[self.before_write:]).to(be_empty)
+
+        with it("should still owe DDD its links while the formats are written"):
+            expect(self.owed_in_write).to(be_true)
 
     with context("that is a story's scenarios") as self:
         with before.all:
