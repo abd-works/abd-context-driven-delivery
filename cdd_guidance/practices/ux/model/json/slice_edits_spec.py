@@ -34,7 +34,7 @@ _FILES = {
     ),
 }
 _MAP_FILE = "ux/ux.json"
-_MAP = {"name": "Shop", "screens": [
+_MAP = {"name": "Shop", "context": {"notes": ["Cart opens from every screen"], "invariants": ["Tabs share chrome"]}, "screens": [
     {"name": "Book List", "story_keys": [f"[Browse Book List](#{_BROWSE})"], "state": {"page": "home"},
      "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button"}]}]},
     {"name": "Book Details", "state": {"page": "book"}},
@@ -75,10 +75,16 @@ class _SlicedShop:
     def tool_node(self, kind: str, name: str):
         """The node of kind a tool call loads for the graph's node called name, standing on the plain node the slice
         restored, as ``PersistentNode.load`` makes it."""
-        from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen
+        from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxContext
 
-        made = {"UxMap": JsonUxMap, "Screen": JsonScreen, "Region": JsonRegion, "Control": JsonControl}[kind]
+        made = {"UxMap": JsonUxMap, "UxContext": JsonUxContext, "Screen": JsonScreen, "Region": JsonRegion, "Control": JsonControl}[kind]
         return made.from_graph_node(self.node(kind, name), self.graph.practices.named("ux"), "ux.json")
+
+    @property
+    def context_held(self) -> list[tuple]:
+        """The map's context on the graph: its path, notes and invariants."""
+        contexts = self.graph.practices.named("ux").reading.in_graph.nodes("UxContext")
+        return [(node.path, node.get_fact("notes"), node.get_fact("invariants")) for node in contexts]
 
     def slice_nodes(self, node_type: str) -> list[dict]:
         return [node for node in self.held["practices"]["ux"]["nodes"] if node["type"] == node_type]
@@ -272,3 +278,21 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
         with it("should join it to both screens on the graph, as a read of the slice again does"):
             joined = [("from", "shop/book-list"), ("to", "shop/book-details")]
             expect((self.shop.joined("Open Details"), self.shop.read_again().joined("Open Details"))).to(equal((joined, joined)))
+
+    with context("the map's context renamed"):
+        with before.all:
+            self.shop = _SlicedShop()
+            self.shop.tool_node("UxContext", "context").rename("Shop Notes")
+
+        with it("should hold its new name on the graph, as a read of the slice again does"):
+            renamed = [("shop/shop-notes", ["Cart opens from every screen"], ["Tabs share chrome"])]
+            expect((self.shop.context_held, self.shop.read_again().context_held)).to(equal((renamed, renamed)))
+
+    with context("the map's context removed"):
+        with before.all:
+            self.shop = _SlicedShop()
+            self.shop.tool_node("UxContext", "context").remove()
+
+        with it("should hold no note or invariant on the graph, as a read of the slice again does"):
+            emptied = [("shop/context", [], [])]
+            expect((self.shop.context_held, self.shop.read_again().context_held)).to(equal((emptied, emptied)))

@@ -22,7 +22,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LinkText, links_relinked
 from harness.markdown.format import Format
 from harness.graph.node_add import NodeAdd
-from harness.graph.persistent_node import DRAWN_FORMATS, PersistentNode, persisted
+from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
 
@@ -1199,16 +1199,27 @@ class NavComponent(UxComponent):
         self.destinations: List[Screen] = []
 
 
+# The edit that empties a map's context, every note and invariant taken out at once.
+EMPTIED_EDIT = "emptied"
 # The edits of a map's context its context file, ux-context.md, writes: it holds the context's notes and invariants, and
 # not its name.
-_CONTEXT_FILE_EDITS = ("edit_field",)
+_CONTEXT_FILE_EDITS = ("edit_field", EMPTIED_EDIT)
+
+
+class ContextNameNotWritten(OwnLinesNotWritten):
+    """A map's context was renamed in a file that writes no name for it, as a UX context file or a drawing kept as the
+    map's one file, whose next read would give the context its default name back; nothing is written."""
+
+    def __init__(self, context: UxContext) -> None:
+        super().__init__(context, "rename")
+        self.args = (f"{self.file} writes no name for its map's context, so the context stays {context.name!r}: only a map kept in its JSON document or a mockup page keeps one",)
 
 
 @agent_toolset
 class UxContext(UxNode):
     """The map's one context: the notes its screens are designed around and the invariants every screen keeps, drawn on
     none of them. A map makes its context with itself, and every read of a map makes one, so a context is never added
-    to a map or moved to another; ``remove`` empties it."""
+    to a map or moved to another; ``remove`` empties it. Its name is kept by a map's JSON document and a mockup page alone."""
 
     _semantic_type_name = "UxContext"
     DEFAULT_NAME = "context"
@@ -1218,6 +1229,7 @@ class UxContext(UxNode):
     tool_details = {
         "edit_field": "notes are what the map's screens are designed around, such as ``[\"Cart opens from every screen\"]``; invariants "
                       "are what every screen keeps true, such as ``[\"Tab states are separate screens\"]``.",
+        "rename": "Refused, naming the file, when the map is kept in a UX context file or a drawing alone, which writes no name for it.",
     }
 
     def __init__(self, name: str = DEFAULT_NAME, sequential_order: int = 0, graph: Optional[Graph] = None) -> None:
@@ -1233,13 +1245,35 @@ class UxContext(UxNode):
     @mcp
     @agent_tool
     def remove(self) -> UxContext:
-        """Take every note and invariant out of this context, each list written empty as its field edit writes it
-        (``edit_field``), and answer it. The map keeps its one context, which every read of the map makes, so the
-        context stays on the map and the knowledge graph, empty, and the change log keeps two field edits, not a
-        removal."""
+        """Take every note and invariant out of this context in one edit, and answer it. The map keeps its one context,
+        which every read of the map makes, so the context stays on the map and the knowledge graph, empty, and the
+        change log keeps one edit that empties it (``emptied``), not a removal."""
+        return self.emptied()
+
+    @persisted
+    def emptied(self) -> UxContext:
+        """Write each list this context keeps empty, all in one edit, so no failed write leaves one emptied and the
+        other as it was; answer the context."""
+        return self.rendered(EMPTIED_EDIT, **{field: [] for field in self.editable_fields})
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a map's context: emptying it is written by rendering its record, as a field edit is;
+        any other edit as every UX node's."""
+        return self._renders_in(format, edit) if edit == EMPTIED_EDIT else super().writes_edit_in(format, edit)
+
+    def span_edited(self, read: Any, operation: str, arguments: dict[str, Any]) -> None:
+        """Make operation's edit on read, the context as a format read it: emptying it empties each list it keeps,
+        whichever arguments it is replayed with, since the change log keeps none for it."""
+        if operation != EMPTIED_EDIT:
+            super().span_edited(read, operation, arguments)
+            return
         for field in self.editable_fields:
-            self.edit_field(field, "[]")
-        return self
+            setattr(read, field, [])
+
+    def renamed_on_own_lines(self, lines: Any, name: str) -> None:
+        """Refuse the rename (*ContextNameNotWritten*): a file writes no name for its map's context, unless its format's
+        own kind of context says how."""
+        raise ContextNameNotWritten(self)
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format as every UX node does, but in a drawing, which leaves the context out, as the
@@ -1253,8 +1287,9 @@ class UxContext(UxNode):
         return False
 
     def _context_written_in(self, format: str, change: Any) -> bool:
-        """Write a field edit on the bullets of the map's context file (``_context_file_written``): the context's
-        invariants and notes as the knowledge graph now holds them; a rename writes nothing there, which holds no name."""
+        """Write a field edit, or the context emptied, on the bullets of the map's context file
+        (``_context_file_written``): the context's invariants and notes as the knowledge graph now holds them; a rename
+        writes nothing there, which holds no name, and the map's own file keeps it."""
         if change.operation not in _CONTEXT_FILE_EDITS:
             return True
         node = self._graph_node

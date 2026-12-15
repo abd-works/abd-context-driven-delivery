@@ -163,3 +163,22 @@ with description("a node of a UX map edited in a mockup's HTML page"):
 
         with it("should leave the page as it was"):
             expect(self.page.lines).to(equal(_LINES))
+
+    with context("the map's context renamed"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("UxContext", "context").rename("Order Notes")
+
+        with it("should carry the new name in the page's map"):
+            expect(self.page.read_back.context.name).to(equal("Order Notes"))
+
+        with it("should leave the graph as a fresh read of the page holds it"):
+            expect(self.page.as_fresh_read()).to(be_true)
+
+    with context("the map's context removed"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("UxContext", "context").remove()
+
+        with it("should carry neither notes nor invariants in the page's map"):
+            expect((self.page.read_back.context.notes, self.page.read_back.context.invariants)).to(equal(([], [])))

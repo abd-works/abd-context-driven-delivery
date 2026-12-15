@@ -7,7 +7,7 @@ from pathlib import Path
 import html
 import json
 
-from expects import equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -15,10 +15,13 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from cdd_guidance.practices.ux.model.drawio.nodes import DrawioRegion, DrawioUxMap
-from cdd_guidance.practices.ux.model.nodes import ContentType, Control, NavComponent, Region, Screen, StoryDemoControl
+from cdd_guidance.practices.ux.model.nodes import ContentType, ContextNameNotWritten, Control, NavComponent, Region, Screen, StoryDemoControl
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
+from cdd_guidance.practices.ux.ux import Ux
+from harness.graph.rule_fixture import RuleFixture
 
+_DRAWING_FILE = "ux/.context/information-architecture.drawio"
 _ROW = "fillColor=#ffffff;strokeColor=none;strokeWidth=0;"
 _FRAMED = "fillColor=#ffffff;strokeColor=#000000;strokeWidth=1;"
 _STRIP = "fillColor=#f0f0f0;strokeColor=#000000;strokeWidth=1;"
@@ -291,6 +294,13 @@ with description("a UX map drawn as a draw.io information architecture"):
 
         with it("should read a dashed transition as a tab"):
             expect(self.parsed.transitions[0].nav_type).to(equal("tab"))
+
+    with context("that is the one file the map is kept in, its context renamed"):
+        with it("should refuse the rename, naming the drawing that writes no name"):
+            config = json.dumps({"formats": {"ux.ia": {"current": "diagram", "diagram": ["drawio"]}}})
+            shop = RuleFixture(Ux, {_DRAWING_FILE: _DRAWN, ".context/config.json": config})
+            drawn = next(iter(shop.practice.reading.in_graph.nodes("UxContext")))
+            expect(lambda: drawn.rename("Order Notes")).to(raise_error(ContextNameNotWritten, contain(_DRAWING_FILE, "context")))
 
 
 def map_holding(region: Region) -> UxMap:

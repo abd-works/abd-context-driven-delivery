@@ -4,9 +4,12 @@ from a source that holds only screens leaves the context file already there as i
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
+from cdd_guidance.practices.ux.model.nodes import UxContext
 from cdd_guidance.practices.ux.model.ux_map import UxMap
+from harness.graph.location import Location
+from harness.graph.node_lines import NodeLines
 from harness.guidance.practice_formats import Written
 
 _TITLE = "# UX context"
@@ -18,6 +21,31 @@ _SECTION = "## "
 _ITEM = "- "
 
 
+class MarkdownUxContext(UxContext):
+    """*MarkdownUxContext* is the context of a map kept in its context file alone, as a project whose information
+    architecture is kept in markdown keeps it. The knowledge graph places it on the whole file, as it does its map, and an
+    edit of it writes the file once, only the lines of the notes and invariants it changes (``MarkdownUxMap.context_rewritten``)."""
+
+    def span_lines(self, texts: Any, place: Any) -> NodeLines:
+        """The whole file, whose every line but the title, the scope and the headings is one of its notes or invariants."""
+        return NodeLines(self._graph_node, texts, place)
+
+    def _span_rendered(self, format: str, place: Any, operation: str, arguments: dict[str, Any], logged: bool = False) -> bool:
+        """Make operation's edit on the context as the file reads, then write the file as it reads once edited."""
+        texts = self.persisted_on.file_texts
+        lines = self.span_lines_edited(texts, place, operation)
+        adapter, held = self._formats_writing(format).adapter_class(format)(), lines.text
+        read = adapter.parse("\n".join(held)).context
+        self.span_edited(read, operation, arguments)
+        ending = texts.new_line(Path(self._source_root) / self.change_file)
+        rewritten = adapter.context_rewritten(held, read.invariants, read.notes)
+        lines.rewrite_file("".join(line + ending for line in rewritten))
+        node = self._graph_node
+        for whole in (node, node.practice.reading.in_graph.edge_index.direct_parent(node)):
+            whole.place(Location(self.change_file, 1, len(rewritten)))
+        return True
+
+
 class MarkdownUxMap(UxMap):
     """Writes and reads the scope, then the invariants and notes as bullet lists under their own headings.
 
@@ -25,6 +53,7 @@ class MarkdownUxMap(UxMap):
     """
 
     document_suffixes = (".md",)
+    context_type = MarkdownUxContext
     holds_screens = False
     holds_whole_map = False
 
@@ -90,6 +119,36 @@ class MarkdownUxMap(UxMap):
         person wrote stays where it is."""
         lines = self._items_replaced(text.splitlines(), _INVARIANTS, invariants)
         return "\n".join(self._items_replaced(lines, _NOTES, notes)) + "\n"
+
+    def context_rewritten(self, lines: List[str], invariants: List[str], notes: List[str]) -> List[str]:
+        """lines, those of a context file that is the map's one file, reading as invariants and notes: a plain line is a
+        note there as a bullet is, so the line of each item taken out goes, whichever heading it is under."""
+        return self._list_rewritten(self._list_rewritten(lines, _INVARIANTS, invariants), _NOTES, notes)
+
+    def _list_rewritten(self, lines: List[str], heading: str, items: List[str]) -> List[str]:
+        """lines reading as items in the list of heading: the line of each item kept stays as it is written, and the
+        items added after them are bullets after the last of those lines; when that would read otherwise, as for an item
+        put between two others, every item is a bullet under heading."""
+        read = self._read_at(lines, heading)
+        kept = [line for at, line in enumerate(lines) if at not in read or read[at] in items]
+        held = self._read_at(kept, heading)
+        added = items[len(held):]
+        after = max(held, default=-1) + 1
+        written = [*kept[:after], *(f"{_ITEM}{item}" for item in added), *kept[after:]] if held else self._with_items(kept, heading, added)
+        if list(self._read_at(written, heading).values()) == items:
+            return written
+        return self._with_items([line for at, line in enumerate(lines) if at not in read], heading, items)
+
+    def _read_at(self, lines: List[str], heading: str) -> dict[int, str]:
+        """Each item lines read into the list of heading, by the index of its line."""
+        reading, under, found = type(self).create(), None, {}
+        items = reading._list_under(heading)
+        for at, line in enumerate(lines):
+            held = len(items)
+            under = reading._read_line(line.strip(), under)
+            if len(items) > held:
+                found[at] = items[-1]
+        return found
 
     def _items_replaced(self, lines: List[str], heading: str, items: List[str]) -> List[str]:
         """lines with items as the bullets under heading, put where its first bullet was; with no bullet there, after

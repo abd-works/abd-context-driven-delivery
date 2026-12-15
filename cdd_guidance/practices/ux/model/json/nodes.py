@@ -32,6 +32,7 @@ from harness.graph.node_links import LINK_EDITS
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.ux.model.nodes import (
+    EMPTIED_EDIT,
     SCREEN_REFERENCE_KINDS,
     ContentType,
     Control,
@@ -210,7 +211,7 @@ class JsonRecordNode:
                                                               dict(arguments["example_states"])),
             "put_record_in": lambda: self._whole_record_put_in(record, arguments["record"], arguments["path"], arguments["before"]),
             "set_shown": lambda: self._shown_written(record, arguments),
-            **{edit: lambda: super(JsonRecordNode, self).span_edited(record, operation, arguments) for edit in LINK_EDITS},
+            **{edit: lambda: super(JsonRecordNode, self).span_edited(record, operation, arguments) for edit in (*LINK_EDITS, EMPTIED_EDIT)},
             "set_steps_served_alone": lambda: setattr(record, "steps_served_alone", dict(arguments["steps_served_alone"])),
             "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
         }

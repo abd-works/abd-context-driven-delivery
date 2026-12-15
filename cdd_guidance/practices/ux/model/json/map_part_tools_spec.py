@@ -7,6 +7,7 @@ screen's links whose write on the other screen fails leaves every link on the sc
 import inspect
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
@@ -15,11 +16,13 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonControl, JsonNavComponent, JsonRegion, JsonScreen, JsonTransition, JsonUxContext, JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import ContentType, InteractionNotFound, NavComponent, Transition
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap
+from harness.agent_tools.tool_call import ToolCall
 from harness.graph.field_text import FieldNotEditable, FieldTextUnreadable
 from harness.graph.graph import Graph
 from harness.graph.node_links import LinkNotWritable
 from harness.graph.node_move import NodeNotMovable
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound
+from harness.graph.write_failures import EditNotSaved
 from space.session.sessions import Sessions
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
@@ -74,23 +77,27 @@ _MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "context": {"notes": ["Cart
 _CONTEXT_FILE = "shop/.context/ux-context.md"
 _CONTEXT_FILE_TEXT = ("# UX context\n\nScope: [Shop](#shop)\n\n## Invariants\n- Tabs share chrome\n\n## Notes\n"
                       "- Cart opens from every screen\n\nAsk the shop about returns\n")
+_CONTEXT_FILE_EMPTIED = "# UX context\n\nScope: [Shop](#shop)\n\n## Invariants\n\n## Notes\n\nAsk the shop about returns\n"
 
 
 class _Shop:
     """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX; with
     context_file, the text of the context file beside the map; with markdown, the format that writes that file chosen
-    for the session the map is worked in, as it is with a context file."""
+    for the session the map is worked in, as it is with a context file; served, read into the graph of the session a call
+    of the cdd server works in, so its change log can be synched."""
 
-    def __init__(self, context_file: str = "", markdown: bool = False) -> None:
+    def __init__(self, context_file: str = "", markdown: bool = False, served: bool = False) -> None:
         self._folder = SPEC_FOLDERS.temporary()
         self.root = Path(self._folder.name).resolve()
         for relative, text in {**_FILES, _MAP_FILE: _MAP, **({_CONTEXT_FILE: context_file} if context_file else {})}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
-        self.graph = Graph()
+        self.call = ToolCall({}, self.root)
+        self.graph = self.call.session.graph if served else Graph()
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
-        if context_file or markdown:
+        if (context_file or markdown) and not served:
             self.graph.practices.named("ux").work_in(Sessions(self.root).named("main").practice("ux"))
+        if context_file or markdown:
             self.graph.active_formats = ["markdown"]
         self.ux = self.graph.practices.named("ux").reading.in_graph
 
@@ -127,6 +134,27 @@ class _Shop:
     @property
     def context(self) -> dict:
         return json.loads(self.text)["context"]
+
+    def context_removed(self, refused: str = "", writes: range = range(0)) -> None:
+        """Take the map's context out as its tool does, kept in the change log, on a disk that refuses each write of
+        the file called refused whose count, from 0, is among writes."""
+        texts, made = self.graph.file_texts, []
+        write = texts.write
+
+        def written(path, lines) -> None:
+            if Path(path).name == refused:
+                made.append(path)
+                if len(made) - 1 in writes:
+                    raise PermissionError(13, "Permission denied", str(path))
+            write(path, lines)
+
+        with patch.object(texts, "write", written):
+            self.tool(JsonUxContext, "UxContext", "context").remove()
+
+    @property
+    def logged(self) -> list[str]:
+        """The operation of each change the log keeps, in the order made."""
+        return [change.operation for change in self.graph.changes.after(0)]
 
     def destinations(self, name: str) -> list[str]:
         """The paths of the screens the nav component called name leads to, by its destinations edges."""
@@ -786,3 +814,44 @@ with description("a UX map kept in its JSON document, edited through the tools o
         with it("should load the nav component as the JSON document writes it"):
             loaded = NavComponent.from_graph_node(self.shop.node("NavComponent", "Top Nav"), self.practice, _MAP_FILE)
             expect(type(loaded)).to(equal(JsonNavComponent))
+
+    with context("the map's context removed, with a context file beside the map"):
+        with before.all:
+            self.shop = _Shop(_CONTEXT_FILE_TEXT)
+            self.shop.context_removed()
+
+        with it("should keep one change in the log"):
+            expect(len(self.shop.logged)).to(equal(1))
+
+        with it("should take every bullet out of the context file and keep its other lines"):
+            expect(self.shop.context_file).to(equal(_CONTEXT_FILE_EMPTIED))
+
+    with context("the map's context removed on a disk that refuses a second write of the map"):
+        with before.all:
+            self.shop = _Shop()
+            self.shop.context_removed("ux.json", range(1, 9))
+
+        with it("should take both its notes and its invariants out of its record"):
+            expect((self.shop.context["notes"], self.shop.context["invariants"])).to(equal(([], [])))
+
+    with context("the map's context removed on a disk that refuses every write of the map"):
+        with before.all:
+            self.shop = _Shop()
+            self.before = self.shop.text
+            expect(lambda: self.shop.context_removed("ux.json", range(9))).to(raise_error(EditNotSaved))
+
+        with it("should leave its record, its node and the change log as they were"):
+            expect((self.shop.text, self.shop.node("UxContext", "context").get_fact("notes"), self.shop.logged)).to(equal((self.before, ["Cart opens from every screen"], [])))
+
+    with context("the map's context removed on a disk that refuses the first write of the context file"):
+        with before.all:
+            self.shop = _Shop(_CONTEXT_FILE_TEXT, served=True)
+            self.shop.context_removed("ux-context.md", range(1))
+            self.refused = self.shop.context_file
+            self.shop.graph.synch(self.shop.call)
+
+        with it("should leave every bullet in the context file until the change log is synched"):
+            expect(self.refused).to(equal(_CONTEXT_FILE_TEXT))
+
+        with it("should take every bullet out of the context file once the change log is synched"):
+            expect(self.shop.context_file).to(equal(_CONTEXT_FILE_EMPTIED))
