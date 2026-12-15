@@ -151,6 +151,33 @@ with description("WhiteboardBoundedContextMap"):
         with it("should lay the contexts out left to right"):
             expect(self.by_text["Revenue"].box.x + self.by_text["Revenue"].box.w < self.by_text["Inventory"].box.x).to(be_true)
 
+    with context("that draws a domain model two of whose aggregates hold blocks of the same names"):
+        with before.all:
+            # Basket in each context, the root of each holding an Address of its own.
+            basket = "### Basket\n\n#### Basket <<Aggregate Root>> <<Entity>>\n\n------\n+ << composition >> address: Address\n\n#### Address <<Value Object>>\n\n------\n+ {member}: Text\n\n"
+            self.source = MarkdownBoundedContextMap().parse(
+                "# Shop\n\n## Ordering | custom\n\n" + basket.format(member="street") + "## Catalogue | custom\n\n" + basket.format(member="shelf")
+            )
+            self.text = WhiteboardBoundedContextMap().render(self.source)
+            self.elements = Whiteboard.from_text(self.text).elements
+            self.cards = {element.id: element for element in self.elements if isinstance(element, Shape) and element.role == "class"}
+
+        with it("should draw each block on a card of its own, with its own members"):
+            said = sorted(next(line for line in element.text.splitlines() if line.startswith("+ ")) for element in self.cards.values() if "**Address**" in element.text)
+            expect((len(self.cards), said)).to(equal((4, ["+ shelf: Text", "+ street: Text"])))
+
+        with it("should draw each root's arrow to the block of its own aggregate"):
+            pages = [element for element in self.elements if isinstance(element, Section) and element.text == "Basket"]
+            arrows = [element for element in self.elements if isinstance(element, Arrow)]
+            within = [[page.holds(self.cards[arrow.from_id]) and page.holds(self.cards[arrow.to_id]) for page in pages] for arrow in arrows]
+            expect(sorted(within)).to(equal([[False, True], [True, False]]))
+
+        with it("should read back both, each in its own aggregate"):
+            read = WhiteboardBoundedContextMap().parse(self.text)
+            expect([[(card.name, [member.name for member in card.properties]) for card in aggregate.classes] for aggregate in read.every_aggregate]).to(
+                equal([[("Basket", ["address"]), ("Address", ["street"])], [("Basket", ["address"]), ("Address", ["shelf"])]])
+            )
+
     with after.all:
         made = getattr(self, "made_describe", None)
         if made is not None:

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import re
+from functools import cached_property
 from typing import Dict, List, Optional, Tuple
 
 from harness.graph.drawn_ids import DrawnPaths
@@ -97,11 +98,6 @@ def _element(role: str, *names: str, parts: Tuple[str, ...] = ()) -> ElementId:
     """The element id of what names name, keyed as every Clean Engineering board keys its elements
     (``_PlacedOnBoard.KEY_LENGTH``)."""
     return ElementId.of(role, *names, length=_PlacedOnBoard.KEY_LENGTH, parts=parts)
-
-
-def _class_element(card: "DiagramClass") -> ElementId:
-    """The element id of the card of a class, keyed by the class's name, its path on the knowledge graph."""
-    return _element("class", card.name)
 
 
 def _text_box(text: str) -> Tuple[float, float]:
@@ -531,6 +527,35 @@ class ClassBoard(ClassView):
         module's name."""
         return (module.name.strip(),)
 
+    def card_names(self, cell_id: str) -> Tuple[str, ...]:
+        """The names the card of the class at cell_id, and each arrow that joins it, is keyed by: the class's name alone
+        while no other class of the board has it, so a card keeps its id; after its page's names when one has; and
+        before what tells two of one page apart, the path of the node each is drawn for, or its cell when it is drawn
+        for none."""
+        oclass = self.classes_by_cell[cell_id]
+        alike = [each for each in self._cells_by_name[oclass.name] if each != cell_id]
+        if not alike:
+            return (oclass.name,)
+        page = self._page_names_of(cell_id)
+        if all(self._page_names_of(each) != page for each in alike):
+            return (*page, oclass.name)
+        return (*page, oclass.name, getattr(oclass, "node_path", "") or cell_id)
+
+    def class_element(self, cell_id: str) -> ElementId:
+        """The element id of the card of the class at cell_id."""
+        return _element("class", *self.card_names(cell_id))
+
+    def _page_names_of(self, cell_id: str) -> Tuple[str, ...]:
+        return self.page_names(self.module_of[id(self.classes_by_cell[cell_id])])
+
+    @cached_property
+    def _cells_by_name(self) -> Dict[str, List[str]]:
+        """The cell of each class of the board, by the name it has."""
+        found: Dict[str, List[str]] = {}
+        for cell_id, oclass in self.classes_by_cell.items():
+            found.setdefault(oclass.name, []).append(cell_id)
+        return found
+
     def draw(self) -> Whiteboard:
         board = Whiteboard()
         board.add(Label(ElementId("title"), x=PAGE_MARGIN, y=PAGE_MARGIN - TITLE_ROOM, text=f"{self.channel.name or 'Model'} - Classes", size="large"))
@@ -546,7 +571,7 @@ class ClassBoard(ClassView):
             group.draw_pages_on(board, corner)
         if self.links_across_pages:
             pages = [page for group in groups for page in group.pages]
-            for line in _LinksAcrossPages(pages).board_arrows(self._arrows_across_pages()):
+            for line in _LinksAcrossPages(self, pages).board_arrows(self._arrows_across_pages()):
                 board.add(line)
         return board
 
@@ -689,12 +714,12 @@ class _ClassBoardPage(ClassViewPage, DiagramNode):
     def _element_id(self, cell_id: str) -> ElementId:
         if self.is_imported(cell_id):
             return _element("imported", *self._keyed_by, cell_id)
-        return _class_element(self._laid[0][cell_id])
+        return self._view.class_element(cell_id)
 
     def _board_arrow(self, arrow: DiagramArrow, cards: Dict[str, DiagramClass]) -> BoardElement:
         """The board's arrow for a routed arrow: its kind in its id, the ends it leaves and reaches by, and its route."""
         return _drawn_between(_arrow_element(
-            arrow, self._arrow_names(arrow, cards), self._element_id(arrow.source), self._element_id(arrow.target),
+            arrow, self._arrow_names(arrow), self._element_id(arrow.source), self._element_id(arrow.target),
             parts=("imported",) if self._reaches_imported(arrow) else (),
             from_side=arrow.exit_side, to_side=arrow.entry_side,
             bends=None if arrow.straight else arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
@@ -703,11 +728,11 @@ class _ClassBoardPage(ClassViewPage, DiagramNode):
     def _reaches_imported(self, arrow: DiagramArrow) -> bool:
         return self.is_imported(arrow.source) or self.is_imported(arrow.target)
 
-    def _arrow_names(self, arrow: DiagramArrow, cards: Dict[str, DiagramClass]) -> Tuple[str, ...]:
-        """The names an arrow's key is hashed from: the classes at its two ends, and, for an arrow reaching another
+    def _arrow_names(self, arrow: DiagramArrow) -> Tuple[str, ...]:
+        """The names an arrow's key is hashed from: those of the cards at its two ends, and, for an arrow reaching another
         module's class, first the names the page is keyed by, as that class's card is. Both modules' pages draw an
         inheritance from one module's class to the other's, so each page's arrow is an element of its own."""
-        ends = (cards[arrow.source].name, cards[arrow.target].name)
+        ends = (*self._view.card_names(arrow.source), *self._view.card_names(arrow.target))
         return (*self._keyed_by, *ends) if self._reaches_imported(arrow) else ends
 
 
@@ -717,7 +742,8 @@ class _LinksAcrossPages:
     so it never tangles with what a page draws. A board ends every arrow on one side of a card at its middle, so the
     ends of the arrows already drawn are left open, for a later arrow to that side to start from too."""
 
-    def __init__(self, pages: List[_ClassBoardPage]) -> None:
+    def __init__(self, view: ClassBoard, pages: List[_ClassBoardPage]) -> None:
+        self._view = view
         self._pages = pages
         self._routes: List[List[Point]] = [_off_its_ends(path) for page in pages for path in page.drawn_paths]
 
@@ -732,7 +758,8 @@ class _LinksAcrossPages:
         if arrow.routed:
             self._routes.append(_off_its_ends(arrow.path))
         return _drawn_between(_arrow_element(
-            arrow, (cards[arrow.source].name, cards[arrow.target].name), _class_element(cards[arrow.source]), _class_element(cards[arrow.target]), parts=("across",),
+            arrow, (*self._view.card_names(arrow.source), *self._view.card_names(arrow.target)),
+            self._view.class_element(arrow.source), self._view.class_element(arrow.target), parts=("across",),
             from_side=arrow.exit_side, to_side=arrow.entry_side,
             bends=arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
         ), cards[arrow.source], cards[arrow.target], arrow.kind)

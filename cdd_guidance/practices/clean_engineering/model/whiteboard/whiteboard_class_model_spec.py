@@ -211,6 +211,23 @@ with description("a class model drawn on a Claude whiteboard") as self:
                 drawn = {arrow.id for arrow in self.board.elements if isinstance(arrow, Arrow) and arrow.role == "inheritance"}
                 expect(len(drawn)).to(equal(2))
 
+    with context("with two classes of one name in one module, and one in another"):
+        with before.all:
+            self.source = orders_class_model()
+            self.source.modules[0].classes.append(_class_with("Line", 4, [Property(name="note", type_hint="str")]))
+            billing = Module("billing", 2)
+            billing.classes.append(_class_with("Line", 1, [Property(name="amount", type_hint="Money")]))
+            self.source.modules.append(billing)
+            self.board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(self.source))
+            self.drawn = [element for element in self.board.elements if element.role == "class"]
+
+        with it("should draw each on a card of its own"):
+            expect(sorted(next(line for line in element.text.splitlines() if line.startswith("+ ")) for element in self.drawn if "**Line**" in element.text)).to(equal(["+ amount: Money", "+ note: str", "+ quantity: int"]))
+            expect(len({element.id for element in self.drawn})).to(equal(5))
+
+        with it("should leave the card of a class no other shares its name with under the id it had"):
+            expect(cards_of(self.board)["Cart"].id).to(equal(self.cards["Cart"].id))
+
 
 def level_leg(cards: dict, arrow: Arrow) -> tuple:
     """The level leg of an arrow a board draws down from a card and across to the card below it: its height, and where
