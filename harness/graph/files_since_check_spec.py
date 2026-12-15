@@ -71,13 +71,13 @@ class CheckedShop:
 
     def said(self) -> dict[str, Said]:
         """What the rule for operations nothing calls says of each operation of the cart once it is opened."""
-        return said_of(self.names, "Cart", UNUSED)
+        return said_of(self.names, UNUSED)
 
 
-def said_of(names: Graph, class_name: str, slug: str) -> dict[str, Said]:
+def said_of(names: Graph, slug: str) -> dict[str, Said]:
     in_graph = names.practices.named("clean_engineering").reading.in_graph
-    names.reads.open_path("clean_engineering", next(node.path for node in in_graph.nodes() if node.path.split("/")[-1] in ("shop", "cart")))
-    declaring = next(node for node in in_graph.nodes("OoadClass") if node.name == class_name and node.source_file.endswith(".py"))
+    names.reads.open_path("clean_engineering", "shop/cart")
+    declaring = next(node for node in in_graph.nodes("OoadClass") if node.name == "Cart" and node.source_file.endswith(".py"))
     return {child.node.name: Said(rule.status, slug in child.outdated_rules) for child in names.explorer_branch(declaring.node_id).children for rule in child.rules if rule.slug == slug}
 
 
@@ -104,7 +104,7 @@ with description("what a whole check found on an operation, once another file ch
 
     with it("should be shown as found while no file changed"):
         expect(self.same.found).to(equal({"add": Said("passing", False), "clear": Said("violating", False)}))
-        expect(self.same.root_says).to(equal((0, "clean_engineering")))
+        expect(self.same.root_says).to(equal((0, "clean_engineering (1 file with broken rules not shown)")))
 
     with context("whose only caller is gone"):
         with it("should say it is not checked, never that it passes"):
@@ -115,7 +115,7 @@ with description("what a whole check found on an operation, once another file ch
             expect([shop.found["clear"] for shop in (self.added, self.added_restarted)]).to(equal([Said("violating", True)] * 2))
 
         with it("should say how many files changed on the practice's root"):
-            said = 1, "clean_engineering (1 file not checked, 1 file changed since the whole check)"
+            said = 1, "clean_engineering (1 file not checked, 1 file with broken rules not shown, 1 file changed since the whole check)"
             expect([self.added.root_says, self.added_restarted.root_says]).to(equal([said, said]))
 
     with context("whose own file was checked again"):
