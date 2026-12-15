@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -48,7 +48,7 @@ from .step_terms import StepTerms, TermNotInStep
 from .step_changes_waiting import StepChangesWaiting
 from .story_copies import StoryCopies
 from .story_map_files import STORY_FILE_SUFFIXES, source_at
-from .outline_runs import OutlineRuns, scenario_path_of
+from .outline_runs import OutlineRuns, columns_named, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
@@ -66,6 +66,8 @@ if TYPE_CHECKING:
 
     from harness.graph.graph import Node, Source
     from harness.graph.location import Location
+
+    from cdd_guidance.practices.stories.model.markdown.section_lines import ColumnsNamed
 
     from .scenarios_file_astray import ScenariosFileAstray
     from .story_file import StoryBlock
@@ -2127,6 +2129,10 @@ def _background_said(change: NodeChange) -> Dict[str, Any]:
     return {"name": change.node_name, "givens": [SaidGiven(words) for words in givens_said(change)]}
 
 
+# What opens a scenario a story test writes once for each row of a list, its name saying the row.
+_CALLED_BY_ROW = re.compile(r"\bscenario(?:\.\w+)?\(\s*(?:`[^`]*\$\{|f[\"'][^\"']*\{)")
+
+
 def _code_written_in(blocks: List["StoryTestBlock"]) -> List[Tuple[str, List[Tuple[int, str]]]]:
     """Each story test that writes one of blocks, each a step, beside the code people wrote in them, by its lines'
     numbers there."""
@@ -2552,13 +2558,43 @@ class Scenario(Grounded):
     @persisted
     def make_plain(self) -> "StoryMap":
         """Make this Scenario Outline a plain scenario again, whose steps run once; save its story map and return it.
-        Only its heading is written. Refused with StoryMapEditRefused for a scenario that is no outline, and for one
-        whose Examples table holds a row: the steps would no longer run through it, so remove each example first."""
+        Its heading is written, and its Examples heading and tables, which hold no row by now, are taken out. Each line
+        that still names a column of them is told (``text_left``), with the code people wrote in those steps and what
+        runs the scenario once for each row in its story tests (``code_left``), and each story test that does not hold
+        the scenario, as when it wrote the rows as scenarios of their own (``scenarios_left``). Refused with
+        StoryMapEditRefused for a scenario that is no outline, and for one whose Examples table holds a row: the steps
+        would no longer run through it, so remove each example first."""
         if not self.is_outline:
             raise StoryMapEditRefused(self, "make_plain", f"{self.name} is no Scenario Outline")
         if self._own_rows():
             raise StoryMapEditRefused(self, "make_plain", f"{self.name} runs through {len(self._own_rows())} examples: remove them first (example.remove)")
-        return self.story_map.opened.save_section(self, lambda lines: lines.made_plain())
+        named: List["ColumnsNamed"] = []
+        saved = self.story_map.opened.save_section(self, lambda lines: named.extend(lines.made_plain()))
+        return saved.opened.made_plain_told(self, named, code_told(self._code_of_rows({column for each in named for column in each.columns})), self._story_tests_without_it())
+
+    def _code_of_rows(self, columns: Set[str]) -> List[Tuple[str, List[Tuple[int, str]]]]:
+        """What its story tests still write for the rows of its Examples table, once those are gone: the line that opens
+        a scenario called by each row in turn, and the code people wrote in each step that names one of columns."""
+        opened, lines = self.story_map.opened, {}
+        steps = [each for step in self.steps for each in (step, *step.ands) if columns & columns_named(each.text)]
+        for format in self._code_formats_active:
+            for block in opened.story_test_blocks(self.read_path, format):
+                if _CALLED_BY_ROW.search(block.text[0]):
+                    lines.setdefault(block.file, {})[block.line] = block.text[0]
+            for file, written in _code_written_in([block for step in steps for block in opened.story_test_blocks(step.read_path, format)]):
+                lines.setdefault(file, {}).update(written)
+        return [(file, sorted(written.items())) for file, written in lines.items()]
+
+    def _story_tests_without_it(self) -> List[str]:
+        """Each story test that writes its story in a format no story test holds this scenario in, its ``Test:`` line
+        naming none in another language."""
+        opened = self.story_map.opened
+        lacking = [format for format in self._code_formats_active if not self.tested_apart_from(format) and not opened.code_places_of(self.read_path, format)]
+        return list(dict.fromkeys(place.file for format in lacking for _, place in opened.code_places_of(self.read_path.rpartition("/")[0], format)))
+
+    @property
+    def _code_formats_active(self) -> List[str]:
+        return [format for format in self.formats_active if Format(format).is_code]
 
     def _field_saved(self, field: str, value: Any) -> None:
         self.story_map.opened.save_section(self, lambda lines: lines.note_written(value))
@@ -3853,14 +3889,16 @@ class StoryMap(StoryNode, FormatAdapter):
     @data_field
     def text_left(self) -> str:
         """The scenarios file a move of a story's scenarios (``Story.move_scenarios_to``) left heading no story yet kept,
-        and the text in it the other file has no place for; empty on every other answer."""
+        and the text in it the other file has no place for; and each line of a scenario made plain
+        (``Scenario.make_plain``) that still names a column of its Examples table; empty on every other answer."""
         return self.opened.text_left
 
     @property
     @data_field
     def scenarios_left(self) -> str:
         """Each scenario a write of a story's missing scenarios (``Story.write_missing_scenarios``) left out of its story
-        tests, with the test in another language its ``Test:`` line names; empty on every other answer."""
+        tests, with the test in another language its ``Test:`` line names; and a scenario made plain
+        (``Scenario.make_plain``) that a story test of its story does not hold; empty on every other answer."""
         return self.opened.scenarios_left
 
     @property
@@ -3876,7 +3914,9 @@ class StoryMap(StoryNode, FormatAdapter):
         """Each line of code a person wrote in a step whose words a cell of an example changed (``Example.edit_field``),
         under its story test and its line there, since no tool changes it and it may still use the value the cell held;
         and each line of the realization block that set up several givens together, under its scenarios file, when one of
-        them is taken out (``Step.remove``), since it may set up that one; empty on every other answer."""
+        them is taken out (``Step.remove``), since it may set up that one; and, of a scenario made plain
+        (``Scenario.make_plain``), each line that still runs it for each row or stands in a step that names a column;
+        empty on every other answer."""
         return self.opened.code_left
 
     @property

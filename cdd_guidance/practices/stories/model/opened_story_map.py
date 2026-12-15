@@ -52,6 +52,7 @@ if TYPE_CHECKING:
 
     from cdd_guidance.practices.stories.model.code_taken import CodeTaken
     from cdd_guidance.practices.stories.model.givens_not_run import GivensNotRun
+    from cdd_guidance.practices.stories.model.markdown.section_lines import ColumnsNamed
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
     from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
     from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
@@ -655,6 +656,18 @@ class OpenedStoryMap(OpenedSections):
         code in the steps that say the cell changed."""
         self.code_left = "\n".join(left)
         return self._told_by_this_answer_alone()
+
+    def made_plain_told(self, scenario: StoryNode, named: list[ColumnsNamed], code: list[str], lacking: list[str]) -> StoryMap:
+        """The map scenario, an outline before, was just saved on as a plain scenario, its answer saying what is left to
+        do: named, the lines that still name columns of its Examples table (``text_left``), code, what its story tests
+        still write for its rows (``code_left``), and lacking, the story tests that do not hold it (``scenarios_left``)."""
+        if named:
+            lines = "; ".join(f"line {each.number}, `{each.line}`, names {' and '.join(each.columns)}" for each in named)
+            self.text_left = f"{self.file} still names columns of the Examples table taken out: {lines}: write what each says now with step.rename"
+        if lacking:
+            self.scenarios_left = f"{scenario.name}, which {' and '.join(lacking)} {'does' if len(lacking) == 1 else 'do'} not hold: story.write_missing_scenarios writes it there"
+        self.code_left = "\n".join(code)
+        return self._told_by_this_answer_alone() if named or code or lacking else self._model
 
     def givens_not_run_told(self, not_run: GivensNotRun) -> StoryMap:
         """The map an edit of a background just saved, ``givens_not_run`` saying what not_run finds once the story tests

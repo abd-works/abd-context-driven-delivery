@@ -145,7 +145,7 @@ class OutlineRuns:
         run = self.scenario_of(example)
         templates = [each for step in example.scope.steps for each in (step, *step.ands)]
         said = [each for step in run.steps for each in (step, *step.ands)]
-        return [step for template, step in zip(templates, said) if column in _columns_named(template.text)]
+        return [step for template, step in zip(templates, said) if column in columns_named(template.text)]
 
     def cell_written(self, run: str, example: Example, column: str) -> bool:
         """Write the cell of example under column in the scenario run, which ran example before the edit: its name
@@ -221,7 +221,7 @@ class OutlineRuns:
         return self._graph.practices.named(self._practice).reading.in_graph
 
 
-def _columns_named(text: str) -> set[str]:
+def columns_named(text: str) -> set[str]:
     """Each column of its examples text, the words of an outline's step, names."""
     return {(named.group(1) or named.group(2) or "").strip() for named in _COLUMN_NAMED.finditer(text)}
 
