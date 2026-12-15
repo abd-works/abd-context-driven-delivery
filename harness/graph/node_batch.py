@@ -28,12 +28,14 @@ class NoServerToAnswer(LookupError):
 class EditAnswered:
     """What one edit of a batch did: the tool it called, and the change-log position its change was kept at, or the
     failure that stopped the batch at it. Its tool's answer is kept, and the batch answers only the last edit's, since
-    a node tool answers its whole model, which fifty edits would send fifty times."""
+    a node tool answers its whole model, which fifty edits would send fifty times; what the node it changed tells with
+    its answer (``PersistentNode.told_with_answer``) is answered for every edit."""
 
-    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None) -> None:
+    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None, told: dict[str, list[str]] | None = None) -> None:
         self._tool = tool
         self._position = position
         self._failure = failure
+        self._told = told or {}
         self.answered = answer
         """What the edit's tool answered; none for an edit that failed."""
         self.edited = edited
@@ -44,7 +46,7 @@ class EditAnswered:
         """This edit as a chat is sent it: the node it changed in place of its tool's answer, which for a node tool is
         its whole model, as a chat is sent one edit's answer (``PersistentNode.for_chat``); its answer when it noted no
         node."""
-        return EditAnswered(self._tool, self._position, self.answered if self.edited is None else self.edited, self._failure, self.edited)
+        return EditAnswered(self._tool, self._position, self.answered if self.edited is None else self.edited, self._failure, self.edited, self._told)
 
     @property
     @data_field
@@ -64,6 +66,13 @@ class EditAnswered:
         """The failure that stopped the batch at this edit, named by its kind and what it said; blank for one that
         succeeded."""
         return self._failure
+
+    @property
+    @data_field
+    def told(self) -> dict[str, list[str]]:
+        """What the node the edit changed tells that the edit left for the caller to look at, by the name of its field,
+        such as a member rename's `calls_left_alone`; empty for most edits."""
+        return dict(self._told)
 
 
 class BatchAnswered:
@@ -245,6 +254,7 @@ class NodeBatch:
         """The edit tool names made with arguments, answered as the tool answers it, or the failure it raised named."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall, ToolRequest
+        from harness.graph.persistent_node import PersistentNode
 
         host = self._call.request.mcp_host
         # Each edit notes the node it changed on the call being answered, the batch's, so it is read after each edit.
@@ -256,7 +266,10 @@ class NodeBatch:
             answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
             return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}")
-        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=self._call.edited)
+        edited = self._call.edited
+        # Taken as the edit is made, since a later edit of the same node leaves it telling its own.
+        told = edited.told_with_answer if isinstance(edited, PersistentNode) else None
+        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=edited, told=told)
 
 
 class _WritesTaken:

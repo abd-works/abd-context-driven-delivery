@@ -37,6 +37,7 @@ from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
+from cdd_guidance.practices.clean_engineering.model.member_overrides import with_overrides
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -51,7 +52,9 @@ _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
 # The kinds of node a class holds its members as.
 _MEMBER_KINDS = ("Property", "Operation")
 # The edits of a class's members its code is read again for.
-_MEMBER_EDITS = ("remove_member", "rename_member", "new_member", "edit_member", "move_member_before", "move_member_to")
+_MEMBER_EDITS = ("remove_member", "rename_member", "rename_override", "new_member", "edit_member", "move_member_before", "move_member_to")
+# The edits that give a member another name, its own and that of a member it overrides, which is renamed with it.
+_MEMBER_RENAMES = ("rename_member", "rename_override")
 # The edits that name, by its path, a member the class holds before the edit.
 _HELD_MEMBER_EDITS = tuple(edit for edit in _MEMBER_EDITS if edit != "new_member")
 # The edits that keep a member as it stands but for what they declare, made on a card as *MemberEdits* makes them.
@@ -336,24 +339,45 @@ class OoadClass(OoadNode):
 
     @mcp
     @agent_tool
+    @with_overrides
     @persisted
     def rename_member(self, member: str, name: str) -> OoadClass:
         """Call the property or operation at member, its path as the knowledge graph holds it, name: its card and its
         declaration rendered again with the member's new name by each format's adapter, and each place in code that calls
         or reads it on an object of this class, in its own class or any other file, as the graph's edges to it keep them
-        (*ClassReferences* ``callers_of``), written with name; answer the class (``PersistentNode.rendered``). A call
+        (*ClassReferences* ``callers_of``), written with name; answer the class (``PersistentNode.rendered``). The
+        member it overrides in a class this one extends, and every override of either, are renamed with it, with their
+        callers, each on its own class's card and in its code, since an override of another name overrides nothing. A call
         on an object whose class the code does not say, such as a parameter with no type hint, is left as it is and
-        named in the answer (``calls_left_alone``), so it is looked at before it fails. The name another of the class's
-        members has is refused (*MemberNotRenamable*)."""
+        named in the answer (``calls_left_alone``), so it is looked at before it fails; so is a member of
+        the same name in a class whose base the code does not say. The name another member of the class, or of a class it
+        extends or that extends it, has is refused (*MemberNotRenamable*)."""
         held = self._member_at(member)
         self.member_edits.refused_if_name_taken(held, name)
         # Found before any line is written, by the members as the code still names them.
-        callers, old = self.references.callers_of(self._in_code(held)), held.name
+        callers, old = self.references.callers_of(self._in_code(held), name), held.name
+        overrides = callers.overrides.members[1:] if callers is not None else []
+        if callers is not None:
+            self.member_edits.refused_if_overrides_taken(callers.overrides, name)
+        # By the class that declares each, since a file read again as the callers are written replaces the nodes.
+        self._overrides_left = [(callers.overrides.declaring(each).node_id, each.path) for each in overrides]
         renamed = self._member_rendered("rename_member", member=member, name=name)
-        if Format(self.lines_format).is_code:
+        if Format(self.lines_format).is_code or overrides:
             self.references.callers_renamed(callers, old, name)
         renamed._calls_left_alone = callers.left_alone if callers is not None else []
         return renamed
+
+    @persisted
+    def rename_override(self, member: str, name: str) -> OoadClass:
+        """Call the member at member, its path as the knowledge graph holds it, name, as the member it overrides, or that
+        overrides it, was just renamed with the callers of both (``rename_member``); answer the class."""
+        return self._member_rendered("rename_override", member=member, name=name)
+
+    def overrides_renamed(self, name: str) -> None:
+        """Rename the members just renamed here overrides or is overridden by, each an edit of its own class."""
+        for declaring, path in self.__dict__.pop("_overrides_left", []):
+            node = self.persisted_on.node(declaring)
+            OoadClass.from_graph_node(node, node.practice, node.source.file).rename_override(path, name)
 
     @property
     @data_field
@@ -362,6 +386,11 @@ class OoadClass(OoadNode):
         left with the old name: `work/use.py line 6: job.run()`, and each line of another card of the class that declares
         it. Look at each, and write the new name where the object is of this class. Empty after any other edit."""
         return self.__dict__.get("_calls_left_alone", [])
+
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        """The lines a member rename left with the old name, told for each edit of a batch too."""
+        return {"calls_left_alone": self.calls_left_alone} if self.calls_left_alone else {}
 
     def _in_code(self, member: "Node") -> "Node":
         """The member as the class's code declares it; itself when no code does."""
@@ -692,7 +721,7 @@ class OoadClass(OoadNode):
             read.member_put_on(read.member_of(arguments["declaration"]))
         elif operation == "set_bases":
             read.bases = list(arguments["bases"])
-        elif operation in ("remove_member", "rename_member"):
+        elif operation in ("remove_member", *_MEMBER_RENAMES):
             self._member_edited(read, operation, arguments)
         elif operation in (*_KEPT_MEMBER_EDITS, *_HANDED_OVER):
             self.member_edits.made_on(read, operation, arguments)
@@ -714,7 +743,7 @@ class OoadClass(OoadNode):
         has nothing of it to write (``span_is_card``), and by no code, which should declare the member."""
         if operation == "new_member":
             return bool(self.member_edits.held_name(read, arguments["declaration"]))
-        if operation not in ("remove_member", "rename_member"):
+        if operation not in ("remove_member", *_MEMBER_RENAMES):
             return super().span_holds_edit(read, operation, arguments)
         named, renamed = arguments["named_before"]["member"], arguments.get("name")
         written = self.names_written(read)
@@ -1378,7 +1407,7 @@ class OoadClass(OoadNode):
         """The path the member a rename, a removal or a move to another class was made on had before it; empty for a
         rename that leaves the member's path as it was, as one of its casing alone."""
         member = str(change.arguments.get("member", ""))
-        if change.operation == "rename_member":
+        if change.operation in _MEMBER_RENAMES:
             return member if Name(str(change.arguments["name"])).kebab != member.rpartition("/")[2] else ""
         return member if change.operation in ("remove_member", "move_member_to") else ""
 

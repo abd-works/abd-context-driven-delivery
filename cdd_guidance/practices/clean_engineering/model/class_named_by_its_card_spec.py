@@ -613,6 +613,41 @@ with description("a class added on a model document, whose code the chat's graph
         expect(self.project.text(_MODEL)).to(contain("## Parcel\n\nWhat is sent.\n\n------\n+ weight: int\n"))
 
 
+# Card e8ba6f4fecb3: a batch answers its last edit alone, so a member rename before it told nobody the calls it left with
+# the old name, and an override in a file the chat's graph had not read kept the old name without a word.
+_PARCELS = {
+    "tools/post/parcel.py": "class Parcel:\n    weight: int\n\n    def send(self) -> None:\n        pass\n",
+    "tools/post/crate.py": "from tools.post.parcel import Parcel as Sent\n\n\nclass Crate(Sent):\n    pass\n",
+    "tools/ship/barrel.py": "from tools.post.crate import Crate\n\n\nclass Barrel(Crate):\n    def send(self) -> None:\n        super().send()\n",
+    "tools/ship/dock.py": "from tools.ship.barrel import Barrel\n\n\ndef shipped(barrel: Barrel, other) -> None:\n    barrel.send()\n    other.send()\n",
+}
+
+
+with description("a member renamed before the last edit of a batch, its override in a file the chat's graph has not read"):
+    with before.all:
+        self.project = _ToolsProject(("markdown", "python"), files=_PARCELS)
+        named = {"file": "tools/post/parcel.py", "read_path": "tools/post/parcel"}
+        renames = [{"member": "tools/post/parcel/send", "name": "post"}, {"member": "tools/post/parcel/weight", "name": "mass"}]
+        self.answered = self.project.chat_call("graph.batch", edits=[{"tool": "ooad-class.rename_member", "arguments": {**named, **each}} for each in renames])
+        graph = ToolCall({}, self.project.root).session.session_graph.graph
+        self.by_names = graph.reads.opened_by_names
+        self.kept = [(change.operation, change.node_path) for change in graph.changes.after(0)]
+
+    with after.all:
+        OPEN_PROJECTS.close_all()
+
+    with it("should rename the override and each call with it"):
+        texts = {file: self.project.text(file) for file in _PARCELS}
+        renamed = {file: text.replace("send", "post").replace("other.post", "other.send").replace("weight", "mass") for file, text in _PARCELS.items()}
+        expect((self.by_names, texts)).to(equal((True, renamed)))
+
+    with it("should keep the override's rename as a change of its own"):
+        expect(self.kept).to(equal([("rename_member", "tools/post/parcel"), ("rename_override", "tools/ship/barrel"), ("rename_member", "tools/post/parcel")]))
+
+    with it("should tell the call it left alone with its own edit"):
+        expect([edit["told"] for edit in self.answered["edits"]]).to(equal([{"calls_left_alone": ["tools/ship/dock.py line 6: other.send()"]}, {}]))
+
+
 # Card f508b2f9cc7d: module.rename and module.set_dependencies with file="harness/process", the folder the graph read
 # the module from, took the folder for the file its lines are in: the rename was refused, and the dependencies asked
 # for the adapter of format ''.

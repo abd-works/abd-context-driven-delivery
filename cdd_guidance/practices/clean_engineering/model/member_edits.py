@@ -21,6 +21,7 @@ from harness.markdown.format import Format
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+    from cdd_guidance.practices.clean_engineering.model.member_overrides import MemberOverrides
     from harness.graph.graph import Node
     from harness.graph.location import Location
 
@@ -136,6 +137,16 @@ class MemberEdits:
         source = (taken or self._node).source
         raise MemberNotRenamable(self._class, renamed.name, name, f"{source.file}:{source.start_line}")
 
+    def refused_if_overrides_taken(self, overrides: "MemberOverrides", name: str) -> None:
+        """Refuse name for the members of overrides, which are renamed together, when the class of one holds it already,
+        or a class that one extends or that extends it does, whose member would then override theirs or be overridden by
+        it (*MemberNotRenamable*)."""
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable
+
+        if (taken := overrides.taken()) is not None:
+            member, declaring, held = taken
+            raise MemberNotRenamable(declaring, member.name, name, f"{held.source.file}:{held.source.start_line}")
+
     def refused_if_held(self, read: "OoadClass", declaration: str, members: Optional[MemberLines] = None) -> None:
         """Refuse the member declaration writes when read, the class as the file its tools name it by writes it, holds
         it already (*MemberAlreadyHeld*), naming the line that does: the graph's line for the member in that file, or,
@@ -170,7 +181,7 @@ class MemberEdits:
             written = members.added(self._class.member_of(arguments["declaration"]), MemberDeclaration.read(arguments["declaration"]).kind)
         elif operation == "remove_member":
             written = self._taken_off(members, arguments)
-        elif operation == "rename_member":
+        elif operation in ("rename_member", "rename_override"):
             written = members.renamed(self._held_as(members, arguments), arguments["name"])
         elif operation == "edit_member":
             declared = MemberDeclaration.read(arguments["declaration"], arguments.get("description", ""))

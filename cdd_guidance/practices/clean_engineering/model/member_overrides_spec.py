@@ -1,0 +1,99 @@
+"""An operation renamed together with its overrides, so none of them stops overriding without a word (card
+e8ba6f4fecb3)."""
+
+from expects import be_true, equal, expect
+from mamba import before, context, description, it
+
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotRenamable, OoadClass
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import ShopOnGraph, refused_with
+
+_JOB = "class Job:\n    def run(self) -> None:\n        pass\n"
+_HELD = "from work.job import Job as Work\n\n\nclass Held(Work):\n    pass\n"
+_LATE = "from work.held import Held\n\n\nclass Late(Held):\n    def run(self) -> None:\n        super().run()\n\n\nclass Soon(Held):\n    def run(self) -> None:\n        pass\n"
+_USE = "from work.held import Held\nfrom work.job import Job\nfrom work.late import Late, Soon\n\n\ndef used(job: Job, held: Held, late: Late, soon: Soon) -> None:\n    job.run()\n    held.run()\n    late.run()\n    soon.run()\n"
+_CARD = "# work\n\n## Job\n\n------\n+ name: str\n----\n+ run(): None\n\n## Late : Held\n\n------\n+ day: str\n----\n+ run(): None\n"
+_CARDED = "work/.context/work-model.md"
+_FILES = {"work/job.py": _JOB, "work/held.py": _HELD, "work/late.py": _LATE, "work/use.py": _USE, _CARDED: _CARD}
+# The class the rename is made on and the file it is named by: Job's operation, or Late's, which overrides it.
+_NAMED_BY = [("work/job", "work/job.py"), ("work/job", _CARDED), ("work/late", "work/late.py"), ("work/late", _CARDED)]
+_TRIP = "class Base:\n    pass\n\n\nclass Trip(Base, Exception):\n    def run(self) -> None:\n        pass\n"
+_LATE_GOING = {"work/job.py": _JOB, "work/late.py": "from work.job import Job\n\n\nclass Late(Job):\n    def go(self) -> None:\n        pass\n"}
+_TS = {
+    "work/job.ts": "export class Job {\n  run(): void {}\n}\n",
+    "work/late.ts": "import { Job } from './job';\n\nexport class Late extends Job {\n  run(): void {\n    super.run();\n  }\n}\n",
+}
+
+
+def _renamed(files: dict[str, str], path: str, by: str) -> tuple[dict[str, str], list[str]]:
+    """Each of files once `run` of the class at path is renamed by the file by, and the lines the answer names."""
+    shop = ShopOnGraph(files)
+    try:
+        answer = shop.edited(OoadClass, path, by, "rename_member", {"member": f"{path}/run", "name": "go"})
+        return {file: shop.text_of(file) for file in files}, answer.calls_left_alone
+    finally:
+        shop.removed()
+
+
+def _with_every_name_new(files: dict[str, str]) -> dict[str, str]:
+    return {file: text.replace("run(", "go(") for file, text in files.items()}
+
+
+with description("an operation renamed that other classes override"):
+    with context("by the code or the card of its class, or of an override"):
+        with before.all:
+            self.renamed = {by: _renamed(_FILES, *by) for by in _NAMED_BY}
+
+        with it("should be renamed with each override, their cards and their callers"):
+            expect({by: files for by, (files, _left) in self.renamed.items()}).to(equal(dict.fromkeys(_NAMED_BY, _with_every_name_new(_FILES))))
+
+        with it("should leave no call to look at"):
+            expect({by: left for by, (_files, left) in self.renamed.items()}).to(equal(dict.fromkeys(_NAMED_BY, [])))
+
+    with context("in TypeScript"):
+        with before.all:
+            self.files, self.left = _renamed(_TS, "work/late", "work/late.ts")
+
+        with it("should be renamed with each override"):
+            expect((self.files, self.left)).to(equal((_with_every_name_new(_TS), [])))
+
+with description("an operation renamed where the code does not tell what overrides it"):
+    with context("as a class extends what a call answers"):
+        with before.all:
+            files = {"work/job.py": _JOB, "work/odd.py": "def made():\n    return object\n\n\nclass Odd(made()):\n    def run(self) -> None:\n        pass\n"}
+            self.files, self.left = _renamed(files, "work/job", "work/job.py")
+
+        with it("should leave that class's alone and name it"):
+            expect((self.files["work/odd.py"].count("run"), self.left)).to(equal((1, ["work/odd.py line 6: def run(self) -> None:"])))
+
+    with context("as its class extends one from outside the code"):
+        with before.all:
+            _files, self.left = _renamed({"work/job.py": "from threading import Thread\n\n\nclass Job(Thread):\n    def run(self) -> None:\n        pass\n"}, "work/job", "work/job.py")
+
+        with it("should name the class, whose base may call the old name"):
+            expect(self.left).to(equal(["work/job.py line 4: class Job(Thread):"]))
+
+    with context("as its class satisfies a protocol without extending it"):
+        with before.all:
+            protocol = "from typing import Protocol\n\n\nclass Runs(Protocol):\n    def run(self) -> None: ...\n\n    def stop(self) -> None: ...\n"
+            job = _JOB + "\n    def stop(self) -> None:\n        pass\n"
+            self.files, self.left = _renamed({"work/runs.py": protocol, "work/job.py": job}, "work/job", "work/job.py")
+
+        with it("should name the protocol's"):
+            expect(self.left).to(equal(["work/runs.py line 5: def run(self) -> None: ..."]))
+
+    with context("as another class of one name extends something else"):
+        with before.all:
+            self.files, self.left = _renamed({"work/job.py": _JOB, "work/trip.py": _TRIP}, "work/job", "work/job.py")
+
+        with it("should neither be renamed there nor named"):
+            expect((self.files["work/trip.py"], self.left)).to(equal((_TRIP, [])))
+
+with description("an operation renamed to a name a class that extends its own has"):
+    with before.all:
+        self.refused, self.is_as_it_was = refused_with("rename_member", "work/job", "work/job.py", _LATE_GOING, member="work/job/run", name="go")
+
+    with it("should be refused, naming the line that would override it"):
+        expect((type(self.refused), "work/late.py:5" in str(self.refused))).to(equal((MemberNotRenamable, True)))
+
+    with it("should leave every file as it was"):
+        expect(self.is_as_it_was).to(be_true)

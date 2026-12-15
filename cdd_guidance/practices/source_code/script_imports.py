@@ -85,6 +85,16 @@ class ScriptImports:
         found = PythonImports(self._text, package) if file.suffix == ".py" else ScriptImportClauses(self._text, package, path_aliases(file, root))
         return list(dict.fromkeys(found.references()))
 
+    def renamed_on_import(self, file: Path) -> dict[str, str]:
+        """The name each class the file at file imports has in its own file, by the one the import gives it here:
+        `{"Work": "Job"}` for `from work.job import Job as Work` and `import { Job as Work } from './job'`."""
+        if " as " not in self._text:
+            return {}
+        python = file.suffix == ".py"
+        clauses = [names for _module, names in _PY_FROM_IMPORT.findall(self._text)] if python else [clause for _keyword, clause, _module in _JS_FROM.findall(self._text) if "{" in clause]
+        items = (_ALIAS.split(item.strip(" \t\n()\\").removeprefix("type ")) for names in clauses for item in (_PY_COMMENT.sub("", names) if python else names.partition("{")[2].partition("}")[0]).split(","))
+        return {parts[1].strip(): parts[0].strip() for parts in items if len(parts) == 2 and parts[0] != parts[1]}
+
     def lines_importing(self, name: str, file: Path) -> List[int]:
         """The lines, counted from 1, on which an import statement of the file at file names the class name it brings
         in: `from a.b import C` in Python, `import { C } from './x'` or `export { C } from` in a script, each line of a

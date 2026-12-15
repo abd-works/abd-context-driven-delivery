@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
+from cdd_guidance.practices.clean_engineering.model.member_overrides import MemberOverrides
 from cdd_guidance.practices.clean_engineering.model.member_reads import MemberReads, Whose
 
 if TYPE_CHECKING:
@@ -26,18 +27,22 @@ _MOST_DEEP = 4
 
 class MemberCallers:
     """The places in code that name member, one of the members of the class references finds the code of: ``places``, by
-    file, name it on an object of the class or give it its value, and ``left_alone`` may, but the code does not say."""
+    file, name it, or an override renamed with it (``overrides``), on an object of the class or give it its value, and
+    ``left_alone`` may, but the code does not say. The rename calls it name."""
 
-    def __init__(self, references: "ClassReferences", member: "Node") -> None:
+    def __init__(self, references: "ClassReferences", member: "Node", name: str = "") -> None:
         self._references = references
         self._member = member
+        self.overrides = MemberOverrides(references, member, name)
         self.places: dict[Path, set[CodePlace]] = {}
         self._left: dict[Path, set[CodePlace]] = {}
+        # The lines that declare a member no rename of this one can be told to reach, by file.
+        self._left_lines: dict[Path, set[int]] = {}
         # Why a file that may name the member could not be read, by file.
         self._unread: dict[Path, str] = {}
         self._names: dict[Path, CodeNames] = {}
         self._reads: dict[Path, MemberReads] = {}
-        files = references.files_naming_member(member.name)
+        files = references.files_naming_member(member.name, self.overrides.members)
         if self._is_field:
             references.files_giving_argument(member.name)
         # An edit of a member before this one changed the members the index holds, with no read to renew it.
@@ -47,6 +52,8 @@ class MemberCallers:
             self._find_named(file)
         self._follow_types()
         self._find_arguments()
+        for file, lines in self.overrides.lines_not_told.items():
+            self._left_lines.setdefault(file, set()).update(lines)
         self._carded = references.other_cards_naming(member.name)
 
     @property
@@ -80,9 +87,10 @@ class MemberCallers:
     @property
     def left_alone(self) -> list[str]:
         """Each line that names the member on an object the code does not say the class of, `work/use.py line 6:
-        job.run()`, and each that cards it on a second card of the class, the first hundred, then how many more there
+        job.run()`, or declares it where the code does not say whether it overrides the member, and each that cards it on a second card of the class, the first hundred, then how many more there
         are; then each file that could not be read."""
-        lines = [(file, line) for file in sorted(self._left) for line in sorted({place.line for place in self._left[file]})]
+        held = {file: {place.line for place in self._left.get(file, ())} | self._left_lines.get(file, set()) for file in (*self._left, *self._left_lines)}
+        lines = [(file, line) for file in sorted(held) for line in sorted(held[file])]
         lines = [*((file, line) for file, carded in self._carded.items() for line in carded), *lines]
         named = [f"{self._references.relative(file)} line {line}: {self._references.texts.of(file)[line - 1].strip()}" for file, line in lines[:_MOST_NAMED]]
         if rest := lines[_MOST_NAMED:]:
@@ -113,7 +121,7 @@ class MemberCallers:
     def _linked_lines(self) -> dict[Path, set[int]]:
         """The lines the graph's links to the member keep, every practice's, by file."""
         linked: dict[Path, set[int]] = {}
-        for edge in self._references.edges_to(self._member):
+        for edge in (edge for member in self.overrides.members for edge in self._references.edges_to(member)):
             if edge.named_on and edge.parent.source is not None:
                 linked.setdefault(self._references.file_at(edge.parent.source.file), set()).update(edge.named_on)
         return linked
@@ -126,7 +134,7 @@ class MemberCallers:
     def _reads_of(self, file: Path) -> MemberReads:
         if file not in self._reads:
             relative = self._references.relative(file)
-            self._reads[file] = MemberReads(self._names_in(file), relative, self._references.nodes_of(relative), self._index, self._member)
+            self._reads[file] = MemberReads(self._names_in(file), relative, self._references.nodes_of(relative), self._index, self.overrides.members)
         return self._reads[file]
 
     ## the arguments that give a field its value
@@ -136,11 +144,9 @@ class MemberCallers:
         value by name: as an object of the class, or of one extending it, is built, and as an object is copied with
         other values."""
         member = self._member
-        declaring = self._index.class_declaring(member) if self._is_field else None
-        if declaring is None or self._is_constructed(declaring):
-            return
+        declaring = [each for each in map(self._index.class_declaring, self.overrides.members if self._is_field else ()) if each is not None and not self._is_constructed(each)]
         copying: dict[Path, set] = {}
-        for built in (declaring, *self._index.subclasses_of(declaring)):
+        for built in dict.fromkeys(each for declared in declaring for each in (declared, *self._index.subclasses_of(declared))):
             importers, passing = self._references.importers_of(built.name, built.source.file)
             for file in (self._references.file_at(each) for each in {built.source.file, *importers}):
                 names = self._names_in(file)

@@ -86,11 +86,23 @@ class _EditedGraph:
         return {"map.md": [_MARKDOWN], "map.drawio": [_DRAWIO]}.get(path, [])
 
 
+class _NodeLeavingLines(PersistentNode):
+    """A node whose edit left lines as they were, which it tells with its answer."""
+
+    def __init__(self, left: list[str]) -> None:
+        self._left = left
+
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        return {"lines_left": self._left}
+
+
 class _Toolsets:
     """The checkout's toolsets as the MCP host answers each tool: an edit keeps one change in the log, adds its name as
     a line of the markdown file and of the drawing beside it, and passes each format; it answers whether its answer was
     put off. A tool named "missing" fails, one named "by hand" changes the markdown file by hand first, and one named
-    "drawn only" changes the markdown file by hand and writes only the drawing. A screen's tool fails as a node tool
+    "drawn only" changes the markdown file by hand and writes only the drawing. One named "leaves lines" notes a node
+    that tells the lines its edit left. A screen's tool fails as a node tool
     does whose practice the graph does not hold."""
 
     def __init__(self, graph: _EditedGraph, root: Path) -> None:
@@ -120,7 +132,7 @@ class _Toolsets:
             self._graph.changes.passed(written, position)
         # As a node tool notes the node it changed on the call being answered (PersistentNode.persist).
         if CALLS_BEING_ANSWERED.current is not None:
-            CALLS_BEING_ANSWERED.current.edited = {"story": call.arguments["name"]}
+            CALLS_BEING_ANSWERED.current.edited = _NodeLeavingLines([call.arguments["name"]]) if tool == "leaves lines" else {"story": call.arguments["name"]}
         return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
 
 
@@ -223,6 +235,17 @@ with description("a batch of node edits made in one call"):
 
         with it("should keep the last edit's whole answer for a view"):
             expect(self.answer.answer).to(equal({"named": "Two", "put_off": False}))
+
+    with context("that a chat's call makes, an edit before the last leaving lines its node tells"):
+        with before.each:
+            with CALLS_BEING_ANSWERED.answering(self.call):
+                self.answer = NodeBatch(self.graph, self.call).answered([_edit("One", "leaves lines"), _edit("Two")])
+
+        with it("should tell with each edit what its node tells"):
+            expect([edit.told for edit in self.answer.edits]).to(equal([{"lines_left": ["One"]}, {}]))
+
+        with it("should send a chat the same"):
+            expect([edit.told for edit in self.answer.for_chat(self.call).edits]).to(equal([{"lines_left": ["One"]}, {}]))
 
     with context("that an edit fails part way"):
         with before.each:

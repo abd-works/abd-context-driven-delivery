@@ -458,6 +458,7 @@ class CodeFile:
         # or inherits under each name with the classes it extends, each worked out once for the read: linking a refresh
         # that relinked 905 files asked for them millions of times (card 2f5349326f11).
         self._classes_meant: dict[str, "Node | None"] = {}
+        self._renamed_on_import: dict[str, str] | None = None
         self._functions_meant: dict[str, "Node | None"] = {}
         self.members_meant: dict[tuple[int, str], tuple["Node", "Node | None"]] = {}
         self.bases_meant: dict[int, tuple["Node", "list[Node]"]] = {}
@@ -470,11 +471,21 @@ class CodeFile:
         return self._causes
 
     def class_named(self, name: str) -> "Node | None":
-        """The class this file means by name: the one it declares, else the one it imports; none when it names
-        neither."""
+        """The class this file means by name: the one it declares, else the one it imports, by that name or as it
+        (`import Job as Work`); none when it names neither."""
         if name not in self._classes_meant:
-            self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name)
+            imported = self._imported_as(name)
+            if imported is None:
+                self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name)
+            else:
+                self._classes_meant[name] = self._passed_on(self._index.classes_named(imported), imported, frozenset({self.relative}))
         return self._classes_meant[name]
+
+    def _imported_as(self, name: str) -> str | None:
+        """The name the class this file imports as name has in its own file; none when no import renames one to it."""
+        if self._renamed_on_import is None:
+            self._renamed_on_import = ScriptImports(self._index.answers.text_of(self.relative)).renamed_on_import(Path(self.relative))
+        return self._renamed_on_import.get(name)
 
     def function_named(self, name: str) -> "Node | None":
         """The module function this file means by name: its own, else the one it imports."""

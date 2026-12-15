@@ -1485,6 +1485,13 @@ class PersistentNode(ModelNode):
             return self._made_on._edited
         return self._added if self._added is not None else self
 
+    @property
+    def told_with_answer(self) -> dict[str, list[str]]:
+        """What the edit just made of it left for its caller to look at, by the name of its field that says it, such as
+        the lines a rename left with the old name; nothing for most kinds. A batch of edits tells it with each edit
+        (``EditAnswered.told``), since it answers the last edit's node alone."""
+        return {}
+
     def for_chat(self, call: ToolCall) -> object:
         """What a chat's call that answered this node is sent in its place (``McpHost.answer_for_chat``): the node the
         call edited (``ToolCall.edited``), as an edit tool answers its whole model, such as a story's

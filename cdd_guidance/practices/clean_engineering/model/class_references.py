@@ -155,7 +155,7 @@ class ClassReferences:
             kept.setdefault(file, _called(held.get("classes", []), old))
         # A graph opened by names keeps the imports of the files it has read alone: the others say theirs themselves.
         for file in self._unread_naming(_imports_naming(old)):
-            kept[self.relative(file)] = _called(ScriptImports(self._text_of(file)).class_references(file, self._root), old)
+            kept[self.relative(file)] = _called(ScriptImports(self.text_of(file)).class_references(file, self._root), old)
         for practice in self._persisted_on.practices.opened.values():
             for spec in practice.reading.in_graph.nodes(_SPEC):
                 if spec.has_fact(_IMPORTED_BY_SPEC):
@@ -164,21 +164,22 @@ class ClassReferences:
 
     ## a member's callers
 
-    def callers_of(self, member: "Node") -> "MemberCallers | None":
-        """Where code calls or reads member, one of the class's members, on an object of the class, and where the code
-        does not say whether it does (*MemberCallers*); none when the graph reads no code."""
+    def callers_of(self, member: "Node", name: str = "") -> "MemberCallers | None":
+        """Where code calls or reads member, one of the class's members, or an override of it, on an object of the class,
+        and where the code does not say whether it does (*MemberCallers*), found to call it name; none when the graph
+        reads no code."""
         # Reading code imports this practice's model, so it is imported once the model is.
         from cdd_guidance.practices.clean_engineering.model.member_callers import MemberCallers
 
-        return MemberCallers(self, member) if self.code_index is not None else None
+        return MemberCallers(self, member, name) if self.code_index is not None else None
 
-    def files_naming_member(self, name: str) -> list[Path]:
+    def files_naming_member(self, name: str, declaring: "Iterable[Node]") -> list[Path]:
         """Each file of the class's languages whose text names a member called name on an object, and those that declare
-        the class, whose text an edit before this one may not have written yet. A graph opened by names reads them
+        the class, whose text an edit before this one may not have written yet, or one of declaring. A graph opened by names reads them
         first, so only the files that may hold a caller are read."""
         named = re.compile(rf"\.\s*{re.escape(name)}(?![\w$])")
-        own = {self._root / self._places[format].file for format in self.code_formats}
-        files = [path for path in self._code_files if path in own or named.search(self._text_of(path))]
+        own = {*(self._root / self._places[format].file for format in self.code_formats), *(self._root / each.source.file for each in declaring)}
+        files = [path for path in self._code_files if path in own or named.search(self.text_of(path))]
         self.read(files)
         return files
 
@@ -188,11 +189,11 @@ class ClassReferences:
         extending = [self._node.name]
         for each in extending:
             for path in self._unread_naming(re.compile(rf"\bclass\s+\w+\s*\([^)]*\b{re.escape(each)}\b")):
-                extending += [found for found in re.findall(rf"\bclass\s+(\w+)\s*\([^)]*\b{re.escape(each)}\b", self._text_of(path)) if found not in extending]
+                extending += [found for found in re.findall(rf"\bclass\s+(\w+)\s*\([^)]*\b{re.escape(each)}\b", self.text_of(path)) if found not in extending]
         built = re.compile(rf"\b(?:{'|'.join(map(re.escape, extending))}|_?replace)\b")
         giving = self._unread_naming(re.compile(rf"\b{re.escape(name)}\s*=(?!=)"))
         declaring = self._unread_naming(re.compile(rf"\bclass\s+(?:{'|'.join(map(re.escape, extending[1:]))})\b")) if extending[1:] else []
-        self.read([*declaring, *(path for path in giving if built.search(self._text_of(path)))])
+        self.read([*declaring, *(path for path in giving if built.search(self.text_of(path)))])
 
     def read(self, files: Iterable[Path]) -> bool:
         """Have a graph opened by names read each of files it has not read; whether there was one."""
@@ -205,9 +206,9 @@ class ClassReferences:
         it: in a type hint, in what the name is given, or in what an operation of that name answers."""
         if not self._persisted_on.reads.opened_by_names:
             return []
-        typed = (next(filter(None, found.group("hint", "given", "answered")), "") for found in _TYPED.finditer(self._text_of(file)) if found.group("name") in names)
+        typed = (next(filter(None, found.group("hint", "given", "answered")), "") for found in _TYPED.finditer(self.text_of(file)) if found.group("name") in names)
         words = {word for said in typed for word in _WORD.findall(said)}
-        references = ScriptImports(self._text_of(file)).class_references(file, self._root)
+        references = ScriptImports(self.text_of(file)).class_references(file, self._root)
         found = [self._root / each for reference in references if words & {reference.name, *reference.names()} for each in reference.files()]
         return [path for path in dict.fromkeys(found) if path.is_file() and self._is_unread(path)]
 
@@ -215,6 +216,10 @@ class ClassReferences:
         """Each edge of a graph's, from any practice, that reaches member."""
         for practice in self._persisted_on.practices.opened.values():
             yield from practice.reading.in_graph.edge_index.reaching(member)
+
+    def edges_from(self, declared: "Node") -> "Iterable[Edge]":
+        """Each edge of its own practice's graph that leaves declared."""
+        return declared.practice.reading.in_graph.edge_index.leaving(declared)
 
     def extended_by(self, declared: "Node") -> "list[Node]":
         """The classes declared, a class of the code, extends."""
@@ -233,7 +238,7 @@ class ClassReferences:
         found: dict[Path, list[int]] = {}
         for path in self._model_documents:
             is_card = False
-            for at, line in enumerate(self._text_of(path).split("\n"), 1):
+            for at, line in enumerate(self.text_of(path).split("\n"), 1):
                 if line.startswith("#"):
                     is_card = heading.match(line) is not None and (held is None or (self.relative(path), at) != (held.file, held.line))
                 elif is_card and named.match(line):
@@ -256,7 +261,15 @@ class ClassReferences:
         suffixes = {Format(format).extension for format in self.code_formats}
         return [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes]
 
-    def _text_of(self, path: Path) -> str:
+    def code_texts(self) -> Iterator[tuple[Path, str]]:
+        """Each file of the class's languages with its text."""
+        return ((path, self.text_of(path)) for path in self._code_files)
+
+    @property
+    def is_opened_by_names(self) -> bool:
+        return self._persisted_on.reads.opened_by_names
+
+    def text_of(self, path: Path) -> str:
         if path not in self._searched:
             self._searched[path] = path.read_text(encoding="utf-8", errors="replace")
         return self._searched[path]
@@ -271,13 +284,13 @@ class ClassReferences:
         """Each file of the class's languages not read yet whose text naming finds."""
         if not self._persisted_on.reads.opened_by_names:
             return []
-        return [path for path in self._code_files if naming.search(self._text_of(path)) and self._is_unread(path)]
+        return [path for path in self._code_files if naming.search(self.text_of(path)) and self._is_unread(path)]
 
     def _unimported_read(self, name: str) -> None:
         """Have a graph opened by names read each file whose code names the class called name and imports nothing of
         that name, since only the graph's links say whether it means this class."""
         named = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
-        self.read(path for path in self._unread_naming(named) if not _called(ScriptImports(self._text_of(path)).class_references(path, self._root), name) and named.search(self.names_in(path).code))
+        self.read(path for path in self._unread_naming(named) if not _called(ScriptImports(self.text_of(path)).class_references(path, self._root), name) and named.search(self.names_in(path).code))
 
     def declaring_files_read(self, folder: str) -> None:
         """Have a graph opened by names read each code file under folder, by its path from the project, whose text
@@ -285,7 +298,7 @@ class ClassReferences:
         declaring = re.compile(rf"\b(?:class|interface|enum|struct|record)\s+{re.escape(self._node.name)}\b")
         suffixes = {Format(format).extension for format in self._node.practice.formats if Format(format).is_code}
         under = [path for path in GraphSources(self._persisted_on).files if path.suffix in suffixes and path.is_relative_to(self._root / folder)]
-        self.read(path for path in under if declaring.search(self._text_of(path)))
+        self.read(path for path in under if declaring.search(self.text_of(path)))
 
     def importing_files(self) -> set[Path]:
         """Each file that imports the class, or one passing it on, from a file of its languages that declares it."""

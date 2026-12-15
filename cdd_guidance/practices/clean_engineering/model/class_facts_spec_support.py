@@ -267,6 +267,9 @@ class ShopOnGraph(FileOnGraph):
         written_after = Format(node.lines_format).is_code and not node._writes_own_lines(tool)
         for format in [*([node.lines_format] if written_after else []), *others]:
             assert node.lines_written_in(format, change), f"{format} was not written"
+        for declaring, path in answered.__dict__.pop("_overrides_left", []):
+            override = self.practice.reading.graph.node(declaring)
+            self.edited(OoadClass, override.path, override.source.file, "rename_override", {"member": path, "name": arguments["name"]})
         return answered
 
 

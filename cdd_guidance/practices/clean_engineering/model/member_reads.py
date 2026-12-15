@@ -38,14 +38,15 @@ class Whose(Enum):
 
 class MemberReads:
     """The places of the code file at relative, from the source root, that name a member, read by index: names is the
-    file's code, nodes are every practice's nodes written in it, and member is the one asked about."""
+    file's code, nodes are every practice's nodes written in it, and members are the one asked about and its overrides."""
 
-    def __init__(self, names: CodeNames, relative: str, nodes: "Iterable[Node]", index: "CodeIndex", member: "Node") -> None:
+    def __init__(self, names: CodeNames, relative: str, nodes: "Iterable[Node]", index: "CodeIndex", members: "list[Node]") -> None:
         self._names = names
         self._relative = relative
         self._nodes = list(nodes)
         self._index = index
-        self._member = member
+        self._members = members
+        self._member = member = members[0]
         self._callers = [node for node in self._nodes if node.type in _MEMBERS and node.practice is member.practice]
         self._classes = [node for node in self._nodes if node.type == "OoadClass" and node.practice is member.practice and node.name != MODULE_FUNCTION_HOLDER]
         # Each reading of the file, by what its lines give each local and by the caller read.
@@ -103,15 +104,30 @@ class MemberReads:
             self._is_type_unread = True
         if read is None or read.holder is None:
             return Whose.ANOTHERS if read is not None and read.cause in ("", ON_OUTSIDE_OBJECTS) else Whose.NOT_TOLD
+        if read.member is None and self._is_base_not_told(read.holder):
+            return Whose.NOT_TOLD
         if read.member is not None and self._is_member(read.member):
             return Whose.ITS_CLASS
         # An object a wider class or a protocol types may be one of the class.
         return Whose.EITHER if any(self._is_member(each) for each in read.others) else Whose.ANOTHERS
 
+    def _is_base_not_told(self, holder: "Node") -> bool:
+        """Whether holder, which declares no member of the name, or a class it extends, extends one the code does not
+        tell, which may be the member's."""
+        line = [holder]
+        for each in line:
+            file = self._index.file(each.source.file)
+            for base in (str(base).split("[")[0].split("<")[0].strip() for base in each.get_fact("bases") or []):
+                held = file.class_named(base)
+                if held is None and not file.receiver_causes.is_outside(base):
+                    return True
+                if held is not None and held not in line:
+                    line.append(held)
+        return False
+
     def _is_member(self, node: "Node") -> bool:
-        """Whether node is the member, of which a getter keeps two nodes, its property and its operation."""
-        asked = self._member
-        return node is asked or (node.name, node.get_fact("owner"), node.source.file) == (asked.name, asked.get_fact("owner"), asked.source.file)
+        """Whether node is one of the members, of which a getter keeps two nodes, its property and its operation."""
+        return any(node is asked or (node.name, node.get_fact("owner"), node.source.file) == (asked.name, asked.get_fact("owner"), asked.source.file) for asked in self._members)
 
     ## one value read
 
