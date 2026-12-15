@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -221,6 +222,30 @@ class DomainOnGraph(FileOnGraph):
 
     def edited(self, path: str, tool: str, *arguments: Any, **named: Any) -> None:
         getattr(self.tools_of(path), tool)(*arguments, **named)
+
+    def failure_writing(self, file: str, path: str, tool: str, *arguments: Any) -> Exception | None:
+        """What the edit fails with when the system refuses each write of file, as it does one another program holds
+        open; None when the edit did not fail."""
+        texts = self.practice.reading.graph.file_texts
+        write = texts.write
+
+        def refusing(written: Path, lines: list[str]) -> None:
+            if Path(written).resolve() == (self.root / file).resolve():
+                raise PermissionError(13, "the file is held open", str(written))
+            write(written, lines)
+
+        texts.write = refusing
+        try:
+            self.edited(path, tool, *arguments)
+        except Exception as failed:  # noqa: BLE001 - the spec asks which failure it is
+            return failed
+        finally:
+            texts.write = write
+        return None
+
+    def texts(self) -> dict[str, str]:
+        """The domain model, the code and each bounded context's file as they are now, by path."""
+        return {file: (self.root / file).read_text(encoding="utf-8") for file in (DOCUMENT, *self._code, *_CONTEXT_FILES) if (self.root / file).is_file()}
 
 
 class DomainOpenedByNames(DomainOnGraph):

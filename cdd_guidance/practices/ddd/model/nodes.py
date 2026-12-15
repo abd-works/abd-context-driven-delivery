@@ -538,10 +538,12 @@ class Aggregate(SectionNode, Module):
                 beside = sections.card(self._line_of(add.sibling)) if add.sibling is not None and add.sibling.type in BUILDING_BLOCK_KINDS else None
                 described.put_card(card, beside)
 
-        code = parts.code_file
-        self.document_edited(f"new_{Name(add.kind).snake}", edit)
-        if code and add.kind in DECLARED_BESIDE_THE_AGGREGATE:
-            BlockInCode(self._graph_node, code).declared(card, place)
+        code = parts.code_file if add.kind in DECLARED_BESIDE_THE_AGGREGATE else ""
+        in_code = BlockInCode(self._graph_node, code).checked() if code else None
+        with self.files_together([code] if code else []).or_put_back():
+            self.document_edited(f"new_{Name(add.kind).snake}", edit)
+            if in_code is not None:
+                in_code.declared(card, place)
         self._added = next(each for each in self.persisted_on.edges.direct_children(self._graph_node) if each.local_name == Name(add.name).kebab)
         return self._added
 

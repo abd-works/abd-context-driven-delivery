@@ -4,9 +4,11 @@ draw.io and whiteboard drawings, and on the knowledge graph. A factory creates o
 is designed at the tactics fidelity, and is left off the aggregate view, the model fidelity's drawing, unless code
 already declares it (``aggregate-view-only``)."""
 
-from expects import be_below, contain, equal, expect
+from expects import be_below, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
+from cdd_guidance.practices.ddd.model.block_in_code import BlockInCode
 from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
 from harness.guidance.node_tools import PracticeNodeTools
 
@@ -36,6 +38,9 @@ class GiftFactory:
     def create(self) -> Order:
         raise NotImplementedError
 '''
+# What a person writes below the last class of Order's code: a comment on it, and a function under a decorator of its own.
+_COMMENT = "a line keeps only its title"
+_DECORATED = "\n\n@cached\ndef titles() -> list[Title]:\n    return []\n"
 
 
 with description("the factories of an aggregate") as self:
@@ -270,3 +275,59 @@ with description("the factories of an aggregate") as self:
 
             with it("should leave its card and its class as they were"):
                 expect((self.shop.text, self.shop.code)).to(equal((BOOKSHOP, _ORDER_PY_WITH_FACTORY)))
+
+        with context("with a factory added below a comment on its last class and above a decorated function"):
+            with before.all:
+                self.edited = EditedShop("ordering/order", "new_factory", "GiftFactory", code=f"{ORDER_PY}    # {_COMMENT}\n# {_COMMENT}\n{_DECORATED}", formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should declare it between them, the comment under its class and the decorator over its function"):
+                expect(self.edited.shop.code).to(equal(f"{ORDER_PY}    # {_COMMENT}\n# {_COMMENT}\n{_GIFT_FACTORY_PY}{_DECORATED}"))
+
+        with context("with a factory added that its code cannot be written with"):
+            with before.all:
+                self.shop = DomainOnGraph(code=ORDER_PY, formats=BOTH_FILES)
+                self.before = self.shop.texts()
+                self.failure = self.shop.failure_writing(CODE, "ordering/order", "new_factory", "GiftFactory")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should leave the domain model as it was"):
+                expect((type(self.failure).__name__, self.shop.texts())).to(equal(("EditNotSaved", self.before)))
+
+            with it("should leave the knowledge graph holding what a read of both files gives"):
+                expect(self.shop.held).to(equal(self.shop.read_afresh))
+
+        with context("with a factory its code declares moved to an aggregate whose code cannot be written"):
+            with before.all:
+                self.shop = DomainOnGraph(code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES, basket_code=BASKET_PY)
+                self.before = self.shop.texts()
+                self.failure = self.shop.failure_writing(BASKET_CODE, "ordering/order/order-factory", "move_under", "ordering/basket")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should leave the domain model and the code of both aggregates as they were"):
+                expect((type(self.failure).__name__, self.shop.texts())).to(equal(("EditNotSaved", self.before)))
+
+            with it("should leave the knowledge graph holding what a read of every file gives"):
+                expect(self.shop.held).to(equal(self.shop.read_afresh))
+
+        with context("with a factory added to a code file that declares none of its classes"):
+            with it("should refuse it, naming the file and the aggregate"):
+                shop = DomainOnGraph(code=ORDER_PY, formats=BOTH_FILES, basket_code=BASKET_PY)
+                expect(lambda: BlockInCode(shop.node("ordering/order"), BASKET_CODE).checked()).to(raise_error(AggregateRuleBroken, contain(BASKET_CODE, "ordering/order")))
+                shop.removed()
+
+        with context("with a factory renamed whose name another class of its file shares"):
+            with before.all:
+                self.edited = EditedShop("ordering/order/order-factory", "rename", "OrderMaker", code=f"{_ORDER_PY_WITH_FACTORY}\n\nclass OrderFactory:\n    pass\n", formats=BOTH_FILES)
+
+            with after.all:
+                self.edited.shop.removed()
+
+            with it("should have the classes beside it name the other class as they did"):
+                expect(self.edited.shop.node("ordering/order/order").get_fact("peer_names")).to(equal(["Order", "OrderLine", "OrderMaker", "OrderFactory"]))

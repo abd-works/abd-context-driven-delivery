@@ -9,7 +9,7 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 from __future__ import annotations
 
 import re
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
 from harness.annotations.name import Name
@@ -37,6 +37,7 @@ from cdd_guidance.practices.ddd.model.block_in_code import BlockClassMove
 from cdd_guidance.practices.ddd.model.block_links import LINKS_OF_KIND, LinkChange, variable_of
 from cdd_guidance.practices.ddd.model.code_members import MembersInCode
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
+from cdd_guidance.practices.ddd.model.files_written_together import FilesWrittenTogether
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 
 if TYPE_CHECKING:
@@ -134,6 +135,13 @@ class DomainNode(PersistentNode):
         if place is None or not reading.document_edited(node, place.file, lambda sections: edit(sections, place.line), taken):
             raise OwnLinesNotWritten(self, operation)
         return self
+
+    def files_together(self, others: list[str]) -> FilesWrittenTogether:
+        """The document that describes this node and others, files an edit of it writes too, by their paths from the
+        practice's root, kept as they are so an edit that fails partway puts them back (*FilesWrittenTogether*)."""
+        place = self._graph_node.practice.reading.document_place(self._graph_node)
+        written = [*([place.file] if place is not None else []), *others]
+        return FilesWrittenTogether(self.persisted_on, [Path(self._source_root) / file for file in written])
 
     def part_at(self, path: str) -> PersistentNode:
         """The node at path written in this node's file (``PersistentNode.part_at``), else the node at path that the
@@ -460,7 +468,8 @@ class DomainClass(DomainNode, OoadClass):
         ``move_under`` tool, whether the document or the code that declares it names it; the class code declares it as
         goes with it to the code that declares parent's classes (*BlockClassMove*). A move that takes an aggregate's
         only root from its parts, puts a second root or repository in parent, or leaves its class no file to go to, is
-        refused before any line is written (*AggregateRuleBroken*, *ClassNotMovable*)."""
+        refused before any line is written (*AggregateRuleBroken*, *ClassNotMovable*); one that fails partway puts its
+        card and each code file back (*FilesWrittenTogether*)."""
         node = self._graph_node
         place = node.practice.reading.document_place
         card_place = place(node)
@@ -483,10 +492,11 @@ class DomainClass(DomainNode, OoadClass):
         def taken() -> None:
             MovedInGraph(node.practice.reading.in_graph, node.source.file).made_under(node, move.parent, move.sibling)
 
-        self.document_edited("move_under", edited, taken)
-        if class_move is not None:
-            class_move.made(left, joined)
-            self._added = self._block_read_again(f"{move.parent.path}/{node.local_name}", card_place.file)
+        with self.files_together(class_move.files if class_move is not None else []).or_put_back():
+            self.document_edited("move_under", edited, taken)
+            if class_move is not None:
+                class_move.made(left, joined)
+                self._added = self._block_read_again(f"{move.parent.path}/{node.local_name}", card_place.file)
         return self
 
     def _class_move_let(self, move: NodeMove) -> "BlockClassMove | None":
@@ -556,9 +566,8 @@ class DomainClass(DomainNode, OoadClass):
         declaration in code (``_span_rendered``), every line the rename does not change as it was. The class code
         declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it; and on a
         card, each card whose members are typed by the block names it name too (``_references_renamed_on_cards``); in
-        code, each class beside it names it name among its peers (``_peers_renamed``)."""
+        code, each class beside it names it name among its peers as its references are (``references_renamed``)."""
         format = self._format_of(lines)
-        old = self._graph_node.name
         if not self._span_rendered(format, lines.place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
         declared = self._declared_class
@@ -566,12 +575,10 @@ class DomainClass(DomainNode, OoadClass):
             NodeNames(declared.practice.reading.in_graph).call(declared, name)
         if format == "markdown":
             self._references_renamed_on_cards(name)
-        elif Format(format).is_code and declared is not None:
-            self._peers_renamed(declared.source.file, old, name)
 
     def references_renamed(self, format: str, old: str, new: str) -> None:
-        """Write new in place of old wherever format's code names the block, as any class does; in code its tools did
-        not name it by, each class beside it names it new among its peers too (``_peers_renamed``)."""
+        """Write new in place of old wherever format's code names the block, as any class does; in the code that
+        declares it, each class beside it names it new among its peers too (``_peers_renamed``)."""
         super().references_renamed(format, old, new)
         declared = self._declared_class
         if Format(format).is_code and declared is not None:
@@ -580,15 +587,21 @@ class DomainClass(DomainNode, OoadClass):
     def _peers_renamed(self, file: str, old: str, name: str) -> None:
         """Have each block of its aggregate that file, its code, declares, and the class it is declared as, name it name
         among the classes beside it in that file (``peer_names``), where they named it old, as a read of the renamed
-        code names them."""
+        code names them: another class of the file called old keeps its name, its place among the peers told by the
+        line each is declared on."""
         index = self._graph_node.practice.reading.in_graph.edge_index
         aggregate = index.direct_parent(self._graph_node)
         blocks = [each for each in index.direct_children(aggregate) if each.source is not None and each.source.file == file] if aggregate is not None else []
         declared = [edge.child for block in blocks for edge in index.leaving(block) if edge.kind == "isA"]
+        renamed = self._declared_class
+        sharing = [each for each in renamed.practice.reading.in_graph.nodes("OoadClass") if each.name == old and each.source is not None and each.source.file == file]
+        above = sum(1 for each in sharing if each.source.start_line < renamed.source.start_line)
         for node in (*blocks, *declared):
-            peers = node.get_fact("peer_names") or []
-            if old in peers:
-                node.set_fact("peer_names", [name if peer == old else peer for peer in peers])
+            peers = list(node.get_fact("peer_names") or [])
+            at = [index for index, peer in enumerate(peers) if peer == old]
+            if above < len(at):
+                peers[at[above]] = name
+                node.set_fact("peer_names", peers)
 
     def _format_of(self, lines: "NodeLines") -> str:
         """The format that writes lines' file: the format of the block's place there, or its own file's."""

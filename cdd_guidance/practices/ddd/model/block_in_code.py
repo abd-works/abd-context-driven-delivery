@@ -11,15 +11,22 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import Modu
 from cdd_guidance.practices.clean_engineering.model import joined_module_path
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import MODULE_LINE
+from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
+from harness.graph.location import Location
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
+    from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
 
 # The building blocks a tool adds whose class the card writes whole, so code declares them beside the aggregate's
 # classes as they are added: what a factory creates and what a specification judges are its members' types.
 DECLARED_BESIDE_THE_AGGREGATE = ("Factory", "Specification")
+
+
+# What a comment line opens with in the languages that declare a block.
+_COMMENT_MARKS = ("#", "//")
 
 
 class BlockInCode:
@@ -39,17 +46,30 @@ class BlockInCode:
         last = self._last_class()
         format = Format.from_extension(Path(self._code).suffix).name
         written = OoadClass.from_graph_node(last, last.practice, self._code)._written_by(format)
-        lines = written.declaration_lines(written.persisted_on.file_texts, None)
+        texts = written.persisted_on.file_texts
+        lines = written.declaration_lines(texts, Location(self._code, last.source.start_line, self._end_with_comments(texts, last.source)))
         lines.put_after(self._class_lines(card, place, last.practice.formats.adapter_class(format)))
         root = Path(self._aggregate.practice.reading.in_graph.source_root)
         document = self._aggregate.practice.reading.document_place(self._aggregate).file
         written.persisted_on.reads.refresh([str(root / self._code), str(root / document)], apart=False, checks=False)
 
     def _last_class(self) -> Node:
-        """The class the code declares last of the aggregate's blocks, each joined to its class by `isA`."""
+        """The class the code declares last of the aggregate's blocks, each joined to its class by `isA`; refused when
+        it declares none (*AggregateRuleBroken*), since the new block's class then has no place in it."""
         index = self._aggregate.practice.reading.in_graph.edge_index
         declared = [edge.child for part in index.direct_children(self._aggregate) for edge in index.leaving(part) if edge.kind == "isA" and edge.child.source is not None and edge.child.source.file == self._code]
+        if not declared:
+            raise AggregateRuleBroken(f"declaring a class of {self._aggregate.path}", f"{self._code} declares no class of {self._aggregate.path} to declare it after")
         return max(declared, key=lambda each: each.source.end_line)
+
+    def _end_with_comments(self, texts: FileTexts, span: Location) -> int:
+        """The last line of the comments written just under the class at span, which are its own; the class's last line
+        when none is, or when they stand just over what comes next, whose comments they are then."""
+        lines = texts.of(Path(self._aggregate.practice.reading.in_graph.source_root) / self._code)
+        end = span.end_line
+        while end < len(lines) and lines[end].strip().startswith(_COMMENT_MARKS):
+            end += 1
+        return end if end == len(lines) or not lines[end].strip() else span.end_line
 
     @staticmethod
     def _class_lines(card: DomainClass, place: list[str], adapter: type) -> list[str]:
@@ -58,6 +78,12 @@ class BlockInCode:
         model = adapter()
         module = model.load_module(Module(joined_module_path(place), 1))
         return model.render_class(card.write_into(module, place), [], model)
+
+    def checked(self) -> BlockInCode:
+        """This block's place in the code, once the code is found to declare a class of the aggregate to put it after,
+        before any line is written (*AggregateRuleBroken*)."""
+        self._last_class()
+        return self
 
 
 class BlockClassMove:
@@ -69,6 +95,11 @@ class BlockClassMove:
     def __init__(self, declared: Node, code: str) -> None:
         self._declared = OoadClass.from_graph_node(declared, declared.practice)
         self._move = ClassMove(self._declared, code)
+
+    @property
+    def files(self) -> list[str]:
+        """Each code file the move may write (``ClassMove.files``)."""
+        return self._move.files
 
     def checked(self) -> BlockClassMove:
         """This move, once nothing refuses the class's before a line is written (*ClassNotMovable*)."""
