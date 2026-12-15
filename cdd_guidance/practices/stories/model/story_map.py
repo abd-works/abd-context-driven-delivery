@@ -47,7 +47,7 @@ from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .step_terms import StepTerms, TermNotInStep
 from .story_copies import StoryCopies
 from .story_map_files import source_at
-from .outline_runs import OutlineRuns
+from .outline_runs import OutlineRuns, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
@@ -836,7 +836,11 @@ class StoryNode(PersistentNode, ABC):
         node, as the knowledge graph holds them before an edit moves or removes them, by format."""
         opened = self.story_map.opened
         formats = [format for format in self.formats_active if Format(format).is_code]
-        return {format: [[block for each in (part, *getattr(part, "ands", [])) for block in opened.story_test_blocks(each.read_path, format)] for part in parts] for format in formats}
+        return {format: [[block for each in (part, *getattr(part, "ands", [])) for path in each.paths_in_code(format) for block in opened.story_test_blocks(path, format)] for part in parts] for format in formats}
+
+    def paths_in_code(self, format: str) -> List[str]:
+        """The path of each node a story test of format writes it as: its own."""
+        return [self.read_path]
 
     def _blocks_held(self, format: str) -> List[List["StoryTestBlock"]]:
         """The blocks the node, and the node it moved before, were written as in format before the edit moved or
@@ -1542,6 +1546,14 @@ class Step(CodeHeld):
         return True
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
+        """Write the step's edit in each story test of format that writes it (``_edit_put_in_code``), and, for a step of
+        an outline, in the scenario a story test writes for each row of its Examples table (*OutlineRuns*
+        ``step_edited``); whether it was written in each."""
+        written = self._edit_put_in_code(format, change)
+        outline = next((each for each in self.scenarios_edited() if isinstance(each, Scenario) and each.is_outline), None)
+        return (outline is None or outline.runs_in(format).step_edited(outline, change, self)) and written
+
+    def _edit_put_in_code(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each block the story tests of format write it as: what it says (``rename``) or the
         keyword it opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and
         those of the steps chained onto it, taken out of its scenario (``_taken_out_of_its_scenario``) or moved before the step it
@@ -1582,7 +1594,9 @@ class Step(CodeHeld):
         d5c47813ab39)."""
         if not Format(format).is_code or change.written_at.cards.get(format):
             return super().removal_replayed_in(graph, change, format, call)
-        return all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
+        written = all([cls._block_replayed_out(graph, change, format, file, call) for file in change.written_at.code.get(format, [])])
+        outline = Scenario.load(change.file, scenario_path_of(change.node_path), call=call)
+        return (not outline.is_outline or outline.runs_in(format).step_edited(outline, change)) and written
 
     @classmethod
     def _block_replayed_out(cls, graph: Any, change: NodeChange, format: str, file: str, call: ToolCall) -> bool:
@@ -1599,14 +1613,11 @@ class Step(CodeHeld):
         holder_path, _, leaf = change.node_path.rpartition("/")
         holder = StoryMap.load(change.file, call=call).part_with(holder_path)
         if isinstance(holder, Step):
-            chain = cls._chain_at(holder.parent, format, file, _place_named(holder_path.rpartition("/")[2]))
-            place = _place_named(leaf)
-            return 1 <= place < len(chain) and holder.parent.parts_taken_out_in_code(format, file, (chain[place], chain[place]))
-        chain = cls._chain_at(holder, format, file, _place_named(leaf))
-        return bool(chain) and holder.parts_taken_out_in_code(format, file, (chain[0], chain[-1]))
+            return holder.parent.step_taken_out_in_code(format, file, f"{holder_path.rpartition('/')[2]}/{leaf}")
+        return holder.step_taken_out_in_code(format, file, leaf)
 
     @classmethod
-    def _chain_at(cls, scenario: "StoryNode", format: str, file: str, place: int) -> List[int]:
+    def chain_at(cls, scenario: "StoryNode", format: str, file: str, place: int) -> List[int]:
         """The first lines of the step at place among scenario's steps in file and of the steps chained onto it
         (``step_chains_written_in_code``); empty when file writes no step there."""
         chains = scenario.step_chains_written_in_code(format, file)
@@ -2164,13 +2175,21 @@ class Scenario(Grounded):
         if change.operation == "rename":
             path = opened.path_now(self)
             self._replayed_as([place.file for _, place in opened.code_places_of(path, format)], format, change.node_name, self.name)
+            self.runs_in(format).outline_renamed(change.node_name, self.name)
             return self.rendered_in_code(path, format, "rename", {"name": self.name})
         if change.operation == "new_step":
-            return self.steps_put_in_code(format)
+            return self.steps_put_in_code(format) and (not self.is_outline or self.runs_in(format).step_edited(self, change))
         if change.operation == "remove":
             blocks = [block for held in self._blocks_held(format)[:1] for block in held]
-            self._replayed_as([block.node.places[format].file for block in blocks], format, change.node_name, "")
-            return self.taken_out_of_code(blocks)
+            files = {block.node.places[format].file for block in blocks}
+            for block in blocks:
+                block_name = change.node_name if block.node.path == change.node_path else block.node.name
+                opened.story_names_in(format).replayed_as(block.node.places[format].file, block_name, "")
+            taken_out = self.taken_out_of_code(blocks)
+            if self.is_outline:
+                # The scenarios its rows were written as are in no scenarios file, so only a read of the code drops them.
+                opened.story_tests_read_again(files)
+            return taken_out
         if change.operation == "move_before":
             return self.moved_in_code(format)
         if change.operation == "make_outline":
@@ -2197,7 +2216,11 @@ class Scenario(Grounded):
         ``replayed_as``)."""
         for file in change.written_at.code.get(format, []):
             StoryNamesInCode(graph, graph.practices.named(change.practice), format).replayed_as(file, change.node_name, "")
-        return super().removed_from_code(graph, change, format)
+        story = change.node_path.rpartition("/")[0]
+        # A graph opened by names has read no story test of the story yet, and would find none of its rows' scenarios.
+        graph.reads.open_path(change.practice, story)
+        rows_out = OutlineRuns(graph, change.practice, format, story).outline_taken_out(change)
+        return super().removed_from_code(graph, change, format) and rows_out
 
     @property
     def test_files(self) -> List[str]:
@@ -2209,6 +2232,30 @@ class Scenario(Grounded):
         """Whether its ``Test:`` line names the story tests it is tested by, and none of them is in format."""
         files = self.test_files
         return bool(files) and not any(file.endswith(Format(format).extension) for file in files)
+
+    def paths_in_code(self, format: str) -> List[str]:
+        """Its own path, and that of the scenario each row of its Examples table is written as, for an outline."""
+        return [self.read_path, *dict.fromkeys(run.path for run in self.runs_in(format).of(self.name))] if self.is_outline else [self.read_path]
+
+    def step_taken_out_in_code(self, format: str, file: str, place: str) -> bool:
+        """Take the step at place, ``step-2``, with the steps chained onto it, or one chained step alone,
+        ``step-2/step-1``, out of its block in file, a story test of format (``parts_taken_out_in_code``); whether file
+        wrote a step there."""
+        first, _, chained = place.partition("/")
+        chain = Step.chain_at(self, format, file, _place_named(first))
+        at = _place_named(chained) if chained else 0
+        if not chain or at >= len(chain):
+            return False
+        return self.parts_taken_out_in_code(format, file, (chain[at], chain[at]) if chained else (chain[0], chain[-1]))
+
+    def step_moved_in_code(self, format: str, file: str, place: str, before: str) -> bool:
+        """Move the step at place, with the steps chained onto it, before the step at before, in its block in file, a
+        story test of format (``parts_moved_in_code``); whether file wrote a step at both. A step chained onto another
+        is not moved here, and fails loudly."""
+        if not place or not before or "/" in place or "/" in before:
+            return False
+        moved, other = (Step.chain_at(self, format, file, _place_named(each)) for each in (place, before))
+        return bool(moved and other) and self.parts_moved_in_code(format, file, (moved[0], moved[-1]), other[0])
 
     def runs_in(self, format: str) -> OutlineRuns:
         """The scenarios the story tests of format write each row of its Examples table as, for an outline."""

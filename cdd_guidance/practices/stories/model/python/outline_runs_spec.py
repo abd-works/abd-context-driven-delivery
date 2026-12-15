@@ -13,7 +13,8 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from harness.graph.change_log import NodeChange, RemovalPlaces  # noqa: E402
+from harness.agent_tools.tool_call import ToolCall  # noqa: E402
+from harness.graph.change_log import NodeChange  # noqa: E402
 from cdd_guidance.practices.stories.model.fixtures.boards_project import MAP_FILE, BoardsProject  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
@@ -31,6 +32,7 @@ def run(kind: str, shown: str) -> str:
 
 
 WHITEBOARD, DRAWING, TABLE = run("whiteboard", "its cards"), run("drawing", "its cells"), run("table", "its lines")
+CLOSED = '    with scenario("Close a board"):\n        with when("the Person closes the board"):\n            close_board()\n'
 FILES = {
     MAP_FILE: "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n",
     SCENARIOS: (
@@ -40,14 +42,25 @@ FILES = {
     ),
     TEST: f"{HEAD}{WHITEBOARD}\n{DRAWING}",
 }
-REMOVED = NodeChange(
-    "cdd_guidance.practices.stories.model.story_map.Example", f"{OUTLINE}/example-1", SCENARIOS, "remove", {}, position=1, node_name="example-1", practice="stories",
-    written_at=RemovalPlaces(code={"python": [TEST]}), named_before={"run": "Open a board by its kind | whiteboard | its cards"},
-)
+
+
+def waiting(kind: str, path: str, name: str, **kept) -> NodeChange:
+    """The removal of the kind of node called name at path, kept in the change log."""
+    return NodeChange(f"cdd_guidance.practices.stories.model.story_map.{kind}", path, SCENARIOS, "remove", {}, position=1, node_name=name, practice="stories", **kept)
+
+
+REMOVED = waiting("Example", f"{OUTLINE}/example-1", "example-1", named_before={"run": "Open a board by its kind | whiteboard | its cards"})
 
 
 def edit(project: BoardsProject, tool: str, example: str, **arguments) -> None:
     project.call_from_chat(tool, file=SCENARIOS, read_path=f"{OUTLINE}/{example}", **arguments)
+
+
+def edited(tool: str, read_path: str, **arguments) -> BoardsProject:
+    """The seed project once tool, called from a chat, edited the outline or the step of it at read_path."""
+    project = BoardsProject(FILES)
+    project.call_from_chat(tool, file=SCENARIOS, read_path=read_path, **arguments)
+    return project
 
 
 with description("an outline whose Python story test writes each row as a scenario of its own") as self:
@@ -102,6 +115,30 @@ with description("an outline whose Python story test writes each row as a scenar
         with it("should leave nothing waiting"):
             expect(self.waiting).to(equal([]))
 
+    with context("with a step's removal waiting in Python until graph.synch"):
+        with before.all:
+            left = FILES[SCENARIOS].replace("*When* the Person opens a {kind}\n", "")
+            self.project = BoardsProject({**FILES, SCENARIOS: left}, (waiting("Step", f"{OUTLINE}/step-1", "the Person opens a {kind}"),), python_passed=0)
+            self.waiting = self.project.synch()
+
+        with it("should take it, and only it, out of each row's scenario"):
+            expect([line.strip() for line in self.project.text_of(TEST).splitlines() if line.startswith("        with ")]).to(equal(['with then("the board shows its cards"):', 'with then("the board shows its cells"):']))
+
+        with it("should leave nothing waiting"):
+            expect(self.waiting).to(equal([]))
+
+    with context("with the outline's removal waiting in Python until graph.synch"):
+        with before.all:
+            left = FILES[SCENARIOS].partition("#### Scenario Outline")[0]
+            self.project = BoardsProject({**FILES, SCENARIOS: left}, (waiting("Scenario", OUTLINE, "Open a board by its kind"),), python_passed=0)
+            self.waiting = self.project.synch()
+
+        with it("should take every row's scenario out of the story test"):
+            expect(self.project.text_of(TEST)).not_to(contain("with scenario("))
+
+        with it("should leave nothing waiting"):
+            expect(self.waiting).to(equal([]))
+
     with context("with a row removed whose scenario the story test calls otherwise"):
         with before.all:
             self.project = BoardsProject({**FILES, TEST: f"{HEAD}{run('white board', 'its cards')}\n{DRAWING}"})
@@ -112,6 +149,111 @@ with description("an outline whose Python story test writes each row as a scenar
 
         with it("should say which scenario Python did not find"):
             expect(self.project.python_failure).to(contain("Open a board by its kind | whiteboard | its cards"))
+
+    # An edit of the outline or of one of its steps is an edit of every scenario that runs one of its rows.
+    with context("that is renamed"):
+        with before.all:
+            self.project = edited("scenario.rename", OUTLINE, name="Open any kind of board")
+
+        with it("should call each row's scenario by the new name and the row's cells"):
+            expect(self.project.text_of(TEST)).to(equal(FILES[TEST].replace("Open a board by its kind", "Open any kind of board")))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("that is removed"):
+        with before.all:
+            self.project = edited("scenario.remove", OUTLINE)
+
+        with it("should take every row's scenario out of the story test"):
+            expect(self.project.text_of(TEST)).not_to(contain("with scenario("))
+
+        with it("should leave none of them on the graph"):
+            expect([node.name for node in ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph.nodes("Scenario")]).to(equal([]))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with a step saying something new"):
+        with before.all:
+            self.project = edited("step.rename", f"{OUTLINE}/step-1", name="the Person picks a {kind}")
+
+        with it("should say it in each row's scenario, with the row's cell, the step's code as it was"):
+            expect(self.project.text_of(TEST)).to(equal(FILES[TEST].replace("the Person opens a", "the Person picks a")))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with a step given another keyword"):
+        with before.all:
+            self.project = edited("step.edit_keyword", f"{OUTLINE}/step-1", keyword="Given")
+
+        with it("should open the step with it in each row's scenario"):
+            expect(self.project.text_of(TEST)).to(equal(FILES[TEST].replace("with when(", "with given(")))
+
+    with context("with a step added"):
+        with before.all:
+            self.project = edited("scenario.new_step", OUTLINE, step_type="then", text="the list marks the {kind}")
+
+        with it("should write it in each row's scenario, with the row's cell"):
+            expect(self.project.text_of(TEST)).to(contain('with then("the list marks the whiteboard"):', 'with then("the list marks the drawing"):'))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with a step continued"):
+        with before.all:
+            self.project = edited("step.new_continuation", f"{OUTLINE}/step-2", keyword="And", text="the list marks the {kind}")
+
+        with it("should write the And in each row's scenario, with the row's cell"):
+            expect(self.project.text_of(TEST)).to(contain('("the list marks the whiteboard"):', '("the list marks the drawing"):'))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with a step removed"):
+        with before.all:
+            self.project = edited("step.remove", f"{OUTLINE}/step-1")
+
+        with it("should take it out of each row's scenario and leave the other step"):
+            expect([line.strip() for line in self.project.text_of(TEST).splitlines() if line.startswith("        with ")]).to(equal(['with then("the board shows its cards"):', 'with then("the board shows its cells"):']))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with a step moved before another"):
+        with before.all:
+            self.project = edited("step.move_before", f"{OUTLINE}/step-2", other={"file": SCENARIOS, "read_path": f"{OUTLINE}/step-1"})
+
+        with it("should move it in each row's scenario"):
+            expect([line.strip()[5:9] for line in self.project.text_of(TEST).splitlines() if line.startswith("        with ")]).to(equal(["then", "when", "then", "when"]))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
+
+    with context("with a step removed, where the story test holds a scenario no row gives its name"):
+        with before.all:
+            self.stray = f"{FILES[TEST]}\n{TABLE}"
+            self.project = BoardsProject({**FILES, TEST: self.stray})
+            self.project.call_from_chat("step.remove", file=SCENARIOS, read_path=f"{OUTLINE}/step-1")
+
+        with it("should write none of them, so a synch takes the step out once"):
+            expect(self.project.text_of(TEST)).to(equal(self.stray))
+
+        with it("should name that scenario"):
+            expect(self.project.python_failure).to(contain("Open a board by its kind | table | its lines"))
+
+    with context("that is moved before another scenario"):
+        with before.all:
+            files = {**FILES, SCENARIOS: FILES[SCENARIOS].replace("#### Scenario Outline", "#### Scenario: Close a board\n\n*When* the Person closes the board\n\n#### Scenario Outline"), TEST: f"{HEAD}{CLOSED}\n{WHITEBOARD}\n{DRAWING}"}
+            self.project = BoardsProject(files)
+            self.project.call_from_chat("scenario.move_before", file=SCENARIOS, read_path=OUTLINE, other={"file": SCENARIOS, "read_path": f"{OUTLINE.rpartition('/')[0]}/close-a-board"})
+
+        with it("should move its rows' scenarios before that one's"):
+            expect([line.strip() for line in self.project.text_of(TEST).splitlines() if "with scenario(" in line]).to(equal(['with scenario("Open a board by its kind | whiteboard | its cards"):', 'with scenario("Open a board by its kind | drawing | its cells"):', 'with scenario("Close a board"):']))
+
+        with it("should fail in Python for nothing"):
+            expect(self.project.python_failure).to(equal(""))
 
     with context("with its story's missing scenarios written"):
         with before.all:
