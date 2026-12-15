@@ -77,14 +77,14 @@ CASES = (
         SCENARIOS: "---\nartifact: [story-scenarios]\n---\n\n# Sub-epic", **_in_code("# ^ artifact: [story-scenarios]", " * ^ artifact: [story-scenarios]"),
     }),
     Case("a story's several actors", "story.change_actor", MAP, STORY, {"actor": "Customer, Clerk"}, {
-        MAP: "### (S) Customer, Clerk --> Add Book To Cart", **_in_code("# Actor: Customer, Clerk", " * Actor: Customer, Clerk"), DRAWIO: "Customer, Clerk", WHITEBOARD: "Customer, Clerk",
+        MAP: "### (S) Customer, Clerk --> [Add Book To Cart](", **_in_code("# Actor: Customer, Clerk", " * Actor: Customer, Clerk"), DRAWIO: "Customer, Clerk", WHITEBOARD: "Customer, Clerk",
     }),
     Case("one of a story's actors taken out", "story.change_actor", MAP, STORY, {"actor": "Clerk"}, {
-        MAP: "### (S) Clerk --> Add Book To Cart", **_in_code("# Actor: Clerk\n", " * Actor: Clerk\n"), DRAWIO: 'value="Clerk"', WHITEBOARD: "*Clerk*",
+        MAP: "### (S) Clerk --> [Add Book To Cart](", **_in_code("# Actor: Clerk\n", " * Actor: Clerk\n"), DRAWIO: 'value="Clerk"', WHITEBOARD: "*Clerk*",
     }),
-    Case("every actor of a story taken out", "story.change_actor", MAP, STORY, {"actor": ""}, {MAP: "### (S) --> Add Book To Cart", **_in_code("~Actor:", "~Actor:"), DRAWIO: "~Clerk", WHITEBOARD: "~Clerk"}),
+    Case("every actor of a story taken out", "story.change_actor", MAP, STORY, {"actor": ""}, {MAP: "### (S) --> [Add Book To Cart](", **_in_code("~Actor:", "~Actor:"), DRAWIO: "~Clerk", WHITEBOARD: "~Clerk"}),
     Case("actors added to a story that has none", "story.change_actor", MAP, STORY, {"actor": "Customer, Clerk"}, {
-        MAP: "### (S) Customer, Clerk --> Add Book To Cart", **_in_code("# Actor: Customer, Clerk", " * Actor: Customer, Clerk"), DRAWIO: "Customer, Clerk", WHITEBOARD: "Customer, Clerk",
+        MAP: "### (S) Customer, Clerk --> [Add Book To Cart](", **_in_code("# Actor: Customer, Clerk", " * Actor: Customer, Clerk"), DRAWIO: "Customer, Clerk", WHITEBOARD: "Customer, Clerk",
     }),
     Case("a story's kind", "story.change_kind", MAP, STORY, {"kind": "system"}, {MAP: "### (S:system)", **_in_code("# Kind: system", " * Kind: system")}),
     Case("a background a story's scenarios share", "story.new_background", MAP, STORY, {"name": "background", "givens": ["Given a stocked Shop", "And an open till"]}, {

@@ -23,6 +23,7 @@ from harness.graph.file_lines import long_path, text_at
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
+from harness.guidance.link_target import LinkTarget
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType, actors_in
@@ -30,7 +31,7 @@ from cdd_guidance.practices.stories.model.story_map import Background, Examples,
 from cdd_guidance.practices.stories.model.estimate_line import estimate_line
 from cdd_guidance.practices.stories.model.story_notes import DescribedNotes
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
-from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, linked_as_read, unlink
+from cdd_guidance.practices.stories.model.markdown.links import LINK, StoryMapLinks, linked_as_read, linked_at_name, links_to_gone_taken_off, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import described, described_under, has_map_structure, is_outline, outline_level, OutlineLines, read_at, read_map, read_node, ReplacedOutline
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup, table_line
@@ -54,6 +55,8 @@ _DEEPEST_HEADING = 6
 # below it.
 _SECTION_TOP = 3
 _SECTION_HEADING = re.compile(r"^(#{3,6}) (.*)$")
+# The edits that write an epic's or a story's heading on a story map, which lead it to the file it heads.
+_HEADING_EDITS = ("rename", "change_actor", "change_kind")
 # A term a step names underlined and not yet linked, ``++Cart++``, which its story's term target links.
 _UNDERLINED_TERM = re.compile(r"\+\+([^\[\]+\n]+?)\+\+")
 
@@ -320,7 +323,10 @@ class OutlinedNode:
 
     def span_edited(self, read: "StoryNode", operation: str, arguments: Dict[str, str]) -> None:
         """Make operation's edit on read: its name, its description, the actor a story points from, none when the
-        actor is empty, or a story's kind, which its heading's mark names."""
+        actor is empty, or a story's kind, which its heading's mark names. An edit of its heading on a story map leads
+        the heading to the file it heads first (``_heading_linked``)."""
+        if operation in _HEADING_EDITS and read.span_heading is None and read.outline is not None:
+            read.outline.heading = self._heading_linked(read, read.outline.heading)
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "edit_description":
@@ -331,6 +337,29 @@ class OutlinedNode:
             read.story_type = StoryType(arguments["kind"])
         else:
             raise OwnLinesNotWritten(self, operation)
+
+    def _heading_linked(self, read: "StoryNode", heading: str) -> str:
+        """heading, read's heading on a story map, with each link to a file that is gone taken off, and a story that
+        links to no file linked to the scenarios file the graph holds for it, as a render of the whole map links it
+        (*StoryMapLinks* ``story_file``): a link nobody kept right sent the reader to no page, and a story whose link was
+        lost in a move of the map's headings stayed unlinked, with no tool to set it right (card c5873405647e)."""
+        node = self._graph_node
+        folder = (Path(node.practice.reading.in_graph.source_root) / self.change_file).parent
+        heading = links_to_gone_taken_off(heading, folder)
+        if not isinstance(read, Story) or LINK.search(heading):
+            return heading
+        return linked_at_name(heading, strip_backticks(read.name), StoryMapLinks(folder).written(self._scenarios_file()))
+
+    def _scenarios_file(self) -> Optional[LinkTarget]:
+        """The file the graph holds this story's scenarios in, at the heading that names it when the file holds other
+        stories, else its story test in code; none when no file but the map writes it."""
+        # The graph's links read the markdown scenarios files, whose package imports this module.
+        from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
+
+        node = self._graph_node
+        tree = node.practice.reading.story_tree
+        links = tree.story_links or GraphStoryLinks(tree)
+        return links.of(node, tree.tests_and_scenarios_files(node)[0]).file
 
     def _described(self, read: "StoryNode", description: str) -> str:
         """What read says under its heading once description is written in: in a scenarios file, the notes with the

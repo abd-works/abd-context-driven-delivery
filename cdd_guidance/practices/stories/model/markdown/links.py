@@ -11,6 +11,7 @@ import os
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from urllib.parse import unquote
 
 from harness.guidance.link_target import LinkTarget
 from harness.markdown.markdown import heading_anchor
@@ -20,12 +21,37 @@ if TYPE_CHECKING:
 
 # A markdown link, `[label](target)`.
 LINK = re.compile(r"\[([^\]\n]+)\]\(([^)\s]*)\)")
+# A link's target that is a web address or another scheme's, such as `https:` or `mailto:`, never a path on disk: a
+# scheme is two letters or more, where a drive, `C:`, is one.
+_WEB_ADDRESS = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]+:")
 
 
 
 def unlink(text: str) -> str:
     """Markdown text with every ``[label](target)`` link reduced to its label."""
     return LINK.sub(lambda match: match.group(1), text)
+
+
+def links_to_gone_taken_off(heading: str, folder: Path) -> str:
+    """heading with each link to a file or folder that is not on disk reduced to its label, each path read from folder,
+    the folder of the file heading is in; a link to a web address, or to a heading of the same file, as it is. A link
+    that leads nowhere sends whoever follows it to a page that is not there (card c5873405647e)."""
+    def kept(link: re.Match) -> str:
+        target = unquote(link.group(2).partition("#")[0])
+        if not target or _WEB_ADDRESS.match(target):
+            return link.group(0)
+        return link.group(0) if os.path.exists(folder / target) else link.group(1)
+
+    return LINK.sub(kept, heading)
+
+
+def linked_at_name(heading: str, name: str, target: str) -> str:
+    """heading with its last mention of name, the node it heads, written as a link to target; as it is when target is
+    empty or heading does not name it."""
+    at = heading.rstrip().rfind(name)
+    if not target or not name or at < 0:
+        return heading
+    return f"{heading[:at]}[{name}]({target}){heading[at + len(name):]}"
 
 
 def linked_as_read(read: str, heading: str) -> str:
