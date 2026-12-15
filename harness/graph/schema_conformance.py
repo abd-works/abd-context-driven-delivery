@@ -62,9 +62,14 @@ class JudgedRelationship:
     def owners(self, context: RuleCheckContext) -> list[Node]:
         """The checked practice's nodes of the owner type, read as either of its node types; a step's phase key
         (``when``) holds a ``Step`` only when the step is of that phase."""
-        phase, general = self.owner.phase, self.owner.node_type
-        nodes = [node for node_type in self.owner.node_types for node in context.nodes(node_type)]
-        return [node for node in nodes if not phase or node.type != general or node.get_fact("phase", "") == phase]
+        return [node for node_type in self.owner.node_types for node in context.nodes(node_type) if self.owns(node)]
+
+    def owns(self, node: Node) -> bool:
+        """Whether node is of the owner type (``owners``)."""
+        phase = self.owner.phase
+        if node.type not in self.owner.node_types:
+            return False
+        return not phase or node.type != self.owner.node_type or node.get_fact("phase", "") == phase
 
     def led_to(self, node: Node, context: RuleCheckContext) -> list[Node]:
         """Each node of a target type an edge of the field leads node to, or, for a child list, node holds under any kind
@@ -110,9 +115,15 @@ class RequiredRelationship(JudgedRelationship):
             return self.target_stage == self.owner_stage
         return self.target_stage <= current_stage
 
+    def is_asked_of(self, node: Node) -> bool:
+        """Whether node, one of the owner type, is held to it: its practice's reader names it on none that is not
+        (``EXEMPT_FACT``), such as an example in an area of the story map no model is written for."""
+        return self.field not in (node.get_fact(EXEMPT_FACT) or [])
+
     def fault_of(self, node: Node, context: RuleCheckContext) -> str:
-        """What node lacks of this relationship: none when it leads to a node of a target type (``led_to``)."""
-        if self.field in (node.get_fact(EXEMPT_FACT) or []) or self.led_to(node, context):
+        """What node lacks of this relationship: none when it is not held to it (``is_asked_of``), or leads to a node of a
+        target type (``led_to``)."""
+        if not self.is_asked_of(node) or self.led_to(node, context):
             return ""
         return (
             f"{node.type} '{node.name}' has no {self.field} relationship to {' | '.join(self.targets)}, "
@@ -164,9 +175,7 @@ class ConformsToSchema(PracticeGraphRule):
         if self._reads_only_named_files(context):
             return []
         schema = context.practice.reading.in_graph.rule_run.schema
-        stage = schema.current_stage
-        due = [requirement for requirement in schema.requirements if requirement.required_at(stage)]
-        return [finding for relationship in (*due, *schema.limits) for finding in relationship.findings(context)]
+        return [finding for relationship in (*schema.requirements_due, *schema.limits) for finding in relationship.findings(context)]
 
     def _checked_against(self, practice: PracticeGuidance) -> tuple:
         """What the check judges practice against beside its nodes and edges: the stage of the fidelity it works at, which

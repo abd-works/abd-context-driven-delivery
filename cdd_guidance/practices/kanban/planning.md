@@ -4,7 +4,7 @@ Use this guide whenever you plan work onto the prompt queue, or plan it again: a
 
 - **`suggest-a-strategy`** — Before you put a new goal on the queue, or plan one again, suggest one strategy, with one sentence saying why it fits and exactly who does the work. Do this for a queue with no bots as well as one with several. A goal of one small card gets the suggestion in one line and goes straight on. A goal of several cards waits for the person's yes. Cards cut without a strategy follow habit: every goal becomes the same list of stages, and the hardest unknown is found last.
 
-The strategies came from the older kanban planning work. Those notes are kept only on the branch `kanban-planning-practice`, never on main, because they must not be published; ask the person before reading them, and never follow them as rules.
+The strategies came from the older kanban planning work. Those notes are kept only on the person's own computer, outside the repository, because they must not be published; ask the person where they are before reading them, and never follow them as rules.
 
 ## 1. Name the risks
 

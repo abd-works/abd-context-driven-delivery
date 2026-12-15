@@ -86,6 +86,8 @@ class CheckedGraph:
         self._checked_fidelities = [each for each in self._checked_fidelities if each.fidelity not in self._outside_areas]
         self._reports = ReportFiles(session, self._checked_fidelities)
         self._checked: SavedGraph | None = None
+        # How many files changed since the repository was last checked whole are read only after this call.
+        self.files_left = 0
         try:
             self._files: list[Path] = self._graph_files()
         except BaseException:
@@ -356,9 +358,11 @@ class CheckedGraph:
         Such a call also joins the refreshes of the other after-edit checks waiting for the graph, so a burst of edits
         costs one more build, not one each (defect #129); every other call refreshes its files alone."""
         apart = self._call is not None and self._call.request.answers_a_chat
-        if self._holds_whole:
-            self._session.graph.reads.hold_whole(apart)
-        self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+        reads = self._session.graph.reads
+        if self._holds_whole and not reads.opened_by_names:
+            reads.hold_whole(apart)
+        practices = [practice.key for practice in self._scoped_practices]
+        self.files_left = reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole, practices=practices)
         self._checked = SavedGraph.from_file(destination)
         return destination
 

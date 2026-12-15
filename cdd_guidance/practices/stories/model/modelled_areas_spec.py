@@ -39,6 +39,11 @@ def _observed_through(project: BookshopWorkingCopy, step_name: str, file: str) -
     return {edge.child.name: edge.facts.get(THROUGH_GIVENS_FACT, []) for edge in edges}
 
 
+def _held_to_show_a_class(project: BookshopWorkingCopy, file: str) -> set[bool]:
+    """Whether the schema requires a class of the examples of file, as the rule and a link edit both ask it."""
+    return {node.schema.requires(node, "demonstrates") for node in project.stories.nodes("Example") if node.source.file == file}
+
+
 def _findings_on(project: BookshopWorkingCopy, file: str, words: str) -> list[str]:
     """Every rule's findings on the steps of file whose text holds words."""
     project.stories.rule_run.check()
@@ -63,6 +68,9 @@ with description("scenarios checked against the Stories rules") as self:
         # Seen 2026-11-21 (r3-sparky-04): a row of a markdown examples table was asked to sit in an examples file.
         with it("should ask no example of a markdown examples table to sit in an examples file"):
             expect(self.project.findings("domain-fixture-example-files")).to(be_empty)
+
+        with it("should let an edit take the class of an example out"):
+            expect(_held_to_show_a_class(self.project, _ADD_BOOK)).to(equal({False}))
 
         with it("should keep the names an outline's examples table gives its rows"):
             examples = [node.name for node in self.project.stories.nodes("Example") if node.source.file == _CHANGE_QUANTITY]
@@ -135,6 +143,9 @@ with description("scenarios checked against the Stories rules") as self:
 
         with it("should find every Then of that sub-epic's scenarios observing an Example"):
             expect([found for found in self.project.findings(_THEN_RULE) if "Cart" in found]).to(be_empty)
+
+        with it("should have no edit take the last class of an example of that sub-epic out"):
+            expect(_held_to_show_a_class(self.project, _ADD_BOOK)).to(equal({True}))
 
         with it("should report a Then of a modelled area that names no example"):
             expect(self.project.findings(_THEN_RULE)).to(contain(_NO_EXAMPLE_NAMED))

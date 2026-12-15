@@ -21,7 +21,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import FilesOfEdit
 from harness.graph.moved_in_graph import MovedInGraph
-from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotHeld, LinkNotWritable, LinkText
+from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotHeld, LinkText
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.persistent_node import DRAWN_FORMATS, NodeNotReplayable, OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound, persisted
@@ -466,18 +466,13 @@ class DomainClass(DomainNode, OoadClass):
 
     def _link_edited(self, edit: str, **arguments: str) -> "DomainClass":
         """Make edit, one of the link tools', on the members whose types write the block's links of the relation, once
-        it is checked: what any link edit is checked for (*LinkEdit*), that the block is of a kind that holds the
-        relation, and, for a relation to one node, that the edit leaves it one (*LinkNotWritable*)."""
+        it is checked (*LinkEdit*)."""
         node, relation = self._graph_node, arguments["relation"]
         LinkEdit.from_arguments(self, edit, arguments).checked()
         if relation in OoadClass.editable_links:
             return super()._link_edited(edit, **arguments)
-        links = LINKS_OF_KIND.get(node.type)
-        if links is None or links.relation != relation:
-            raise LinkNotWritable(self, relation, arguments.get("target") or arguments.get("new", ""), f"a {node.type_label} holds no such link" + (f"; it holds {links.relation}" if links else ""))
-        if edit == "unlink" and links.leads_to_one(node):
-            raise LinkNotWritable(self, relation, arguments["target"], f"a {node.type_label} {relation} one node, so relink it to another or remove {node.path}")
-        if edit == "link" and LinkText(arguments["target"]).path in [each.path for each in links.linked(node)]:
+        links = self.editable_links[relation]
+        if edit == "link" and LinkText(arguments["target"]).path in [each.path for each in links.led_to(node)]:
             return self
         if not self._is_written_whole:
             return self.rendered(edit, **arguments)
@@ -681,6 +676,7 @@ class DomainClass(DomainNode, OoadClass):
         """This block alone renamed, as any node is (``PersistentNode.rename``), its own card and each that names it
         then read again, since a member keeps the name of the class that declares it."""
         node, naming = self._graph_node, self._cards_naming
+        self.refused_if_not_renamable(name)
         with self.renamed_among_shared_names(name):
             renamed = PersistentNode.rename(self, name)
         self._document_read_again({node.path, *(each.path for each in naming)})

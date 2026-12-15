@@ -181,6 +181,13 @@ class FileKey:
         kept = self._states.get(self.name_of(path))
         return kept is not None and long_path(path).is_file() and content_hash(path) == kept.content_hash
 
+    def kept_text(self, name: str, text: str) -> bool:
+        """Whether the key keeps the file of name with text for its content, whatever line endings it was written with,
+        and with or without a new line at its end."""
+        kept = self._states.get(name)
+        ended = (text, text.removesuffix("\n"))
+        return kept is not None and any(hashlib.blake2b(each.encode("utf-8"), digest_size=_HASH_DIGEST_BYTES).hexdigest() == kept.content_hash for lines in ended for each in (lines, lines.replace("\n", "\r\n")))
+
     def changed_since_read(self, path: Path) -> bool:
         """Whether the key keeps the file at path and the file no longer holds what it kept, as after a hand edit; a file
         the key does not keep was never read, so it has not changed since."""

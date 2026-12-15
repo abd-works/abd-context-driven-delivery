@@ -6,6 +6,7 @@ of Clean Engineering stands for every kind, its card keeping the classes it depe
 
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_empty, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
@@ -15,7 +16,8 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownOoadClass
 from harness.graph.edit_write import EditWrite
 from harness.graph.graph import Graph
-from harness.graph.node_links import LinkNotHeld, LinkNotWritable, LinkText, RelationNotEditable, WrittenLinks
+from harness.graph.schema_rules import PracticeSchema
+from harness.graph.node_links import LinkNotHeld, LinkNotWritable, LinkRequired, LinkText, RelationNotEditable, WrittenLinks
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _MODEL = "shop/.context/shop-model.md"
@@ -214,6 +216,23 @@ with description("a persistent node whose kind declares the relations its source
         with it("should let the other node take its place"):
             self.one.relinked("baseClass", "book", "order")
             expect(self.on.heading).to(equal("## Cart <<[Order](#order)>>"))
+
+    with context("that has a link taken out of a relation the schema requires it to have"):
+        with before.each:
+            self.required = patch.object(PracticeSchema, "requires", lambda _schema, _node, relation: relation == "dependsOn")
+            self.required.start()
+
+        with after.each:
+            self.required.stop()
+
+        with it("should be left to lead to the others"):
+            self.on.card.linked("dependsOn", "order")
+            self.on.card.unlinked("dependsOn", "book")
+            expect(self.on.linked("dependsOn", "cart")).to(equal(["order"]))
+
+        with it("should refuse the last, naming the edit that leads it to another instead, the file as it was"):
+            expect(lambda: self.on.card.unlinked("dependsOn", "book")).to(raise_error(LinkRequired, contain("the clean_engineering schema requires one", "ooad-class.relink", '"old": "book"')))
+            expect(self.on.text).to(equal(_CARDS))
 
 
 with description("the text of a link a format writes"):

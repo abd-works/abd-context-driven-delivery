@@ -31,6 +31,18 @@ _TEMPLATES = {
     "with a regular expression in the code it holds": ("`${a.replace(/[`}]/g, '')}`; c", "   a.replace(       ,   )  ; c"),
     "that nothing ends": ("`it \nb", "`it \nb"),
 }
+# The same in a script that writes elements.
+_ELEMENTS = {
+    "in an element": ("return <h1 id='a'>Ledger</h1>; b", "return <h1 id=   >      </h1>; b"),
+    "with a quote in them": ("x = (<p>it's {a.b} and /c</p>); d", "x = (<p>     {a.b}       </p>); d"),
+    "in an element inside another, and in the code one holds": ("<>One {all.map(l => <b key={l.k}>Two {'x'}</b>)} Three<Br /></>", "<>    {all.map(l => <b key={l.k}>    {   }</b>)}      <Br /></>"),
+    "over lines": ("a = <p>\n  One\n</p>; b", "a = <p>\n     \n</p>; b"),
+}
+_NO_ELEMENTS = {
+    "a type's parameters": ("const f = <T,>(a: T) => a; const g = <T extends A>(a: T) => a; b", ) * 2,
+    "a comparison": ("if (a <b && c> d) { e(); }",) * 2,
+    "a type an object holds": ("x = new Map<string, Ledger>(); type F = <T>(a: T) => T; b",) * 2,
+}
 _PAGE = """export class Escaped {
   of(text: string): string {
     return text.replace(/[`{"]/g, "") + `<p ${this.held ? `class="${text}"` : ""}>`;
@@ -44,8 +56,8 @@ export class PageLines {
 """
 
 
-def _told(written: dict[str, tuple[str, str]]) -> tuple[dict[str, str], dict[str, str]]:
-    return {said: ScriptProse(text).blanked for said, (text, _code) in written.items()}, {said: code for said, (_text, code) in written.items()}
+def _told(written: dict[str, tuple[str, str]], suffix: str = "") -> tuple[dict[str, str], dict[str, str]]:
+    return {said: ScriptProse(text, suffix).blanked for said, (text, _code) in written.items()}, {said: code for said, (_text, code) in written.items()}
 
 
 with description("a script's prose") as self:
@@ -59,6 +71,14 @@ with description("a script's prose") as self:
 
     with it("should hold the words of a template string, and not the code it holds"):
         told, code = _told(_TEMPLATES)
+        expect(told).to(equal(code))
+
+    with it("should hold the words between the tags of a script that writes elements"):
+        told, code = _told(_ELEMENTS, ".tsx")
+        expect(told).to(equal(code))
+
+    with it("should hold no code that only looks like an element"):
+        told, code = _told(_NO_ELEMENTS, ".tsx")
         expect(told).to(equal(code))
 
     with it("should be taken out by its kind, every line kept"):

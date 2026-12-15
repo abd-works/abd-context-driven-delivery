@@ -78,7 +78,8 @@ class DeclaredTools:
         yield self._tool(unlink, {"relation": str, "target": str},
                          f"Take the link of relation, one of {relations}, to the node target names off this {self._called}: {written} "
                          f"(``PersistentNode.unlinked``). target names the node {_LINK_NAMED}, whether a node is there or not. A link it does "
-                         "not hold is refused before any line is written (*LinkNotHeld*).")
+                         "not hold, and the last one of a relation the schema requires, are refused before any line is written (*LinkNotHeld*, "
+                         "*LinkRequired*).")
         yield self._tool(relink, {"relation": str, "old": str, "new": str},
                          f"Put a link to the node new names in the place of this {self._called}'s link to old, by relation, one of "
                          f"{relations}, such as to the path a rename or a move gave a node: {written} (``PersistentNode.relinked``). Each "

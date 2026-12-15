@@ -130,6 +130,18 @@ class _StoryMapFolder:
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
+def _report_of(guidance: list[str], overlays: tuple[str, ...] = (), **asked) -> str:
+    """The report of one validate in a throwaway project whose session overlays those patterns."""
+    project = ThrowawayProject()
+    try:
+        action = Validate(session=ToolCall(project=project.root).session)
+        if overlays:
+            action.session.choose_overlays(list(overlays))
+        return action.validate(guidance=guidance, **asked)
+    finally:
+        project.close()
+
+
 def _refusal_of(call) -> str:
     try:
         call()
@@ -161,22 +173,31 @@ with description("a validate action on practice guidance") as self:
             made.remove()
 
     with context("with no rule passed"):
+        with before.all:
+            self.unruled_project = ThrowawayProject()
+            action = Validate(session=ToolCall(project=self.unruled_project.root).session)
+            guidance = [SamplePracticeGuidance(format="markdown")]
+            self.unruled_prose = _expanded_validate(action, {"guidance": guidance})
+            self.unruled_report = action.validate(guidance=guidance)
+
+        with after.all:
+            self.unruled_project.close()
+
         with it("should document graph JSON in validate instructions"):
-            prose = _expanded_validate(self.action, {"guidance": [self.guidance]})
-            expect(prose).to(contain("graph_return_nodes"))
+            expect(self.unruled_prose).to(contain("graph_return_nodes"))
 
         with it("should return validate instructions for every rule in one shot"):
-            report = self.action.validate(guidance=[self.guidance])
-            expect(report).to(contain("sample-rule-one"))
+            expect(self.unruled_report).to(contain("sample-rule-one"))
 
     with context("with one rule named"):
+        with before.all:
+            self.one_rule_report = _report_of(["stories-story-map"], rule="verb-noun-format")
+
         with it("should return validate instructions for that rule"):
-            report = self.action.validate(guidance=["stories-story-map"], rule="verb-noun-format")
-            expect(report).to(contain("Evaluate the current context against this rule (verb-noun-format)"))
+            expect(self.one_rule_report).to(contain("Evaluate the current context against this rule (verb-noun-format)"))
 
         with it("should leave the fidelity's other rules out"):
-            report = self.action.validate(guidance=["stories-story-map"], rule="verb-noun-format")
-            expect(report).not_to(contain("Evaluate the current context against this rule (vocabulary-traces-to-domain-source)"))
+            expect(self.one_rule_report).not_to(contain("Evaluate the current context against this rule (vocabulary-traces-to-domain-source)"))
 
     with context("with a rule named that no listed guidance has"):
         with it("should refuse the rule by name"):
@@ -190,16 +211,14 @@ with description("a validate action on practice guidance") as self:
     # From pml-web: its pml_mern overlay's persistence-wraps-mid-tier-calls was refused as rule=, so checking that one
     # rule needed a whole validate.
     with context("with a rule named that a pattern the session overlays adds"):
-        with before.each:
-            self.action.session.choose_overlays(["lern_domain_driven"])
+        with before.all:
+            self.overlay_report = _report_of(["clean-engineering-code"], ("lern_domain_driven",), rule="node-tier-uses-node-suffix")
 
         with it("should check that rule alone"):
-            report = self.action.validate(guidance=["clean-engineering-code"], rule="node-tier-uses-node-suffix")
-            expect(report).to(contain("Evaluate the current context against this rule (node-tier-uses-node-suffix)"))
+            expect(self.overlay_report).to(contain("Evaluate the current context against this rule (node-tier-uses-node-suffix)"))
 
         with it("should leave the practice's own rules out"):
-            report = self.action.validate(guidance=["clean-engineering-code"], rule="node-tier-uses-node-suffix")
-            expect(report).not_to(contain("Evaluate the current context against this rule (hide-inner-details)"))
+            expect(self.overlay_report).not_to(contain("Evaluate the current context against this rule (hide-inner-details)"))
 
     with context("with a fidelity active"):
         with it("should pass that fidelity's rules with the shared rules"):
@@ -210,22 +229,26 @@ with description("a validate action on practice guidance") as self:
             expect(report).not_to(contain("spec-rule"))
 
     with context("with stories practice guidance"):
+        with before.all:
+            self.practice_report = _report_of(["stories"])
+            self.fidelity_report = _report_of(["scenarios"])
+
         with it("should load the shared rules collection from the whole practice slug"):
-            report = self.action.validate(guidance=["stories"])
-            expect(report).to(contain("vocabulary-traces-to-domain-source"))
+            expect(self.practice_report).to(contain("vocabulary-traces-to-domain-source"))
 
         with it("should load shared and fidelity rules when the fidelity slug is scenarios"):
-            report = self.action.validate(guidance=["scenarios"])
-            expect(report).to(contain("vocabulary-traces-to-domain-source"))
-            expect(report).to(contain("gwt-steps-trace-to-domain-operations"))
+            expect(self.fidelity_report).to(contain("vocabulary-traces-to-domain-source"))
+            expect(self.fidelity_report).to(contain("gwt-steps-trace-to-domain-operations"))
 
     with context("with ddd and stories guidance"):
+        with before.all:
+            self.both_report = _report_of(["ddd", "stories"])
+
         with it("should return shared and active-fidelity rules from each practice"):
-            report = self.action.validate(guidance=["ddd", "stories"])
-            expect(report).to(contain("ubiquitous-language-everywhere"))
-            expect(report).to(contain("experts-words-preferred"))
-            expect(report).to(contain("do-not-invent-requirements"))
-            expect(report).to(contain("verb-noun-format"))
+            expect(self.both_report).to(contain("ubiquitous-language-everywhere"))
+            expect(self.both_report).to(contain("experts-words-preferred"))
+            expect(self.both_report).to(contain("do-not-invent-requirements"))
+            expect(self.both_report).to(contain("verb-noun-format"))
 
     with context("with graph JSON paths"):
         with it("should append a graph-rule report from summary JSON and still include AI rules"):
@@ -259,43 +282,48 @@ with description("a validate action on practice guidance") as self:
             validate = lambda: self.action.validate(guidance=["clean-engineering-code"], graph="no/such/graph.json")
             expect(validate).to(raise_error(NamedPathNotFoundError, contain("nothing at no/such/graph.json")))
 
+    # Each validate below reads a graph, so each runs once, in before.all.
     with context("with the saved graph"):
-        with before.each:
-            self.folder = Path(__file__).resolve().with_name("fixtures") / "saved-graph"
-            self.action = Validate(session=working_in(self.project, self.folder, self.folder))
-            self.session = Path(self.action.session.work_folder)
+        with before.all:
+            self.saved_project = ThrowawayProject()
+            folder = Path(__file__).resolve().with_name("fixtures") / "saved-graph"
+            graph = folder / ".context" / "graph.json"
+            action = Validate(session=working_in(self.saved_project, folder, folder))
             # A session's graph is the one created for it in its own folder, so the fixture's graph is put there.
-            self.session.mkdir(parents=True, exist_ok=True)
-            shutil.copy(self.folder / ".context" / "graph.json", self.session / "graph.json")
+            session = Path(action.session.work_folder)
+            session.mkdir(parents=True, exist_ok=True)
+            shutil.copy(graph, session / "graph.json")
+            self.prose = _expanded_validate(action, {"guidance": ["ddd-tactics"], "graph": True})
+            self.named_report = action.validate(guidance=["clean-engineering-code"], graph=str(graph))
+
+        with after.all:
+            self.saved_project.close()
 
         with it("should report the guidance practice's graph hits from graph.json when graph is true"):
-            prose = _expanded_validate(self.action, {"guidance": ["ddd-tactics"], "graph": True})
-            expect(prose).to(contain("load-with-identity-in-hand"))
-            expect(prose).to(contain("[src/orders/order.ts]("))
-            expect(prose).not_to(contain("sampleOp"))
+            expect(self.prose).to(contain("load-with-identity-in-hand"))
+            expect(self.prose).to(contain("[src/orders/order.ts]("))
+            expect(self.prose).not_to(contain("sampleOp"))
 
         with it("should read a saved graph document passed as the graph path"):
-            report = self.action.validate(
-                guidance=["clean-engineering-code"],
-                graph=str(self.folder / ".context" / "graph.json"),
-            )
-            expect(report).to(contain("sampleOp"))
-            expect(report).not_to(contain("OrderRepository"))
+            expect(self.named_report).to(contain("sampleOp"))
+            expect(self.named_report).not_to(contain("OrderRepository"))
 
     with context("with a clean-engineering-violations.json left in the session and no saved graph"):
-        with before.each:
-            self.folder = Path(SPEC_FOLDERS.made(prefix="validate-"))
-            self.action = Validate(session=working_in(self.project, self.folder, self.folder))
-            self.session = Path(self.action.session.work_folder)
-            self.session.mkdir(parents=True, exist_ok=True)
-            shutil.copy(Path(__file__).resolve().with_name("fixtures") / "sample-graph-violations.json", self.session / "clean-engineering-violations.json")
+        with before.all:
+            self.left_project = ThrowawayProject()
+            self.left_folder = Path(SPEC_FOLDERS.made(prefix="validate-"))
+            action = Validate(session=working_in(self.left_project, self.left_folder, self.left_folder))
+            session = Path(action.session.work_folder)
+            session.mkdir(parents=True, exist_ok=True)
+            shutil.copy(Path(__file__).resolve().with_name("fixtures") / "sample-graph-violations.json", session / "clean-engineering-violations.json")
+            self.left_report = action.validate(guidance=["clean-engineering-code"], graph=True)
 
-        with after.each:
-            shutil.rmtree(self.folder, ignore_errors=True)
+        with after.all:
+            self.left_project.close()
+            shutil.rmtree(self.left_folder, ignore_errors=True)
 
         with it("should not report that file's hits when graph is true"):
-            report = self.action.validate(guidance=["clean-engineering-code"], graph=True)
-            expect(report).not_to(contain("sampleOp"))
+            expect(self.left_report).not_to(contain("sampleOp"))
 
     # Each validate below builds a graph, so each context makes its files and validates once, in before.all, and its
     # examples read what that left; a context whose examples change what the next would see makes files of its own.

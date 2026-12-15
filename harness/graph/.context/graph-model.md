@@ -312,7 +312,7 @@ The *NodeSchema* is what one node type allows, read from its practice's `model/s
 
 ## JudgedRelationship
 
-One relationship a schema type gives its nodes, as the conforms-to-schema rule judges it: the owner type, the field that names it, the node types it may lead to, and the schema that writes it. *RequiredRelationship* is one every node of the type must have, and *SingleRelationship* one that leads a node to one node at most; each says what a node breaks of it.
+One relationship a schema type gives its nodes, as the conforms-to-schema rule judges it: the owner type, the field that names it, the node types it may lead to, and the schema that writes it. *RequiredRelationship* is one every node of the type must have, and *SingleRelationship* one that leads a node to one node at most; each says what a node breaks of it. Whether a required one is due at the fidelity worked and asked of one node, which its practice's reader may exempt (`exempt_relationships`), is answered in one place, `PracticeSchema.requires`: the rule and an edit of links (*LinkEdit*) both read it there, so no edit writes what the rule then reports.
 
 ------
 ----

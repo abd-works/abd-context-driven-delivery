@@ -1213,14 +1213,7 @@
   "story.user.e011e61560",
   "story.user.b72e9bd67f",
   "story.user.97abfe29b9",
-  "story.user.203fa627d4",
-  "subepic.0.3656012cf4",
-  "subepic.0.eae6662382",
-  "epic.ep-lwsoya",
-  "subepic.0.ep-14u1o0",
-  "subepic.0.ep-eru8wy",
-  "subepic.0.ep-5ujz6t",
-  "subepic.0.ep-ln2foq"
+  "story.user.203fa627d4"
  ],
  "elements": {
   "lane.0ad4827eda": {
@@ -13732,83 +13725,6 @@
    "y": 4023,
    "w": 152,
    "h": 152
-  },
-  "subepic.0.3656012cf4": {
-   "type": "shape",
-   "color": "green",
-   "text": "Choose And Hand Off Session",
-   "kind": "rounded",
-   "size": "body",
-   "x": 11524.0,
-   "y": 195.0,
-   "w": 180,
-   "h": 60
-  },
-  "subepic.0.eae6662382": {
-   "type": "shape",
-   "color": "green",
-   "text": "Sync Session Branch With Git",
-   "kind": "rounded",
-   "size": "body",
-   "x": 11712.0,
-   "y": 195.0,
-   "w": 532.0,
-   "h": 60.0
-  },
-  "epic.ep-lwsoya": {
-   "type": "shape",
-   "color": "purple",
-   "text": "Move Work Forward On Session Board",
-   "kind": "rounded",
-   "size": "body",
-   "x": 9048.0,
-   "y": 120.0,
-   "w": 5669.333333333333,
-   "h": 60.0
-  },
-  "subepic.0.ep-14u1o0": {
-   "type": "shape",
-   "color": "green",
-   "text": "Sync Session Work With Git From Chat Bar",
-   "kind": "rounded",
-   "size": "body",
-   "x": 27332.0,
-   "y": 195.0,
-   "w": 356.0,
-   "h": 60.0
-  },
-  "subepic.0.ep-eru8wy": {
-   "type": "shape",
-   "color": "green",
-   "text": "Open Practice, File And Graph Windows",
-   "kind": "rounded",
-   "size": "body",
-   "x": 47928.0,
-   "y": 195.0,
-   "w": 532.0,
-   "h": 60.0
-  },
-  "subepic.0.ep-5ujz6t": {
-   "type": "shape",
-   "color": "green",
-   "text": "Filter Every Open Window",
-   "kind": "rounded",
-   "size": "body",
-   "x": 49360.0,
-   "y": 195.0,
-   "w": 356.0,
-   "h": 60.0
-  },
-  "subepic.0.ep-ln2foq": {
-   "type": "shape",
-   "color": "green",
-   "text": "Send Files And Failures To Chat",
-   "kind": "rounded",
-   "size": "body",
-   "x": 36676.0,
-   "y": 195.0,
-   "w": 356.0,
-   "h": 60.0
   }
  }
 }

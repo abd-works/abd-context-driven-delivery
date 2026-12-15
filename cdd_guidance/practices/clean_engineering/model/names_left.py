@@ -326,7 +326,7 @@ class TextOfCode:
         if suffix in _SCRIPTS:
             from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames
 
-            return cls(lines, CodeNames(lines, "", Path()).code.splitlines(keepends=True))
+            return cls(lines, CodeNames(lines, f"script{suffix}", Path()).code.splitlines(keepends=True))
         return cls(lines, lines)
 
     def is_code(self, at: int, column: int) -> bool:

@@ -30,10 +30,13 @@ from cdd_guidance.practices.clean_engineering.reading.answer_groups import Answe
 from cdd_guidance.practices.clean_engineering.reading.function_text import closing_bracket, declared_functions, python_function, script_function
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import (
     ON_OUTSIDE_OBJECTS,
+    ON_PLAIN_VALUES,
     OTHERWISE,
+    OUTSIDE_CAUSES,
     UNRESOLVED_CALLS_FACTS,
     ReceiverCauses,
     UnjoinedCalls,
+    given_by,
 )
 from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
 
@@ -1220,7 +1223,7 @@ class _Expressions:
         if rest and rest[0] not in _ENDS and _ALTERNATIVE.match(rest) is None:
             # An expression that opens with a literal, `[1, 2]` or `"".join(parts)`, is a built-in object, and so is an
             # operator on an object from outside the code read, `root / "hooks.json"`.
-            outside = read.end == start or (read.value is None and read.cause == ON_OUTSIDE_OBJECTS)
+            outside = read.end == start or (read.value is None and read.cause in OUTSIDE_CAUSES)
             return _Read(None, read.end, cause=read.cause if outside else OTHERWISE)
         return read
 
@@ -1233,7 +1236,7 @@ class _Expressions:
             return built
         chain = _chain_at(code, position)
         if chain is None:
-            return _Read(None, start, cause=ON_OUTSIDE_OBJECTS if ReceiverCauses.is_literal(code, position) else OTHERWISE)
+            return _Read(None, start, cause=ReceiverCauses.of_literal(code, position))
         walked = self._span.walk(chain, None)
         cast = _CAST.match(code, chain.end) if self._file.is_script else None
         if cast is not None:
@@ -1280,7 +1283,8 @@ class _Expressions:
         nearest class they all are or extend; any other list is a built-in object."""
         classes = [read.value.of for read in items if read.value is not None and read.value.of is not None]
         if not classes or len(classes) != len(items):
-            return _Read(None, closing + 1, cause=ON_OUTSIDE_OBJECTS)
+            is_plain = bool(items) and all(read.value is None and read.cause == ON_PLAIN_VALUES for read in items)
+            return _Read(None, closing + 1, cause=ON_PLAIN_VALUES if is_plain else ON_OUTSIDE_OBJECTS)
         each = Typed(self._index.common_base(classes), kinds=tuple(dict.fromkeys(classes)))
         return _Read(Typed(each=each), closing + 1, items[0].reach)
 
@@ -1306,7 +1310,7 @@ class _Expressions:
             self._locals.scope(comprehension.group(1), walked, start, closing)
         item = self._typed_chain_at(code, start)
         if item.value is None:
-            return _Read(None, closing + 1, item.reach, item.cause)
+            return _Read(None, closing + 1, item.reach, ON_PLAIN_VALUES if item.cause == ON_PLAIN_VALUES else ON_OUTSIDE_OBJECTS if item.cause in OUTSIDE_CAUSES else item.cause)
         return _Read(Typed(each=item.value), closing + 1, item.reach)
 
     def _object_at(self, code: str, opening: int) -> _Read:
@@ -1345,7 +1349,7 @@ class _Expressions:
         if len(names) == 1:
             return [(names[0], read)]
         items = read.value.items if read.value is not None else ()
-        return [(name, _Read(items[position] if position < len(items) else None, read.end, read.reach, read.cause)) for position, name in enumerate(names)]
+        return [(name, _Read(items[position] if position < len(items) else None, read.end, read.reach, given_by(read.cause))) for position, name in enumerate(names)]
 
     def _destructured(self, code: str, match: re.Match) -> "list[tuple[str, _Read]]":
         """Each local a script takes out of an object by its field's name: `const { page, stop } = await opened()`."""
@@ -1356,7 +1360,7 @@ class _Expressions:
             field, _colon, local = part.split("=")[0].partition(":")
             local = (local or field).strip()
             if _NAME.match(local):
-                found.append((local, _Read(fields.get(field.strip()), read.end, read.reach, read.cause)))
+                found.append((local, _Read(fields.get(field.strip()), read.end, read.reach, given_by(read.cause))))
         return found
 
     def _checked(self, match: re.Match) -> "list[tuple[str, _Read]]":
@@ -1381,7 +1385,7 @@ class _Expressions:
             local = _AS_LOCAL.match(code, read.end)
             if local is None:
                 return opened
-            opened.append((local.group(1), read))
+            opened.append((local.group(1), read._replace(cause=given_by(read.cause))))
             following = _NEXT_PART.match(code, local.end())
             if following is None:
                 return opened
@@ -1396,7 +1400,7 @@ class _Expressions:
             self._scope_comprehension(code, match.start(), names[0], read)
             return [(names[0], read)]
         items = read.value.items if read.value is not None else ()
-        return [(name, _Read(items[position] if position < len(items) else None, read.end, read.reach, read.cause)) for position, name in enumerate(names)]
+        return [(name, _Read(items[position] if position < len(items) else None, read.end, read.reach, given_by(read.cause))) for position, name in enumerate(names)]
 
     def _scope_comprehension(self, code: str, start: int, name: str, read: _Read) -> None:
         """Keep what a comprehension's loop takes as its local within the comprehension's brackets, when the loop at
@@ -1408,7 +1412,7 @@ class _Expressions:
 
     def _element_read(self, read: _Read) -> _Read:
         """Each element a loop over what read is takes, reached as the collection is."""
-        return _Read(self._members.element_of(read.value), read.end, read.reach, read.cause)
+        return _Read(self._members.element_of(read.value), read.end, read.reach, given_by(read.cause))
 
 
 class _Heads:
@@ -1568,17 +1572,31 @@ class _ChainWalk:
         while self._at < len(self._steps):
             at = self._at
             if not self._take(self._steps[at]):
-                # What an unknown object's member answers is unknown too, for the same reason.
-                self._read_on_unknown(self._steps[at:], self._cause)
-                return _Read(None, self._end, self._reach, self._cause)
+                return _Read(None, self._end, self._reach, self._read_on_unknown(self._steps[at:], self._cause, at == 0 and self._value is None))
         return _Read(self._value, self._end, self._reach, self._cause)
 
-    def _read_on_unknown(self, steps: "list[_Step]", cause: str) -> None:
+    def _read_on_unknown(self, steps: "list[_Step]", cause: str, is_from_head: bool = False) -> str:
         """Keep that each member steps name is read on an object whose class the code does not say, for cause, unless
-        it is kept already."""
-        for step in steps if self._found is not None else ():
-            if step.kind == "member":
+        it is kept already; answer why what the last step gives has none. What an outside object gives may be one of the
+        code's (``given_by``), but for what a module or a class the chain opens with declares, `os.path.join`, when the
+        steps are those from its head."""
+        called = [step.kind == "call" for step in steps]
+        is_declared = is_from_head and not self._unjoined.names_a_local(self._head) and self._span.file.receiver_causes.is_outside(self._head)
+        for at, step in enumerate(steps):
+            if step.kind == "member" and self._found is not None:
                 self._found.read_on.setdefault(step.at, ReadOn(None, cause))
+            if is_declared and at == 0 and called[0]:
+                # The cause of a head that is called says what the call answers.
+                is_declared = False
+            elif is_declared and step.kind == "member":
+                if called[at + 1 : at + 2] == [True]:
+                    cause = self._span.file.receiver_causes.of_outside_name(step.text, True)
+            elif is_declared:
+                is_declared = False
+                cause = cause if step.kind == "call" else given_by(cause)
+            else:
+                cause = given_by(cause)
+        return cause
 
     def _take(self, step: _Step) -> bool:
         """Take one step along the chain; whether the walk goes on."""
