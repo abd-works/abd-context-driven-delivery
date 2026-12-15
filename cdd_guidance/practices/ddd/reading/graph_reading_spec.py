@@ -12,6 +12,7 @@ from expects import contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
+from cdd_guidance.practices.ddd.rules import BY_SLUG  # noqa: E402
 from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.rule_fixture import RuleFixture, SchemaRuleRun  # noqa: E402
 from harness.graph.schema_conformance import FRAMEWORK_RULES  # noqa: E402
@@ -583,15 +584,21 @@ def _domain_model_naming_root(heading: str) -> str:
 
 with description("DDD's reading of a domain model whose card and the code class it describes are named apart"):
     with context("the card naming the class Basket, the code naming it Cart"):
-        with it("should hold two roots, the code's and the card's, since a rename in one format alone is a removal and an addition"):
-            fixture = RuleFixture(
+        # The shop read once, its card and its code naming the root apart.
+        with before.all:
+            self.fixture = RuleFixture(
                 Ddd,
                 {
                     "src/.context/domain-model.md": _domain_model_naming_root("#### Basket <<Aggregate Root>> <<Entity>>"),
                     "src/cart/cart.py": "@aggregate_root\nclass Cart:\n    def total(self) -> int:\n        return 1\n",
                 },
             )
-            expect(sorted(root.source.file for root in blocks_of(fixture, "EntityRoot"))).to(equal(["src/.context/domain-model.md", "src/cart/cart.py"]))
+
+        with it("should hold two roots, the code's and the card's, since a rename in one format alone is a removal and an addition"):
+            expect(sorted(root.source.file for root in blocks_of(self.fixture, "EntityRoot"))).to(equal(["src/.context/domain-model.md", "src/cart/cart.py"]))
+
+        with it("should report the aggregate's two roots, so the person renames one format to match the other"):
+            expect(" ".join(SchemaRuleRun(BY_SLUG["exactly-one-root"], self.fixture.context).hits())).to(contain("Basket", "Cart", "2 roots"))
 
     with context("the document's aggregate at a path no folder holds"):
         with it("should hold two aggregates, the document's and the folder's"):

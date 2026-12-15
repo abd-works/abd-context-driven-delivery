@@ -200,6 +200,21 @@ export class Sim {
         with it("should flag persist-only NoteRepository"):
             self.pair.check()
 
+    with context("exactly-one-root"):
+        # The pair's two fixtures are read once; the example checks what the rule reported on them.
+        with before.all:
+            self.pair = DddExamplePair("exactly-one-root")
+
+        with it("should flag an aggregate with two roots and accept one with one root"):
+            self.pair.check()
+
+        with it("should name both roots"):
+            expect(" ".join(self.pair.fault_hits)).to(contain("Order", "OrderLine", "2 roots"))
+
+        with it("should flag an aggregate that holds members and no root"):
+            source = "# <<Entity>>\nclass OrderLine:\n    def reprice(self, price: int) -> None:\n        self.price = price\n\n\n# <<Value Object>>\nclass Money:\n    amount: int\n"
+            expect(" ".join(violations_for_ddd_rule(BY_SLUG["exactly-one-root"], source))).to(contain("no root"))
+
     with context("one-repository-per-root"):
         # The pair's two fixtures are read once; the example checks what the rule reported on them.
         with before.all:

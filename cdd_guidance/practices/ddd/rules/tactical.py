@@ -116,6 +116,24 @@ class RepositoryIsCollectionLifecycle(PracticeGraphRule):
         return []
 
 
+class ExactlyOneRoot(PracticeGraphRule):
+    """An aggregate is entered by one root: an aggregate that holds two, or holds building blocks and no root, is
+    reported, naming them. One that holds nothing yet, as a bounded-context map draws it, waits for the model."""
+
+    slug = "exactly-one-root"
+    node_types = ("Aggregate",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        parts = [each for each in context.held_by(node) if each.type in BUILDING_BLOCK_KINDS and each.type != "DomainEvent"]
+        roots = sorted({each.name for each in parts if each.type == "EntityRoot"})
+        if len(roots) > 1:
+            return [Finding(node, f"Aggregate '{node.name}' has {len(roots)} roots, {', '.join(roots)}; an aggregate is entered by one root, so make the others entities it holds, or aggregates of their own.")]
+        if parts and not roots:
+            held = sorted({each.name for each in parts})
+            return [Finding(node, f"Aggregate '{node.name}' holds {', '.join(held)} and no root; make the one they are reached through its <<Aggregate Root>>.")]
+        return []
+
+
 class OneRepositoryPerRoot(PracticeGraphRule):
     """A repository keeps one aggregate root, and a root is kept by one repository: the graph links each repository to
     what its operations load (``accesses``), so a repository that loads an entity inside an aggregate, or two

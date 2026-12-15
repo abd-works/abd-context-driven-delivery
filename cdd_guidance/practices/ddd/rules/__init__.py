@@ -2,6 +2,7 @@
 
 from cdd_guidance.practices.ddd.rules.tactical import (
     EveryClassCarriesDddStereotype,
+    ExactlyOneRoot,
     DomainConceptsNotTechnicalNames,
     DomainOperationsCallNoRepository,
     FlaccidDataObject,
@@ -23,6 +24,7 @@ RULES: tuple = (
     RepositoryIsCollectionLifecycle(),
     LoadWithIdentityInHand(),
     OneRepositoryPerRoot(),
+    ExactlyOneRoot(),
     NoOrphanedObjects(),
     DomainOperationsCallNoRepository(),
     ScreenInterfaceNotADomainObject(),

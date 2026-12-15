@@ -90,6 +90,7 @@ aggregate:
   rules:
     - every-class-carries-ddd-stereotype
     - domain-concepts-not-technical-names
+    - exactly-one-root
 entityRoot:
   rules:
     - domain-concepts-not-technical-names
