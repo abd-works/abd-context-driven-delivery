@@ -219,8 +219,28 @@ with description("a filter for broken rules on a graph opened by names") as self
     with it("should say so on the practice's root of the explorer tree"):
         expect([tree.label for tree in self.names.explorer_trees(self.wanted)]).to(equal(["clean_engineering (1 file not checked)"]))
 
+    with it("should say how many files are not read when it asks for a relationship or a metric"):
+        expect([tree.label for tree in self.names.explorer_trees({"relationships": ["invokes"]})]).to(equal(["clean_engineering (1 file not read)"]))
+
     with it("should send the chat the files to check when Fix all finds nothing broken"):
         expect(self.names.fix_prompt(self.wanted)).to(contain("1 file not checked: shop/cart.py"))
+
+# A person opens the folder on the Graph app's page after a check: what it found is shown, not worked out again.
+with description("a folder of code opened on the page after a whole check, its file as the check read it") as self:
+    with before.all:
+        self.shop = NamedShop()
+        self.shop.whole()
+        shop = next(node for node in self.shop.names.practices.named("clean_engineering").reading.in_graph.nodes() if node.path == "shop")
+        self.cart = next(child for child in self.shop.names.explorer_branch(shop.node_id).children if child.node.name == "Cart")
+        self.sell = next(child for child in self.shop.names.explorer_branch(self.cart.node.node_id).children if child.node.type == "Operation")
+
+    with after.all:
+        self.shop.removed()
+
+    with it("should show the rule broken there, and no rule as unchecked"):
+        statuses = {rule.slug: rule.status for rule in self.sell.rules}
+        expect(statuses[TOO_MANY_PARAMETERS]).to(equal("violating"))
+        expect([rule.status for rule in [*self.cart.rules, *self.sell.rules]]).not_to(contain("unchecked"))
 
 with description("a search by name on a graph opened by names") as self:
     with before.each:

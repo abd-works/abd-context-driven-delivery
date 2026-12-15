@@ -212,6 +212,24 @@ class Filter:
             return False
         return not self.paths or self._listed_or_below_listed(node)
 
+    def may_keep_below(self, node: Node) -> bool:
+        """Whether the files behind node the graph has not read yet may hold a node this filter keeps, so a tree shows node
+        as the way to them. Not where the filter asks what only a file read can tell, such as a broken rule, a relationship
+        or a name, or names the files it lists: every folder not read yet would stand in the tree of three nodes found,
+        so the tree's root says how many files are not read instead."""
+        if node.is_group or node.practice is None or self.name or self.violations or self.relationships or self.paths:
+            return False
+        if self.practices and node.practice.key not in self.practices:
+            return False
+        if self.node_types and not any(self._of_chosen_type(node_type) for node_type in node.practice.reading.in_graph.node_types):
+            return False
+        if self.areas and not (self._in_areas(node) or self._is_above_area(node)):
+            return False
+        return node.practice.reading.is_unread(node)
+
+    def _is_above_area(self, node: Node) -> bool:
+        return any(path.startswith(f"{node.path}/") for path in self.areas.get(node.practice.key, ()))
+
     def _of_chosen_type(self, node_type: str) -> bool:
         """Whether node_type is one the request chose, named in any case: Description, description or ooad-class."""
         chosen = self._type_chosen.get(node_type)

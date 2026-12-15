@@ -153,6 +153,25 @@ with description("the specs a refresh of test support links"):
             expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))
 
 
+    # A person opens a story on the Graph app's page after a folder of code: BDD, which reads after Stories, is read
+    # again, with no code read beside it (card 33c0429ed024).
+    with context("whose calls changed, before a refresh that reads no code"):
+        with before.all:
+            notes = self.fixture.root / "notes.md"
+            notes.write_text("# Notes\n", encoding="utf-8")
+            self.fixture.practice.reading.may_read = lambda files: True
+            self.counted = _CountedLinks()
+            self.counted.start()
+            self.graph.refresh([str(notes)])
+            self.counted.stop()
+
+        with after.all:
+            self.counted.stop()
+
+        with it("should link no spec in that refresh"):
+            expect(self.counted.files).to(equal([]))
+
+
 # Card 2f5349326f11: a class that comes to declare a member name another class declares, a total the shelf comes to
 # keep beside the cart's, changes nothing a spec calling the cart's total drives, so the spec is not linked again for
 # the word; a refresh linked again every spec writing it, most of ten seconds of a refresh of this repository.

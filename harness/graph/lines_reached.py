@@ -96,6 +96,25 @@ class LinesReached:
             return []
         return self.within(source.file, source.start_line, source.end_line)
 
+    def members_from(self, nodes: Iterable[Node]) -> list[Node]:
+        """Each node the lines of nodes reach, and each those reach in turn, once each, the nearest first; none of nodes
+        themselves unless one is reached."""
+        found: dict[str, Node] = {}
+        asked: set[str] = set()
+        waiting = list(nodes)
+        while waiting:
+            reached_next = []
+            for node in waiting:
+                if node.node_id in asked:
+                    continue
+                asked.add(node.node_id)
+                for reach in self.of(node):
+                    if reach.node_id not in found:
+                        found[reach.node_id] = reach.node
+                        reached_next.append(reach.node)
+            waiting = reached_next
+        return list(found.values())
+
     def _hold(self, node: Node) -> None:
         """Keep each reach node's edges keep, on the file node is written in; none for a node no practice holds, which
         has no edges."""

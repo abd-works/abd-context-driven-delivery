@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 # How many of the files an answer names; it counts the rest.
 _NAMED = 5
-_NOT_CHECKED, _NOT_SHOWN, _NOT_READ = "not checked", "with broken rules not shown", "no graph rule ran on"
+_NOT_CHECKED, _NOT_SHOWN, _NOT_READ, _UNREAD = "not checked", "with broken rules not shown", "no graph rule ran on", "not read"
 
 
 def _counted(files: list[str], what: str) -> str:
@@ -72,8 +72,12 @@ class UncheckedFiles:
         return " ".join(said)
 
     def counted(self, practice: PracticeGuidance) -> str:
-        """How many files of practice are not checked, and how many broken and not shown, as a tree's root says it; empty
-        for none."""
+        """How many files of practice are not checked, and how many broken and not shown, as a tree's root says it; for a
+        filter by name, relationship or metric, how many are not read, since only a file read tells those. Empty for
+        none."""
+        if not self._wanted.violations:
+            files = self._not_searched(practice)
+            return _counted(files, _UNREAD) if files else ""
         unchecked, broken, _unread = self.of(practice)
         return ", ".join(_counted(files, what) for files, what in ((unchecked, _NOT_CHECKED), (broken, _NOT_SHOWN)) if files)
 
@@ -92,6 +96,13 @@ class UncheckedFiles:
             sorted(not_read[file] for file, judged in found.items() if judged.is_broken),
             sorted(self._without_nodes(practice)),
         )
+
+    def _not_searched(self, practice: PracticeGuidance) -> list[str]:
+        """The files of practice a filter by name, relationship or metric reaches that the graph has not read."""
+        wanted, reads = self._wanted, self._graph.reads
+        if not (wanted.name or wanted.relationships) or not reads.opened_by_names or (wanted.practices and practice.key not in wanted.practices):
+            return []
+        return [named for file in reads.files_not_read.of(practice) if self._is_reached(named := self._named(file))]
 
     def _without_nodes(self, practice: PracticeGuidance) -> set[str]:
         """The files a validate named that practice reads by their name and place, and read no node from."""
