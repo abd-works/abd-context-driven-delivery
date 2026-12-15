@@ -23,6 +23,7 @@ from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.skipped_folders import skips_folder
+from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
@@ -271,7 +272,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
             return []
         root = Path(self.in_graph.source_root)
         named = [found.group(1) for line in text_at(path).splitlines() if (found := _REALIZED_SPEC.match(line))]
-        return [(root / spec).resolve() for spec in named if (root / spec).is_file()]
+        return [whole_path(root / spec) for spec in named if (root / spec).is_file()]
 
     def _realization_files(self, root: Path) -> list[Path]:
         """The BDD realization documents a read reads: every one in a ``.context`` folder under the folders the scope

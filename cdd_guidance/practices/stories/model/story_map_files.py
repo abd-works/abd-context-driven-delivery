@@ -11,6 +11,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import walk
 from harness.graph.graph import Source
 from harness.graph.skipped_folders import skips_folder
+from harness.process.whole_path import whole_path
 
 
 def source_at(file: str, start: int = 0, end: int | None = None) -> Source:
@@ -21,7 +22,7 @@ def source_at(file: str, start: int = 0, end: int | None = None) -> Source:
 
 def path_from(base: Path, path: Path) -> str:
     """*path* as a path from *base*, the way a node names its file; its bare name when it sits outside *base*."""
-    resolved = Path(path).resolve()
+    resolved = whole_path(path)
     if base != resolved and base not in resolved.parents:
         return resolved.name
     return resolved.relative_to(base).as_posix()
@@ -98,9 +99,9 @@ class StoryMapFiles:
     stops at (the project the folder belongs to, when one is given), and the ones below it."""
 
     def __init__(self, folder: Path, top: Optional[Path] = None) -> None:
-        folder = Path(folder).resolve()
+        folder = whole_path(folder)
         self.folder = folder.parent if folder.is_file() else folder
-        self.top = Path(top).resolve() if top is not None else None
+        self.top = whole_path(top) if top is not None else None
 
     def nearest(self) -> Optional[Path]:
         """The story map in this folder or the nearest folder above it, up to the top folder, or in that folder's
@@ -138,7 +139,7 @@ class StoryMapFiles:
         for name in THIN_SLICING_FILES:
             beside = self.folder / name
             if beside.is_file():
-                return beside.resolve()
+                return whole_path(beside)
         # Only a folder with no thin slice beside it walks the folders below, which on a real project hold every
         # scenarios file and story test.
         below = list(self._markdown_below())
@@ -166,7 +167,7 @@ class StoryMapFiles:
         """The folders this folder's story files sit in: this folder and, for a project's `.context`, the project's
         `story_tests` beside it, where the map kept in that `.context` has its scenarios and story tests."""
         story_tests = self.folder.parent / STORY_TESTS_FOLDER
-        return [self.folder, story_tests.resolve()] if self.folder.name == CONTEXT_FOLDER and story_tests.is_dir() else [self.folder]
+        return [self.folder, whole_path(story_tests)] if self.folder.name == CONTEXT_FOLDER and story_tests.is_dir() else [self.folder]
 
     def _markdown_below(self) -> Iterator[Path]:
         """Every markdown file in this folder and the folders below it, and in the `story_tests` beside a project's
@@ -184,7 +185,7 @@ class StoryMapFiles:
         `.context` and no folder a working-copy scan never enters."""
         for folder, folders, names in walk(top):
             folders[:] = sorted(name for name in folders if name == CONTEXT_FOLDER or not skips_folder(name))
-            yield from (Path(folder, name).resolve() for name in sorted(names) if name.lower().endswith(endings))
+            yield from (whole_path(Path(folder, name)) for name in sorted(names) if name.lower().endswith(endings))
 
     def _this_and_above(self) -> List[Path]:
         """This folder and those above it, up to the top folder; with none given, up to the project the folder sits
@@ -200,7 +201,7 @@ class StoryMapFiles:
         """The story maps in folder and its `.context`; none in a folder that is not there, such as a ticket's worktree
         before the ticket is opened."""
         held = [path for place in (folder, folder / CONTEXT_FOLDER) if place.is_dir() for path in place.iterdir()]
-        return sorted(path.resolve() for path in held if path.is_file() and is_story_map_file(path))
+        return sorted(whole_path(path) for path in held if path.is_file() and is_story_map_file(path))
 
     def _is_project(self, folder: Path) -> bool:
         return any((folder / mark).exists() for mark in _PROJECT_MARKS)

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.process.file_swap import FileSwap
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.edit_in_log import EditInLog
@@ -53,7 +54,7 @@ class EditsLeftHalfway:
         return left
 
     def _on_disk(self, file: str) -> Path:
-        return Path(os.path.normpath(Path(self._graph.scope.folder) / file)).resolve()
+        return whole_path(os.path.normpath(Path(self._graph.scope.folder) / file))
 
     def _said(self, edit: EditInLog, left: dict[Path, str]) -> str:
         files = ", ".join(sorted(file for file, _ in edit.files))

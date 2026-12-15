@@ -96,7 +96,7 @@ class FileWaits(FailedWrite):
     @property
     def said(self) -> str:
         made = f"change {self.change.position} ({self.change.operation} on {self.change.node_path})" if self.change is not None else "its last text"
-        return f"{self.file} waits to be written with {made}: {self.error}. {self.read_as}"
+        return f"{self.file} waits to be written with {made}: {self.error.rstrip(".")}. {self.read_as}"
 
 
 @dataclass(frozen=True)

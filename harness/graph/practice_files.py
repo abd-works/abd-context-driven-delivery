@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Iterator
 
 from harness.graph.file_node import FILE_NODE_TYPE
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.practice_reading import PracticeReading
@@ -84,7 +85,7 @@ class PracticeFiles:
     def _in_checkout(self, rendered: dict[Path, str]) -> dict[Path, str]:
         """rendered, each file a resolved path, as paths under the folder the practice is read from, as its nodes name
         their files; a file outside that folder is none of the practice's here."""
-        folder = self._folder.resolve()
+        folder = whole_path(self._folder)
         return {self._folder / file.relative_to(folder): fidelity for file, fidelity in rendered.items() if file.is_relative_to(folder)}
 
     def _raise_to(self, file: Path, fidelity: str) -> None:

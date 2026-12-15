@@ -13,9 +13,10 @@ from contextvars import ContextVar, Token
 from enum import Enum
 from pathlib import Path
 from types import TracebackType
-from typing import Callable, Iterator
+from typing import BinaryIO, Callable, Iterator
 
 from harness.markdown.markdown import MarkdownText
+from harness.process.file_swap import FileSwap
 from harness.process.texts_waiting import read_as_text, tell_read, text_waiting
 
 # The length from which Windows refuses a plain path when long paths are switched off (LongPathsEnabled 0): a folder
@@ -226,9 +227,28 @@ def text_at(path: Path, encoding: str = "utf-8", errors: str = "strict") -> str:
 
 
 def _read_from_disk(path: Path) -> bytes:
-    data = long_path(path).read_bytes()
+    data = bytes_on_disk(path)
     tell_read(path, data)
     return data
+
+
+def bytes_on_disk(path: Path) -> bytes:
+    """The bytes of the file at path as the disk holds them, read though a save puts a new file in its place that moment
+    (``opened_on_disk``)."""
+    try:
+        return long_path(path).read_bytes()
+    except PermissionError:
+        return FileSwap(long_path(path)).read_bytes()
+
+
+def opened_on_disk(path: Path) -> BinaryIO:
+    """The file at path opened to read its bytes. Windows refuses an open made the moment a save puts a new file in its
+    place; it is then opened as ``FileSwap.opened_to_read`` opens it, which a save never stops. Each file is opened the
+    plain way first, since that takes a quarter of the time."""
+    try:
+        return long_path(path).open("rb")
+    except PermissionError:
+        return FileSwap(long_path(path)).opened_to_read()
 
 
 class PathKind(Enum):

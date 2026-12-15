@@ -2,7 +2,9 @@
 go on from it, and the file is written once it can be (card 9e638dacde0f)."""
 
 import sys
+import threading
 import traceback
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,10 +13,13 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import projects_closed
 from harness.graph.change_log import FidelityFormat
+from harness.graph.edit_in_log import EditInLog
 from harness.graph.refused_writes_spec_support import files_held_open
 from harness.graph.waiting_shop_spec_support import CALLER, CARD, FILES, MINE, TASK, TASK_GO, Shop, called, checked_out_in, held_open, refusing
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
+# How long one thread is given to do what another one must keep it from.
+_MEANWHILE_SECONDS = 0.02
 _READ_FROM_DISK: list[str] = []
 _WATCHED: set[str] = set()
 # What may look at a file that waits as the disk has it: what tries to write it, and the spec.
@@ -234,6 +239,61 @@ with description("an edit of a file another program holds open"):
         with it("should be written with the edit before it alone"):
             expect(self.failed).to(contain("No space left on device"))
             expect((self.written, self.differences)).to(equal((TASK, set())))
+
+
+class _MetHalfway(dict):
+    """Why an edit's files wait, whose next one is given only once another thread has asked meanwhile."""
+
+    def __init__(self, waits: dict[str, str], asked: Callable[[], object]) -> None:
+        super().__init__(waits)
+        self._asked = asked
+        self.answers: list[object] = []
+        self.thread: threading.Thread | None = None
+
+    def __setitem__(self, file: str, why: str) -> None:
+        self.thread = threading.Thread(target=lambda: self.answers.append(self._asked()))
+        self.thread.start()
+        self.thread.join(_MEANWHILE_SECONDS)
+        super().__setitem__(file, why)
+
+
+with description("a file that waits, read by one thread while another changes what the change log says of it") as self:
+    with before.all:
+        self.shop = Shop()
+        with held_open(self.shop, CALLER):
+            self.shop.renamed()
+        graph = self.shop.project.graph
+        self.log, self.path = graph.changes, self.shop.project.root / CALLER
+        self.read = lambda: graph.files_waiting.text_of(self.path)
+        self.edits = self.log.waiting_at(CALLER)
+
+    with after.all:
+        projects_closed()
+
+    with it("should be read as the text it waits for while why it waits is said again"):
+        edit = self.edits[-1]
+        edit.waits.clear()
+        edit.held.add(CALLER)
+        edit.waits = _MetHalfway({}, self.read)
+        self.log.waits(edit, CALLER, "it is open in another program")
+        edit.waits.thread.join()
+        expect(edit.waits.answers).to(equal([TASK[CALLER]]))
+
+    with it("should be read whole before the edit it waits for leaves the log"):
+        letting_go = threading.Thread(target=lambda: self.log.written(CALLER, self.edits))
+        still_waits = []
+
+        def met(edit: EditInLog, file: str) -> str | None:
+            letting_go.start()
+            letting_go.join(_MEANWHILE_SECONDS)
+            still_waits.append(file in edit.waits)
+            return as_said(edit, file)
+
+        as_said = EditInLog.text_left
+        with patch.object(EditInLog, "text_left", met):
+            text = self.read()
+        letting_go.join()
+        expect((still_waits, text)).to(equal(([True], TASK[CALLER])))
 
 
 def _left_for_main() -> Shop:

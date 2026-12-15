@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Iterable
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import long_path, text_at
+from harness.process.whole_path import whole_path
 
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFileReading
@@ -37,7 +38,7 @@ class StoriesReadAgain:
     def __init__(self, reading: "PracticeReading") -> None:
         self._reading = reading
         self._in_graph = reading.in_graph
-        self._root = Path(self._in_graph.source_root).resolve()
+        self._root = whole_path(self._in_graph.source_root)
         self._off_the_map = StoriesOffTheMap(reading)
 
     def files_with(self, files: list[Path]) -> list[Path] | None:
@@ -116,7 +117,7 @@ class StoriesReadAgain:
         file's folder that no node of the practice was read from. A story file sits in its story's folder, so a file
         renamed in it, the refresh naming only its old place, is read at its new place, its stories with it, and still
         no whole read (card 89d8cee33bc1)."""
-        folders = sorted({Path(path).resolve().parent for path in files if not long_path(path).exists()})
+        folders = sorted({whole_path(path).parent for path in files if not long_path(path).exists()})
         if not folders:
             return []
         held = {node.source.file for node in self._in_graph.nodes() if node.source is not None}
@@ -132,7 +133,7 @@ class StoriesReadAgain:
         """The files a refresh of story maps and thin slices reads with them: what the maps read with them, and the thin
         slices too, as an edit that finds its map changed outside the graph reads the map with the slice beside it."""
         read = self._files_with_maps(maps)
-        return None if read is None else sorted({*read, *(Path(path).resolve() for path in files)})
+        return None if read is None else sorted({*read, *(whole_path(path) for path in files)})
 
     def _files_with_maps(self, maps: list[Path]) -> list[Path] | None:
         """The files a refresh of story maps alone reads with them: the thin slices beside them, whose increments deliver
@@ -149,7 +150,7 @@ class StoriesReadAgain:
             return None
         read = self._files_of_placed(maps)
         slices = {path.parent / name for path in maps for name in THIN_SLICING_FILES if (path.parent / name).is_file()}
-        return sorted({*(Path(path).resolve() for path in maps), *slices, *(self._root / file for file in read)})
+        return sorted({*(whole_path(path) for path in maps), *slices, *(self._root / file for file in read)})
 
     def reads_map_first(self, files: list[Path]) -> bool:
         """Whether a refresh of files reads the story maps among them by themselves, with the thin slices beside them,
@@ -265,7 +266,7 @@ class StoriesReadAgain:
         (``epic.move_story_tests``), only gives up the nodes the graph read from it, the story nodes it gave of its own
         among them, so the refresh reads again only the files of the stories it wrote (card e208ac102b89): every story
         file read with it was a whole graph build in a worker on a real project, minutes inside the call."""
-        return self._root not in Path(path).resolve().parents or is_story_map_file(path) or path.name in THIN_SLICING_FILES or path.name == STORY_GRAPH_FILE
+        return self._root not in whole_path(path).parents or is_story_map_file(path) or path.name in THIN_SLICING_FILES or path.name == STORY_GRAPH_FILE
 
     def _stories_on_a_map(self) -> dict[str, list["Node"]]:
         """The story nodes read from a story map, by name."""
@@ -317,4 +318,4 @@ class StoriesReadAgain:
         return [story for story in self._in_graph.nodes("Story") if headed_in(story) & files]
 
     def _relative(self, path: Path) -> str:
-        return Path(path).resolve().relative_to(self._root).as_posix()
+        return whole_path(path).relative_to(self._root).as_posix()

@@ -38,6 +38,7 @@ from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.views_first import ViewsFirst
 from harness.graph.unchecked_files import FilesNotRead
 from harness.graph.whole_check import WholeCheck
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -336,7 +337,7 @@ class GraphReads:
         self.open(folder)
         with self.taken():
             with WALKS.walked_once():
-                files = sorted({path.resolve() for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
+                files = sorted({whole_path(path) for practice in graph.practices.chosen for path in practice.reading.files_of_names()})
                 graph.scope = LoadScope(folder, files, over_whole=True)
                 manifest = GraphManifest.made(folder, GraphSources(graph).key, files)
                 # Opened by names before the names are read, so this read, as every later one, runs in this process
@@ -397,7 +398,7 @@ class GraphReads:
             return False
         toward = self.files_toward(practice_key, read_path) if self.opened_by_names else []
         manifest = self.manifest_held
-        return manifest is not None and all(manifest.file_key.keeps_as_is(each) for each in {Path(each).resolve() for each in [file, *toward]})
+        return manifest is not None and all(manifest.file_key.keeps_as_is(each) for each in {whole_path(each) for each in [file, *toward]})
 
     def holds_practice_linked(self, practice_key: str) -> bool:
         """Whether the graph holds the whole working copy, the changes of its Change Log made on it, with no link owed to
@@ -472,7 +473,7 @@ class GraphReads:
     def _starts_from(self, seed: SeedGraph) -> bool:
         """Whether the graph starts from seed: it keeps no saved file of its own, and seed is another file, there."""
         own = self._graph.saved_file.path
-        return not long_path(own).is_file() and seed.is_there() and seed.path.resolve() != own.resolve()
+        return not long_path(own).is_file() and seed.is_there() and whole_path(seed.path) != whole_path(own)
 
     def _open_seeded(self, folder: Path, seed: SeedGraph) -> None:
         """Open the graph on folder holding seed's graph moved under folder (*CheckoutMove*), its manifest with it, then
@@ -547,7 +548,7 @@ class GraphReads:
         copy was read instead, when the file cannot be used. A graph open on folder is made current as ``current`` makes
         it, read as last held while another call changes it; drawn as ``current`` takes it."""
         opened = self._graph.scope.folder
-        if opened is None or opened.resolve() != folder.resolve():
+        if opened is None or whole_path(opened) != whole_path(folder):
             self.open_names(folder)
         return self.current(apart, practices, files, drawn)
 
@@ -727,7 +728,7 @@ class GraphReads:
             if folder is None or not roots:
                 return GraphLoaded("No practice root of a session is there to read, so nothing was loaded.")
             scope = LoadScope.of_paths(folder, [str(root) for folders in roots.values() for root in folders])
-            chosen = {practice: folder.resolve() for practice in roots}
+            chosen = {practice: whole_path(folder) for practice in roots}
             if self._holds_roots(scope, chosen):
                 return GraphLoaded(f"The {len(scope.edited_files)} files under the practice roots are held as they are now, so nothing was read again.")
             graph.scope = scope
@@ -830,7 +831,7 @@ class GraphReads:
             self._folders_named = [folder for folder in self._folders_named if folder.is_dir()]
             self.refresh(gone, apart=False, checks=False)
         with WALKS.walked_once():
-            names = {path.resolve() for practice in graph.practices.chosen for path in practice.reading.files_of_names()}
+            names = {whole_path(path) for practice in graph.practices.chosen for path in practice.reading.files_of_names()}
         kept = [graph.manifest.project / name for name in graph.manifest.file_key.paths]
         check = graph.manifest.check(sources.key, sorted(names | {path for path in kept if path.exists()}))
         if check.manifest is None:
@@ -1007,8 +1008,8 @@ class GraphReads:
         held them on other roots, no longer holds what its manifest says."""
         graph = self._graph
         every = {practice: folder for practice in graph.practices.held.values()}
-        wanted = {practice.key: folder.resolve() for practice in every}
-        if {key: Path(root).resolve() for key, root in graph.practices.roots_by_key.items()} != wanted:
+        wanted = {practice.key: whole_path(folder) for practice in every}
+        if {key: whole_path(root) for key, root in graph.practices.roots_by_key.items()} != wanted:
             graph.manifest = None
             graph.practices.choose(every)
 
@@ -1084,8 +1085,8 @@ class GraphReads:
         chat, as a spec's or a command's, whose next read must find them read."""
         if named is None or not answers_a_chat():
             return changed, []
-        shown = {Path(path).resolve() for path in named}
-        return [path for path in changed if path.resolve() in shown], [path for path in changed if path.resolve() not in shown]
+        shown = {whole_path(path) for path in named}
+        return [path for path in changed if whole_path(path) in shown], [path for path in changed if whole_path(path) not in shown]
 
     def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
         """Read again the files check found changed, added, or removed, in one refresh whose save, with the manifest
@@ -1485,7 +1486,7 @@ class GraphReads:
         graph = self._graph
         if not files or graph.scope.folder is None or not graph.scope.over_whole or self._stale_because is not None:
             return False
-        resolved = [(graph.scope.folder / file).resolve() for file in files]
+        resolved = [whole_path(graph.scope.folder / file) for file in files]
         opened = list(graph.practices.opened.values())
         if any(practice.reading.in_graph.loading.holds_any_of(resolved) for practice in opened):
             return False
@@ -1579,7 +1580,7 @@ class GraphReads:
     def files_at(self, paths: list[str], changed: list[str] = []) -> list[Path]:
         """The files the graph has read at paths, each a file or a folder, with those of changed, files it has yet to read."""
         folder = Path(self._graph.folder)
-        tops = [(folder / path).resolve() for path in paths]
+        tops = [whole_path(folder / path) for path in paths]
         read = [self._graph.manifest.project / name for name in {*self._graph.manifest.file_key.names, *changed}] if self._graph.manifest else []
         return [file for file in read if any(file == top or top in file.parents for top in tops)]
 
@@ -1916,7 +1917,7 @@ class GraphReads:
         if self._stale_because is not None or graph.scope.folder is None or not graph.practices.chosen:
             return [], paths
         folder = Path(graph.scope.folder)
-        absolute = {path: (folder / path).resolve() for path in paths}
+        absolute = {path: whole_path(folder / path) for path in paths}
         apart = {found for practice in graph.practices.chosen for found in practice.reading.reads_apart(sorted(set(absolute.values())))}
         first = [path for path, full in absolute.items() if full in apart]
         if not first or len(first) == len(paths):

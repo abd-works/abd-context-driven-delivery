@@ -34,6 +34,18 @@ with description("the lines a graph build reads of a file") as self:
         with it("should name the byte that is not UTF-8 and where it sits"):
             expect(lambda: FileLines(self.file).lines).to(raise_error(FileNotUtf8, contain("byte 0xe9 at position 10")))
 
+    with context("that a save puts another file in the place of, the moment it is opened"):
+        with it("should be read as the save left it, though Windows refuses that first open"):
+            refused = []
+
+            def opened(path: Path, *_args: object, **_named: object) -> None:
+                refused.append(path)
+                raise PermissionError(13, "Permission denied", str(path))
+
+            with patch.object(Path, "open", opened):
+                lines = FileLines(self.file).lines
+            expect((len(refused), lines[0])).to(equal((1, "story('one', () => {")))
+
     with context("that the file changes under"):
         with before.each:
             self.during = []

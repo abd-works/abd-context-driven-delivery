@@ -13,6 +13,7 @@ from harness.graph.graph_manifest import content_hash
 from harness.graph.rules_not_run import RulesNotRun
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedFiles, SavedGraphUnusable
 from harness.graph.seed_graph import SeedGraph
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -147,7 +148,7 @@ class WholeCheck:
 
     def broken_under(self, folders: list[str]) -> list[Path]:
         """Each file a check covered under one of folders, from the graph's folder, that a rule is broken in, sorted."""
-        tops = [(Path(self._names.folder) / folder).resolve() for folder in folders]
+        tops = [whole_path(Path(self._names.folder) / folder) for folder in folders]
         return sorted({file for (_practice, file), judged in self._judged.items() if judged.is_broken and any(top in file.parents for top in tops)})
 
     def without_nodes(self, practice: str) -> list[Path]:

@@ -13,6 +13,7 @@ from harness.graph.graph_reads import GraphLetGo
 from harness.graph.practice_drawings import PracticeDrawings
 from harness.graph.write_failures import FailedWrite, HandEdit
 from harness.markdown.format import Format
+from harness.process.whole_path import whole_path
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -63,20 +64,20 @@ class DrawingsCaughtUp:
         log, undone = self._graph.changes, self._undone
         if not undone:
             return False
-        drawing = (self._root / undone[0].drawing).resolve()
+        drawing = whole_path(self._root / undone[0].drawing)
         if not drawing.is_file():
             log.drawn_without(undone[:1])
             return True
         with log.passes_held(lambda passed, position: None):
             for change in self._waiting:
                 self._passed_once_drawn(change)
-            self._drawn_for_all(drawing, (self._root / str(undone[0].before["file"])).resolve())
+            self._drawn_for_all(drawing, whole_path(self._root / str(undone[0].before["file"])))
         return True
 
     def _drawn_for_all(self, drawing: Path, file: Path) -> None:
         """Draw drawing, from the model of file, for every change that waits for it and every edit undone it shows."""
         log, shown = self._graph.changes, [change for change in self._waiting if drawing in self._left_to_draw(change)]
-        undone = [each for each in log.undone_drawings(self._written) if (self._root / each.drawing).resolve() == drawing]
+        undone = [each for each in log.undone_drawings(self._written) if whole_path(self._root / each.drawing) == drawing]
         # The graph holds every change made before the draw, and none made after it begins.
         at = log.last_position
         if not self._drawn_or_told(drawing, file, shown, undone):
@@ -158,7 +159,7 @@ class DrawingsCaughtUp:
         """file, as change names it, where it is on disk, looked for once; none when it is not there."""
         if file not in self._places:
             path = self._graph.file_on_disk(replace(change, file=file))
-            self._places[file] = path.resolve() if path.is_file() else None
+            self._places[file] = whole_path(path) if path.is_file() else None
         return self._places[file]
 
     @staticmethod
@@ -228,7 +229,7 @@ class DrawingsCaughtUp:
         kept = [places.drawings.get(self._written.format), *(drawn.get(self._written.format) for drawn in places.other_drawings.values())]
         found = [DrawnBefore.from_said(said) for said in kept if said is not None]
         # One kept before drawings kept the log's position stands at the change before its own.
-        return [before if before.at is not None else replace(before, at=change.position - 1) for before in found if (root / before.drawing).resolve() == drawing.resolve()]
+        return [before if before.at is not None else replace(before, at=change.position - 1) for before in found if whole_path(root / before.drawing) == whole_path(drawing)]
 
     @property
     def _practice(self):
