@@ -21,7 +21,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.files_of_edit import FilesOfEdit
 from harness.graph.moved_in_graph import MovedInGraph
-from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotHeld, LinkNotWritable, LinkText
+from harness.graph.node_links import LINK_EDITS, LinkEdit, LinkNotHeld, LinkText
 from harness.graph.node_move import NodeMove
 from harness.graph.node_names import NodeNames
 from harness.graph.persistent_node import DRAWN_FORMATS, NodeNotReplayable, OwnLinesNotWritten, PersistentNode, PersistentNodeNotFound, persisted
