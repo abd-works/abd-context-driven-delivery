@@ -160,7 +160,7 @@ class FileTexts:
             self._kept_stamp(resolved, stamp, is_disks=text_waiting(resolved) is None)
             return list(lines)
         if stamp is not None and not self._as_read(resolved):
-            if self._waiting.edited_as_read(resolved, self._kept_text(resolved)):
+            if self._waiting.edited_as_read(resolved, self.kept_text(resolved)):
                 return self.of(path)
             raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), lines)
         self._lines[resolved] = lines
@@ -532,7 +532,7 @@ class FileTexts:
     def _refused_if_changed(self, resolved: Path) -> None:
         """Refuse a write of the file at resolved that changed since its text was kept, or since the graph read it
         (*FileChangedOutside*)."""
-        if self._is_changed(resolved) and self._waiting.edited_as_read(resolved, self._kept_text(resolved)):
+        if self._is_changed(resolved) and self._waiting.edited_as_read(resolved, self.kept_text(resolved)):
             self._refused_if_changed(resolved)
             return
         if self.changed_since_kept(resolved):
@@ -546,7 +546,8 @@ class FileTexts:
             return self.changed_since_kept(resolved)
         return _stamp(resolved) is not None and not self._as_read(resolved)
 
-    def _kept_text(self, resolved: Path) -> str | None:
+    def kept_text(self, resolved: Path) -> str | None:
+        """The text kept of the file at resolved, its whole path, as the graph read it or an edit left it; none when none is kept."""
         return "".join(self._lines[resolved]) if resolved in self._lines else None
 
 
