@@ -531,6 +531,12 @@ with description("the board tools") as self:
                 )
                 expect([rule["rule"]["slug"] for rule in accepted["rules"]]).to(equal(["verb-noun-format", "do-not-invent-requirements"]))
 
+            with it("should reopen an accepted finding of the judgment"):
+                finding = dict(ticket="pet-visits", fidelity="stories-story-map", rule="story-name-captures-system-mechanic", message="`Do Stuff` does not say what it does.", location="docs/map.md", line=3)
+                self.project.call("fidelity-progress.accept_violation", **finding)
+                reopened = self.project.call("fidelity-progress.reopen_violation", **finding)
+                expect([rule["rule"]["slug"] for rule in reopened["rules"]]).to(equal(["verb-noun-format", "do-not-invent-requirements", "story-name-captures-system-mechanic"]))
+
             with it("should refuse to accept a hit of the saved graph, which the report no longer shows"):
                 accepting = lambda: self.project.call(
                     "fidelity-progress.accept_violation", ticket="pet-visits", fidelity="stories-story-map",
