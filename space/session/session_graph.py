@@ -19,7 +19,7 @@ from harness.agent_tools.worker_process import WorkerStopped
 from harness.chat.chat import Chat, ChatNotConnectedError, Chats
 from harness.graph.drawings_in_git import DrawingsInGit
 from harness.graph.graph import Graph
-from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.write_failures import FailedWrite, HandEdit, PutBackOn, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
@@ -244,6 +244,11 @@ class SessionGraph(WriteFailuresTold):
     def taken_back(self, said: str, chat: str) -> None:
         """Tell chat, whose call was cut off as the server ended, that its edit was taken back."""
         self._told(said, "Make the edit again if it is still wanted.", chat)
+
+    def places_put_back(self, put_back: PutBackOn) -> None:
+        """Tell the chat which places a person gave the cards of a drawing an edit's draw did not keep, so the person
+        puts back by hand those they want."""
+        self._told(put_back.said, "Tell the person each place named. Nothing is lost but the places; a card moved by hand again stays where the map has it under its own sub-epic.")
 
     def no_space(self, said: str) -> None:
         """Tell the chat that the graph's reads in the background could not write a file for lack of space, so the

@@ -169,6 +169,7 @@ class DrawnAgain:
         if text is None:
             return False
         self._written(text, held)
+        self._stamps.redrawn(self._drawing, held, text, rendered.placed)
         self._stamps.keep_parts(self._drawing, parts)
         return True
 
@@ -186,12 +187,14 @@ class DrawnAgain:
                 rendered = apart.render(self._asked(drawn, onto))
         return (rendered, said) if self._held == held else None
 
-    def _kept_onto(self, before: str, rendered: Any, held: str, parts: tuple[DrawnPart, ...] | None = None) -> None:
+    def _kept_onto(self, before: str, rendered: Any, held: str, parts: tuple[DrawnPart, ...] | None = None, ids: dict[str, str] = {}) -> None:
         """Write rendered, a render of the model, onto before, the drawing as it is to be drawn over, keeping each cell
         a person placed where they placed it and what only the drawing held (*KeptDocument*); held is the drawing as it
-        was read for this draw, and parts the parts of the model rendered, kept on its stamp (*RenderStamp*)."""
+        was read for this draw, parts the parts of the model rendered, kept on its stamp (*RenderStamp*), and ids the new
+        id before gives each cell named again since held."""
         text = self._merged(before, rendered)
         self._written(text, held)
+        self._stamps.redrawn(self._drawing, before, text, rendered.placed, ids)
         self._stamps.keep_parts(self._drawing, parts)
 
     def _merged(self, before: str, rendered: Any) -> str:
@@ -304,7 +307,7 @@ class DrawnAgain:
         before, gone = _drawn_now_of(missed, graph.changes)
         if drawn is None:
             if gone:
-                self._written(DrawnIds(self._format).taken_out(on_disk, gone), on_disk)
+                self._taken_off(gone, on_disk)
             return bool(gone)
         if before.ids:
             self._drawn_paired(formats, graph, drawn, on_disk, before, gone)
@@ -321,10 +324,11 @@ class DrawnAgain:
         with DrawnPaths.held(before), _saying_ids_only(over):
             after, rendered = self._rendered_alone(formats, drawn, onto=on_disk if over else "")
         held = ids.taken_out(on_disk, [*ids.unpaired(before, after), *gone])
-        held = ids.rekeyed(held, ids.paired(before, after))
+        paired = ids.paired(before, after)
+        held = ids.rekeyed(held, paired)
         if over:
             after, rendered = self._rendered_alone(formats, drawn, onto=held, graph=graph)
-        self._kept_onto(held, rendered, on_disk, parts)
+        self._kept_onto(held, rendered, on_disk, parts, paired)
 
     def _renamed_alone(self, formats: Any, drawn: object, parts: tuple[DrawnPart, ...], on_disk: str, before: DrawnBefore, drawn_before: DrawnKeys, now: str) -> bool:
         """Draw a rename of the node at before's path to now over the cells of that node and of the nodes under it
@@ -350,6 +354,7 @@ class DrawnAgain:
         if text is None:
             return False
         self._written(text, on_disk)
+        self._stamps.redrawn(self._drawing, text, text, None, renamed)
         self._stamps.keep_parts(self._drawing, parts)
         return True
 
@@ -372,11 +377,16 @@ class DrawnAgain:
         next edit inside that part draws it alone (*RenderStamps* ``tops_without``)."""
         held = self._held
         tops = self._stamps.tops_without(self._drawing, removed.path)
-        text = DrawnIds(self._format).taken_out(held, removed.of_its_node().ids)
-        self._written(text, held)
-        if text != held:
+        if self._taken_off(removed.of_its_node().ids, held) != held:
             # A drawing that drew none of the removal's cells still draws what it drew.
             self._stamps.keep_tops(self._drawing, tops)
+
+    def _taken_off(self, cells: tuple[str, ...], held: str) -> str:
+        """The drawing written with cells taken off held, the drawing as it was read for this draw."""
+        text = DrawnIds(self._format).taken_out(held, cells)
+        self._written(text, held)
+        self._stamps.redrawn(self._drawing, held, text, None)
+        return text
 
     def _rendered_alone(self, formats: Any, drawn: object, onto: str = "", graph: Any = None) -> tuple[DrawnKeys, Any]:
         """drawn rendered by itself onto onto, a drawing, onto no drawing when it is empty, and the ids it gives its

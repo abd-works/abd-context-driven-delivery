@@ -16,16 +16,19 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from harness.git.git import RepoConnectError
 from harness.graph.drawings_in_git import DrawingsInGit
+from harness.graph.drawn_places import DrawnPlaces
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.render_stamps_file import RenderStampsFile
+from harness.graph.write_failures import PutBackOn
+from harness.guidance.cells_placed import CellsPlaced
 from harness.process.file_swap import FileSwap
 
 _LOGGER = logging.getLogger(__name__)
@@ -278,7 +281,7 @@ class RenderStamps:
     them in (kept_in), each is written there as it is taken and let go, and what another server of the folder wrote
     there since is read before any is asked for."""
 
-    def __init__(self, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns, kept_in: Callable[[], Path | None] = lambda: None) -> None:
+    def __init__(self, written: Callable[[Path], None] = lambda path: None, clock: Callable[[], int] = time.time_ns, kept_in: Callable[[], Path | None] = lambda: None, put_back: Callable[[PutBackOn], None] = lambda put_back: None) -> None:
         # Told each file written, as *FileTexts* tells the graph, which then keeps the file in its manifest as it is.
         self._written = written
         # The time now in nanoseconds, which a stamp is judged against; a spec fixes it.
@@ -296,6 +299,10 @@ class RenderStamps:
         self._guard = threading.Lock()
         # The folder the stamps are kept in, asked for once it is first needed, since a graph learns it after it is made.
         self._kept_in = kept_in
+        # Where the graph last drew each cell of a drawing, and which a person placed, kept in the same folder.
+        self.places = DrawnPlaces(kept_in)
+        # Told the places a person gave that an edit's draw did not keep, once the drawing is written (``redrawn``).
+        self._put_back = put_back
         self._file: RenderStampsFile | None = None
         # The checkout whose drawings with no stamp are still to be stamped (``opened_on``); none once they are.
         self._in_git: DrawingsInGit | None = None
@@ -425,6 +432,13 @@ class RenderStamps:
             if held is None or held.by != stamp.by:
                 self._revision += 1
         return stamp
+
+    def redrawn(self, drawing: Path, held: str, text: str, placed: CellsPlaced | None, ids: Mapping[str, str] = {}) -> None:
+        """Keep where an edit's draw of the drawing, text, just written over held, has each cell (*DrawnPlaces*
+        ``redrawn``), and tell the places a person gave that it did not keep."""
+        told = self.places.redrawn(drawing, held, text, placed, ids)
+        if told:
+            self._put_back(PutBackOn(str(drawing), told))
 
     def keep_parts(self, drawing: Path, parts: Sequence[Any] | None) -> None:
         """Keep on the drawing's stamp, just written or found standing as written, that its text draws parts of the

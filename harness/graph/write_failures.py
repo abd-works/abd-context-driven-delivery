@@ -1,4 +1,4 @@
-"""NodeLeftAsItWas, FailedWrite, HandEditConflict, HandEdit, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
+"""NodeLeftAsItWas, FailedWrite, HandEditConflict, HandEdit, PutBackOn, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -115,6 +115,18 @@ class HandEdit:
         return "Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools"
 
 
+@dataclass(frozen=True)
+class PutBackOn:
+    """The places on drawing, a file, that an edit's draw of it did not keep, each in words (*PlacesPutBack* ``told``)."""
+
+    drawing: str
+    places: tuple[str, ...]
+
+    @property
+    def said(self) -> str:
+        return f"{self.drawing} was drawn again for an edit, which did not keep every place a person gave on it. {' '.join(self.places)}"
+
+
 class WriteFailuresTold(ABC):
     """Who is told a write a format failed: the chat the session's graph serves, or the server's log for a graph no
     chat holds."""
@@ -131,6 +143,11 @@ class WriteFailuresTold(ABC):
         """Tell chat, as said says, that the edit it asked for was cut off as its server ended and was taken back, since
         its call never answered and it may believe the edit was made. The server's log keeps it unless a chat is told."""
         _LOGGER.warning("%s", said)
+
+    def places_put_back(self, put_back: PutBackOn) -> None:
+        """Tell that an edit drew a drawing again and did not keep places a person gave its cards. The server's log keeps
+        it unless a chat is told."""
+        _LOGGER.warning("%s", put_back.said)
 
     def no_space(self, said: str) -> None:
         """Tell that the graph's reads in the background could not write a file of their own, such as the saved graph

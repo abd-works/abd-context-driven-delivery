@@ -7,10 +7,10 @@ import itertools
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramEpic, KeptSlice, ThinSliceColumn, ThinSliceLayout, ThinSliceSurface
-from cdd_guidance.practices.stories.model.places_put_back import DrawnCell, PlacesPutBack
+from cdd_guidance.practices.stories.model.drawn_cells import DrawnCell, DrawnCells
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
-from harness.guidance.put_back_places import PutBackPlaces
+from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
 from harness.whiteboard import Box
 
 
@@ -78,13 +78,15 @@ class ThinSlicePlaces:
         cell = self._surface.lane_cell(increment)
         return DrawnCell(cell, increment.name, Box(box.x, box.y, self.right - box.x, box.h), "lanes", cell)
 
-    def note_put_back(self, laid_out: "Callable[[], ThinSlicePlaces]") -> None:
-        """Note (*PutBackPlaces*) each header, lane and card of the drawing a person moved or sized that this does not
-        keep; laid_out gives the places of the slice that drawing held, drawn over none."""
-        held = self._kept.boxes
-        if held and PutBackPlaces.is_gathering():
-            for place in PlacesPutBack(held, self.cells_drawn(), lambda: laid_out().cells_drawn()).named():
-                PutBackPlaces.note(place)
+    def note_placed(self, laid_out: "Callable[[], ThinSlicePlaces]") -> None:
+        """Note (*PlacesGathered*) each header, lane and card this places; laid_out gives the places of the slice the
+        drawing held, drawn over none, asked for only when this moves one of its cells."""
+        if not PlacesGathered.is_gathering():
+            return
+        held, drawn = self._kept.boxes, self.cells_drawn()
+        cells = DrawnCells(drawn, held)
+        moved = any(cell.cell_id in held and held[cell.cell_id] != cell.box for cell in drawn)
+        PlacesGathered.note(CellsPlaced(cells.placed, moved and cells.stand_as(laid_out().cells_drawn())))
 
     def _laid_lanes(self, top: float) -> List[Box]:
         """Each lane's box: where the drawing had its background, at the height it had, else below the lane before

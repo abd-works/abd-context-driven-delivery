@@ -2581,7 +2581,7 @@ class Graph(GraphExplorer):
         self.file_texts = FileTexts(self._read_as_is, self._written_as_is, about_to_write=self._about_to_write)
         # A stamp of each render-format file its nodes' edits drew, such as a drawing beside a model document, never its
         # text (CDR 0006), so a drawing changed by hand since is refused rather than drawn over.
-        self.render_stamps = RenderStamps(self._written_as_is, kept_in=lambda: self.kept_in)
+        self.render_stamps = RenderStamps(self._written_as_is, kept_in=lambda: self.kept_in, put_back=lambda put_back: self.failures_told.places_put_back(put_back))
         # Held while a synch writes the changes the formats are behind on (``synch``), so two never write one change.
         self._synching = threading.Lock()
         # How long a synch writes before it lets the edits waiting for its turn be made (*GraphSynch*).

@@ -170,7 +170,7 @@ class UnjoinedNode(Migration):
 
 class PlaceNotKept(Migration):
     """A card, bar or lane of the drawing already there that the render drew elsewhere, or smaller, than a person left
-    it (``PutBackPlaces``). Named with the place it had, so nobody finds their own change undone without a word."""
+    it (*DrawnPlaces*). Named with the place it had, so nobody finds their own change undone without a word."""
 
     def __init__(self, file: Path, place: str) -> None:
         super().__init__(file)

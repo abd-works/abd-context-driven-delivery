@@ -16,6 +16,7 @@ from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
+from harness.graph.drawn_places import DrawnPlaces
 from harness.installation.published_links import ArtifactAddress
 from itertools import chain
 from pathlib import Path
@@ -147,7 +148,12 @@ class Render(GuidanceAction):
             return AnsweredContent(worked.render_files(format, paths, source))
         if not isinstance(worked, FidelityGuidance):
             return saved.save(worked.render_files(format, paths, source, saved.previous))
-        return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)))
+        return saved.save(self._drawn(RenderRequest.from_files(worked, format, paths, source, saved.previous, saved.path)), self._drawn_places(worked))
+
+    def _drawn_places(self, worked: WorkedGuidance) -> DrawnPlaces | None:
+        """Where CDD last drew the cells of each drawing of the session worked, a fidelity, works in; none in no session."""
+        session = worked.practice_guidance.session if isinstance(worked, FidelityGuidance) else None
+        return session.graph.render_stamps.places if session is not None else None
 
     def _stamped(self, worked: WorkedGuidance, result: RenderResult) -> RenderResult:
         """result, with each drawing, board or page it saved in a render format of worked, a fidelity in a session,
@@ -181,7 +187,7 @@ class Render(GuidanceAction):
             return self._saved_code(worked, format, sources, Format(source)).save(worked.render_files(format.name, paths, source))
         if read.is_saved_graph(first) and isinstance(worked, FidelityGuidance):
             saved = RenderedFile.from_graph(first, worked, format)
-            return saved.save(worked.render_files(format.name, paths, source, saved.previous))
+            return saved.save(worked.render_files(format.name, paths, source, saved.previous), self._drawn_places(worked))
         if isinstance(worked, FidelityGuidance) and worked.session_output.roots and RenderedSections.cuts(format) and worked.declared.placement.writes_by_section(first, format):
             sections = RenderedSections(worked.session_output.root, worked.declared.placement, format, worked.session_output.written.every_file())
             return sections.save(worked.render_files(format.name, paths, source, sections.previous))
@@ -190,7 +196,7 @@ class Render(GuidanceAction):
         rendered = worked.render_files(format.name, paths, source, "" if is_itself else own.previous)
         if isinstance(rendered.content, dict):
             return self._saved_code(worked, format, sources, Format(source)).save(rendered)
-        return SavedFile(rendered, own.path) if is_itself else own.save(rendered)
+        return SavedFile(rendered, own.path) if is_itself else own.save(rendered, self._drawn_places(worked))
 
     def _saved_code(self, worked: WorkedGuidance, format: Format, sources: list[Path], written_in: Format) -> RenderedCode:
         """Where a render of sources into a code format is saved: under the first root of the fidelity worked at, by

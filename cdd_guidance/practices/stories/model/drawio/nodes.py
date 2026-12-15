@@ -729,7 +729,7 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         the increments no longer have is noted as taken off, so the save leaves it out."""
         self.kept_places = _KeptPlaces.from_text(written.previous or None)
         drawing = self._slice_over(self.kept_places.thin_slice())
-        drawing.places.note_put_back(lambda: self.copy_of(self).load_thin_slice(str(written.previous))._slice_over(_KeptPlaces().thin_slice()).places)
+        drawing.places.note_placed(lambda: self.copy_of(self).load_thin_slice(str(written.previous))._slice_over(_KeptPlaces().thin_slice()).places)
         return drawing.text()
 
     def load_thin_slice(self, text: str) -> "DrawIOStoryMap":

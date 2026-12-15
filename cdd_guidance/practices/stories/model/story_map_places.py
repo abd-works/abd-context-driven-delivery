@@ -11,11 +11,11 @@ from collections.abc import Collection
 from typing import Callable, Dict, FrozenSet, Iterator, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import BarsInColumns, DiagramStoryCell, DiagramStoryMap, LaidOutEpic, LaidOutStory
-from cdd_guidance.practices.stories.model.places_put_back import DrawnCell, PlacesPutBack
+from cdd_guidance.practices.stories.model.drawn_cells import DrawnCell, DrawnCells
 from cdd_guidance.practices.stories.model.story_map import Epic, Story
 from cdd_guidance.practices.stories.model.taken_places import TakenPlaces
+from harness.guidance.cells_placed import CellsPlaced, PlacesGathered
 from harness.guidance.practice_formats import PartDrawnWhole
-from harness.guidance.put_back_places import PutBackPlaces
 from harness.whiteboard import Box
 
 
@@ -203,13 +203,12 @@ class StoryMapDrawnAgain:
         (*PartDrawnWhole*)."""
         drawn, misplaced = self._map.drawn_keeping(frozenset())
         bars = RoomForBars(self._map, self._held)
-        if not misplaced and not bars.has_new_bar and not StoryMapPlaces(self._map, self._held).has_new_card:
-            return drawn
-        drawn = self._drawn_with_room(drawn, misplaced, bars)
-        if PutBackPlaces.is_gathering():
-            others = bars.others
-            for place in PlacesPutBack(self._held.boxes, self._map.held_in(drawn).cells_drawn(others), lambda: self._held.laid_out().cells_drawn()).named():
-                PutBackPlaces.note(place)
+        keeps_every_place = not misplaced and not bars.has_new_bar and not StoryMapPlaces(self._map, self._held).has_new_card
+        if not keeps_every_place:
+            drawn = self._drawn_with_room(drawn, misplaced, bars)
+        if PlacesGathered.is_gathering():
+            cells = DrawnCells(self._map.held_in(drawn).cells_drawn(bars.others), self._held.boxes)
+            PlacesGathered.note(CellsPlaced(cells.placed, not keeps_every_place and self._held.laid_out().places == self._held.places))
         return drawn
 
     def _drawn_with_room(self, drawn: str, misplaced: List[Epic], bars: "RoomForBars") -> str:
