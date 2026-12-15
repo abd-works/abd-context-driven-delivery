@@ -10,6 +10,8 @@ from cdd_guidance.practices.clean_engineering.model.member_lines import MemberLi
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeClass
+    from cdd_guidance.practices.clean_engineering.model.code_lines import CodeLines
+    from cdd_guidance.practices.clean_engineering.model.type_imports import TypeImports
 
 
 class MembersInCode:
@@ -35,6 +37,13 @@ class MembersInCode:
             if not any(member is held for held, _was in before):
                 self._lines = self._as_read.added(member)
         return self._first_put_first()
+
+    def written_over(self, lines: CodeLines, edit: Callable[[CodeClass], None], imports: TypeImports, logged: bool = False) -> bool:
+        """Write the class's lines once edit changed the class over lines, those that declare it, with the import of each
+        type they then name that the file does not have (*TypeImports* ``told``, which logged is for); whether it was
+        written."""
+        told, needed = imports.told(list(lines.text), self.edited(edit), logged)
+        return lines.rendered_over(lines.text, told) and imports.put_in(needed)
 
     @property
     def _members(self) -> list[Any]:

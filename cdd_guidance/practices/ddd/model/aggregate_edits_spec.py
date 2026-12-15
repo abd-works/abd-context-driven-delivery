@@ -7,7 +7,7 @@ import difflib
 import html
 import time
 
-from expects import be_a, be_below, contain, equal, expect
+from expects import be_below, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.persistent_node import EditNotSaved
@@ -87,6 +87,17 @@ class _EditedShop:
 
     def drawn_in(self, context_name: str) -> list[str]:
         return [aggregate.name for each in self.drawn.contexts if each.name == context_name for aggregate in each.aggregates]
+
+
+# What an edit of a file that cannot be written ends with: its failure, and every file, node and id as before it.
+_AS_IT_WAS = (EditNotSaved, True, True, True)
+
+
+def _left_by_unsaved(shop: DomainOnGraph, file: str, *edit: str) -> tuple[type, bool, bool, bool]:
+    """What edit, made while file cannot be written, failed with, and whether the shop's files, its graph and the ids of
+    its nodes are as they were."""
+    texts, held, ids = shop.texts(), shop.held, shop.ids
+    return type(shop.failure_writing(file, *edit)), shop.texts() == texts, shop.held == held, shop.ids == ids
 
 
 with description("an aggregate added with its root and moved to another bounded context"):
@@ -208,26 +219,27 @@ with description("an aggregate added with its root and moved to another bounded 
     with context("with a context file that cannot be written"):
         with before.all:
             self.shop = DomainOnGraph(code=ORDER_PY)
-            self.before = (self.shop.texts(), self.shop.held, self.shop.ids)
+            self.unsaved = {
+                "added": _left_by_unsaved(self.shop, _CATALOGUE_FILE, "catalogue", "new_aggregate", *_AUTHOR),
+                "moved": _left_by_unsaved(self.shop, _CATALOGUE_FILE, "ordering/basket", "move_under", "catalogue"),
+                "renamed": _left_by_unsaved(self.shop, _ORDERING_FILE, "ordering/basket", "rename", "Cart"),
+                "removed": _left_by_unsaved(self.shop, _ORDERING_FILE, "ordering/basket", "remove"),
+            }
 
         with after.all:
             self.shop.removed()
 
         with it("should leave every file and the knowledge graph as they were when an aggregate is added"):
-            expect(self.shop.failure_writing(_CATALOGUE_FILE, "catalogue", "new_aggregate", *_AUTHOR)).to(be_a(EditNotSaved))
-            expect((self.shop.texts(), self.shop.held, self.shop.ids)).to(equal(self.before))
+            expect(self.unsaved["added"]).to(equal(_AS_IT_WAS))
 
         with it("should leave them as they were when an aggregate is moved"):
-            expect(self.shop.failure_writing(_CATALOGUE_FILE, "ordering/basket", "move_under", "catalogue")).to(be_a(EditNotSaved))
-            expect((self.shop.texts(), self.shop.held, self.shop.ids)).to(equal(self.before))
+            expect(self.unsaved["moved"]).to(equal(_AS_IT_WAS))
 
         with it("should leave them as they were when an aggregate is renamed"):
-            expect(self.shop.failure_writing(_ORDERING_FILE, "ordering/basket", "rename", "Cart")).to(be_a(EditNotSaved))
-            expect((self.shop.texts(), self.shop.held, self.shop.ids)).to(equal(self.before))
+            expect(self.unsaved["renamed"]).to(equal(_AS_IT_WAS))
 
         with it("should leave them as they were when an aggregate is removed"):
-            expect(self.shop.failure_writing(_ORDERING_FILE, "ordering/basket", "remove")).to(be_a(EditNotSaved))
-            expect((self.shop.texts(), self.shop.held, self.shop.ids)).to(equal(self.before))
+            expect(self.unsaved["removed"]).to(equal(_AS_IT_WAS))
 
     with context("with an aggregate renamed or removed in a bounded context that has its own file"):
         with before.all:

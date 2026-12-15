@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 # The building blocks a tool adds whose class the card writes whole, so code declares them beside the aggregate's
 # classes as they are added: what a factory creates and what a specification judges are its members' types, and what an
 # event carries its fields. An event with no card, which carries nothing yet, is declared once it does.
-DECLARED_BESIDE_THE_AGGREGATE = ("Factory", "Specification", "DomainEvent")
+DECLARED_BESIDE_THE_AGGREGATE = ("Factory", "Specification", "DomainService", "DomainEvent")
 # What a comment line opens with in the languages that declare a block.
 _COMMENT_MARKS = ("#", "//")
 

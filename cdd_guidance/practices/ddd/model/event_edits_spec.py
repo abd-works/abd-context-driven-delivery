@@ -434,6 +434,9 @@ with description("the domain events of an aggregate"):
         with it("should move its class there too when the graph has not read that aggregate's code yet"):
             expect(self.unread.texts()).to(equal(self.edited.shop.texts()))
 
+        with it("should keep no failed write of the code in the change log"):
+            expect(self.edited.shop.practice.reading.graph.changes.failure_of("python")).to(equal(""))
+
         with it("should be refused when no code declares a class of that aggregate"):
             expect(self.refused).to(contain("no code declares a class of ordering/basket"))
 

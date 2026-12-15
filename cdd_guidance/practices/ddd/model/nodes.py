@@ -560,7 +560,7 @@ class Aggregate(SectionNode, Module):
         "new_repository": "It keeps the aggregate's root and is called after it, such as `OrderRepository`; an aggregate has one.",
         "new_factory": "Creates is the path of the root it creates, this aggregate's when it is left out. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
         "new_specification": "Judges is the path of the entity or value object it judges, this aggregate's root when it is left out; an entity inside another aggregate is refused, since that aggregate is entered only by its root. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
-        "new_domain_service": "Works_on lists the path of each aggregate it works on.",
+        "new_domain_service": "Works_on lists the path of each aggregate it works on, whose root its operation is handed. In an aggregate whose classes code declares, its class is declared in that code too, after the aggregate's classes.",
         "new_domain_event": "It is a fact in the past tense, such as `OrderPlaced`, which this aggregate publishes; payload declares each property it carries, such as `orderId: OrderId`.",
         "link": "It is an integration from this aggregate to one of another bounded context, written under `Integrations:`; context-mapping.edit_field then writes its pattern and what crosses.",
         "relink": "The integration keeps its pattern and its other fields.",
@@ -635,8 +635,8 @@ class Aggregate(SectionNode, Module):
         the knowledge graph take it; answer the graph's new node. A second root or repository is refused, and so is a
         repository, a factory or a specification with no root to keep, create or judge (*AggregateRuleBroken*), and an
         entity or a value object where code declares the aggregate's classes (*ClassNotYetCoded*). A factory, a
-        specification or an event that carries something is declared in that code too, after the aggregate's classes
-        (*BlockInCode*). An event's name says what happened, and no other aggregate of the document publishes it
+        specification, a domain service or an event that carries something is declared in that code too, after the
+        aggregate's classes (*BlockInCode*). An event's name says what happened, and no other aggregate of the document publishes it
         (*EventName*)."""
         parts = AggregateParts(self._graph_node)
         parts.let_in(f"adding {add.name}", add.kind)
