@@ -2,7 +2,6 @@
 members' invariants, shown on the two drawings beside its card, the draw.io class diagram and the whiteboard: each edit
 changes there what it changes on the card, an arrow keeping its place, and takes off what the class says no more."""
 
-import html
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -125,3 +124,36 @@ with description("the arrows drawn of a class whose relationships and dependenci
 
     with it("should each be drawn on the whiteboard as the class now says it"):
         expect(_board_arrows(self.edited.board)).to(equal([("aggregation", "lines"), ("association", "buyer"), ("dependency", "«prints through»")]))
+
+
+def _concepts(text: str, adapter: type) -> list[tuple[str, list[str]]]:
+    """Each concept of Order that text, read by adapter, draws, with the members drawn under it."""
+    order = next(oclass for module in adapter().parse(text).modules for oclass in module.classes if oclass.name == "Order")
+    return [(concept.name, [member.name for member in concept.members]) for concept in order.concepts]
+
+
+_GATHERED = [("Lines", ["lines", "print"]), ("Settling", ["buyer", "paid", "pay"])]
+
+with description("the members drawn of a class whose concepts are edited") as self:
+    with before.all:
+        self.edited = _Edited(
+            ("new_concept", {"name": "Paying", "members": [f"{_ORDER}/paid", f"{_ORDER}/pay"], "rest": "Lines"}),
+            ("rename_concept", {"concept": f"{_ORDER}/paying", "name": "Settling"}),
+            ("group_member", {"concept": "Settling", "member": f"{_ORDER}/buyer"}),
+        )
+        self.ungrouped = _Edited(
+            ("new_concept", {"name": "Paying", "members": [f"{_ORDER}/paid"], "rest": "Lines"}),
+            ("remove_concept", {"concept": "Paying"}),
+        )
+
+    with after.all:
+        projects_closed()
+
+    with it("should each be drawn on the class diagram under the concept it serves now"):
+        expect(_concepts(self.edited.drawing, DrawIOCleanEngineeringModel)).to(equal(_GATHERED))
+
+    with it("should each be drawn on the whiteboard under the concept it serves now"):
+        expect(_concepts(self.edited.board, WhiteboardCleanEngineeringModel)).to(equal(_GATHERED))
+
+    with it("should be drawn under no concept once only one is left"):
+        expect([_concepts(self.ungrouped.drawing, DrawIOCleanEngineeringModel), _concepts(self.ungrouped.board, WhiteboardCleanEngineeringModel)]).to(equal([[], []]))

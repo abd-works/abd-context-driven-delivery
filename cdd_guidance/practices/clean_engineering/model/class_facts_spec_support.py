@@ -137,6 +137,22 @@ Where lines are handed over.
 + stop(): None
 ---<<asks>>--> Desk
 ---<<tells>>--> Desk
+
+## Tray
+
+Where the lines wait.
+
+- **Emptying.** The Tray is emptied at the end of the day.
+- **Holding the Lines.** The Tray holds each line until it is taken.
+
+------
+
+// Emptying
++ empty(): None
+
+// Holding the Lines
++ lines: list[Line]
++ hold(line: Line): None
 """,
     DESK: '''from dataclasses import dataclass
 
@@ -169,6 +185,18 @@ class Line:
 class Runner:
     def run(self) -> None:
         """Run."""
+
+
+class Tray:
+    """Where the lines wait."""
+
+    lines: list["Line"]
+
+    def empty(self) -> None:
+        self.lines = []
+
+    def hold(self, line: "Line") -> None:
+        self.lines.append(line)
 ''',
     TILL_CARD: """# till
 
