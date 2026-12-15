@@ -7,14 +7,14 @@ Since 4759b6a34 `GraphBuild.run` read in the server whatever the call, because a
 ## What stays
 
 - *WorkerProcess* and `WORKER_PROCESSES`, which the render worker and the capture of a live app still use.
-- The saved graph file, its manifest, `GraphReads.open_saved` and *SeedGraph*, which *WholeCheck* opens a graph from.
+- The saved graph file, its manifest and `GraphReads.open_saved`. *SeedGraph*, which the whole check once started from, is gone with the whole check's read of every file (card 23b4b00b0916): its checks read by names (CDR 0007).
 - *PutOffSave*, the rules batches and *ReadsAhead*, which keeps a refresh's files as read before the graph holds them, so a save meanwhile never tells the next server the graph holds what it does not.
 - *ViewsFirst* (`views_first.py`) and the `apart` flag of *BuildTask*, which selects it: a chat's call that must read a graph with nothing saved still reads the views' practices first and answers, then reads the rest on a thread of its own. The read of the rest now holds the graph's reads for its whole read, as every build in this process does, so a call that arrives meanwhile, an edit of the practices read first included, waits for the rest; with the worker, the rest let the reads go while it read.
 - *GraphBuild* counts each change to what the graph holds (`revision`), which the checked files and the graph's saves compare.
 
 ## Considered options
 
-- **Keep the worker for a whole read or a whole check.** Rejected: the person asked for no check in a process of its own. A check run in another process is wanted later, built new around the saved graph and *SeedGraph* rather than the order and answer files removed here.
+- **Keep the worker for a whole read or a whole check.** Rejected: the person asked for no check in a process of its own. A check run in another process is wanted later, built new around the checks' kept findings rather than the order and answer files removed here.
 - **Keep the worker code unused, in case it is wanted again.** Rejected: unused code is still read and kept in step, and its specs pass by faking what nothing does.
 
 ## Consequences
