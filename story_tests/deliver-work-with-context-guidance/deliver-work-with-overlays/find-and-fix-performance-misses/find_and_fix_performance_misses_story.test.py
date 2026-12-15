@@ -24,7 +24,7 @@ from story_test import and_, given, scenario, story, then, when
 # tested in cdd_guidance/practices/performance/performance_graph_heavy_spec.py.
 
 RENAME_OPERATION = "cdd_guidance.practices.stories.model.story_map.StoryNode.rename"
-GRAPH_WORKER = "harness.graph.graph_worker.GraphWorker"
+NODE_EDITS_BATCH = "harness.graph.graph.Graph.batch"
 
 
 # Story: Trace Missed Scenario Target To Operations
@@ -60,14 +60,14 @@ with story("Trace Missed Scenario Target To Operations"):
 # Actor: Agent
 with story("Measure Memory Growth Over Many Edits"):
     with scenario("Record the memory a throwaway server grew over twenty edits"):
-        with given("the graph worker's target is memory at most 10 MB on dataset twenty-story-edits"):
+        with given("the target of a batch of node edits is memory at most 10 MB on dataset twenty-story-edits"):
             self.project = Path(SPEC_FOLDERS.made(prefix="memory-growth-"))
-            self.target = Target(GRAPH_WORKER, MEMORY, 10, "twenty-story-edits")
+            self.target = Target(NODE_EDITS_BATCH, MEMORY, 10, "twenty-story-edits")
             self.measurements, self.history = seed_measurements(self.project)
-        with when("the agent runs the budget test that makes twenty story edits on a throwaway copy and measures the worker grown by 6 MB"):
+        with when("the agent runs the budget test that makes twenty story edits on a throwaway copy and measures the server grown by 6 MB"):
             self.result = self.measurements.record(self.target, 6)
-        with then("the log holds 6 MB of memory for the graph worker on the current commit, dataset twenty-story-edits"):
-            fact = self.measurements.latest(GRAPH_WORKER, MEMORY)
+        with then("the log holds 6 MB of memory for a batch of node edits on the current commit, dataset twenty-story-edits"):
+            fact = self.measurements.latest(NODE_EDITS_BATCH, MEMORY)
             expect([fact.figure, fact.commit, fact.dataset]).to(equal([6, "c2", "twenty-story-edits"]))
         with and_("the target is met"):
             expect(self.result.is_met).to(equal(True))

@@ -49,6 +49,7 @@ with story("Name Performance Target Where Risk Is Real"):
 
 # Story: Put Target Figure In Scenario Then Step
 # Actor: Agent
+# background-examples: {"rename target": {"target": "target", "example": "rename target", "written in": "the rename step: \"the story is renamed on the map (target: speed at most 0.3 s on dataset cdd-story-map)\"", "type": "speed", "limit": "0.3 s", "dataset": "cdd-story-map", "group": "target"}, "target with no dataset": {"target": "target", "example": "target with no dataset", "written in": "the rename step: \"the story is renamed on the map (target: speed at most 0.3 s)\"", "type": "speed", "limit": "0.3 s", "dataset": "(none)", "group": "target"}, "raised rename target": {"target": "target", "example": "raised rename target", "written in": "the rename step: \"the story is renamed on the map (target: speed at most 0.5 s on dataset cdd-story-map)\"", "type": "speed", "limit": "0.5 s", "dataset": "cdd-story-map", "group": "target"}, "batch memory target": {"target": "target", "example": "batch memory target", "written in": "the docstring of `Graph.batch`: \"Target: memory at most 6 MB on dataset twenty-story-edits\"", "type": "memory", "limit": "6 MB", "dataset": "twenty-story-edits", "group": "target"}, "no target": {"target": "target", "example": "no target", "written in": "the rename step: \"the story is renamed on the map\"", "type": "(none)", "limit": "(none)", "dataset": "(none)", "group": "target"}}
 with story("Put Target Figure In Scenario Then Step"):
     with scenario("Read a target from a Then step onto its node"):
         with given("the session has the Performance overlay on"):
@@ -61,9 +62,9 @@ with story("Put Target Figure In Scenario Then Step"):
     with scenario("Read a memory target from an operation's docstring"):
         with given("the session has the Performance overlay on"):
             self.overlay = Performance().graph_overlay
-        with when('the agent writes the line "Target: memory at most 6 MB on dataset twenty-story-edits" into the docstring of the operation `GraphWorker.edit`'):
-            self.target = WrittenTarget.in_docstring("Target: memory at most 6 MB on dataset twenty-story-edits").on("harness.graph.GraphWorker.edit", "graph_worker.py")
-        with then("the operation's node holds a memory target of at most 6 MB on dataset twenty-story-edits"):
+        with when("the agent writes the line \"Target: memory at most 6 MB on dataset twenty-story-edits\" into the docstring of the operation `Graph.batch`"):
+            self.target = WrittenTarget.in_docstring("Target: memory at most 6 MB on dataset twenty-story-edits").on("harness.graph.graph.Graph.batch", "graph.py")
+        with then("the operation's node holds the batch memory target, memory at most 6 MB on dataset twenty-story-edits"):
             expect(self.target.wording()).to(equal("memory at most 6 MB on dataset twenty-story-edits"))
 
     with scenario("Leave a step with no target notation alone"):

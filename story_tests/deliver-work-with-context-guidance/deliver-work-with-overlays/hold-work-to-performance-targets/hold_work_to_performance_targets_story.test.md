@@ -40,7 +40,7 @@ Story map: [Hold Work To Performance Targets](../../../../.context/story-map.md#
 | target | rename target | the rename step: "the story is renamed on the map (target: speed at most 0.3 s on dataset cdd-story-map)" | speed | 0.3 s | cdd-story-map |
 | target | target with no dataset | the rename step: "the story is renamed on the map (target: speed at most 0.3 s)" | speed | 0.3 s | (none) |
 | target | raised rename target | the rename step: "the story is renamed on the map (target: speed at most 0.5 s on dataset cdd-story-map)" | speed | 0.5 s | cdd-story-map |
-| target | worker memory target | the docstring of `GraphWorker.edit`: "Target: memory at most 6 MB on dataset twenty-story-edits" | memory | 6 MB | twenty-story-edits |
+| target | batch memory target | the docstring of `Graph.batch`: "Target: memory at most 6 MB on dataset twenty-story-edits" | memory | 6 MB | twenty-story-edits |
 | target | no target | the rename step: "the story is renamed on the map" | (none) | (none) | (none) |
 
 #### Scenario: Read a target from a Then step onto its node
@@ -52,8 +52,8 @@ Story map: [Hold Work To Performance Targets](../../../../.context/story-map.md#
 #### Scenario: Read a memory target from an operation's docstring
 
 *Given* the session has the Performance overlay on
-*When* the agent writes the line "Target: memory at most 6 MB on dataset twenty-story-edits" into the docstring of the operation `GraphWorker.edit`
-*Then* the operation's node holds the ++[worker memory target](#deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/put-target-figure-in-scenario-then-step/worker-memory-target)++, memory at most 6 MB on dataset twenty-story-edits
+*When* the agent writes the line "Target: memory at most 6 MB on dataset twenty-story-edits" into the docstring of the operation `Graph.batch`
+*Then* the operation's node holds the ++[batch memory target](#deliver-work-with-context-guidance/deliver-work-with-overlays/hold-work-to-performance-targets/put-target-figure-in-scenario-then-step/batch-memory-target)++, memory at most 6 MB on dataset twenty-story-edits
 
 #### Scenario: Leave a step with no target notation alone
 
