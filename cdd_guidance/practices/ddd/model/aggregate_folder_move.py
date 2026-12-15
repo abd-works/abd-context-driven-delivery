@@ -17,6 +17,7 @@ from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_b
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow, PackageImports
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
+from cdd_guidance.practices.source_code.script_imports import ScriptImportClauses, path_aliases
 from cdd_guidance.practices.stories.model.story_folder_moved import links_to_moved_files
 from harness.annotations.name import Name
 from harness.graph.file_lines import bytes_at
@@ -32,6 +33,8 @@ _MARKDOWN = ".md"
 _KEPT_BY_PYTHON = "__pycache__"
 # The comment a file of code heads an aggregate's classes with: `# === Ordering | custom · Order ===`.
 _HEADED = "==="
+# A module a script imports by any name but a relative path: a package, or a folder of the project by a path alias.
+_NAMED_IMPORT = re.compile(r"""(?P<lead>\bfrom\s+|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s+)(?P<quote>["'])(?P<target>[^."'\n][^"'\n]*)(?P=quote)""")
 
 
 class AggregateCode:
@@ -160,8 +163,33 @@ class AggregateFolderMove:
             except ImportCannotFollow as refused:
                 raise AggregateRuleBroken("moving the code", str(refused)) from refused
         if suffix in SCRIPT_SUFFIXES:
-            return relative_imports_moved(text, *folders)
+            return self._aliased_imports_moved(relative_imports_moved(text, *folders), file, now)
         return relative_links_moved(text, *folders)[0] if suffix == _MARKDOWN else text
+
+    def _aliased_imports_moved(self, text: str, file: str, now: str) -> str:
+        """text of the script file, once at now, with each module of the folder it imports through a path alias of its
+        tsconfig imported at its new place: through the alias where that still leads there, else by a relative path."""
+        aliases = path_aliases(self._root / file, self._root)
+        before, after = self._modules_of(file), self._modules_of(now)
+
+        def imported_there(found: re.Match) -> str:
+            named = found.group("target")
+            reached = before.module_path(named)
+            is_aliased = any(named.startswith(alias.rstrip("*")) for alias in aliases)
+            if not is_aliased or not (reached == self._left or reached.startswith(f"{self._left}/")):
+                return found.group(0)
+            there = self._there(reached)
+            spelled = _respelled(named, reached, there)
+            if spelled is None or after.module_path(spelled) != there:
+                spelled = posixpath.relpath(there, PurePosixPath(now).parent.as_posix())
+                spelled = spelled if spelled.startswith(".") else f"./{spelled}"
+            return f"{found.group('lead')}{found.group('quote')}{spelled}{found.group('quote')}"
+
+        return _NAMED_IMPORT.sub(imported_there, text)
+
+    def _modules_of(self, file: str) -> ScriptImportClauses:
+        """What the modules a script at file imports mean, by the path aliases it reads."""
+        return ScriptImportClauses("", PurePosixPath(file).parent.as_posix(), path_aliases(self._root / file, self._root))
 
     def _documents_linking(self) -> list[str]:
         """Each document outside the folder that links a file in it."""
@@ -182,12 +210,20 @@ class AggregateFolderMove:
 
     def _others_naming_it(self, suffixes: set[str]) -> list[str]:
         """Each file of suffixes outside the folder, of those a whole read of the project takes, that writes the
-        folder's name: a file the graph has not read yet, or holds no node of, imports the moved code too."""
+        folder's name, or a path alias that leads into it: a file the graph has not read yet, or holds no node of,
+        imports the moved code too."""
         self._graph.file_texts.write_held()
         named = re.compile(rf"\b{re.escape(PurePosixPath(self._left).name)}\b".encode())
         read = {path if path.is_absolute() else self._root / path for practice in self._graph.practices.opened.values() for path in practice.reading.files_read(self._root)}
         beside = {path.relative_to(self._root).as_posix(): path for path in read if path.suffix in suffixes and path.is_relative_to(self._root) and path.is_file()}
-        return sorted(file for file, path in beside.items() if not file.startswith(f"{self._left}/") and named.search(bytes_at(path)))
+        return sorted(file for file, path in beside.items() if not file.startswith(f"{self._left}/") and (named.search(bytes_at(path)) or self._writes_alias(path)))
+
+    def _writes_alias(self, path: Path) -> bool:
+        """Whether the script at path writes a path alias of its tsconfig that leads into the folder."""
+        if path.suffix not in SCRIPT_SUFFIXES:
+            return False
+        aliases = [alias.rstrip("*") for alias, folder in path_aliases(path, self._root).items() if f"{folder}/".startswith(f"{self._left}/")]
+        return any(alias.encode() in bytes_at(path) for alias in aliases)
 
     def _text_of(self, file: str) -> str:
         try:
@@ -244,6 +280,17 @@ class CodeOfSection:
             graph = self._reading.graph
             graph.file_texts.write_held()
             graph.reads.refresh([str(self._reading.root / file) for file in [*written, *(held.relative for held in self._reading.domain_documents.held)]], apart=False, checks=False)
+
+
+def _respelled(named: str, reached: str, there: str) -> str | None:
+    """named, the path alias a script writes for the module at reached, as it would be written for there: the words the
+    two end in alike changed as reached is to become there; none when they end in no word alike that changes."""
+    parts = reached.split("/")
+    for at in range(len(parts)):
+        above, below = "/".join(parts[:at]), "/".join(parts[at:])
+        if named.endswith(below) and (not above or there.startswith(f"{above}/")):
+            return named[: len(named) - len(below)] + there[len(above) + 1 if above else 0:]
+    return None
 
 
 def placed_at(line: str, left: list[str], joined: list[str]) -> str:
