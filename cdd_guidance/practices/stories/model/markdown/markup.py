@@ -27,6 +27,8 @@ _ESCAPED_PIPE = "\\|"
 _CELL_BORDER = re.compile(r"(?<!\\)\|")
 # A step line as markdown writes one: `*Given* a cart`.
 STEP_LINE = re.compile(r"^\s*\*(Given|When|Then|And|But)\*\s")
+# A step's line up to the first of its words: ``*Given* `` or ``- Given ``.
+STEP_OPENED = re.compile(r"^\s*(?:\*(?:Given|When|Then|And|But)\*|[-*]\s+(?:Given|When|Then|And|But)\b)\s*", re.IGNORECASE)
 
 
 def strip_backticks(text: str) -> str:
@@ -216,7 +218,7 @@ class MarkdownStep(Step):
         otherwise."""
         if self.markdown_line is None or self.markdown_line[:2] != (self.keyword, self.text):
             return self.text
-        return STEP_LINE.sub("", self.markdown_line[2]).strip()
+        return STEP_OPENED.sub("", self.markdown_line[2]).strip()
 
     def line_as_read(self) -> Optional[str]:
         """The line this step was read from, while its keyword and text are unchanged; otherwise None."""

@@ -46,6 +46,7 @@ from cdd_guidance.practices.ddd.model.described_block import DescribedBlock
 from cdd_guidance.practices.ddd.model.event_edits import PublishedEvent
 from cdd_guidance.practices.ddd.model.event_in_code import EventMovedInCode, EventPayloadInCode, EventUnlinkedInCode
 from cdd_guidance.practices.ddd.model.event_name import EventName
+from cdd_guidance.practices.ddd.model.one_name import is_one_name
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 from cdd_guidance.practices.ddd.model.types_to_import import TypesToImport
 from cdd_guidance.practices.ddd.model.unmarked_class import UnmarkedClass
@@ -373,6 +374,12 @@ class DomainClass(DomainNode, OoadClass):
         # Whether the document writes the ``----`` that opens a card's operations when the card has none, as a person
         # may; the template writes none under a value object's properties, and a drawing shows none.
         self.divides_no_operations = False
+        # Whether the card is written with the constructor's line a person gave it, which no card DDD draws has: one read
+        # for an edit of its document, so the edit changes that line with the rest of the card.
+        self.keeps_constructors = False
+        # Whether that line stands above the card's ``------``, where a class card writes it, rather than among its
+        # operations.
+        self.constructor_above = False
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:
@@ -872,6 +879,30 @@ class DomainClass(DomainNode, OoadClass):
             operation.return_type = word.sub(name, operation.return_type or "")
             operation.callees = [word.sub(name, callee) for callee in operation.callees]
 
+    @property
+    def constructors(self) -> list[Any]:
+        """Each constructor the card writes, whichever way it names one."""
+        return [each for each in self.operations if self.is_constructor(each)]
+
+    def called(self, name: str) -> None:
+        """Call the block this card describes name, its constructor, which a card names after its class, with it."""
+        for each in (self, *(each for each in self.constructors if each.name == self.name)):
+            each.name = name
+
+    def given_payload(self, carried: list[Property]) -> None:
+        """Have this card, an event's, hold exactly the properties carried, and each constructor it writes take each one
+        added, no more each one taken off, and each other as its type is now."""
+        held, self.properties = self.plain_properties, carried
+        for constructor in self.constructors:
+            off = [each for each in held if not any(is_one_name(each.name, kept.name) for kept in carried)]
+            constructor.parameters = [each for each in constructor.parameters if not any(is_one_name(each.name.rstrip("?"), gone.name) for gone in off)]
+            for prop in carried:
+                taken = next((each for each in constructor.parameters if is_one_name(each.name.rstrip("?"), prop.name)), None)
+                if taken is not None:
+                    taken.type_hint = prop.type_hint
+                elif not any(is_one_name(each.name, prop.name) for each in held):
+                    constructor.parameters = [*constructor.parameters, *self.member_of(f"+ {self.name}({prop.name}: {prop.type_hint})").parameters]
+
     def _span_rendered(self, format: str, place: "Location | None", operation: str, arguments: dict, logged: bool = False) -> bool:
         """Write operation's edit in format, as any class's is; a link's or the identity's is written in code on the
         lines of the members it changes, every other line as a person wrote it (*MembersInCode*), with the import of each
@@ -881,6 +912,9 @@ class DomainClass(DomainNode, OoadClass):
             return self._member_rendered_in_code(lambda: super(DomainClass, self)._span_rendered(format, place, operation, arguments, logged))
         if not is_own or not Format(format).is_code:
             return super()._span_rendered(format, place, operation, arguments, logged)
+        if operation in LINK_EDITS and self._is_written_whole:
+            # Written with the card already (*ClassLinkedInCode*), but for what it left for a person and told.
+            return True
         return self._own_edit_rendered(format, place, operation, arguments, logged)
 
     def _own_edit_rendered(self, format: str, place: "Location | None", operation: str, arguments: dict, logged: bool) -> bool:
@@ -984,9 +1018,11 @@ class DomainClass(DomainNode, OoadClass):
         the block the names of its properties there, which a block read from code keeps as a fact of its own."""
         node, declared = self._graph_node, self._declared_class
         taken = MovedInGraph(declared.practice.reading.in_graph, declared.source.file)
-        OoadClass.from_graph_node(declared, declared.practice)._members_read_again(taken, {"named_before": {"member": ""}, **arguments})
+        declared_class = OoadClass.from_graph_node(declared, declared.practice)
+        declared_class._members_read_again(taken, {"named_before": {"member": ""}, **arguments})
         if node.has_fact("property_names"):
-            node.set_fact("property_names", sorted(declared.get_fact("held_fields") or {}))
+            # The properties the class declares, not each field its constructor assigns, as a read of the code keeps them.
+            node.set_fact("property_names", sorted(member.name for member in declared_class._code_members() if member.type == "Property"))
 
     # The edits to a member a card holds; a block with no card holds its members on the class code declares it as.
     _members_edits = ("remove_member", "rename_member", "edit_member", "move_member_before", "move_member_to")
@@ -1308,7 +1344,7 @@ class DomainEvent(DomainNode, Property):
                 event.producer.put_card(carried)
             else:
                 in_code.carried_until_now(event.card.properties)
-            event.card.properties = declared
+            event.card.given_payload(declared)
 
         return self.event_edited("set_payload", edit, in_code=in_code)
 

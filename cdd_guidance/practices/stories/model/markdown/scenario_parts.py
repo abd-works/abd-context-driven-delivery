@@ -244,7 +244,9 @@ class BackgroundReading:
             self.story_open = self.story_open and kind != "scenario"
 
     def blank_line(self) -> None:
-        if self.open and self.took_step:
+        """A blank line ends a scenario's own background, whose steps follow it; a story's goes on to its next heading,
+        its givens parted by blank lines, tables or blocks."""
+        if self.open and self.took_step and self.local is not None:
             self.open = False
 
     def owner_of(self, keyword: str) -> Optional[Background]:

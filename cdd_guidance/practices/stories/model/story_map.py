@@ -14,7 +14,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Annotated, Any, Callable, ContextManager, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -51,7 +51,9 @@ from .story_map_files import STORY_FILE_SUFFIXES, source_at
 from .outline_runs import OutlineRuns, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
-from .givens_in_code import GivenWordsNotWritten
+from .givens_in_code import SaidGiven
+from .story_calls import says_no_code
+from .story_test_left import StoryTestLeft
 from .story_recording import RecordedPart, StoryRecording, StorySources, file_of
 from .story_tree import StepId
 from harness.guidance.practice_formats import FormatAdapter
@@ -617,7 +619,7 @@ class StoryNode(PersistentNode, ABC):
         written = self._as_written_by(node.practice.formats.adapter_class(format_name), node)
         try:
             rendered = written._span_rendered(format_name, place, operation, arguments)
-        except GivenWordsNotWritten as refused:
+        except StoryTestLeft as refused:
             raise refused.counted_from(written.span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line)
         if not rendered:
             return False
@@ -628,15 +630,15 @@ class StoryNode(PersistentNode, ABC):
         """This node as adapter's format writes it (``kind_written_by``), standing on node."""
         return type(self).kind_written_by(adapter).named(self.name).standing_on(node)
 
-    def code_taken_from(self, node: Node, place: Location, given: Dict[str, Any]) -> List[Tuple[int, str]]:
-        """The code people wrote that taking given, a given of a background its block in the story test at place writes,
-        out of it would lose (*SectionInCode* ``code_taken``), each line with its number in the story test."""
+    def code_taken_from(self, node: Node, place: Location, operation: str, arguments: Dict[str, Any]) -> List[Tuple[int, str]]:
+        """The code people wrote that operation, which takes a background or a given of one out of its block in the story
+        test at place, would lose (*SectionInCode* ``code_taken``), each line with its number in the story test."""
         adapter = node.practice.formats.adapter_class(Format.from_extension(Path(place.file).suffix).name)
         written = self._as_written_by(adapter, node)
         lines = written.span_lines(self.persisted_on.file_texts, place)
         read = written.span_read(lines.text, adapter)
         first = lines.location_of(0, 0).line
-        return [(first + at, line) for at, line in read.code_taken(given)] if read is not None else []
+        return [(first + at, line) for at, line in read.code_taken(operation, arguments)] if read is not None else []
 
     def names_declared(self, place: Optional[Location], operation: str) -> None:
         """Declare each name its lines at place call once operation is written there, for a kind a story test in code
@@ -649,13 +651,13 @@ class StoryNode(PersistentNode, ABC):
         (``OpenedStoryMap.code_places_of``, ``rendered_on``); whether every block was written, a block that has no lines
         for the edit, such as a scenario's with no examples comment, being one not written. A node no story test writes
         has nothing to write. A story test that could not be written keeps no other from it, and the first is the file
-        the failure is told for (``file_in``), with what it says of the line in its way (*GivenWordsNotWritten*)."""
+        the failure is told for (``file_in``), with what it says of the line in its way (*StoryTestLeft*)."""
         left, refused_for = [], {}
         self._not_written.pop(format, None)
         for node, place in self.story_map.opened.code_places_of(path, format):
             try:
                 written = self.rendered_on(node, place, operation, arguments)
-            except GivenWordsNotWritten as refused:
+            except StoryTestLeft as refused:
                 written, refused_for[place.file] = False, refused
             except OwnLinesNotWritten:
                 written = False
@@ -1590,7 +1592,17 @@ class Step(CodeHeld):
         refused with StoryMapEditRefused: background.remove takes the background out."""
         if isinstance(self._held_in, Background):
             return self._held_in.save_given_taken(self)
-        return super().remove()
+        code = self._code_taken_with_it()
+        saved = super().remove()
+        return saved.opened.code_taken_told(code) if code else saved
+
+    def _code_taken_with_it(self) -> List[str]:
+        """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, under the
+        story test (``code_told``): what a removal takes with it."""
+        losing: Dict[str, Dict[int, str]] = {}
+        for block in (block for parts in self._code_blocks_of([self]).values() for held in parts for block in held):
+            losing.setdefault(block.file, {}).update({block.line + at: line for at, line in enumerate(block.text) if not says_no_code(line)})
+        return code_told([(file, sorted(lines.items())) for file, lines in losing.items()])
 
     @mcp
     @agent_tool
@@ -1703,13 +1715,13 @@ class Step(CodeHeld):
         if change.operation in ("rename", "edit_keyword", "change_actor", "link", "unlink", "relink"):
             background = self._held_in
             if isinstance(background, Background):
-                said = {"name": background.recorded_name, "at": _step_lines(background.steps).index(self), "text": self.words_in_code}
+                said = {"name": background.recorded_name, "given": self._said_before(change), "text": self._said_by(change), "others": givens_said(change, _BESIDE_KEPT) or background.words_beside([self])}
                 return background.parent.rendered_in_code(background.parent.read_path, format, "given_said", said)
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code})
         if isinstance(self._held_in, Background) and change.operation == "new_continuation":
-            return self._held_in.given_written_in_code(format, change.arguments["keyword"].strip().capitalize(), change.arguments["text"].strip(), self._held_in.place_of(self)[0])
+            return self._held_in.given_written_in_code(format, change.arguments["keyword"].strip().capitalize(), change.arguments["text"].strip(), [*givens_said(change), *givens_said(change, _BESIDE_KEPT)], self._said_before(change))
         if isinstance(self._held_in, Background) and change.operation == "remove":
-            return self._held_in.given_taken_in_code(format, change.node_path, change.node_name)
+            return self._held_in.given_taken_in_code(format, change, _step_lines([self]))
         if change.operation == "new_continuation":
             return self._continuation_written_in_code(format)
         if change.operation == "remove":
@@ -1731,6 +1743,27 @@ class Step(CodeHeld):
         said = self.clone()
         said.text = self.words_in_code
         return said
+
+    def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
+        """The words of a given of a background as a story test says them before the edit, with those chained onto it and
+        those of the background's others (*givens_before*), which a story test written later finds it by."""
+        if not isinstance(self._held_in, Background):
+            return super().names_before_edit(operation, arguments)
+        return {**super().names_before_edit(operation, arguments), **givens_before(_step_lines([self]), self._held_in.words_beside(_step_lines([self])))}
+
+    def _said_by(self, change: NodeChange) -> str:
+        """What change has this given of a background say: the words a rename gives, since a change written later, such as
+        through ``graph.synch``, may find another given where this one stood."""
+        if change.operation != "rename":
+            return self.words_in_code
+        said = self.clone()
+        said.text = change.arguments["name"].strip()
+        return said.words_in_code
+
+    def _said_before(self, change: NodeChange) -> SaidGiven:
+        """This given of a background as it was said before change."""
+        said = givens_said(change)
+        return SaidGiven(said[0] if said else self.words_in_code, _given_place(change.node_path))
 
     def _taken_out_of_its_scenario(self, format: str) -> bool:
         """Take its block, and those of the steps chained onto it, out of each scenario block of format that writes
@@ -1994,6 +2027,41 @@ class Grounded(CodeHeld):
         return self.rendered_in_code(self.read_path, format, "background_put", {"background": added.said_in_code()})
 
 
+# What the change log keeps the givens of a background an edit is made on by, ``given 1``, ``given 2``, and those beside
+# them, ``beside 1``, each in order.
+_GIVEN_KEPT, _BESIDE_KEPT = "given", "beside"
+
+
+def givens_before(steps: List[Step], beside: Sequence[str] = ()) -> Dict[str, str]:
+    """The words of steps, givens of a background, as a story test says them, and those beside them, as the change log
+    keeps them (``NodeChange.named_before``)."""
+    kept = {f"{_GIVEN_KEPT} {at}": step.words_in_code for at, step in enumerate(steps, start=1)}
+    return {**kept, **{f"{_BESIDE_KEPT} {at}": words for at, words in enumerate(beside, start=1)}}
+
+
+def givens_said(change: NodeChange, kept_as: str = _GIVEN_KEPT) -> List[str]:
+    """The words of the givens change was made on, or of those beside them, as it found them, in order; none for a change
+    logged before the log kept them."""
+    kept = {int(name.rpartition(" ")[2]): words for name, words in change.named_before.items() if re.fullmatch(rf"{kept_as} \d+", name)}
+    return [kept[at] for at in sorted(kept)]
+
+
+def _given_place(path: str) -> Tuple[int, int]:
+    """The place of the given at path, ``.../background/step-1/step-2`` for the second chained onto the first."""
+    places = [_place_named(part) for part in path[len(scenario_path_of(path)):].strip("/").split("/")]
+    return places[0], places[1] if len(places) > 1 else 0
+
+
+def _background_said(change: NodeChange) -> Dict[str, Any]:
+    """The background change took out, as a story test is told it: its name and its givens."""
+    return {"name": change.node_name, "givens": [SaidGiven(words) for words in givens_said(change)]}
+
+
+def code_told(losing: List[Tuple[str, List[Tuple[int, str]]]]) -> List[str]:
+    """Each story test of losing that loses lines, with those lines by their numbers there, as an answer says them."""
+    return ["\n".join([file, *(f"{number}: {line.strip()}" for number, line in lines)]) for file, lines in losing if lines]
+
+
 @agent_toolset
 class Background(CodeHeld):
     """The state the scenarios of a story share, or one scenario starts from: its givens, each a step ``step.rename``
@@ -2051,7 +2119,11 @@ class Background(CodeHeld):
     def remove(self) -> "StoryMap":
         """Take this background, with its givens, off the story or scenario that starts from it, in its scenarios file and
         in each story test; return the story map."""
-        return self._save_in_its_section(lambda lines: lines.taken())
+        givens = _step_lines(self.steps)
+        said = [SaidGiven(step.words_in_code, self.place_of(step)) for step in givens]
+        code = self._code_lost("background_taken", {"name": self.recorded_name, "givens": said})
+        saved = self._save_in_its_section(lambda lines: lines.taken())
+        return saved.opened.code_taken_told(code) if code else saved
 
     @mcp
     @agent_tool
@@ -2089,9 +2161,13 @@ class Background(CodeHeld):
         """The code people wrote in given, and in what is chained onto it, in each story test its removal is written in:
         each story test with the lines it loses, by their numbers there."""
         taken = _step_lines([given])
-        said = {"name": self.recorded_name, "place": self.place_of(given), "kept": [step.words_in_code for step in _step_lines(self.steps) if step not in taken]}
-        losing = [(place.file, self.parent.code_taken_from(node, place, said)) for node, place in self.story_map.opened.code_places_written(self.parent)]
-        return ["\n".join([file, *(f"{number}: {line.strip()}" for number, line in lines)]) for file, lines in losing if lines]
+        words = [step.words_in_code for step in taken]
+        return self._code_lost("given_taken", self._taking(SaidGiven(words[0], self.place_of(given)), words[1:], self.words_beside(taken)))
+
+    def _code_lost(self, operation: str, arguments: Dict[str, Any]) -> List[str]:
+        """The code people wrote that operation would take out of each story test it is written in, under the story test."""
+        losing = [(place.file, self.parent.code_taken_from(node, place, operation, arguments)) for node, place in self.story_map.opened.code_places_written(self.parent)]
+        return code_told(losing)
 
     def place_of(self, given: "Step") -> Tuple[int, int]:
         """The given of its own that given is, or is chained onto, counted from 1, and given's place in its chain, 0 for
@@ -2117,7 +2193,7 @@ class Background(CodeHeld):
         if not Format(format).is_code or change.written_at.cards.get(format):
             return super().removal_replayed_in(graph, change, format, call)
         owner = cls._part_since(graph, change, change.node_path.rpartition("/")[0], call)
-        return owner is None or owner.rendered_in_code(owner.read_path, format, "background_taken", {"name": change.node_name})
+        return owner is None or owner.rendered_in_code(owner.read_path, format, "background_taken", _background_said(change))
 
     @classmethod
     def holds_given_of(cls, graph: Any, change: NodeChange, call: ToolCall) -> bool:
@@ -2131,7 +2207,7 @@ class Background(CodeHeld):
         background was taken out later goes with it."""
         holder = scenario_path_of(change.node_path)
         background = cls._part_since(graph, change, holder, call)
-        return background is None or background.given_taken_in_code(format, f"{background.read_path}{change.node_path[len(holder):]}", change.node_name)
+        return background is None or background.given_taken_in_code(format, change)
 
     @staticmethod
     def _part_since(graph: Any, change: NodeChange, path: str, call: ToolCall) -> "StoryNode | None":
@@ -2154,21 +2230,34 @@ class Background(CodeHeld):
             step.text = step.words_in_code
         return said
 
-    def given_written_in_code(self, format: str, keyword: str, text: str, chained_onto: int = 0) -> bool:
+    def names_before_edit(self, operation: str, arguments: Dict[str, str]) -> Dict[str, str]:
+        """The words of its givens as a story test says them before the edit (*givens_before*), which a story test
+        written later finds it by."""
+        return {**super().names_before_edit(operation, arguments), **givens_before(_step_lines(self.steps))}
+
+    def words_beside(self, given: Sequence["Step"]) -> List[str]:
+        """What its givens say in a story test, given left out."""
+        return [step.words_in_code for step in _step_lines(self.steps) if step not in given]
+
+    def given_written_in_code(self, format: str, keyword: str, text: str, others: Sequence[str], onto: Optional[SaidGiven] = None) -> bool:
         """Put a given saying text in it in each story test of format that writes it (``rendered_in_code``): a Given
-        after the others, an And or a But after the chain of the given chained_onto counts from 1, the last one's when it
-        is 0; whether each took it."""
+        after the others, an And or a But after the chain of onto, the last given when none is named; whether each took
+        it. others are what its givens said before."""
+        if keyword != "Given" and onto is None:
+            last = [step for step in self.steps if step.words_in_code != text or len(self.steps) == 1][-1]
+            onto = SaidGiven(last.words_in_code, (self.steps.index(last) + 1, 0))
         written = type(self)(self.recorded_name)
         written.give([("Given", text)] if keyword == "Given" else [("Given", "what it continues"), (keyword, text)])
-        return self.parent.rendered_in_code(self.parent.read_path, format, "given_put", {"name": self.recorded_name, "background": written.said_in_code(), "chained_onto": chained_onto})
+        return self.parent.rendered_in_code(self.parent.read_path, format, "given_put", {"name": self.recorded_name, "background": written.said_in_code(), "onto": onto if keyword != "Given" else None, "others": list(others) or self.words_beside([])})
 
-    def given_taken_in_code(self, format: str, path: str, name: str) -> bool:
-        """Take the given that stood at path, ``.../background/step-1/step-2`` for one chained onto the first, and was
-        called name, out of it in each story test of format that writes it; whether each did."""
-        places = [_place_named(part) for part in path.removeprefix(f"{self.read_path}/").split("/")]
-        kept = [step.words_in_code for step in _step_lines(self.steps) if step.name not in name]
-        said = {"name": self.recorded_name, "place": (places[0], places[1] if len(places) > 1 else 0), "kept": kept}
-        return self.parent.rendered_in_code(self.parent.read_path, format, "given_taken", said)
+    def given_taken_in_code(self, format: str, change: NodeChange, taken: Sequence["Step"] = ()) -> bool:
+        """Take the given change removed, with what was chained onto it, out of it in each story test of format that
+        writes it, taken those of its givens it still holds that go; whether each did."""
+        said = givens_said(change)
+        return self.parent.rendered_in_code(self.parent.read_path, format, "given_taken", self._taking(SaidGiven(said[0] if said else change.node_name, _given_place(change.node_path)), said[1:], self.words_beside(taken)))
+
+    def _taking(self, given: SaidGiven, chained: List[str], kept: List[str]) -> Dict[str, Any]:
+        return {"name": self.recorded_name, "given": given, "chained": chained, "kept": kept}
 
     def save_given_said(self, given: "Step") -> "StoryMap":
         """Save what given, one of its steps or a line chained onto one, now says."""
@@ -2185,9 +2274,9 @@ class Background(CodeHeld):
         called by its new name, or given one more (``rendered_in_code``)."""
         owner = change.node_path.rpartition("/")[0]
         if change.operation == "remove":
-            return self.parent.rendered_in_code(owner, format, "background_taken", {"name": change.node_name})
+            return self.parent.rendered_in_code(owner, format, "background_taken", _background_said(change))
         if change.operation == "new_given":
-            return self.given_written_in_code(format, *_given_in(change.arguments["given"], self, "new_given"))
+            return self.given_written_in_code(format, *_given_in(change.arguments["given"], self, "new_given"), givens_said(change))
         if change.operation == "rename":
             # A story test names a background by what it starts, not by its heading, so its name is written nowhere there.
             return True

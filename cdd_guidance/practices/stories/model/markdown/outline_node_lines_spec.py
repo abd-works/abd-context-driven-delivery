@@ -149,6 +149,27 @@ with description("the heading and description an outline story map writes a node
         with it("should take out its heading and every story under it, up to the document's own sections"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace(_STORY_MAP[_STORY_MAP.index("## (E) Display Board"):_STORY_MAP.index("---")], "")))
 
+    with context("followed by a section a person wrote beside it (card 9b99bbcde8f2)"):
+        with before.each:
+            self.beside = "### Open questions\n\nWho closes it?\n\n"
+            self.written = _STORY_MAP.replace("### (S) Person --> Close", f"{self.beside}### (S) Person --> Close").replace("---\n", f"{self.beside}---\n")
+            self.path.write_text(self.written, encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+            self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+        with it("should leave that section when the story is taken out, between two stories and after the last"):
+            for name in ("Close Board", "Draw Columns"):
+                OutlineNodeLines(self.nodes[name], self.graph.file_texts).taken_out_with_under()
+            expect(self.path.read_text(encoding="utf-8")).to(equal(self.written.replace("### (S) Person --> Close Board\n\n", "").replace("### (S) Board Pane --> Draw Columns\n\n", "")))
+
+        with it("should leave it where it stands when the story moves"):
+            OutlineNodeLines(self.nodes["Close Board"], self.graph.file_texts).moved_before(self.nodes["Open Board"])
+            expect(self.path.read_text(encoding="utf-8")).to(equal(self.written.replace("### (S) Person --> Close Board\n\n", "").replace("### (S) Person --> [Open", "### (S) Person --> Close Board\n\n### (S) Person --> [Open")))
+
+        with it("should not take that section as the story's description"):
+            expect(self.nodes["Draw Columns"].description_text).to(equal(""))
+
     with context("of a story taken out"):
         with before.each:
             self.lines["Open Board"].taken_out_with_under()

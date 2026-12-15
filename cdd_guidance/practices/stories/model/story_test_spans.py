@@ -45,6 +45,20 @@ class SpanAsRead:
     taken_out: bool = False
     # Its lines as an edit of its comment lines or its backgrounds leaves them (*SectionInCode*); none for any other edit.
     rewritten: Optional[List[str]] = None
+    # The lines that edit takes out or writes anew, as read.
+    given_up: List[str] = field(default_factory=list)
+
+    @property
+    def lines_given_up(self) -> List[str]:
+        """Every line as read that the edit takes out or writes anew: what opens the block and names it, the lines the
+        fact an edit writes was found on, a part taken out or an empty block replaced, or the whole span."""
+        if self.taken_out:
+            return list(self.lines)
+        named = [line for line in self.lines[: self.opening] if _STORY_SAID.match(line)]
+        marked = [self.lines[at] for at in self.marked]
+        replaced = self.lines[self.put[0]:self.put[0] + self.replaced] if self.put is not None else []
+        taken = self.lines[self.taken[0]:self.taken[1] + 1] if self.taken is not None else []
+        return [self.lines[self.opening], *named, *marked, *replaced, *taken, *self.given_up]
 
     @classmethod
     def from_lines(cls, lines: List[str], writing: Any, opening: int = 0, said: Optional["re.Pattern"] = None, said_in: Optional[range] = None) -> "SpanAsRead":
@@ -218,7 +232,13 @@ class StoryTestLines:
     # How a story test in its language declares the names it calls.
     declared_names: type
     # The edits that write a call, whose name the story test may not declare yet.
-    _WRITES_CALLS = ("step_put", "step_said", "scenario_put", "background_put")
+    _WRITES_CALLS = ("step_put", "step_said", "scenario_put", "background_put", "given_put")
+
+    def span_written(self, lines: "StoryTestBlock", read: "StoryTestLines", before: List[str]) -> bool:
+        """Write its block as the edit leaves it, once it is sure the story test keeps every scenario and every line of a
+        person's the edit does not take out, and still reads as code (*StoryTestKept*)."""
+        span = read.span_as_read
+        return lines.rendered_keeping(before, self.span_render(read), span.lines_given_up)
 
     def names_declared(self, place: Optional[Location], operation: str) -> None:
         """Declare each name its block at place calls once operation is written there (*DeclaredNames*)."""
@@ -263,9 +283,10 @@ class StoryTestLines:
             raise OwnLinesNotWritten(self, operation)
         return True
 
-    def code_taken(self, given: Dict[str, Any]) -> List[Tuple[int, str]]:
-        """The code given, a given of a background, holds in its block (*SectionInCode* ``code_taken``)."""
-        return SectionInCode(self.span_as_read, isinstance(self, Scenario)).code_taken(**given)
+    def code_taken(self, operation: str, arguments: Dict[str, Any]) -> List[Tuple[int, str]]:
+        """The code operation, which takes a background or a given of one out, would take out of its block
+        (*SectionInCode* ``code_taken``)."""
+        return SectionInCode(self.span_as_read, isinstance(self, Scenario)).code_taken(operation, arguments)
 
     def _taken_out(self, read: "StoryTestLines", operation: str) -> bool:
         """Whether operation takes read's block out, marking it so."""

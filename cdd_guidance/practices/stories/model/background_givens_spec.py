@@ -105,6 +105,11 @@ with description("a step of a scenario whose code holds a text written far to th
         expect(self.changed.text[PYTHON]).to(contain('            cart = Cart()\n        with then("the Cart total is 5"):\n            assert cart.total == 5\n'))
         expect(self.changed.text[TYPESCRIPT]).to(contain('      cart = new Cart();\n    });\n    then("the Cart total is 5", () => {\n'))
 
+    with it("should be told with each line of code it took, by its number in each story test"):
+        told = self.changed.answer["code_taken"].splitlines()
+        expect(told[:4]).to(equal([PYTHON, '13: cart.add("""', "14: Tiny Tales", '15: """)']))
+        expect(told).to(contain(TYPESCRIPT, "18: cart.add(`", JAVASCRIPT, "18: cart.add(tinyTales());"))
+
 
 with description("the givens of a Background") as self:
     with before.all:
@@ -284,7 +289,7 @@ with description("a Background") as self:
             expect(self.changed.text[TYPESCRIPT]).to(equal(self.files[TYPESCRIPT]))
 
         with it("should tell the file, the line and what to write there"):
-            expect(self.changed.failed[0]).to(contain(f"{PYTHON}: line 14, `with given(\"a \" \"Clerk\"):`, names the words of the given or writes them in pieces: write 'two Clerks' there"))
+            expect(self.changed.failed[0]).to(contain(f"{PYTHON}: line 14, `with given(\"a \" \"Clerk\"):`, names the words of the given or writes them in pieces, where the scenarios file said 'a Clerk': write 'two Clerks' there"))
             expect(self.changed.failed[1]).to(contain(f"{TYPESCRIPT}: line 20, `given(CLERK, () => {{`"))
 
     with context("that lost one a comment about the next one stands under"):

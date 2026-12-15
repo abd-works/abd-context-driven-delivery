@@ -50,7 +50,7 @@ class DescribedBlock:
         for event in self._events:
             for consumer in event.consumers:
                 consumer.name = name if consumer.name == old else consumer.name
-        self._card.name = name
+        self._card.called(name)
 
     def removed(self) -> None:
         """Take its card out, and it out of the event map."""

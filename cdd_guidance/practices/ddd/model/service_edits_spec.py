@@ -92,6 +92,13 @@ _UNSHOWN_TS = {
     "{ code = 'x' }: { code?: string } = {}": "order: Order, basket: Basket, { code = 'x' }: { code?: string } = {}",
     "...codes: string[]": "order: Order, basket: Basket, ...codes: string[]",
 }
+# Checkout's operation declared in TypeScript in a way no edit of it can write, with what a link leaves in its place.
+_UNREAD_TS = {
+    "an arrow function": "  checkOut = (order: Order): void => {\n    throw new Error('not implemented');\n  };\n",
+    "an arrow function with a type": "  readonly checkOut: (order: Order) => void = (order) => {\n    throw new Error('not implemented');\n  };\n",
+    "a generic operation": "  checkOut<T extends string>(order: Order, codes: T[]): void {\n    throw new Error('not implemented');\n  }\n",
+    "one beside another": "  quote(order: Order): void {}\n  pay = async (order: Order): Promise<void> => {\n    throw new Error('not implemented');\n  };\n",
+}
 # What the operation of Checkout may take, besides or in place of the order alone.
 _TAKING = {"both": "order: Order, basket: Basket", "a caller's choice": "order: Order, *, loud: bool = False", "another basket": "order: Order, basket: list[str]"}
 # Each edit of a service but its add, made on a bookshop of its own.
@@ -118,8 +125,8 @@ def _taking(operation: str) -> DomainOnGraph:
 
 
 def _by_card(shop: DomainOnGraph) -> DomainClass:
-    """Checkout as a tool names it by its card."""
-    return DomainClass.from_graph_node(shop.node(_SERVICE), shop.practice, DOCUMENT)
+    """Checkout as a tool names it by its card, once its file is read, as each call of a tool reads it first."""
+    return DomainClass.from_graph_node(shop.tools_of(_SERVICE)._graph_node, shop.practice, DOCUMENT)
 
 
 def _card(shop: DomainOnGraph, name: str) -> str:
@@ -311,6 +318,7 @@ with description("the domain services of an aggregate") as self:
             for said, shop in self.shops.items():
                 shop.edited(*_EDITS[said])
             self.are_as_read = [_is_as_read(shop) for shop in self.shops.values()]
+            self.properties = [shop.node(_SERVICE).get_fact("property_names") or [] for shop in self.shops.values()]
 
         with after.all:
             for shop in self.shops.values():
@@ -324,6 +332,9 @@ with description("the domain services of an aggregate") as self:
 
         with it("should leave the knowledge graph holding what a read of every file gives"):
             expect(self.are_as_read).to(equal([True, True]))
+
+        with it("should count no field its constructor sets among the properties it declares, as a read counts none"):
+            expect(self.properties).to(equal([[], []]))
 
     with context("that the code of another aggregate names"):
         with before.all:
@@ -390,6 +401,32 @@ with description("the domain services of an aggregate") as self:
         with it("should refuse moving it to another aggregate, saying why and what to do, writing no line"):
             said = [each in self.move_refused for each in (f"{_ORDER_TS} is written in typescript", f"Move its code to {_BASKET_TS} and its card by hand")]
             expect((*said, self.is_as_it_was)).to(equal((True, True, True)))
+
+    with context("whose operation its code declares in a way no edit can write"):
+        with before.all:
+            self.changed, self.told, self.unlike_a_read = [], {}, []
+            written = "  checkOut(order: Order): void {\n    throw new Error('not implemented');\n  }\n"
+            for said, unread in _UNREAD_TS.items():
+                code = _ORDER_TS_WITH_SERVICE.replace(written, unread)
+                for kind in (DomainOnGraph, DomainOpenedByNames):
+                    shop = kind(formats=_IN_TYPESCRIPT, other_code={_ORDER_TS: code, _BASKET_TS: _BASKET_TS_CODE}, text=BOOKSHOP.replace("checkOut(", "pay(") if said == "one beside another" else BOOKSHOP)
+                    # By its card, as a chat names it, so its code is one of the other formats the edit is written in.
+                    self.told[said, kind.__name__] = _by_card(shop).link("worksOn", _BASKET).told_with_answer["code_left_alone"]
+                    if _text_of(shop, _ORDER_TS) != code:
+                        self.changed.append(_text_of(shop, _ORDER_TS))
+                    if not _is_as_read(shop.opened() if isinstance(shop, DomainOpenedByNames) else shop):
+                        self.unlike_a_read.append((said, kind.__name__))
+                    shop.removed()
+
+        with it("should leave the code as it was, with no second operation beside it"):
+            expect(self.changed).to(be_empty)
+
+        with it("should answer the line that declares it, for a person to change"):
+            left = "stays as it was, since it is not declared as a method an edit can write; change it there as its card now says"
+            expect(self.told).to(equal({(said, kind): [f"{_ORDER_TS} line {'12: pay' if said == 'one beside another' else '11: checkOut'} {left}"] for said, kind in self.told}))
+
+        with it("should leave the knowledge graph holding what a read of every file gives"):
+            expect(self.unlike_a_read).to(be_empty)
 
     with context("whose operation takes what its card does not show"):
         with before.all:
