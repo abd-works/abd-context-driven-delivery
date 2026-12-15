@@ -7,6 +7,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterable, List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
+from harness.agent_tools.agent_tools import tool_subject
+from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.name import Name
 from harness.graph.edit_write import EditWrite
 from harness.graph.location import Location
@@ -27,7 +29,7 @@ from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
-from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleContext, PublicSources
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -1224,6 +1226,16 @@ class Module(OoadNode):
     def kind_written_by(cls, adapter: "type[CleanEngineeringModel]") -> type:
         """The module a format's model writes its modules as, such as a markdown module card."""
         return adapter.module_type
+
+    @classmethod
+    @tool_subject
+    def load(cls, file: str, read_path: str, *, call: ToolCall) -> PersistentNode:
+        """The module at read_path, as ``PersistentNode.load`` finds it, named by the file its own lines are in: a module
+        named by its folder, as the graph reads a module from its folder, is named by its card in that folder
+        (`.context/module-context.md`), the one file its tools write; a folder with no card names the module as given."""
+        card = PurePosixPath(file.rstrip("/")) / ".context" / CARD_NAME
+        named = card.as_posix() if call.session.paths.path_named(file).is_dir() and call.session.paths.path_named(card.as_posix()).is_file() else file
+        return super().load(named, read_path, call=call)
 
     def renamed_on_own_lines(self, lines: Any, name: str) -> None:
         """Write name as the module's name on its card, the last part of the path its heading names, by rendering the

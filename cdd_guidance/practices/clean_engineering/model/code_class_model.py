@@ -202,11 +202,18 @@ class CodeClass(OoadClass):
     )
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name as the class's name on its declaration: the declaration rendered again under name by its
-        language's adapter over its own lines (``PersistentNode._span_rendered``), its decorators, bases, bodies and
-        every other line as they were. A class whose lines declare no class is not renamed (*OwnLinesNotWritten*)."""
-        if not self._span_rendered(self.language.name, lines.place, "rename", {"name": name}):
+        """Write name as the class's name on its declaration line, the first of its own lines that declares a class of
+        its name, its decorators, bases, bodies, comments and every other line as they were. Only that line is written:
+        a render of the whole class by its language's adapter writes a field its constructor declares apart and leaves
+        out comments, so it lines up with the file's lines nowhere near the declaration. A class whose lines declare no
+        class of its name is not renamed (*OwnLinesNotWritten*)."""
+        declared = re.compile(rf"\bclass\s+{re.escape(self.name)}\b")
+        text = lines.text
+        at = next((index for index, line in enumerate(text) if declared.search(line)), None)
+        if at is None:
             raise OwnLinesNotWritten(self, "rename")
+        renamed = declared.sub(f"class {name}", text[at], count=1)
+        lines.rendered_over(text, [*text[:at], renamed, *text[at + 1:]])
 
     def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
         """Its declaration in the code file, at place, else where it is read from: its class's lines with the

@@ -38,7 +38,7 @@ _DRAWING = "tools/.context/tools-model.drawio"
 _QUEUE = "tools/prompt-queue/queue"
 # The path of a class only the card declares: the module the model markdown describes.
 _GIVEN_ANSWER = "tools/given-answer"
-_TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
+_TOOLSETS = ("cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass", "cdd_guidance.practices.clean_engineering.model.base_class_model:Module", "space.session.sessions:Sessions", "harness.graph.graph:Graph")
 
 
 # A section of the model markdown that is read as a class named by its whole heading, words, spaces and all, as
@@ -429,3 +429,67 @@ with description("a class added just after a class card of a module's model mark
         made = getattr(self, "made_describe", None)
         if made is not None:
             made.remove()
+
+
+# Card f508b2f9cc7d: ooad-class.rename of RootChoiceClient in space/kanban/app/src/kanban/ticket/root-choice-client.ts
+# was refused with OwnLinesNotWritten, and on a shorter class wrote the new declaration among the old one's lines: the
+# class rendered by TypeScript's adapter, which declares the constructor's field apart and leaves out comments, lined up
+# with the file's lines nowhere near the declaration line.
+_DIALOG = "tools/src/root-choice-client.ts"
+_DIALOG_TEXT = """import type { BoardPage } from './board-page'
+
+// The dialog where a ticket's session works.
+export class RootChoiceClient {
+  constructor(private readonly page: BoardPage) {}
+
+  // The title of the item being started.
+  private starting: string | null = null
+
+  get ticket(): string {
+    return this.page.name
+  }
+}
+"""
+
+
+with description("a class renamed in the code that declares it, named by that code"):
+    with context("in TypeScript, whose constructor declares a field and whose members are commented"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "typescript"), files={_DIALOG: _DIALOG_TEXT})
+            self.project.call("ooad-class.rename", file=_DIALOG, read_path="tools/src/root-choice-client", name="AreasDialogClient")
+
+        with after.all:
+            OPEN_PROJECTS.close_all()
+
+        with it("should write the new name on the declaration line, every other line as it was"):
+            expect(self.project.text(_DIALOG)).to(equal(_DIALOG_TEXT.replace("class RootChoiceClient", "class AreasDialogClient")))
+
+
+# Card f508b2f9cc7d: module.rename and module.set_dependencies with file="harness/process", the folder the graph read
+# the module from, took the folder for the file its lines are in: the rename was refused, and the dependencies asked
+# for the adapter of format ''.
+_MODULE_CARD = "tools/.context/module-context.md"
+
+
+with description("a module its tools name by its folder"):
+    with context("that is renamed"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"))
+            self.project.call("module.rename", file="tools", read_path="tools", name="kit")
+
+        with after.all:
+            OPEN_PROJECTS.close_all()
+
+        with it("should write the new name on its card"):
+            expect(self.project.text(_MODULE_CARD)).to(equal("# kit\n"))
+
+    with context("that is given the modules it depends on"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"))
+            self.project.call("module.set_dependencies", file="tools", read_path="tools", dependencies=["harness/git"])
+
+        with after.all:
+            OPEN_PROJECTS.close_all()
+
+        with it("should write them on its card"):
+            expect(self.project.text(_MODULE_CARD)).to(contain("harness/git"))
