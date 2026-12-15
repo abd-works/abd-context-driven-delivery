@@ -5,16 +5,23 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 from expects import be_empty, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.graph.graph import Graph
 from harness.graph.two_module_shop_spec_support import CART, CART_CODE, ShopOfTwoModules
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 UNUSED = "delete-unused-operations"
+# A drawing of one class card, as a module keeps beside its code.
+SHOP_DRAWING = (
+    '<mxfile><diagram name="shop"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>'
+    '<mxCell id="cart" value="Cart" style="swimlane" vertex="1" parent="1"><mxGeometry width="160" height="60" as="geometry"/></mxCell>'
+    "</root></mxGraphModel></diagram></mxfile>\n"
+)
 CART_OF_TWO = "class Cart:\n    def add(self, title: str) -> str:\n        return title\n\n    def clear(self) -> None:\n        return None\n"
 
 
@@ -139,3 +146,55 @@ with description("a class a node tool edits after a whole check") as self:
 
     with it("should have no rule passing on what the check read"):
         expect(self.after & {"passing", "violating", "candidate"}).to(be_empty)
+
+
+class SessionRoot:
+    """What a practice has in a session that names one folder for it, root, and nothing for its fidelities."""
+
+    session = None
+
+    def __init__(self, root: Path) -> None:
+        self.folder = root
+
+    def of_fidelity(self, fidelity) -> NoSessionOutput:
+        return NO_SESSION_OUTPUT
+
+
+# The judge of b87917ef2e1a: on this repository, with nothing changed, the tree counted 44 files changed since the whole
+# check, so the 15 rules that read the whole copy never said "passing". The session names a folder for each practice; the
+# whole check makes its practices anew, without the session, and reads the module drawings the graph opened by names does
+# not list, which were taken as deleted.
+with description("a whole check of practices their session gives a folder each") as self:
+    with before.all:
+        self._folder = SPEC_FOLDERS.temporary()
+        root = Path(self._folder.name).resolve()
+        (root / "shop/.context").mkdir(parents=True)
+        (root / ".context").mkdir()
+        (root / "shop/cart.py").write_text(CART_OF_TWO, encoding="utf-8")
+        (root / "shop/.context/shop-model.drawio").write_text(SHOP_DRAWING, encoding="utf-8")
+        (root / ".context/story-map.md").write_text("# Story map\n\n## Sell\n\n### Fill cart\n", encoding="utf-8")
+        practices = [practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in ("stories", "clean_engineering")]
+        for practice in practices:
+            practice.work_in(SessionRoot(root / ".context" if practice.key == "stories" else root))
+        self.engineering = next(practice for practice in practices if practice.key == "clean_engineering")
+        names = Graph(practices)
+        names.kept_in = root / ".sessions/main"
+        names.kept_in.mkdir(parents=True, exist_ok=True)
+        names.reads.open_names(root)
+        check = names.reads.whole_check
+        check.held(apart=False)
+        check.look_again()
+        self.changed = check.files_changed_since(self.engineering)
+        (root / "shop/.context/shop-model.drawio").unlink()
+        check.look_again()
+        self.gone = check.files_changed_since(self.engineering)
+        names.reads.let_go()
+
+    with after.all:
+        self._folder.cleanup()
+
+    with it("should count no file changed while none did"):
+        expect(self.changed).to(be_empty)
+
+    with it("should count a file the check read as gone once it is gone from disk"):
+        expect(self.gone).to(equal(["shop/.context/shop-model.drawio"]))
