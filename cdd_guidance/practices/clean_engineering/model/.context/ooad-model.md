@@ -231,9 +231,9 @@ Where other code names a class or one of its members, which ooad-class.rename an
 ------
 + code_formats: list[str]
 ----
-+ renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): None
++ renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): list[str]
 + callers_of(member: Node, name: str = ""): MemberCallers | None
-+ callers_renamed(callers: MemberCallers | None, old: str, new: str): None
++ callers_renamed(callers: MemberCallers | None, old: str, new: str): list[str]
 + lines_renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): dict[Path, list[str]]
 + importing_files(): set[Path]
 + names_in(file: Path): CodeNames
