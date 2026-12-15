@@ -237,6 +237,35 @@ with description("a Background") as self:
         with it("should leave the graph holding what a read of the files anew gives"):
             expect(self.changed.failed + self.changed.unlike_a_read).to(be_empty)
 
+    with context("added to one scenario and given more"):
+        with before.all:
+            self.changed = GivensChanged(
+                ("scenario.new_background", ONE_BOOK, {"name": "background", "givens": ["Given a quiet morning", "And some rain", "Given a full shelf"]}),
+                ("background.new_given", OWN, {"given": "Given a cold wind"}),
+                ("step.remove", f"{OWN}/step-1/step-1", {}),
+                files=FILES,
+            )
+
+        with it("should be steps the Python story test runs, none of them a comment"):
+            steps = "".join(f'            with given("{words}"):\n                raise NotImplementedError\n' for words in ("a quiet morning", "a full shelf", "a cold wind"))
+            expect(self.changed.text[PYTHON]).to(contain(f'    with scenario("Add one book"):\n        with background.background:\n{steps}        with given('))
+
+        with it("should open each given of the TypeScript and JavaScript story tests with a statement of its own"):
+            expect([file for file in (TYPESCRIPT, JAVASCRIPT) if "      given('a full shelf', () => {\n" not in self.changed.text[file]]).to(be_empty)
+
+        with it("should leave the graph holding what a read of the files anew gives"):
+            expect(self.changed.failed + self.changed.unlike_a_read).to(be_empty)
+
+    with context("added to one scenario and taken out again"):
+        with before.all:
+            self.changed = GivensChanged(("scenario.new_background", ONE_BOOK, {"name": "background", "givens": ["Given a quiet morning"]}), ("background.remove", OWN, {}), files=FILES)
+
+        with it("should leave each story test as it was, but for the name its import gained"):
+            expect([file for file in (PYTHON, TYPESCRIPT, JAVASCRIPT) if self.changed.text[file].replace("import background, ", "import ").replace("{ background, ", "{ ") != FILES[file]]).to(be_empty)
+
+        with it("should leave the graph holding what a read of the files anew gives"):
+            expect(self.changed.failed + self.changed.unlike_a_read).to(be_empty)
+
     with context("its story heads by a name of its own, added, given a linked given and renamed"):
         with before.all:
             self.changed = GivensChanged(
