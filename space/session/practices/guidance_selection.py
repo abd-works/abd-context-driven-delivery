@@ -13,6 +13,7 @@ import time
 from typing import TYPE_CHECKING, Callable, ClassVar, Literal
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.graph.schema_edges import SchemaKey
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.stages import STAGES
 from harness.installation.data_class import data_field
@@ -21,6 +22,7 @@ from harness.markdown.format import Format
 from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
+    from harness.graph.node_filter import FilterRequest
     from harness.guidance.guidance import FidelityGuidance
     from space.session.practices.practice_session_output import FidelitySessionOutput, PracticeSessionOutput
     from space.session.session import Session
@@ -238,7 +240,6 @@ class GuidanceSelection:
         return FormatGroup.every(self.covered, self._chips)
 
     @property
-    @data_field
     def formats_shown(self) -> list[str]:
         """The format groups whose files and nodes every page shows, by label, once a person pressed a chip off: the
         others offered. Empty, so every format shows, until then and while no chip is left on. A fidelity that could not
@@ -246,6 +247,32 @@ class GuidanceSelection:
         labels = [group.label for group in self.formats]
         shown = [label for label in labels if self._chips.get(label) is not False]
         return shown if len(shown) < len(labels) else []
+
+    @property
+    @data_field
+    def node_filter(self) -> FilterRequest:
+        """What the selection narrows every view of the knowledge graph to, as the graph's filter takes it: the node types
+        the fidelities selected write (``node_types_shown``) and the format groups shown. A page sends it with its own."""
+        chosen: FilterRequest = {"types": self.node_types_shown, "formats": self.formats_shown}
+        return {key: named for key, named in chosen.items() if named}
+
+    @property
+    def node_types_shown(self) -> list[str]:
+        """The node types the fidelities selected write, as each practice's schema declares them: those a fidelity
+        creates and those of a lower one, which it builds out, so Discovery shows stories without their scenarios. A type
+        whose schema names no fidelity, such as a context mapping, shows with any of its practice's. Empty, so every type
+        shows, while every fidelity of the practices selected is."""
+        covered = self.covered
+        if len(covered) == len(self._of_practices_in(STAGES.names)):
+            return []
+        selected: dict[str, set[str]] = {}
+        for fidelity in covered:
+            selected.setdefault(fidelity.practice_guidance.key, set()).add(fidelity.name)
+        shown: set[str] = set()
+        for practice in {fidelity.practice_guidance.key: fidelity.practice_guidance for fidelity in covered}.values():
+            writing = practice.schema.node_fidelities(list(practice.fidelities.entries))
+            shown.update(node_type for key in practice.schema.types if key not in writing or selected[practice.key].intersection(writing[key]) for node_type in SchemaKey(key).node_types)
+        return sorted(shown)
 
     @property
     @data_field

@@ -78,7 +78,8 @@ MANY_CLASSES_TEXT ="".join(f"class Board{number}:\n    def reread(self) -> None:
 
 
 def _session_with_code():
-    """A session working in work/, whose kanban folder holds the ticket and board code, with only Clean Engineering on."""
+    """A session working in work/, whose kanban folder holds the ticket and board code, with only Clean Engineering on,
+    at the Implementation stage, whose code holds classes."""
     repo = Path(SPEC_FOLDERS.made())
     (repo / ".git").mkdir()
     (repo / "work" / "kanban").mkdir(parents=True)
@@ -89,6 +90,7 @@ def _session_with_code():
     for key, practice in session.own_practices.items():
         if key != "clean_engineering":
             practice.enable(False)
+    session.guidance.select(["implementation"], None, None)
     return session
 
 
@@ -357,6 +359,17 @@ with description("a session's graph"):
 
         with it("should answer the Clean Engineering tree holding both classes"):
             expect(self.names).to(contain("Ticket", "Board"))
+
+    with context("asked for the trees of both code files while only Discovery is chosen"):
+        with before.all:
+            def trees(session):
+                session.guidance.select(["discovery"], None, None)
+                return _flattened(_opened_down_to(session, session.graph_trees([TICKET_FILE, BOARD_FILE]).trees, [TICKET_FILE, BOARD_FILE]))
+
+            self.names = _read_once(trees)
+
+        with it("should hold no class, since Discovery writes modules"):
+            expect([name for name in self.names if name in ("Ticket", "Board")]).to(equal([]))
 
     with context("that draws a drawing, in a checkout of two sessions"):
         with before.all:

@@ -29,10 +29,10 @@ def open_with_both_formats() -> GuidancePageProject:
 
 
 def files_drawn(page: GuidancePageProject) -> set[str]:
-    """The files the nodes the Knowledge Graph app holds of Stories were read from: the pane asks the graph for the
-    formats the session shows."""
+    """The files the nodes the Knowledge Graph app holds of Stories were read from: the pane sends the graph
+    the filter the session's selection answers."""
     page.ask(page.repository, "graph.load_practice_roots")
-    trees = page.ask(page.repository, "graph.explorer_trees", {"filter": {"practices": ["stories"], "formats": page.guidance()["formats_shown"]}})
+    trees = page.ask(page.repository, "graph.explorer_trees", {"filter": {"practices": ["stories"], **page.guidance()["node_filter"]}})
     return {entry["node"]["source"]["file"] for tree in trees for entry in tree["children"] if entry["node"]["type"] == "Epic"}
 
 
@@ -46,12 +46,13 @@ with story("Show Only Chosen Formats In Every Open UI"):
             expect(self.page.files_listed()).to(contain(STORY_MAP, DRAWING))
         with when("the Person turns the diagram format off in the guidance panel"):
             self.page.press("format", "diagram")
+            self.drawn = files_drawn(self.page)
         with then("the File Explorer lists *story-map.md*"):
             expect(self.page.files_listed()).to(contain(STORY_MAP))
         with but_("not *story-map.drawio*"):
             expect(self.page.files_listed()).not_to(contain(DRAWING))
         with and_("the Knowledge Graph app holds only the nodes read from *story-map.md*"):
-            expect(files_drawn(self.page)).to(equal({STORY_MAP}))
+            expect(self.drawn).to(equal({STORY_MAP}))
 
     with scenario("Turn a format back on to show its files again"):
         with given("the File Explorer lists *story-map.md* and not *story-map.drawio*, with only the markdown format chosen"):

@@ -106,6 +106,23 @@ class GuidancePageProject:
         """checkout-flow's guidance selection, as a page opened now reads it."""
         return self.ask(self.repository, "session.guidance_selection", {"session": "checkout-flow"})
 
+    def nodes_drawn(self) -> list[tuple[str, str]]:
+        """The type and name of every node the Knowledge Graph app shows of checkout-flow with every row opened: the pane
+        sends the graph the filter the selection answers."""
+        guidance = self.guidance()
+        wanted = {"practices": [practice["key"] for practice in guidance["practices"] if practice["is_selected"]], **guidance["node_filter"]}
+        if not wanted["practices"]:
+            return []
+        self.ask(self.repository, "graph.load_practice_roots")
+        shown, closed = [], list(self.ask(self.repository, "graph.explorer_trees", {"filter": wanted}))
+        while closed:
+            entry = closed.pop(0)
+            if entry["children_left_out"]:
+                entry = self.ask(self.repository, "graph.explorer_branch", {"node_id": entry["node"]["node_id"], "filter": wanted})
+            shown.append((entry["node"]["type"], entry["node"]["name"]))
+            closed.extend(entry["children"])
+        return shown
+
     def files_listed(self) -> list[str]:
         """The files the File Explorer lists of checkout-flow, by path."""
         with patch.object(WORKING_COPY_FILES, "tracked_under", self._tracked_under):

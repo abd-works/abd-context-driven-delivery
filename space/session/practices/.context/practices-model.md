@@ -4,7 +4,7 @@ What each practice and fidelity has in a session, and the guidance selection a p
 
 - **Purpose:** Keep what each practice and each of its fidelities has in one session, where it writes, which files it declares and holds there, and the guidance selection a page shows and acts on.
 - **Seam (terms):** PracticeSessionOutput, FidelitySessionOutput, WrittenFiles, SessionPractices, GuidanceSelection, FileListing, LastFormatLeftOut
-- **Dependencies (one-way):** space/session/files, space/session/validation, harness/process, harness/guidance, harness/agent_tools, harness/installation, harness/mcp, harness/markdown, harness/design_canvas, harness/whiteboard
+- **Dependencies (one-way):** space/session/files, space/session/validation, harness/process, harness/guidance, harness/graph, harness/agent_tools, harness/installation, harness/mcp, harness/markdown, harness/design_canvas, harness/whiteboard
 
 ## PracticeSessionOutput
 
@@ -92,6 +92,10 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 + << composition >> formats: list[FormatGroup]
 + formats_shown: list[str]
 	// the format groups every pane shows, by label, once a person pressed a chip off; empty, so every format shows, until then and while no chip is on
++ node_types_shown: list[str]
+	// the node types the fidelities selected write, as each practice's schema declares them, with those of the fidelities below; empty while every one shows
++ node_filter: FilterRequest
+	// the node types and format groups shown, as the graph's filter takes them: what every pane's view of the graph is narrowed to
 + fidelities: list[str]
 + covered_stages: list[str]
 + commands: dict[str, str]
