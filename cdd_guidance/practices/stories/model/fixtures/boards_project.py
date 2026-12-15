@@ -8,11 +8,13 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, NodeChange
 from harness.graph.removal_places import RemovalPlaces
+from harness.graph.persistent_node import PersistentNode
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
@@ -109,14 +111,14 @@ class BoardsProject:
 
     def started_again_after(self, edits: list[tuple[str, dict]], by_hand: Callable[[Path], None] = lambda root: None) -> BoardsProject:
         """The project as a server that starts finds it, its first call showing the story map alone: the files and the
-        Change Log as another server left them, stopped once it answered each of edits, a tool and its arguments, and
-        before it wrote any of them in another format, and as by_hand, given the project's folder, then changed them."""
-        add, WritesAfterAnswer.add = WritesAfterAnswer.add, lambda self, write, drawn=None: None
-        try:
+        Change Log as another server left them, each of edits, a tool and its arguments, written in its own format and
+        waiting for every other, as a format that could not be written leaves it, and as by_hand, given the project's
+        folder, then changed them."""
+        unwritten = patch.object(PersistentNode, "_written_before_the_answer", lambda self, change, call: None)
+        undrawn = patch.object(WritesAfterAnswer, "add", lambda self, drawn: None)
+        with unwritten, undrawn:
             for tool, arguments in edits:
                 self.call_from_chat(tool, **arguments)
-        finally:
-            WritesAfterAnswer.add = add
         again = object.__new__(BoardsProject)
         again.root, again._toolsets = ThrowawayProject().root, self._toolsets
         shutil.copytree(self.root, again.root, dirs_exist_ok=True)

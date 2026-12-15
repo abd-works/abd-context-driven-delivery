@@ -18,7 +18,6 @@ from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
-from harness.process.file_swap import take_away
 
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
@@ -124,9 +123,6 @@ class OpenedStoryMap(OpenedSections):
         self.text_left = ""
         # Each scenario a write of a story's missing scenarios left out, as its answer says it (``missing_scenarios_told``).
         self.scenarios_left = ""
-        # The code people wrote in a given of a background its removal took out of its story tests, as its answer says it
-        # (``code_taken_told``).
-        self.code_taken = ""
 
     @property
     def keeps_increments(self) -> bool:
@@ -512,7 +508,7 @@ class OpenedStoryMap(OpenedSections):
         story_tests = self._story_tests_folder
         if story_tests is None:
             return False
-        folder_moved = StoryFolderMoved(story_tests, old_path, new_path, suffix)
+        folder_moved = StoryFolderMoved(story_tests, old_path, new_path, suffix, self._session.graph.file_texts)
         try:
             moved = folder_moved.moved()
         except StoryFileInTheWay as in_the_way:
@@ -632,15 +628,6 @@ class OpenedStoryMap(OpenedSections):
         # What is left is said by the answer of this write alone, so the map is not kept for the next call.
         return self._made_from_graph() if left else self._shown_as_held()
 
-    def code_taken_told(self, taken: list[str]) -> StoryMap:
-        """The map an edit just saved, ``code_taken`` saying each of taken, a story test with the lines of code the edit
-        takes out of it."""
-        self.code_taken = "\n".join(taken)
-        # What was taken is said by the answer of this edit alone, so the map the save kept is not the next call's.
-        MAPS_KEPT_AFTER_EDITS.taken(self._path, self._session)
-        self._kept_after_save = False
-        return self._model
-
     def story_test_told(self, story: StoryNode, language: str) -> StoryMap:
         """The map as the graph holds it, before language, a code format, writes story's own story test
         (``story_test_made``). Refused (*StoryMapEditRefused*) when the map shows none of story's scenarios, Stories
@@ -663,8 +650,7 @@ class OpenedStoryMap(OpenedSections):
         file = long_path(self._root_of_files / path)
         if file.exists():
             return False
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(text, encoding="utf-8", newline="")
+        self._session.graph.file_texts.write_now(file, text)
         self.story_tests_read_again([path])
         return True
 
@@ -695,7 +681,7 @@ class OpenedStoryMap(OpenedSections):
         # A write of one still held would put it back once the writes held are made.
         texts.write_held()
         for file in files:
-            take_away(long_path(self._root_of_files / file))
+            texts.take_away(self._root_of_files / file)
         self.story_tests_read_again(files)
         return True
 
@@ -752,10 +738,8 @@ class OpenedStoryMap(OpenedSections):
         # Worked out, with the moves the graph takes, before any file moves.
         practices = in_graph.practices
         for old, new in renames:
-            text = "".join(texts.of(old))
-            long_path(new).write_text(joined.text_renamed(text, renames), encoding="utf-8", newline="")
-            take_away(long_path(old))
-        take_away(long_path(left))
+            texts.move(old, new, joined.text_renamed("".join(texts.of(old)), renames))
+        texts.take_away(left)
         self._session.session_graph.changed_in_place([left, *(place for pair in renames for place in pair)], in_graph.made, practices)
         return ""
 
@@ -853,13 +837,12 @@ class OpenedStoryMap(OpenedSections):
                 raise StoryMapEditRefused(self._model, "save", f"{file} is already there: the scenarios of {story.name} in {shared} have nowhere to go")
             if texts.changed_since_kept(file):
                 raise StoryMapEditRefused(self._model, "save", f"{file} changed by hand since the graph read it, so the scenarios of {story.name} stay in it")
-        long_path(own_folder).mkdir(parents=True, exist_ok=True)
         # The new files first, so a write that fails leaves the scenarios in the file they were in.
         for file, text in sorted(parted.items(), key=lambda each: each[0].parent != own_folder):
             if text:
                 texts.write(file, text.splitlines(keepends=True))
             else:
-                take_away(long_path(file))
+                texts.take_away(file)
         texts.write_held()
         self._session.session_graph.read_again(list(parted))
 
@@ -1040,10 +1023,6 @@ class OpenedStoryMap(OpenedSections):
         """Each node the knowledge graph holds at path that it places in a story test of format, a code format; none
         when it holds it in no story test of format."""
         return [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
-
-    def code_places_written(self, owner: StoryNode) -> list[tuple[Node, Location]]:
-        """Each place a story test writes owner at (``code_places_of``), in each code format an edit is written in now."""
-        return [placed for format in self._code_formats() if format in owner.formats_active for placed in self.code_places_of(owner.read_path, format)]
 
     def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
         """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
@@ -1394,13 +1373,12 @@ class OpenedStoryMap(OpenedSections):
         if tests:
             story.scenarios = [self._scenario_in(tests[0], path)]
         with self._taking_turns:
-            file.parent.mkdir(parents=True, exist_ok=True)
-            long_path(file).write_text(MarkdownStory.copy_of(story).scenarios_text(), encoding="utf-8")
+            self._session.graph.file_texts.write_now(file, MarkdownStory.copy_of(story).scenarios_text())
             try:
                 root = Path(self._practice.reading.in_graph.source_root)
                 self._session.session_graph.read_again([file, *(root / test for test in tests)])
             except Exception:
-                file.unlink()
+                self._session.graph.file_texts.take_away(file)
                 raise
         return self.shown()
 
@@ -1450,7 +1428,7 @@ class OpenedStoryMap(OpenedSections):
         changes = NodeChanges(self._parts_shown, self._model)
         changes.made_on_increments(self._model)
         path = taken.slicing.path
-        written = FilesWritten()
+        written = FilesWritten(self._session.graph.file_texts)
         try:
             written.save(path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(path, taken.slicing.text(taken.increments))), as_read=True)
             self._session.session_graph.read_again(written.paths)
@@ -1797,7 +1775,6 @@ class UnopenedStoryMap:
     refusal = "it was opened from no file"
     text_left = ""
     scenarios_left = ""
-    code_taken = ""
     keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:

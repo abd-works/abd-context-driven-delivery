@@ -15,7 +15,6 @@ from harness.graph.file_lines import long_path
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
 from harness.markdown.format import Format
-from harness.process.file_swap import take_away
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.bdd.model.bdd_model import BddModel
@@ -50,14 +49,14 @@ class SpecFiles:
         spec.add_child("description", describe)
         text = self._node.practice.formats.for_file(self._root / relative).render(spec)
         made = [folder for folder in (self._root / relative).parents if not long_path(folder).exists()]
-        long_path((self._root / relative).parent).mkdir(parents=True, exist_ok=True)
         try:
             self._write(relative, text)
             return self._reading.spec_added(relative)
         except Exception:
             self._taken_off_disk(relative)
             for folder in made:
-                long_path(folder).rmdir()
+                if long_path(folder).exists():
+                    long_path(folder).rmdir()
             raise
 
     def moved(self, file: str) -> None:
@@ -70,8 +69,7 @@ class SpecFiles:
         text = "".join(self._texts.of(old))
         folders = [posixpath.dirname(each) for each in (was, relative)]
         moved = text if is_bdd_realization(old) or Format.from_extension(old.suffix).name == "python" else relative_imports_moved(text, *folders, was, relative)
-        long_path(new.parent).mkdir(parents=True, exist_ok=True)
-        os.replace(long_path(old), long_path(new))
+        self._texts.move(old, new)
         StoryFilesMovedInGraph(self._spec.persisted_on, [(old, new)], (old.parent, new.parent)).made()
         if moved != text:
             self._write(relative, moved)
@@ -88,8 +86,7 @@ class SpecFiles:
         """Take the file at relative off the disk, any write a batch holds of it made first, and keep it as gone, so a spec
         added there later is not refused as written over a person's own removal of the file."""
         self._texts.write_held()
-        take_away(long_path(self._root / relative))
-        self._texts.of(self._root / relative)
+        self._texts.take_away(self._root / relative)
 
     def _named_by_file(self, was: str, now: str) -> None:
         """Call the spec by its file's new name, when its file's was what named it, and have each realization that draws

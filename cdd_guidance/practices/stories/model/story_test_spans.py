@@ -12,7 +12,7 @@ from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.section_in_code import SectionInCode
 from cdd_guidance.practices.stories.model.story_map import Scenario
-from cdd_guidance.practices.stories.model.story_test_blocks import decorated_through, depth_of, inside_long_texts
+from cdd_guidance.practices.stories.model.story_test_blocks import decorated_through, depth_of
 from cdd_guidance.practices.stories.model.story_writing import OUTLINE_EXAMPLES, SCENARIO_EXAMPLES
 
 if TYPE_CHECKING:
@@ -70,12 +70,8 @@ class SpanAsRead:
         inside = decorated_through(self.lines, self.opening + 1)
         depth = depth_of(self.lines[inside - 1])
         inner = None
-        goes_on = list(inside_long_texts(self.lines, self.writing.language.line_comment))
         for at in range(inside, len(self.lines)):
             line = self.lines[at]
-            if goes_on[at] and found:
-                found[-1][1] = at
-                continue
             if not line.strip():
                 continue
             inner = inner if inner is not None else depth_of(line)
@@ -262,10 +258,6 @@ class StoryTestLines:
         if read.span_as_read.rewritten is None:
             raise OwnLinesNotWritten(self, operation)
         return True
-
-    def code_taken(self, given: Dict[str, Any]) -> List[Tuple[int, str]]:
-        """The code given, a given of a background, holds in its block (*SectionInCode* ``code_taken``)."""
-        return SectionInCode(self.span_as_read, isinstance(self, Scenario)).code_taken(**given)
 
     def _taken_out(self, read: "StoryTestLines", operation: str) -> bool:
         """Whether operation takes read's block out, marking it so."""

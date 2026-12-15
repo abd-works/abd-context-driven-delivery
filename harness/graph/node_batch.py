@@ -10,8 +10,8 @@ from harness.markdown.format import Format
 
 from harness.graph.change_log import FidelityFormat, HeldPasses
 from harness.graph.file_texts import FileChangedOutside
+from harness.graph.files_of_edit import edit_whole
 from harness.graph.write_failures import FailedWrite, HandEdit
-from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -163,16 +163,15 @@ class NodeBatch:
         self._call = call
 
     def answered(self, edits: list[dict[str, Any]]) -> BatchAnswered:
-        """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The writes an
-        earlier edit left waiting after its answer (*WritesAfterAnswer*) are made first, before the batch holds its own,
-        so the batch names only the files its own edits wrote, never another edit's, such as a drawing of another
-        practice (GitHub #193). Its drawings are not waited for: they are drawn apart, each while holding the turn the
-        batch holds until its writes are in their files, so none is written inside the batch."""
+        """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The
+        drawings an earlier edit left to be drawn after its answer (*WritesAfterAnswer*) are not waited for: they are
+        drawn apart, each while holding the turn the batch holds until its writes are in their files, so none is written
+        inside the batch, which names only the files its own edits wrote (GitHub #193). The batch is one edit in the
+        change log (``edit_whole``), so a server killed in the middle of it leaves none of its edits made."""
         log, taken = self._graph.changes, _WritesTaken()
         # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
         # batch still holds would take the batch's edits off the graph.
-        with self._graph.reads.unchanging(self._practices_edited(edits)):
-            WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
+        with self._graph.reads.unchanging(self._practices_edited(edits)), edit_whole(self._graph):
             before = log.last_position
             with log.passes_held(taken.passed) as passes:
                 with self._graph.file_texts.held(taken.wrote) as writes:

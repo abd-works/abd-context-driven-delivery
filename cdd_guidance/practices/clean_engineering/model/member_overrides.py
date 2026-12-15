@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Callable
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.files_written_together import FilesWrittenTogether
+from harness.graph.files_of_edit import FilesOfEdit
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
@@ -36,12 +36,12 @@ def with_overrides(renamed: "Callable[..., OoadClass]") -> "Callable[..., OoadCl
     """renamed, a class's edit that gives one of its members another name and is kept in the change log, followed by the
     same edit of each member that overrides it or that it overrides, on its own class and kept as a change of its own
     (``OoadClass.overrides_renamed``), while no other edit of the graph is made; when one of them fails, all are put back
-    (*FilesWrittenTogether*). The call is answered by the class it named."""
+    (*FilesOfEdit*). The call is answered by the class it named."""
 
     @functools.wraps(renamed)
     def together(oclass: "OoadClass", member: str, name: str) -> "OoadClass":
         graph = oclass.persisted_on
-        with graph.reads.unchanging([oclass.practice_key]), FilesWrittenTogether(graph).or_put_back(but_for=(FileChangedOutside,)):
+        with graph.reads.unchanging([oclass.practice_key]), FilesOfEdit(graph).or_taken_back(but_for=(FileChangedOutside,)):
             answer = renamed(oclass, member, name)
             call = CALLS_BEING_ANSWERED.current
             edited = call.edited if call is not None else None

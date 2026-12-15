@@ -12,9 +12,10 @@ import stat
 from pathlib import Path
 
 from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
+from harness.graph.edit_in_log import LOSSLESS
 from harness.graph.file_lines import long_path
+from harness.graph.file_texts import FileTexts
 from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved
-from harness.process.file_swap import take_away
 
 
 _MARKDOWN_SUFFIXES = (".md", ".markdown")
@@ -55,8 +56,9 @@ class StoryFolderMoved:
     the same place under the folder its path names now, and every folder the move emptied taken away, up to
     story_tests."""
 
-    def __init__(self, story_tests: Path, old_path: str, new_path: str, suffix: str) -> None:
+    def __init__(self, story_tests: Path, old_path: str, new_path: str, suffix: str, texts: FileTexts) -> None:
         self._story_tests = story_tests
+        self._texts = texts
         self._old = story_tests / old_path
         self._new = story_tests / new_path
         self._suffix = suffix
@@ -99,14 +101,10 @@ class StoryFolderMoved:
         return changed.encode("utf-8")
 
     def _move(self, file: Path, there: Path, text: bytes) -> None:
-        long_path(there.parent).mkdir(parents=True, exist_ok=True)
         if long_path(there).is_file():
-            take_away(long_path(file))
-        elif text == long_path(file).read_bytes():
-            os.replace(long_path(file), long_path(there))
+            self._texts.take_away(file)
         else:
-            long_path(there).write_bytes(text)
-            take_away(long_path(file))
+            self._texts.move(file, there, text.decode("utf-8", LOSSLESS))
 
     def _emptied_folders_taken_away(self) -> None:
         """Take away each folder under the old one that holds nothing now, the deepest first, then the old folder and

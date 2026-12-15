@@ -7,6 +7,7 @@ from __future__ import annotations
 import functools
 import inspect
 import json
+import logging
 import os
 import typing
 from collections.abc import Callable, Iterator, Mapping
@@ -23,7 +24,7 @@ from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
 from harness.graph.declared_tools import DeclaredTools
 from harness.graph.edit_write import EditWrite
 from harness.graph.field_text import FieldText
-from harness.graph.files_written_together import FilesWrittenTogether
+from harness.graph.files_of_edit import FilesOfEdit, edit_whole
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.files_of_change import held_back
 from harness.graph.graph_reads import GraphLetGo
@@ -56,6 +57,8 @@ if TYPE_CHECKING:
 
 Answer = TypeVar("Answer")
 
+_LOG = logging.getLogger(__name__)
+
 
 class NodeNotReplayable(LookupError):
     """A change in the log names a kind of node that cannot be found again to replay it, so the change stays in the log
@@ -79,9 +82,6 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
         if log.is_making:
             return edit(read, *arguments, **named)
         with read.persisted_on.reads.unchanging([read.practice_key]):
-            # The writes still waiting from an earlier edit may read files again, which replaces the graph's nodes of
-            # them, so the node is found again once they are made; the drawings' are not waited for (*WritesAfterAnswer*).
-            WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
             node = read.again()
             bound = inspect.signature(edit).bind(node, *arguments, **named)
             if edit.__name__ == _RENAME:
@@ -1410,18 +1410,16 @@ class PersistentNode(ModelNode):
         """Keep change in the log, unless it is replayed from there, make it (made) in the node's own format, then
         write it in each other active format; answer what made answers, or the node as the graph holds it when its own
         format is behind or refused the write. A change the edit refuses for its own reasons is withdrawn from the log.
-        One that fails partway puts back every file it wrote, whichever kind's edit it is (*FilesWrittenTogether*); one
+        One that fails partway puts back every file it wrote, whichever kind's edit it is (*FilesOfEdit*); one
         that waits, for a hand edit or an earlier change, puts nothing back.
-        An edit a call asked for, a view's or a chat's, is answered before its other formats are written
-        (*WritesAfterAnswer*), so the view shows it within the second while their badges wait, and a failed write is
-        told as ever (*WriteFailuresTold*); the writes still waiting from an earlier edit are made first, but for its
-        drawings, which are drawn apart in the order the edits were, so an edit does not wait while a drawing far behind
-        its model catches up (card 31d9b81ec20e). An edit no call asked for, such as a replay, writes them before it
+        Every file but the drawings is written before the edit is answered, so once it is, it holds whole, also for a
+        server killed right after (``edit_whole``); a write that fails is told (*WriteFailuresTold*), its change waiting
+        in the log. The drawings of an edit a call asked for, a view's or a chat's, are drawn after its answer
+        (*WritesAfterAnswer*), apart and in the order the edits were, so no edit waits while a drawing far behind its
+        model catches up (card 31d9b81ec20e). An edit no call asked for, such as a replay, draws them before it
         answers."""
         log = self.persisted_on.changes
-        writes = WRITES_AFTER_ANSWER.of(log)
-        with self.persisted_on.reads.unchanging([self.practice_key]), log.making():
-            writes.write_waiting_before_an_edit()
+        with self.persisted_on.reads.unchanging([self.practice_key]), log.making(), edit_whole(self.persisted_on):
             logged = change if replaying else log.append(self._with_places_kept(change))
             taken: list[bool] = []
             answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
@@ -1435,7 +1433,8 @@ class PersistentNode(ModelNode):
                 # A node of a model shown keeps the path it was shown at through its rename or move, which the change gives.
                 path = edited.change_path
                 edited._path_answered = logged.path_after(path) or path if path == logged.node_path else path
-                writes.add(lambda: self._written_unchanging(logged, call, drawings=False), lambda: self._written_unchanging(logged, call, drawings=True))
+                self._written_before_the_answer(logged, call)
+                WRITES_AFTER_ANSWER.of(log).add(lambda: self._drawn_unchanging(logged, call))
             else:
                 self._written_in_other_formats(logged)
             return answer
@@ -1488,24 +1487,25 @@ class PersistentNode(ModelNode):
             return self if held is None else self.standing_on(held)
         return self if self.read_path == path else {**data_of(self), "read_path": path}
 
-    def _written_unchanging(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
-        """Write change after its answer (``_written_after_answer``) in its drawings' formats, with drawings, else in
-        every other, found and drawn while no read of files changes the graph. A write that raises an error no write
-        names, such as a drawing's render failing, is told as a failed write in each of those formats still behind the
-        change, its change waiting in the log for ``graph.synch``, then raised again for the thread to log
-        (*WritesAfterAnswer*): no caller is left to hear it, so the chat hears it through *WriteFailuresTold* (card
-        875265a2c6b8). A graph its holder let go of meanwhile (*GraphLetGo*) is no failed write: the change waits in the
-        log for the graph the holder makes next, and the thread logs that the drawing stopped (card 6c9326c23bcb). A
-        change withdrawn since, whose refused edit said so, is written in none; and a format that did not write the
-        change for a reason nothing told is told as a failed write too, so none stops writing in silence: one
-        waiting behind an earlier change of its file was told for that one (card e8ba6f4fecb3)."""
-        self._written_unless_withdrawn(change, call, drawings)
-        log = self.persisted_on.changes
-        for format in self._other_formats(drawings):
-            if any(log.is_left_untold(written, change) and not self._behind_in([written], change) for written in self.fidelity_formats_on(format)):
-                self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} was not written, and nothing said why; the change waits in the log, and graph.synch writes it"), log)
+    def _written_before_the_answer(self, change: NodeChange, call: ToolCall) -> None:
+        """Write change in each other format but the drawings (``_written_where_held``). A write that raises an error no
+        write names leaves the edit as made in its own format, as every failed write does: it is told and logged, its
+        change waiting in the log for ``graph.synch`` (card 875265a2c6b8)."""
+        try:
+            self._written_where_held(change, call, drawings=False)
+            self._told_where_left(change, drawings=False)
+        except Exception as error:  # noqa: BLE001 - told as a failed write, the edit made in its own format
+            self._told_unwritten(change, False, error)
+            _LOG.exception("A write of change %s in its other formats failed; the change waits in the change log", change.position)
 
-    def _written_unless_withdrawn(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
+    def _drawn_unchanging(self, change: NodeChange, call: ToolCall) -> None:
+        """Draw change after its answer (``_written_where_held``) in its drawings' formats, found and drawn while no read
+        of files changes the graph. A render that raises an error no write names is told as a failed write in each of
+        those formats still behind the change, its change waiting in the log for ``graph.synch``, then raised again for
+        the thread to log (*WritesAfterAnswer*): no caller is left to hear it, so the chat hears it through
+        *WriteFailuresTold* (card 875265a2c6b8). A graph its holder let go of meanwhile (*GraphLetGo*) is no failed
+        write: the change waits in the log for the graph the holder makes next, and the thread logs that the drawing
+        stopped (card 6c9326c23bcb). A change withdrawn since, whose refused edit said so, is drawn in none."""
         reads = self.persisted_on.reads
         if self.persisted_on.changes.is_withdrawn(change):
             return
@@ -1513,15 +1513,25 @@ class PersistentNode(ModelNode):
         unchanging = reads.unchanging_after_answer if WritesAfterAnswer.draws_after_answers() else reads.unchanging
         try:
             with unchanging([self.practice_key]):
-                self._written_after_answer(change, call, drawings)
+                self._written_where_held(change, call, drawings=True)
+            self._told_where_left(change, drawings=True)
         except GraphLetGo:
             raise
         except Exception as error:
-            self._told_unwritten_after_answer(change, drawings, error)
+            self._told_unwritten(change, True, error)
             raise
 
-    def _told_unwritten_after_answer(self, change: NodeChange, drawings: bool, error: Exception) -> None:
-        """Tell error as a failed write of change in each format of the pass after its answer (drawings or not) that a
+    def _told_where_left(self, change: NodeChange, drawings: bool) -> None:
+        """Tell a failed write in each format (drawings or not) that did not write change for a reason nothing told, so
+        none stops writing in silence: one waiting behind an earlier change of its file was told for that one (card
+        e8ba6f4fecb3)."""
+        log = self.persisted_on.changes
+        for format in self._other_formats(drawings):
+            if any(log.is_left_untold(written, change) and not self._behind_in([written], change) for written in self.fidelity_formats_on(format)):
+                self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} was not written, and nothing said why; the change waits in the log, and graph.synch writes it"), log)
+
+    def _told_unwritten(self, change: NodeChange, drawings: bool, error: Exception) -> None:
+        """Tell error as a failed write of change in each format of the pass that raised it (drawings or not) that a
         fidelity switched on for it has not yet written. A format whose failure was already told for change is passed
         over (`ChangeLog.failure_covers`). `write_in` tells a format whose file cannot be opened or was changed by
         hand, and a batch tells one for each of its changes. Told again, the chat heard it twice and the format's own
@@ -1533,8 +1543,8 @@ class PersistentNode(ModelNode):
             if any(not log.holds(written, change.position) for written in self.fidelity_formats_on(format)):
                 self._told_failed(FailedWrite(change, format, self.file_in(format), f"{type(error).__name__}: {error}"), log)
 
-    def _written_after_answer(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
-        """Write change in each active format but the node's own, after the edit was answered, on the node the graph
+    def _written_where_held(self, change: NodeChange, call: ToolCall, drawings: bool) -> None:
+        """Write change in each active format but the node's own, once the edit was made, on the node the graph
         holds for it then (``Graph.node_changed_by``): the node in hand may stand on no node of the graph by then, as a
         story of the map an edit was shown from does once its answer showed the map again. A removal is written on the
         node in hand, which still knows where each format wrote it: the graph holds it no longer, and the node it holds
@@ -1556,8 +1566,8 @@ class PersistentNode(ModelNode):
 
     def took_over_from(self, edited: PersistentNode) -> None:
         """Take what edited, the node in hand when the edit was made, found before the edit and the other formats
-        write it with, as this node, the one the graph holds once the edit is answered, writes it there instead
-        (``_written_after_answer``): nothing for a kind that writes its other formats from the graph alone."""
+        write it with, as this node, the one the graph holds once the edit is made, writes it there instead
+        (``_written_where_held``): nothing for a kind that writes its other formats from the graph alone."""
 
     def _written_in_other_formats(self, change: NodeChange, drawings: bool | None = None) -> None:
         """Write change in each active format but the node's own, then finish it once they all wrote it
@@ -1692,10 +1702,10 @@ class PersistentNode(ModelNode):
         """Write change in format (``lines_written_in``), refused when the node is gone from format's file
         (``_is_gone_from``, *NodeGoneFromFile*): the format would find nothing to write and pass the change over without a
         word. A write that fails partway puts back the files of format it wrote, so the change waits whole, and the
-        graph, which took the edit, is left as it is (*FilesWrittenTogether*)."""
+        graph, which took the edit, is left as it is (*FilesOfEdit*)."""
         if self._is_gone_from(format, change):
             raise NodeGoneFromFile(change.held_in[format], change.node_name)
-        with FilesWrittenTogether(self.persisted_on).or_put_back(but_for=(FileChangedOutside,), is_read_again=False):
+        with FilesOfEdit(self.persisted_on).or_taken_back(but_for=(FileChangedOutside,), is_read_again=False):
             return self.lines_written_in(format, change)
 
     def _is_gone_from(self, format: str, change: NodeChange) -> bool:
@@ -1750,7 +1760,7 @@ class PersistentNode(ModelNode):
         if self._behind_in(chosen, logged):
             return self._waiting(logged, f"{format} has not written an earlier change of {self.change_file}, which waits in the change log, so change {logged.position} ({logged.operation} on {logged.node_path}) waits behind it", replaying)
         try:
-            with FilesWrittenTogether(self.persisted_on).or_put_back(but_for=(FileChangedOutside,)):
+            with FilesOfEdit(self.persisted_on).or_taken_back(but_for=(FileChangedOutside,)):
                 answer = made()
         except FileChangedOutside as refused:
             taken = None if hand_edit_read else self._after_hand_edit(refused, logged)

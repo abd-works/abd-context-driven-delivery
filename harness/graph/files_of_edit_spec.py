@@ -11,7 +11,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
-from harness.graph.files_written_together import EditPartlyPutBack, FilesWrittenTogether
+from harness.graph.files_of_edit import EditPartlyTakenBack, FilesOfEdit
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.write_failures import EditWaitsInChangeLog
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -32,16 +32,16 @@ class _Files:
         self.texts = FileTexts(as_read=lambda path: path not in self.changed_by_hand)
         self.read_again: list[str] = []
         self.graph = SimpleNamespace(file_texts=self.texts, changes=ChangeLog(None), reads=SimpleNamespace(opened_by_names=False, refresh=lambda files, **_: self.read_again.extend(files)))
-        self.together = FilesWrittenTogether(self.graph, list(self.paths.values()))
+        self.together = FilesOfEdit(self.graph, list(self.paths.values()))
 
     def failing_edit(self, *then: object) -> Exception | None:
         """What an edit fails with that writes the document, takes the class's old file away, does each of then, and is
         refused its last write."""
         together = self.together
         try:
-            with together.or_put_back():
+            with together.or_taken_back():
                 self.texts.write(self.paths["model.md"], ["# Model moved\n"])
-                self.paths["order.py"].unlink()
+                self.texts.take_away(self.paths["order.py"])
                 for each in then:
                     each()
                 raise PermissionError(13, "the file is held open", "basket.py")
@@ -109,14 +109,14 @@ with description("the files one edit writes together"):
             expect(self.files.now).to(equal({**_BEFORE, "model.md": "# Model, as I want it\n"}))
 
         with it("should name the file it left and what the edit failed with"):
-            expect((type(self.failure), self.failure.files)).to(equal((EditPartlyPutBack, [self.files.paths["model.md"]])))
+            expect((type(self.failure), self.failure.files)).to(equal((EditPartlyTakenBack, [self.files.paths["model.md"]])))
             expect(str(self.failure)).to(contain("model.md", "the file is held open"))
 
     with context("with one changed by hand since the graph read it"):
         with it("should refuse the edit before it writes any"):
             files = _Files()
             files.by_hand("order.py", "class Order:\n    total: Money\n")
-            expect(lambda: FilesWrittenTogether(files.graph, list(files.paths.values()))).to(raise_error(FileChangedOutside))
+            expect(lambda: FilesOfEdit(files.graph, list(files.paths.values()))).to(raise_error(FileChangedOutside))
             files.removed()
 
     with context("with one the system refuses to have put back too"):
@@ -158,7 +158,7 @@ with description("the files one edit writes together"):
             with_edit = self.files.together
             self.logged = _appended(self.files.graph.changes, "logged by the edit")
             try:
-                with with_edit.or_put_back():
+                with with_edit.or_taken_back():
                     self.files.texts.write(self.files.paths["model.md"], ["# Model moved\n"])
                     raise EditWaitsInChangeLog("model.md changed by hand")
             except EditWaitsInChangeLog as waits:

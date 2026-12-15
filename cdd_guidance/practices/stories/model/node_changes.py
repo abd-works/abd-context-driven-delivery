@@ -6,7 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.edit_in_log import with_endings_of
 from harness.graph.file_lines import long_path
+from harness.graph.file_texts import FileTexts
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
@@ -67,7 +69,8 @@ class FilesWritten:
     (*KeptDocument*, which keeps what only the file held, except what it held of the nodes the edit changed), and what
     each held before, so a save refused after some files were written puts every one back as it was."""
 
-    def __init__(self) -> None:
+    def __init__(self, texts: FileTexts) -> None:
+        self._texts = texts
         # What each file written held before the save first wrote it; none for a file that was not there.
         self._before: dict[Path, str | None] = {}
 
@@ -79,9 +82,14 @@ class FilesWritten:
         self._before.setdefault(path, before if long_path(path).is_file() else None)
         text = str(rendered.content) if as_read else KeptDocument(format, rendered.layout_kept).onto(before, str(rendered.content)).text
         if text != before or not long_path(path).is_file():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            long_path(path).write_text(text, encoding="utf-8")
+            self._written(path, text)
         return path
+
+    def _written(self, path: Path, text: str) -> None:
+        """Write text over the file at path as it is now, each line ended as the file's are."""
+        there = long_path(path).is_file()
+        held = long_path(path).read_bytes().decode("utf-8") if there else ""
+        self._texts.write_now(path, with_endings_of(text, held) if there else text, held if there else None)
 
     @property
     def paths(self) -> list[Path]:
@@ -92,6 +100,6 @@ class FilesWritten:
         """Put every file written back as it was before the save; a file the save made is deleted."""
         for path, text in self._before.items():
             if text is None:
-                path.unlink(missing_ok=True)
+                self._texts.take_away(path)
             else:
-                long_path(path).write_text(text, encoding="utf-8")
+                self._written(path, text)

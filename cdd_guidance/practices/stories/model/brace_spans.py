@@ -13,7 +13,7 @@ from pathlib import Path
 
 from harness.markdown.format import Format
 from cdd_guidance.practices.stories.model.declared_names import BraceDeclaredNames
-from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlock, depth_of, inside_long_texts
+from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlock, depth_of
 from cdd_guidance.practices.stories.model.story_test_spans import SpanAsRead, StoryTestLines, indent_of
 
 if TYPE_CHECKING:
@@ -38,13 +38,9 @@ class BraceSpanAsRead(SpanAsRead):
     def parts(self) -> List[Tuple[int, int]]:
         found: List[List[int]] = []
         inner = None
-        goes_on = list(inside_long_texts(self.lines, self.writing.language.line_comment))
         for at in range(self.opening + 1, len(self.lines) - 1):
             line = self.lines[at].strip()
             if not line:
-                continue
-            if goes_on[at] and found:
-                found[-1][1] = at
                 continue
             inner = inner if inner is not None else depth_of(self.lines[at])
             if depth_of(self.lines[at]) == inner and not line.startswith(("}", ")", ".", *_COMMENT)):

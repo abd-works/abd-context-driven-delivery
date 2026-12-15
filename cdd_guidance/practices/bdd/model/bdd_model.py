@@ -25,7 +25,6 @@ from cdd_guidance.practices.bdd.model.spec_source import has_signature_marker, i
 from cdd_guidance.practices.source_code import CodeBody
 from harness.guidance.practice_formats import FormatAdapter, Written
 from harness.markdown.format import ContentNotHeld
-from harness.process.file_swap import take_away
 
 
 class SpecBodiesNotKept(ContentNotHeld):
@@ -168,7 +167,7 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
         places = change.written_at
         for file in [*filter(None, [places.cards.get(format)]), *places.code.get(format, [])]:
-            take_away(root / file)
+            graph.file_texts.take_away(root / file)
         return True
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:

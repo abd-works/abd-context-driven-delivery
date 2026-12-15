@@ -56,10 +56,9 @@ from cdd_guidance.practices.ddd.model.building_blocks import (
     called_class,
     plain_name,
 )
-from harness.graph.files_written_together import FilesWrittenTogether
+from harness.graph.files_of_edit import FilesOfEdit
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, STEREOTYPES_OF_KIND, TacticalClass, root_marks
 from harness.guidance.practice_formats import FormatAdapter
-from harness.process.file_swap import take_away
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.reading.graph_reading import DescribedSections
@@ -437,12 +436,12 @@ class SectionNode(DomainNode):
     def _code_following(self, documents: list[str], move: AggregateFolderMove | None) -> Iterator[None]:
         """Run an edit of documents that renames or moves this section, then have the code of each aggregate it holds
         follow (*CodeOfSection*), its folder by move when it goes to another; when the edit or the code fails, every
-        document, each context's own file and the code are put back (*FilesWrittenTogether*)."""
+        document, each context's own file and the code are put back (*FilesOfEdit*)."""
         node = self._graph_node
         reading = node.practice.reading
         code = CodeOfSection(node, move)
         linking = [file for document in documents if reading.describes_the_domain(reading.root / document) for file in reading.files_linking(document)]
-        with FilesWrittenTogether(reading.graph, [reading.root / file for file in [*documents, *linking, *code.files]], [reading.root / folder for folder in code.folders]).or_put_back():
+        with FilesOfEdit(reading.graph, [reading.root / file for file in [*documents, *linking, *code.files]], [reading.root / folder for folder in code.folders]).or_taken_back():
             yield
             # The path the edit left it at, where a read of its moved code puts a node of its own.
             path = node.path
@@ -657,7 +656,7 @@ class Aggregate(SectionNode, Module):
 
         code = parts.code_file if add.kind in DECLARED_BESIDE_THE_AGGREGATE and card is not None else ""
         in_code = BlockInCode(self._graph_node, code).checked() if code else None
-        with self.files_together([code] if code else []).or_put_back():
+        with self.files_together([code] if code else []).or_taken_back():
             self.document_edited(f"new_{Name(add.kind).snake}", edit)
             if in_code is not None:
                 in_code.declared(card, place)
@@ -1289,7 +1288,7 @@ class BoundedContext(SectionNode, Module):
         node, reading = self._graph_node, self._graph_node.practice.reading
         held = [each for each in reading.in_graph.nodes("BoundedContext") if each is node or each.path.startswith(f"{node.path}/")]
         files = {place.file for each in held if (place := reading.document_place(each)) is not None} | {each.source.file for each in held}
-        with FilesWrittenTogether(reading.graph, [reading.root / file for file in sorted(files) if (reading.root / file).is_file()]).or_put_back():
+        with FilesOfEdit(reading.graph, [reading.root / file for file in sorted(files) if (reading.root / file).is_file()]).or_taken_back():
             for nested in [each for each in self.persisted_on.edges.direct_children(node) if each.type == "BoundedContext"]:
                 BoundedContext.from_graph_node(nested, node.practice).remove()
             return self.removed()
@@ -1312,9 +1311,9 @@ class BoundedContext(SectionNode, Module):
                 sections.map.contexts.remove(described)
 
             self.document_edited("remove", edit)
-        reading.graph.file_texts.write_held()
         own = Path(reading.root) / node.source.file
-        take_away(own)
+        reading.graph.file_texts.write_held()
+        reading.graph.file_texts.take_away(own)
         if not any(own.parent.iterdir()):
             own.parent.rmdir()
         reading.graph.reads.refresh([str(own), *([str(Path(reading.root) / place.file)] if place is not None else [])], apart=False, checks=False)

@@ -1,5 +1,5 @@
 """graph.synch over many changes of its change log: each format's passes are held while the synch runs, as a batch of
-edits holds them, and kept on disk when it ends, one position line for each format written together with one flush,
+edits holds them, and kept on disk when it ends, every format's position in one line with one flush,
 never a line and a flush for every change passed; a write that fails keeps the passes made before it,
 and is told once, its format not synched again by the synch's later passes (issue #201: a
 synch over hundreds of changes held a server thread for over a minute, appending and syncing one line per change)."""
@@ -277,8 +277,8 @@ with description("graph.synch over many changes of its change log"):
             self.syncs = syncs.count
             self.lines_after = len((self.folder / "written" / "change-log.jsonl").read_text(encoding="utf-8").splitlines())
 
-        with it("should keep one position line for each format on disk"):
-            expect(self.lines_after - self.lines_before).to(equal(2))
+        with it("should keep every format's position on disk in one line"):
+            expect(self.lines_after - self.lines_before).to(equal(1))
 
         with it("should sync the change log's file to disk once"):
             expect(self.syncs).to(equal(1))

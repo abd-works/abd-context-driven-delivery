@@ -7,7 +7,7 @@ from expects import equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, inside_long_texts
+from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph
 from harness.graph.location import Location
@@ -68,16 +68,3 @@ with description("the block a story map's node is written as in a story test") a
 
         with it("should begin at the first comment line above its opening line and hold its whole block"):
             expect(self.block.text).to(equal(['# Story: Add Book', '# Actor: Shopper', *STORY_TEST_TEXT.splitlines()[2:]]))
-
-
-with description("the lines of a story test that go on with a text opened above them") as self:
-    with it("should be those between triple quotes, up to the line that closes them, in Python"):
-        lines = ['page = """a', "b", '""" + "c"', "d = \'\'\'e\'\'\' + \'\'\'f", "g\'\'\'", "h"]
-        expect(list(inside_long_texts(lines, "#"))).to(equal([False, True, True, False, True, False]))
-
-    with it("should be those between backticks, an escaped one left in, in a brace language"):
-        expect(list(inside_long_texts(["show(`a", "b \\` c", "`);", "d"], "//"))).to(equal([False, True, True, False]))
-
-    with it("should be none below a mark in a comment or in a text closed on its own line"):
-        expect(list(inside_long_texts(['a  # says """', "b = \'\"\"\"\'", "c"], "#"))).to(equal([False] * 3))
-        expect(list(inside_long_texts(["a(); // says `", 'b = "`";', "c"], "//"))).to(equal([False] * 3))
