@@ -48,6 +48,47 @@ export function sourceOf(file: SessionFileData, members: NodeSourceData[] = []):
   return { node, owner: '', files: [file.path], text: file.text, members, heading_folds: headingFolds, reaches: file.reaches }
 }
 
+const HEADING = /^(#{1,6})\s/
+const FENCE = /^\s*(`{3,}|~{3,})/
+
+// Each heading's section of a markdown text, numbered from 1: from its heading through its last line with text before the
+// next heading as high or higher, as Python's markdown reads it (harness/markdown HeadingSection). A # in a fenced block
+// is no heading.
+function sectionsOf(text: string): { start_line: number; end_line: number }[] {
+  const lines = text.split(/\r?\n/)
+  let fence = ''
+  const headings = lines.flatMap((line, index) => {
+    const marks = FENCE.exec(line)?.[1] ?? ''
+    if (fence) {
+      if (marks.startsWith(fence)) fence = ''
+      return []
+    }
+    if (marks) fence = marks
+    const level = HEADING.exec(line)?.[1]?.length
+    return level ? [{ index, level }] : []
+  })
+  return headings.map(({ index, level }, at) => {
+    let end = headings.slice(at + 1).find(next => next.level <= level)?.index ?? lines.length
+    while (!lines[end - 1]?.trim()) end -= 1
+    return { start_line: index + 1, end_line: end }
+  })
+}
+
+// The whole part of its markdown file a node is written in: where the graph names an epic, a sub-epic or a story by its
+// heading alone, everything below that heading up to the next as high or higher. A node whose lines start at no heading,
+// or whose file changed since the graph read it, keeps the lines the graph names.
+export function wholePartOf(source: NodeSourceData, file: SessionFileData | null): NodeSourceData {
+  const lines = source.node.source
+  if (!lines || file?.rendered_form !== 'markdown') return source
+  const sections = sectionsOf(file.text)
+  const own = sections.find(section => section.start_line === lines.start_line)
+  if (!own || own.end_line <= lines.end_line) return source
+  const part = file.text.split(/\r?\n/).slice(own.start_line - 1, own.end_line)
+  if (part[0]?.trim() !== source.text?.split(/\r?\n/)[0]?.trim()) return source
+  const folds = sections.filter(section => section.start_line >= own.start_line && section.end_line <= own.end_line && section.end_line > section.start_line)
+  return { ...source, node: { ...source.node, source: { ...lines, end_line: own.end_line } }, text: part.join('\n'), heading_folds: folds.map(fold => ({ anchor: '', ...fold })) }
+}
+
 // A callout as session.file answers it since links to whole files and missing targets carry one; a cdd server lane
 // older than the page answers neither link nor missing.
 type LinkCallout = SessionFileData['callouts'][number] & { link?: string; missing?: string }

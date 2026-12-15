@@ -8,7 +8,7 @@ import { FileCommentsActions, type CommentLines } from '../shared/files/file-com
 import type { FilesPage } from '../shared/files/files-page'
 import type { ChosenNode } from '../shared/files/files-state'
 import { partKeyOf } from '../shared/files/open-files'
-import { calloutsOf, isStoryTest, monacoLanguageOf } from '../shared/files/source-of-file'
+import { calloutsOf, isStoryTest, monacoLanguageOf, wholePartOf } from '../shared/files/source-of-file'
 import { useFilesState } from '../shared/files/use-files-state'
 import { ruleHits, selectionForRule } from '../shared/graph/graph-selection'
 import { SourceRulesView, SourceView, type SourceEditorInstance } from '../shared/source/SourceView'
@@ -54,13 +54,13 @@ function formOf(source: NodeSourceData, file: SessionFileData | null): RenderedF
   return form === 'markdown' || source.text?.trim() === file?.text.trim() ? form : NO_FORM
 }
 
-// A chosen node's own lines, its rules above them: rendered, when its file opens rendered, with Source a press away, else
+// A chosen node's whole part of its file, its rules above it: rendered, when its file opens rendered, with Source a press away, else
 // in the source view. The rule pressed marks the lines it names, which the source view does.
 function NodeBodyView({ page, node }: { page: FilesPage; node: ChosenNode }) {
   const { source: read, file, rule, nodeId, path } = node
-  // The node's lines with what they reach: what the graph answered for the node, then for its file.
+  // The node's part with what its lines reach: what the graph answered for the node, then for its file.
   const members = page.members.of(path)
-  const source = useMemo(() => (read ? { ...read, members: [...(read.members ?? []), ...members] } : null), [read, members])
+  const source = useMemo(() => (read ? { ...wholePartOf(read, file), members: [...(read.members ?? []), ...members] } : null), [read, file, members])
   const [isRendered, setRendered] = useState(!rule)
   useEffect(() => {
     if (rule) setRendered(false)

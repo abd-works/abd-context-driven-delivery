@@ -15,14 +15,20 @@ vi.mock('@monaco-editor/react', () => ({ default: ({ value }: { value: string })
 const SCENARIOS = 'story_tests/add_book_to_cart_story.test.md'
 const MODEL = '.context/domain-model.md'
 const DATA = 'data/cart.json'
+const STORY_MAP = '.context/story-map.md'
+// The graph reads an epic, a sub-epic and a story of the map as their heading's line alone.
+const MAP_LINES = ['# (E) Browse Books', '', 'A Customer finds a Book.', '', '## (S) Customer --> Search Books', '', '# (E) Fill Cart', '', '## (E) Add Books', '', '### (S) Customer --> [Add Book To Cart](../story_tests/add_book_to_cart_story.test.md)', '### (S) Customer --> Save Book', '', 'The Book waits for later.', '', '```', '# no heading, a line of code', '```', '', '## (E) Review Cart', '', '### (S) Customer --> [View Cart](../story_tests/add_book_to_cart_story.test.md)', '', '# (E) Check Out']
 const SCENARIO_LINES = ['#### Scenario: Add a book in stock', '', '*When* the Customer adds ++[Book](../.context/domain-model.md#book)++', '*Then* the Cart holds 1 book']
 const TEXT: Record<string, string> = {
   [SCENARIOS]: ['---', 'format: md', '---', '# Add Book To Cart', ...SCENARIO_LINES, '', '#### Scenario: Refuse a book out of stock', '', '*When* it is gone ++[Book](../.context/domain-model.md#book)++'].join('\n'),
+  [STORY_MAP]: MAP_LINES.join('\n'),
   [DATA]: '{\n  "items": [1]\n}',
 }
 const bookOn = (line: number) => ({ line, title: 'Book', link: '../.context/domain-model.md#book', section: { path: MODEL, start_line: 3, end_line: 4, content: '#### Book\n+ title: Title', anchor: '' }, missing: '' })
+const storyOn = (line: number, title: string) => ({ ...bookOn(line), title, link: '../story_tests/add_book_to_cart_story.test.md', section: { path: SCENARIOS, start_line: 4, end_line: 8, content: SCENARIO_LINES.join('\n'), anchor: '' } })
+const CALLOUTS: Record<string, ReturnType<typeof bookOn>[]> = { [SCENARIOS]: [bookOn(7), bookOn(12)], [STORY_MAP]: [storyOn(11, 'Add Book To Cart'), storyOn(22, 'View Cart')] }
 const RULE = { slug: 'then-observable', status: 'violating', violations: [{ message: 'Says nothing a person sees.', start_line: 8, end_line: 8 }] }
-const NODES: Record<string, { file: string; start: number; end: number }> = { scenario: { file: SCENARIOS, start: 5, end: 8 }, items: { file: DATA, start: 2, end: 2 }, cart: { file: DATA, start: 1, end: 3 } }
+const NODES: Record<string, { file: string; start: number; end: number }> = { scenario: { file: SCENARIOS, start: 5, end: 8 }, items: { file: DATA, start: 2, end: 2 }, cart: { file: DATA, start: 1, end: 3 }, epic: { file: STORY_MAP, start: 7, end: 7 }, subEpic: { file: STORY_MAP, start: 9, end: 9 }, linkedStory: { file: STORY_MAP, start: 11, end: 11 }, plainStory: { file: STORY_MAP, start: 12, end: 12 } }
 
 class FakeServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
@@ -40,7 +46,7 @@ class FakeServer implements CddApi {
 
   private file(path: string) {
     const comments = path === SCENARIOS ? [commentOn('C1', 8), commentOn('C2', 12)] : []
-    return { path, text: TEXT[path] ?? '', language: '', rendered_form: path === DATA ? 'json' : 'markdown', comments, folds: [], violations: [], changes: [], steps: [], callouts: path === SCENARIOS ? [bookOn(7), bookOn(12)] : [] }
+    return { path, text: TEXT[path] ?? '', language: '', rendered_form: path === DATA ? 'json' : 'markdown', comments, folds: [], violations: [], changes: [], steps: [], callouts: CALLOUTS[path] ?? [] }
   }
 }
 
@@ -102,6 +108,41 @@ describe('A node chosen in a markdown file', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Whole file' })))
     await waitFor(() => expect(document.querySelector('[data-shown-line]')?.closest('h4')?.textContent).toBe('Scenario: Add a book in stock'))
     expect([pressed('Rendered'), document.querySelectorAll('.file-rendered h4')]).toEqual(['true', expect.objectContaining({ length: 2 })])
+  })
+})
+
+describe('A node of the story map, whose heading alone the graph names', () => {
+  const drawn = () => document.querySelector('.file-rendered')?.textContent ?? ''
+
+  it('should show an epic with everything below it, and the callouts of its stories', async () => {
+    await choose('epic')
+    expect([marks(), drawn().includes('(E) Review Cart'), drawn().includes('Browse Books'), drawn().includes('Check Out')]).toEqual([['Add Book To Cart', 'View Cart'], true, false, false])
+  })
+
+  it('should show a sub-epic up to the next of its level, the code in it read as no heading', async () => {
+    await choose('subEpic')
+    expect([marks(), drawn().includes('The Book waits for later.'), drawn().includes('a line of code'), drawn().includes('Review Cart')]).toEqual([['Add Book To Cart'], true, true, false])
+  })
+
+  it('should show a story with a link and its callout, which opens in place and closes', async () => {
+    await choose('linkedStory')
+    expect([marks(), drawn().includes('Save Book')]).toEqual([['Add Book To Cart'], false])
+    const mark = document.querySelector('.rendered-callout-mark')!
+    fireEvent.click(mark)
+    await waitFor(() => expect(document.querySelector('.callout-section')?.textContent).toContain('Add a book in stock'))
+    fireEvent.click(mark)
+    expect(document.querySelector('.callout-section')).toBeNull()
+  })
+
+  it('should show a story without a link with the text under it, and no callout', async () => {
+    await choose('plainStory')
+    expect([marks(), drawn().includes('The Book waits for later.')]).toEqual([[], true])
+  })
+
+  it('should show the same lines as source', async () => {
+    await choose('subEpic')
+    fireEvent.click(screen.getByRole('button', { name: 'Source' }))
+    expect(screen.getByTestId('source-text').textContent).toBe(MAP_LINES.slice(8, 18).join('\n'))
   })
 })
 

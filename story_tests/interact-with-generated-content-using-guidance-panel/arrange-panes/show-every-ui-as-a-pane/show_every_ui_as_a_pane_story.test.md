@@ -147,6 +147,18 @@ The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewe
 *But* the Knowledge Graph app draws no source of its own
 
 
+#### Scenario: Show everything below a chosen epic or story
+
+The person, 2026-12-15: "the KG shouldn't have its own copy of the content viewer; this IS the content viewer; just scope to node(s) not files".
+
+*Given* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) shows the Knowledge Graph app and the Content Viewer, each a [pane](../../../../harness/panes/.context/panes-model.md#pane)
+*And* *add_book_to_cart_story.test.md* holds the scenario *Add a book in stock* on its lines 42 to 53
+*When* the Person presses the epic *Fill Cart* in the Knowledge Graph app
+*Then* the Content Viewer shows the story map from that epic's heading up to the next epic, rendered
+*And* each story with a link in it carries the callout it has in the whole file
+*But* a story shows only its own line and the text under it
+
+
 #### Scenario: Open a callout on a chosen node's line
 
 The person, 2026-12-15: "callouts work when file viewer is open; file viewer opens in markdown; kg in markdown; these should be consistent".
