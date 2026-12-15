@@ -538,7 +538,7 @@ class _RecipeLinesValidator(ast.NodeVisitor):
 
     def __init__(self, recipe: Callable[..., Any], allowed_names: set[str]) -> None:
         self._recipe = recipe
-        self._source = RecipeSource(recipe)
+        self._source = RecipeSource.of(recipe)
         self._allowed_names = allowed_names
         self._loop_vars: list[str] = []
 
@@ -1233,8 +1233,8 @@ class AgentInstructions(AgentTool):
 
     @functools.cached_property
     def recipe_source(self) -> RecipeSource:
-        """What this operation's recipe says, read once from the callable it holds."""
-        return RecipeSource(self.callable)
+        """What this operation's recipe says, as its module was loaded."""
+        return RecipeSource.of(self.callable)
 
     def expand(self, arguments: dict[str, Any]) -> ExpansionResult:
         """The recipe expanded for one call's arguments: its instructions, the tools it names, and its result line, what
@@ -1343,6 +1343,11 @@ class AgentInstructionsAnnotation(Annotation):
     flag = "_is_agent_instructions"
     typed_name = "agent_instructions"
     makes_installable = True
+
+    def annotate(self, target: Annotatable) -> Annotatable:
+        """Annotate target and keep its source as its module loads, which every later call expands."""
+        RecipeSource.hold(target)
+        return super().annotate(target)
 
 
 class _ClassJoiningAnnotation(Annotation):
