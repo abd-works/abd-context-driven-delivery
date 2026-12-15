@@ -64,7 +64,7 @@ def _chat_call(tool: str, arguments: dict, root: Path) -> ToolCall:
 class _RestartedProject:
     """A throwaway project whose graph a first server read and saved; then its story map gained the change the log
     keeps, and the server was restarted, the session's graph let go of so the next call opens the graph saved. Each
-    refresh the graph's reads carry out from then is recorded: whether it ran inside the replay, and in a worker."""
+    refresh the graph's reads carry out from then is recorded: whether it ran inside the replay."""
 
     def __init__(self) -> None:
         self.root = ThrowawayProject().root

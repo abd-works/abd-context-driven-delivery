@@ -225,6 +225,36 @@ class _LoadBesideTheRest:
         self.whole_after = self.graph.reads.holds_whole_read
 
 
+class _EditsBesideTheRest:
+    """A chat's view of Stories made current on the shop, the read of the rest held; then, each on a thread of its own, an
+    edit naming only Stories, the practice read first, and an edit naming Clean Engineering, which the rest holds
+    (``GraphReads.unchanging``, as every node tool makes its edit)."""
+
+    def __init__(self, folder: Path) -> None:
+        self.graph = _shop(folder)
+        self.builds = _BuildsInProcess(self.graph)
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            self.graph.reads.current(True, ["stories"], [folder / _STORY_MAP])
+        self.builds.rest_began.wait(_WAIT_SECONDS)
+        self.stories_edited = threading.Event()
+        self.code_edited = threading.Event()
+        threading.Thread(target=self._edit, args=(["stories"], self.stories_edited), name="stories-edit", daemon=True).start()
+        threading.Thread(target=self._edit, args=(["clean_engineering"], self.code_edited), name="code-edit", daemon=True).start()
+        self.stories_edited_before_the_rest = self.stories_edited.wait(_LOAD_WAIT_SECONDS)
+        self.code_edited_before_the_rest = self.code_edited.wait(_LOAD_WAIT_SECONDS)
+
+    def _edit(self, practices: list[str], made: threading.Event) -> None:
+        reads = self.graph.reads
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            with reads.unchanging(practices):
+                made.set()
+
+    def rest_read(self) -> None:
+        self.builds.let_go()
+        self.code_edited.wait(_WAIT_SECONDS)
+        _rest_threads_ended()
+
+
 with description("a graph read whole for a chat's view with no saved graph to hold") as self:
     with before.all:
         self.folder = Path(SPEC_FOLDERS.made(prefix="views-first-"))
@@ -335,6 +365,26 @@ with description("a graph read whole for a chat's view with no saved graph to ho
 
             with it("should hold the whole working copy"):
                 expect(self.load.whole_after).to(be_true)
+
+    with context("that an edit naming Stories and an edit naming Clean Engineering made while the rest is read"):
+        with before.all:
+            self.edits = _EditsBesideTheRest(self.folder / "edited")
+
+        with it("should keep the edit naming only Stories, the practice read first, waiting for the rest, which holds the graph's reads"):
+            expect(self.edits.stories_edited_before_the_rest).to(equal(False))
+
+        with it("should keep the edit naming Clean Engineering waiting for the rest"):
+            expect(self.edits.code_edited_before_the_rest).to(equal(False))
+
+        with context("that the rest is read"):
+            with before.all:
+                self.edits.rest_read()
+
+            with it("should answer the edit naming only Stories"):
+                expect(self.edits.stories_edited.is_set()).to(be_true)
+
+            with it("should answer the edit naming Clean Engineering"):
+                expect(self.edits.code_edited.is_set()).to(be_true)
 
     with context("that a call for no chat made current"):
         with before.all:

@@ -1,6 +1,6 @@
 """A cdd server that restarts holds its knowledge graph from the JSON file it saved (``Graph.load_json``) and reads
 again only the files whose content changed since, instead of the whole working copy, running no rule on them, which a
-validate runs: each example reads a copy of the example working copy for real, through a worker process as for a chat's
+validate runs: each example reads a copy of the example working copy for real, as for a chat's
 call, saves it, then opens a new graph on the same folder, as a restarted server does."""
 
 import json
@@ -23,7 +23,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.copied_tree import copy_tree
 
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
-# A call the cdd server answers for a chat, whose builds run in a worker process.
+# A call the cdd server answers for a chat, whose builds run in this process.
 _FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 # A file Clean Engineering and DDD read, which the examples change while the server is down.
 _CHANGED = "src/customer/customer.ts"

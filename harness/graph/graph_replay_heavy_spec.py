@@ -1,6 +1,6 @@
 """A graph replaying its change log as it loads, inside the chat's call that loaded it, on a throwaway project whose
 story map draws in drawio: a drawing changed by hand after the load read it is not read again in that call, since on a
-large project reading a story map's drawing again reads every story in a worker for minutes and the call never answers
+large project reading a story map's drawing again reads every story for minutes and the call never answers
 meanwhile (the epic.new_story that hung on 2026-12-09). The hand edit is told and the change waits for graph.synch."""
 
 import json

@@ -1,5 +1,5 @@
 """The memory a hand edit's refresh keeps and the most it takes while it runs, beside the time it takes, on a real-size
-project: a copy of this repository's files at HEAD, its graph read whole for the spec in a worker, with every rule run
+project: a copy of this repository's files at HEAD, its graph read whole for the spec, with every rule run
 (about 99,000 nodes over five practices), each edit read again in this process as the Story editor reads a hand edit
 (``GraphReads.read_changed_by_hand``), the first as a check reads it, with the rules the change reaches (card
 2f5349326f11). The graph is read for the spec, never taken from the main session's saved graph: that one may have not yet run the
@@ -105,7 +105,7 @@ class _HandEditsOfTheRepository:
             raise
 
     def _opened(self) -> None:
-        """The graph of the copy, kept in a folder of the spec's own and read whole in a worker, every rule run on it, so
+        """The graph of the copy, kept in a folder of the spec's own and read whole, every rule run on it, so
         it leaves no rule not yet run."""
         kept = self._folder / "kept"
         kept.mkdir()

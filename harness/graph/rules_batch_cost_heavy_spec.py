@@ -1,9 +1,9 @@
-"""What one small batch of the rules not yet run costs, run in the graph's kept worker as a catch-up after a restart runs
+"""What one small batch of the rules not yet run costs, run as a catch-up after a restart runs
 them (``GraphReads.run_rules_batch_not_yet_run``), on a real-size project: a copy of this repository's files at HEAD, its graph read
-whole for the spec in a worker, then the node rules of 20 Stories nodes not yet run and run, round after round.
+whole for the spec, then the node rules of 20 Stories nodes not yet run and run, round after round.
 
 On 2026-12-13 every such batch on a copy of the main session's saved graph took 0.42 to 0.51 s, though the rules of its
-20 nodes took about 0.05 s in the worker: each batch read the TDD supplement's and the CDD architecture pattern's
+20 nodes took about 0.05 s in this process: each batch read the TDD supplement's and the CDD architecture pattern's
 overlays over the whole graph again (0.1 to 0.15 s), counted every object the server held frozen to settle its heap
 (``gc.get_freeze_count``, 0.09 s), sorted the tens of thousands of node ids not yet run several times over (0.05 s), and wrote
 the order's manifest of half a megabyte a file at a time (0.03 s). With those gone a batch took 0.08 to 0.09 s. The
@@ -28,7 +28,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # Fewer nodes than this repository's graph holds by far: a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
-# The rounds run before those timed: the first orders after a whole read wait for the worker's walk of everything.
+# The rounds run before those timed: the first orders after a whole read wait for the walk of everything.
 _WARM_ROUNDS = 2
 _TIMED_ROUNDS = 8
 # A batch of the node rules of 20 nodes: 0.42 to 0.51 s before, 0.08 to 0.09 s after (card 0a45fcb26c4c).
@@ -36,8 +36,8 @@ _BATCH_BUDGET_SECONDS = 0.2
 
 
 class _SmallBatchesOfTheRepository:
-    """A copy of this repository's files at HEAD, its graph read whole in a worker, then the node rules of a few Stories
-    nodes not yet run and run in the worker, a round at a time, each round's time kept."""
+    """A copy of this repository's files at HEAD, its graph read whole, then the node rules of a few Stories
+    nodes not yet run and run, a round at a time, each round's time kept."""
 
     def __init__(self) -> None:
         self._folder = Path(SPEC_FOLDERS.made(prefix="rules-batch-cost-"))
@@ -80,7 +80,7 @@ class _SmallBatchesOfTheRepository:
         shutil.rmtree(extended_length_form(str(self._folder.resolve()), 0) if os.name == "nt" else self._folder, ignore_errors=True)
 
 
-with description("a small batch of the rules not yet run, run in the graph's worker on this repository's graph") as self:
+with description("a small batch of the rules not yet run, run on this repository's graph") as self:
     with before.all:
         self.run = _SmallBatchesOfTheRepository()
 
