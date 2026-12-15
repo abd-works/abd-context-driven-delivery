@@ -37,3 +37,7 @@ The global instructions say to review the stories, the UX and the Clean Engineer
 - **Stories:** `.context/story-map.md`, the epic Interact With Generated Content Using Guidance Panel, with its scenarios in `story_tests/interact-with-generated-content-using-guidance-panel/`; `.context/thin-slice.md` says which increment each story is in.
 - **UX:** the mockups in `harness/.context/ux/guidance-page/`: `GuidancePanelView.dc.html` for the panel, `PaneView.dc.html` for a pane's title bar, `KnowledgeGraphView.dc.html`, `FileExplorerView.dc.html`, `ContentViewerView.dc.html` and `RightPanelView.dc.html`; and `GuidancePage.dc.html` beside that folder for the whole page.
 - **Models:** `space/guidance_panel/.context/guidance-panel-model.md` and `files-app-model.md`, `harness/panes/.context/panes-model.md`, `harness/graph/.context/graph-model.md`.
+
+## Corrections stay on their card
+
+When the person sends work back, or finds something missing or wrong in it, fix it on the card that built it: file their words there with `item.add_interruption` and do it next. Make no new card for it, and fold one the queue band made on its own back into that card. The person, 2026-12-15: "DONT make a new card for every fix you failed to do! add to the existing item and fix it". A card for each fix hides that the first one was not finished.
