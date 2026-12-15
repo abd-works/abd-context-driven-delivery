@@ -35,6 +35,9 @@ class ReplayLists:
 
     def __init__(self, text: str, slug: str) -> None:
         self.text = text
+        self._slug = slug
+        # Where each load of the shared story file writes its name.
+        self._loads: list[tuple[int, int]] = []
         self._starts = [0]
         for line in text.splitlines(keepends=True):
             self._starts.append(self._starts[-1] + len(line))
@@ -61,6 +64,25 @@ class ReplayLists:
             text = text[:start] + text[end:]
         return text
 
+    def naming_only(self, names: set[str]) -> str:
+        """The text with each element naming a scenario that is none of names taken out of its list."""
+        kept = self
+        for name in sorted(self.names - names):
+            kept = ReplayLists(kept.without(name), self._slug)
+        return kept.text
+
+    def replaying(self, slug: str) -> str:
+        """The text with each load of the shared story file loading the one called slug instead."""
+        text = self.text
+        for start, end in sorted(self._loads, reverse=True):
+            text = text[:start] + _quoted_as(text[start:end], slug) + text[end:]
+        return text
+
+    @property
+    def replays(self) -> bool:
+        """Whether the file loads the shared story file."""
+        return bool(self._loads)
+
     def _of(self, name: str) -> list[_Named]:
         # One list may be given to the replay twice, or to two replays, and is written once.
         return list(dict.fromkeys(each for each in self._named if each.name == name))
@@ -86,6 +108,7 @@ class ReplayLists:
             module = ast.parse(self.text)
         except SyntaxError:
             return []
+        self._loads = [self._place(node.args[1]) for node in ast.walk(module) if _loads(node, slug)]
         assigned = {target.id: node.value for node in module.body if isinstance(node, ast.Assign) for target in node.targets if isinstance(target, ast.Name)}
         found = []
         for call in ast.walk(module):
@@ -94,8 +117,12 @@ class ReplayLists:
             for given in (*call.args[1:], *(keyword.value for keyword in call.keywords)):
                 held = assigned.get(given.id) if isinstance(given, ast.Name) else given
                 if isinstance(held, (ast.List, ast.Tuple, ast.Set, ast.Dict)):
-                    found.append((self._offset(held.lineno, held.col_offset), self._offset(held.end_lineno, held.end_col_offset)))
+                    found.append(self._place(held))
         return list(dict.fromkeys(found))
+
+    def _place(self, node: ast.expr) -> tuple[int, int]:
+        """Where node starts and ends in the text."""
+        return self._offset(node.lineno, node.col_offset), self._offset(node.end_lineno, node.end_col_offset)
 
     def _offset(self, line: int, column: int) -> int:
         """Where column of line, which Python counts in bytes, is in the text."""

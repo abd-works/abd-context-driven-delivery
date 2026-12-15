@@ -657,8 +657,9 @@ class OpenedStoryMap(OpenedSections):
         sub-epic its old path names, the story test in that sub-epic's folder under story_tests that writes it, into its
         own story test under the folder its new path names: the lines above the first story's block, its comments and
         imports, copied there, then its block, with the comment lines above it that describe the story; and have the
-        knowledge graph take the move in place, in every practice that reads the file (*StoryBlockMovedInGraph*);
-        whether any block moved. Refused (*StoryMapEditRefused*) when the story's own story test is already there."""
+        knowledge graph take the move in place, in every practice that reads the file (*StoryBlockMovedInGraph*). A
+        shared story file, which writes no block of the story, gives up the story's scenarios to one of its own there,
+        with the files that replay them (``_story_parted_from``); whether any block or scenario moved. Refused (*StoryMapEditRefused*) when the story's own story test is already there."""
         story_tests = self._story_tests_folder
         if story_tests is None or old_path == new_path:
             return False
@@ -667,7 +668,36 @@ class OpenedStoryMap(OpenedSections):
         shared = [(node, place) for node, place in self.code_places_of(new_path, format) if (root / place.file).resolve().parent == folder]
         for node, place in shared:
             self._story_block_moved(story, node, place, (old_path, new_path))
-        return bool(shared)
+        names = self.story_names_in(format)
+        # A move written again after the files were read again finds its scenarios under the folder's own path.
+        naming = {} if shared else {root / file: None for path in (new_path, old_path) for file in names.files_naming(path) if (root / file).resolve().parent == folder}
+        for file in naming:
+            self._story_parted_from(file, story, new_path, format)
+        return bool(shared or naming)
+
+    def _story_parted_from(self, shared: Path, story: StoryNode, new_path: str, format: str) -> None:
+        """Move story's scenarios out of shared, a story test of format that names the story in each of them, into a
+        file of its own under the folder new_path names, each file that runs them parted the same way (the format's
+        adapter ``story_parted``), a file left with nothing taken away; then have the knowledge graph read them again.
+        Refused (*StoryMapEditRefused*), before any file is written, when one of the new files is already there."""
+        texts = self._session.graph.file_texts
+        own_folder = (self._story_tests_folder / new_path).resolve()
+        own = own_folder / f"{Name(story.name).kebab}{_code_suffix(shared.name)}"
+        parted = self._practice.formats.adapter_class(format).story_parted(shared, own, story.name, lambda path: "".join(texts.of(path)))
+        for file in parted:
+            if file.parent == own_folder and long_path(file).exists():
+                raise StoryMapEditRefused(self._model, "save", f"{file} is already there: the scenarios of {story.name} in {shared} have nowhere to go")
+            if texts.changed_since_kept(file):
+                raise StoryMapEditRefused(self._model, "save", f"{file} changed by hand since the graph read it, so the scenarios of {story.name} stay in it")
+        long_path(own_folder).mkdir(parents=True, exist_ok=True)
+        # The new files first, so a write that fails leaves the scenarios in the file they were in.
+        for file, text in sorted(parted.items(), key=lambda each: each[0].parent != own_folder):
+            if text:
+                texts.write(file, text.splitlines(keepends=True))
+            else:
+                long_path(file).unlink()
+        texts.write_held()
+        self._session.session_graph.read_again(list(parted))
 
     def _story_block_moved(self, story: StoryNode, node: Node, place: Location, paths: tuple[str, str]) -> None:
         """Move story's block written at place, node's place in a shared story test, as ``story_blocks_moved`` moves

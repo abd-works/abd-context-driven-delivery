@@ -473,6 +473,13 @@ class CodeStoryMap(StoryMap):
         whose text is text_of of it; none in a language whose story tests run the scenarios they write."""
         return {}
 
+    @classmethod
+    def story_parted(cls, shared: Path, own: Path, story: str, text_of: Callable[[Path], str]) -> "Dict[Path, str]":
+        """What each file reads once story's scenarios move out of shared, a story test that names the story in each of
+        its scenarios, to own, a file of its own, the files that run them among them: an empty text for one the move
+        leaves nothing in. None in a language whose story tests write each story as a block."""
+        return {}
+
     language: Optional[CodeLanguage] = None
 
     @cached_property

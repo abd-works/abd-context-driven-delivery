@@ -64,6 +64,10 @@ class StoryNamesInCode:
         format's adapter; whether each was written. A story whose scenarios name it nowhere has nothing to write."""
         return all([self._scenario_of(block).rendered_on(block.node, block.node.places[self._format], "story_renamed", {"name": name}) for block in self._naming(path)])
 
+    def files_naming(self, path: str) -> list[str]:
+        """Each story test, named from the source root, whose scenarios of the story at path name the story."""
+        return list(dict.fromkeys(block.node.places[self._format].file for block in self._naming(path)))
+
     def last_naming(self, path: str, but: str) -> list[StoryTestBlock]:
         """The last block in each story test of a scenario of the story at path that names the story itself: what a new
         scenario of the story, at but, goes after there. None in a story test that writes a block of the story."""

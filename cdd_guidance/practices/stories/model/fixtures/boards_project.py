@@ -66,6 +66,15 @@ def scenario_removed(shared_file: str = SHARED_FILE) -> NodeChange:
     return NodeChange(f"{STORIES_MODULE}.Scenario", f"{RENAMED_STORY}/open-a-board", SCENARIOS_FILE, "remove", position=2, node_name="Open a board", practice="stories", written_at=RemovalPlaces(code={"python": [shared_file]}))
 
 
+def server_tier(wiring: str, left_out: str = "", shared: str = "open-boards") -> str:
+    """A server tier's spec file replaying shared, its WIRING list and LEFT_OUT reasons written as given."""
+    return (
+        '"""Open Boards at the server tier."""\n\nfrom space.kanban.session_board_tiers import ServerTier\n'
+        f"from space.kanban.story_test import load_shared, replay\n\nLEFT_OUT = {{\n{left_out}}}\n\nWIRING = [\n{wiring}]\n\n"
+        f'globals().update(replay(load_shared(__file__, "{shared}"), ServerTier(), LEFT_OUT, only=WIRING))\n'
+    )
+
+
 class BoardsProject:
     """A throwaway project holding files, the board map, Open Any Board's scenarios and its shared story file unless
     given, and the changes its session's Change Log keeps, which markdown has written and Python has written up to

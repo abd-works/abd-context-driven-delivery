@@ -9,9 +9,10 @@ from typing import Callable, Dict, List, Optional
 
 from cdd_guidance.practices.source_code import PYTHON
 from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
-from cdd_guidance.practices.stories.model.python.nodes import PythonEpic
+from cdd_guidance.practices.stories.model.python.nodes import FunctionDecorator, PythonEpic
 from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists
 from cdd_guidance.practices.stories.model.python.shared_story_file import SHARED_SUFFIX, SharedStoryFile, is_shared_story_file
+from cdd_guidance.practices.stories.model.python.shared_story_moved import SharedStoryMoved
 from cdd_guidance.practices.stories.model.python.story_file import PythonStoryFile
 from cdd_guidance.practices.stories.model.story_file import StoryFile, flat_steps
 from cdd_guidance.practices.stories.model.story_map import Background, Story
@@ -79,6 +80,23 @@ class PythonStoryMap(CodeStoryMap):
         slug = file.name.removesuffix(SHARED_SUFFIX)
         texts = {beside: text_of(beside) for beside in sorted(file.parent.glob(f"*{Path(SHARED_SUFFIX).suffix}")) if beside != file}
         return {beside: ReplayLists(text, slug) for beside, text in texts.items() if slug in text}
+
+    @classmethod
+    def story_parted(cls, shared: Path, own: Path, story: str, text_of: Callable[[Path], str]) -> Dict[Path, str]:
+        """shared, a shared story file, without story's scenarios, own holding them alone (*SharedStoryMoved*), and each
+        file that replays shared on a tier beside one that replays own, its lists each naming the scenarios its own
+        shared file holds (*ReplayLists*)."""
+        moved = SharedStoryMoved(text_of(shared), story)
+        slug, own_slug = (file.name.removesuffix(SHARED_SUFFIX) for file in (shared, own))
+        parted = {shared: moved.left, own: moved.taken}
+        taken, left = (FunctionDecorator.scenarios_in(text) for text in (moved.taken, moved.left))
+        for file, lists in cls.replay_lists_beside(shared, text_of).items():
+            if not lists.replays:
+                continue
+            parted[file] = lists.naming_only(left) if moved.left else ""
+            own_name = f"{own_slug}{file.name.removeprefix(slug)}" if file.name.startswith(slug) else f"{own_slug}.{file.name}"
+            parted[own.parent / own_name] = ReplayLists(lists.naming_only(taken), slug).replaying(own_slug)
+        return parted
 
     def story_file(self, path: str, content: str, project: Optional[Path] = None) -> StoryFile:
         """The story file at path: a shared story file, read from its scenario and step functions, or a story test,

@@ -96,6 +96,12 @@ class FunctionDecorator:
             return None
         return cls(call.func.value.id, call.func.attr, words[0] if len(words) > 1 else None, words[-1])
 
+    @classmethod
+    def scenarios_in(cls, text: str) -> set[str]:
+        """The scenarios the decorators of text, a shared story file, name."""
+        read = [cls.read(line) for line in text.splitlines() if line.startswith("@")]
+        return {each.name for each in read if each is not None and each.call == "scenario"}
+
     def named(self, name: str, writing: Any) -> str:
         """The decorator written again naming the scenario name, under the story it names, each quoted as writing, the
         story test's writing, quotes a name."""

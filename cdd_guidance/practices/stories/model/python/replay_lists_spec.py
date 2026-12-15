@@ -13,21 +13,12 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[5]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, RENAMED_FILES, SCENARIO, SCENARIOS_FILE, SHARED_FILE, BoardsProject, scenario_removed  # noqa: E402
+from cdd_guidance.practices.stories.model.fixtures.boards_project import FILES, RENAMED_FILES, SCENARIO, SCENARIOS_FILE, SHARED_FILE, BoardsProject, scenario_removed, server_tier  # noqa: E402
 from cdd_guidance.practices.stories.model.python.replay_lists import ReplayLists  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS  # noqa: E402
 
 SERVER_FILE = "story_tests/show-boards/open-boards/open-boards.story.server.spec.py"
 OTHER_SERVER_FILE = "story_tests/show-boards/open-boards/close-boards.story.server.spec.py"
-
-
-def server_tier(wiring: str, left_out: str = "", shared: str = "open-boards") -> str:
-    """A server tier's spec file replaying shared, its WIRING list and LEFT_OUT reasons written as given."""
-    return (
-        '"""Open Boards at the server tier."""\n\nfrom space.kanban.session_board_tiers import ServerTier\n'
-        f"from space.kanban.story_test import load_shared, replay\n\nLEFT_OUT = {{\n{left_out}}}\n\nWIRING = [\n{wiring}]\n\n"
-        f'globals().update(replay(load_shared(__file__, "{shared}"), ServerTier(), LEFT_OUT, only=WIRING))\n'
-    )
 
 
 with description("the replay lists of a spec file, one scenario a line") as self:
