@@ -2179,6 +2179,7 @@ def _held_by_all(background: "Background", keys: List[set]) -> bool:
     return bool(background.steps or background.examples) and all(background.code_key in each for each in keys)
 
 
+@hosted_only
 class Grounded(CodeHeld):
     """A story or a scenario: what a background and an examples table are written under, in its section of a scenarios
     file."""
