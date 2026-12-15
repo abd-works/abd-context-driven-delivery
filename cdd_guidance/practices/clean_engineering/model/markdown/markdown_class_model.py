@@ -109,7 +109,9 @@ class ClassHeading:
         text = _heading_words(raw)
         bold = re.match(r"^\*\*([^*]+)\*\*", text)
         if bold is None:
-            name, _, bases = without_marks(text.replace("**", "")).partition(" : ")
+            # A person may write the colon straight after the name, `BranchLedger: Ledger`.
+            words = re.sub(r"^([\w$]+):\s+", r"\1 : ", without_marks(text.replace("**", "")))
+            name, _, bases = words.partition(" : ")
             return cls(name.strip(), marks_in(text), bold=False).with_bases(bases)._file_apart()
         rest = without_marks(text[bold.end():])
         bases, note = (rest[1:], "") if rest.startswith(":") else ("", rest)

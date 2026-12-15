@@ -186,6 +186,25 @@ class PythonNames(CodeNames):
         statements = [each for each in self._from_imports() if self._reads(f"from {_module(each)} import Named", files)]
         return [ImportedName(alias.name, alias.asname or alias.name, self._at(alias.lineno, alias.col_offset)) for each in statements for alias in each.names]
 
+    def _bound(self, name: str) -> set[CodePlace]:
+        """Where the file gives name to something: an import, a parameter, a function or a class, but for one of a class,
+        whose name is reached on the class alone."""
+        members = {id(each) for node in self._nodes if isinstance(node, ast.ClassDef) for each in node.body}
+        found = {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, _DECLARING) and node.name == name and id(node) not in members}
+        found |= {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, ast.arg) and node.arg == name}
+        found |= {self._at(node.lineno, node.col_offset) for node in self._nodes if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name == name}
+        imports = (node for node in self._nodes if isinstance(node, (ast.Import, ast.ImportFrom)))
+        return found | {self._at(node.lineno, node.col_offset) for node in imports for alias in node.names if (alias.asname or alias.name.split(".")[0]) == name}
+
+    def _starred_from(self, files: set[str]) -> list[CodePlace]:
+        starred = [each for each in self._from_imports() if any(alias.name == "*" for alias in each.names)] if files else []
+        return [self._at(each.lineno, each.col_offset) for each in starred if self._reads(f"from {_module(each)} import Named", files)]
+
+    def _beside_module(self, new: str, old: str) -> CodePlace | None:
+        if self._file.stem != "__init__" or not (self._file.with_name(f"{new}.py").is_file() or (self._file.parent / new).is_dir()):
+            return None
+        return min((self._at(node.lineno, node.col_offset) for node in self._from_imports() if any(alias.name in (old, "*") for alias in node.names)), default=CodePlace(1, 0))
+
     def _binds(self, name: str) -> bool:
         return any((alias.asname or alias.name) == name for each in self._from_imports() for alias in each.names)
 

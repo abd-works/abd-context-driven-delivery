@@ -51,6 +51,14 @@ _IMPORTED_BY_FILE = "imported_classes_by_file"
 _IMPORTED_OUTSIDE = "imported_classes_outside"
 
 
+class ClassNotRenamable(ValueError):
+    """A class was renamed to a name a file that names it uses for something else; nothing is written. It names the line
+    that says the other, so the caller chooses another name, or gives the other one first."""
+
+    def __init__(self, old: str, new: str, at: str, said: str) -> None:
+        super().__init__(f"cannot rename {old} to {new}: {at} means something else by {new}, `{said}`, so each use of the class there would name the other; choose another name, or rename the other first")
+
+
 class KeptCalls:
     """The edges between members, a class's members, and the code that calls them or that they call, every practice's,
     which a read of the members again from their file would drop with them (``MovedInGraph.parts_read_again``), so a
@@ -110,19 +118,38 @@ class ClassReferences:
         one would extend none."""
         declared = self._declared_in(format)
         # The file that declares the class is written by the class's own edit when nothing else in it names the class.
-        return sorted({*(self.relative(file) for file in self._put(self.lines_renamed(format, old, new, named))), *([declared] if declared else [])})
+        return sorted({*(self.relative(file) for file in self._put(self._lines_renamed(format, old, new, named))), *([declared] if declared else [])})
 
     def lines_renamed(self, format: str, old: str, new: str, named: dict[Path, set[int]]) -> dict[Path, list[str]]:
         """The lines of each file of format's code that may name the class, with new in place of old wherever it does
         (*CodeNames* ``class_renamed``): the file that declares it, every file that imports it from there, or from a
         file that imports it in turn, as the read of the code keeps each production file's imports, and each of named,
         the lines the graph's edges to the class keep, by file, for a file that names it by no import. Nothing is
-        written, so a file that does not parse refuses the rename (*UnreadableSource*) with every file as it was."""
+        written, so a file that does not parse refuses the rename (*UnreadableSource*) with every file as it was, and so
+        does one that means something by new already (*ClassNotRenamable*): the class's uses there would mean the other,
+        and no rename back could tell which each was."""
+        return self._lines_renamed(format, old, new, named, is_checked=True)
+
+    def _lines_renamed(self, format: str, old: str, new: str, named: dict[Path, set[int]], is_checked: bool = False) -> dict[Path, list[str]]:
+        """``lines_renamed``, refused by a name in use only when it is_checked: once the class's own line has new, its
+        file does use it."""
         self._unimported_read(old)
         declared = self._declared_in(format)
         importers, passing = self._importers(old, declared, named) if declared is not None else ([], set())
         files = dict.fromkeys([*named, *(self._root / file for file in importers), *([self._root / declared] if declared else []), *self._files_naming_path(old, passing)])
+        if is_checked and new != old:
+            self._refused_if_taken(old, new, passing, {file: named.get(file, set()) for file in files})
         return {file: self.names_in(file).class_renamed(old, new, passing, named.get(file, ())) for file in files}
+
+    def _refused_if_taken(self, old: str, new: str, passing: set[str], files: dict[Path, set[int]]) -> None:
+        """Refuse a rename to new (*ClassNotRenamable*) when one of files, each with the lines the graph says name the
+        class, means something by new already."""
+        declaring = set(self.files_declaring(new))
+        for file, lines in files.items():
+            taken = self.names_in(file).taken_at(new, old, passing, lines, declaring)
+            if taken is not None:
+                said = self.names_in(file).lines[taken.line - 1].strip()
+                raise ClassNotRenamable(old, new, f"{self.relative(file)} line {taken.line}", said)
 
     def _files_naming_path(self, name: str, files: set[str]) -> list[Path]:
         """Each Python file whose text names the class name by its path through the module one of files is, as a patch

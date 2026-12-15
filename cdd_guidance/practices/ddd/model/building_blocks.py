@@ -681,6 +681,7 @@ class DomainClass(DomainNode, OoadClass):
         """This block alone renamed, as any node is (``PersistentNode.rename``), its own card and each that names it
         then read again, since a member keeps the name of the class that declares it."""
         node, naming = self._graph_node, self._cards_naming
+        self.refused_if_not_renamable(name)
         with self.renamed_among_shared_names(name):
             renamed = PersistentNode.rename(self, name)
         self._document_read_again({node.path, *(each.path for each in naming)})

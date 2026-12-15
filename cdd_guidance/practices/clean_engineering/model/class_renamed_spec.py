@@ -3,10 +3,11 @@ class's facts with two more files that name them: a class that imports the class
 that imports it with another class and reads their fields. Every line of another file that imports or calls what was
 renamed writes the new name, and the knowledge graph holds what a read of the files then gives (card 971e99fb3a85)."""
 
-from mamba import description, context, it, before
+from mamba import after, before, context, description, it
 from expects import equal, expect
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.model.edited_project_spec_support import EditedProject, projects_closed
 from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, ShopOnGraph, held_of, refusal_of, refused_with
 
 _LEDGER, _JOURNAL, _TILL = "shop/ledger", "shop/journal", "till/till"
@@ -181,6 +182,100 @@ with description("a class or a member renamed where other files name it"):
 
         with it("should be refused by name, with every file as it was"):
             expect(self.refused).to(equal([("UnreadableSource", True)] * 2))
+
+
+# Files that mean something else by the new name, each with the line that says so.
+_SHOP = {"shop/ledger.py": "class Ledger:\n    pages: int = 0\n", "paper/journal.py": "class Journal:\n    pages: int = 0\n"}
+_TS_SHOP = {"shop/ledger.ts": "export class Ledger {\n  pages = 0;\n}\n", "paper/journal.ts": "export class Journal {\n  pages = 0;\n}\n"}
+_IN_USE = {
+    "another import": (_SHOP, "desk/use.py", "from paper.journal import Journal\nfrom shop.ledger import Ledger\n\nboth = Journal(), Ledger()\n", "Journal", 1),
+    "a class of its own": (_SHOP, "desk/use.py", "from shop.ledger import Ledger\n\n\nclass Journal:\n    kept: Ledger\n", "Journal", 4),
+    "a parameter": (_SHOP, "desk/use.py", "from shop.ledger import Ledger\n\n\ndef used(Journal: int) -> Ledger:\n    return Ledger()\n", "Journal", 4),
+    "every name of another module": (_SHOP, "desk/use.py", "from shop.ledger import Ledger\nfrom paper.journal import *\n\nkept = Ledger()\n", "Journal", 2),
+    "a module of its package": (_SHOP, "shop/__init__.py", '"""A shop."""\nfrom shop.ledger import Ledger\n', "ledger", 2),
+    "another import of a script": (_TS_SHOP, "desk/use.ts", "import { Ledger } from '../shop/ledger';\nimport { Journal } from '../paper/journal';\n\nexport const both = [new Journal(), new Ledger()];\n", "Journal", 2),
+    "a class a script names by no import": (_TS_SHOP, "desk/use.ts", "import { Ledger } from '../shop/ledger';\n\nexport const made = (one: Ledger) => new Map([[one, 1]]);\n", "Map", 3),
+    "every name of two scripts passed on": (_TS_SHOP, "shop/index.ts", "export * from './ledger';\nexport * from '../paper/journal';\n", "Journal", 2),
+}
+# Files that mean nothing else by it.
+_NOT_IN_USE = {
+    "through its module": (_SHOP, "desk/use.py", "from shop import ledger\nfrom paper.journal import Journal\n\nboth = Journal(), ledger.Ledger()\n", "both = Journal(), ledger.Journal()"),
+    "by a name of its own": (_SHOP, "desk/use.py", "from paper.journal import Journal\nfrom shop.ledger import Ledger as Kept\n\nboth = Journal(), Kept()\n", "from shop.ledger import Journal as Kept"),
+    "beside a member, a key and words of that name": (_TS_SHOP, "desk/use.ts", "import { Ledger } from '../shop/ledger';\n\n// A Journal.\nexport const made = (one: Ledger) => ({ Journal: one, kept: 'Journal' });\n", "export const made = (one: Journal) => ({ Journal: one, kept: 'Journal' });"),
+}
+_PAGE = "import { Ledger } from '../shop/ledger';\n\nexport function Page() {\n  const kept = new Ledger();\n  return <p title=\"Ledger\">Each Ledger has {kept.pages}</p>;\n}\n"
+
+
+def _called(files: dict[str, str], name: str) -> tuple[EditedProject, dict[str, str], str]:
+    """The project of files once shop's Ledger is asked to be called name, what it held before, and what it is refused with."""
+    project = EditedProject(files)
+    was, declaring = project.texts, next(file for file in files if file.startswith("shop/ledger."))
+    try:
+        project.call("ooad-class.rename", file=declaring, read_path="shop/ledger", name=name)
+    except Exception as refused:
+        return project, was, str(refused)
+    return project, was, ""
+
+
+with description("a class renamed to a name a file that names it uses for something else"):
+    with before.all:
+        self.told = {says: _called({**shop, file: text}, name) for says, (shop, file, text, name, _line) in _IN_USE.items()}
+        self.lines = {says: f"{file} line {line} means something else by {name}" for says, (_shop, file, _text, name, line) in _IN_USE.items()}
+
+    with after.all:
+        projects_closed()
+
+    with it("should be refused, naming the file and the line"):
+        expect({says: line for says, line in self.lines.items() if line not in self.told[says][2]}).to(equal({}))
+
+    with it("should leave every file as it was"):
+        expect([says for says, (project, was, _refused) in self.told.items() if project.texts != was]).to(equal([]))
+
+
+with description("a class renamed to a name the files that name it use nowhere in its place"):
+    with before.all:
+        self.texts = {says: _called({**shop, file: text}, "Journal")[0].texts[file] for says, (shop, file, text, _line) in _NOT_IN_USE.items()}
+
+    with after.all:
+        projects_closed()
+
+    with it("should be written in each"):
+        expect({says: self.texts[says] for says, (_shop, _file, _text, line) in _NOT_IN_USE.items() if line not in self.texts[says]}).to(equal({}))
+
+
+with description("a class renamed whose name a page shows"):
+    with before.all:
+        self.project = EditedProject({"shop/ledger.ts": _TS_SHOP["shop/ledger.ts"], "desk/Page.tsx": _PAGE})
+        self.answer = self.project.call("ooad-class.rename", file="shop/ledger.ts", read_path="shop/ledger", name="Journal")
+
+    with after.all:
+        projects_closed()
+
+    with it("should be written in the code, and the words left as a person reads them"):
+        expect(self.project.texts["desk/Page.tsx"]).to(equal(_PAGE.replace("{ Ledger }", "{ Journal }").replace("new Ledger", "new Journal")))
+
+    with it("should tell the line of those words"):
+        expect([each.split(":")[0] for each in self.answer["mentions_left"]]).to(equal(["desk/Page.tsx line 5"]))
+
+
+# A class that overrides the member, carded with the colon straight after its name.
+_BRANCH = {
+    "shop/ledger.py": "class Ledger:\n    def total(self) -> int:\n        return 1\n",
+    "desk/branch.py": "from shop.ledger import Ledger\n\n\nclass Branch(Ledger):\n    def total(self) -> int:\n        return 2\n",
+    "desk/.context/desk-model.md": "# desk\n\n## Branch: Ledger\n\nKeeps its own.\n\n------\n+ name: str\n----\n+ total(): int\n",
+}
+
+
+with description("a member renamed that a class overrides whose card writes its colon straight after its name"):
+    with before.all:
+        self.project = EditedProject(_BRANCH)
+        self.project.call("ooad-class.rename_member", file="shop/ledger.py", read_path="shop/ledger", member="shop/ledger/total", name="balance")
+
+    with after.all:
+        projects_closed()
+
+    with it("should be written on that card too"):
+        expect(self.project.texts["desk/.context/desk-model.md"]).to(equal(_BRANCH["desk/.context/desk-model.md"].replace("total", "balance")))
 
 
 _JUDGED = {

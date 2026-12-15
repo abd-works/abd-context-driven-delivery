@@ -363,6 +363,25 @@ class OoadClass(OoadNode):
 
     @mcp
     @agent_tool
+    @persisted
+    def rename(self, name: str) -> OoadClass:
+        """Call this class name, on its card, where its code declares it, and wherever other code and other cards name it;
+        answer the class. Each line that still writes the old name, such as a comment, a string or the words of a page,
+        stays as it is and is named in the answer (``mentions_left``): look at each. Refused before any line is written
+        when a file that names the class means something else by name already, another import, a class or a local of its
+        own (*ClassNotRenamable*), and when one cannot be read (*UnreadableSource*)."""
+        self.refused_if_not_renamable(name)
+        return super().rename(name)
+
+    def refused_if_not_renamable(self, name: str) -> None:
+        """Refuse to call this class name, before any line is written, when a code file that names it cannot be read
+        (*UnreadableSource*) or means something else by name (*ClassNotRenamable*)."""
+        references = self.references
+        for format in references.code_formats:
+            references.lines_renamed(format, self.name, name, self.code_references_in(format))
+
+    @mcp
+    @agent_tool
     @with_overrides
     @persisted
     def rename_member(self, member: str, name: str) -> OoadClass:
@@ -580,16 +599,6 @@ class OoadClass(OoadNode):
     def _writes_cards(self) -> bool:
         """Whether an edit of the class is written on cards: markdown is active for it, or no session chooses formats."""
         return self.lines_format == "markdown" or not self.formats_active or "markdown" in self.formats_active
-
-    def _lines_in_change_file(self, edit: str) -> Any:
-        """Its lines in the file its tools named it by, as the base node takes them; for a rename, once every code file
-        that names the class can be read, so one left half written refuses the rename before any line is written
-        (*UnreadableSource*)."""
-        if edit == "rename":
-            references = self.references
-            for format in references.code_formats:
-                references.lines_renamed(format, self.name, self.name, self.code_references_in(format))
-        return super()._lines_in_change_file(edit)
 
     @property
     def references(self) -> ClassReferences:

@@ -13,7 +13,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import MODU
 from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace, CopiedObject, ValueRead, placed_in
 from cdd_guidance.practices.clean_engineering.model.code_scopes import CodeScopes
 from cdd_guidance.practices.clean_engineering.reading.code_file import ReadOn
-from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_OUTSIDE_OBJECTS, ON_UNTYPED_VALUES, OTHERWISE
+from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_OUTSIDE_OBJECTS, ON_PLAIN_VALUES, ON_UNTYPED_VALUES, OTHERWISE
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
@@ -24,6 +24,8 @@ _MEMBERS = ("Operation", "Property")
 # What the object itself is called in its class's code, before one of its fields: `self.job`, `this.job`.
 _OWN_FIELD = re.compile(r"(?:self|this)\.([\w$]+)$")
 _WORD = re.compile(r"[A-Za-z_$][\w$]*")
+# The causes that say an object is of no class of the code.
+_OF_NO_CLASS_OF_THE_CODE = ("", ON_OUTSIDE_OBJECTS, ON_PLAIN_VALUES)
 _NOTHING = re.compile(r"(?:None|null|undefined)\b")
 
 
@@ -107,7 +109,7 @@ class MemberReads:
         if read is None or read.holder is None and read.cause in (OTHERWISE, ON_UNTYPED_VALUES) or read.holder is not None and read.member is None:
             self._is_type_unread = True
         if read is None or read.holder is None:
-            return Whose.ANOTHERS if read is not None and read.cause in ("", ON_OUTSIDE_OBJECTS) else Whose.NOT_TOLD
+            return Whose.ANOTHERS if read is not None and read.cause in _OF_NO_CLASS_OF_THE_CODE else Whose.NOT_TOLD
         if read.member is None and self._is_base_not_told(read.holder):
             return Whose.NOT_TOLD
         if read.member is not None and self._is_member(read.member):
