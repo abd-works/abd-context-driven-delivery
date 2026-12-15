@@ -58,6 +58,11 @@ with description("the targets the cdd server reads as it starts") as self:
             watch, call = ServerWatch(), _call("board.show")
             expect(self.without_target([watch.thread_held(call), watch.long_thread_held(call)])).to(equal([]))
 
+    with context("for the answer of a call with no target of its own"):
+        with it("should hold the seconds it takes, short or long, its waits included"):
+            watch, call = ServerWatch(), _call("board.show")
+            expect(self.without_target([watch.answered(call), watch.long_answered(call)])).to(equal([]))
+
     with context("for the server's memory"):
         with it("should hold what it keeps for each repository"):
             expect(self.without_target([ServerWatch().repository_memory()])).to(equal([]))

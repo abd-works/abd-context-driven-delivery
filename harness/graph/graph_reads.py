@@ -28,6 +28,7 @@ from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
+from harness.graph.rules_code import RULES_CODE
 from harness.graph.rules_not_run import RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesLeft, RulesNotRun
 from harness.graph.saved_graph import SavedGraph, SavedGraphFile, SavedGraphUnusable, SavedPractice
 from harness.graph.seed_graph import CheckoutMove, SeedGraph
@@ -1497,11 +1498,34 @@ class GraphReads:
     def made_whole(self, apart: bool) -> None:
         """Make this graph, the one a whole check reads, hold every file as it is now with every rule run, however many
         changed since it was saved. Its reads are held throughout, so a chat's call waits for the whole rather than be
-        answered once the practices a view reads first are held (``_reads_views_first``)."""
+        answered once the practices a view reads first are held (``_reads_views_first``). A result another code made is
+        found again, with no file read again (*RulesCode*)."""
         with self.taken():
-            self._made_current(apart, None, None)
+            read_again = self._made_current(apart, None, None) is not None
+            made_by = RULES_CODE.with_choices_of(self._graph.patterns_project or self._graph.scope.folder)
+            if not read_again:
+                self._forget_rules_run_by_other_than(made_by)
             while self.run_rules_batch_not_yet_run(apart):
                 self.give_way()
+            self._keep_rules_made_by(made_by)
+
+    def _forget_rules_run_by_other_than(self, code: str) -> None:
+        """Have every rule of each practice whose results another code made run again, on what it reads now."""
+        whole_checks = self._whole_checks_opened()
+        for key, practice in self._graph.practices.opened.items():
+            in_graph = practice.reading.in_graph
+            not_run = RulesNotRun(in_graph.root)
+            if not_run.made_by != code:
+                practice.reading.forget_measures()
+                not_run.add(set(whole_checks[key]), {node.node_id for node in in_graph.nodes()})
+
+    def _keep_rules_made_by(self, code: str) -> None:
+        """Keep that every rule of each practice has run, by code, for the next whole check, in this process or the next."""
+        kept = [RulesNotRun(root) for root in self._roots_opened().values()]
+        if any(not_run.made_by != code for not_run in kept):
+            for not_run in kept:
+                not_run.keep_made_by(code)
+            self.changed_unsaved()
 
     def _whole_held(self, apart: bool) -> None:
         """Make sure the graph holds the whole working copy as some read left it, reading it, or the saved graph when

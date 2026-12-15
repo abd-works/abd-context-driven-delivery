@@ -12,7 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import contain, equal, expect
 from mamba import after, before, description, context, it
 
-from cdd_guidance.practices.source_code.script_imports import ClassReference, ScriptImports
+from cdd_guidance.practices.source_code.script_imports import ClassReference, ScriptImports, relative_imports_moved
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 _ROOT = Path("/repo")
@@ -90,3 +90,9 @@ with description("script imports"):
             text = "import { Cart } from '@cdd/shop/cart'\nimport React from 'react'\n"
             references = ScriptImports(text).class_references(self.root / "app" / "src" / "board.spec.ts", self.root)
             expect(references).to(equal([ClassReference("@cdd/shop/cart", "Cart"), ClassReference("react", "React")]))
+
+    with context("moved with its folder"):
+        with it("should import by a relative path what it imported before, a module moved with it at its new place"):
+            text = "import { Page } from './page'\nimport { Till } from '../till/till'\nconst late = import(\"../ledger/late\")\nimport React from 'react'\n"
+            moved = relative_imports_moved(text, "shop/ledger", "desk/front/ledger", "shop/ledger", "desk/front/ledger")
+            expect(moved).to(equal("import { Page } from './page'\nimport { Till } from '../../../shop/till/till'\nconst late = import(\"./late\")\nimport React from 'react'\n"))

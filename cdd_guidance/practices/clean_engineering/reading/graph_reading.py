@@ -32,7 +32,7 @@ from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, MODULE_FUNCTION_HOLDER, CleanEngineeringModel, OoadClass
-from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURES_TAKEN_FACT, CheckedCodeMeasures
+from cdd_guidance.practices.clean_engineering.measures.checked_measures import MEASURED_FACTS, MEASURES_TAKEN_FACT, CheckedCodeMeasures
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, MODULE, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools, NotMeasuredYet
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
@@ -230,6 +230,12 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         if files and self.chosen_tools.measures_code:
             report_progress("clean_engineering · code measures")
             CheckedCodeMeasures(self, files, self.chosen_tools, self.measuring_tools, self._classes_linked_again(), checking).take()
+
+    def forget_measures(self) -> None:
+        """Keep no code measure, as after a read of every file: the next validate naming a file measures it again."""
+        for node in self.in_graph.nodes():
+            for fact in MEASURED_FACTS & node.data.keys():
+                node.forget_fact(fact)
 
     def _classes_linked_again(self) -> list[Node]:
         """The classes the refresh under way kept whose own edges, or their members' edges, came or went, as a class

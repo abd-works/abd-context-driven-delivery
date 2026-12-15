@@ -35,6 +35,10 @@ MEASURES_TAKEN_FACT = "measures_taken"
 # The measures of a class counted from its edges and its members' edges alone, which a refresh takes again of a class
 # of a file it did not read whose edges came or went, as its calls into a file read again are linked again.
 _READ_FROM_EDGES = (CLASSES_DEPENDED_ON, METHODS_SET_OFF)
+# Every fact a taking keeps on a node, and nothing the reading keeps: a node without them is not measured yet.
+MEASURED_FACTS = frozenset({FILES_MEASURED_FACT, MEASURES_TAKEN_FACT}).union(
+    *({measure.name, measure.file_fact, measure.not_taken_fact} for measure in MEASURES if not measure.existing and measure.read is None)
+)
 
 
 class CheckedCodeMeasures:

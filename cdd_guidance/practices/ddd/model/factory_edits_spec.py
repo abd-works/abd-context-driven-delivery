@@ -9,7 +9,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
 from cdd_guidance.practices.ddd.model.block_in_code import BlockInCode
-from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
+from cdd_guidance.practices.ddd.model.domain_on_graph import BASKET_CODE, BASKET_PY, BOOKSHOP, BOTH_FILES, CODE, DOCUMENT, ORDER_PY, AggregateViewDrawn, DomainOnGraph, EditedShop, refusal_of
 from harness.guidance.node_tools import PracticeNodeTools
 
 # A node edit answers within its target (mcp-fail-loud.md): 5 s for one edit.
@@ -253,6 +253,9 @@ with description("the factories of an aggregate") as self:
             with it("should declare its class in the code of the aggregate it joined, naming that aggregate and importing the root it creates"):
                 expect((self.edited.shop.root / BASKET_CODE).read_text(encoding="utf-8")).to(equal(_BASKET_PY_WITH_FACTORY))
 
+            with it("should keep no failed write of the code in the change log"):
+                expect(self.edited.shop.practice.reading.graph.changes.failure_of("python")).to(equal(""))
+
             with it("should write its card in the aggregate it joined"):
                 expect(self.edited.shop.text.partition("### Basket\n")[2].partition("## Catalogue")[0]).to(contain("#### OrderFactory <<Factory>>\n"))
 
@@ -261,6 +264,48 @@ with description("the factories of an aggregate") as self:
 
             with it("should answer within the target of one node edit"):
                 expect(self.edited.took).to(be_below(_EDIT_TARGET_S))
+
+        with context("with a factory whose code makes the root it creates"):
+            with before.all:
+                self.shop = DomainOnGraph(code=_ORDER_PY_WITH_FACTORY.replace("title: Title) -> Order:\n        raise NotImplementedError", "title: Title) -> Order:\n        return Order(title)"), formats=BOTH_FILES, basket_code=BASKET_PY)
+                self.before = self.shop.texts()
+                self.refusal = refusal_of(self.shop, "ordering/order/order-factory", "relink", "creates", "ordering/order/order", "ordering/basket/basket")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should refuse another root in its place, naming the line"):
+                expect(self.refusal).to(contain(f"{CODE} line 29: return Order(title)"))
+
+            with it("should leave the domain model and the code as they were"):
+                expect(self.shop.texts()).to(equal(self.before))
+
+        with context("with a factory that other code makes"):
+            with before.all:
+                self.shop = DomainOnGraph(code=f"{_ORDER_PY_WITH_FACTORY}\n\nORDERS = OrderFactory()\n", formats=BOTH_FILES)
+                self.before = self.shop.texts()
+                self.refusal = refusal_of(self.shop, "ordering/order/order-factory", "remove")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should refuse its removal, naming the file"):
+                expect(self.refusal).to(contain(f"{CODE} still reads its class OrderFactory"))
+
+            with it("should leave the domain model and the code as they were"):
+                expect(self.shop.texts()).to(equal(self.before))
+
+        with context("with a factory renamed while the domain model cannot be written"):
+            with before.all:
+                self.shop = DomainOnGraph(code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES)
+                self.before = self.shop.texts()
+                self.failure = self.shop.failure_writing(DOCUMENT, "ordering/order/order-factory", "rename", "OrderMaker")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should leave the domain model and the code as they were"):
+                expect((type(self.failure).__name__, self.shop.texts())).to(equal(("EditNotSaved", self.before)))
 
         with context("with a factory its code declares moved under an aggregate no code declares"):
             with before.all:

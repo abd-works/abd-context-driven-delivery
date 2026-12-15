@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -88,6 +89,8 @@ class Watched:
         self._found = found
         self.is_counted = False
         self.is_told = False
+        # When it may be told next, once nobody could be told of it.
+        self.tell_again_from = 0.0
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -141,6 +144,8 @@ class KeptBreaks:
         if watched.is_told and watched.is_told_only_once:
             return None
         told_from, told_at = self.told_from(watched.target), self._told_at.get(watched.key)
+        if math.isinf(told_from):
+            return None
         return told_from if told_at is None else max(told_from, told_at * _MUCH_WORSE * watched.target.limit)
 
     def not_told(self, untold: Break) -> None:

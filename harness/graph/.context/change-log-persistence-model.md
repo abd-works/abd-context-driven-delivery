@@ -5,31 +5,48 @@ This is the proposed object model for [plan-change-log-persistence.md](../../../
 It follows the shape the code already has (`patterns/cdd_architecture`, `edits-live-on-the-base-node`): the knowledge graph's *Node* and *ModelNode* stay the base, and a practice's node classes, such as *StoryNode*, keep their type-safe edits, each built on a base edit. What changes is the base node a practice's node class extends: a *PersistentNode*, a subtype of *ModelNode*, whose base edits persist themselves. A PersistentNode is persisted as a node is today, in the graph's JSON (*SavedNode*), and on top of that it appends each edit to the graph's *ChangeLog* and writes its own lines (*NodeLines*) in every format the graph has active. No class beside the nodes decides how an edit is saved.
 
 - **Purpose:** Keep every edit the moment it is made, and bring each format the person uses up to it.
-- **Seam (terms):** Graph, PersistentNode, NodeChange, ChangeLog, FilesOfChange, FailedWrite, HandEditConflict, FilesInConflict, FileInConflict, HandEdit, WriteFailuresTold, DrawnElements, DrawingMerge; the MCP operation `graph.synch`
+- **Seam (terms):** Graph, PersistentNode, NodeChange, ChangeLog, FilesOfChange, FailedWrite, HandEditConflict, FilesWaiting, HandEdit, WriteFailuresTold, DrawingMerge; the MCP operations `graph.synch` and `graph.discard`
 - **Dependencies (one-way):** harness/guidance (*PracticeFormats*, *FidelityGuidance*), harness/annotations, harness/agent_tools
 
 ## Constraint
 
-Change a model only through its node operations. Each base edit on a *PersistentNode* records its *NodeChange* in the log first and only then changes the node and writes it, so an edit the log does not hold was never answered. Write a format's file only through the node's own lines (*NodeLines*, kept once by *FileTexts*): a file changed by hand since its text was kept is refused (*FileChangedOutside*), and nothing a person wrote in it is ever written over. The edit is made all the same: it is put beside the hand edit where both can stand, and where they cannot, every screen shows the tool's edit and the file keeps the person's until the person chooses (*FilesInConflict*; for a drawing, element by element, *DrawingMerge*). Read a file's text only through the one function that knows the files in conflict, or one screen shows the person's words while another shows the tool's. Which formats are active stays where the session already keeps it, in each fidelity's `formats` in `session.json`; the graph reads it as its `active_formats` and keeps no second list.
+Change a model only through its node operations. Each base edit on a *PersistentNode* records its *NodeChange* in the log first and only then changes the node and writes it, so an edit the log does not hold was never answered. The log is the only record of what is not yet in the files: no second file says what waits or what was written, so nothing can be lost apart from it.
+
+A change writes several files, so the log says for each file apart what it is to hold. The whole new text of every markdown and code file a change writes is worked out first and kept in the log; only then is any of them written. A file then needs nothing more from the knowledge graph, whatever happened to the other files: it is written from the log, at once, after a restart, or when a person unlocks it. Everything that reads a file which still waits reads the text it waits for, so the next edit is made on that text, and a half-written change never stands in the way of a later one. A drawing has no such text: it is drawn from the graph as it is now, so it needs no change made again.
+
+A file a person changed is told from one the tools changed by its text alone: it holds neither the text the change was made on nor one the log keeps. It is never written over. The person's text and the tool's are joined, and when both changed the same words every screen shows the tool's edit and the file keeps the person's until the person chooses (*FilesWaiting*; for a drawing, element by element, *DrawingMerge*). Write a file only as a whole file swapped in, and read a file's text only through the one function that knows the files waiting, or one screen shows one text while another shows the other. Which formats are active stays where the session already keeps it, in each fidelity's `formats` in `session.json`; the graph reads it as its `active_formats` and keeps no second list.
+
+What the design holds, case by case:
+
+1. **A person and a tool change the same words.** Ann renames the story Browse Books to Find Books in `story-map.md`; a tool then renames it to Search Books. The log keeps the text the graph had read and the text with Search Books. They do not join with Ann's, so every screen shows Search Books and the file keeps Find Books, until Ann writes either name there or the change is discarded. A restart shows the same.
+2. **The waiting change's node is gone from the file.** Ann takes the story out of the file while the tool renames it. That is the same conflict, told the same way; `graph.discard` takes the change out by its position. It holds back no other change of any other file.
+3. **Killed after some of the change's files were written.** A class's operation is renamed: `ledger.py` holds the new name, and the server is killed before `desk.py`, which calls it, is written. The log holds the text of both. `ledger.py` holds its text, so it is passed over; `desk.py` holds the text from before, so it is written. A story just added is found the same way and never added twice.
+4. **Killed while a file is being written.** The new text is written beside the file and swapped in (*FileSwap*), so the file is the old one or the new one, never half of one. Which of the two it is, its text says.
+5. **A file that cannot be written, and edits go on.** `desk.py` is locked while Ledger is renamed Journal, and then Book. `desk.py` waits with the text that says Journal; the second edit is made on that text, so it then waits with the one that says Book. Once it is unlocked that text is written, and it is the same when the card is the file that is locked, or a module is renamed in between. Nobody is told a person changed a file, since each file holds a text the log knows.
+6. **Killed before the files were worked out.** An edit is answered once its own file is written, and the code's texts are worked out right after. The changes the server had not come to are made when it starts again, in order, each one whole: its texts worked out, its files written and read into the graph, and only then the next (*ChangeLog*, Starting Again). A module renamed, then its class twice, so ends as it would have without the stop.
+7. **A refresh beside an edit.** A refresh reads a file's text and puts its nodes on the graph without letting the graph go in between, and an edit needs the graph, so no edit falls between the two. Before it reads a file it makes the writes still waiting for that file after an answered edit, so it never reads a file older than the graph (*Graph*, Refreshing Beside Edits).
+8. **Another branch is checked out under the running server.** Each branch has a log of its own. The edits waiting on `main` stay in the log of `main`, none is written into the files of `fix-cart`, the person is told how many wait on which branch, and they go on when `main` is back (*ChangeLog*, A Log for Each Branch). A commit or a pull on the same branch changes no log: the files it changed are read as any file changed outside the tools.
+9. **The order at a restart.** The log is read first. Each file is then read as it is on disk, a file that waits as the text it waits for. The files that wait are written first, then the changes not worked out are made, in order (*ChangeLog*, Starting Again).
+10. **The person already wrote what the tool was to write.** A card waits for the name Journal, and the person writes Journal there by hand. The two texts join with nothing left to write, and the change is done.
 
 ## Graph
 
 What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and answers its active formats. It loads from its saved graph and the files changed since, then writes in each active format the changes its log holds after that format's position, so a change no format wrote, such as one kept before a stopped server wrote it, is written once and a change a format holds is never written twice. A format is switched on by setting the graph's active formats, and every format added is synched with the log at once, by replaying the changes it missed on the nodes they name.
 
-- **Keeping Changes.** Every base edit of a *PersistentNode* appends to the Graph's *ChangeLog*. On loading, the Graph reads the files changed since its save, then synchs every active format from its own position in the log.
-- **Writing Formats.** The Graph answers which formats are active, read from each fidelity's formats in the session, and setting them saves them there and synchs each format added. Synching asks each change an active format missed, such as after a failed write, to write itself again in that format. Once the saved graph and every active format hold a change, the Graph asks the log to trim up to it.
-- **Keeping Hand Edits.** The Graph holds its *FilesInConflict* as a part it makes once, so every read of a file a person and a tool changed at the same place takes the text with the tool's edits. It keeps the text of each file it reads, packed, as it hashes the file: 792 files, 9.1 MB, 2.7 MB packed. That text is what a *FileInConflict* starts its merge from; without it nobody can tell a hand edit from what the file always held.
-- **Refreshing Beside Edits.** A refresh never holds an edit back for longer than it takes to read one file. It reads each named file in a build of its own, as an edit's own read of a file does: only the practices that read that file, with no rule run and the links of the practices that read after them owed (*LinksOwed*). Between two files, then before the owed links and before each step of the rules, it lets the graph go while a call waits for it. The graph is whole after each build, so an edit made in between finds every node, and a file an edit changes meanwhile is read again by the step after. The refresh answers once all its steps are done. When a tool names a node the Graph does not hold, the file it names is read again first if it changed by hand since the Graph read it, and only then is the node answered as missing.
+- **Keeping Changes.** Every base edit of a *PersistentNode* appends to the Graph's *ChangeLog*. On loading, the Graph reads its log first, then the files, then synchs every active format from its own position in the log.
+- **Writing Formats.** The Graph answers which formats are active, read from each fidelity's formats in the session, and setting them saves them there and synchs each format added. Synching asks each change an active format missed, such as after a failed write, to write itself again in that format. Once every format holds a change, and the saved graph where the graph keeps one, the Graph asks the log to drop it. A graph opened by names keeps no saved graph, since it reads every file as it opens: its log is trimmed after each synch and as the graph is let go of, where today nothing trims it.
+- **Keeping Hand Edits.** The Graph holds its *FilesWaiting* as a part it makes once, so every read of a file that waits takes the text it waits for. It keeps the text of each file it reads, packed, as it hashes the file: 792 files, 9.1 MB, 2.7 MB packed. Without that text nobody can tell the words a person just wrote from those the file always held, and a tool that describes a story writes over the description the person wrote a minute before. That happens today.
+- **Refreshing Beside Edits.** A refresh never holds an edit back for longer than it takes to read one file. It reads each named file in a build of its own, as an edit's own read of a file does, which takes the file's text and replaces its nodes while it holds the graph, after making the writes still waiting for that file (*WritesAfterAnswer*); no text read is carried over a moment the graph was let go: only the practices that read that file, with no rule run and the links of the practices that read after them owed (*LinksOwed*). Between two files, then before the owed links and before each step of the rules, it lets the graph go while a call waits for it. The graph is whole after each build, so an edit made in between finds every node, and the next step works on the graph as that edit left it. A file that waits is read as the text it waits for, so its nodes stay as the tool's edits left them. The refresh answers once all its steps are done. When a tool names a node the Graph does not hold, the file it names is read again first if it changed by hand since the Graph read it, and only then is the node answered as missing.
 
 + Graph(practices: Iterable[PracticeGuidance] | None = None)
 ------
-+ in_conflict: FilesInConflict
++ waiting: FilesWaiting
 + synch_turn(): Iterator
 + text_read(path: Path): str | None
 + refresh(paths: list[str], call: ToolCall | None = None): GraphLoaded
-	// one build for each file, and the graph let go between them while a call waits
-	-> [FilesInConflict](change-log-persistence-model.md#filesinconflict).settle(path)
-	-> [FilesInConflict](change-log-persistence-model.md#filesinconflict).text_of(path)
+	// one build for each file, its text read and its nodes replaced in one hold of the graph, let go between files while a call waits
+	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).write(path)
+	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).text_of(path)
 
 // Keeping Changes
 + << composition >> changes: ChangeLog
@@ -44,25 +61,30 @@ What changes: the *Graph* holds its *ChangeLog* as a part it makes once, and ans
 	// saved to each fidelity's formats in the session; every format added is synched before the setter returns
 	-> synch()
 + synch(): int
-	// every active format is written a change only after every change before it
-	// each file in conflict is merged again first
-	-> [FilesInConflict](change-log-persistence-model.md#filesinconflict).settle(path)
+	// each file that waits is written first; then each format makes the changes it has not worked out, in order, one whole change at a time
+	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).write(path)
 	-> [ChangeLog](change-log-persistence-model.md#changelog).position_of(fidelity, format)
 	-> [ChangeLog](change-log-persistence-model.md#changelog).after(position)
 	-> [NodeChange](change-log-persistence-model.md#nodechange-value-object).write_on(graph, format)
++ discard(position: int, format: str = ""): FormatsSynched
+	// with no format the edit is undone: what it changed is taken out of the text each file waits for, the later changes of that text kept, and the graph reads those files again; with a format, only that format stops waiting for it
+	// refused when a later change wrote over the same words, naming that change to be discarded first; the changes of one batch leave together
+	// refused for a change that waits nowhere, naming those that do
+	-> [ChangeLog](change-log-persistence-model.md#changelog).withdraw(change)
+	-> [ChangeLog](change-log-persistence-model.md#changelog).took(written, position)
+	-> synch()
 + save_json(): GraphSaved
-	// the log is trimmed only to the position this save covers and every active format has passed
-	-> [ChangeLog](change-log-persistence-model.md#changelog).trim_to(position)
+	-> [ChangeLog](change-log-persistence-model.md#changelog).trim(saved_at)
 
 ## PersistentNode : ModelNode
 
 The *PersistentNode* is the base node every practice's node class extends, as *StoryNode* extends *ModelNode* today. Its base edits (rename, change a field, remove, move before a sibling, add under a parent) each persist themselves in three ways, in this order: it appends the edit as a *NodeChange* to the graph's log, it changes itself and its tree in the graph, which the graph's JSON saves as it saves any node (*SavedNode*), and it writes its own lines in every active format.
 
 - **Keeping the Change.** The edit is a *NodeChange* in the log before the node changes, so a crash never loses an answered edit and a replay makes the same edit again. The node is then saved in the graph's JSON as a *SavedNode*, as every node is today.
-- **Writing Its Formats.** For each of the graph's active formats, the node writes its own lines where that format places it (`places`), through the practice's formats, and records in the log that the format has passed the change.
-- **Keeping a Hand Edit.** When a person changed the file since the graph read it, the node tries three ways in turn. First it makes the edit on the node as the person's file now holds it, and keeps that when the person's words survive. Else it makes the edit on the text the graph read, and the three texts are merged by lines. Else the file is left as the person has it and is kept apart (*FilesInConflict*), the graph takes the edit, and the chat is told once. In each case every screen shows the tool's edit.
-- **Telling the Chat.** A hand edit in another format than the one the node is written in becomes a *HandEdit*, a file kept apart a *HandEditConflict*, and any other failed write a *FailedWrite*. Each is told to the chat through the graph's *WriteFailuresTold*. After a *HandEdit* or a *FailedWrite* the format's place in the log stays before the change, so nothing is lost: the chat applies the hand edit through the node tools, or fixes the file or the code and calls `graph.synch`, which writes every change the format missed.
-- **Answering the Chat.** A tool answers the node as the graph holds it at that moment, found again by its path, since a refresh may have replaced the graph's nodes between the edit and the answer; the old node has lost its parents, and its path with them.
+- **Writing Its Formats.** For each of the graph's active formats, the node writes its own lines where that format places it (`places`), through the practice's formats, on the texts *FileTexts* keeps. Once every file's text is worked out, the log keeps them and the files are swapped in. A format that cannot work out one of them has written none, so nothing has to be put back. The node's own file is written before the edit is answered; the code files and the drawings after it, and only once the call is answered (*WritesAfterAnswer*, `CALLS_BEING_ANSWERED`), which the next edit waits for. A format that is behind looks for the node under its path now and under every path it has held since (`ChangeLog.former_paths`), since a file keeps the old name until the rename is written there.
+- **Keeping a Hand Edit.** An edit first reads again each file it names that a person changed, so it is mostly made on the person's text. When the person saves in the moment between, or a file waits, the two texts are joined (*FilesWaiting*). Where they cannot be, the file is left as the person has it, the graph keeps the edit, and the chat is told once. In each case every screen shows the tool's edit.
+- **Telling the Chat.** A file whose two texts cannot be joined becomes a *HandEditConflict*, and any other failed write a *FailedWrite*. Each is told to the chat through the graph's *WriteFailuresTold*. Nothing is lost meanwhile: the file waits with its text in the log, or the change waits for the format that could not work it out, until the chat fixes the file or the code and calls `graph.synch`.
+- **Answering the Chat.** A tool answers the node as the graph holds it at that moment, found again by its path, since a refresh may have replaced the graph's nodes between the edit and the answer; the old node has lost its parents, and its path with them. The answer names, in one line, the files the edit has still to write, code and drawings, so a chat that runs a test next knows to wait for them.
 
 + PersistentNode(name: str, sequential_order: int, graph: Graph | None = None)
 ------
@@ -104,26 +126,16 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 - _write_formats(change: NodeChange): None
 	-> write_in(format, change)
 + write_in(format: str, change: NodeChange): None
-	// a format whose file changed by hand is never written over
-	-> [NodeLines](graph-populate-model.md#nodelines).write_over(lines)
-	-> [ChangeLog](change-log-persistence-model.md#changelog).passed(fidelity, format, change.position)
 	// only for a format on for the node's fidelity; a format off never passes a change
-	// in the file the node is written in, a hand edit is kept and the tool's edit put beside it, else the file is kept apart
-	-> [FileInConflict](change-log-persistence-model.md#fileinconflict).keeps_hand_edit(on_disk, written, change)
-	-> [FileInConflict](change-log-persistence-model.md#fileinconflict).merged_with(on_disk)
-	-> [FilesInConflict](change-log-persistence-model.md#filesinconflict).keep(path, read, edited)
+	-> [NodeLines](graph-populate-model.md#nodelines).write_over(lines)
+	// the log keeps the text of every file before any is swapped in, and the format has then passed the change, whatever file still waits
+	-> [ChangeLog](change-log-persistence-model.md#changelog).worked_out(written, changes, texts)
+	-> [FilesWaiting](change-log-persistence-model.md#fileswaiting).write(path)
 	// a drawing changed by hand is joined with its render element by element
-	-> [DrawnElements](change-log-persistence-model.md#drawnelements).renamed(ids)
 	-> [DrawingMerge](change-log-persistence-model.md#drawingmerge).DrawingMerge(last_drawn, on_disk, rendered)
-	-> [DrawnElements](change-log-persistence-model.md#drawnelements).changed_since(last_drawn)
-	-> _tell_hand_edit(format, refused)
 	-> _tell_failed(format, change, error)
 
 // Telling the Chat
-- _tell_hand_edit(format: str, refused: FileChangedOutside): None
-	// the file's lines are never written over; the chat applies the edit through the node tools, which persist it like any edit
-	-> [HandEdit](change-log-persistence-model.md#handedit-value-object).of(refused, format)
-	-> [WriteFailuresTold](change-log-persistence-model.md#writefailurestold-interface).hand_edit(edit)
 - _tell_failed(format: str, change: NodeChange, error: Exception): None
 	// the format's place stays before the change, so the chat's graph.synch writes it once the file or the code is fixed
 	-> [WriteFailuresTold](change-log-persistence-model.md#writefailurestold-interface).failed(write)
@@ -205,7 +217,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 
 A *NodeChange* is one edit to the model, as the node tool that made it was called, such as `story.rename` on `sell-books/fill-cart/add-book-to-cart`, from Add Book, to Add One Book. The NodeChange keeps its place in the log, the node path it was made on and the node's name before it, the operation with its arguments, and where it came from: the UI, a chat, or the chat applying a hand edit.
 
-It also keeps what a format written later cannot find out any more. `held_in` is the file that wrote the node's own lines in each other format when the change was made, so a format that now finds the node in no file of its own can tell a node lost by a hand edit, which waits and is told, from one the format never held, which passes. `written_at` is what a removed node had in each other format, read while the graph still held it. `new_path` is the path a rename gave the node, which every later path follows, so the log and the graph join a node by its path and never by its name.
+It also keeps what a format written later cannot find out any more. `held_in` is the file that wrote the node's own lines in each other format, code among them, when the change was made, so a format that now finds the node in no file of its own can tell a node lost by a hand edit, which waits and is told, from one the format never held, which passes. `written_at` is what a removed node had in each other format, read while the graph still held it. `new_path` is the path a rename gave the node, which every later path follows, so the log and the graph join a node by its path and never by its name. `read_as` is new: the hash of each of these files as the graph had read it, so a change worked out only after a restart, or once its format is switched on, knows whether a person changed the file meanwhile.
 
 The NodeChange replays itself by finding its node on a graph and asking it to make the same edit again without logging it, and writes itself in one format by asking its node to write its lines there. Nothing else parses a change.
 
@@ -221,6 +233,7 @@ The NodeChange replays itself by finding its node on a graph and asking it to ma
 + line: str
 	// one JSON object on one line, so a change cut short by a crash is the last line alone and is refused by its position
 + held_in: dict[str, str]
++ read_as: dict[str, str]
 ----
 + from_line(line: str): NodeChange
 	// a line that does not parse is refused with the log file and the position before it, never skipped
@@ -233,11 +246,21 @@ The NodeChange replays itself by finding its node on a graph and asking it to ma
 
 ## ChangeLog
 
-The *ChangeLog* is the session's record of every edit not yet folded into the saved graph and every active format. It is a JSONL file in the session's folder and is never committed. It appends each *NodeChange* as one line and flushes it to disk before it answers, so a change it has answered survives a crash. It keeps how far each fidelity's format has written, with each later change the format wrote while an earlier one waits for another file, and it drops the changes up to a position once the saved graph and every format hold them.
+The *ChangeLog* is the session's record of every edit not yet in every file. It is a JSONL file in the session's folder and is never committed. Most of it stands today and stays: it appends each *NodeChange* as one line and flushes it to disk before it answers; it keeps how far each fidelity's format has written (`passed`), and each later change that format wrote while an earlier one waits for another file (`took`); it follows a path through the renames and moves made since (`path_since`), and back to every path the node held before (`former_paths`); and it takes a change out by a line of its own (`withdraw`). New are three things, each a line of the same file or a rule for it.
 
-Stopping the cdd server at any moment loses no answered edit and leaves a log the next server reads. A line the server was stopped in the middle of has no end, and its edit was never answered: the next append first cuts the file back to its last whole line, as `RenderStampsFile` does, and a read leaves that part out. Today the next line joins it, and every read of the log then fails (*ChangeLogUnreadable*). A trim writes the lines it keeps in a file beside the log and swaps it in (*FileSwap*): today it empties the log before it writes it again, so a server stopped in between loses every change not yet written. An append and a trim each hold the log's lock file (*LockFile*) while they write, since the server that ends and the one started in its place both have the log open for a moment, and a line one appends while the other swaps would go with the old file. A line with an end that does not read is still refused with the file and its position, never skipped.
+- **The Text of Each File.** Once a format has worked a change out, and before any file is swapped in, one line keeps the change's position, or those of a batch, and for each file it writes the text before and the text after, packed; no text before for a file it makes, none after for one it takes away. The text before is left out when the log's last text of that file is the same one. A folder that moves is one entry, its old place and its new. The format has then passed the change. A second, short line says each file that was written. A trim drops the texts once their files are written, so the log holds the text of files that wait and of nothing else.
+- **Trimming.** A trim drops each change every format has passed and every file holds, whatever waits before it, where today it drops only the changes before the first that waits, so one stuck change kept all that came after. It keeps the renames, moves and removals made after a change that still waits, since they say where its node is now. A format switched off waits as an active one does, so it catches up once it is switched on.
+- **A Log for Each Branch.** The file is named for the branch checked out, such as `change-logs/main.jsonl`, or for the commit when no branch is; its first line says the branch and the commit it was begun on, and today's one log is taken as the log of the branch then checked out. Before each edit, each write after an answer, each refresh and each synch, the branch is read from git's HEAD, a file of a few bytes. When it is another one, what still waited in memory is left to the old branch's log, the files whose content changed are read again, the new branch's log is opened and its own waiting changes are written, and the chat is told once how many edits wait on the branch that was left. Git puts the files in place a moment before HEAD names the new branch, so an edit that finds its file changed while git's index was written within the last two seconds, or is locked, waits that moment out and reads HEAD again before it takes the change for a hand edit. No commit is compared after that: a commit or a pull on the same branch changes files, and files are compared by their content.
 
-+ ChangeLog(file: Path)
+**Starting Again.** The log is read before any file, and each file that waits is written from it first (*FilesWaiting*). After that every file of a format stands at the same change: the last one that format has passed. The changes it has not passed are then made in order, one whole change at a time: its texts worked out and kept, its files written, the graph reading them, and only then the next change. A format switched on after a time off catches up the same way. Today the changes are made one after another on files that stand at different changes, so a rename finds one file by the new name and loses the other.
+
+Such a change was never worked out, so its file may hold words a person wrote since. When the file's hash is the change's `read_as`, or the one the last change left, nobody touched it. Otherwise the change is made only when it takes nothing out of the file but the old name its path found, as an addition or a rename does; else it waits and is told with the words it would take out.
+
+**Stopping at any moment** loses no answered edit and leaves a log the next server reads. A line the server was stopped in the middle of has no end, and its edit was never answered: the next append first cuts the file back to its last whole line, as `RenderStampsFile` does, and a read leaves that part out. Today the next line joins it, and every read of the log then fails (*ChangeLogUnreadable*). A trim writes the lines it keeps in a file beside the log and swaps it in (*FileSwap*): today it empties the log before it writes it again, so a server stopped in between loses every change not yet written. An append and a trim each hold the log's lock file (*LockFile*) while they write, since the server that ends and the one started in its place both have the log open for a moment. A line with an end that does not read is still refused with the file and its position, never skipped.
+
+**Why a position for each fidelity's format stays.** Draw.io is switched off for the story map while forty edits are made, then on again. Only a position of its own says which forty changes it missed; the other formats wrote them all. It is in the code today and the design adds nothing to it.
+
++ ChangeLog(folder: Path, branch: str)
 ------
 + last_position: int
 ----
@@ -248,14 +271,22 @@ Stopping the cdd server at any moment loses no answered edit and leaves a log th
 + passed(fidelity: str, format: str, position: int): None
 + position_of(fidelity: str, format: str): int
 	// kept per fidelity and format: a format switched off for one fidelity keeps its position and falls behind without error, even while another fidelity has it on
-+ trim_to(position: int): None
-	// never drops a change an active format has not passed, or that the saved graph does not hold
++ trim(saved_at: int | None = None): None
+	// drops each change every format holds, and the saved graph where there is one (saved_at), whatever waits before it
++ worked_out(written: FidelityFormat, changes: list[NodeChange], texts: dict[str, FileText]): None
+	// FileText is the text before and the text after; the changes of a batch together, since it writes each file once
+	// on disk before any of the files is swapped in, and the format has passed the changes with it
++ written(file: str): None
++ texts_waiting: dict[str, FileText]
+	// for each file that waits, the text before the first change it waits for, and the text after the last
++ took(written: FidelityFormat, position: int): None
++ withdraw(change: NodeChange): None
++ former_paths(practice: str, path: str): list[str]
 + wrote(written: FidelityFormat, position: int): None
 + holds(written: FidelityFormat, position: int): bool
 + waiting_for(written: FidelityFormat): list[NodeChange]
 + left_waiting(written: FidelityFormat, missed: list[int]): None
 + passed_over(written: FidelityFormat, position: int): None
-+ held_by(written: FidelityFormat): int
 + failed(format: str, failure: str, file: Path, position: int, through: int | None = None): None
 + failures_at(format: str): dict[int, Path]
 + changes_since(position: int): ChangesSince
@@ -264,7 +295,7 @@ Stopping the cdd server at any moment loses no answered edit and leaves a log th
 
 ## FilesOfChange
 
-*FilesOfChange* are the files one change writes in one format, so a change that waits holds back only the later changes of its own files. They are the file its tools named, when that file is the format's; the file that held the node in the format when the change was made (*NodeChange* `held_in`); where the graph writes the node in the format now; and, for a move or an addition, the file of the parent or the sibling it names. In a code format they are also the files of the nodes under it, whose code names it, and so for a change that moves its path. A drawing draws a node from every file it is written in, so in a drawn format they are the files of every format. A change that is in no file of the format goes by the file its tools named.
+*FilesOfChange* are the files one change writes in one format, so a change the format cannot work out, as when its code fails on what the file holds, holds back only the later changes of its own files. A file that merely waits to be written holds back nothing. They are the file its tools named, when that file is the format's; the file that held the node in the format when the change was made (*NodeChange* `held_in`); where the graph writes the node in the format now; and, for a move or an addition, the file of the parent or the sibling it names. In a code format they are also the files of the nodes under it, whose code names it, and so for a change that moves its path. A drawing draws a node from every file it is written in, so in a drawn format they are the files of every format. A change that is in no file of the format goes by the file its tools named.
 
 ------
 + files: set[str]
@@ -284,60 +315,55 @@ A *FailedWrite* is a change a node could not write in one format: the change, th
 
 ## HandEditConflict
 
-A *HandEditConflict* is the *FailedWrite* told when a file is kept apart (*FilesInConflict*): the person and a tool changed the same place in it. It says which file, what the person changed there and what the tool changed, that every screen shows the tool's version, and that the file still holds the person's. Fix sends that to the chat, which puts in the file what the person then chooses. The conflict ends when the three texts merge with no line changed by both, as when the person puts the line back, writes the tool's version there, or the chat makes the hand edit through a node tool.
+A *HandEditConflict* is the *FailedWrite* told when a person's text and a tool's cannot be joined (*FilesWaiting*): both changed the same words, or the person took the tool's node out. It names the change by its position, its operation and its node, says what the person changed and what the tool changed, that every screen shows the tool's version and that the file still holds the person's. Fix sends that to the chat with the two ways out: the chat puts the tool's version in the file, or discards the change (`graph.discard`). It is the only message that says a person changed a file.
 
-It is told once when the conflict begins. The badge goes on showing it from the file kept, before and after a restart, and not from the Change Log's failures, since a later change the format writes clears those. When no text the graph read is known, as for a file changed while no cdd server ran, nobody can tell a hand edit from what the file always held: the change is made on the file as it is, and one whose node is not there is told as a plain *FailedWrite* (issue #218).
+It is told once, when the conflict begins. The badge goes on showing it while the file waits, before and after a restart.
 
 + HandEditConflict(change: NodeChange, format: str, file: Path, error: str)
 ------
 + << extends >> FailedWrite
 
-## FilesInConflict
+## FilesWaiting
 
-*FilesInConflict* are the files of one graph that a person and a tool changed at the same place, so the two changes cannot both be written. The person decided on 2026-12-14 that every screen then shows the tool's edit until Fix is pressed, and the hand edit stays in the file untouched. For each such file it keeps a *FileInConflict*, and every read the graph makes of the file takes the text with the tool's edits (`text_of`), never the file on disk.
+*FilesWaiting* are the files of one graph whose last text the log keeps and the disk does not hold yet: one just worked out, one that is locked, one the server was stopped before, and one a person changed at the same place. Each is the same thing to everything that reads it: the text it waits for. The person decided on 2026-12-14 that every screen shows the tool's edit until Fix is pressed, and the hand edit stays in the file untouched.
 
-They are kept in `files-in-conflict.json` beside the Change Log, out of git by a line of its own in `.sessions/.gitignore`, written beside and swapped in (*FileSwap*) each time one changes. `GraphReads.open_names` restores them before it reads any file, when the cdd server starts and when a graph let go of while idle is opened again, so the screens show what they showed before. The graph of the whole checks (*WholeCheck*) and a build in a worker are given the same ones, so a validate judges what the screens show.
+What a write of such a file does follows from the text on disk:
 
-A practice's reader, *FileLines* and `Source.whole_file` each read a file's text through one function beside `long_path` in `file_lines.py`, which asks the files in conflict of the graph that is reading on this thread (*BuildReads*) and else reads the disk. One map for the whole process would be wrong, since two sessions working in one checkout can each keep a text of their own for the same file. 21 places in the practices open a file themselves today, and about 9 more on the same paths: each calls that function. A spec opens, refreshes, views and edits a small shop with one file kept apart, and fails when that file is read from disk.
+- **The text after** is there: the file is written already.
+- **The text before** is there: the text after is swapped in.
+- **Any other text** is a person's. The two are joined against the text before, as git merges a file (`git merge-file`): by lines, then, where both changed the same lines, by the phrases between punctuation, so a new name and a new actor on one line both stay. Where both added something at the same place, both stay, the person's first. The joined text is written and read into the graph. Where both changed the same phrase nothing is written, the file goes on waiting, and the chat is told once (*HandEditConflict*).
+
+A file is tried when its text is worked out, each time it changes on disk, when the server starts and at `graph.synch`; one the system refuses to write is told as a *FailedWrite*. A conflict so ends when the person puts the words back, writes the tool's version, or the change is discarded.
+
+While a file waits its whole text is the one the graph goes by, so what the person changes elsewhere in a file in conflict shows once the conflict ends. A validate that checks such a file says so in its answer: the line numbers are those of the text with the tool's edits, not of the file on disk. The graph of the whole checks (*WholeCheck*) goes by the same texts, so a validate judges what the screens show.
+
+A practice's reader, *FileLines* and `Source.whole_file` each read a file's text through one function beside `long_path` in `file_lines.py`, which asks the files waiting of the graph that is reading on this thread (*BuildReads*) and else reads the disk. One map for the whole process would be wrong, since two sessions working in one checkout can each keep a text of their own for the same file. 21 places in the practices open a file themselves today, and about 9 more on the same paths: each calls that function. A spec opens, refreshes, views and edits a small shop with one file kept apart, and fails when that file is read from disk.
+
+This takes the place of three things: making a tool's edit again on the file as a person left it, putting back the files a failed edit had written, since none is written before all are worked out, and holding later edits back behind a file that waits (`EditWaitsInChangeLog`).
 
 ------
-+ kept: list[FileInConflict]
++ paths: list[Path]
 ----
 + text_of(path: Path): str | None
-	// the text with the tool's edits; none for a file not in conflict, which is read from disk
-+ keep(path: Path, read: str, edited: str): FileInConflict
-	-> [FileInConflict](change-log-persistence-model.md#fileinconflict).FileInConflict(path, read, edited)
-+ settle(path: Path): bool
-	// tried each time the file on disk or the kept text changes, and at graph.synch; a clean merge is written and read again, and the kept texts are dropped
-
-## FileInConflict
-
-A *FileInConflict* is one file a person changed by hand while a tool edits it: the text the graph read before the person changed it, and that text with the tool's edit made on it. With the file on disk they are the three texts of a three-way merge: what both started from, the tool's version and the person's. The merge is made by lines, by `git merge-file`, so changes to different lines both stand. It is kept (*FilesInConflict*) only when the three do not merge. Its *NodeChange*s then count as written in the file's own format, because the kept text holds them on disk: no later edit waits behind them, a restart replays nothing, and a synch writes nothing twice.
-
-+ FileInConflict(path: Path, read: str, edited: str)
-------
-+ path: Path
-+ read: str
-+ edited: str
-----
-+ keeps_hand_edit(on_disk: str, written: str, change: NodeChange): bool
-	// whether the person's words survive in written, the file on disk with the tool's edit made on the node found there: no word the person put in is gone, and no word they took out is back
-	// a rename is read with the new name in place of the old; a move also asks that the node still stands among its siblings where the graph held it
-+ merged_with(on_disk: str): str | None
-	// none while a line is changed by both
+	// the text the graph goes by; none for a file that does not wait, which is read from disk
+	-> [ChangeLog](change-log-persistence-model.md#changelog).texts_waiting
++ write(path: Path): bool
+	// whether the file holds its text now
+	-> [HandEdit](change-log-persistence-model.md#handedit).joined(before, after)
+	-> [ChangeLog](change-log-persistence-model.md#changelog).written(file)
 
 ## HandEdit
 
-A *HandEdit* is a change someone made to a format's file outside the tools, found when *FileTexts* refuses a write because the file changed since its text was kept: the file, its format, and the difference between the kept text and what the file now holds. In the file the edited node is written in, the edit is put on top of it when both can stand (*FileInConflict*). In another format, such as a scenario the person renamed in a story test, it is told to the chat, which reads it and applies it through the node tools; the person's words stay in that file meanwhile.
+A *HandEdit* is a change someone made to a format's file outside the tools: the file, its format, the text the tools last knew and the text it holds now. It joins itself with a text a tool worked out from the same beginning (*FilesWaiting*).
 
-+ HandEdit(file: Path, format: str, difference: str)
++ HandEdit(file: Path, format: str, known: str, now: str)
 ------
 + file: Path
 + format: str
 + difference: str
 ----
-+ of(refused: FileChangedOutside, format: str): HandEdit
-	// the difference is between the text FileTexts kept and what the file now holds
++ joined(before: str, after: str): str | None
+	// the person's text with the tool's edit in it; none when both changed the same phrase
 
 ## WriteFailuresTold <<Interface>>
 
@@ -346,23 +372,12 @@ A *HandEdit* is a change someone made to a format's file outside the tools, foun
 ------
 ----
 + failed(write: FailedWrite): None
-+ hand_edit(edit: HandEdit): None
-
-## DrawnElements
-
-*DrawnElements* is what the last render drew of each element of a drawing, by the element's id: a hash of its words, its style and the two ends of an arrow, never its place, since a place is always the person's. It is kept with the drawing's *RenderStamp*, so a draw can tell what the person changed from what the model changed. An id is the path of a node in draw.io and a hash of path names on a whiteboard, so when a node is renamed or moved the record takes the new ids with the drawing (*DrawnKeys*).
-
-In `render-stamps.jsonl` a stamp's line keeps only the elements that differ from the drawing's line before, and the file is written again whole once it grows past its limit, as today. This repository's 208 drawings hold 15,362 elements: 0.95 MB of records in all, the largest 211 KB for the 1,690 elements of `story-map.drawio`, which every edit of the map would otherwise write again.
-
-------
-----
-+ from_drawing(drawing: str, format: Format): DrawnElements
-+ changed_since(before: DrawnElements): DrawnElements
-+ renamed(ids: dict[str, str]): DrawnElements
 
 ## DrawingMerge
 
-A *DrawingMerge* joins a drawing a person changed with a render of the model, element by element, by comparing three things: what the last render drew (*DrawnElements*), the file as it is now, and the new render. Today only moved and added elements are kept: words, a colour or a box the person changed or took off in a draw.io or whiteboard file are drawn over at the next draw, and `graph.synch` says so in its answer.
+A *DrawingMerge* joins a drawing a person changed with a render of the model, element by element, by comparing three things: the drawing as a tool last wrote it, the file as it is now, and the new render. Today only moved and added elements are kept: words, a colour or a box the person changed or took off in a draw.io or whiteboard file are drawn over at the next draw, and `graph.synch` says so in its answer.
+
+The drawing as last written is one packed copy for each drawing a tool writes, in the session's folder, replaced at each write and never committed. It is read only when the drawing was changed by hand, and only when its hash is the one the drawing's *RenderStamp* keeps; nothing is kept for each element, and a drawing the graph wrote is still drawn by its changed part alone. Without the copy one ordinary case fails: the person colours the box of Browse Books, and a tool renames the story. The box then shows a colour and a name the new render does not, and nothing says that the name is merely old while the colour is the person's, so either the colour is drawn over or a conflict is told that is none.
 
 - The file shows what the last render drew: the new render is taken.
 - The person changed the element and the model did not: the person's stays.
@@ -370,17 +385,16 @@ A *DrawingMerge* joins a drawing a person changed with a render of the model, el
 - Both changed it: the person's stays, and it is told, naming the element, the model's words and the person's.
 - Where an element stands is always the person's, and an element only the file holds stays.
 
-Every other element is drawn and the edit passes, so one box in conflict never holds the drawing back. The record kept afterwards is what this render drew, except that an element in conflict keeps its old record: each `graph.synch` then tells it again, and it clears when the model says what the person wrote, the person puts it back, or the person renders the drawing again.
+Every other element is drawn and the edit passes, so one box in conflict never holds the drawing back. The copy kept afterwards is this render, except that an element in conflict stays in it as it was: each `graph.synch` then tells it again, and it clears when the model says what the person wrote, the person puts it back, or the person renders the drawing again.
 
-A drawing with no record, as each one is until it is next rendered, works as today: drawn over while it is as the graph wrote it, refused and told when changed by hand. Only a drawing the person changed takes this way; one that is as the graph wrote it is still drawn by its changed part alone. Markdown and code need no such record, since their own lines are merged (*FileInConflict*).
+A drawing with no copy, as each one is until a tool next writes it and after another branch is checked out, works as today: drawn over while it is as the graph wrote it or as git holds it, refused and told when changed by hand. Markdown and code need no copy, since the graph keeps the text of each file it reads.
 
-+ DrawingMerge(last_drawn: DrawnElements, on_disk: str, rendered: str)
++ DrawingMerge(last_drawn: str, on_disk: str, rendered: str)
 ------
 + text: str
 + in_conflict: list[str]
-+ drawn_now: DrawnElements
-	// what this render drew, but an element in conflict keeps its old record, so the next synch tells it again
-	-> [DrawnElements](change-log-persistence-model.md#drawnelements).from_drawing(rendered, format)
++ drawn_now: str
+	// this render, but with each element in conflict as it was last drawn, so the next synch tells it again
 
 ## SavedGraph
 
@@ -397,14 +411,11 @@ What changes: the saved graph records the log position it holds.
 
 ## SessionGraph
 
-What changes: the *SessionGraph* gives its graph a *WriteFailuresTold* that sends each failed write and hand edit to the session's chat with `chat.send('failure', …)`, which the chat bar and the Story UI's *StoryMapFailures* already show. It no longer saves files, takes outside changes, or falls back to reading files again.
+What changes: the *SessionGraph* gives its graph a *WriteFailuresTold* that sends each failed write, a conflict with a hand edit among them, to the session's chat with `chat.send('failure', …)`, which the chat bar and the Story UI's *StoryMapFailures* already show. It no longer saves files, takes outside changes, or falls back to reading files again.
 
 + SessionGraph(session: Session)
 ------
 ----
 + failed(write: FailedWrite): None
 	// the message names the change, the format, the file and the error, and asks the chat to fix them and call graph.synch
-	-> chat.send(kind, text)
-+ hand_edit(edit: HandEdit): None
-	// the message holds the difference and asks the chat to apply it through the node tools, such as story.rename
 	-> chat.send(kind, text)

@@ -16,7 +16,8 @@ from cdd_guidance.practices.clean_engineering.model.class_stereotypes import MOD
 from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow, PackageImports
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
-from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, links_to_moved_files, relative_imports_moved
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
+from cdd_guidance.practices.stories.model.story_folder_moved import links_to_moved_files
 from harness.annotations.name import Name
 from harness.markdown.format import Format
 from harness.markdown.relative_links import RELATIVE_LINK, relative_links_moved

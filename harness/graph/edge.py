@@ -660,6 +660,11 @@ class EdgeIndex:
             for edge in by_parent.get(id(parent), [])
         ]
 
+    def placed_children(self, parent: Node) -> list[Node]:
+        """The nodes an edge leaving parent may place under it, and so give their paths (``placing_edge``): those its
+        direct edges hang, and those of its own practice its grouped edges hold, as a class's properties."""
+        return [edge.child for edge in self.leaving(parent) if edge.display == "direct" or (edge.display == "grouped" and edge.child.practice is parent.practice)]
+
     def direct_parent(self, child: Node) -> Node | None:
         """The node the first direct edge to child hangs it under; none when no direct edge leads to it."""
         edge = self.direct_edge(child)

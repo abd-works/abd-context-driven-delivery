@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Optional
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import NoMemberWritten, kind_apart, member_declared
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.type_refs import default_apart
-from cdd_guidance.practices.source_code import split_top_level
+from cdd_guidance.practices.source_code import quotes_filled, split_top_level
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -79,9 +79,9 @@ class MemberDeclaration:
     @staticmethod
     def _parameters_end(line: str) -> int:
         """The place of the bracket that closes line's parameters."""
-        depth = 0
-        for at in range(line.index("("), len(line)):
-            depth += {"(": 1, ")": -1}.get(line[at], 0)
+        depth, code = 0, quotes_filled(line)
+        for at in range(code.index("("), len(code)):
+            depth += {"(": 1, ")": -1}.get(code[at], 0)
             if not depth:
                 return at
         raise NoMemberWritten(line)

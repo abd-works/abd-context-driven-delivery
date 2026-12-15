@@ -981,7 +981,13 @@ with description("a story map edited through its tools") as self:
                 self.project.call_from_chat("story.remove", **self.project.named("Trace Story Through Artifacts"))
                 self.project.call_from_chat("story-map.open_in_session")
                 self.project.map.write_text(before_edit, encoding="utf-8")
+                # A view asked for while another thread changes the graph answers the map as last shown, and the Story
+                # UI's next ask, two seconds later, shows the edit: ask again as it does.
+                deadline = time.monotonic() + 5
                 self.again = self.project.call_from_chat("story-map.open_in_session")
+                while "Trace Story Through Artifacts" not in self.project.story_names(self.again) and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                    self.again = self.project.call_from_chat("story-map.open_in_session")
 
             with it("should show the map as the file holds it now"):
                 expect(self.project.story_names(self.again)).to(contain("Trace Story Through Artifacts"))

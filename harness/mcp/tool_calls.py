@@ -105,7 +105,7 @@ class _RunningCall:
         self._ended = anyio.Event()
         self._reporter = reporter
         self._task: asyncio.Task | None = None
-        self._watched: WatchedAction | None = None
+        self._watched: tuple[WatchedAction, ...] = ()
         self._is_cut_off = False
         # The worker thread running the work, while it does, how long that thread had run before, and how long the work
         # ran on it once over: the thread takes another call then.
@@ -131,8 +131,8 @@ class _RunningCall:
         self._task.add_done_callback(lambda _: self._is_over(on_end))
 
     def _is_over(self, on_end: Callable[[_RunningCall], None]) -> None:
-        if self._watched is not None:
-            self._watched.end()
+        for watched in self._watched:
+            watched.end()
         on_end(self)
 
     def _run(self, work: ToolWork) -> SentValue:

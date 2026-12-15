@@ -8,6 +8,7 @@ import math
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.cdd_home import CddHome
@@ -15,6 +16,9 @@ from harness.metrics.limit_break import Break
 from harness.metrics.measure_types import MEMORY, SPEED
 from harness.metrics.target import Target
 from harness.process.process_memory import machine_free_megabytes
+
+if TYPE_CHECKING:
+    from tools.prompt_queue.prompt_queue import Item, Queue
 
 _CHECKOUT = Path(__file__).resolve().parents[3]
 # The word a robot that diagnoses slow or large work has in its name or its theme.
@@ -30,6 +34,8 @@ _SECONDS_AWAY = 24 * 3600
 _STOPS_WORK_SECONDS = 30
 # With less than this left to give, less than one more repository takes, the machine is out of memory.
 _OUT_OF_MEMORY_MEGABYTES = 500
+# The title each card is made with, one open card for each kind of break.
+_CARD_TITLES = {SPEED.name: "Calls that take 30 seconds or more", MEMORY.name: "The cdd server has no memory left"}
 
 
 class BreaksToldUnreadable(JsonFileUnreadable):
@@ -40,9 +46,11 @@ class BreaksToldUnreadable(JsonFileUnreadable):
 class BreaksTold:
     """Tells each break that stops work (``told_from``) once to the chat whose call it was, or, once that
     chat is closed and for the server's own memory, to another live chat, one working on CDD's checkout first. The chat
-    bar shows it as it shows a failed write, with its Fix button. One cause has one diagnosis: a card at the bottom of the queue, for its performance robot, or the chat's own fix when its queue has none. A cause
-    told stays told, however much worse it gets and when the server starts again, until it is fixed or has stayed away
-    a day. folder keeps what was told, the CDD home by default; clock reads the time of day, and free_megabytes the
+    bar shows it as it shows a failed write, with its Fix button. One cause has one diagnosis: a step of the one open
+    card about calls that are too slow, or about the server's memory, whichever live chat's queue holds it. With none
+    open, a card at the bottom of the chat's queue, for its performance robot, or the chat's own fix when its queue has
+    none. A cause told stays told, however much worse it gets and when the server starts again, until it is fixed or
+    has stayed away a day. folder keeps what was told, the CDD home by default; clock reads the time of day, and free_megabytes the
     memory the machine can still give."""
 
     def __init__(self, folder: Path | None = None, clock: Callable[[], float] = time.time,
@@ -68,38 +76,52 @@ class BreaksTold:
         if not chat:
             raise ChatNotConnectedError(chat)
         failure, context = self._failure(told), self._context(told)
-        if self._was_told(chat, told):
+        if self._was_told(told):
             return
         # The card is kept before the failure is shown, so the chat that reads the failure finds it being fixed.
-        robot = self._carded(chat, told, failure, context)
-        if robot:
-            self._report_fixing(failure, told, f"the robot {robot} has a card to find the cause")
+        card = self._carded(chat, told, failure, context)
+        if card is not None:
+            self._report_fixing(failure, told, f"the robot {card.robot} has a card to find the cause" if card.robot else "a card has the step to find the cause")
         Chat.load(chat).send("failure", json.dumps({"failure": failure, "context": context}))
-        self._keep_told(told, failure)
+        self._keep_told(told, failure, card.id if card is not None else "")
 
-    def _was_told(self, chat: str, told: Break) -> bool:
+    def _was_told(self, told: Break) -> bool:
         """Whether the person has heard of this cause: it was told within a day, by this server or one before it, and is
         not fixed."""
-        title = self._title(told)
-        kept = self._told_file.read().get(title)
-        if kept is None or self._clock() - kept["at"] > _SECONDS_AWAY or self._is_fixed(chat, title, kept["failure"]):
+        kept = self._told_file.read().get(self._title(told))
+        if kept is None or self._clock() - kept["at"] > _SECONDS_AWAY or self._is_fixed(told, kept):
             return False
-        self._keep_told(told, kept["failure"])
+        self._keep_told(told, kept["failure"], kept.get("card", ""))
         return True
 
-    @staticmethod
-    def _is_fixed(chat: str, title: str, failure: str) -> bool:
-        """Whether the cause was fixed since: its card is done, or the chat says its failure is fixed."""
+    def _is_fixed(self, told: Break, kept: dict) -> bool:
+        """Whether the cause was fixed since: its card, or its step there, is done or gone, or, for one that was given
+        no card, the chat says its failure is fixed."""
         from tools.error_display.failure_fix import FIXING, FailureFixes
+
+        if kept.get("card"):
+            card = self._open_card({kept["card"]})
+            return card is None or not self._has_open_step(card, told)
+        return FailureFixes().of(kept["failure"]).get("state", FIXING) != FIXING
+
+    def _has_open_step(self, card: Item, told: Break) -> bool:
+        return any(step.get("title") == self._title(told) and step["state"] != "done" for step in card.steps.listed)
+
+    @staticmethod
+    def _open_card(ids: set[str]) -> Item | None:
+        """The first card of those ids on a live chat's queue that is not done; none when every one is done or gone."""
+        from harness.chat.chat import Chats
         from tools.prompt_queue.prompt_queue import Queue
 
-        cards = [item.is_done for item in Queue.of_chat(chat).prompts if item.title == title]
-        return all(cards) if cards else FailureFixes().of(failure).get("state", FIXING) != FIXING
+        if not ids:
+            return None
+        queues = (Queue.of_chat(chat.id) for chat in Chats.load().list())
+        return next((queue.item(item.id) for queue in queues for item in queue.prompts if item.id in ids and not item.is_done), None)
 
-    def _keep_told(self, told: Break, failure: str) -> None:
+    def _keep_told(self, told: Break, failure: str, card: str) -> None:
         file = self._told_file
         with file.held():
-            file.write({**file.read(), self._title(told): {"failure": failure, "at": self._clock()}})
+            file.write({**file.read(), self._title(told): {"failure": failure, "at": self._clock(), "measures": told.target.type.name, "card": card}})
 
     @property
     def _told_file(self) -> JsonFile:
@@ -135,31 +157,41 @@ class BreaksTold:
             "Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): "
             + ("count what the server process above holds, by kind of object. Never raise the limit." if told.target.type is MEMORY
                else "py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry."),
+            "" if told.target.type is MEMORY else "When the queue has an open card about slow calls, add this to it; make a card only when there is none.",
         ) if part)
 
-    def _carded(self, chat: str, told: Break, failure: str, context: str) -> str:
-        """Put a card for this cause at the bottom of chat's queue, for the performance robot on it, unless one is there
-        and not done. Answers the robot's name; empty when the queue is off or has no such robot."""
+    def _carded(self, chat: str, told: Break, failure: str, context: str) -> Item | None:
+        """Put this cause on the open card about breaks of its kind, as a step of its own; with none open, make that
+        card at the bottom of chat's queue, for the performance robot on it. Answers the card; none when none is open
+        and the queue is off or has no such robot."""
         from tools.prompt_queue.prompt_queue import Queue
 
-        queue = Queue.of_chat(chat)
+        measures = told.target.type.name
+        step = f"Find the cause from a profile, with the smallest example that shows it, then fix it with a failing example first, naming the profile in the commit: {failure}. {context}"
+        card = self._open_card({kept.get("card", "") for kept in self._told_file.read().values() if kept.get("measures") == measures} - {""})
+        if card is None:
+            card = self._made_card(Queue.of_chat(chat), measures, f"{failure}. {context}")
+        if card is not None and not self._has_open_step(card, told):
+            card.add_step(step, self._title(told))
+        return card
+
+    @staticmethod
+    def _made_card(queue: Queue, measures: str, text: str) -> Item | None:
+        """A new card about breaks of measures at the bottom of queue, for its performance robot; none when the queue is
+        off or has no such robot."""
         if not queue.is_kept or not queue.is_on:
-            return ""
+            return None
         robots = [bot for bot in queue.bots if not bot.is_paused]
-        robot = next((bot.name for bot in robots if _PERFORMANCE in bot.name.casefold()), "") or next((bot.name for bot in robots if _PERFORMANCE in bot.theme.casefold()), "")
-        title = self._title(told)
-        if not robot or any(item.title == title and not item.is_done for item in queue.prompts):
-            return robot
-        steps = [
-            {"text": "Find the cause from a profile, with the smallest example that shows it", "state": "pending"},
-            {"text": "Fix it with a failing example first, and name the profile in the commit", "state": "pending"},
-        ]
-        queue.new_bot(robot, "", [{"text": f"{failure}. {context}", "title": title, "steps": steps}])
-        return robot
+        # The robot named for it first, else the first whose theme says it.
+        robot = next((bot.name for said in ("name", "theme") for bot in robots if _PERFORMANCE in getattr(bot, said).casefold()), "")
+        if not robot:
+            return None
+        made = queue.new_bot(robot, "", [{"text": text, "title": _CARD_TITLES[measures]}])
+        return queue.item(made["ids"][0])
 
     @staticmethod
     def _title(told: Break) -> str:
-        """The same for each break of one cause in one area, so one card stands for them all."""
+        """The same for each break of one cause in one area, so one step stands for them all."""
         return f"Over the limit in {told.area}: {told.cause or 'find the cause'}"
 
     @staticmethod

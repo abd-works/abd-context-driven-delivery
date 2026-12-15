@@ -307,6 +307,19 @@ with description("an edit of a class used by files no call has had the graph rea
         with it("should import it from there"):
             expect(self.shop.text("desk/__init__.py")).to(equal("from shop.ledger import *\nfrom shop.books import Ledger\n"))
 
+    with context("that declares a member again, whose code holds a comment the declaration cannot write back"):
+        with before.all:
+            code = "class Ledger:\n    def record(self, entry: dict[\n        str,  # its account\n        int,\n    ]) -> str:\n        return entry\n"
+            self.shop = _Shop(code=code)
+            self.texts = {file: self.shop.text(file) for file in (_MODEL, _CODE)}
+            self.refusal = _refusal(lambda: self.shop.edited("edit_member", "record", declaration="record(entry: Entry): str"))
+
+        with it("should be refused, naming the line of the code"):
+            expect(str(self.refusal)).to(contain("line 3 of its class's code holds `# its account`"))
+
+        with it("should leave the card and the code as they were, and no change waiting"):
+            expect(({file: self.shop.text(file) for file in self.texts}, self.shop.waiting())).to(equal((self.texts, [])))
+
 
 def _held(lines: list[str], operation: str, member: str, **arguments: str) -> bool:
     """Whether the Python declaration lines already writes the class as operation's edit of member leaves it."""

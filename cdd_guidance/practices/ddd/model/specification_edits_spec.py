@@ -229,6 +229,21 @@ with description("the specifications of an aggregate") as self:
             with it("should leave the knowledge graph holding what a read of both files gives"):
                 expect(self.edited.shop.held).to(equal(self.edited.shop.read_afresh))
 
+        with context("with a specification whose code reads what it judges"):
+            with before.all:
+                self.shop = DomainOnGraph(code=_ORDER_PY_WITH_SPECIFICATION.replace("-> bool:\n        raise NotImplementedError", "-> bool:\n        return order.total() > 5"), formats=BOTH_FILES)
+                self.before = self.shop.texts()
+                self.refusal = refusal_of(self.shop, "ordering/order/big-order", "relink", "judges", "ordering/order/order", "ordering/order/payment")
+
+            with after.all:
+                self.shop.removed()
+
+            with it("should refuse another domain object in its place, naming the line"):
+                expect(self.refusal).to(contain(": return order.total() > 5"))
+
+            with it("should leave the domain model and the code as they were"):
+                expect(self.shop.texts()).to(equal(self.before))
+
         with context("with a specification its code declares removed"):
             with before.all:
                 self.edited = EditedShop("ordering/order/big-order", "remove", code=_ORDER_PY_WITH_SPECIFICATION, formats=BOTH_FILES)

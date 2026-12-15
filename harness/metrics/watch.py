@@ -20,6 +20,8 @@ _SAMPLED_EVERY_SECONDS = 10
 # The least of its limit the watch waits before it looks again at an action whose seconds the product counts itself: one
 # that stands still just under its limit would otherwise be looked at without pause.
 _LOOK_AGAIN_SHARE = 0.05
+# How long after nobody could be told of an action that still runs the watch tries again.
+_TELL_AGAIN_SECONDS = 60
 
 
 class Watch:
@@ -37,7 +39,7 @@ class Watch:
         self._lock = threading.Lock()
         self._kept = KeptBreaks()
         self._tell: Teller | None = None
-        self._to_tell: list[Break] = []
+        self._to_tell: list[tuple[Watched, Break]] = []
         self._running: set[WatchedAction] = set()
         self._memories: set[WatchedMemory] = set()
         self.hold_to(targets)
@@ -124,7 +126,7 @@ class Watch:
             self._running.discard(action)
             if not has_ended or action.target is None or (action.target.met_by(action.counted_seconds) and not action.is_counted):
                 return
-            is_due = self._note(action, action.counted_seconds, is_running=False)
+            is_due = action.tell_again_from <= now and self._note(action, action.counted_seconds, is_running=False)
             untold = None if action.is_told else self._kept.of(action)
         if is_due:
             self._clock.look_by(now)
@@ -136,14 +138,23 @@ class Watch:
         self._look_at_memories()
         now = self._clock.now()
         with self._lock:
-            # Those told first, so what they have grown to is what another of their cause is compared with.
-            for action in sorted(self._running, key=lambda each: not each.is_told):
-                if reaches(action.seconds_at(now), action.target.limit):
-                    self._note(action, action.seconds_at(now), is_running=True)
-            dues = [self._due(action, now) for action in self._running] + [memory.due for memory in self._memories]
+            self._note_running(now)
             to_tell, self._to_tell = self._to_tell, []
-        for each in to_tell:
-            self._tell_of(each)
+        for watched, each in to_tell:
+            self._tell_of(watched, each)
+        with self._lock:
+            # Asked after the telling, since one nobody could be told of is due again.
+            return self._next_due(now)
+
+    def _note_running(self, now: float) -> None:
+        """Keep the break of each running action past its limit at now, those told first, so what they have grown to is
+        what another of their cause is compared with."""
+        for action in sorted(self._running, key=lambda each: not each.is_told):
+            if action.tell_again_from <= now and reaches(action.seconds_at(now), action.target.limit):
+                self._note(action, action.seconds_at(now), is_running=True)
+
+    def _next_due(self, now: float) -> float | None:
+        dues = [self._due(action, now) for action in self._running] + [memory.due for memory in self._memories]
         return min((due for due in dues if due is not None), default=None)
 
     def _look_at_memories(self) -> None:
@@ -174,7 +185,7 @@ class Watch:
             watched.find_cause(figure)
         noted = self._kept.note(watched, figure, is_running)
         if noted is not None:
-            self._to_tell.append(noted)
+            self._to_tell.append((watched, noted))
         return noted is not None
 
     def _due(self, action: WatchedAction, now: float) -> float | None:
@@ -183,11 +194,12 @@ class Watch:
         if figure is None:
             return None
         soonest = figure * _LOOK_AGAIN_SHARE if action.counts_its_own_seconds else 0.0
-        return now + max(soonest, figure - action.seconds_at(now))
+        return max(now + max(soonest, figure - action.seconds_at(now)), action.tell_again_from)
 
-    def _tell_of(self, told: Break) -> None:
-        """Tell the registered teller. One that fails is logged and stops nothing, and the next break of that cause is
-        told, since nobody heard of this one."""
+    def _tell_of(self, watched: Watched, told: Break) -> None:
+        """Tell the registered teller. One that fails is logged and stops nothing. Nobody heard of this break, so the
+        next one of its cause is told, and watched itself again a minute later when it still runs: a call that hangs
+        while no chat is open is told once one is."""
         try:
             if self._tell is not None:
                 self._tell(told)
@@ -196,6 +208,8 @@ class Watch:
             logger.exception("could not tell anybody of a limit passed: %s", told.said)
         with self._lock:
             self._kept.not_told(told)
+            watched.is_told = False
+            watched.tell_again_from = self._clock.now() + _TELL_AGAIN_SECONDS
 
 
 def _log_untold(untold: Break) -> None:

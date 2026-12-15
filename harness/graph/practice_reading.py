@@ -475,6 +475,10 @@ class PracticeReading:
         ``graph.return_nodes`` answers them with it."""
         return [*self.rule_metrics_of(node), *measured_metrics(node)]
 
+    def forget_measures(self) -> None:
+        """Forget every figure a tool took of the files a check named, which a read of them does not give: another version
+        of the tool, or of the code that asks it, gives another. Nothing for a practice that measures none."""
+
     def rule_metrics_of(self, node: Node) -> list[NodeMetric]:
         """Each fact a limit rule of this practice reads on node, with its value and its limit; none for a practice with
         no limit rule."""

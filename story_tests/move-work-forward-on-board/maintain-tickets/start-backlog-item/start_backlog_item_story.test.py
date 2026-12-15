@@ -21,7 +21,7 @@ with story("Start Backlog Item"):
             # Person -> Board.folders('')
             # Board <- the repository's top folders
             pass
-        with then("the roots dialog lists the top folders of the repository"):
+        with then("the dialog lists the top folders of the repository"):
             pass
         with and_("Gift cards is still in the Backlog"):
             pass
@@ -33,7 +33,7 @@ with story("Start Backlog Item"):
             # BacklogItem -> SessionFolder.keep_file(gift-cards.md)
             # BacklogItem <- Ticket gift-cards
             pass
-        with then("the [ticket](../../../.context/kanban-model.md#ticket--card) gift-cards is In progress in Discovery with root src/visits"):
+        with then("the ticket gift-cards is In progress in Discovery with workpath src/visits"):
             pass
         with and_("the dialog stays open on gift-cards so its areas can be set"):
             pass

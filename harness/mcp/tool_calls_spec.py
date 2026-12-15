@@ -20,6 +20,7 @@ import anyio._backends._asyncio  # noqa: F401 - the backend anyio.run loads, loa
 from expects import be_a, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
+import harness.metrics.watch as watch_module
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
@@ -422,7 +423,10 @@ with description("a call a chat asked for, watched while it runs") as self:
         self.clock, self.told = FakeWatchClock(), []
         self.watch = ServerWatch(self.clock)
         self.watch.tell_with(self.told.append)
-        self.watch.hold_to([Target(self.watch.thread_held(_chat_call()).node_path, SPEED, 10, "one-chat-call")])
+        self.watch.hold_to([
+            Target(self.watch.thread_held(_chat_call()).node_path, SPEED, 10, "one-chat-call"),
+            Target(self.watch.answered(_chat_call()).node_path, SPEED, 30, "one-chat-call"),
+        ])
         self.work = HeldWork()
         self.calls = _ToolCalls(self.work, self.watch)
 
@@ -453,15 +457,16 @@ with description("a call a chat asked for, watched while it runs") as self:
     with after.each:
         self.counted.stop()
 
-    with it("should be told once the seconds it ran Python on its thread reach the limit"):
-        self.watched(_chat_call(), lambda: self.runs_python(11))
-        expect([(each.action, each.figure) for each in self.told]).to(equal([("validate.validate running Python on a cdd server thread", 11)]))
+    with it("should keep the seconds it ran Python on its thread once they reach the limit, and tell nobody of them"):
+        with patch.object(watch_module, "logger"):
+            self.watched(_chat_call(), lambda: self.runs_python(11))
+        expect([[(each.action, each.figure) for each in self.watch.breaks], self.told]).to(equal([[("validate.validate running Python on a cdd server thread", 11)], []]))
 
-    # Defect #125: a validate whose thread only waited on a graph build in a worker process was reported as holding
-    # the interpreter, and its chat was sent a fix for nothing.
-    with it("should stay untold while its thread only waits, however long"):
+    # Defect #125: a call whose thread only waits holds no interpreter. The person, 2026-12-15: its chat stands still
+    # all the same, so it is told once it has waited 30 seconds, as waiting and not as running Python.
+    with it("should be told once when its thread only waits, however long"):
         self.watched(_chat_call(), lambda: self.clock.pass_seconds(600))
-        expect(self.told).to(equal([]))
+        expect([(each.action, each.figure, each.is_running) for each in self.told]).to(equal([("validate.validate", 30, True)]))
 
     with it("should be watched no more once it is over"):
         self.watched(_chat_call(), lambda: None)
@@ -487,14 +492,14 @@ with description("a call a chat asked for, watched while it runs") as self:
             gc.enable()
 
     with it("should be told with the calls running beside it"):
-        self.watched(_chat_call(), lambda: self.runs_python(11), beside=ToolCall.sent({}, Path("project"), ToolRequest(tool="board.show")))
+        self.watched(_chat_call(), lambda: self.runs_python(31), beside=ToolCall.sent({}, Path("project"), ToolRequest(tool="board.show")))
         expect(self.told[0].detail).to(contain("Running beside it: board.show"))
 
     # #207: a call was reported holding the interpreter while the server's warm-up restored a saved graph beside it.
     with it("should be told with the runs in the background beside it"):
         def beside_the_warm_up():
             with BACKGROUND_RUNS.running("warm-open-sessions"):
-                self.runs_python(11)
+                self.runs_python(31)
 
         self.watched(_chat_call(), beside_the_warm_up)
         expect(self.told[0].detail).to(contain("warm-open-sessions"))

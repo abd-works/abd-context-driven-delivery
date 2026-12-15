@@ -32,10 +32,12 @@ def retyped(written: str, old: str, new: str) -> str:
 
 class LinkChange(NamedTuple):
     """One edit of a block's links, by the names its members' types write: the class no longer named, and the one
-    named in its place; either is empty when the edit only adds or only takes out."""
+    named in its place; either is empty when the edit only adds or only takes out. taken_by is the operation of the card
+    that takes the one named, so the code adds it to the same; empty for the one the block has of its own."""
 
     out: str = ""
     into: str = ""
+    taken_by: str = ""
 
 
 class BlockLinks(WrittenLinks):
@@ -58,9 +60,24 @@ class BlockLinks(WrittenLinks):
 
     def made_on(self, read: Any, change: LinkChange) -> None:
         """Make change on read unless read is already as the change leaves it, as a file that took it before is."""
-        held = [bool(name) and re.search(rf"\b{re.escape(name)}\b", self.named_on(read)) is not None for name in change]
-        if held[0] or (change.into and not held[1]):
+        if not self.is_made_on(read, change):
             self.changed_on(read, change)
+
+    def is_made_on(self, read: Any, change: LinkChange) -> bool:
+        """Whether read is already as change leaves it: no type that writes the relation's links names the class taken
+        out, and one names the class put in."""
+        named = self.named_on(read)
+        out, into = (bool(name) and re.search(rf"\b{re.escape(name)}\b", named) is not None for name in (change.out, change.into))
+        return not out and (into or not change.into)
+
+    def handed(self, operation: Any, name: str) -> list[str]:
+        """What operation calls each parameter that is handed the class called name to write a link; none for a relation
+        its answers write."""
+        return []
+
+    def taken_by(self, card: Any, name: str) -> str:
+        """The operation of card that takes the class called name to write a link; empty for none."""
+        return next((each.name for each in card.operations if self.handed(each, name)), "")
 
     def linked(self, node: Node) -> list[Node]:
         """Each node the graph links node to by the relation."""
@@ -186,10 +203,16 @@ class TakenObjects(BlockLinks):
         parameters = ", ".join(f"{variable_of(each)}: {each}" for each in taken)
         return self._operation.format(block=variable_of(block), parameters=parameters)
 
+    def handed(self, operation: Any, name: str) -> list[str]:
+        return [each.name for each in self._handed(operation, name)]
+
+    def _handed(self, operation: Any, name: str) -> list[Any]:
+        return [each for each in operation.parameters if re.search(rf"\b{re.escape(name)}\b", each.type_hint or "")] if name else []
+
     def changed_on(self, read: Any, change: LinkChange) -> None:
         if change.out:
             for operation in read.operations:
-                held = [each for each in operation.parameters if re.search(rf"\b{re.escape(change.out)}\b", each.type_hint or "")]
+                held = self._handed(operation, change.out)
                 for each in held if change.into else ():
                     each.name = variable_of(change.into) if each.name == variable_of(change.out) else each.name
                     each.type_hint = retyped(each.type_hint, change.out, change.into)
@@ -197,11 +220,19 @@ class TakenObjects(BlockLinks):
                     operation.parameters = [each for each in operation.parameters if not any(each is gone for gone in held)]
             return
         added = read.member_of(self.declared(read.name, [change.into]))
-        operation = next((each for each in read.operations if not read.is_constructor(each)), None)
+        operation = self._taking(read, change.taken_by or added.name)
         if operation is None:
             read.member_put_on(added)
         else:
             operation.parameters = [*operation.parameters, *added.parameters]
+
+    def _taking(self, read: Any, name: str) -> Any:
+        """The operation of read that takes what the block is linked to: the one called name, else the first of its
+        public ones that takes something, else the first; none when it has none. A helper of its own, or one that only
+        tells something, is handed nothing."""
+        public = [each for each in read.operations if not read.is_constructor(each) and not each.is_private and not each.name.startswith(("_", "#"))]
+        called = [each for each in public if Name(each.name).kebab.replace("-", "") == Name(name).kebab.replace("-", "")]
+        return next(iter([*called, *(each for each in public if each.parameters), *public]), None)
 
 
 class JudgedObject(TakenObjects):

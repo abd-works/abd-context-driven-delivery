@@ -27,6 +27,10 @@ _ALIAS = re.compile(r"\s+as\s+")
 # A comment on a line of its own in a tsconfig.json, which JSON does not allow and TypeScript does.
 _JSON_COMMENT = re.compile(r"(?m)^\s*//[^\n]*$")
 _NAME = re.compile(r"[\w$]+")
+# A module a TypeScript or JavaScript file imports by a path relative to its own folder: `from "../../story-test"`,
+# `import "./setup"`, `require('../steps')`, `import("./lazy")`.
+RELATIVE_IMPORT = re.compile(r"""(?P<lead>\bfrom\s+|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s+)(?P<quote>["'])(?P<target>\.{1,2}/[^"'\n]*)(?P=quote)""")
+SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 # What every name a star import brings in is recorded as.
 STAR = "*"
 # The path alias a script imports the generated language adapters by. Each adapter module mirrors the Python module it is
@@ -43,6 +47,22 @@ def imported_files(target: str) -> List[str]:
     TypeScript names the compiled `./x.js` for its source `x.ts`."""
     bases = [target, target.removesuffix(".js")] if target.endswith(".js") else [target]
     return [f"{base}{ending}" for base in bases for ending in _IMPORTED_FILE_ENDINGS]
+
+
+def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> str:
+    """text, TypeScript or JavaScript in old_folder, as written in new_folder, both folders by their paths from one
+    above them: each module it imports by a relative path imported from new_folder as it was from old_folder, a module
+    under old_base, a folder a move takes to new_base, imported at its new place."""
+
+    def imported_from_there(found: re.Match) -> str:
+        reached = posixpath.normpath(posixpath.join(old_folder, found.group("target")))
+        if reached == old_base or reached.startswith(f"{old_base}/"):
+            reached = new_base + reached[len(old_base):]
+        moved = posixpath.relpath(reached, new_folder)
+        moved = moved if moved.startswith(".") else f"./{moved}"
+        return f"{found.group('lead')}{found.group('quote')}{moved}{found.group('quote')}"
+
+    return RELATIVE_IMPORT.sub(imported_from_there, text)
 
 
 class ClassReference(NamedTuple):

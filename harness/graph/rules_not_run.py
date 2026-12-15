@@ -11,6 +11,8 @@ if TYPE_CHECKING:
 
 # The fact on a practice's root that keeps what its rules have not yet run, so the graph's saved file and a worker's answer keep it.
 RULES_NOT_RUN_FACT = "rules_not_run"
+# The fact beside it that keeps what made the results of the rules that did run (*RulesCode*).
+RULES_MADE_BY_FACT = "rules_made_by"
 
 
 class RulesNotRun:
@@ -53,6 +55,15 @@ class RulesNotRun:
         checks, nodes = checks | self.checks, nodes | self.nodes
         if checks or nodes:
             self._root.data[RULES_NOT_RUN_FACT] = {"checks": sorted(checks), "nodes": sorted(nodes)}
+
+    @property
+    def made_by(self) -> str | None:
+        """What made the results of the rules that ran, as *RulesCode* says it; none when nobody kept it."""
+        return self._root.data.get(RULES_MADE_BY_FACT)
+
+    def keep_made_by(self, code: str) -> None:
+        """Every rule has run, each by code."""
+        self._root.data[RULES_MADE_BY_FACT] = code
 
     def all_run(self) -> None:
         """Every rule has run: the rules ran on what the refreshes before changed."""

@@ -20,6 +20,7 @@ from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
 from harness.process.file_swap import take_away
 
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
@@ -32,7 +33,7 @@ from cdd_guidance.practices.stories.model.sections_in_graph import SectionsInGra
 from cdd_guidance.practices.stories.model.scenarios_file_astray import ScenariosFileAstray
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph, StoryLinksMovedInGraph
 from cdd_guidance.practices.stories.model.scenarios_file_joined import ScenariosFileJoined, heads_no_story
-from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, links_to_moved_files, relative_imports_moved
+from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved, links_to_moved_files
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
 from cdd_guidance.practices.stories.model.text_left_in_scenarios_file import TextLeftInScenariosFile
@@ -168,8 +169,12 @@ class OpenedStoryMap(OpenedSections):
         left as it was, and each bullet of the thin slice naming it when an increment
         delivers it, and having the graph call those nodes by it (*MovedInGraph* ``renamed``). Answer the map as it then
         holds it. The folder of story files its old path names stays where it is, and its node warns of it once every
-        format wrote the rename (``folders_disagree``). Refused when the graph holds no node of its path in markdown, or an increment retires it."""
+        format wrote the rename (``folders_disagree``). A scenario no scenarios file writes is renamed in the story test
+        it is named by (``_save_renamed_in_code``). Refused when the graph holds no node of its path, or an increment
+        retires it."""
         nodes = self._nodes_on_own_lines(part)
+        if not nodes and part.semantic_type() == "Scenario" and self._code_format.is_code:
+            return self._save_renamed_in_code(part)
         if not nodes or any(part in increment.retires for increment in self._model.increments):
             self._refused_off_own_lines()
         old = nodes[0].name
@@ -177,6 +182,34 @@ class OpenedStoryMap(OpenedSections):
         renamed = {"name": part.name}
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings, EditKind.RENAME))
+
+    @property
+    def _code_format(self) -> Format:
+        """The format of this file's extension, which tells a story test's language where the practice's formats read
+        no model from the file (``own_format``)."""
+        return Format.from_extension(self._path.suffix)
+
+    def _save_renamed_in_code(self, scenario: StoryNode) -> StoryMap:
+        """Save the rename of scenario, one its scenarios file does not write, on its block in each story test of this
+        file's format that writes it, and in each list beside them that names it (*StoryNamesInCode* ``replayed_as``),
+        which keeps the old name when the block does not take the new one. Every other code format writes it as any
+        rename. Refused when the graph holds it in no story test of this format, and, naming the file to edit instead,
+        when a scenarios file writes it too."""
+        documented = [node for node in self._graph_nodes(scenario) if self._holds_own_lines(node.source_file)]
+        places = self.code_places_of(scenario.read_path, self._code_format.name)
+        if documented or not places:
+            self._refused_off_own_lines(f"{documented[0].name} is written in {documented[0].source_file}; rename it there, and its story tests follow" if documented else "")
+        old, new, named_in = places[0][0].name, scenario.name, self.story_names_in(self._code_format.name)
+        blocks = [(place, lambda node=node, place=place: scenario.rendered_on(node, place, "rename", {"name": new})) for node, place in places]
+        files = dict.fromkeys(place.file for _, place in places)
+        for file in files:
+            named_in.replayed_as(file, old, new)
+        try:
+            return self._save_on_own_lines(LinesEdit(scenario, [], lambda lines, node: True, lambda in_graph: in_graph.renamed({scenario.read_path: new}), None, blocks, EditKind.RENAME))
+        except BaseException:
+            for file in files:
+                named_in.replayed_as(file, new, old)
+            raise
 
     def save_heading_changed(self, story: StoryNode, operation: str, arguments: dict[str, str]) -> StoryMap:
         """Save a change of story's heading made on the map last shown, the actor it points from (``change_actor``) or

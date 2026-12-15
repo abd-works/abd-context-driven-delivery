@@ -2,9 +2,10 @@
 never disagree (CDR 0005 §2): the graph key, the file key, and the git key.
 
 - The **graph key** names the saved shape, each practice with the folder it was read from, and the pattern overlays
-  applied. Any difference means the whole graph is made again, and says why. The code that made the graph is not in it:
-  a cdd server restarted onto other code, as a repin restarts it, holds the saved graph as it is, its rule results with
-  it, and reads again only the files whose content changed on disk.
+  applied. Any difference means the whole graph is made again, and says why. The code that read the files is not in it:
+  a cdd server restarted onto other code, as a repin restarts it, holds the saved graph's nodes as they are, and reads
+  again only the files whose content changed on disk. The results of its rules do not stand: a whole check runs every
+  rule again when other code made them (*RulesCode*, ``GraphReads.made_whole``).
 - The **file key** keeps, for every file a full read of the graph reads (each practice's ``candidate_files``), its path
   from the project, its size, its modification time in nanoseconds, and a blake2b-128 hash of its bytes.
 - The **git key** keeps the hashes of the checkout's ``HEAD`` and ``index``, and the commit HEAD names, so a checkout,
@@ -346,9 +347,9 @@ def _read_from(root: Path, folders: list[Path]) -> str:
 class GraphKey:
     """What makes a saved graph the graph a full read would make now: the shape it was saved in, each practice by key
     with the folder it was read from, and the overlays applied. A key whose shape, practices, roots or overlays differ
-    gives the reasons the whole graph is made again. The code that made the graph is not part of it: a saved graph and
-    the rule results in it stand after a repin onto other code, and a reader change every saved node must meet raises
-    the saved shape instead."""
+    gives the reasons the whole graph is made again. The code that read the files is not part of it: what it
+    read stands after a repin onto other code, and a reader change every saved node must meet raises the saved shape
+    instead. What the rules found does not stand: it is kept with the code that found it (*RulesCode*)."""
 
     def __init__(self, shape: int, practices: dict[str, str], overlays: list[str]) -> None:
         self.shape = shape
