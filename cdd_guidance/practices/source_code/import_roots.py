@@ -56,6 +56,10 @@ class ImportRoots:
         folder = self._folder_of(module, importer)
         return folder != "" or self._is_file_in("", module, importer.endswith(_PYTHON)) or self._holds("", module, 1)
 
+    def is_in_two(self, module: str, importer: str) -> bool:
+        """Whether two folders alike hold module, so nothing says which of them importer reads."""
+        return self._folder_of(module, importer) is None
+
     @property
     def root(self) -> Path:
         return self._root

@@ -16,7 +16,7 @@ from cdd_guidance.practices.clean_engineering.model.class_stereotypes import MOD
 from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
 from cdd_guidance.practices.clean_engineering.model.python.package_imports import ImportCannotFollow, PackageImports
 from cdd_guidance.practices.ddd.model.aggregate_parts import AggregateRuleBroken
-from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, relative_imports_moved
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, ImportRoots, relative_imports_moved
 from cdd_guidance.practices.source_code.script_imports import ScriptImportClauses, path_aliases
 from cdd_guidance.practices.stories.model.story_folder_moved import links_to_moved_files
 from harness.annotations.name import Name
@@ -99,6 +99,7 @@ class AggregateFolderMove:
         self._edit = edit
         self._graph: Graph = code.aggregate.practice.reading.graph
         self._root = Path(code.aggregate.practice.reading.in_graph.source_root)
+        self._roots = ImportRoots(self._root)
 
     def checked(self) -> AggregateFolderMove:
         """This move, once nothing refuses it before a line is written (*AggregateRuleBroken*): a folder already there,
@@ -159,7 +160,7 @@ class AggregateFolderMove:
         suffix = PurePosixPath(file).suffix
         if suffix == _PYTHON:
             try:
-                return PackageImports(file, now, old, new).rewritten(text)
+                return PackageImports(file, now, old, new, self._roots).rewritten(text)
             except ImportCannotFollow as refused:
                 raise AggregateRuleBroken("moving the code", str(refused)) from refused
         if suffix in SCRIPT_SUFFIXES:
@@ -168,7 +169,8 @@ class AggregateFolderMove:
 
     def _aliased_imports_moved(self, text: str, file: str, now: str) -> str:
         """text of the script file, once at now, with each module of the folder it imports through a path alias of its
-        tsconfig imported at its new place: through the alias where that still leads there, else by a relative path."""
+        tsconfig, or from a folder above it such as `src` (*ImportRoots*), imported at its new place: as before where
+        that still leads there, else by a relative path."""
         aliases = path_aliases(self._root / file, self._root)
         before, after = self._modules_of(file), self._modules_of(now)
 
@@ -176,11 +178,14 @@ class AggregateFolderMove:
             named = found.group("target")
             reached = before.module_path(named)
             is_aliased = any(named.startswith(alias.rstrip("*")) for alias in aliases)
-            if not is_aliased or not (reached == self._left or reached.startswith(f"{self._left}/")):
+            folder = "" if is_aliased else self._roots.root_of(named, file)
+            reached = reached if is_aliased else f"{folder}{named}"
+            if not (is_aliased or folder) or not (reached == self._left or reached.startswith(f"{self._left}/")):
                 return found.group(0)
             there = self._there(reached)
             spelled = _respelled(named, reached, there)
-            if spelled is None or after.module_path(spelled) != there:
+            reaches = spelled is not None and (after.module_path(spelled) == there if is_aliased else f"{folder}{spelled}" == there)
+            if not reaches:
                 spelled = posixpath.relpath(there, PurePosixPath(now).parent.as_posix())
                 spelled = spelled if spelled.startswith(".") else f"./{spelled}"
             return f"{found.group('lead')}{found.group('quote')}{spelled}{found.group('quote')}"
