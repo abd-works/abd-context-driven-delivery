@@ -63,6 +63,14 @@ class ModuleMove:
         self._refused_by_place()
         self._refused_by_its_files()
         self._held = dict(self._texts.naming(self._left, whole_folder=self._left))
+        self._rewritten()
+        self._cards_taken()
+        self._refused_by_what_it_writes()
+        self.mentions_left = [*self._drawings_behind, *(lines_told(self._folder.there(file), lines) for file, text in sorted(self._after.items()) if not is_drawing(file) and (lines := self._folder.lines_left(file, text)))]
+        return self
+
+    def _rewritten(self) -> None:
+        """Work out what each file that names the folder says once it is there."""
         self._folder.roots_found(self._held)
         try:
             after = {file: self._folder.rewritten(file, text) for file, text in self._held.items()}
@@ -71,15 +79,14 @@ class ModuleMove:
         for file, text in after.items():
             self._folder.anchors_kept(self._folder.there(file), self._held[file], text)
         self._after = {file: self._folder.anchors_followed(self._folder.there(file), text) for file, text in after.items()}
-        self._cards_taken()
+
+    def _refused_by_what_it_writes(self) -> None:
         for file, text in self._after.items():
             if text != self._held[file]:
                 self._refused_by_one_waiting(file)
             unreadable = self._folder.unreadable(self._folder.there(file), self._held[file], text)
             if unreadable:
                 raise self._refusal(f"{unreadable}; choose another place, or change that line first")
-        self.mentions_left = [*self._drawings_behind, *(lines_told(self._folder.there(file), lines) for file, text in sorted(self._after.items()) if not is_drawing(file) and (lines := self._folder.lines_left(file, text)))]
-        return self
 
     def made(self, read_with: Sequence[Path] = ()) -> None:
         """Move each file of the folder, write each other file the move changes, take the emptied folder away, and have
@@ -144,6 +151,9 @@ class ModuleMove:
             raise self._refusal(f"{self.to} is there already")
         if long_path(place.with_name(f"{place.name}.py")).is_file():
             raise self._refusal(f"{self.to}.py is there, and Python would read the folder in its place")
+        self._refused_by_name()
+
+    def _refused_by_name(self) -> None:
         unread = next((part for part in PurePosixPath(self.to).parts if part != CONTEXT_FOLDER and skips_folder(part)), None)
         if unread:
             raise self._refusal(f"no read of the project looks in a folder called {unread}, so the graph would lose the module")

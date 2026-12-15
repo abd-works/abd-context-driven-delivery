@@ -223,16 +223,28 @@ class FolderNode(OoadNode):
         same place in the folder it went to, and the path is the one the graph reads from there; none for a rename that
         wrote a module's card alone."""
         left = cls.folder_of(change.file) if cls._moves_folder(change.operation) else None
-        if left is None:
+        to = cls._folder_after(left, change) if left is not None else None
+        path = cls._path_read_from(to, change, graph) if to is not None else None
+        if path is None:
             return None
+        return (f"{to}{file[len(left):]}" if file == left or file.startswith(f"{left}/") else file), path
+
+    @classmethod
+    def _folder_after(cls, left: str, change: NodeChange) -> str | None:
+        """The folder that change, a move or a rename, took the one at left to; none for a rename of its card alone."""
         holder, _, named = left.rpartition("/")
         if change.operation == _MOVE_UNDER:
             holder = change.arguments["parent"]
-        elif not _is_same_name(named, change.arguments["name"]):
-            named = change.arguments["name"]
-        else:
+        elif _is_same_name(named, change.arguments["name"]):
             return None
-        to = "/".join(each for each in (holder, named) if each)
+        else:
+            named = change.arguments["name"]
+        return "/".join(each for each in (holder, named) if each)
+
+    @classmethod
+    def _path_read_from(cls, to: str, change: NodeChange, graph: Graph) -> str | None:
+        """The path of the node the graph reads from to, the folder change took it to; none when nothing is there and no
+        later change names it."""
         in_graph = graph.practices.of(cls.practice_class).reading.in_graph
         root = Path(in_graph.source_root)
         card = root / to / CONTEXT_FOLDER / CARD_NAME
@@ -240,10 +252,7 @@ class FolderNode(OoadNode):
         held = [(node.source.file, node.path) for kind in FOLDER_TYPES for node in in_graph.nodes(kind)]
         # The node is elsewhere by now when a later change moved it again, which names it where this one left it.
         named_later = [(cls.folder_of(later.file), later.node_path) for later in graph.changes.after(change.position)]
-        path = next((path for folder, path in (*held, *named_later) if folder == to), None)
-        if path is None:
-            return None
-        return (f"{to}{file[len(left):]}" if file == left or file.startswith(f"{left}/") else file), path
+        return next((path for folder, path in (*held, *named_later) if folder == to), None)
 
     @property
     def _module_drawings(self) -> ModuleDrawings:

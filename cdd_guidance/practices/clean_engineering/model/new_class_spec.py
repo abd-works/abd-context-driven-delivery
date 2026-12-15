@@ -128,7 +128,7 @@ with description("a class that cannot be added to a module"):
         expect([each.written for each in (self.taken, self.no_name, self.elsewhere, self.no_code, self.broken)]).to(equal([{}] * 5))
 
     with it("should say why"):
-        expect(self.taken.refusal).to(contain("shop/till.py declares it already"))
+        expect(self.taken.refusal).to(contain("ClassNotAddable: no class Till can be added to shop: shop/till.py declares it already"))
         expect(self.no_name.refusal).to(contain("two words is no class's name"))
         expect(self.elsewhere.refusal).to(contain("desk/ledger.py is no file of shop"))
         expect(self.no_code.refusal).to(contain("ledger.txt is no code file"))

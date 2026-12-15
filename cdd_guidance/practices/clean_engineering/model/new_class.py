@@ -4,6 +4,7 @@ there already, and described on the model document nearest above it (card 1e5640
 from __future__ import annotations
 
 import keyword
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -63,24 +64,23 @@ class NewClass:
         """Write its declaration at the end of its code file, and its card at the end of the document unless it is there
         already, then have the graph read both; answer its node. Refused when the file cannot be read with it
         (*ClassNotAddable*)."""
-        written = []
         if self.code_file:
             self._put_at_end(self.code_file, self._declaration)
-            written.append(self.code_file)
         if self.document is not None and not self._is_carded:
             self._put_at_end(self.document, ["", *self._card])
-            written.append(self.document)
-        elif self.document is not None:
-            # Read with the code, the card and the class it declares are one node.
-            written.append(self.document)
         self._texts.write_held()
-        self._reading.graph.reads.refresh([str(self._root / file) for file in written], apart=False, checks=False)
+        # Read with the code, a card that was there already and the class it describes are one node.
+        self._reading.graph.reads.refresh([str(self._root / file) for file in (self.code_file, self.document) if file], apart=False, checks=False)
         at = self.code_file or self.document
-        node = next((node for node in self._reading.in_graph.nodes(self._reading.class_node_type) if node.name == self._name and any(place.file == at for place in node.places.values())), None)
+        node = next((node for node in self._classes_in(at) if node.name == self._name), None)
         if node is None:
             # The edit fails, which puts each file back as it was.
             raise ClassNotAddable(self._name, self._folder, f"{at} cannot be read, so the graph finds no class in it; mend it first")
         return node
+
+    def _classes_in(self, file: str) -> Iterator["Node"]:
+        """Each class the graph holds that file declares or describes."""
+        return (node for node in self._reading.in_graph.nodes(self._reading.class_node_type) if any(place.file == file for place in node.places.values()))
 
     def _why_not_named(self) -> str:
         if not self._name.isidentifier() or keyword.iskeyword(self._name):
@@ -98,11 +98,14 @@ class NewClass:
             return f"{self._asked} is no code file"
         if language and language not in _FILE_NAMED:
             return f"its code is {language}, whose files open with more than a class; add it beside another, with ooad-class.new_class_after"
-        named = self._asked or (_FILE_NAMED[language](self._name) if language else "")
-        self.code_file = named if "/" in named or not named else (PurePosixPath(self._folder) / named).as_posix()
+        self.code_file = self._file_named(self._asked or (_FILE_NAMED[language](self._name) if language else ""))
         if self.code_file and PurePosixPath(self.code_file).parent != PurePosixPath(self._folder):
             return f"{self.code_file} is no file of {self._folder}; add it to the module or package of that folder"
         return ""
+
+    def _file_named(self, named: str) -> str:
+        """The file named, by its name in the folder or its path from the project, by that path; empty for none."""
+        return named if "/" in named or not named else (PurePosixPath(self._folder) / named).as_posix()
 
     def _cards_by_name(self) -> str | None:
         """The heading of the card the document has of a class of the name; none when it has none."""
@@ -128,7 +131,7 @@ class NewClass:
         from cdd_guidance.practices.clean_engineering.reading.folder_files import card_headings
 
         markdown = self._formats.adapter_class("markdown").module_type.class_type
-        classes = {node.name for node in self._reading.in_graph.nodes(self._reading.class_node_type) if any(place.file == self.document for place in node.places.values())}
+        classes = {node.name for node in self._classes_in(self.document)}
         like = [heading for heading, name in card_headings("".join(self._held(self.document))) if name in classes]
         return markdown(self._name, 1, intent=self._description.strip()).card_beside(like[-1] if like else _FIRST_CARD)
 

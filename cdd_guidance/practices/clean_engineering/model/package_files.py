@@ -121,11 +121,7 @@ class PackageRemoval:
 
     def checked(self) -> "PackageRemoval":
         """This removal, once nothing refuses it (*PackageNotRemovable*): code in the folder, and code that imports it."""
-        place = self._root / self._folder
-        self._opening = [each for each in code_files_in(place) if each.name in _OPENED_BY.values() and _says_nothing(each)]
-        files = [self._texts.from_root(Path(folder) / name) for folder, _, names in walk(place) for name in sorted(names)]
-        opening = {self._texts.from_root(each) for each in self._opening}
-        self.files_left = [file for file in files if file not in opening]
+        self._files_parted()
         code = [file for file in self.files_left if language_of(file)]
         if code:
             raise PackageNotRemovable(self._folder, f"its folder holds code, {', '.join(code)}; move or delete the code first")
@@ -135,6 +131,14 @@ class PackageRemoval:
             raise PackageNotRemovable(self._folder, f"{', '.join(importing)} import{'' if len(importing) > 1 else 's'} it; take that out first")
         self.mentions_left = [told for file, text in outside if (told := path_lines(self._folder, file, text))]
         return self
+
+    def _files_parted(self) -> None:
+        """Tell the file that opens the package, when it says nothing else, from every other file of its folder."""
+        place = self._root / self._folder
+        self._opening = [each for each in code_files_in(place) if each.name in _OPENED_BY.values() and _says_nothing(each)]
+        opening = {self._texts.from_root(each) for each in self._opening}
+        files = (self._texts.from_root(Path(folder) / name) for folder, _, names in walk(place) for name in sorted(names))
+        self.files_left = [file for file in files if file not in opening]
 
     def made(self) -> None:
         """Take the file that opens the package out, with the folder when that leaves it empty, and have the graph read the
