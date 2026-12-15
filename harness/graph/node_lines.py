@@ -128,16 +128,22 @@ class NodeLines:
     def _is_source(self) -> bool:
         """Whether its lines are those its node was read from, rather than a place it is written in another format."""
         source = self._node.source
-        return source is not None and (self._place is None or (source.file == self._file and source.start_line == self._place.line))
+        return source is not None and (self._place is None or (source.file == self._file and self._begins_in_its_lines(source.start_line)))
+
+    def _begins_in_its_lines(self, line: int) -> bool:
+        """Whether its node, which the graph holds from line, begins within its lines: at the first of them, or below
+        the decorators a class of code is written under, which are lines of the class too."""
+        return self._place.line <= line <= max(self._place.end_line or 0, self._place.line)
 
     def _own_place(self) -> list | None:
         """Where its node itself is written, [file, first line, last line]: its source, or the place it is written in
-        another format beginning where its lines begin."""
+        another format beginning within its lines."""
         if self._is_source():
             source = self._node.source
             return [source.file, source.start_line, source.end_line]
-        line = self._place.line if self._place is not None else None
-        return next((place for place in (self._node.data.get(WRITTEN_IN_FACT) or {}).values() if place and place[0] == self._file and place[1] == line), None)
+        if self._place is None:
+            return None
+        return next((place for place in (self._node.data.get(WRITTEN_IN_FACT) or {}).values() if place and place[0] == self._file and self._begins_in_its_lines(place[1])), None)
 
     def taken_back(self) -> None:
         """Take out the lines its last write put in, such as a new node's card the graph's read of the file refused,

@@ -71,6 +71,14 @@ _ASSIGNING_ROOT = {
 }
 
 
+# A class under a decorator, whose lines begin at the decorator while the graph holds it at its `class` line, with another
+# class below it: a member added at its foot stood past the end the graph kept for it, so the graph dropped it, and
+# ooad-class.remove_member then refused the member just added (card 33c0429ed024).
+_DECORATED = {
+    _CODE: 'from dataclasses import dataclass\n\n\n@dataclass\nclass Queue:\n    def show(self) -> "Queue":\n        return self\n\n\nclass Below:\n    pass\n',
+}
+
+
 # A class of the code no card of the model markdown declares, holding plain class attributes, as a rule class does.
 _LONE = '\n\nclass Lone:\n    slug = "lone"\n    node_types = ("Queue",)\n'
 _LONE_PATH = "tools/prompt-queue/lone"
@@ -283,6 +291,24 @@ with description("a class of a module's model markdown that code declares too, n
 
         with it("should take the statement assigning it out of the constructor, the other statements as they were"):
             expect(self.project.text(_CODE)).to(equal('class Queue:\n    def __init__(self) -> None:\n        self.is_root_chosen = False\n\n    def show(self) -> "Queue":\n        return self\n'))
+
+    with context("that code declares under a decorator, above another class, given a member"):
+        with before.all:
+            self.project = _ToolsProject(("markdown", "python"), files=_DECORATED)
+            self.project.call("ooad-class.new_member", file=_MODEL, read_path=_QUEUE, declaration="close(): None")
+            self.project.settled()
+            self.added = self.project.text(_CODE)
+
+        with it("should declare the member in the code"):
+            expect(self.added.count("def close(")).to(equal(1))
+
+        with context("then that member taken off"):
+            with before.all:
+                self.project.call("ooad-class.remove_member", file=_MODEL, read_path=_QUEUE, member=f"{_QUEUE}/close")
+                self.project.settled()
+
+            with it("should leave the card and the code as they were"):
+                expect((self.project.text(_MODEL), self.project.text(_CODE))).to(equal((_FILES[_MODEL], _DECORATED[_CODE])))
 
 
 with description("a member the code of a class already declares, added on the class's card with its code and drawing active"):
