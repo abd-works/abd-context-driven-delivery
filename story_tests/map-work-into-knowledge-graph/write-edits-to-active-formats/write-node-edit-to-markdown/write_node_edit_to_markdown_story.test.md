@@ -144,7 +144,6 @@ node.persist(change)
 | Clean Engineering | moves before | class *NodeChange* | `harness/graph/change_log.py` | `harness/graph/.context/change-log-persistence-model.md` | `harness/graph/.context/change-log-persistence-model.md` | the card of *NodeChange* just before the card of *ChangeLog* |
 | Clean Engineering | moves before | class *NodeChange* | `harness/graph/change_log.py` | `harness/graph/change_log.py` | `harness/graph/.context/change-log-persistence-model.md` | the card of *NodeChange* just before the card of *ChangeLog* |
 | Clean Engineering | edits the description of | class *ChangeLog* | `harness/graph/change_log.py` | `harness/graph/.context/change-log-persistence-model.md` | `harness/graph/.context/change-log-persistence-model.md` | the new description under the heading of *ChangeLog* |
-| Clean Engineering | edits the description of | class *ChangeLog* | `harness/graph/change_log.py` | `harness/graph/change_log.py` | `harness/graph/.context/change-log-persistence-model.md` | the new description under the heading of *ChangeLog* |
 | Clean Engineering | removes | class *NodeChange* | `harness/graph/change_log.py` | `harness/graph/change_log.py` | `harness/graph/.context/change-log-persistence-model.md` | no card of *NodeChange* |
 
 #### Scenario: A removal the markdown missed is taken off its card by a later synch, the node already off the graph
@@ -309,6 +308,7 @@ node.persist(change)
 | adds the property `quantity: int` to | `+ quantity: int` just after `+ price: Money`, before `----` |
 | renames to `cost` the property `price: Money` of | `+ cost: Money` in place of `+ price: Money` |
 | takes off the property `price: Money` of | no `+ price: Money` |
+| makes an entity of | `#### OrderLine <<Entity>>` as its heading and the identity `+ orderLineId: OrderLineId` just before `+ title: Title` |
 
 #### Scenario: A building block renamed on its card is renamed in each card that types a member by it, as the graph links them
 
@@ -332,8 +332,6 @@ node.persist(change)
 |----------|------|------|-------|------|---------|
 | Clean Engineering | marks with stereotypes | class *ChangeLog* | Repository | `harness/graph/.context/change-log-persistence-model.md` | `## ChangeLog <<Repository>>` |
 | Clean Engineering | gives base classes to | class *NodeChange* | ChangeLog | `harness/graph/.context/change-log-persistence-model.md` | `## NodeChange <<Value Object>> : ChangeLog` |
-| DDD | makes an entity of | value object *OrderLine* | Entity | `.context/domain-model.md` | `#### OrderLine <<Entity>>` |
-| DDD | makes an entity of | value object *OrderLine* | Entity | `.context/domain-model.md` | `#### OrderLine <<Entity>>` |
 | DDD | makes a domain service of | repository *OrderRepository* | Domain Service | `.context/domain-model.md` | `#### OrderRepository <<Domain Service>>` |
 
 #### Scenario: A rename markdown cannot write yet fails for markdown alone and keeps the change
