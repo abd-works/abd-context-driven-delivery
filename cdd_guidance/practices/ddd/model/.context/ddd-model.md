@@ -470,22 +470,6 @@ A building block's class moved with its card to the code that declares the class
 + checked(): BlockClassMove
 + made(left: list[str], joined: list[str]): None
 
-## FilesWrittenTogether
-
-What each file one edit of the domain writes held before it (`files_written_together.py`), read before any is written: all of them hold the edit, or each is as it was and the knowledge graph reads it again. A file the edit made goes again, with the folder it made for it.
-
-------
-----
-+ or_put_back(): Iterator[None]
-
-## EditPartlyPutBack
-
-An edit failed partway and some of the files it wrote could not be put back (`files_written_together.py`): changed by another hand since, or refused by the system. It names them, so a person checks them by hand.
-
-------
-+ failure: Exception
-+ files: list[Path]
-
 ## DomainNode
 
 A node of the DDD model (`building_blocks.py`): what every context, aggregate and building block shares as it is edited. An edit of the document that describes the domain is written there whole, and each file one edit writes is kept with the others, so they all hold it or none does.

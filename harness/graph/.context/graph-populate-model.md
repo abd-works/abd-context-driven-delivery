@@ -395,6 +395,22 @@ drawn once, when its text is next asked for or the batch ends, however many of t
 + new_line(path: Path): str
 	// the line ending its first line ends with, which a line written into it ends with too
 
+## FilesWrittenTogether
+
+The files one edit writes (`files_written_together.py`), whichever practice's node it is made on: all of them hold the edit, or each is as it was and the knowledge graph reads it again. Each file is noted as it is written through *FileTexts*, and put back only while it holds exactly what the edit wrote, so nobody else's words are written over. The changes the edit logged are withdrawn with it, and no other chat's. An edit that waits in the change log puts nothing back (card e8ba6f4fecb3).
+
+------
+----
++ or_put_back(but_for: tuple[type[Exception], ...], is_read_again: bool): Iterator[None]
+
+## EditPartlyPutBack
+
+An edit failed partway and some of the files it wrote could not be put back (`files_written_together.py`): changed by another hand since, or refused by the system. It names each with what it holds now, so a person checks it, and never says that nothing changed.
+
+------
++ failure: Exception
++ files: list[Path]
+
 ## ModelChildren
 
 Extends `list`. `append`, `extend`, `insert`, `pop`, and slice assignment record or remove the owner's edge. Appending a
