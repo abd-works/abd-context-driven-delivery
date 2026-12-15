@@ -235,16 +235,15 @@ class SessionGraph(WriteFailuresTold):
         return graph
 
     def _start_whole_check_of(self, graph: Graph) -> None:
-        """Have graph's first whole check start from the main clone's main session's (CDR 0007), so a new ticket worktree
-        or a new session reads only the files that differ from it. A session working on a folder of its checkout starts
-        from none: a graph of the whole checkout cannot be moved onto it."""
+        """Have graph's first check start from what the main clone's main session's checks found (CDR 0007), so a new
+        ticket worktree or a new session reads only the files that differ from it. A session working on a folder of its
+        checkout starts from none: its files are named from another folder."""
         from space.session.session import MAIN_SESSION_NAME
 
         session = self._session
         if Path(session.work_root).resolve() != Path(session.checkout.root).resolve():
             return
-        main_clone = Path(session.repo.main_clone.root)
-        graph.reads.whole_check.starts_from(main_clone / SESSIONS_FOLDER / MAIN_SESSION_NAME, main_clone)
+        graph.reads.whole_check.starts_from_findings_of(Path(session.repo.main_clone.root) / SESSIONS_FOLDER / MAIN_SESSION_NAME)
 
     def failed(self, failure: FailedWrite) -> None:
         """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,

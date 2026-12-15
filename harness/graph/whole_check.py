@@ -5,6 +5,7 @@ no rule run, so it answers no violation wherever nothing looked for one."""
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, NamedTuple, TypeVar
 
@@ -130,6 +131,17 @@ class WholeCheck:
             if self._kept_as != self._state_of(graph):
                 self._keep_found(graph)
             return graph
+
+    def starts_from_findings_of(self, kept_in: Path) -> None:
+        """Have the first check start from what the checks of the graph kept in kept_in found, as a new ticket worktree
+        starts from the main clone's main session (CDR 0007), when this one keeps none yet: a file whose findings there
+        stand here is reported from them unread, so the first check reads only the files that differ."""
+        found, own = kept_in / WHOLE_CHECK_FOLDER / FINDINGS_FILE_NAME, self._folder / FINDINGS_FILE_NAME
+        if own.exists() or not found.is_file() or whole_path(found) == whole_path(own):
+            return
+        own.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(found, own)
+        self._kept = None
 
     def checked_at(self, paths: list[str], practices: list[str] | None, checked: Path, apart: bool) -> int:
         """Check the files and folders at paths by the rules of practices, or of every practice, and write their nodes at
