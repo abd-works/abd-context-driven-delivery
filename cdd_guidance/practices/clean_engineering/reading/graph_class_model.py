@@ -9,11 +9,8 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-<<<<<<< HEAD
 from harness.graph.file_lines import text_at
-=======
 from harness.annotations.name import Name
->>>>>>> 0f77dee21 (wip)
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass
