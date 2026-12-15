@@ -812,13 +812,19 @@ class GraphReads:
             if graph.manifest is None or practices is None or not self.holds_checked(practices):
                 rebuilt = self._names_read_again(folder)
                 self._unchecked -= set(practices or graph.practices.roots_by_key)
-        self.open_files(files or [])
+        self.open_files(files or [] if practices is not None else self._opened_at_once(files or []))
         if practices is None or self._owes_links_to(practices):
             # A call naming no practice, such as a view drawing the whole graph, finds every practice linked, and a call
             # naming a practice that owes its links finds it linked.
             with self.taken():
                 self._owed_links_made()
         return rebuilt
+
+    def _opened_at_once(self, files: list[Path]) -> list[Path]:
+        """The first ``FILES_OPENED_AT_ONCE`` of files, those a view lists, that the graph has not read: the rest stay not
+        read yet until a view opens them. Asked once the graph is current, since one just given other overlays holds no
+        manifest to tell what it read."""
+        return [path for path in files if path.is_file() and not self.has_read(path)][:FILES_OPENED_AT_ONCE]
 
     def _owes_links_to(self, practices: list[str]) -> bool:
         """Whether a practice keyed in practices owes its links (*LinksOwed*): a call naming it right after an edit's
@@ -1876,12 +1882,14 @@ class GraphReads:
         self._refreshed.ruled(since, graph.build.revision, left.finished)
 
     def apply_overlays(self, overlays: list[str], apart: bool) -> Graph:
-        """Apply pattern overlays and, when a folder is open with practices chosen, load it again with them; answer the
-        graph, which now applies them."""
+        """Apply pattern overlays and, when a folder is open with practices chosen, load it again with them, by names where
+        it was opened by names; answer the graph, which now applies them."""
         graph = self._graph
         with self.taken():
             graph.overlays = list(overlays or [])
-            if graph.scope.folder is not None and graph.practices.chosen:
+            if self.opened_by_names:
+                self.open_names(graph.scope.folder)
+            elif graph.scope.folder is not None and graph.practices.chosen:
                 graph.scope = LoadScope(graph.scope.folder)
                 self.load(False, apart)
         return graph
