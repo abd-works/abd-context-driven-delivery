@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
+    from cdd_guidance.practices.stories.model.code_taken import CodeTaken
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
     from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
     from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
@@ -126,7 +127,7 @@ class OpenedStoryMap(OpenedSections):
         self.scenarios_left = ""
         # The code people wrote in a given of a background its removal took out of its story tests, as its answer says it
         # (``code_taken_told``).
-        self.code_taken = ""
+        self._code_taken: CodeTaken | None = None
         # The code people wrote in the steps whose words an example's cell changed, which no tool changes, as the cell's
         # edit says it (``code_left_told``).
         self.code_left = ""
@@ -635,11 +636,15 @@ class OpenedStoryMap(OpenedSections):
         # What is left is said by the answer of this write alone, so the map is not kept for the next call.
         return self._made_from_graph() if left else self._shown_as_held()
 
-    def code_taken_told(self, taken: list[str]) -> StoryMap:
-        """The map an edit just saved, ``code_taken`` saying each of taken, a story test with the lines of code the edit
-        takes out of it."""
-        self.code_taken = "\n".join(taken)
+    def code_taken_told(self, taken: CodeTaken) -> StoryMap:
+        """The map an edit just saved, ``code_taken`` saying what taken took out of each story test."""
+        self._code_taken = taken
         return self._told_by_this_answer_alone()
+
+    @property
+    def code_taken(self) -> str:
+        """Each story test the edit just saved took code out of, with its lines; empty when it took none."""
+        return self._code_taken.said if self._code_taken is not None else ""
 
     def code_left_told(self, left: list[str]) -> StoryMap:
         """The map an edit of an example just saved, ``code_left`` saying each of left, a story test with the lines of

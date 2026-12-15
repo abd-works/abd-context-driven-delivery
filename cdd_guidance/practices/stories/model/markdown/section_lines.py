@@ -7,6 +7,8 @@ from __future__ import annotations
 import re
 from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
 
+from harness.annotations.name import Name
+
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, STEP_OPENED, TABLE_LINE, strip_markup, table_cells, table_line
 from cdd_guidance.practices.stories.model.markdown.scenario_file import HEADING_PATTERN, ends_story_notes, heading_of
@@ -18,6 +20,9 @@ _NOTE = re.compile(r"^>\s?")
 _BULLET = re.compile(r"^\s*[-*]\s+(?=(?:Given|When|Then|And|But)\b)", re.IGNORECASE)
 # A step of a background: what is given, or what goes on with it.
 _GIVEN_STEP = re.compile(r"^\s*(?:\*(?:Given|And|But)\*|[-*]\s+(?:Given|And|But)\b)", re.IGNORECASE)
+# A line under a Background heading that says what is given in marks no scenarios file is read with: none, ``**Given**``,
+# or ``- *Given*``.
+_GIVEN_UNREAD = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?[*_]{0,3}(?P<keyword>Given|And|But)[*_]{0,3}\s+(?P<text>\S.*?)\s*$")
 _FENCE = "```"
 # The fence that opens the call graph of the steps above it, as a scenarios file is read (*RealizationFence*).
 _REALIZATION = re.compile(r"^\s*```\s*(?:realization|call-graph)?\s*$", re.IGNORECASE)
@@ -50,6 +55,20 @@ class GivenLines(NamedTuple):
     line: int
     last: int
     realization: Optional[Tuple[int, int]] = None
+
+
+class GivenNotRead(NamedTuple):
+    """A line under a Background heading that says what is given, its number in the file and as it is written, whose marks
+    are not those a step is read by, so the Background is read without it."""
+
+    number: int
+    line: str
+
+    @property
+    def said(self) -> str:
+        found = _GIVEN_UNREAD.match(self.line)
+        return (f"line {self.number}, `{self.line.strip()}`, stands under a Background heading and is not read as a given, since its marks are not those of a step: "
+                f"write it as `*{found['keyword']}* {found['text']}`, and each given like it, then ask again")
 
 
 class BackgroundLines:
@@ -86,19 +105,27 @@ class BackgroundLines:
         self._lines[at:at] = [written] if above.last == above.line else ["", written]
         self._broken([above.line, at, at + 1])
 
-    def givens_taken(self, at: int, count: int) -> None:
+    def givens_taken(self, at: int, count: int) -> List[Tuple[int, str]]:
         """Take out count givens from the one at at, each with the tables and blocks of its own under it. The
-        ```realization block under several givens, which sets them all up, stays until the last of them goes."""
+        ```realization block under several givens, which sets them all up, stays until the last of them goes: answer its
+        lines, by their numbers in the file as it then is, since some may set up what was taken out."""
         givens = self._givens
         taken = givens[at:at + count]
         out = {line for given in taken for line in self._lines_of(given)}
+        left: List[int] = []
         for held in self._set_up_together(givens):
             if all(given in taken for given in held):
                 out.update(self._realization_of(held[-1]))
+            elif any(given in taken for given in held):
+                left = [line for line in self._realization_of(held[-1])[1:-1] if self._lines[line].strip()]
         above = givens[at - 1].line if at else None
+        before = [(line, self._lines[line]) for line in left]
+        from_end = len(self._lines)
         self._taken_out(out)
         if above is not None:
             self._broken([above])
+        # Every line taken out, and the blank lines with it, stood above the block that stays.
+        return [(line + 1 - (from_end - len(self._lines)), text) for line, text in before]
 
     def _given(self, at: int) -> GivenLines:
         givens = self._givens
@@ -222,9 +249,29 @@ class SectionLines:
 
     ## its background
 
+    def given_not_read(self, background: str = "") -> Optional[GivenNotRead]:
+        """The first line under a Background heading of the section, the one whose name the slug background spells when it
+        is given, that says what is given in marks no step is read by; none when each is read."""
+        heads = False
+        at = self.heading + 1
+        while at < self.end:
+            kind, match = heading_of(self.lines[at])
+            fence = _fence_at(self.lines, at)
+            if kind:
+                name = (match.group(1) if kind == "story-background" else None) or SHARED_BACKGROUND
+                heads = kind in ("background", "story-background") and background in ("", Name(name).title_slug)
+            elif heads and fence is None and _GIVEN_UNREAD.match(self.lines[at]) and not _is_step(self.lines[at]):
+                return GivenNotRead(at + 1, self.lines[at])
+            at = (fence if fence is not None else at) + 1
+        return None
+
     def background_put(self, name: str, givens: List[Tuple[str, str]]) -> None:
         """Put in a background called name, its givens each a keyword and what it says: a scenario's under its heading and
-        what is said there, before its steps; a story's after its notes and its examples, before its scenarios."""
+        what is said there, before its steps; a story's after its notes and its examples, before its scenarios. Refused
+        when it has one already whose givens are not read, which would stand beside it."""
+        unread = self.given_not_read()
+        if unread is not None:
+            raise SectionLinesRefused(unread.said)
         shared = self.is_scenario or name == SHARED_BACKGROUND
         heading = f"{'#' * min(self.level + 1, 6)} {'Background' if shared else f'Story Background: {name}'}"
         at = self._first_step if self.is_scenario else self.end

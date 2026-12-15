@@ -52,6 +52,27 @@ class OpenedSections(OpenedModel["StoryMap"]):
             self._refused_off_own_lines(str(refused))
         return self._save_text(owner, self._path, section.text, lambda in_graph: in_graph.section_read_again(owner.read_path, self._practice))
 
+    def given_not_read(self, read_path: str) -> str:
+        """What tells that a given of the background read_path names, or lies under, is written in marks its scenarios
+        file is not read by (*GivenNotRead*), so the map holds no such background; empty when none is."""
+        # The markdown section's lines and the story map's module import this one.
+        from cdd_guidance.practices.stories.model.markdown.section_lines import SectionLines
+        from cdd_guidance.practices.stories.model.story_map import Scenario, Story, StoryMapEditRefused
+
+        under = [part for part in self._model.written_parts if isinstance(part, (Story, Scenario)) and read_path.startswith(f"{part.read_path}/")]
+        owner = max(under, key=lambda part: len(part.read_path), default=None)
+        if owner is None:
+            return ""
+        holding = self._scenarios_file_holding(owner) if is_story_map_file(self._path) else self
+        if holding is None:
+            return ""
+        try:
+            section = SectionLines(self._text_of(holding._path), holding._line_headed(owner))
+        except StoryMapEditRefused:
+            return ""
+        unread = section.given_not_read(read_path[len(owner.read_path) + 1:].split("/")[0])
+        return f"{holding.file} {unread.said}" if unread is not None else ""
+
     def save_notes(self, story: Story, notes: str) -> StoryMap:
         """Save notes as what story's scenarios file says under its heading, its Domain terms and Evidence among them
         (``save_described``)."""

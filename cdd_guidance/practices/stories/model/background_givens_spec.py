@@ -209,6 +209,41 @@ with description("the givens of a Background") as self:
             expect(self.changed_files).to(equal([]))
 
 
+with description("a Background whose realization block sets up several givens") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        files = dict(FILES)
+        files[SCENARIOS] = files[SCENARIOS].replace("### Behaviors", "### Background\n\n*Given* a stocked Shop  \n*Given* a Clerk\n\n```realization\nshop = Shop()\nclerk = Clerk()\n```\n\n### Behaviors", 1)
+        self.changed = GivensChanged(("step.remove", f"{SHARED}/step-2", {}), files=files)
+
+    with after.all:
+        self.made.remove()
+
+    with it("should keep that block once one of them is taken out, and tell each of its lines by its number"):
+        file, *told = self.changed.answer["code_left"].splitlines()
+        lines = self.changed.text[SCENARIOS].splitlines()
+        expect([file, *told]).to(equal([SCENARIOS, *(f"{lines.index(line) + 1}: {line}" for line in ("shop = Shop()", "clerk = Clerk()"))]))
+
+
+with description("a Background whose givens are written in marks no step is read by") as self:
+    with before.all:
+        self.made = SPEC_FOLDERS.since()
+        self.files = dict(FILES)
+        self.files[SCENARIOS] = self.files[SCENARIOS].replace("### Behaviors", "### Background\n\n**Given** a stocked Shop\n\n### Behaviors", 1)
+        self.shop = Shop(self.files)
+        self.refused = [_refused(self.shop, "background.remove", SHARED), _refused(self.shop, "story.new_background", STORY, name="background", givens=["Given a Clerk"])]
+
+    with after.all:
+        self.made.remove()
+
+    with it("should be refused with the line of its first given and how to write it, whichever tool asks"):
+        number = self.files[SCENARIOS].splitlines().index("**Given** a stocked Shop") + 1
+        expect([said for said in self.refused if f"line {number}, `**Given** a stocked Shop`" not in said or "`*Given* a stocked Shop`" not in said]).to(be_empty)
+
+    with it("should leave the scenarios file as it was"):
+        expect(self.shop.text(SCENARIOS)).to(equal(self.files[SCENARIOS]))
+
+
 with description("a Background") as self:
     with before.all:
         self.made = SPEC_FOLDERS.since()

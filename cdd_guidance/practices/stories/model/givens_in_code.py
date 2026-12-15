@@ -54,6 +54,14 @@ class Edits:
     def write(self, start: int, end: int, written: str) -> None:
         self._made.append((start, end, written))
 
+    def take_out(self, start: int, end: int) -> None:
+        """Take out the stretch from start to end, with any stretch taken out already that it shares text with: the line
+        that closes a given and opens the one chained onto it, as in ``}).and("the till is open", () => {``, is a line
+        of both."""
+        shared = [made for made in self._made if not made[2] and made[0] < end and start < made[1]]
+        self._made = [made for made in self._made if made not in shared]
+        self.write(min([start, *(first for first, _, _ in shared)]), max([end, *(last for _, last, _ in shared)]), "")
+
     @property
     def text(self) -> str:
         """The text as the edits leave it."""

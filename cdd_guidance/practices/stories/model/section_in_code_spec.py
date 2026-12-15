@@ -28,6 +28,11 @@ def _left(adapter: type, block: str, operation: str, /, **arguments) -> str:
     return ""
 
 
+CLERK_BLOCK = """    with background.each:
+        with given("a Clerk"):
+            clerk = Clerk()
+
+"""
 OWN_ALONE = """
 with story("Buy"):
     with scenario("One"):
@@ -60,6 +65,34 @@ story("Buy", () => {
     given("a Clerk", () => { clerk(); });
   });
 });
+"""
+CHAINED_ON_CLOSING = """
+story("Buy", () => {
+  background(({ given }) => {
+    given("a Shop", () => {
+      shop();
+    }).and("a till", () => {
+      till();
+    });
+
+    scenario("One", () => {});
+  });
+});
+"""
+ALL_AND_EACH = """
+with story("Buy"):
+    with background.all:
+        with given("a Shop"):
+            shop = Shop()
+        with and_("a till"):
+            till = Till()
+
+    with background.each:
+        with given("a Clerk"):
+            clerk = Clerk()
+
+    with scenario("One"):
+        pass
 """
 EACH = """
 story("Buy", () => {
@@ -107,6 +140,26 @@ with description("a story's Background in a story test") as self:
 
         with it("should keep a chained one the scenarios file never said, and tell it"):
             expect(_left(TypeScriptStoryMap, ONE_LINE, "given_taken", given=SHOP, chained=[], kept=["a Clerk"])).to(contain("is chained onto 'a Shop'"))
+
+    with context("whose given closes on the line that opens the one chained onto it, scenarios in its block"):
+        with it("should be taken out whole, its scenarios kept and none of their lines told as taken"):
+            taken = {"name": "background", "givens": [SHOP, SaidGiven("a till", (1, 1))]}
+            expect(_edited(TypeScriptStoryMap, CHAINED_ON_CLOSING, "background_taken", **taken)).to(equal('story("Buy", () => {\n  scenario("One", () => {});\n});'))
+            span = SpanAsRead(CHAINED_ON_CLOSING.strip("\n").split("\n"), TypeScriptStoryMap().writing)
+            expect([line.strip() for _, line in SectionInCode(span, is_scenario=False).code_taken("background_taken", taken)]).to(equal(["shop();", "till();"]))
+
+    with context("written as an `all` and an `each`, which the scenarios file says as one"):
+        with it("should have a given of the second taken out of it, the block too when it says no other"):
+            expect(_edited(PythonStoryMap, ALL_AND_EACH, "given_taken", given=CLERK, chained=[], kept=["a Shop", "a till"])).to(equal(ALL_AND_EACH.strip("\n").replace(CLERK_BLOCK, "")))
+
+        with it("should have a given of the second reworded there"):
+            expect(_edited(PythonStoryMap, ALL_AND_EACH, "given_said", given=CLERK, text="two Clerks", others=["a Shop", "a till"])).to(equal(ALL_AND_EACH.strip("\n").replace("a Clerk", "two Clerks")))
+
+        with it("should be taken out whole, both blocks"):
+            expect(_edited(PythonStoryMap, ALL_AND_EACH, "background_taken", givens=[SHOP, SaidGiven("a till", (1, 1)), CLERK])).to(equal('with story("Buy"):\n    with scenario("One"):\n        pass'))
+
+        with it("should be left and told for a given neither says"):
+            expect(_left(PythonStoryMap, ALL_AND_EACH, "given_taken", given=SaidGiven("a Guard", (2, 0)), chained=[], kept=["a Shop", "a till"])).to(contain("a Guard"))
 
     with context("that says when it runs, a comment a person wrote above the scenario after it"):
         with it("should be taken out, the comment kept"):

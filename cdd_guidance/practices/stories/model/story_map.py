@@ -52,6 +52,7 @@ from .outline_runs import OutlineRuns, scenario_path_of
 from .story_names_in_code import StoryNamesInCode
 from .story_notes import NotesListing
 from .givens_in_code import SaidGiven
+from .code_taken import CodeTaken, code_told
 from .scenario_code_taken import ScenarioCodeTaken
 from .story_calls import says_no_code
 from .story_test_left import StoryTestLeft
@@ -209,14 +210,15 @@ class StoryNodeNotFound(LookupError):
     names each file of the project the knowledge graph holds a node of that kind at that path from, such as the
     scenarios file a scenario is written in when a tool named it by the story map, which holds no scenario; astray names
     each scenarios file that holds the scenarios of the story the path lies under in a folder the story's path on the
-    map does not lead to (*ScenariosFileAstray*), so the graph reads them as a story no map holds."""
+    map does not lead to (*ScenariosFileAstray*), so the graph reads them as a story no map holds; not_read says the line
+    its scenarios file writes a given of the background on in marks no step is read by (*GivenNotRead*)."""
 
     def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None, astray: "List[ScenariosFileAstray] | None" = None,
-                 nearest: "PathsUnderNearest | None" = None) -> None:
+                 nearest: "PathsUnderNearest | None" = None, not_read: str = "") -> None:
         held = ", ".join(held_in or [])
         told = [f"{held} holds it: name it by {held}"] if held else []
         near = [nearest.said] if nearest is not None and nearest.paths else []
-        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or []), *near]))
+        super().__init__("; ".join([f"no {kind.__name__} {node!r} on its story map", *told, *(each.said for each in astray or []), *([not_read] if not_read else near)]))
         self.node = node
         self.kind = kind
         self.held_in = list(held_in or [])
@@ -366,7 +368,7 @@ class StoryNode(PersistentNode, ABC):
             found = None
         if not isinstance(found, cls):
             opened = shown.opened
-            raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path))
+            raise StoryNodeNotFound(read_path, cls, opened.files_holding(read_path, cls), opened.scenarios_files_astray(read_path), shown.paths_under_nearest(read_path), opened.given_not_read(read_path))
         return found
 
     @property
@@ -600,9 +602,11 @@ class StoryNode(PersistentNode, ABC):
                 self, "remove", f"{held.file} line {held.number}, `{held.line.strip()}`, which a person wrote in the scenario outside its steps, would be lost: "
                 "move what you keep out of the scenario, or ask again with with_code true to take it out too"
             )
-        saved = remove()
-        code = code_told(taken.by_file)
-        return saved.opened.code_taken_told(code) if code else saved
+        return self._code_taken(taken.by_file).told_by(remove())
+
+    def _code_taken(self, losing: List[Tuple[str, List[Tuple[int, str]]]]) -> CodeTaken:
+        """What an edit about to be made takes out of each story test of losing, by its lines' numbers there."""
+        return CodeTaken(self.persisted_on.file_texts, self._source_root, losing)
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
@@ -639,7 +643,7 @@ class StoryNode(PersistentNode, ABC):
         try:
             rendered = written._span_rendered(format_name, place, operation, arguments)
         except StoryTestLeft as refused:
-            raise refused.counted_from(written.span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line)
+            raise refused.counted_in((place or node.source).file, written.span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line)
         if not rendered:
             return False
         written.names_declared(place, operation)
@@ -1203,7 +1207,7 @@ class Example(StoryNode):
             return []
         formats = [format for format in self.formats_active if Format(format).is_code]
         steps = {format: self.scope.runs_in(format).steps_saying(self, column) for format in formats}
-        return _code_written_in([block for format, saying in steps.items() for step in saying for block in self.story_map.opened.story_test_blocks(step.read_path, format)])
+        return code_told(_code_written_in([block for format, saying in steps.items() for step in saying for block in self.story_map.opened.story_test_blocks(step.read_path, format)]))
 
     def edit_description(self, description: str) -> "StoryMap":
         """An example's row holds no description, so none is kept: refused with StoryMapEditRefused, and no tool offers
@@ -1643,17 +1647,17 @@ class Step(CodeHeld):
     def remove(self) -> "StoryMap":
         """Take this step, with the And and But lines chained onto it, off its scenario or background, in its scenarios
         file and in each story test, the code of the other steps kept; return the story map. Each link from another
-        practice's file to a step after it is rewritten to the step's new place. The only given of a background is
-        refused with StoryMapEditRefused: background.remove takes the background out."""
+        practice's file to a step after it is rewritten to the step's new place. A given's realization block that sets up
+        other givens too stays, and ``code_left`` names its lines: take out those that set up this one. The only given of a
+        background is refused with StoryMapEditRefused: background.remove takes the background out."""
         if isinstance(self._held_in, Background):
             return self._held_in.save_given_taken(self)
-        code = self._code_taken_with_it()
-        saved = super().remove()
-        return saved.opened.code_taken_told(code) if code else saved
+        taken = self._code_taken(self._code_written_with_it())
+        return taken.told_by(super().remove())
 
-    def _code_taken_with_it(self) -> List[str]:
+    def _code_written_with_it(self) -> List[Tuple[str, List[Tuple[int, str]]]]:
         """The code people wrote in it, and in the steps chained onto it, in each story test that writes them, under the
-        story test (``code_told``): what a removal takes with it."""
+        story test: what a removal takes with it."""
         return _code_written_in([block for parts in self._code_blocks_of([self]).values() for held in parts for block in held])
 
     @mcp
@@ -2109,17 +2113,13 @@ def _background_said(change: NodeChange) -> Dict[str, Any]:
     return {"name": change.node_name, "givens": [SaidGiven(words) for words in givens_said(change)]}
 
 
-def _code_written_in(blocks: List["StoryTestBlock"]) -> List[str]:
-    """The code people wrote in blocks, each a step in a story test, under the story test (``code_told``)."""
+def _code_written_in(blocks: List["StoryTestBlock"]) -> List[Tuple[str, List[Tuple[int, str]]]]:
+    """Each story test that writes one of blocks, each a step, beside the code people wrote in them, by its lines'
+    numbers there."""
     written: Dict[str, Dict[int, str]] = {}
     for block in blocks:
         written.setdefault(block.file, {}).update({block.line + at: line for at, line in enumerate(block.text) if not says_no_code(line)})
-    return code_told([(file, sorted(lines.items())) for file, lines in written.items()])
-
-
-def code_told(losing: List[Tuple[str, List[Tuple[int, str]]]]) -> List[str]:
-    """Each story test of losing that loses lines, with those lines by their numbers there, as an answer says them."""
-    return ["\n".join([file, *(f"{number}: {line.strip()}" for number, line in lines)]) for file, lines in losing if lines]
+    return [(file, sorted(lines.items())) for file, lines in written.items()]
 
 
 @agent_toolset
@@ -2181,9 +2181,8 @@ class Background(CodeHeld):
         in each story test; return the story map."""
         givens = _step_lines(self.steps)
         said = [SaidGiven(step.words_in_code, self.place_of(step)) for step in givens]
-        code = self._code_lost("background_taken", {"name": self.recorded_name, "givens": said})
-        saved = self._save_in_its_section(lambda lines: lines.taken())
-        return saved.opened.code_taken_told(code) if code else saved
+        taken = self._code_taken(self._code_lost("background_taken", {"name": self.recorded_name, "givens": said}))
+        return taken.told_by(self._save_in_its_section(lambda lines: lines.taken()))
 
     @mcp
     @agent_tool
@@ -2212,22 +2211,23 @@ class Background(CodeHeld):
         lines, taken = _step_lines(self.steps), _step_lines([given])
         if len(taken) == len(lines):
             raise StoryMapEditRefused(given, "remove", "a background says at least one given, and this is its only one: background.remove takes the background out")
-        opened, code = self.story_map.opened, self._code_of(given)
-        followed = opened.links_followed()
-        saved = followed.saved_with(lambda: self._save_in_its_section(lambda written: written.givens_taken(lines.index(given), len(taken))))
-        return saved.opened.code_taken_told(code) if code else saved
+        code = self._code_taken(self._code_of(given))
+        followed, left = self.story_map.opened.links_followed(), []
+        saved = followed.saved_with(lambda: self._save_in_its_section(lambda written: left.extend(written.givens_taken(lines.index(given), len(taken)))))
+        told = code.told_by(saved)
+        # The set-up of several givens is one block, so no tool knows which of its lines set up the one taken out.
+        return told.opened.code_left_told(code_told([(self.file, left)])) if left else told
 
-    def _code_of(self, given: "Step") -> List[str]:
+    def _code_of(self, given: "Step") -> List[Tuple[str, List[Tuple[int, str]]]]:
         """The code people wrote in given, and in what is chained onto it, in each story test its removal is written in:
         each story test with the lines it loses, by their numbers there."""
         taken = _step_lines([given])
         words = [step.words_in_code for step in taken]
         return self._code_lost("given_taken", self._taking(SaidGiven(words[0], self.place_of(given)), words[1:], self.words_beside(taken)))
 
-    def _code_lost(self, operation: str, arguments: Dict[str, Any]) -> List[str]:
+    def _code_lost(self, operation: str, arguments: Dict[str, Any]) -> List[Tuple[str, List[Tuple[int, str]]]]:
         """The code people wrote that operation would take out of each story test it is written in, under the story test."""
-        losing = [(place.file, self.parent.code_taken_from(node, place, operation, arguments)) for node, place in self.story_map.opened.code_places_written(self.parent)]
-        return code_told(losing)
+        return [(place.file, self.parent.code_taken_from(node, place, operation, arguments)) for node, place in self.story_map.opened.code_places_written(self.parent)]
 
     def place_of(self, given: "Step") -> Tuple[int, int]:
         """The given of its own that given is, or is chained onto, counted from 1, and given's place in its chain, 0 for
@@ -3861,7 +3861,8 @@ class StoryMap(StoryNode, FormatAdapter):
     def code_left(self) -> str:
         """Each line of code a person wrote in a step whose words a cell of an example changed (``Example.edit_field``),
         under its story test and its line there, since no tool changes it and it may still use the value the cell held;
-        empty on every other answer."""
+        and each line of the realization block that set up several givens together, under its scenarios file, when one of
+        them is taken out (``Step.remove``), since it may set up that one; empty on every other answer."""
         return self.opened.code_left
 
     def for_chat(self, call: ToolCall) -> object:
