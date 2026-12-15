@@ -533,14 +533,19 @@ class CodeIndex:
         """The operations the class declared owns, in the order the read added them."""
         return [edge.child for edge in self._reading.graph.edges.from_parent("owns", declared) if edge.child.type == "Operation"]
 
-    def span_of(self, member: Node) -> CodeSpan:
-        """The member's own code, the class that declares it, the type hint of each of its parameters, and how an object
+    def span_of(self, member: Node, written: list[str] | None = None) -> CodeSpan:
+        """The member's own code, as its node read it, or written, the lines its file now holds of it, the class that declares it, the type hint of each of its parameters, and how an object
         it builds is reached: in the constructor for a constructor or a field, whose initializer runs as its object is
         built, else on each call."""
-        text = CodeSpan.code_of(member.source.text) if member.source.file else ""
+        text = CodeSpan.code_of("".join(written) if written is not None else member.source.text) if member.source.file else ""
         typed = {edge.child.name: str(edge.child.get_fact("type_hint") or "") for edge in self._reading.graph.edges.from_parent("hasParameter", member)}
         builds = member.name in CONSTRUCTOR_NAMES or (member.type == "Property" and not member.get_fact("is_property"))
         return CodeSpan(text, self.class_declaring(member), typed, creates=CREATED_IN_THE_CONSTRUCTOR if builds else CREATED_ON_EACH_CALL)
+
+    @staticmethod
+    def span_after(before: list[str], line: str) -> CodeSpan:
+        """line alone, written in no class, read after the lines before it, which make the locals it names."""
+        return CodeSpan(CodeSpan.code_of(line), before=CodeSpan.code_of("".join(before)))
 
     def file(self, relative: str, imports: list[ClassReference] | None = None) -> CodeFile:
         """The file at relative, from the source root, as its code names things. A production file's imports are those

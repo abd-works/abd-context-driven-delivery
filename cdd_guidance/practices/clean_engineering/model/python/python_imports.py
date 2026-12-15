@@ -194,7 +194,7 @@ def _names_read(tree: ast.AST) -> set[str]:
     """Each name tree reads: the names of its expressions, and those its type annotations write as text, such as
     `"Ledger"` or `list["Line"]`, which Python reads only once the annotation is."""
     read = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
-    for annotation in _annotations(tree):
+    for annotation in annotations_of(tree):
         for text in (node.value for node in ast.walk(annotation) if isinstance(node, ast.Constant) and isinstance(node.value, str)):
             try:
                 read |= {node.id for node in ast.walk(ast.parse(text, mode="eval")) if isinstance(node, ast.Name)}
@@ -203,7 +203,8 @@ def _names_read(tree: ast.AST) -> set[str]:
     return read
 
 
-def _annotations(tree: ast.AST) -> Iterator[ast.expr]:
+def annotations_of(tree: ast.AST) -> Iterator[ast.expr]:
+    """Each type annotation tree writes: of a parameter, an answer, or a variable."""
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns is not None:
             yield node.returns

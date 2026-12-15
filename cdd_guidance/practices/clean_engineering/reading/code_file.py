@@ -280,10 +280,17 @@ class SpanReach:
             named = _named(member.name).search(self._code, start, max(start, end))
             self._named_at.append(named.start() if named is not None else start)
 
+    def place_at(self, at: int) -> None:
+        """Place each member found since the last one placed at at, where its code names it."""
+        self._named_at.extend([at] * (len(self.members) - len(self._named_at)))
+
+    def places_of(self, member: "Node") -> list[int]:
+        """Each place in the span's code that names member, the object it reaches it on being of member's class."""
+        return [at for found, at in zip(self.members, self._named_at) if found is member]
+
     def named_on(self, member: "Node", first_line: int) -> EdgeFacts:
         """The fact of the lines the code names member on, numbered from first_line, the line the code starts on."""
-        placed = (at for found, at in zip(self.members, self._named_at) if found is member)
-        return _lines_fact(self._code, placed, first_line)
+        return _lines_fact(self._code, self.places_of(member), first_line)
 
     def looked_up_unreached(self, reached: "list[Node]") -> list[str]:
         """Each member the span's code looked up on a class and reached none of reached by, as `Class.name`: one no
@@ -804,6 +811,8 @@ class _Step(NamedTuple):
 
     kind: str
     text: str
+    # Where the code writes the member's name; unused for a call or an item.
+    at: int = -1
 
 
 class _Chain(NamedTuple):
@@ -1452,6 +1461,9 @@ class _ChainWalk:
         self._end = chain.end
         self._found = found
         self._value, self._at, self._reach = span.heads.typed(chain.head, chain.steps, found, chain.start)
+        if found is not None:
+            # What the chain's first name reaches is named before any member a step reaches.
+            found.place_named(chain.start, chain.end)
         called = bool(self._steps) and self._steps[0].kind == "call"
         self._cause = self._unjoined.of_head(chain.head, called) if self._value is None else OTHERWISE
 
@@ -1488,7 +1500,7 @@ class _ChainWalk:
         if step.kind == "call" or value.of is None:
             self._end_on(value, step, calls)
             return False
-        self._member_step(value, step.text, calls)
+        self._member_step(value, step, calls)
         return True
 
     def _took_from_mapping(self, held: Typed, name: str, calls: bool) -> bool:
@@ -1534,13 +1546,16 @@ class _ChainWalk:
         that share no base, whose member each of those classes declares is still reached."""
         if self._found is not None and step.kind == "member" and value.kinds:
             self._span.reach_member(self._found, value, step.text, None, self._reach, calls)
+            self._found.place_at(step.at)
         self._cause = ON_OUTSIDE_OBJECTS if value.is_many else OTHERWISE
 
-    def _member_step(self, value: Typed, name: str, calls: bool) -> None:
-        """Reach the member called name on value's class, and go on with what it answers."""
+    def _member_step(self, value: Typed, step: _Step, calls: bool) -> None:
+        """Reach the member step names on value's class, where the code names it, and go on with what it answers."""
+        name = step.text
         member = self._members.member_of(value.of, name)
         if self._found is not None:
             self._span.reach_member(self._found, value, name, member, self._reach, calls)
+            self._found.place_at(step.at)
         answer = self._members.answer_of(value, name, member, calls)
         if answer is None and value.family and member is None and not calls:
             answer = self._members.held_by_extending(value.of, name)
@@ -1681,7 +1696,7 @@ def _chain_at(code: str, start: int) -> "_Chain | None":
             member = _IDENTIFIER.match(code, dot)
             if member is None:
                 break
-            steps.append(_Step("member", member.group(0)))
+            steps.append(_Step("member", member.group(0), member.start()))
             position = member.end()
         elif character == "!" and code[position + 1:position + 2] in ("[", "("):
             position += 1

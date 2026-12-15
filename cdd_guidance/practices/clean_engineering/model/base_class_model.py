@@ -28,7 +28,7 @@ from harness.guidance.practice_formats import FormatAdapter
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.base_imports import BaseImports
 from cdd_guidance.practices.clean_engineering.model.class_move import ClassMove
-from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences
+from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences, KeptCalls
 from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
@@ -279,22 +279,53 @@ class OoadClass(OoadNode):
     @persisted
     def rename_member(self, member: str, name: str) -> OoadClass:
         """Call the property or operation at member, its path as the knowledge graph holds it, name: its card and its
-        declaration rendered again with the member's new name by each format's adapter, and each line of code that calls
-        or reads it, in its own class or any other file, as the graph's edges to it keep them (*ClassReferences*
-        ``callers_of``), written with name; answer the class (``PersistentNode.rendered``)."""
+        declaration rendered again with the member's new name by each format's adapter, and each place in code that calls
+        or reads it on an object of this class, in its own class or any other file, as the graph's edges to it keep them
+        (*ClassReferences* ``callers_of``), written with name; answer the class (``PersistentNode.rendered``). A line
+        that reaches the name on several objects, none of which the code says is of this class, is refused before any
+        line is written (*CallNotTold*)."""
         held = self._member_at(member)
-        references = ClassReferences(self)
-        callers, old = references.callers_of(held), held.name
+        # Asked before any line is written, so a call the code does not tell apart refuses the rename.
+        callers, old = self.references.callers_of(held), held.name
         renamed = self._member_rendered("rename_member", member=member, name=name)
-        references.callers_renamed(callers, old, name)
+        if Format(self.lines_format).is_code:
+            self.references.callers_renamed(callers, old, name)
         return renamed
 
+    def _rendered_in(self, format: str, change: NodeChange) -> bool:
+        """Write change in format, as the base node does; a member renamed on the class's card has its callers in
+        format's code renamed with its declaration there, so no code calls a name before a class declares it."""
+        if change.operation != "rename_member" or not Format(format).is_code:
+            return super()._rendered_in(format, change)
+        old = change.named_before["member"]
+        declared = next((each for each in self._code_members() if each.name == old), None)
+        callers = self.references.callers_of(declared) if declared is not None else {}
+        if not super()._rendered_in(format, change):
+            return False
+        self.references.callers_renamed(callers, old, change.arguments["name"])
+        return True
+
     def references_renamed(self, format: str, old: str, new: str) -> None:
-        """Write new in place of old on each line of format's code that names the class, as the base node does, on
-        each import of it in every file that imports it, so no file is left importing a name its module no longer
-        declares, and have the graph read each other file written again (*ClassReferences* ``renamed``)."""
+        """Write new in place of old wherever format's code names the class: each import of it, in every file that
+        imports it, and each use an import gives that name, so no file is left naming a class its module no longer
+        declares; then have the graph read each other file written again (*ClassReferences* ``renamed``)."""
         if Format(format).is_code:
-            ClassReferences(self).renamed(format, old, new)
+            self.references.renamed(format, old, new, self.code_references_in(format))
+
+    def _lines_in_change_file(self, edit: str) -> Any:
+        """Its lines in the file its tools named it by, as the base node takes them; for a rename, once every code file
+        that names the class can be read, so one left half written refuses the rename before any line is written
+        (*UnreadableSource*)."""
+        if edit == "rename":
+            references = self.references
+            for format in references.code_formats:
+                references.lines_renamed(format, self.name, self.name, self.code_references_in(format))
+        return super()._lines_in_change_file(edit)
+
+    @property
+    def references(self) -> ClassReferences:
+        """The places in other code that name this class or its members (*ClassReferences*)."""
+        return ClassReferences(self._graph_node, self._source_root, self.persisted_on)
 
     @mcp
     @agent_tool
@@ -816,16 +847,19 @@ class OoadClass(OoadNode):
         """Have the graph read this class's members again from the code that declares it, just rendered, as a read of
         the code holds them (``MovedInGraph.parts_read_again``): each member keeps the places other files give it, such
         as its line on the class's card, under the name the edit gives it (``NodeChange.named_before``), so the class
-        code declares a block of another practice as takes the edit too."""
+        code declares a block of another practice as takes the edit too, and the calls other code makes of it
+        (*KeptCalls*)."""
         node = self._graph_node
         renamed = {arguments["named_before"]["member"]: self._renamed_to(arguments)} if self._renamed_to(arguments) else {}
         elsewhere = {renamed.get(member.name, member.name): member.other_places for member in self._code_members()}
+        calls = KeptCalls(self.persisted_on, self._code_members())
         if not moved.parts_read_again(node, _MEMBER_KINDS):
             raise OwnLinesNotWritten(self, "read_again")
         for member in self._code_members():
             for place in elsewhere.get(member.name, []):
                 member.written_at(place)
         self._other_members_joined()
+        calls.given_to(self._code_members(), renamed)
         self._members_taken()
 
     def _members_taken(self) -> None:

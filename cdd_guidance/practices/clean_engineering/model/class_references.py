@@ -1,80 +1,141 @@
-"""ClassReferences. The lines of other code that name a class or one of its members, which a rename of either writes the
-new name on: each import of the class, by the file it is declared in and every file that imports it from there, and
-each line that calls or reads a member, as the knowledge graph's edges to the member keep it (``named_on``)
-(card 971e99fb3a85)."""
+"""ClassReferences. Where other code names a class or one of its members, which a rename of either writes the new name
+on: each import of the class, by the file it is declared in and every file that imports it from there, with each use
+the import gives the name to; and each place that calls or reads a member on an object of the class, found again by the
+reading that linked the call, on the lines the knowledge graph's edges to the member keep (``named_on``)
+(cards 971e99fb3a85, 41d08e1e8288 and f0c75b025be9)."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Any, Iterable
 
+from cdd_guidance.practices.clean_engineering.model.code_names import CodeNames, CodePlace
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
-from cdd_guidance.practices.source_code import ClassReference, ScriptImports
-from harness.graph.named_lines import NamedLines
+from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
-    from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex
+    from harness.graph.edge import Edge
     from harness.graph.graph import Node
+    from harness.graph.location import Location
 
+_CLEAN_ENGINEERING = "clean_engineering"
+_IS_A = "isA"
+# The kinds of node whose own code the practice reads for what it calls.
+_MEMBERS = ("Operation", "Property")
 # The facts a read of the code keeps of what each production file imports: on each folder, by file, and on the
 # practice's root, for a file in no folder read, by file with the module that holds it.
 _IMPORTED_BY_FILE = "imported_classes_by_file"
 _IMPORTED_OUTSIDE = "imported_classes_outside"
 
 
+class CallNotTold(ValueError):
+    """A line reaches a member on one of several objects by one name, and the code does not say which object is of the
+    class, so a rename would break one call or another; nothing is written. It names the line and the member."""
+
+    def __init__(self, file: str, line: int, name: str, owner: str) -> None:
+        super().__init__(f"{file} line {line} reaches .{name} on more than one object, and the code does not say which is of {owner}; give the object a type, or put the calls on lines of their own")
+
+
+class KeptCalls:
+    """The edges between members, a class's members, and the code that calls them or that they call, every practice's,
+    which a read of the members again from their file would drop with them (``MovedInGraph.parts_read_again``), so a
+    member renamed after any other edit of its class would leave its callers naming the old one."""
+
+    def __init__(self, persisted_on: Any, members: "list[Node]") -> None:
+        held = {id(member): member.name for member in members}
+        self._edges: list[tuple[Any, Edge, str, str]] = []
+        for practice in persisted_on.practices.opened.values():
+            index = practice.reading.in_graph.edge_index
+            for edge in dict.fromkeys(edge for member in members for edge in (*index.reaching(member), *index.leaving(member))):
+                # A direct edge hangs a node under another, which the read of the members records again.
+                if edge.display == "relationship":
+                    self._edges.append((practice.reading.graph.edges, edge, held.get(id(edge.parent), ""), held.get(id(edge.child), "")))
+
+    def given_to(self, members: "list[Node]", renamed: dict[str, str]) -> None:
+        """Record each edge again on the one of members that stands in the place of the member it joined, under the name
+        renamed gives that member; an edge of a member that is gone is dropped."""
+        by_name = {member.name: member for member in members}
+        for edges, edge, parent, child in self._edges:
+            ends = [by_name.get(renamed.get(name, name)) if name else node for node, name in ((edge.parent, parent), (edge.child, child))]
+            if None not in ends:
+                edges.relate(edge.kind, *ends, dict(edge.facts))
+
+
 class ClassReferences:
-    """The lines of other code that name oclass, a class standing on its node of the knowledge graph, or one of its
-    members."""
+    """The places in other code that name the class node is, or one of its members: root is the project's folder, and
+    persisted_on what an edit of the class works on, its files' texts, the graph's practices and its reads."""
 
-    def __init__(self, oclass: "OoadClass") -> None:
-        self._class = oclass
-        self._node = oclass._graph_node
+    def __init__(self, node: "Node", root: Path, persisted_on: Any) -> None:
+        self._node = node
+        self._root = Path(root)
+        self._persisted_on = persisted_on
+        self._texts = persisted_on.file_texts
 
-    ## the class's imports
+    @property
+    def code_formats(self) -> list[str]:
+        """The code formats the class is declared in."""
+        return [format for format in self._places if Format(format).is_code]
 
-    def renamed(self, format: str, old: str, new: str) -> None:
-        """Write new in place of old, the class's name, on each line of format's code that names it, as the graph's
-        edges to it keep them (``PersistentNode.code_references_in``), and on each import of it: in every file that
-        imports it from the file declaring it, or from a file that imports it in turn, as the read of the code keeps
-        each production file's imports, and in each file those edges name, such as a spec, whose imports bring it in;
-        then have the graph read again each other file written (``_read_again``)."""
-        named = self._class.code_references_in(format)
+    ## the class's name
+
+    def renamed(self, format: str, old: str, new: str, named: dict[Path, set[int]]) -> None:
+        """Write new in place of old, the class's name, wherever format's code names the class (``lines_renamed``);
+        then have the graph read again each other file written (``_written``)."""
+        self._written(self.lines_renamed(format, old, new, named))
+
+    def lines_renamed(self, format: str, old: str, new: str, named: dict[Path, set[int]]) -> dict[Path, list[str]]:
+        """The lines of each file of format's code that may name the class, with new in place of old wherever it does
+        (*CodeNames* ``class_renamed``): the file that declares it, every file that imports it from there, or from a
+        file that imports it in turn, as the read of the code keeps each production file's imports, and each of named,
+        the lines the graph's edges to the class keep, by file, for a file that names it by no import. Nothing is
+        written, so a file that does not parse refuses the rename (*UnreadableSource*) with every file as it was."""
         declared = self._declared_in(format)
-        if declared is not None:
-            for file in self._importers(old, declared, named):
-                named.setdefault(self._root / file, set()).update(self._import_lines(file, old))
-        before = self._texts_of(named)
-        NamedLines(self._texts).renamed_on({file: numbers for file, numbers in named.items() if numbers}, old, new)
-        self._read_again(before)
+        importers, passing = self._importers(old, declared, named) if declared is not None else ([], set())
+        files = dict.fromkeys([*named, *(self._root / file for file in importers), *([self._root / declared] if declared else [])])
+        return {file: self._names(file).class_renamed(old, new, passing, named.get(file, ())) for file in files}
 
     def _declared_in(self, format: str) -> str | None:
         """The file of format's code that declares the class, by its path from the project; none when none does."""
-        place = self._node.places.get(format)
+        place = self._places.get(format)
         return place.file if place is not None and Format(format).is_code else None
 
-    def _importers(self, old: str, declared: str, named: dict[Path, set[int]]) -> list[str]:
-        """Each file whose imports bring in old from declared, or from another such file, which may pass it on: those
-        the read kept the imports of, and of the files named, those whose text imports it."""
+    @property
+    def _places(self) -> dict[str, "Location"]:
+        """Where the class is written, by format: for a node of another practice a class of the code is (``isA``), such
+        as a DDD building block, where the class is too."""
+        classes = [edge.child for edge in self._persisted_on.edges.from_parent(_IS_A, self._node)]
+        return {format: place for each in (*classes, self._node) for format, place in each.places.items()}
+
+    def _importers(self, old: str, declared: str, named: dict[Path, set[int]]) -> tuple[list[str], set[str]]:
+        """Each file whose imports bring in old from declared, or from another such file that passes it on under that
+        name; and declared with every file that passes it on. They are those the read kept the imports of, and of the
+        files named, those whose text imports it."""
         kept = self._kept_imports(old)
         for file in named:
             relative = file.relative_to(self._root).as_posix()
             if relative not in kept:
-                kept[relative] = [each for each in ScriptImports("\n".join(self._texts.of(file))).class_references(file, self._root) if each.name == old]
+                kept[relative] = _called(ScriptImports("".join(self._texts.of(file))).class_references(file, self._root), old)
         suffix = PurePosixPath(declared).suffix
-        bringing, found = {declared}, True
-        while found:
-            found = False
-            for file, references in kept.items():
-                if file not in bringing and PurePosixPath(file).suffix == suffix and any(bringing.intersection(each.files()) for each in references):
-                    bringing.add(file)
-                    found = True
-        return sorted(bringing - {declared})
+        # By each file imported from, the files still to be found to import it.
+        waiting = {file: {each for reference in references for each in reference.files()} for file, references in kept.items() if PurePosixPath(file).suffix == suffix}
+        importers, passing, asked = [], {declared}, [declared]
+        while asked:
+            imported = asked.pop()
+            for file in [file for file, sources in waiting.items() if imported in sources and file != declared]:
+                importers.append(file)
+                if file not in passing and self._names(self._root / file).passes_on(old, {imported}):
+                    passing.add(file)
+                    asked.append(file)
+        return sorted(set(importers)), passing
 
     def _kept_imports(self, old: str) -> dict[str, list[ClassReference]]:
-        """The imports called old each production file brings in, as the read of the code keeps them, by file."""
-        in_graph = self._node.practice.reading.in_graph
+        """The imports called old, and the star imports, each production file writes, as the read of the code keeps
+        them, by file."""
+        if self._clean_engineering is None:
+            return {}
+        in_graph = self._clean_engineering.reading.in_graph
         kept: dict[str, list[ClassReference]] = {}
         for folder in folders_of(in_graph):
             by_file = folder.get_fact(_IMPORTED_BY_FILE) if folder.has_fact(_IMPORTED_BY_FILE) else {}
@@ -86,60 +147,114 @@ class ClassReferences:
             kept.setdefault(file, _called(held.get("classes", []), old))
         return {file: references for file, references in kept.items() if references}
 
-    def _import_lines(self, file: str, old: str) -> list[int]:
-        """The lines, counted from 1, of file's import statements that name old."""
-        return ScriptImports("\n".join(self._texts.of(self._root / file))).lines_importing(old, Path(file))
-
     ## a member's callers
 
-    def callers_of(self, member: "Node") -> dict[Path, set[int]]:
-        """The lines of code that call or read member, one of the class's members, by file: each line a graph's edge to
-        it, from any practice, keeps (``named_on``), in a file of a language that declares the class."""
-        suffixes = {Format(format).extension for format in self._node.places if Format(format).is_code}
-        found: dict[Path, set[int]] = {}
-        for practice in self._class.persisted_on.practices.opened.values():
+    def callers_of(self, member: "Node") -> dict[Path, set[CodePlace]]:
+        """Where code calls or reads member, one of the class's members, on an object of the class, by file: for each
+        node a graph's edge to it, from any practice, leaves, in a file of a language that declares the class, the
+        places the code index reads the node's code to reach it at (``_reached_by``), and the one place each line the
+        edge keeps (``named_on``) names it at. A line that names it on several objects, none of which the code says is
+        of the class, is refused (*CallNotTold*)."""
+        suffixes = {Format(format).extension for format in self.code_formats}
+        if self._code_index is not None:
+            # An edit of a member before this one changed the members the index holds, with no read to renew it.
+            self._code_index.forget()
+        found: dict[Path, set[CodePlace]] = {}
+        names: dict[Path, set[CodePlace]] = {}
+        for practice in self._persisted_on.practices.opened.values():
             for edge in practice.reading.in_graph.edge_index.reaching(member):
-                parent = edge.parent
-                if edge.named_on and parent.source is not None and PurePosixPath(parent.source.file).suffix in suffixes:
-                    found.setdefault(self._root / parent.source.file, set()).update(int(line) for line in edge.named_on)
+                source = edge.parent.source
+                if not edge.named_on or source is None or PurePosixPath(source.file).suffix not in suffixes:
+                    continue
+                file = self._root / source.file
+                if file not in names:
+                    names[file] = self._names(file).members_named(member.name)
+                found.setdefault(file, set()).update(self._named_by(edge, member, names[file]))
         return found
 
-    def callers_renamed(self, callers: dict[Path, set[int]], old: str, new: str) -> None:
-        """Write new in place of old where each line of callers reaches it on an object, `.old`, every other character
-        of every file as it was; then have the graph read again each other file written (``_read_again``)."""
-        reached = re.compile(rf"(?<=\.){re.escape(old)}(?![\w$])")
-        before = self._texts_of(callers)
-        for file, numbers in callers.items():
+    def _named_by(self, edge: "Edge", member: "Node", named: set[CodePlace]) -> set[CodePlace]:
+        """Of named, the places of one file that name member's name on an object, those edge's parent names member at."""
+        places = named & self._reached_by(edge, member)
+        told = {place.line for place in places}
+        for line in set(edge.named_on) - told:
+            on_line = {place for place in named if place.line == line}
+            if len(on_line) > 1:
+                raise CallNotTold(edge.parent.source.file, line, member.name, self._node.name)
+            places |= on_line
+        return places
+
+    def _reached_by(self, edge: "Edge", member: "Node") -> set[CodePlace]:
+        """Where the code of edge's parent, as its file now writes it, reaches member, as the code index reads it: all
+        of it, for a member of a class or a function; for a node of another practice, such as a step of a story test,
+        each line the edge keeps, read after the code above it."""
+        caller, index = edge.parent, self._code_index
+        if index is None:
+            return set()
+        held = self._texts.of(self._root / caller.source.file)
+        if caller.practice is self._clean_engineering and caller.type in _MEMBERS:
+            first = caller.source.start_line
+            spans = [(first, index.span_of(caller, held[first - 1: caller.source.end_line]))]
+        else:
+            spans = [(line, index.span_after(held[: line - 1], held[line - 1])) for line in edge.named_on if line <= len(held)]
+        file = index.file(caller.source.file)
+        return {self._placed(held, first, span.text, at) for first, span in spans for at in file.reach_of(span).places_of(member)}
+
+    @staticmethod
+    def _placed(held: list[str], first: int, code: str, at: int) -> CodePlace:
+        """The place in held, a file's lines, of at in code, the code read of its lines from first on, each line of
+        which keeps its place but for the comments left out of it."""
+        start = code.rfind("\n", 0, at) + 1
+        end = code.find("\n", at)
+        line = first + code.count("\n", 0, at)
+        written = code[start: end if end >= 0 else len(code)]
+        moved = held[line - 1].find(written.strip()) - (len(written) - len(written.lstrip()))
+        return CodePlace(line, at - start + moved)
+
+    def callers_renamed(self, callers: dict[Path, set[CodePlace]], old: str, new: str) -> None:
+        """Write new in place of old at each of callers, every other character of every file as it was; then have the
+        graph read again each other file written (``_read_again``). A place on the line that declares the member, whose
+        own name is written by now, is as many characters on as the new name is longer."""
+        shift = len(new) - len(old)
+        written = {}
+        for file, places in callers.items():
             held = self._texts.of(file)
-            after = [reached.sub(new, line) if number in numbers else line for number, line in enumerate(held, 1)]
-            if after != held:
-                self._texts.write(file, after)
-        self._read_again(before)
+            now = [place if held[place.line - 1].startswith(old, place.column) else CodePlace(place.line, place.column + shift) for place in places]
+            written[file] = CodeNames(held, self._relative(file), self._root).written(now, old, new)
+        self._written(written)
 
-    ## the graph read again
+    ## the files written and read again
 
-    def _texts_of(self, files: Iterable[Path]) -> dict[Path, list[str]]:
-        """The text the graph keeps of each of files, other than the one declaring the class, which the graph takes the
-        edit of itself."""
-        own = {self._root / place.file for place in self._node.places.values()}
-        return {file: list(self._texts.of(file)) for file in files if file not in own}
+    def _names(self, file: Path) -> CodeNames:
+        """The names file's code writes, as its language reads them."""
+        from cdd_guidance.practices.clean_engineering.model.python.python_names import PythonNames
 
-    def _read_again(self, before: dict[Path, list[str]]) -> None:
-        """Have the graph read again each file whose text changed from before, so it holds what a read of it gives."""
-        changed = [file for file, text in before.items() if self._texts.of(file) != text]
-        if changed:
+        read = PythonNames if file.suffix == ".py" else CodeNames
+        return read(self._texts.of(file), self._relative(file), self._root)
+
+    def _written(self, written: dict[Path, list[str]]) -> None:
+        """Write each file whose lines changed, then have the graph read again those that do not declare the class,
+        which it takes the edit of itself, so it holds what a read of each gives."""
+        own = {self._root / place.file for place in self._places.values()}
+        changed = [file for file, lines in written.items() if lines != self._texts.of(file)]
+        for file in changed:
+            self._texts.write(file, written[file])
+        if others := [str(file) for file in changed if file not in own]:
             self._texts.write_held()
-            self._class.persisted_on.reads.refresh([str(file) for file in changed], apart=False, checks=False)
+            self._persisted_on.reads.refresh(others, apart=False, checks=False)
+
+    def _relative(self, file: Path) -> str:
+        return file.relative_to(self._root).as_posix()
 
     @property
-    def _texts(self):
-        return self._class.persisted_on.file_texts
+    def _clean_engineering(self) -> Any:
+        """Clean Engineering's practice on the graph, whose reading links the calls; none when it is not open."""
+        return self._persisted_on.practices.opened.get(_CLEAN_ENGINEERING)
 
     @property
-    def _root(self) -> Path:
-        return self._class._source_root
+    def _code_index(self) -> "CodeIndex | None":
+        return self._clean_engineering.reading.code_index if self._clean_engineering is not None else None
 
 
 def _called(references: Iterable, name: str) -> list[ClassReference]:
-    """The references, each kept as a pair of the module and the name, that bring in name."""
-    return [ClassReference(*each) for each in references if ClassReference(*each).name == name]
+    """The references, each kept as a pair of the module and the name, that bring in name, or every name by a star."""
+    return [reference for reference in (ClassReference(*each) for each in references) if reference.name in (name, STAR)]

@@ -217,13 +217,31 @@ A class moved to another code file (`ooad-class.move_to`): its declaration with 
 
 ## ClassReferences
 
-The lines of other code that name a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each line the graph's edges keep, each import of the class in every file that imports it, and the files written read into the graph again (class_references.py).
+Where other code names a class or one of its members, which ooad-class.rename and ooad-class.rename_member write the new name on: each import of the class in every file that imports it with each use the import gives that name, and each place that reaches a member on an object of the class. A file that does not parse, or a line whose objects the code does not tell apart, refuses the rename before any line is written (class_references.py).
 
 ------
 ----
-+ renamed(format: str, old: str, new: str): None
-+ callers_of(member: Node): dict[Path, set[int]]
-+ callers_renamed(callers: dict[Path, set[int]], old: str, new: str): None
++ renamed(format: str, old: str, new: str, named: dict[Path, set[int]]): None
++ callers_of(member: Node): dict[Path, set[CodePlace]]
++ callers_renamed(callers: dict[Path, set[CodePlace]], old: str, new: str): None
+
+## CodeNames
+
+Where one code file's code names a class or a member of an object, never in a comment, in the words of a string, or on another class the file calls by the same name (code_names.py). It reads a brace language; PythonNames reads Python from its syntax tree.
+
+------
+----
++ members_named(name: str): set[CodePlace]
++ passes_on(name: str, files: set[str]): bool
++ class_renamed(old: str, new: str, files: set[str], on_lines: Iterable[int] = ()): list[str]
+
+## KeptCalls
+
+The edges between a class's members and the code that calls them or that they call, held while an edit has the members read again from their file, so a later rename still finds every caller (class_references.py).
+
+------
+----
++ given_to(members: list[Node], renamed: dict[str, str]): None
 
 ## Concept : OoadNode
 
