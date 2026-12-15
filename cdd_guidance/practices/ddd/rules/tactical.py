@@ -12,6 +12,7 @@ from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
 if TYPE_CHECKING:
+    from harness.graph.edge import EdgeIndex
     from harness.graph.graph import Node
     from harness.graph.rule_context import RuleCheckContext
 
@@ -20,6 +21,8 @@ _AGENT_NOUNS = frozenset({"manager", "helper", "processor", "handler", "controll
 _CAMEL = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
 # DDD's code fidelity: a rule only it holds judges a building block whose class has a body, never one at the model.
 _TACTICS = "tactics"
+# What a block refers to another by, in the domain model and through the class it is.
+_REFERENCES = ("dependsOn", "associates")
 
 
 class PrivateMethodNaming(PracticeGraphRule):
@@ -132,6 +135,40 @@ class ExactlyOneRoot(PracticeGraphRule):
             held = sorted({each.name for each in parts})
             return [Finding(node, f"Aggregate '{node.name}' holds {', '.join(held)} and no root; make the one they are reached through its <<Aggregate Root>>.")]
         return []
+
+
+class MembersComposedByRoot(PracticeGraphRule):
+    """An aggregate is entered by its root alone: a building block that refers to an entity inside another aggregate, by a member's type, a return, a call or an association, in the domain model or in code, is reported, naming that aggregate's root. A value object is copied, not reached, so naming its type reaches nothing inside."""
+
+    slug: str = "members-composed-by-root"
+    node_types: tuple[str, ...] = BUILDING_BLOCK_KINDS
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        edges = context.practice.reading.in_graph.edge_index
+        own = edges.direct_parent(node)
+        return [self._reached(node, entity, edges) for entity in self._entities_referred(node, context) if edges.direct_parent(entity) is not own]
+
+    def _entities_referred(self, node: Node, context: RuleCheckContext) -> list[Node]:
+        """The entities this block refers to: the targets of its own dependsOn and associates, and of the class it is
+        (``isA``), each taken as the building block it is."""
+        classes = [node, *context.targets(node, "isA")]
+        referred = [target for each in classes for kind in _REFERENCES for target in context.targets(each, kind)]
+        blocks = [self._block_of(target, context) for target in referred]
+        return list(dict.fromkeys(block for block in blocks if block is not None and block.type == "Entity" and block is not node))
+
+    def _block_of(self, target: Node, context: RuleCheckContext) -> Node | None:
+        """A building block is itself; a class is the block that reaches it by ``isA``, or none."""
+        if target.type in BUILDING_BLOCK_KINDS:
+            return target
+        index = context.practice.reading.in_graph.edge_index
+        return next((edge.parent for edge in index.reaching(target) if edge.kind == "isA"), None)
+
+    def _reached(self, node: Node, entity: Node, edges: EdgeIndex) -> Finding:
+        aggregate = edges.direct_parent(entity)
+        root = next((each for each in edges.direct_children(aggregate) if each.type == "EntityRoot"), None)
+        through = f"its root, {root.name}" if root is not None else "its root"
+        refer_to = root.name if root is not None else "the root"
+        return Finding(node, f"'{node.name}' refers to {entity.name}, which is inside aggregate '{aggregate.name}' and reached only through {through}; refer to {refer_to} and hold {entity.name} by its identity, so the root's rules guard every change to it.")
 
 
 class OneRepositoryPerRoot(PracticeGraphRule):

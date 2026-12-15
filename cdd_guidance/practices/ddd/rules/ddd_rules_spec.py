@@ -29,6 +29,16 @@ _SHOP_MODEL = (
     "+ add(item: str): Cart\n"
 )
 
+# A domain model of two aggregates: Cart composes its lines and holds a value object; Shipment, in another aggregate,
+# refers to Cart's root, to its value object, and to a line inside it.
+_TWO_AGGREGATES_MODEL = (
+    "# Domain Model — Shop\n\n## Sales | custom\n\n### Cart\n\n#### Cart <<Aggregate Root>> <<Entity>>\n\n------\n+ cartId: CartId\n"
+    "+ << composition >> lines: CartLine\n----\n+ add(item: str): Cart\n\n#### CartLine <<Entity>>\n\n------\n+ lineId: LineId\n"
+    "----\n+ reprice(price: Money): void\n\n#### Money <<Value Object>>\n\n------\n+ amount: int\n\n### Shipment\n\n"
+    "#### Shipment <<Aggregate Root>> <<Entity>>\n\n------\n+ shipmentId: ShipmentId\n+ << association >> cart: Cart\n"
+    "+ line: CartLine\n+ cost: Money\n----\n+ send(): void\n"
+)
+
 _ONBOARDING_ROOT = """
 /** <<Aggregate Root>> <<Entity>> */
 export class Onboarding {
@@ -250,6 +260,32 @@ export class Sim {
 
         with it("should say in its installed text that the graph decides it"):
             expect(decided_values(RULES)).to(have_key("decided.exactly_one_root", contain("Checked")))
+
+    with context("members-composed-by-root"):
+        # The pair's two fixtures and the shop's domain model are read once; each example checks what the rule reported.
+        with before.all:
+            self.pair = DddExamplePair("members-composed-by-root")
+            self.shop = RuleFixture(Ddd, {"src/.context/domain-model.md": _TWO_AGGREGATES_MODEL})
+            run = SchemaRuleRun(BY_SLUG["members-composed-by-root"], self.shop.context)
+            self.shop_hits = {node.name: run.node_hits(node) for node in self.shop.context.nodes() if node.type in ("EntityRoot", "Entity", "ValueObject")}
+
+        with it("should flag a root whose code refers to an entity inside another aggregate and accept one that refers to its root"):
+            self.pair.check()
+
+        with it("should name the entity reached and the root it is reached through"):
+            expect(" ".join(self.pair.fault_hits)).to(contain("Shipment", "OrderLine", "its root, Order"))
+
+        with it("should flag a card of the domain model typed by an entity inside another aggregate"):
+            expect(" ".join(self.shop_hits["Shipment"])).to(contain("CartLine", "its root, Cart"))
+
+        with it("should accept a card that refers to an entity inside its own aggregate"):
+            expect(self.shop_hits["Cart"]).to(equal([]))
+
+        with it("should accept a value object of another aggregate, which is copied and not reached"):
+            expect(" ".join(self.shop_hits["Shipment"])).not_to(contain("Money"))
+
+        with it("should say in its installed text that the graph decides it"):
+            expect(decided_values(RULES)).to(have_key("decided.members_composed_by_root", contain("Checked")))
 
     with context("one-repository-per-root"):
         # The pair's two fixtures are read once; the example checks what the rule reported on them.

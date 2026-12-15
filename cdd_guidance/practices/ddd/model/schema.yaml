@@ -93,6 +93,7 @@ aggregate:
     - exactly-one-root
 entityRoot:
   rules:
+    - members-composed-by-root
     - domain-concepts-not-technical-names
     - domain-operations-call-no-repository
     - private-method-naming
@@ -102,6 +103,7 @@ entityRoot:
     - one-repository-per-root
 entity:
   rules:
+    - members-composed-by-root
     - domain-concepts-not-technical-names
     - domain-operations-call-no-repository
     - private-method-naming
@@ -110,6 +112,7 @@ entity:
     - screen-interface-not-a-domain-object
 valueObject:
   rules:
+    - members-composed-by-root
     - domain-concepts-not-technical-names
     - domain-operations-call-no-repository
     - private-method-naming
@@ -117,6 +120,7 @@ valueObject:
     - screen-interface-not-a-domain-object
 repository:
   rules:
+    - members-composed-by-root
     - domain-concepts-not-technical-names
     - private-method-naming
     - repository-is-collection-lifecycle
@@ -124,15 +128,18 @@ repository:
     - one-repository-per-root
 domainService:
   rules:
+    - members-composed-by-root
     - domain-concepts-not-technical-names
     - private-method-naming
     - service-is-homeless
     - screen-interface-not-a-domain-object
 factory:
   rules:
+    - members-composed-by-root
     - domain-concepts-not-technical-names
     - private-method-naming
 specification:
   rules:
+    - members-composed-by-root
     - domain-concepts-not-technical-names
     - private-method-naming
