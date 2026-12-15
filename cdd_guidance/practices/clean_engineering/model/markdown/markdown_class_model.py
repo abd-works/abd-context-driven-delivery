@@ -195,8 +195,6 @@ class MarkdownOoadClass(OoadClass):
         read = type(self).read_card(heading, "\n".join(lines[1:]), 1)
         read._card_heading = heading
         read._divides_no_members = any(line.strip() == PROPERTIES for line in lines)
-        # A card that divides nothing yet gets both its dividers with its first member, as the template writes them.
-        read._divides_no_operations = read._divides_no_operations or not read._divides_no_members
         read.card_level = len(lines[0]) - len(lines[0].lstrip("#"))
         # A card renders a constructor line only when it was written with one, as a card read whole keeps it.
         read._writes_constructor = any(read.is_constructor(operation) for operation in read.operations)
