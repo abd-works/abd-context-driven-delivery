@@ -359,6 +359,7 @@ with description("the factories of an aggregate") as self:
                 self.shop = DomainOnGraph(code=_ORDER_PY_WITH_FACTORY, formats=BOTH_FILES, basket_code=BASKET_PY.replace("annotations\n", "annotations\n\nfrom ordering.order.order import OrderFactory\n", 1))
                 self.before, self.ids = self.shop.texts(), self.shop.ids
                 self.failure = self.shop.failure_writing(BASKET_CODE, "ordering/order/order-factory", "rename", "OrderMaker")
+                self.held, self.as_read = (self.shop.held, self.shop.ids), (self.shop.read_afresh, self.ids)
 
             with after.all:
                 self.shop.removed()
@@ -367,7 +368,7 @@ with description("the factories of an aggregate") as self:
                 expect((type(self.failure).__name__, self.shop.texts())).to(equal(("EditNotSaved", self.before)))
 
             with it("should leave the knowledge graph holding what a read of every file gives, under the identities it had"):
-                expect((self.shop.held, self.shop.ids)).to(equal((self.shop.read_afresh, self.ids)))
+                expect(self.held).to(equal(self.as_read))
 
         with context("with a factory renamed while the domain model cannot be written"):
             with before.all:

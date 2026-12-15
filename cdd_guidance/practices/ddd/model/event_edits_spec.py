@@ -160,9 +160,10 @@ with description("the domain events of an aggregate"):
             self.moved = _in_document(_EVENT, "move_under", "ordering/basket")
             self.consumed = _in_document(_EVENT, "link", "consumers", "catalogue/book")
             self.consumed.edited(_EVENT, "unlink", "consumers", "ordering/basket")
+            self.unlinked = _in_document(_EVENT, "unlink", "consumers", "ordering/basket")
 
         with after.all:
-            for shop in (self.added, self.moved, self.consumed):
+            for shop in (self.added, self.moved, self.consumed, self.unlinked):
                 shop.removed()
 
         with it("should be listed under the aggregate that publishes it and on a card of its payload once added"):
@@ -193,7 +194,7 @@ with description("the domain events of an aggregate"):
             expect(self.consumed.text).to(contain("- OrderPlaced: emitted by [Order](#order); consumed by [Book](#book)\n"))
 
         with it("should name no consumer on the event map once unlinked from the last"):
-            expect(_in_document(_EVENT, "unlink", "consumers", "ordering/basket").text).to(contain(_NOBODY_REACTS))
+            expect(self.unlinked.text).to(contain(_NOBODY_REACTS))
 
         with it("should carry the properties its payload is set to and no other"):
             text = _in_document(_EVENT, "set_payload", ["total: Money"]).text
