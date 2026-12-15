@@ -3,6 +3,7 @@ open a file to write it while a process maps it into memory, as ``git diff`` map
 ``OSError [Errno 22] Invalid argument``; the swap waits that out instead (card ff092ef022bc)."""
 
 import mmap
+import os
 import shutil
 import stat
 import threading
@@ -12,9 +13,11 @@ from pathlib import Path
 from expects import be_a, be_below, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.process.file_swap import FileSwap
+from harness.process.file_swap import STAGED_SUFFIX, FileSwap
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
+# A process id no process has, as the id a staged file left by an ended cdd server names.
+_ENDED_PROCESS = 999_999_996
 # How long a reader keeps the file mapped before it lets go, as a git diff does for one file.
 _MAPPED_SECONDS = 0.03
 # Well under the swap's seconds of retries: a refusal given at once.
@@ -157,3 +160,54 @@ with description("a file written whole by staging its text beside it") as self:
 
         with it("should leave nothing beside it"):
             expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
+
+    # Card 56f470430db5: a queue save was refused while another call read prompt-queue.json, since Python opens a file
+    # without delete sharing, and even a reader that shares delete keeps os.replace out; robots read it all the time.
+    with context("that a reader holds open through the swap's own read"):
+        with before.each:
+            reader = FileSwap(self.file).opened_to_read()
+            try:
+                FileSwap(self.file, seconds=_MAPPED_SECONDS).write_text("after")
+                self.refused = None
+            except PermissionError as refused:
+                self.refused = refused
+            finally:
+                self.read = reader.read()
+                reader.close()
+
+        with it("should swap the text in without waiting for the reader"):
+            expect(self.refused).to(equal(None))
+
+        with it("should hold the new text"):
+            expect(self.file.read_text(encoding="utf-8")).to(equal("after"))
+
+        with it("should leave the reader the text it opened"):
+            expect(self.read).to(equal(b"before"))
+
+        with it("should leave nothing beside it"):
+            expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
+
+    with context("read by the swap's own read"):
+        with it("should answer its bytes"):
+            expect(FileSwap(self.file).read_bytes()).to(equal(b"before"))
+
+    # Card 56f470430db5: a cdd server stopped from outside while it swapped a file in leaves its staged text beside it,
+    # as prompt-queue.json.19336.39300.tmp and chat.json.40188.51464.tmp were left in the chats folder.
+    with context("beside staged text an ended process left"):
+        with before.each:
+            self.left = self.folder / f"edited-graph.json.{_ENDED_PROCESS}.1{STAGED_SUFFIX}"
+            self.left.write_text("half", encoding="utf-8")
+            self.own = self.folder / f"edited-graph.json.{os.getpid()}.1{STAGED_SUFFIX}"
+            self.own.write_text("being written", encoding="utf-8")
+            self.other = self.folder / f"other.json.{_ENDED_PROCESS}.1{STAGED_SUFFIX}"
+            self.other.write_text("another file's", encoding="utf-8")
+            FileSwap(self.file).write_text("after")
+
+        with it("should take away the staged text of the ended process"):
+            expect(self.left.exists()).to(equal(False))
+
+        with it("should keep the staged text of a process still running, which may be swapping it in"):
+            expect(self.own.exists()).to(equal(True))
+
+        with it("should keep the staged text of another file"):
+            expect(self.other.exists()).to(equal(True))

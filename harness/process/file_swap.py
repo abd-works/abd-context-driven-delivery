@@ -1,13 +1,19 @@
 """Putting a whole file in another's place at once, as a writer does that must never leave a reader half a file."""
 from __future__ import annotations
 
+import ctypes
+import functools
 import os
+import re
 import stat
+import sys
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import TextIO
+from typing import BinaryIO, TextIO
+
+from harness.process.process import RunningProcess
 
 # How long a swap keeps trying while Windows refuses it, and how long apart its tries are.
 SWAP_SECONDS = 5.0
@@ -16,10 +22,25 @@ SWAP_RETRY_SECONDS = 0.05
 STAGED_SUFFIX = ".tmp"
 
 
+# Windows: what a reader lets others do with the file it has open (read, write and delete), and how a rename takes the
+# place of a file others have open that way (FileRenameInfoEx, replacing it with POSIX semantics).
+_SHARE_READ_WRITE_DELETE = 0x7
+_GENERIC_READ = 0x80000000
+_DELETE_ACCESS = 0x00010000
+_OPEN_EXISTING = 3
+_NORMAL_ATTRIBUTES = 0x80
+_FILE_RENAME_INFO_EX = 22
+_REPLACE_WITH_POSIX_SEMANTICS = 0x1 | 0x2
+_INVALID_HANDLE = ctypes.c_void_p(-1).value
+
+
 class FileSwap:
     """The swap of a file written beside target into target's place: a reader at that moment reads the file before or
     the file after, never part of one. Windows refuses the rename while another process has target open, as a reader or
-    a watcher does for a moment, so a refusal is tried again until seconds pass, then raised."""
+    a watcher does for a moment, so a refusal is tried again until seconds pass, then raised. A reader that opens target
+    through ``opened_to_read`` or ``read_bytes`` lets the swap happen while it reads, and goes on reading the file it
+    opened: a file many calls read at once, such as a chat's prompt queue, would otherwise refuse every swap while one
+    of them has it open (card 56f470430db5)."""
 
     def __init__(self, target: Path, seconds: float = SWAP_SECONDS, retry_seconds: float = SWAP_RETRY_SECONDS) -> None:
         self._target = target
@@ -44,6 +65,21 @@ class FileSwap:
         in, as ``write_text`` writes. buffering, as ``open`` takes it, is how much is gathered before it goes to disk."""
         self._staged_and_swapped(lambda staged: open(staged, "w", encoding="utf-8", newline="", buffering=buffering), write)
 
+    def opened_to_read(self) -> BinaryIO:
+        """target opened to read its bytes, letting a swap take its place meanwhile: on Windows it shares reading,
+        writing and deleting with everyone, which a swap needs from every reader; elsewhere a rename never waits."""
+        if sys.platform != "win32":
+            return open(self._target, "rb")
+        import msvcrt
+
+        handle = _windows_handle(self._target, _GENERIC_READ)
+        return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY), "rb")
+
+    def read_bytes(self) -> bytes:
+        """target's bytes, read as ``opened_to_read`` reads them."""
+        with self.opened_to_read() as file:
+            return file.read()
+
     def _staged_and_swapped(self, opened, written: Callable) -> None:
         """Make target's folder, have written write into a file staged beside target, named for this process and thread
         so two writers never share one, as opened opens it, and swap it in; a refused swap, or a write that fails, takes
@@ -57,6 +93,18 @@ class FileSwap:
         except BaseException:
             staged.unlink(missing_ok=True)
             raise
+        self._clear_left_behind()
+
+    def _clear_left_behind(self) -> None:
+        """Take away the text staged beside target by processes no longer running, such as a cdd server stopped from
+        outside while it swapped target in: nothing will ever swap it in or take it away. Staged text of a running
+        process stays, since it may be swapping it in now."""
+        named = re.compile(re.escape(self._target.name) + r"\.(\d+)\.\d+" + re.escape(STAGED_SUFFIX))
+        with os.scandir(self._target.parent) as entries:
+            left = [(entry.path, int(found.group(1))) for entry in entries if (found := named.fullmatch(entry.name))]
+        for path, process in left:
+            if process != os.getpid() and not RunningProcess(process).alive:
+                Path(path).unlink(missing_ok=True)
 
     def swap_in(self, staged: Path) -> None:
         """Rename staged over the target. A target marked read-only refuses every try, so its refusal is raised at
@@ -64,7 +112,7 @@ class FileSwap:
         deadline = time.monotonic() + self._seconds
         while True:
             try:
-                os.replace(staged, self._target)
+                _replace(staged, self._target)
                 return
             except PermissionError:
                 if time.monotonic() >= deadline or self._is_read_only():
@@ -74,3 +122,69 @@ class FileSwap:
     def _is_read_only(self) -> bool:
         """Whether the target is marked read-only, which no reader letting go of it changes."""
         return self._target.exists() and not self._target.stat().st_mode & stat.S_IWRITE
+
+
+def _replace(staged: Path, target: Path) -> None:
+    """Rename staged over target. On Windows the rename replaces target with POSIX semantics, so a reader that shares
+    deleting, as ``FileSwap.opened_to_read`` does, keeps the file it opened and does not refuse the rename, where
+    ``os.replace`` is refused while any reader has target open. A file system that has no such rename, such as FAT,
+    answers that the request is not valid, and is renamed with ``os.replace``."""
+    if sys.platform != "win32":
+        os.replace(staged, target)
+        return
+    try:
+        _posix_rename_on_windows(staged, target)
+    except OSError as refused:
+        if getattr(refused, "winerror", None) not in _NO_POSIX_RENAME:
+            raise
+        os.replace(staged, target)
+
+
+# What Windows answers for a rename with POSIX semantics on a file system or Windows that has none.
+_NO_POSIX_RENAME = (1, 50, 87)
+
+
+def _posix_rename_on_windows(staged: Path, target: Path) -> None:
+    from ctypes import wintypes
+
+    destination = str(target.resolve())
+
+    class RenameInfo(ctypes.Structure):
+        _fields_ = [("Flags", wintypes.DWORD), ("RootDirectory", wintypes.HANDLE), ("FileNameLength", wintypes.DWORD),
+            ("FileName", ctypes.c_wchar * (len(destination) + 1))]
+
+    info = RenameInfo(_REPLACE_WITH_POSIX_SEMANTICS, None, len(destination) * ctypes.sizeof(ctypes.c_wchar), destination)
+    kernel = _kernel()
+    handle = _windows_handle(staged, _DELETE_ACCESS)
+    try:
+        if not kernel.SetFileInformationByHandle(handle, _FILE_RENAME_INFO_EX, ctypes.byref(info), ctypes.sizeof(info)):
+            _raise_last_error(staged, target)
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def _windows_handle(path: Path, access: int) -> int:
+    """A Windows handle on the file at path with access, sharing reading, writing and deleting with everyone."""
+    handle = _kernel().CreateFileW(str(path.resolve()), access, _SHARE_READ_WRITE_DELETE, None, _OPEN_EXISTING, _NORMAL_ATTRIBUTES, None)
+    if handle is None or handle == _INVALID_HANDLE:
+        _raise_last_error(path)
+    return handle
+
+
+def _raise_last_error(path: Path, other: Path | None = None) -> None:
+    code = ctypes.get_last_error()
+    raise OSError(None, ctypes.FormatError(code).strip(), str(path), code, str(other) if other is not None else None)
+
+
+@functools.cache
+def _kernel():
+    """kernel32, its calls given the types they take and answer, made once for the process."""
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    kernel.SetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel.SetFileInformationByHandle.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    return kernel

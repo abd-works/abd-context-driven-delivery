@@ -1,6 +1,7 @@
 """One file holding a JSON object, read and written whole by the object that owns it."""
 from __future__ import annotations
 
+import io
 import json
 import time
 from contextlib import contextmanager
@@ -108,12 +109,13 @@ class JsonFile:
             yield
 
     def _text(self) -> str:
-        """The file's text, without the byte-order mark an editor may have saved at its start. Windows refuses a read
-        for the moment another process swaps the file in, so a refusal is tried again until ``held_seconds`` pass."""
+        """The file's text, without the byte-order mark an editor may have saved at its start, read so that a swap of
+        the file may happen meanwhile (*FileSwap.opened_to_read*). Windows refuses a read for the moment another
+        process swaps the file in, so a refusal is tried again until ``held_seconds`` pass."""
         deadline = time.monotonic() + self._held_seconds
         while True:
             try:
-                return self.path.read_text(encoding="utf-8-sig")
+                return self._read_letting_swaps("utf-8-sig")
             except PermissionError:
                 if time.monotonic() >= deadline:
                     raise
@@ -121,9 +123,15 @@ class JsonFile:
 
     def _holds(self, text: str) -> bool:
         try:
-            return self.path.read_text(encoding="utf-8") == text
+            return self._read_letting_swaps("utf-8") == text
         except OSError:
             return False
+
+    def _read_letting_swaps(self, encoding: str) -> str:
+        """The file's text, its line endings read as ``\\n``, as ``Path.read_text`` reads them, from a file opened so
+        that a swap may take its place meanwhile."""
+        with io.TextIOWrapper(FileSwap(self.path).opened_to_read(), encoding=encoding) as text:
+            return text.read()
 
 
 
