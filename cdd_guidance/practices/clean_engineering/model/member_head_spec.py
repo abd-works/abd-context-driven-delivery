@@ -33,6 +33,10 @@ _SCRIPT = {
     "a parameter less, whose comment goes with it": _Again("add(\n    price: int, // in pence\n    // when it was sold\n    at: Time,\n  ): void", "add(price: int): void", "add(\n    price: int, // in pence\n  ): void"),
     "a parameter taken apart": _Again("add({ price, at }: Sale, by: Clerk): void", "add({ price, at }, by: Person): void", "add({ price, at }: Sale, by: Person): void"),
     "a parameter after the rest of them": _Again("add(\n    ...prices: int[]\n  ): void", "add(at: Time, ...prices: int[]): void", "add(\n    at: Time,\n    ...prices: int[]\n  ): void"),
+    "a parameter taken apart that the declaration leaves out": _Again("add(price: int, { at, by }: Sale): void", "add(price: Pence, till: Till): void", "add(price: Pence, { at, by }: Sale, till: Till): void"),
+    "one taken apart that a caller may leave out": _Again("add(price: int, { at = 1 }: Sale = {}): void", "add(price: int, till: Till): void", "add(price: int, till: Till, { at = 1 }: Sale = {}): void"),
+    "the rest of them, which the declaration leaves out": _Again("add(price: int, ...codes: string[]): void", "add(price: int, till: Till): void", "add(price: int, till: Till, ...codes: string[]): void"),
+    "the object it is called on, and every other one less": _Again("add(this: Till, price: int, ...codes: string[]): void", "add(): void", "add(this: Till, ...codes: string[]): void"),
     "a parameter with a decorator": _Again("add(@Inject({ as: 'till' }) till: Till): void", "add(till: Drawer): void", "add(@Inject({ as: 'till' }) till: Drawer): void"),
     "a field's comment with a semicolon in it": _Again("last: Time = 1; // in pence; whole", "last: Day = 2", "last: Day = 2; // in pence; whole"),
 }
@@ -60,6 +64,7 @@ _PYTHON = {
 _REFUSED = {
     "typescript": ("add(\n    sale: {\n      price: int; // in pence\n    },\n    at: Time,\n  ): void", "add(sale: Sale, at: Time): void", "line 4 of its class's code holds `// in pence`"),
     "typescript, taken apart": ("add(\n    { price }: Sale,\n  ): void", "add({ price }: Order): void", "line 3 of its class's code holds `{ price }: Sale`"),
+    "typescript, one of a name taken apart": ("add({ price, at: sold }: Sale): void", "add(price: Pence): void", "line 2 of its class's code holds `{ price, at: sold }: Sale`"),
     "python": ("def add(\n        self,\n        price: dict[\n            str,  # in pence\n            int,\n        ],\n    ) -> None:", "add(price: Sale): None", "line 5 of its class's code holds `# in pence`"),
     "python, a field": ("last: dict = {\n        1: 2,  # in pence\n    }", "last: dict = {}", "line 3 of its class's code holds `# in pence`"),
 }

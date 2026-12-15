@@ -273,7 +273,11 @@ class DomainOpenedByNames(DomainOnGraph):
     """The bookshop with its code in a graph opened by names, as a session opens it: each code file is read once a tool
     names a node it holds, so an edit meets an aggregate whose code the graph has not read yet."""
 
+    _is_opened = False
+
     def _read_files(self) -> Any:
+        if self._is_opened:
+            return super()._read_files()
         from harness.graph.graph import Graph
         from harness.guidance.guidance import PRACTICE_CATALOGUE
 
@@ -285,6 +289,12 @@ class DomainOpenedByNames(DomainOnGraph):
     def tools_of(self, path: str) -> Any:
         self.practice.reading.graph.reads.open_path("ddd", path)
         return super().tools_of(path)
+
+    def opened(self) -> DomainOpenedByNames:
+        """This shop once its graph has read every file of it, so what it holds is told from a read of them all."""
+        self._is_opened = True
+        self.practice.reading.graph.reads.open_files([self.root / file for file in self.texts()])
+        return self
 
 
 class AggregateViewDrawn:

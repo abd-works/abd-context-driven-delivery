@@ -45,6 +45,12 @@ class MemberHead:
             raise MemberNotRedeclarable(self._member.name, declared.line, "it is a field, so take it off and add the operation")
         return self._field(declared)
 
+    @property
+    def unshown_parameters(self) -> List[str]:
+        """Each parameter of an operation its class's read names none of, so a class card does not show it, as written:
+        one that takes the rest of them, or one taken apart (`{ price, at }: Sale`). An edit keeps it where it was."""
+        raise NotImplementedError(f"{type(self).__name__} must name the parameters a card does not show")
+
     def _field(self, declared: MemberDeclaration) -> List[str]:
         raise NotImplementedError(f"{type(self).__name__} must write a field")
 
@@ -207,6 +213,11 @@ class PythonMemberHead(MemberHead):
 
     ## its parameters
 
+    @property
+    def unshown_parameters(self) -> List[str]:
+        arguments = self._node.args
+        return [f"{stars}{self._written(each)}" for each, stars in ((arguments.vararg, "*"), (arguments.kwarg, "**")) if each is not None]
+
     def _held_parameters(self, opened: int, closed: int) -> List[HeldParameter]:
         """Each parameter its brackets hold, and each mark between them, in their order."""
         arguments = self._node.args
@@ -323,10 +334,23 @@ class BraceMemberHead(MemberHead):
         """A pattern for written, however its spaces break over lines."""
         return r"\s*".join(re.escape(part) for part in written.split())
 
+    def _signature(self) -> "tuple[Optional[re.Match[str]], Optional[int]]":
+        """Its head up to the bracket that opens its parameters, and where that bracket is closed; none where its lines
+        are not read as an operation's."""
+        code = self._code.code
+        found = re.match(r"(?P<indent>\s*)(?P<words>(?:[A-Za-z]+\s+)*)(?P<name>[#*]?\w+)\s*(?P<generic><[^(]*>)?\s*\(", code)
+        return found, BracketStructure(code).closing_bracket(found.end() - 1, "(", ")") if found else None
+
+    @property
+    def unshown_parameters(self) -> List[str]:
+        found, closed = self._signature()
+        read = {each.name.rstrip("?") for each in self._member.parameters}
+        held = self._held_parameters(found.end(), closed) if closed is not None else []
+        return [self._text[slice(*each.span)] for each in held if each.name not in (*read, "this")]
+
     def _operation(self, declared: MemberDeclaration) -> List[str]:
         code = self._code
-        found = re.match(rf"(?P<indent>\s*)(?P<words>(?:[A-Za-z]+\s+)*)(?P<name>[#*]?\w+)\s*(?P<generic><[^(]*>)?\s*\(", code.code)
-        closed = BracketStructure(code.code).closing_bracket(found.end() - 1, "(", ")") if found else None
+        found, closed = self._signature()
         if closed is None:
             raise MemberNotRedeclarable(self._member.name, declared.line, "its lines are not read as an operation's")
         held = self._held_parameters(found.end(), closed)
@@ -389,8 +413,33 @@ class BraceMemberHead(MemberHead):
         return HeldParameter(named["name"], (start, end), (start + named.start("name"), start + named.end("name")), type_at, default_at, bool(named["optional"]))
 
     def _parameters(self, declared: MemberDeclaration, held: List[HeldParameter]) -> List[Written]:
+        """Each parameter as declared says it, with each the class's read names none of where it was: one that takes the
+        rest of them, one taken apart (`{ price, at }: Sale`) and `this`, which a class card does not show, so a
+        declaration that leaves one out does not take it off."""
         by_name = {each.name: each for each in held}
-        return [self._parameter(each, by_name.get(each.held_as), declared) for each in declared.parameters]
+        listed = [self._parameter(each, by_name.get(each.held_as), declared) for each in declared.parameters]
+        known = {each.name.rstrip("?") for each in self._member.parameters} | {each.held_as for each in declared.parameters}
+        for at, each in enumerate(held):
+            if each.name not in known:
+                self._refused_when_named_twice(each, declared)
+                listed.insert(self._place_after(held[:at], each, listed), Written(self._text[slice(*each.span)], each))
+        return listed
+
+    def _refused_when_named_twice(self, held: HeldParameter, declared: MemberDeclaration) -> None:
+        """Refuse declared when a parameter it declares is called what held, which is taken apart, names already."""
+        named = set(re.findall(r"[\w$]+(?=\s*[,=}\]])", held.name)) if held.name_at is None else set()
+        if any(each.name in named for each in declared.parameters):
+            self._refused_holding(self._code, held.span, declared)
+
+    @staticmethod
+    def _place_after(before: List[HeldParameter], held: HeldParameter, listed: List[Written]) -> int:
+        """Where in listed held goes: after the last of before still there, and after each one added there when a caller
+        may leave held out, since none that must be given can follow it."""
+        at = max((place for place, each in enumerate(listed, 1) if each.held in before), default=0)
+        is_left_out = held.default_at is not None or held.name.startswith("...")
+        while is_left_out and at < len(listed) and listed[at].held is None:
+            at += 1
+        return at
 
     def _parameter(self, said: DeclaredParameter, held: Optional[HeldParameter], declared: MemberDeclaration) -> Written:
         """The parameter as said, with its modifiers, and with the type and the default it has where it says none."""
