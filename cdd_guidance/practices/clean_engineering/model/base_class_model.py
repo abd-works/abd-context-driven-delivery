@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -81,10 +82,12 @@ class UnreadableSource(ValueError):
 
 class MemberNotOnClass(LookupError):
     """A member edit named, by its path, a property or operation the class does not hold, or its card or declaration
-    does not write; nothing is written."""
+    does not write; nothing is written. above is the line its card writes the member on with no ``------`` above it, where
+    a card lists no members."""
 
-    def __init__(self, oclass: "OoadClass", member: str) -> None:
-        super().__init__(f"{oclass.name} holds no property or operation at {member!r}")
+    def __init__(self, oclass: "OoadClass", member: str, above: str = "") -> None:
+        why = f": its card writes `{above}` with no `------` above it, so it is read as no member; write a `------` line above the card's members" if above else ""
+        super().__init__(f"{oclass.name} holds no property or operation at {member!r}{why}")
         self.oclass = oclass
         self.member = member
 
@@ -366,7 +369,7 @@ class OoadClass(OoadNode):
         self._overrides_left = [(callers.overrides.declaring(each).node_id, each.path) for each in overrides]
         renamed = self._member_rendered("rename_member", member=member, name=name)
         if Format(self.lines_format).is_code or overrides:
-            self.references.callers_renamed(callers, old, name)
+            self._renamed_files = self.references.callers_renamed(callers, old, name)
         renamed._calls_left_alone = callers.left_alone if callers is not None else []
         return renamed
 
@@ -435,22 +438,40 @@ class OoadClass(OoadNode):
         callers = self.references.callers_of(declared) if declared is not None else None
         if not super()._rendered_in(format, change):
             return False
-        self.references.callers_renamed(callers, old, change.arguments["name"])
+        self._renamed_files = self.references.callers_renamed(callers, old, change.arguments["name"])
         return True
 
     def references_renamed(self, format: str, old: str, new: str) -> None:
         """Write new in place of old wherever format's code names the class: each import of it, in every file that
         imports it, and each use an import gives that name, so no file is left naming a class its module no longer
-        declares; and on each other class's card that names it (*CardReferences*); then have the graph read each other
-        file written again (*ClassReferences* ``renamed``)."""
+        declares; and on each other class's card that names it (*CardReferences*); then have the graph read each code
+        file written again, the one that declares the class among them, once every format has written the rename
+        (``written_everywhere``)."""
         # The cards are written as the rename is made, before the code: its imports, and the graph's links read from them,
         # say which class a card means, and they name the class new once they are written.
         references = self.references
-        if self._writes_cards:
+        # A code format written after the edit's own finds the class called new already, and its cards written.
+        if self._graph_node.name == old:
             named = {file: lines for each in references.code_formats for file, lines in self.code_references_in(each).items()}
-            self._cards_left_naming = CardReferences(references, old, named).renamed(new)
+            self._cards_left_naming = CardReferences(references, old, named).renamed(new, self._writes_cards)
         if Format(format).is_code:
-            references.renamed(format, old, new, self.code_references_in(format))
+            self._renamed_files = references.renamed(format, old, new, self.code_references_in(format))
+
+    def took_over_from(self, edited: PersistentNode) -> None:
+        """Take the code files a rename wrote too, for the graph to read again once every format has written it."""
+        super().took_over_from(edited)
+        self._renamed_files = edited.__dict__.get("_renamed_files", [])
+
+    def written_everywhere(self, change: NodeChange) -> None:
+        """Finish a rename of the class, or of a member its own file names besides where it declares it, by having the
+        graph read again each code file the rename wrote that it has not read since, so what a class, a member or a
+        parameter written there says of the class, such as the base of a class that extends it, is what its code says.
+        Read before the class's own card is written, the code and the card would be two classes."""
+        super().written_everywhere(change)
+        if files := self.__dict__.pop("_renamed_files", []):
+            # Its card is read with them: a member the card alone lists would else be left on the class by its old name.
+            card = self._graph_node.places.get("markdown")
+            self._read_from_files_again([*files, *([card.file] if card is not None else [])])
 
     @property
     def _writes_cards(self) -> bool:
@@ -828,7 +849,8 @@ class OoadClass(OoadNode):
         (*MemberNotOnClass*)."""
         named = arguments["named_before"]["member"]
         if not any(each.name == named for each in [*read.properties, *read.operations]):
-            raise MemberNotOnClass(self, arguments["member"])
+            listed = re.compile(rf"[+#~-]?\s*{re.escape(named)}\s*[:(]")
+            raise MemberNotOnClass(self, arguments["member"], next((line for line in getattr(read, "members_above_divider", ()) if listed.match(line)), ""))
         if operation == "remove_member":
             read.member_taken_off(named)
         else:

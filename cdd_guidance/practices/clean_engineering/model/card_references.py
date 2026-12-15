@@ -9,6 +9,8 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, Iterator
 
+from cdd_guidance.practices.clean_engineering.model.source_facts import BodyFingerprint
+
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.class_references import ClassReferences
     from harness.graph.graph import Node
@@ -19,6 +21,10 @@ _HEADING = re.compile(r"#+\s+\**(?P<name>[\w$]*)")
 # What a card writes of a class after its heading: its sections of members, each under a line of dashes.
 _DIVIDER = re.compile(r"-{3,}\s*$")
 _NOTE = re.compile(r"\s*//")
+# A member a card writes before any section, `+ job: Job` with no `------` above it; a `- ` line there is prose.
+_MEMBER_ABOVE = re.compile(r"\s*\+\s")
+# What says where the text a parameter or a field is given by default is, in `+ made(name: str = "Job"): None`.
+_GIVEN = re.compile(r"""(?P<text>"[^"]*"|'[^']*')|(?P<opens>[(\[{])|(?P<closes>[)\]}])|(?P<ends>,)|=(?![=>])""")
 
 
 class CardLine:
@@ -37,7 +43,7 @@ class CardLine:
         heading, what the class extends alone."""
         head, colon, rest = self.text.partition(":") if self.at == self.heading else ("", "", self.text)
         linked = re.sub(rf"(?<=#){re.escape(old.lower())}(?=\))", new.lower(), rest)
-        return head + colon + _word(old).sub(new, linked)
+        return head + colon + _renamed(linked, old, new)
 
 
 class CardReferences:
@@ -51,19 +57,20 @@ class CardReferences:
         self._old = old
         self._named = named
 
-    def renamed(self, new: str) -> list[str]:
+    def renamed(self, new: str, are_written: bool = True) -> list[str]:
         """Write new in each line that means the class, with what the graph holds of the card's class and its members;
         answer each other line whose card and code do not say which class it means, such as one no code declares yet, as
-        `desk/.context/desk-model.md line 6: + last: OrderLine`."""
+        `desk/.context/desk-model.md line 6: + last: OrderLine`. When no card is written, each line that means the class
+        is answered with them."""
         written: dict[Path, list[str]] = {}
         left, cards = [], set()
         for line in list(self._lines()):
             means = self._means_the_class(line)
-            if means:
+            if means and are_written:
                 lines = written.setdefault(line.document, list(self._references.lines_now(line.document)))
                 lines[line.at - 1] = lines[line.at - 1].replace(line.text, line.renamed(self._old, new))
                 cards.add((line.document, line.heading))
-            elif means is None:
+            elif means is not False:
                 left.append(f"{self._references.relative(line.document)} line {line.at}: {line.text.strip()}")
         for document, lines in written.items():
             self._references.texts.write(document, lines)
@@ -73,7 +80,7 @@ class CardReferences:
 
     def _lines(self) -> Iterator[CardLine]:
         """Each line of a card that names old as a class: its heading, after the class's own name, and each line under
-        its sections but a note and the constructor of the class itself."""
+        its sections, or one that writes a member above them, but a note and the constructor of the class itself."""
         word = _word(self._old)
         constructor = re.compile(rf"\s*[+#~-]?\s*{re.escape(self._old)}\(")
         for document in self._references.every_model_document:
@@ -88,7 +95,8 @@ class CardReferences:
                     is_naming = bool(word.search(text.partition(":")[2]))
                 else:
                     is_member = is_member or (heading > 0 and _DIVIDER.match(text) is not None)
-                    is_naming = is_member and not _NOTE.match(text) and not constructor.match(text) and bool(word.search(text))
+                    listed = is_member or heading > 0 and _MEMBER_ABOVE.match(text) is not None
+                    is_naming = listed and not _NOTE.match(text) and not constructor.match(text) and _renamed(text, self._old, "") != text
                 if is_naming:
                     yield CardLine(document, at, text, heading, carded)
 
@@ -161,19 +169,34 @@ class CardReferences:
     ## what the graph holds
 
     def _taken(self, document: str, heading: int, new: str) -> None:
-        """Have the graph hold each node carded at that line of document, and its members, naming new, as a read of the
-        card now does."""
+        """Have the graph hold each node carded at that line of document, its members and their parameters, naming new,
+        as a read of the card now does."""
+        lines = self._references.lines_now(self._references.file_at(document))
         for owner in self._references.nodes_carded_at(document, heading):
-            members = (edge.child for edge in owner.practice.reading.in_graph.edge_index.leaving(owner) if edge.child.type in ("Property", "Operation"))
-            for node in (owner, *members):
-                for fact in _NAMING_FACTS:
-                    if node.has_fact(fact) and (now := self._renamed_in(node.get_fact(fact), new)) != node.get_fact(fact):
-                        node.set_fact(fact, now)
+            index = owner.practice.reading.in_graph.edge_index
+            members = [edge.child for edge in index.leaving(owner) if edge.child.type in ("Property", "Operation")]
+            # Some practices keep a card's parameters on its operation alone, with no node of their own.
+            parameters = [each for member in members for each in (*(edge.child for edge in index.leaving(member) if edge.child.type == "Parameter"), *getattr(member, "parameters", ()))]
+            for node in (owner, *members, *parameters):
+                self._node_taken(node, new)
+            for member in members:
+                if member.type == "Operation" and member.source.file == document:
+                    # A card writes no body, so what two copies of an operation share there is its lines.
+                    written = "".join(lines[member.source.start_line - 1 : member.source.end_line])
+                    member.keep_fact("body_fingerprint", BodyFingerprint(written).of_span())
+
+    def _node_taken(self, node: "Node", new: str) -> None:
+        """Keep new in place of old in each fact of node that names a class. A fact its node works out from others, as
+        an operation's line on its card from its parameters, follows them."""
+        for fact in _NAMING_FACTS:
+            worked_out = isinstance(declared := getattr(type(node), fact, None), property) and declared.fset is None
+            if not worked_out and node.has_fact(fact) and (now := self._renamed_in(node.get_fact(fact), new)) != node.get_fact(fact):
+                node.keep_fact(fact, now)
 
     def _renamed_in(self, value: object, new: str) -> object:
         """value, the text a fact holds, or a list or a dict of them, with new in place of old."""
         if isinstance(value, str):
-            return _word(self._old).sub(new, value)
+            return _renamed(value, self._old, new)
         if isinstance(value, list):
             return [self._renamed_in(each, new) for each in value]
         return {key: self._renamed_in(each, new) for key, each in value.items()} if isinstance(value, dict) else value
@@ -181,3 +204,28 @@ class CardReferences:
 
 def _word(name: str) -> re.Pattern[str]:
     return re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
+
+
+def _renamed(text: str, old: str, new: str) -> str:
+    """text, a line of a card or a fact of one, with new in place of old wherever it names the class: not in a text a
+    parameter or a field is given by default, `"Job"`, which is no class. A type may be written in quotes."""
+    given = _texts_given(text)
+    return _word(old).sub(lambda found: found.group() if any(start <= found.start() < end for start, end in given) else new, text)
+
+
+def _texts_given(text: str) -> list[tuple[int, int]]:
+    """Where each text in quotes given by default stands in text: after an `=`, until the `,` or bracket that ends it."""
+    found, depth, given_at = [], 0, None
+    for part in _GIVEN.finditer(text):
+        if part["opens"]:
+            depth += 1
+        elif part["closes"]:
+            depth -= 1
+            given_at = None if given_at is not None and depth < given_at else given_at
+        elif part["ends"]:
+            given_at = None if given_at is not None and depth <= given_at else given_at
+        elif part["text"]:
+            found += [part.span()] if given_at is not None else []
+        else:
+            given_at = depth if given_at is None else given_at
+    return found

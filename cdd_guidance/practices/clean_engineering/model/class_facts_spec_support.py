@@ -267,13 +267,14 @@ class ShopOnGraph(FileOnGraph):
         written_after = Format(node.lines_format).is_code and not node._writes_own_lines(tool)
         for format in [*([node.lines_format] if written_after else []), *others]:
             assert node.lines_written_in(format, change), f"{format} was not written"
+        answered.written_everywhere(change)
         for declaring, path in answered.__dict__.pop("_overrides_left", []):
             override = self.practice.reading.graph.node(declaring)
             self.edited(OoadClass, override.path, override.source.file, "rename_override", {"member": path, "name": arguments["name"]})
         return answered
 
 
-def _held_of(practice: Any) -> list[tuple]:
+def held_of(practice: Any) -> list[tuple]:
     """What the graph holds of each class, member and module: its path, its lines, where else it is written, what its
     card says of it, and the fields a class holds."""
     nodes = [node for node in practice.reading.in_graph.nodes() if node.type != "File" and node.source is not None]
@@ -281,7 +282,7 @@ def _held_of(practice: Any) -> list[tuple]:
 
 
 def _said_of(node: Any) -> tuple[str, ...]:
-    facts = ("held_fields", "stereotypes", "bases", "card_purpose", "card_seam_terms", "card_dependencies", "names_seam", "names_constraint", "child_parent_in_context") if node.type in ("OoadClass", "Module") else ("card_line", "card_notes", "concept")
+    facts = ("held_fields", "stereotypes", "bases", "card_purpose", "card_seam_terms", "card_dependencies", "names_seam", "names_constraint", "child_parent_in_context") if node.type in ("OoadClass", "Module") else ("card_line", "card_notes", "concept", "return_type", "body_fingerprint")
     places = sorted((format, place.file, place.line) for format, place in node.places.items())
     held = [node.get_fact(fact) if node.has_fact(fact) else "" for fact in facts]
     return (str(places), *(str(sorted(each.items()) if isinstance(each, dict) else each) for each in held))
@@ -323,7 +324,7 @@ or those given."""
                 lacks = [f"{type(refused).__name__}: {refused}"]
             if lacks:
                 self.unwritten[fact.says] = lacks
-        self.held, self.read_afresh = _held_of(shop.practice), _held_of(shop.read())
+        self.held, self.read_afresh = held_of(shop.practice), held_of(shop.read())
         shop.removed()
 
 

@@ -85,15 +85,21 @@ class ScriptImports:
         found = PythonImports(self._text, package) if file.suffix == ".py" else ScriptImportClauses(self._text, package, path_aliases(file, root))
         return list(dict.fromkeys(found.references()))
 
-    def renamed_on_import(self, file: Path) -> dict[str, str]:
-        """The name each class the file at file imports has in its own file, by the one the import gives it here:
-        `{"Work": "Job"}` for `from work.job import Job as Work` and `import { Job as Work } from './job'`."""
+    def renamed_on_import(self, file: Path) -> dict[str, ClassReference]:
+        """The import of each name the file at file, from the source root, imports, by the name it has here, in a file
+        that gives one another name: `{"Work": ClassReference("work/job", "Job")}` for `from work.job import Job as
+        Work` and `import { Job as Work } from '../work/job'`; none in a file that renames none."""
         if " as " not in self._text:
             return {}
-        python = file.suffix == ".py"
-        clauses = [names for _module, names in _PY_FROM_IMPORT.findall(self._text)] if python else [clause for _keyword, clause, _module in _JS_FROM.findall(self._text) if "{" in clause]
-        items = (_ALIAS.split(item.strip(" \t\n()\\").removeprefix("type ")) for names in clauses for item in (_PY_COMMENT.sub("", names) if python else names.partition("{")[2].partition("}")[0]).split(","))
-        return {parts[1].strip(): parts[0].strip() for parts in items if len(parts) == 2 and parts[0] != parts[1]}
+        package, python = file.parent.as_posix(), file.suffix == ".py"
+        if python:
+            module_path = PythonImports(self._text, package).module_path
+            clauses = [(module_path(module), _PY_COMMENT.sub("", names)) for module, names in _PY_FROM_IMPORT.findall(self._text)]
+        else:
+            module_path = ScriptImportClauses(self._text, package).module_path
+            clauses = [(module_path(module), clause.partition("{")[2].partition("}")[0]) for _keyword, clause, module in _JS_FROM.findall(self._text) if "{" in clause]
+        items = [(module, _ALIAS.split(item.strip(" \t\n()\\").removeprefix("type "))) for module, names in clauses for item in names.split(",")]
+        return {parts[-1].strip(): ClassReference(module, parts[0].strip()) for module, parts in items if parts[0].strip()}
 
     def lines_importing(self, name: str, file: Path) -> List[int]:
         """The lines, counted from 1, on which an import statement of the file at file names the class name it brings
@@ -161,7 +167,7 @@ class PythonImports:
     def references(self) -> List[ClassReference]:
         found: List[ClassReference] = []
         for module, names in _PY_FROM_IMPORT.findall(self._text):
-            found.extend(self._from_import(self._module_path(module), names))
+            found.extend(self._from_import(self.module_path(module), names))
         for listed in _PY_IMPORT.findall(self._text):
             self._bind_imports(listed)
         return found + self._qualified.references()
@@ -184,7 +190,7 @@ class PythonImports:
             parts = _ALIAS.split(item.strip())
             self._qualified.bind(parts[-1].strip(), parts[0].strip().replace(".", "/"))
 
-    def _module_path(self, module: str) -> str:
+    def module_path(self, module: str) -> str:
         """The path from the source root a `from` import's module names: `a/b` for `a.b`, and a relative one against the
         file's package."""
         level = len(module) - len(module.lstrip("."))
@@ -210,7 +216,7 @@ class ScriptImportClauses:
         for keyword, clause, specifier in _JS_FROM.findall(self._text):
             shape = _JS_CLAUSE.fullmatch(clause.strip())
             if shape is not None:
-                found.extend(self._clause(keyword, shape, self._module(specifier)))
+                found.extend(self._clause(keyword, shape, self.module_path(specifier)))
         return found + self._qualified.references()
 
     def _clause(self, keyword: str, shape: re.Match, module: str) -> List[ClassReference]:
@@ -223,7 +229,8 @@ class ScriptImportClauses:
             names.append(STAR)
         return [ClassReference(module, name) for name in names if name == STAR or _NAME.fullmatch(name or "")]
 
-    def _module(self, specifier: str) -> str:
+    def module_path(self, specifier: str) -> str:
+        """The path from the source root a relative specifier, or one an alias maps, names; any other as it is."""
         aliased = next((alias for alias in self._aliases if specifier.startswith(alias)), None)
         if aliased is not None:
             return posixpath.normpath(self._aliases[aliased] + specifier[len(aliased):])

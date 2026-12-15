@@ -462,6 +462,7 @@ class DomainClass(DomainNode, OoadClass):
         """Once every format wrote the removal of a block code declares, have the graph read again the code that
         declared it and the document of its card, so it holds what a read of both files gives: the class's neighbours
         no longer name it, and no member of its card is left behind (card 8cfd345b1482)."""
+        super().written_everywhere(change)
         if change.operation != "remove" or not change.written_at.code:
             return
         files = {change.file, *change.written_at.cards.values(), *(file for declaring in change.written_at.code.values() for file in declaring)}

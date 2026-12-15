@@ -149,6 +149,31 @@ with description("a member renamed where code names one of its name"):
         with it("should leave the file as it was and say why it was not read"):
             expect((self.held, [each.split(" at line")[0] for each in self.left])).to(equal(("def used(job) -> None:\n    job.run(\n", ["work/use.py: work/use.py is not valid Python"])))
 
+_TWO_JOBS = {file: "class Job:\n    def run(self) -> None:\n        pass\n" for file in ("work/job.py", "other/job.py")}
+_USED = "def used(one: Job, two: Other) -> None:\n    one.run()\n    two.run()\n    Job().run()\n    Other().run()\n"
+_IMPORTING_BOTH = {
+    "use/plain.py": f"from work.job import Job\nfrom other.job import Job as Other\n\n\n{_USED}",
+    "use/other_first.py": f"from other.job import Job as Other\nfrom work.job import Job\n\n\n{_USED}",
+}
+
+
+with description("an operation renamed where a file imports two classes of its class's name, one of them under another name"):
+    with before.all:
+        self.written, self.left = {}, {}
+        for module in ("work", "other"):
+            shop = ShopOnGraph({**_TWO_JOBS, **_IMPORTING_BOTH})
+            self.left[module] = shop.edited(OoadClass, f"{module}/job", f"{module}/job.py", "rename_member", {"member": f"{module}/job/run", "name": "go"}).calls_left_alone
+            self.written[module] = {file: shop.text_of(file) for file in _IMPORTING_BOTH}
+            shop.removed()
+
+    with it("should be renamed on an object of its own class and left on the other's, with no call to look at"):
+        wanted = {
+            "work": {file: text.replace("one.run", "one.go").replace("Job().run", "Job().go") for file, text in _IMPORTING_BOTH.items()},
+            "other": {file: text.replace("two.run", "two.go").replace("Other().run", "Other().go") for file, text in _IMPORTING_BOTH.items()},
+        }
+        expect((self.written, self.left)).to(equal((wanted, {"work": [], "other": []})))
+
+
 with description("a dataclass's field renamed where a copy of an object gives it another value"):
     with before.all:
         line = "from dataclasses import dataclass\n\n\n@dataclass\nclass Line:\n    price: int = 0\n"

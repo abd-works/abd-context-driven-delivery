@@ -18,6 +18,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.drawn_again import DrawnAgain
@@ -754,6 +755,83 @@ with description("a class renamed that other classes' cards name"):
 
     with it("should be renamed on a line that an edit before it in the same batch wrote"):
         expect(self.batched.text("tools/desk/.context/desk-model.md")).to(contain("+ last: Line\n+ spare: Line\n"))
+
+
+_LEDGER = "tools/shop/ledger.py"
+_SHOP_MODEL = "tools/shop/.context/shop-model.md"
+_EXTENDED = {
+    _LEDGER: "class Ledger:\n    def record(self, what: str) -> None:\n        pass\n\n\nclass Near(Ledger):\n    def record(self, what: str) -> None:\n        pass\n",
+    "tools/shop/late.py": "from tools.shop.ledger import Ledger\n\n\nclass Late(Ledger):\n    def record(self, what: str) -> None:\n        super().record(what)\n",
+    "tools/shop/desk.py": "from tools.shop.late import Late\n\n\ndef used(late: Late) -> None:\n    late.record('x')\n",
+    _SHOP_MODEL: "# shop\n\n## Ledger\n\n------\n----\n+ record(what: str): None\n\n## Late : Ledger\n\n------\n----\n+ record(what: str): None\n",
+}
+
+
+with description("a class renamed, then an operation of it that other classes override"):
+    with before.all:
+        self.written = {}
+        for file in (_LEDGER, _SHOP_MODEL):
+            project = _ToolsProject(("markdown", "python"), files=_EXTENDED)
+            project.chat_call("ooad-class.rename", file=file, read_path="tools/shop/ledger", name="Book")
+            project.chat_call("ooad-class.rename_member", file=file, read_path="tools/shop/book", member="tools/shop/book/record", name="keep")
+            project.settled()
+            self.written[file] = {each: project.text(each) for each in _EXTENDED}
+
+    with after.all:
+        _projects_closed()
+
+    with it("should rename each override with it, in the class's own file and in others, on its card and where it is called"):
+        wanted = {file: re.sub(r"\bLedger\b", "Book", text).replace("record", "keep") for file, text in _EXTENDED.items()}
+        expect(self.written).to(equal(dict.fromkeys(self.written, wanted)))
+
+
+_RUN_CODE = "class Job:\n    def run(self) -> None:\n        pass\n"
+_RUN_CARD = "# work\n\n## Job\n\n----\n+ run(): None\n"
+_THING_MODEL = "tools/thing/.context/thing-model.md"
+# A card no code or import says which Job it means: with one Job in the project, and with a second in another module; with
+# its members under no section too; and with the text "Job", which is no class, given by default.
+_UNDECIDED = {
+    "tools/work/job.py": _RUN_CODE,
+    "tools/work/.context/work-model.md": _RUN_CARD,
+    "tools/thing/thing.py": "class Thing:\n    pass\n",
+    _THING_MODEL: '# thing\n\n## Thing\n\n- Job is a word here.\n\n------\n+ job: Job\n+ named: str = "Job"\n----\n+ made(name: str = "Job", to: \'Job\' = None): None\n\n## Loose\n\n+ job: Job\n',
+}
+
+
+with description("a class renamed that a card names where nothing says which class it means"):
+    with before.all:
+        self.told, self.cards = {}, {}
+        for says, formats, files in (("one", ("markdown", "python"), {}), ("two", ("markdown", "python"), {"tools/other/job.py": _RUN_CODE}), ("markdown off", ("python",), {})):
+            project = _ToolsProject(formats, files={**_UNDECIDED, **files})
+            self.told[says] = project.chat_call("ooad-class.rename", file="tools/work/job.py", read_path="tools/work/job", name="Task")["cards_left_alone"]
+            project.settled()
+            self.cards[says] = project.text(_THING_MODEL)
+
+    with after.all:
+        _projects_closed()
+
+    with it("should name each line that names a class, and no line that gives its name as a text"):
+        lines = [(8, "+ job: Job"), (11, "+ made(name: str = \"Job\", to: 'Job' = None): None"), (15, "+ job: Job")]
+        expect(self.told).to(equal(dict.fromkeys(self.told, [f"{_THING_MODEL} line {at}: {line}" for at, line in lines])))
+
+    with it("should leave the card as it was"):
+        expect(self.cards).to(equal(dict.fromkeys(self.cards, _UNDECIDED[_THING_MODEL])))
+
+
+with description("an operation a card lists with no line of dashes above it, renamed by that card"):
+    with before.all:
+        project = _ToolsProject(("markdown", "python"), files=_UNDECIDED)
+        try:
+            project.call("ooad-class.rename_member", file="tools/work/.context/work-model.md", read_path="tools/work/job", member="tools/work/job/run", name="go")
+            self.refused = ""
+        except MemberNotOnClass as refused:
+            self.refused = str(refused)
+
+    with after.all:
+        _projects_closed()
+
+    with it("should refuse, naming the line and what the card lacks"):
+        expect(self.refused).to(contain("its card writes `+ run(): None` with no `------` above it"))
 
 
 # Card f508b2f9cc7d: module.rename and module.set_dependencies with file="harness/process", the folder the graph read

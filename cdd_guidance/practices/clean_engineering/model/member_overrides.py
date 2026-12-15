@@ -64,6 +64,8 @@ class MemberOverrides:
         self.members: list["Node"] = [member]
         self.lines_not_told: dict[Path, set[int]] = {}
         self._classes: list["Node"] = []
+        # An edit of a class before this one changed the classes the index holds, with no read to renew it.
+        self._index.forget()
         declaring = self._index.class_declaring(member)
         if declaring is None or not self._is_overridable:
             return

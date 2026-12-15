@@ -6,7 +6,8 @@ renamed writes the new name, and the knowledge graph holds what a read of the fi
 from mamba import description, context, it, before
 from expects import equal, expect
 
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, refusal_of, refused_with
+from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, FILES, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FactsEdited, ShopOnGraph, held_of, refusal_of, refused_with
 
 _LEDGER, _JOURNAL, _TILL = "shop/ledger", "shop/journal", "till/till"
 _CLERK, _REPORT = "desk/clerk.py", "desk/report.py"
@@ -152,12 +153,6 @@ RENAMES = (
 )
 
 
-def _of_other_files(held: list[tuple]) -> list[tuple]:
-    """What the graph holds of each node read from a file other than the one declaring the renamed classes, which the
-    graph takes the rename of itself."""
-    return [each for each in held if each[2] not in (LEDGER, TILL, DESK)]
-
-
 with description("a class or a member renamed where other files name it"):
     with context("each renamed by its tool, named by the class's card"):
         with before.all:
@@ -166,8 +161,8 @@ with description("a class or a member renamed where other files name it"):
         with it("should write the new name on each line of another file that imports it or calls it"):
             expect(self.edited.unwritten).to(equal({}))
 
-        with it("should leave the graph holding what a read of each other file gives"):
-            expect(_of_other_files(self.edited.held)).to(equal(_of_other_files(self.edited.read_afresh)))
+        with it("should leave the graph holding what a read of each file gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
 
     with context("each renamed by its tool, named by the code that declares the class"):
         with before.all:
@@ -176,8 +171,8 @@ with description("a class or a member renamed where other files name it"):
         with it("should write the new name on each line of another file that imports it or calls it"):
             expect(self.edited.unwritten).to(equal({}))
 
-        with it("should leave the graph holding what a read of each other file gives"):
-            expect(_of_other_files(self.edited.held)).to(equal(_of_other_files(self.edited.read_afresh)))
+        with it("should leave the graph holding what a read of each file gives"):
+            expect(self.edited.held).to(equal(self.edited.read_afresh))
 
     with context("that the code cannot be followed to"):
         with before.all:
@@ -186,3 +181,22 @@ with description("a class or a member renamed where other files name it"):
 
         with it("should be refused by name, with every file as it was"):
             expect(self.refused).to(equal([("UnreadableSource", True)] * 2))
+
+
+_JUDGED = {
+    "work/job.py": "class Job:\n    price: int = 0\n",
+    "work/.context/work-model.md": "# work\n\n## Job\n\n------\n+ price: int\n\n## Wide : Job\n\n## Judge\n\n------\n+ last: Job\n----\n+ isFit(job: Job, jobs: list[Job]): Job\n",
+}
+
+
+with description("a class renamed that cards of classes no code declares extend, hold and take as a parameter"):
+    with before.all:
+        self.held, self.read = {}, {}
+        for file in _JUDGED:
+            shop = ShopOnGraph(_JUDGED)
+            shop.edited(OoadClass, "work/job", file, "rename", {"name": "Task"})
+            self.held[file], self.read[file] = held_of(shop.practice), held_of(shop.read())
+            shop.removed()
+
+    with it("should leave the graph holding what a read of the cards gives"):
+        expect(self.held).to(equal(self.read))

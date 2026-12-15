@@ -28,9 +28,9 @@ with description("script imports"):
             text = "from harness.graph.graph import Node, Edge as Link\n"
             expect(_references("shop/checkout.py", text)).to(equal([ClassReference("harness/graph/graph", "Node"), ClassReference("harness/graph/graph", "Edge")]))
 
-        with it("should say what a class imported under another name is called in its own file"):
+        with it("should say what each name it imports is called in its own file, with the file"):
             text = "from harness.graph.graph import (\n    Node,  # a node as it is\n    Edge as Link,\n)\nimport json as j\n"
-            expect(ScriptImports(text).renamed_on_import(Path("shop/checkout.py"))).to(equal({"Link": "Edge"}))
+            expect(ScriptImports(text).renamed_on_import(Path("shop/checkout.py"))).to(equal({"Node": ClassReference("harness/graph/graph", "Node"), "Link": ClassReference("harness/graph/graph", "Edge")}))
 
         with it("should read a parenthesised list with comments"):
             text = "from cart.cart import (\n    Cart,  # the basket\n    Line,\n)\n"
@@ -56,9 +56,9 @@ with description("script imports"):
             expected = [ClassReference("app/kanban/board", name) for name in ("Board", "Ticket", "Lane")]
             expect(_references("app/ui/view.ts", text)).to(equal(expected))
 
-        with it("should say what a class imported under another name is called in its own file"):
+        with it("should say what each name it imports is called in its own file, with the file"):
             text = "import Board, { Ticket, type Lane as Column } from '../kanban/board';\nimport * as board from './board';\n"
-            expect(ScriptImports(text).renamed_on_import(Path("app/ui/view.ts"))).to(equal({"Column": "Lane"}))
+            expect(ScriptImports(text).renamed_on_import(Path("app/ui/view.ts"))).to(equal({"Ticket": ClassReference("app/kanban/board", "Ticket"), "Column": ClassReference("app/kanban/board", "Lane")}))
 
         with it("should name a class reached through a namespace import"):
             text = "import * as board from './board';\n\nconst made = new board.Ticket();\n"

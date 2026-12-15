@@ -458,7 +458,7 @@ class CodeFile:
         # or inherits under each name with the classes it extends, each worked out once for the read: linking a refresh
         # that relinked 905 files asked for them millions of times (card 2f5349326f11).
         self._classes_meant: dict[str, "Node | None"] = {}
-        self._renamed_on_import: dict[str, str] | None = None
+        self._renamed_on_import: dict[str, ClassReference] | None = None
         self._functions_meant: dict[str, "Node | None"] = {}
         self.members_meant: dict[tuple[int, str], tuple["Node", "Node | None"]] = {}
         self.bases_meant: dict[int, tuple["Node", "list[Node]"]] = {}
@@ -474,15 +474,23 @@ class CodeFile:
         """The class this file means by name: the one it declares, else the one it imports, by that name or as it
         (`import Job as Work`); none when it names neither."""
         if name not in self._classes_meant:
-            imported = self._imported_as(name)
-            if imported is None:
-                self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name)
-            else:
-                self._classes_meant[name] = self._passed_on(self._index.classes_named(imported), imported, frozenset({self.relative}))
+            imported = self._import_bringing(name)
+            self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name) if imported is None else self._brought_in(name, imported)
         return self._classes_meant[name]
 
-    def _imported_as(self, name: str) -> str | None:
-        """The name the class this file imports as name has in its own file; none when no import renames one to it."""
+    def _brought_in(self, name: str, imported: ClassReference) -> "Node | None":
+        """The class that imported, the import of name in a file that renames one, brings in: of two of one name, `from
+        work.job import Job` beside `from other.job import Job as Other`, the one its own module declares or passes
+        on."""
+        candidates = self._index.classes_named(imported.name)
+        sources = {reference.source for reference in self._imports if reference.name == imported.name}
+        files = self.imported_files_of(imported.name) & set(imported.files())
+        if len(sources) > 1 and files:
+            return self._passed_on_from(files, candidates, imported.name, frozenset({self.relative}))
+        return self._in_reach(candidates, name) if imported.name == name else self._passed_on(candidates, imported.name, frozenset({self.relative}))
+
+    def _import_bringing(self, name: str) -> ClassReference | None:
+        """The import that brings name in, in a file that renames a class it imports; none in any other."""
         if self._renamed_on_import is None:
             self._renamed_on_import = ScriptImports(self._index.answers.text_of(self.relative)).renamed_on_import(Path(self.relative))
         return self._renamed_on_import.get(name)
@@ -593,7 +601,10 @@ class CodeFile:
         `__init__.py` or a script's `index.ts` that re-exports it, by its name or with a star. Each file is followed
         once, so a cycle of re-exports ends."""
         # A star import brings every name its module declares, so a class declared there is passed on too.
-        imported = self.imported_files_of(name) | self.imported_files_of(STAR)
+        return self._passed_on_from(self.imported_files_of(name) | self.imported_files_of(STAR), candidates, name, seen)
+
+    def _passed_on_from(self, imported: set[str], candidates: "list[Node]", name: str, seen: frozenset) -> "Node | None":
+        """The one of candidates one of the files imported declares, or passes on in turn."""
         found = next((node for node in candidates if node.source.file in imported), None)
         if found is not None:
             return found
