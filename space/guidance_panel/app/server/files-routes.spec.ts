@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 
-import { ProjectFolderMissingError, connectionOf } from './files-routes'
+import { ProjectFolderMissingError, connectionOf, filesRoutes } from './files-routes'
 
 // Seed: a folder that is there, and one that is not, such as a ticket's worktree removed while its page stays open.
 const THERE = tmpdir()
@@ -38,5 +38,11 @@ describe("a request to the page's server", () => {
     it('should say so in words a person reads', () => {
       expect(new ProjectFolderMissingError(GONE).message).toBe(`The project folder ${GONE} is not there: it was moved or removed, such as a ticket's worktree closed since this page opened.`)
     })
+  })
+})
+
+describe("the page's server", () => {
+  it('should serve the press that selects a fidelity, which the guidance panel sends', () => {
+    expect(filesRoutes.map(route => route.path)).toContain('/fidelity-session-output/:session/:practice/:fidelity/select')
   })
 })
