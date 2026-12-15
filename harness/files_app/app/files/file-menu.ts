@@ -3,9 +3,9 @@ import type { FilesPage } from './files-page'
 import { reasonOf } from './reason'
 
 // The menu a right-click on a file or folder shows where the person clicked: add it to the chat's context, show it in the
-// system's file browser, delete it once the person confirms, validate it, or display the rules broken in it. Each choice
-// is one call to the session, which holds every rule of it (what may be deleted); the menu keeps what it is on in the
-// page's store, so the view draws it.
+// system's file browser, add what it holds to one of the session's areas, delete it once the person confirms, validate
+// it, or display the rules broken in it. What each choice may do is the session's to say (what may be deleted, which
+// nodes a file holds); the menu keeps what it is on in the page's store, so the view draws it.
 export class FileMenu {
   constructor(
     private readonly page: FilesPage,
@@ -31,6 +31,12 @@ export class FileMenu {
   async reveal(): Promise<void> {
     const path = this.closed()
     if (path) await this.fileBrowser.reveal(path)
+  }
+
+  // What the file or folder the menu is on holds, added to area, by its key.
+  async addToArea(area: string): Promise<void> {
+    const path = this.closed()
+    if (path) await this.page.areas.add(path, area)
   }
 
   // Delete asks first, in the menu, since nothing is kept to undo it.

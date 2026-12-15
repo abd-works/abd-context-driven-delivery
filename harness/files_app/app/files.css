@@ -125,6 +125,10 @@ button:disabled { cursor: default; opacity: 0.5; }
 .file-menu button { text-align: left; border-color: transparent; background: transparent; white-space: nowrap; }
 .file-menu button:hover { border-color: var(--select); color: var(--select); }
 .file-menu .file-menu-delete { color: var(--danger, #e05252); }
+.file-submenu-holder { position: relative; display: grid; }
+.file-submenu-mark { float: right; margin-left: var(--space-xs); }
+.file-submenu { display: none; position: absolute; left: 100%; top: 0; }
+.file-submenu-holder:hover > .file-submenu, .file-submenu-holder:focus-within > .file-submenu { display: grid; }
 .file-menu-confirm { display: grid; gap: var(--space-2xs); max-width: 320px; }
 .file-menu-confirm p { margin: 0; white-space: normal; }
 .violations-panel { margin: var(--space-2xs) var(--space-xs); padding: var(--space-2xs) var(--space-xs); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); max-height: 30vh; overflow: auto; }

@@ -155,7 +155,7 @@ class SessionFiles:
         .gitignore leaves out, such as node_modules or a build, is left out; elsewhere every file under it but those
         folders' kind."""
         changed = self.branch_changes.files()
-        files = self._files_at(self._session.work_root)
+        files = self.files_at(self._session.work_root)
         held = self._under_root
         if held is not None and held[0] is files and held[1] is changed:
             return held[2]
@@ -174,7 +174,7 @@ class SessionFiles:
         files = {Path(entry.path): entry for entry in self.under_root()}
         changed = self.branch_changes.files()
         repo = self._session.repo
-        for path in (file for root in outside for file in self._files_at(root)):
+        for path in (file for root in outside for file in self.files_at(root)):
             entry = FileEntry(repo.path_from_top(path), True, path.resolve() in changed)
             files.setdefault(Path(entry.path), entry)
         return [files[path] for path in sorted(files)]
@@ -211,7 +211,7 @@ class SessionFiles:
         fidelities = [fidelity for practice in self._session.own_practices.values() if practice.enabled for fidelity in practice.fidelities]
         return {fidelity.slug: set(fidelity.session_output.written.held_among(files)) for fidelity in fidelities if fidelity.session_output is not None}
 
-    def _files_at(self, root: Path) -> list[Path]:
+    def files_at(self, root: Path) -> list[Path]:
         """The file root is, or every file under the folder it is, as ``under_root`` lists a folder's files: each once,
         under its own path, so a file reached through a link under root is left out, listed under its own path when that
         is in a root and not at all when it lies outside every root; what a change to a session.json leaves beside it is

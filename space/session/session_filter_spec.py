@@ -3,6 +3,8 @@ practice the work touches, kept in its session.json and edited as the work goes 
 one class the filter asks whether a path is a node's (*GraphNodePaths*), since a unit example reads no graph; the real
 graph answers it in session_filter_heavy_spec.py."""
 import json
+import shutil
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -13,7 +15,10 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a publishe
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.guidance.practice_catalogue import UnknownPractice
 from space.session import Session, Sessions
+from space.session.files.session_files import NamedPathNotFoundError
 from space.session.session_filter import AREAS, AreaNode, GraphNodePaths, MisshapenFilterError, NotANodePathError, UnknownAreaError
+from space.session.session_graph import SessionGraph
+from space.session.spec_support.spec_folders import SPEC_FOLDERS
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 # The node paths the faked graph holds, by practice: a sub-epic and a story of the story map, and a package of the code.
@@ -222,6 +227,31 @@ with description("the three areas a session filters its graph by") as self:
             answered = self.tools["areas"].invoke(self.named, project=self.project.root)
             expect(answered["primary_area_of_change"]).to(equal({"stories": [FILL_CART]}))
 
+        with context("for the nodes a file is read into"):
+            with before.each:
+                self.cart = [AreaNode("clean_engineering", "shop/cart", "Cart", "Class")]
+                self.faked_file = patch.object(GraphNodePaths, "read_from", lambda node_paths, path: self.cart if path.name == "cart.py" else [])
+                self.faked_file.start()
+                # Interaction: the session's graph made current before the file is looked for in it.
+                self.graph_made_current = []
+                self.faked_current = patch.object(SessionGraph, "current", lambda graph, call=None, files=None: self.graph_made_current.append(call))
+                self.faked_current.start()
+                (self.project.root / "shop").mkdir()
+                (self.project.root / "shop" / "cart.py").write_text("class Cart: ...\n", encoding="utf-8")
+
+            with after.each:
+                self.faked_file.stop()
+                self.faked_current.stop()
+
+            def nodes_of_file(self, path: str) -> list[AreaNode]:
+                return self.tools["file_nodes"].invoke({**self.named, "path": path}, project=self.project.root)
+
+            with it("should answer them, the graph made current first"):
+                expect((self.nodes_of_file("shop/cart.py"), len(self.graph_made_current))).to(equal((self.cart, 1)))
+
+            with it("should refuse a file that is not there, naming it"):
+                expect(lambda: self.nodes_of_file("shop/old_cart.py")).to(raise_error(NamedPathNotFoundError, contain("shop/old_cart.py")))
+
 
 class HeldNodes:
     """Fake: the nodes one practice of a session's graph holds, asked for all of them or for those at a path."""
@@ -363,3 +393,122 @@ with description("the areas worked out from a graph where a story and the story 
 
     with it("should impact the story and not the file, which holds nodes and is none a person can put in an area"):
         expect(self.impacted).to(equal({"stories": [PAY]}))
+
+
+class ReadFiles(HeldNodes):
+    """Fake: the nodes of one practice of a graph that names its files from the project's top, each with its parent in
+    the tree and the files that name it: the one it is read from, and those it is written or headed in."""
+
+    def __init__(self, project: Path, *nodes: SimpleNamespace) -> None:
+        super().__init__(*nodes)
+        self.source_root_path = project
+        # A property and a parameter hang from their class and operation by an edge of their own, which is no direct one.
+        self.edge_index = SimpleNamespace(direct_parent=lambda node: None if node.type in ("Property", "Parameter") else node.parent, belongs_to=lambda node: node.parent)
+
+    def naming_lines_where(self, wanted) -> list[SimpleNamespace]:
+        return [node for node in self._nodes if any(map(wanted, [node.source.file, *node.written_in, *node.headed_in]))]
+
+
+def read_node(name: str, path: str, type_label: str, at: tuple[str, int], parent: SimpleNamespace | None = None, written_in=(), headed_in=(), type: str = "") -> SimpleNamespace:
+    """A node of the faked graph read from the line at names of its file, or from a folder."""
+    node = node_of(name, path, type_label, type)
+    node.source = SimpleNamespace(file=at[0], start_line=at[1])
+    node.parent, node.written_in, node.headed_in = parent, written_in, headed_in
+    return node
+
+
+# The files of the faked project, each practice reading its own: a package of code with a spec and a card, two packages in
+# a folder that is none, a story map with a story headed in a scenarios file, and notes no practice reads.
+_PROJECT_FILES = (
+    "shop/__init__.py", "shop/orders.py", "shop/cart_spec.py", "shop/.context/shop-model.md", "src/loose.py", "src/a/one.py", "src/b/two.py",
+    ".context/story-map.md", "story_tests/fill_cart_story.test.md", "docs/notes.md",
+)
+_READ_BY = {"stories": (".md",), "clean_engineering": (".py", "-model.md"), "bdd": ("_spec.py",)}
+_SCENARIOS = "story_tests/fill_cart_story.test.md"
+
+
+with description("the nodes a file or folder a person adds to an area is read into") as self:
+    with before.all:
+        self.folder = Path(SPEC_FOLDERS.made(prefix="file-nodes-")).resolve()
+        for file in _PROJECT_FILES:
+            (self.folder / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.folder / file).write_text("", encoding="utf-8")
+
+    with before.each:
+        shop = read_node("shop", "shop", "Package", ("shop", 1))
+        order = read_node("Order", "shop/order", "Class", ("shop/orders.py", 1), shop, written_in=("shop/.context/shop-model.md",))
+        refund = read_node("Refund", "shop/refund", "Class", ("shop/orders.py", 9), shop)
+        pay = read_node("pay", "shop/order/pay", "Operation", ("shop/orders.py", 2), order)
+        sell_books = read_node("Sell Books", "sell-books", "Epic", (".context/story-map.md", 1))
+        fill_cart = read_node("Fill Cart", FILL_CART, "Sub-epic", (".context/story-map.md", 3), sell_books, headed_in=(_SCENARIOS,))
+        add_book = read_node("Add Book", ADD_BOOK, "Story", (".context/story-map.md", 5), fill_cart, headed_in=(_SCENARIOS,))
+        save_cart = read_node("Save Cart", f"{FILL_CART}/save-cart", "Story", (".context/story-map.md", 7), fill_cart, headed_in=(_SCENARIOS,))
+        one_book = read_node("Add one book", f"{ADD_BOOK}/add-one-book", "Scenario", (_SCENARIOS, 9), add_book)
+        held = {
+            "stories": ReadFiles(
+                self.folder, sell_books, fill_cart, add_book, save_cart, one_book,
+                read_node("given a cart", f"{ADD_BOOK}/add-one-book/step-1", "Given", (_SCENARIOS, 11), one_book),
+                read_node("notes.md", "notes-md", "File", ("docs/notes.md", 1)),
+            ),
+            # The operation and the second class are held first, as a graph may hold them. The parameter's path is its
+            # name alone, here the package's path.
+            "clean_engineering": ReadFiles(
+                self.folder, pay, refund, order, shop,
+                read_node("total", "shop/order/total", "Property", ("shop/orders.py", 5), order),
+                read_node("shop", "shop", "Parameter", ("shop/orders.py", 2), pay),
+                read_node("a", "a", "Package", ("src/a", 1)), read_node("b", "b", "Package", ("src/b", 1)),
+                read_node("Loose", "src/loose", "Class", ("src/loose.py", 1)),
+            ),
+            "bdd": ReadFiles(self.folder, read_node("cart_spec", "cart-spec", "Spec", ("shop/cart_spec.py", 1))),
+        }
+        self.opened_files: list[str] = []
+        session = session_on(**held)
+        for key, practice in session.graph.practices.opened.items():
+            practice.reading.may_read = lambda files, suffixes=_READ_BY[key]: any(str(file).endswith(suffixes) for file in files)
+            practice.reading.headings_of = lambda node: [SimpleNamespace(file=file) for file in node.headed_in]
+            for node in held[key].nodes():
+                node.practice = practice
+        session.graph.reads.open_files = lambda files: self.opened_files.extend(file.relative_to(self.folder).as_posix() for file in files)
+        session.session_files = SimpleNamespace(files_at=lambda path: [path] if path.is_file() else sorted(file for file in path.rglob("*") if file.is_file()))
+        self.node_paths = GraphNodePaths(session)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def read_from(self, path: str) -> list[str]:
+        return [node.path for node in self.node_paths.read_from(self.folder / path)]
+
+    with it("should name each with its practice, path and kind, for a person to read"):
+        expect(self.node_paths.read_from(self.folder / "shop/orders.py")[0]).to(equal(AreaNode("clean_engineering", "shop/order", "Order", "Class")))
+
+    # Adding session_filter.py to an area on 2026-12-15 answered its 8 classes and 31 of their properties and parameters.
+    with it("should be each class of a code file, in the file's order, and not the operations, properties and parameters under them"):
+        expect(self.read_from("shop/orders.py")).to(equal(["shop/order", "shop/refund"]))
+
+    with it("should be the epic of a story map, and no story under it"):
+        expect(self.read_from(".context/story-map.md")).to(equal(["sell-books"]))
+
+    with it("should be a scenarios file's scenarios and each story it heads with none yet, and not the story or sub-epic above a scenario"):
+        expect(self.read_from(_SCENARIOS)).to(equal([f"{FILL_CART}/save-cart", f"{ADD_BOOK}/add-one-book"]))
+
+    with it("should be the class a model document has a card of, which the code declares"):
+        expect(self.read_from("shop/.context/shop-model.md")).to(equal(["shop/order"]))
+
+    with it("should be none of a file the graph holds only as a file, such as plain notes"):
+        expect(self.read_from("docs/notes.md")).to(equal([]))
+
+    with it("should read the file before answering, since a graph opened by names may not have read it"):
+        self.read_from("shop/orders.py")
+        expect(self.opened_files).to(equal(["shop/orders.py"]))
+
+    with context("for a folder that is a package"):
+        with it("should be the package with nothing under it, then what another practice reads from its files"):
+            expect(self.read_from("shop")).to(equal(["shop", "cart-spec"]))
+
+        with it("should read only the files the package does not already stand for"):
+            self.read_from("shop")
+            expect(self.opened_files).not_to(contain("shop/orders.py"))
+
+    with context("for a folder that is no package and holds two"):
+        with it("should be both packages and the class of the file beside them"):
+            expect(self.read_from("src")).to(equal(["a", "b", "src/loose"]))

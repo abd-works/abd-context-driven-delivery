@@ -3,7 +3,9 @@ areas, each the node paths of every practice the work touches, kept in its sessi
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.graph.file_node import FILE_NODE_TYPE
@@ -12,6 +14,7 @@ from space.session.session_record import SessionFields
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
+    from harness.graph.practice_reading import PracticeReading
     from space.session.session import Session
 
 # The three areas, in the person's words (2026-12-14): the primary area of change is the new code, or the packages,
@@ -128,6 +131,18 @@ class GraphNodePaths:
         self._session.graph.reads.open_path(practice, path)
         return practices.named(practice).reading.in_graph.nodes_at_path(path)
 
+    def read_from(self, path: Path) -> list[AreaNode]:
+        """The highest nodes the graph reads from the file at path, or from the files of the folder at path, each practice's
+        in the files' order (*ReadFromPath*); none of a file no practice reads a node from. Each file a node of its
+        practice does not already stand for is read first, since a graph opened by names holds a class or a scenario only
+        once its file is read; a file the graph has read is not read again."""
+        opened = self._session.graph.practices.opened
+        read = [ReadFromPath(practice.reading, path) for practice in opened.values()]
+        files = self._session.session_files.files_at(path)
+        self._session.graph.reads.open_files([file for file in files if any(each.is_to_read(file) for each in read)])
+        nodes = [AreaNode(key, node.path, node.name, node.type_label) for key, practice in opened.items() for node in ReadFromPath(practice.reading, path).highest]
+        return list({(node.practice, node.path): node for node in nodes}.values())
+
     def matching(self, text: str) -> list[AreaNode]:
         """The first nodes a person means by text, whatever its letters' case: the node at that path, else each node whose
         name holds it, the node of that very name first, then those whose name starts with it, and of those alike the one
@@ -152,6 +167,76 @@ class GraphNodePaths:
     def _place_of(self, node: AreaNode, wanted: str) -> tuple[bool, bool, bool, int, str]:
         name = node.name.casefold()
         return node.path != wanted, name != wanted, not name.startswith(wanted), node.path.count("/"), node.path
+
+
+class ReadFromPath:
+    """What one practice reads from a file, or from the files of a folder: the nodes a person means by putting that file or
+    folder in an area. A folder a node stands for, such as a package, is that node, whatever its files hold."""
+
+    def __init__(self, reading: PracticeReading, path: Path) -> None:
+        self._reading = reading
+        self._in_graph = reading.in_graph
+        # The practice names its files from its own source root.
+        self._root = Path(self._in_graph.source_root_path).resolve()
+        self._named = self._from_root(path)
+        self._folders = self._folders_stood_for()
+
+    def is_to_read(self, file: Path) -> bool:
+        """Whether the practice may read nodes from file that no folder's node stands for."""
+        return not self._is_stood_for(self._from_root(file)) and self._reading.may_read([file])
+
+    @property
+    def highest(self) -> list[Node]:
+        """Each node written in the files with none above it in the tree written there too, so a class stands for its
+        operations, and each node the files only head, such as a story in its scenarios file, while nothing under it is
+        written there: a scenarios file holds its scenarios, not the story or sub-epic they belong to."""
+        naming = [node for node in self._in_graph.naming_lines_where(self._is_asked_for) if node.type != FILE_NODE_TYPE and not node.is_group and node.path]
+        headed = [node for node in naming if self._is_only_headed(node)]
+        written = [node for node in naming if node not in headed]
+        above = {id(node): self._above(node) for node in naming}
+        held, above_any = {_place(node) for node in written}, set().union(*above.values())
+        highest = [
+            *(node for node in written if above[id(node)].isdisjoint(held)),
+            *(node for node in headed if _place(node) not in above_any | held),
+        ]
+        return sorted(highest, key=lambda node: (node.source.file, node.source.start_line))
+
+    def _above(self, node: Node) -> set[tuple[str, str]]:
+        """The place of each node that node belongs to, up its tree: an operation's parameter and a class's property
+        belong to it by an edge of their own, which the direct edges leave out (*EdgeIndex* ``belongs_to``)."""
+        above: set[tuple[str, str]] = set()
+        holding = self._in_graph.edge_index.belongs_to(node)
+        while holding is not None and _place(holding) not in above:
+            above.add(_place(holding))
+            holding = holding.practice.reading.in_graph.edge_index.belongs_to(holding) if holding.practice is not None else None
+        return above
+
+    def _folders_stood_for(self) -> list[str]:
+        """Each folder, the one named or one in it, a node is read from as a whole, such as a package's."""
+        files = {node.source.file for node in self._in_graph.naming_lines_where(self._is_under) if node.source is not None and self._is_under(node.source.file)}
+        return [file for file in files if (self._root / file).is_dir()]
+
+    def _is_only_headed(self, node: Node) -> bool:
+        """Whether the files only write a heading of node, which is read from another file."""
+        return not self._is_under(node.source.file) and any(self._is_under(heading.file) for heading in self._reading.headings_of(node))
+
+    def _is_asked_for(self, file: str) -> bool:
+        return self._is_under(file) and not self._is_stood_for(file)
+
+    def _is_stood_for(self, file: str) -> bool:
+        return any(file.startswith(f"{folder}/") for folder in self._folders)
+
+    def _is_under(self, file: str) -> bool:
+        return file == self._named or file.startswith(f"{self._named}/") or (self._named == "." and not file.startswith(".."))
+
+    def _from_root(self, path: Path) -> str:
+        return Path(os.path.relpath(path, self._root)).as_posix()
+
+
+def _place(node: Node) -> tuple[str, str]:
+    """Which node a node is, whichever of its files read it: its type and its path, since a parameter's path is its name
+    alone, which may be a package's too."""
+    return node.type, node.path
 
 
 # The edge displays that hang a node under its parent in the tree, which say what is under what, never what uses what.
@@ -265,6 +350,10 @@ class SessionFilter:
     def matching(self, text: str) -> list[AreaNode]:
         """The nodes of the whole graph a person means by text, for one to be put in an area."""
         return self._node_paths.matching(text)
+
+    def read_from(self, path: Path) -> list[AreaNode]:
+        """The highest nodes the graph reads from the file or folder at path, for them to be put in an area."""
+        return self._node_paths.read_from(path)
 
     def _changed(self, area: str, practice: str, paths: list[str], change: Callable[[list[str], list[str]], list[str]], said: str) -> dict[str, Area]:
         def kept(fields: SessionFields) -> None:

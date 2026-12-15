@@ -7,14 +7,14 @@ section: body
 
 # Sub-epic: Act On Files From File Menu
 
-Map: [story-map.md](../../../.context/story-map.md#e-act-on-files-from-file-menu). Acceptance tests: `space/session/files/session_files_spec.py` (delete, every file in the session's folders), `space/session/validation/changed_artifact_spec.py` (validate a folder), `space/kanban/report_within_spec.py` (violations of a path), `space/session/practices/practice_session_output_spec.py` (add to a practice) for what the session answers; `harness/files_app/app/files/file-menu.spec.ts` for what only the page shows.
+Map: [story-map.md](../../../.context/story-map.md#e-act-on-files-from-file-menu). Acceptance tests: `space/session/files/session_files_spec.py` (delete, every file in the session's folders), `space/session/validation/changed_artifact_spec.py` (validate a folder), `space/kanban/report_within_spec.py` (violations of a path), `space/session/session_filter_spec.py` (the nodes a file or folder holds, and the areas) for what the session answers; `harness/files_app/app/files/file-menu.spec.ts` for what only the page shows; `add-file-or-folder-to-area/` and `delete-file-or-folder-from-file-menu/` for those two stories in a real browser.
 
-Requested (the person, 2026-11-26): "a right-click menu on the file viewer's folder/file tree, on files and folders": Delete, Validate, Display violations, and Add to practice ▸ with the session's practices. The menu already offers Add to chat context and Open in the file browser ([Open File In File Browser](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#story-open-file-in-file-browser)).
+Requested (the person, 2026-11-26): "a right-click menu on the file viewer's folder/file tree, on files and folders": Delete, Validate, Display violations, and Add to practice ▸ with the session's practices, which Add to area ▸ with the session's three areas replaced on 2026-12-15. The menu already offers Add to chat context and Open in the file browser ([Open File In File Browser](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#story-open-file-in-file-browser)).
 
 ### Domain terms
 
-- root: a file or a folder a practice's fidelity reads and writes under, kept in session.json relative to the folder the session works in (`FidelitySessionOutput.roots`). A practice holds many; only the folder it writes its documents under (`PracticeSessionOutput.choose_root`) must be a folder. The person (2026-11-26): "practice roots can take multiple folders and files; all folders and files get added to the whole of the practice at the point where added."
-- the session's roots: the folder the session works in, and every root its practices write under (`SessionFiles.in_root`).
+- the session's roots: the folder the session works in, and each folder its practices read and write under, as the repository's `.context/config.json` names it or by the practice's default (`SessionFiles.in_root`).
+- area: one of the three sets of nodes a session narrows its knowledge graph to: the primary area of change, the areas impacted and the areas depended on ([SessionFilter](../../../space/session/.context/session-model.md#sessionfilter)).
 
 ## Story: Delete File Or Folder From File Menu
 

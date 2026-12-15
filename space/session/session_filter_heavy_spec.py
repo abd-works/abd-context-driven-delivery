@@ -71,3 +71,17 @@ with description("the areas of a session whose graph holds a story map") as self
         self.session.filter.set("primary_area_of_change", "stories", [])
         self.session.filter.set("areas_depended_on", "clean_engineering", ["shop/payment"])
         expect(self.session.matching_nodes("place")).to(contain(AreaNode("stories", "sell-books/take-orders/place-order", "Place Order", "Story")))
+
+    with it("should read a file into the class it declares, and not its operation's parameter on its own"):
+        expect(self.session.file_nodes("shop/payment.py")).to(equal([AreaNode("clean_engineering", "shop/payment", "Payment", "Class")]))
+
+    with it("should read a folder into its package, with no class under it on its own"):
+        expect(self.session.file_nodes("shop")).to(equal([AreaNode("clean_engineering", "shop", "shop", "Package")]))
+
+    with it("should read a file written after the graph was last read"):
+        (self.project.root / "shop" / "returns.py").write_text("class Returns:\n    def take(self) -> bool:\n        return True\n", encoding="utf-8")
+        expect(self.session.file_nodes("shop/returns.py")).to(equal([AreaNode("clean_engineering", "shop/returns", "Returns", "Class")]))
+
+    with it("should read plain notes into no node"):
+        (self.project.root / "notes.md").write_text("# Notes\n\nBuy milk.\n", encoding="utf-8")
+        expect(self.session.file_nodes("notes.md")).to(equal([]))

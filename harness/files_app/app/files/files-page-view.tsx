@@ -15,6 +15,7 @@ import { SCROLLING_PANE } from './file-source-view'
 import { drawioPageOf, isDrawio, isWhiteboard, missingNoteOf, revealLabelOf } from './files-paths'
 import { formatGlyphOf } from './format-chips'
 import { applyTheme, storedTheme, type FilesTheme } from './files-theme'
+import { AREAS } from './session-areas'
 
 const fileNameOf = (path: string): string => path.split('/').at(-1) ?? path
 
@@ -168,8 +169,8 @@ const menuOn = (page: FilesPage, path: string) => (event: React.MouseEvent) => {
 }
 
 // The menu a right-click shows, where the person clicked: add the file to the chat's context, show it in the system's
-// file browser, named for this system, delete it once confirmed, validate it, or display the rules broken in it. A press
-// anywhere else closes it.
+// file browser, named for this system, add it to one of the session's areas, delete it once confirmed, validate it, or
+// display the rules broken in it. A press anywhere else closes it.
 function FileMenuView({ page }: { page: FilesPage }) {
   const { menu } = useFilesState(page)
   if (!menu) return null
@@ -191,6 +192,7 @@ function FileMenuChoicesView({ page, path }: { page: FilesPage; path: string }) 
       <button role="menuitem" title={path} onClick={() => void page.menu.reveal()}>
         {revealLabelOf(navigator.platform)}
       </button>
+      <AreaSubmenuView page={page} path={path} />
       <button role="menuitem" title={`${path}: run the graph rules of each fidelity the session shows that declares it`} onClick={() => void page.menu.validate()}>
         Validate
       </button>
@@ -201,6 +203,24 @@ function FileMenuChoicesView({ page, path }: { page: FilesPage; path: string }) 
         Delete…
       </button>
     </>
+  )
+}
+
+// Add to area ▸: the session's three areas, opening beside the menu while the pointer or the focus is on it.
+function AreaSubmenuView({ page, path }: { page: FilesPage; path: string }) {
+  return (
+    <div className="file-submenu-holder" role="none">
+      <button role="menuitem" aria-haspopup="menu" title={`${path}: what it holds, such as a package or each class of a file, goes in the area of the session chosen`}>
+        Add to area <span className="file-submenu-mark" aria-hidden="true">▸</span>
+      </button>
+      <div className="file-menu file-submenu" role="menu" aria-label="Add to area">
+        {AREAS.map(area => (
+          <button key={area.key} role="menuitem" onClick={() => void page.menu.addToArea(area.key)}>
+            {area.name}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

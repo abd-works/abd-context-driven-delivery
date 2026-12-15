@@ -14,6 +14,7 @@ import { FileBrowser } from './file-browser'
 import { FileCallouts } from './file-callouts'
 import { FileCommentsActions } from './file-comments-actions'
 import { FileMenu } from './file-menu'
+import { SessionAreas } from './session-areas'
 import type { FilesLink } from './files-link'
 import { FilesGraph } from './files-graph'
 import { FilesFoldKeys } from './files-fold-keys'
@@ -49,6 +50,8 @@ export class FilesPage {
   readonly notices: FilesNotices
   readonly chatContext: ChatContext
   readonly menu: FileMenu
+  // The session's three areas, which the file menu adds what a file holds to.
+  readonly areas: SessionAreas
   readonly graph: FilesGraph
   readonly openFiles = new OpenFiles(this.store)
   readonly foldKeys: FilesFoldKeys
@@ -80,6 +83,7 @@ export class FilesPage {
     this.linkedComments = new FileCommentsActions(this, () => this.state.linked?.file?.path ?? '')
     this.linkedFile = new LinkedFile(this.store, this.callouts, this.notices)
     this.graph = new FilesGraph(this.store, this.session, this.api, this.fileBar, this.notices, selected => this.showNodes(selected), link.chat)
+    this.areas = new SessionAreas(this.session, this.notices, () => this.graph.areasChanged())
     this.guidance = new GuidanceSelector(this)
     this.fixSending = new FixSending(this.store, api, this.notices)
     this.sync = new WindowSync(api, link.windowKind, link.windowTitle, reason => this.notices.fail(reason, 'Keeping the Files app in step with the other windows'))

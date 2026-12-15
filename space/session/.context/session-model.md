@@ -316,6 +316,7 @@ Mixed into *Session*: the published tools that read and edit the three areas the
 	-> SessionFilter.remove
 + area_nodes(call: ToolCall | None = None): dict[str, list[AreaNode]]
 + matching_nodes(text: str, call: ToolCall | None = None): list[AreaNode]
++ file_nodes(path: str, call: ToolCall | None = None): list[AreaNode]
 
 ## SessionFilter
 
@@ -337,6 +338,7 @@ The three areas one session narrows its checkout's one knowledge graph to, in th
 + remove(area: str, practice: str, paths: list[str]): dict[str, dict[str, list[str]]]
 + << composition >> node_paths: GraphNodePaths
 + matching(text: str): list[AreaNode]
++ read_from(path: Path): list[AreaNode]
 
 ## GraphNodePaths
 
@@ -353,6 +355,17 @@ The session's knowledge graph asked whether a path is a node's: the one place th
 	// a practice the graph does not hold is refused (UnknownPractice)
 + nodes_of(area: Area): list[AreaNode]
 + matching(text: str): list[AreaNode]
++ read_from(path: Path): list[AreaNode]
+
+## ReadFromPath
+
+What one practice reads from a file or folder a person adds to an area, at its highest: a folder's own node, such as its package, for the files under it, else each node no other read from it is above, such as each class of a code file, the epics of a story map or the scenarios of a scenarios file. A scenarios file's heading of a story the map holds says the story only where it holds no scenario of it.
+
++ ReadFromPath(reading: PracticeReading, path: Path)
+------
++ highest: list[Node]
+----
++ is_to_read(file: Path): bool
 
 ## AreaNode
 

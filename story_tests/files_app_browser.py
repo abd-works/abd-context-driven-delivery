@@ -212,6 +212,40 @@ def _seed_files_to_act_on(root: Path) -> None:
         _write(root, path, text)
 
 
+# Seed: shop-work, a session on a shop whose every practice is on and whose areas impacted hold the story Pay: a package of
+# a class and of two, a story map with a scenarios file, notes no practice reads, and a class a person deletes once the
+# page has listed it. returns.py is empty: a class written into it later is one the graph has not read yet, in a file the
+# page lists at once, where a new file is listed only once the listing kept for LISTING_KEPT_SECONDS is made again.
+SHOP_WORK = "shop-work"
+SHOP_FILES = {
+    "shop/__init__.py": "",
+    "shop/cart.py": "class Cart:\n    def add(self, book: str) -> str:\n        return book\n",
+    "shop/orders.py": "class Order:\n    def pay(self) -> bool:\n        return True\n\n\nclass Refund:\n    def pay(self) -> bool:\n        return False\n",
+    "shop/returns.py": "",
+    "shop/old_cart.py": "class OldCart:\n    def add(self) -> int:\n        return 1\n",
+    "docs/notes.md": "# Notes\n\nBuy milk.\n",
+    ".context/story-map.md": "# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Customer --> Add Book\n\n### (S) Customer --> Pay\n",
+    "story_tests/sell-books/fill-cart/fill_cart_story.test.md": (
+        "# Sub-epic: Fill Cart\n\nMap: [story-map.md](../../../.context/story-map.md)\n\n## Story: Add Book\n\n#### Scenario: Add one book\n\n"
+        "*Given* the cart is empty  \n*When* the Customer adds Dune  \n*Then* the cart holds Dune\n"
+    ),
+}
+
+
+def _seed_shop(root: Path) -> None:
+    """A git project holding shop-work's session, its shop, its story map with a scenarios file, and its notes."""
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "files@example.com")
+    _git(root, "config", "user.name", "Files")
+    for path, text in SHOP_FILES.items():
+        _write(root, path, text)
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "shop")
+    impacted = {"filter": {"areas_impacted": {"stories": ["sell-books/fill-cart/pay"]}}}
+    _write(root, f".sessions/{SHOP_WORK}/session.json", json.dumps({"name": SHOP_WORK, "title": "Shop work", **impacted, **EVERY_STAGE}))
+    _write(root, f".sessions/{SHOP_WORK}/session.log", "")
+
+
 # Seed: plain-work, a session in a project that is a plain folder, no git repository, with Discovery and Stories alone
 # on and its story map in markdown, as the Nov 18 demo's session had them: its story map and its sketch written under
 # .context, and a note of no fidelity beside it.
@@ -284,6 +318,11 @@ class FilesStack:
         """The Files app opened on the seeded project once story-review's folder holds what its file menu acts on: a
         note to delete, a note no fidelity declares and a folder of scenarios."""
         return cls(seed=_seed_files_to_act_on)
+
+    @classmethod
+    def on_a_shop(cls) -> "FilesStack":
+        """The Files app opened on shop-work's project, whose files hold nodes of several practices to add to an area."""
+        return cls(seed=_seed_shop)
 
     @classmethod
     def in_a_plain_folder(cls) -> "FilesStack":

@@ -9,7 +9,7 @@ The *Files app* shows the files a link names and turns a person's reading into w
 
 ### FilesPage (`files/files-page.ts`)
 
-- The page: the files its link names, read once and kept by fidelity; the session's practices; the one file open; and what went wrong. Holds its *FilesStore*, its session client, and the parts that each do one job on it: *FileBar*, *GuidanceSelector* (`guidance`), *FileCommentsActions* (`comments`), *FileMenu* (`menu`, with its *FileBrowser*), *ChatContext* (`chatContext`), *OpenFiles* (`openFiles`), *FilesFoldKeys* (`foldKeys`), and *FilesNotices* (`notices`). Its own operations are reading and showing the files: `start`, `showScope`, `toggleRules`, `toggleCrossFile`, `open`, and `attempt`.
+- The page: the files its link names, read once and kept by fidelity; the session's practices; the one file open; and what went wrong. Holds its *FilesStore*, its session client, and the parts that each do one job on it: *FileBar*, *GuidanceSelector* (`guidance`), *FileCommentsActions* (`comments`), *FileMenu* (`menu`, with its *FileBrowser*), *SessionAreas* (`areas`), *ChatContext* (`chatContext`), *OpenFiles* (`openFiles`), *FilesFoldKeys* (`foldKeys`), and *FilesNotices* (`notices`). Its own operations are reading and showing the files: `start`, `showScope`, `toggleRules`, `toggleCrossFile`, `open`, and `attempt`.
 - `start()` lists the files and reads the practices; it reads the practices and the selection again every second while the page shows, so a practice turned on or off on the chat bar or the board hides or shows its files here, and whenever the person comes back to the page it reads the open file and the practices again.
   - -> Session.folderFiles, or FidelityProgress.files for each fidelity the link names
   - -> Session.show
@@ -51,6 +51,13 @@ The *Files app* shows the files a link names and turns a person's reading into w
 - The menu a right-click on a file or folder shows where the person clicked; it keeps what it is on in the page's *FilesStore* (`menu`). `open(path, left, top)` shows it and `close()` hides it.
 - `addToContext()` adds the file it is on, whole, to the chat's context through *ChatContext*.
 - `reveal()` shows the file or folder in the system's file browser through *FileBrowser*.
+- `addToArea(area)` adds what the file or folder holds to one of the session's three areas through *SessionAreas*.
+
+### SessionAreas (`files/session-areas.ts`)
+
+- The session's areas as the Files app changes them. `AREAS` names the three, primary area of change first, as the board's areas dialog names them. `add(path, area)` adds the nodes the session reads from the file or folder, a practice at a time, and tells the person in a toast what was added, what the area held already, or that the knowledge graph reads nothing from the file. The graph view is read again once a node is added, since the session shows only its areas there.
+  - -> Session.file_nodes, Session.areas, Session.add_to_area
+  - **Invariant:** it only adds. Taking a node out, or adding one that has no file, is done in the board's areas dialog.
 
 ### FileBrowser (`files/file-browser.ts`)
 

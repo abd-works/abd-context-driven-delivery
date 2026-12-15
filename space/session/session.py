@@ -244,6 +244,7 @@ class SessionFilterTools:
     (*SessionFilter*)."""
 
     filter: SessionFilter
+    session_files: SessionFiles
     session_graph: SessionGraph
 
     @mcp
@@ -295,6 +296,16 @@ class SessionFilterTools:
         """Find nodes to put in an area: at most 20 nodes of the whole graph, whatever the areas hold now, each with its practice, path, name and kind. text is a node's whole path, or part of its name in any case; the node of that very name comes first, then names starting with text, then names holding it, the highest in its tree first. Put one in an area with add_to_area, by its practice and path."""
         self.session_graph.current(call)
         return self.filter.matching(text)
+
+    @long_call
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def file_nodes(self, path: str, call: ToolCall | None = None) -> list[AreaNode]:
+        """Find the nodes a file or a folder holds, to put in an area: the highest nodes the knowledge graph reads from it, each with its practice, path, name and kind, such as a package for its folder, each class of a code file, the epics of a story map, or the scenarios of a scenarios file. path is named from the project's root, or absolute. A file the graph has not read yet is read first. A file no practice reads a node from, such as plain notes, answers none; one that is not there is refused, naming it. Put them in an area with add_to_area, by each one's practice and path."""
+        named = self.session_files.existing(path)
+        self.session_graph.current(call)
+        return self.filter.read_from(named)
 
 
 @hosted_only
