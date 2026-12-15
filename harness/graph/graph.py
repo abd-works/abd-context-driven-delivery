@@ -46,7 +46,7 @@ from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
-from harness.graph.graph_reads import GraphLetGo, GraphReads
+from harness.graph.graph_reads import FILES_OPENED_AT_ONCE, GraphLetGo, GraphReads
 from harness.graph.graph_synch import SYNCH_TURN_SECONDS, GraphSynch
 from harness.graph.node_filter import Filter, FilterChoices, FilterRequest
 from harness.graph.unchecked_files import UncheckedFiles
@@ -1455,15 +1455,18 @@ class GraphExplorer:
         filter keys: practice(s), type(s), name, rules, relationships;
         violations: true returns only failing nodes with only their failing rule rows, then the root of each practice
         with files no check has run its rules on, whose ``unchecked`` names them, as a broken rule there is not shown;
-        paths: source path prefixes (relative to the folder, e.g. src/orders) a node must sit under.
+        paths: source path prefixes (relative to the folder, e.g. src/orders) a node must sit under. The first files under
+        them that the graph has not read yet are read, and where others are left that may hold a node asked for, the root of
+        their practice comes last, whose ``not_read`` names them.
         """
         wanted = Filter(self, filter)
         self.reads.list_every_name()
+        self.reads.open_files(UncheckedFiles(wanted).files_to_read()[:FILES_OPENED_AT_ONCE])
         self.reads.whole_check.look_again()
         opened = self.practices.opened.values()
         unchecked = UncheckedFiles(wanted)
-        roots = [(practice.reading.in_graph.root, unchecked.said(practice)) for practice in opened]
-        return [*wanted.collect(root for root, _said in roots), *(FilteredNode(root, [], [], unchecked=said) for root, said in roots if said)]
+        roots = [(practice.reading.in_graph.root, unchecked.said(practice), "" if wanted.violations else unchecked.not_read(practice)) for practice in opened]
+        return [*wanted.collect(root for root, *_said in roots), *(FilteredNode(root, [], [], unchecked=said, not_read=not_read) for root, said, not_read in roots if said or not_read)]
 
     @mcp
     @agent_tool
@@ -2766,7 +2769,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
-        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
+        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written and, under files_written, each file it wrote or drew. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. A drawing changed by hand is left as it is, its changes waiting: make the hand edit in the model through the node tools, then render the drawing again, and call this again. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 
@@ -2802,7 +2805,7 @@ class Graph(GraphExplorer):
         Whether nothing is left to write."""
         synch.turn_begun()
         caught_up = None
-        with edit_whole(self), self.changes.passes_held(lambda passed, position: None):
+        with edit_whole(self) as edit, synch.files_noted(edit), self.changes.passes_held(lambda passed, position: None):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:

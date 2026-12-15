@@ -270,16 +270,25 @@ class PracticeReading:
     @functools.cached_property
     def names_in_text(self) -> NamesInText:
         """The names found in the text of each file of ``files_named_in_text``, kept for as long as the file stays as it was."""
-        return NamesInText(self.names_found_in)
+        return NamesInText(self.names_found_in, self.names_used_in)
 
     def names_found_in(self, file: Path, text: str) -> list[NameInText]:
         """The names text, the text of file, gives nodes of the practice; none unless the practice finds them."""
         return []
 
+    def names_used_in(self, file: Path, text: str) -> frozenset[str]:
+        """The names text, the text of file, uses of other files (``files_unread_naming``); none unless the practice finds
+        them."""
+        return frozenset()
+
     def files_named_in_text(self) -> list[Path]:
         """Every file, each absolute, whose names a graph opened by names can hold before it reads it, as the text gives
         them (``names_found_in``): code and specs, too many to read before anything shows. None unless the practice says."""
         return []
+
+    # The node types of which the graph holds every node by its name once every name is listed (``files_of_names``,
+    # ``names_listed``), so a search for one of them misses none in a file not read yet.
+    types_held_by_name: tuple[str, ...] = ()
 
     def folders_listed_by(self, node: Node) -> list[Path]:
         """The folders, each absolute, whose names a view opening node lists; none unless the practice says."""
@@ -332,6 +341,11 @@ class PracticeReading:
         an edit may need more files than a view shows, as one of an aggregate does its code."""
         return self.files_behind(node) if node.type in self.types_viewed_whole else self.own_file(node)
 
+    def files_linked_in(self, files: Iterable[Path]) -> list[Path]:
+        """The files that the links in files, of this practice, lead to, each once, which a view that shows what its nodes
+        link reads after them (``GraphReads.open_files``); none, as here, for a practice whose files link none."""
+        return []
+
     def is_unread(self, node: Node) -> bool:
         """Whether a view showing what node holds reads a file the graph has not read yet (``files_viewed``). A node read
         from its own file is told by the file's name alone, since a view asks it of every node it shows."""
@@ -354,6 +368,11 @@ class PracticeReading:
             return False
         reads = self.graph.reads
         return any(reads.files_not_read.is_any_of(practice) for practice in self.graph.practices.opened.values() if practice.key in self.linked_with)
+
+    def files_unread_naming(self, node: Node) -> list[Path] | None:
+        """The files the graph has not read yet whose text names node, so each may use it; none when the practice does not
+        tell, as before the names of every file are listed."""
+        return None
 
     def files_drawn_with(self, file: Path) -> list[Path]:
         """The files whose drawings an edit made in file draws again: file itself, and any other its practice draws from

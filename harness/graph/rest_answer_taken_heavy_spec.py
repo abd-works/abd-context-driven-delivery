@@ -40,7 +40,7 @@ HOLD_BUDGET_SECONDS = 1.0
 # The most this process and its graph worker may hold at once while the graph is read.
 MEMORY_BUDGET_MB = 2048
 # The longest the thread reading the rest may run Python without pausing, as the server counts it (``THREAD_WAITS``):
-# the take pauses every 2 ms (``GIVE_WAY_AFTER_SECONDS``), and the slow-call watch counts every second between pauses
+# the take pauses every 2 ms (``GIVE_WAY_AFTER_SECONDS``), and the server watch counts every second between pauses
 # as held. Taken unpaused, the take ran here as one stretch of the whole take.
 RUN_WITHOUT_PAUSE_BUDGET_SECONDS = 0.1
 # How many system calls the call beside the take makes, as board.overview reads files: each gives the interpreter up,

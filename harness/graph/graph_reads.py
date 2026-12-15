@@ -175,7 +175,7 @@ class GraphReads:
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
-        # A call waiting here for another call's build holds no interpreter, so the slow-call watch does not count it.
+        # A call waiting here for another call's build holds no interpreter, so the server watch does not count it.
         self.changing = WaitedLock()
         # Whether the changes its Change Log keeps were replayed once the graph held the files as they are (``current``).
         self._replayed = False
@@ -841,6 +841,13 @@ class GraphReads:
         read yet until a view opens them. Asked once the graph is current, since one just given other overlays holds no
         manifest to tell what it read."""
         return [path for path in files if path.is_file() and not self.has_read(path)][:FILES_OPENED_AT_ONCE]
+
+    def waiting_among(self, files: list[Path]) -> list[Path]:
+        """Those of files, which a view lists, that a practice reads and the graph has not read yet."""
+        if not self.opened_by_names:
+            return []
+        chosen, is_read_by = self._graph.practices.chosen, self.files_not_read.is_read_by
+        return [file for file in files if file.is_file() and not self.has_read(file) and any(is_read_by(practice, file) for practice in chosen)]
 
     def _owes_links_to(self, practices: list[str]) -> bool:
         """Whether a practice keyed in practices owes its links (*LinksOwed*): a call naming it right after an edit's

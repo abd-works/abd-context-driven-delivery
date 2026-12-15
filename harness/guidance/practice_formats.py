@@ -867,16 +867,25 @@ class PracticeFormats:
 
     def _model_of_code(self, guidance: PracticeGuidance, source: Format) -> ObjectModel:
         """The model guidance's own code holds: the model the knowledge graph of the session guidance works in holds of
-        the session's root, read again first as it is now (``drawn_in``); an empty model of the format when it works in
-        no session, the graph holds none, or the format is not code."""
+        the files in the format under the session's root, read again first as they are now (``drawn_for``), each opened on
+        a graph opened by names; an empty model of the format when it works in no session, the graph holds none, or the
+        format is not code."""
         format = source or guidance.format or self._practice.format
         session = guidance.session
         if not format.is_code or session is None:
-            return self.parse(format, "") if not format.is_code else self.adapter(format).parse({})
-        root = session.work_root
-        session.graph.current(CALLS_BEING_ANSWERED.current)
-        drawn = self.drawn_in(session.graph, [root])
-        return drawn if drawn is not None else self.adapter(format).parse({})
+            return self.parse(format, "") if not format.is_code else self.adapter(format).parse(self.no_code)
+        root, graph = session.work_root, session.graph
+        graph.current(CALLS_BEING_ANSWERED.current)
+        loaded = graph.practices.loaded(type(self._practice))
+        files = [file for file in loaded.reading.candidate_files(root) if Format.from_extension(file.suffix) == format] if loaded is not None else []
+        graph.reads.open_files(files)
+        drawn = self.drawn_for(format, graph, files) if files else None
+        return drawn if drawn is not None else self.adapter(format).parse(self.no_code)
+
+    @property
+    def no_code(self) -> TextOrData:
+        """What a code format of the practice reads as no code at all."""
+        return ""
 
     def _made_adapter(self, format: Format) -> FormatAdapter:
         """The format's adapter, made the way its class says: through its own ``create``, with the settings its
