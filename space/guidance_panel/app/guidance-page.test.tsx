@@ -202,6 +202,14 @@ describe('the fidelities in the guidance panel, at the Specification stage with 
     expect([offered(), pressed('Fidelities')]).toEqual([['Story map', 'Scenarios'], []]);
   });
 
+  it('should write them on one line in stage order, each naming its stage only as it is pointed at', async () => {
+    server.selections['graph-fixes'] = selection(41, ['stories', 'ddd']);
+    await openPage();
+    const fidelities = await screen.findByRole('group', { name: 'Fidelities' });
+    expect([offered(), fidelities.textContent]).toEqual([['Story map', 'Bounded context', 'Scenarios'], 'FidelitiesStory mapBounded contextScenarios']);
+    expect(within(fidelities).getByRole('button', { name: 'Stories Scenarios' }).title).toContain('Specification');
+  });
+
   it('should select one in its session, and show it selected', async () => {
     server.afterSelect = selection(42, ON, ['Scenarios']);
     await openPage();

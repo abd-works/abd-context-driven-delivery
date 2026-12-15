@@ -17,7 +17,7 @@ type GuidanceSelectionViewProps = {
 }
 
 // The session's guidance selection: its stages, then its practices, then the format groups the selected fidelities
-// offer, then the fidelities of the practices on under their stages. Each group is hidden while it has nothing to show.
+// offer, then the fidelities of the practices on. Each group is hidden while it has nothing to show.
 export function GuidanceSelectionView({ selection, onToggle, onSelectFidelity }: GuidanceSelectionViewProps) {
   if (!selection) return null
   return (
@@ -37,32 +37,30 @@ export function GuidanceSelectionView({ selection, onToggle, onSelectFidelity }:
           {selection.formats.map(format => <FormatGroupView key={format.label} format={format} onToggle={() => onToggle('format', format.label)} />)}
         </div>
       )}
-      {onSelectFidelity && <FidelitiesByStage selection={selection} onSelect={onSelectFidelity} />}
+      {onSelectFidelity && <FidelitiesView selection={selection} onSelect={onSelectFidelity} />}
     </>
   )
 }
 
-// The fidelities of every stage, those of a stage not chosen too, since selecting one chooses its stage. With no practice
-// on, every practice's show, as the selection then covers every practice.
-function FidelitiesByStage({ selection, onSelect }: { selection: GuidanceSelectionData; onSelect: NonNullable<GuidanceSelectionViewProps['onSelectFidelity']> }) {
+// The fidelities of every stage on one line, in stage order, those of a stage not chosen too, since selecting one chooses
+// its stage. With no practice on, every practice's show, as the selection then covers every practice.
+function FidelitiesView({ selection, onSelect }: { selection: GuidanceSelectionData; onSelect: NonNullable<GuidanceSelectionViewProps['onSelectFidelity']> }) {
   const on = selection.practices.filter(practice => practice.is_selected)
-  const fidelities = (on.length > 0 ? on : selection.practices).flatMap(practice => practice.fidelity_outputs.map(fidelity => ({ practice, fidelity })))
-  if (fidelities.length === 0) return null
+  const offered = (on.length > 0 ? on : selection.practices).flatMap(practice => practice.fidelity_outputs.map(fidelity => ({ practice, fidelity })))
+  const inStageOrder = selection.stages.flatMap(stage => offered.filter(({ fidelity }) => fidelity.stage === stage.name).map(each => ({ ...each, stage })))
+  if (inStageOrder.length === 0) return null
   return (
     <div className="fidelity-toggles" role="group" aria-label="Fidelities">
-      {selection.stages.map(stage => (
-        <div key={stage.name} className="fidelity-stage" role="group" aria-label={`${stage.title} fidelities`}>
-          <span className="fidelity-stage-name">{stage.title}</span>
-          {fidelities.filter(({ fidelity }) => fidelity.stage === stage.name).map(({ practice, fidelity }) => (
-            <FidelitySessionOutputView
-              key={`${practice.key} ${fidelity.name}`}
-              fidelity={fidelity}
-              practice={practice}
-              isStageShown={selection.covered_stages.includes(stage.title)}
-              onSelect={isSelected => onSelect(fidelity, isSelected)}
-            />
-          ))}
-        </div>
+      <span className="fidelity-toggles-name">Fidelities</span>
+      {inStageOrder.map(({ practice, fidelity, stage }) => (
+        <FidelitySessionOutputView
+          key={`${practice.key} ${fidelity.name}`}
+          fidelity={fidelity}
+          practice={practice}
+          stage={stage.title}
+          isStageShown={selection.covered_stages.includes(stage.title)}
+          onSelect={isSelected => onSelect(fidelity, isSelected)}
+        />
       ))}
     </div>
   )
