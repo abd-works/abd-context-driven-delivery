@@ -207,8 +207,8 @@ class StepChangesWaiting:
         if change.operation == "move_before":
             return scenario.parts_moved_in_code(self._format, file, (lines[0], lines[-1]), before[0].line)
         if change.operation in ("new_step", "new_continuation"):
-            return scenario.rendered_on(steps.node, steps.at, "step_put", {"step": now or self._step_added(scenario), "after": None if last is None else last - steps.at.line})
-        return now is None or now.rendered_on(steps.node, Location(file, lines[0], lines[0]), "step_said", {"keyword": now.keyword, "text": now.text})
+            return scenario.rendered_on(steps.node, steps.at, "step_put", {"step": (now or self._step_added(scenario)).said_in_code(), "after": None if last is None else last - steps.at.line})
+        return now is None or now.rendered_on(steps.node, Location(file, lines[0], lines[0]), "step_said", {"keyword": now.keyword, "text": now.words_in_code})
 
     def _step_added(self, scenario: Scenario) -> Step:
         """The step the change added, as it was added, for one a later change removed."""

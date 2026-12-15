@@ -43,7 +43,7 @@ from cdd_guidance.practices.stories.model.realization_links import RealizationLi
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
 from cdd_guidance.practices.stories.model.story_folder import StoryFolder
-from cdd_guidance.practices.stories.model.story_part_files import files_read_from
+from cdd_guidance.practices.stories.model.story_part_files import MAP_TYPES, files_read_from
 from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
@@ -215,6 +215,24 @@ class StoriesReading(PracticeReading):
         """The headings a story or an epic is written under in scenarios files other than the one it was read from (its
         own HEADED_IN_FACT, never one of the story above it): a story's ``Story:`` heading in markdown or its story call
         in a story test in code, a sub-epic's ``Sub-epic:`` heading, each one line."""
+        return self._headed_at(node) if node.type in MAP_TYPES else []
+
+    def written_again_at(self, node: Node, format: str) -> list[Location]:
+        """The places a scenario or a step is written at in story tests of format, a code format, besides the one the
+        graph places it at there (``Node.places`` keeps one for each format), as when the story's own story test and the
+        one its sub-epic's test tiers share both write it: the line each opens on. They are kept beside the headings of
+        a story, in its HEADED_IN_FACT, so an edit or a move of a file follows both alike."""
+        if node.type in MAP_TYPES:
+            return []
+        return [place for place in self._headed_at(node) if Format.from_extension(Path(place.file).suffix).name == format]
+
+    def keep_written_again(self, node: Node, place: Location) -> None:
+        """Keep place as where node, a scenario or a step, is written in that story test; one it keeps for the same
+        file is given up."""
+        held = [[file, line] for file, line in (node.data.get(HEADED_IN_FACT) or []) if file != place.file]
+        node.set_fact(HEADED_IN_FACT, [*held, [place.file, place.line]])
+
+    def _headed_at(self, node: Node) -> list[Location]:
         if not node.has_fact(HEADED_IN_FACT):
             return []
         return [Location(file, line) for file, line in node.get_fact(HEADED_IN_FACT) or []]

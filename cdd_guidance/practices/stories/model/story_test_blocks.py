@@ -26,9 +26,11 @@ class StoryTestBlock(NodeLines):
     and move the places of every other node the graph read from the file, as *NodeLines* does, a render that moves a
     stretch of its lines written as that move; a node's adapter renders what an edit puts in, moves or takes out of it."""
 
-    def __init__(self, node: Node, texts: FileTexts, format: str, writing: StoryWriting, place: Location | None = None) -> None:
-        super().__init__(node, texts, place or node.places[format])
+    def __init__(self, node: Node, texts: FileTexts, format: str, writing: StoryWriting, place: Location | None = None, again_in: str = "") -> None:
+        # The second story test of the format that writes the node too, when its block is the one there.
+        self._again_in = again_in
         self._format = format
+        super().__init__(node, texts, place or self._place_held(node))
         self._writing = writing
         # The place it was given, which it keeps; none to follow the place the graph holds the node at as edits move it.
         self._given = place
@@ -47,6 +49,16 @@ class StoryTestBlock(NodeLines):
     def line(self) -> int:
         """The line its block opens on: at the place it was given, else as the knowledge graph places its node now."""
         return self._at.line or 0
+
+    @property
+    def at(self) -> Location:
+        """Where its block is written now: the place it was given, else the one the knowledge graph holds."""
+        return self._at
+
+    @property
+    def file(self) -> str:
+        """The story test its block is in."""
+        return self._at.file
 
     @property
     def path(self) -> str:
@@ -83,7 +95,12 @@ class StoryTestBlock(NodeLines):
 
     @property
     def _at(self) -> Location:
-        return self._given or self._node.places[self._format]
+        return self._given or self._place_held(self._node)
+
+    def _place_held(self, node: Node) -> Location:
+        if not self._again_in:
+            return node.places[self._format]
+        return next(place for place in node.practice.reading.written_again_at(node, self._format) if place.file == self._again_in)
 
     @property
     def _file(self) -> str:

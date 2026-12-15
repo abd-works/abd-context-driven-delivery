@@ -262,9 +262,9 @@ class PythonScenario(PythonCodeLines, CodeScenario):
 
 
 def _decorated_call(step: "Step") -> str:
-    """The method a shared story file's decorator calls step by: ``and_`` or ``but_`` for a continuation, else its
-    type, such as ``then``."""
-    return {"And": "and_", "But": "but_"}.get(step.keyword, step.step_type.value)
+    """The method a shared story file's decorator calls step by: ``and_`` or ``but_`` for a continuation, else the
+    keyword it opens with, such as ``then``, which an edit gives it before its type follows; its type when it has none."""
+    return {"And": "and_", "But": "but_"}.get(step.keyword) or step.keyword.casefold() or step.phase
 
 
 def _parameter_of(line: str) -> Optional[str]:

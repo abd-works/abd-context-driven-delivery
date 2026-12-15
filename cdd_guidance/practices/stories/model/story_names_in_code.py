@@ -65,11 +65,11 @@ class StoryNamesInCode:
     def named(self, path: str, name: str) -> bool:
         """Name the story at path name in the block of each of its scenarios that names it, each rendered through the
         format's adapter; whether each was written. A story whose scenarios name it nowhere has nothing to write."""
-        return all([self._scenario_of(block).rendered_on(block.node, block.node.places[self._format], "story_renamed", {"name": name}) for block in self._naming(path)])
+        return all([self._scenario_of(block).rendered_on(block.node, block.at, "story_renamed", {"name": name}) for block in self._naming(path)])
 
     def files_naming(self, path: str) -> list[str]:
         """Each story test, named from the source root, whose scenarios of the story at path name the story."""
-        return list(dict.fromkeys(block.node.places[self._format].file for block in self._naming(path)))
+        return list(dict.fromkeys(block.file for block in self._naming(path)))
 
     def last_naming(self, path: str, but: str) -> list[StoryTestBlock]:
         """The last block in each story test of a scenario of the story at path that names the story itself: what a new
@@ -77,7 +77,7 @@ class StoryNamesInCode:
         last: dict[str, StoryTestBlock] = {}
         for block in sorted(self._naming(path), key=lambda block: block.line):
             if block.path != but:
-                last[block.node.places[self._format].file] = block
+                last[block.file] = block
         return list(last.values())
 
     def last_beside(self, story: Story) -> list[StoryTestBlock]:
@@ -160,8 +160,8 @@ class StoryNamesInCode:
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Story
 
-        for node in self._own_blocks(left.old_path):
-            Story(node.name).rendered_on(node, node.places[self._format], "rename", {"name": left.story.name})
+        for node, place in self._own_blocks(left.old_path):
+            Story(node.name).rendered_on(node, place, "rename", {"name": left.story.name})
         self.named(left.old_path, left.story.name)
 
     def left_written(self, renames: list[NodeChange]) -> Iterator[list[str]]:
@@ -224,12 +224,16 @@ class StoryNamesInCode:
     def _files_left(self, path: str) -> tuple[str, ...]:
         """Each story test, named from the source root, that names the story at path: in the story's own block, or in
         the block of one of its scenarios."""
-        own = [node.places[self._format].file for node in self._own_blocks(path)]
+        own = [place.file for _, place in self._own_blocks(path)]
         return tuple(dict.fromkeys([*own, *self.files_naming(path)]))
 
-    def _own_blocks(self, path: str) -> list[Node]:
-        """The story at path as each story test that writes a block of it holds it."""
-        return [node for node in self._stories_at(path) if self._format in node.places and node.places[self._format].line]
+    def _own_blocks(self, path: str) -> list[tuple[Node, Location]]:
+        """The story at path beside each place a story test writes a block of it at: where the graph places it, and each
+        heading it has in another story test, as when its own and the one its sub-epic's tiers share both write it."""
+        stories = self._stories_at(path)
+        placed = [(node, node.places[self._format]) for node in stories if self._format in node.places and node.places[self._format].line]
+        headed = [(node, place) for node in stories for place in self._practice.reading.headings_of(node) if Format.from_extension(Path(place.file).suffix).name == self._format]
+        return [*placed, *headed]
 
     def _now(self, path: str) -> Node | None:
         """The map's node of the story once at path, where the change log's renames and moves since have taken it under
@@ -253,8 +257,10 @@ class StoryNamesInCode:
         """The block of each scenario directly under the story at path, in each story test, that names the story."""
         in_graph = self._practice.reading.in_graph
         texts = self._graph.file_texts
-        placed = [node for node in in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path and node.places.get(self._format) is not None and node.places[self._format].line]
-        blocks = [StoryTestBlock(node, texts, self._format, self._writing) for node in placed]
+        scenarios = [node for node in in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path]
+        placed = [node for node in scenarios if node.places.get(self._format) is not None and node.places[self._format].line]
+        again = [(node, place.file) for node in scenarios for place in self._practice.reading.written_again_at(node, self._format)]
+        blocks = [*(StoryTestBlock(node, texts, self._format, self._writing) for node in placed), *(StoryTestBlock(node, texts, self._format, self._writing, again_in=file) for node, file in again)]
         return [block for block in blocks if self._written(self._scenario_of(block), block.node).story_named_in(block.text)]
 
     def _scenario_of(self, block: StoryTestBlock) -> Scenario:

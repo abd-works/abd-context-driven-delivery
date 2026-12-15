@@ -179,7 +179,7 @@ class OutlineRuns:
         if change.operation == "move_before":
             return all([run.step_moved_in_code(self._format, file, place, _step_place(change.arguments["other"])) for file in files])
         said = next((each for first in run.steps for each in (first, *first.ands) if each.read_path == f"{run.read_path}/{place}"), None)
-        return said is not None and step is not None and step.rendered_in_code(said.read_path, self._format, "step_said", {"keyword": said.keyword, "text": said.text})
+        return said is not None and step is not None and step.rendered_in_code(said.read_path, self._format, "step_said", {"keyword": said.keyword, "text": said.words_in_code})
 
     def _held(self, run: str, outline: Scenario | None) -> list[Node]:
         """The node of the scenario run in each story test; none where no story test writes it. Refused (*RunNotFound*)

@@ -54,6 +54,13 @@ def plain_words(text: str) -> str:
     return _ITALIC_VALUE.sub(r"\1", _TERM_MARKS.sub("", unlink(text)))
 
 
+def words_in_code(text: str) -> str:
+    """A step's words as a story test in code says them: its links reduced to the words they mark, since a link leads
+    nowhere from the story test's folder, and its underlined terms to their words; its actor stays marked, which a story
+    test is read for, and a name of the code stays in its backticks."""
+    return unlink(text).replace("++", "")
+
+
 def table_cells(line: str) -> Optional[List[str]]:
     """The cells of a table line, each without the spaces around it and each ``\\|`` in it read as the ``|`` it
     escapes; none for a line that is no table line."""

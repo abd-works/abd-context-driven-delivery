@@ -630,7 +630,7 @@ class OpenedStoryMap(OpenedSections):
         files = sorted(self._story_tests_naming(story, format))
         if not files:
             raise StoryMapEditRefused(story, "remove_story_test", f"no story test in {format} writes {story.name}")
-        if shared := sorted({block.node.places[format].file for block in self.story_names_in(format).last_naming(story.read_path, "")}):
+        if shared := sorted({block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}):
             raise StoryMapEditRefused(story, "remove_story_test", f"{', '.join(shared)} holds scenarios other files run, which would no longer load: remove each scenario of {story.name} instead (scenario.remove)")
         own = self._own_story_test(story, format)
         for file in files:
@@ -665,7 +665,7 @@ class OpenedStoryMap(OpenedSections):
 
     def _story_tests_naming(self, story: StoryNode, format: str) -> set[str]:
         """Each story test of format that writes story, or names it in its scenarios, as a shared story file does."""
-        return {place.file for _, place in self.code_places_of(story.read_path, format)} | {block.node.places[format].file for block in self.story_names_in(format).last_naming(story.read_path, "")}
+        return {place.file for _, place in self.code_places_of(story.read_path, format)} | {block.file for block in self.story_names_in(format).last_naming(story.read_path, "")}
 
     def _own_story_test(self, story: StoryNode, format: str) -> OwnStoryTest:
         reading = self._practice.reading
@@ -963,7 +963,8 @@ class OpenedStoryMap(OpenedSections):
             if id(each) in seen:
                 continue
             seen.add(id(each))
-            files = [*([each.source.file] if each.source is not None else []), *(place.file for place in each.places.values())]
+            again = [place for suffix in suffixes for place in self._practice.reading.written_again_at(each, Format.from_extension(suffix).name)]
+            files = [*([each.source.file] if each.source is not None else []), *(place.file for place in (*each.places.values(), *again))]
             found.update(file for file in files if Path(file).suffix in suffixes)
             pending.extend(self._practice.reading.in_graph.graph.edges.direct_children(each))
         root = Path(self._practice.reading.in_graph.source_root)
@@ -971,20 +972,23 @@ class OpenedStoryMap(OpenedSections):
 
     def story_test_blocks(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block each node the knowledge graph holds at path is written as in a story test of format, a code
-        format, at the place the graph holds it at there; none when the graph holds it in no story test of format."""
+        format, at each place the graph holds it at there, in a second story test that writes it too among them; none
+        when the graph holds it in no story test of format."""
         # The story test's blocks import the writing of the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
         writing = self._practice.formats.adapter_class(format)().writing
         texts = self._session.graph.file_texts
-        return [StoryTestBlock(node, texts, format, writing) for node in self.nodes_placed_in(path, format)]
+        placed = [StoryTestBlock(node, texts, format, writing) for node in self.nodes_placed_in(path, format)]
+        again = [(node, place.file) for node in self._practice.reading.in_graph.nodes_at_path(path) for place in self._practice.reading.written_again_at(node, format)]
+        return [*placed, *(StoryTestBlock(node, texts, format, writing, again_in=file) for node, file in again)]
 
     def lines_holding(self, part: StoryNode, format: str, file: str) -> list[int]:
         """The line each block that writes part, found by the path it was read at, begins at in file, a story test of
         format; none for a part read at no path, as one just added is, or one file does not write."""
         if not part.read_path:
             return []
-        return [block.line for block in self.story_test_blocks(part.read_path, format) if block.node.places[format].file == file]
+        return [block.line for block in self.story_test_blocks(part.read_path, format) if block.file == file]
 
     def nodes_placed_in(self, path: str, format: str) -> list[Node]:
         """Each node the knowledge graph holds at path that it places in a story test of format, a code format; none
@@ -994,13 +998,15 @@ class OpenedStoryMap(OpenedSections):
     def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
         """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
         format, a code format: its place in that format (``Node.places``), and a story's call among the headings it is
-        written under there (``StoriesReading.headings_of``); one node for each place, so a story test read as its own
+        written under there (``StoriesReading.headings_of``), and a scenario's or a step's block in a second story test
+        that writes it too (``written_again_at``); one node for each place, so a story test read as its own
         file and headed by the scenarios file beside it gives its story's block once."""
         held = self._practice.reading.in_graph.nodes_at_path(path)
         placed = [(node, node.places[format]) for node in held if node.places.get(format) is not None and node.places[format].line]
         headed = [(node, place) for node in held for place in self._practice.reading.headings_of(node) if Format.from_extension(Path(place.file).suffix).name == format]
+        again = [(node, place) for node in held for place in self._practice.reading.written_again_at(node, format)]
         each: dict[tuple[str, int], tuple[Node, Location]] = {}
-        for node, place in [*placed, *headed]:
+        for node, place in [*placed, *headed, *again]:
             each.setdefault((place.file, place.line), (node, place))
         return list(each.values())
 
@@ -1028,6 +1034,10 @@ class OpenedStoryMap(OpenedSections):
         """Have the knowledge graph hold part, just written in a story test of format, written at place there, so its
         later edits find its block (``story_test_blocks``)."""
         for node in self._held_nodes(part):
+            held = (node.data.get(WRITTEN_IN_FACT) or {}).get(format)
+            if held and held[0] != place.file:
+                self._practice.reading.keep_written_again(node, place)
+                continue
             node.data[WRITTEN_IN_FACT] = {**(node.data.get(WRITTEN_IN_FACT) or {}), format: [place.file, place.line, place.end_line]}
             node.files_changed()
 

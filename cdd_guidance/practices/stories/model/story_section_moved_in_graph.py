@@ -60,8 +60,13 @@ class StorySectionMovedInGraph:
         while pending:
             node = pending.pop()
             places = {name: place for name, place in (node.data.get(WRITTEN_IN_FACT) or {}).items() if place and place[0] != self._shared}
+            # A second story test of a format that writes the node too, beside the one place kept for each format.
+            again = [place for place in node.data.get(_HEADED_IN_FACT) or [] if place[0] != self._shared]
+            held = found.setdefault(node.path, {}) if places or again else {}
             if places:
-                found.setdefault(node.path, {}).update(places)
+                held[WRITTEN_IN_FACT] = {**held.get(WRITTEN_IN_FACT, {}), **places}
+            if again:
+                held[_HEADED_IN_FACT] = again
             pending.extend(child for child in self._nodes.edge_index.direct_children(node) if child.source is not None and child.source.file == self._shared)
         return found
 
@@ -71,7 +76,7 @@ class StorySectionMovedInGraph:
         for path, places in elsewhere.items():
             for node in self._nodes.nodes_at_path(path):
                 if node.source is not None and node.source.file == self._own:
-                    node.data[WRITTEN_IN_FACT] = {**(node.data.get(WRITTEN_IN_FACT) or {}), **places}
+                    node.data.update({**places, WRITTEN_IN_FACT: {**(node.data.get(WRITTEN_IN_FACT) or {}), **places.get(WRITTEN_IN_FACT, {})}})
                     node.files_changed()
 
     def _parts_read_from_shared(self, story: Node) -> list[Node]:

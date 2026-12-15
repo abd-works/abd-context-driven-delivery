@@ -10,7 +10,7 @@ import operator
 from contextlib import nullcontext
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
@@ -616,11 +616,25 @@ class StoryNode(PersistentNode, ABC):
         there, a story's call among them when a scenarios file beside the story test names the story
         (``OpenedStoryMap.code_places_of``, ``rendered_on``); whether every block was written, a block that has no lines
         for the edit, such as a scenario's with no examples comment, being one not written. A node no story test writes
-        has nothing to write."""
-        try:
-            return all([self.rendered_on(node, place, operation, arguments) for node, place in self.story_map.opened.code_places_of(path, format)])
-        except OwnLinesNotWritten:
-            return False
+        has nothing to write. A story test that could not be written keeps no other from it, and the first is the file
+        the failure is told for (``file_in``)."""
+        left = []
+        self._not_written.pop(format, None)
+        for node, place in self.story_map.opened.code_places_of(path, format):
+            try:
+                written = self.rendered_on(node, place, operation, arguments)
+            except OwnLinesNotWritten:
+                written = False
+            if not written:
+                left.append(place.file)
+        if left:
+            self._not_written[format] = left[0]
+        return not left
+
+    @property
+    def _not_written(self) -> Dict[str, str]:
+        """The first story test of each format that the edit being written could not be written in."""
+        return self.__dict__.setdefault("_left_unwritten", {})
 
     def put_in_code(self, holder: Node, at: Location, operation: str, arguments: Dict[str, Any], added: "StoryNode") -> bool:
         """Write operation's edit, which puts added in among the parts of holder's block written at at in a story test,
@@ -662,9 +676,9 @@ class StoryNode(PersistentNode, ABC):
         held = self._blocks_held(format)
         moved, following = (held[0] if held else []), held[1:]
         written = True
-        for file in dict.fromkeys(block.node.places[format].file for block in moved):
-            lines = sorted({block.line for block in moved if block.node.places[format].file == file})
-            targets = next((found for found in ([block.line for block in blocks if block.node.places[format].file == file] for blocks in following) if found), [])
+        for file in dict.fromkeys(block.file for block in moved):
+            lines = sorted({block.line for block in moved if block.file == file})
+            targets = next((found for found in ([block.line for block in blocks if block.file == file] for blocks in following) if found), [])
             if targets:
                 written = (self._just_before_in_code(format, file, lines[-1], min(targets)) or self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), min(targets))) and written
             else:
@@ -676,13 +690,13 @@ class StoryNode(PersistentNode, ABC):
         that begins on line before, no other node under its parent written between them."""
         opened = self.story_map.opened
         others = (each for each in self.parent.holding(self) if each is not self)
-        return line < before and not any(line < block.line < before for each in others for block in opened.story_test_blocks(each.read_path, format) if block.node.places[format].file == file)
+        return line < before and not any(line < block.line < before for each in others for block in opened.story_test_blocks(each.read_path, format) if block.file == file)
 
     def _last_in_code(self, format: str, file: str, line: int) -> bool:
         """Whether no other node under its parent is written in file, a story test of format, below line."""
         opened = self.story_map.opened
         others = (each for each in self.parent.holding(self) if each is not self)
-        return all(block.line < line for each in others for block in opened.story_test_blocks(each.read_path, format) if block.node.places[format].file == file)
+        return all(block.line < line for each in others for block in opened.story_test_blocks(each.read_path, format) if block.file == file)
 
     def parts_moved_in_code(self, format: str, file: str, moved: Tuple[int, int], before: int) -> bool:
         """Move the parts of its block in the story test file of format that begin on moved's first line through its
@@ -779,7 +793,7 @@ class StoryNode(PersistentNode, ABC):
         """Take out each of blocks, the blocks it and the steps chained onto it were written as, the last first so the
         lines of those above stay where the graph placed them: each block rendered through its format's adapter with
         nothing left of it (``rendered_on``). Whether each was taken out."""
-        return all([self.rendered_on(block.node, block.node.places[block.format], "remove", {}) for block in sorted(blocks, key=lambda block: block.line, reverse=True)])
+        return all([self.rendered_on(block.node, block.at, "remove", {}) for block in sorted(blocks, key=lambda block: block.line, reverse=True)])
 
     # -- how an edit is written in each other format active for its story map: its drawings and its story tests in code
 
@@ -902,11 +916,14 @@ class StoryNode(PersistentNode, ABC):
         return self.__dict__.get("_blocks_before", {}).get(format, [])
 
     def file_in(self, format: str) -> str:
-        """The story test of format its block was written in before a move or a removal took it out of the graph's
-        places (``_blocks_held``), which the write of that edit fails on; else the file the graph places it in."""
+        """The story test of format the write of its edit failed on (``rendered_in_code``); else the one its block was
+        written in before a move or a removal took it out of the graph's places (``_blocks_held``); else the file the
+        graph places it in."""
+        if format in self._not_written:
+            return self._not_written[format]
         held = self._blocks_held(format)
         if held and held[0]:
-            return held[0][0].node.places[format].file
+            return held[0][0].file
         return super().file_in(format)
 
     def took_over_from(self, edited: PersistentNode) -> None:
@@ -1633,9 +1650,9 @@ class Step(CodeHeld):
         if change.operation in ("rename", "edit_keyword", "change_actor", "link", "unlink", "relink"):
             background = self._held_in
             if isinstance(background, Background):
-                said = {"name": background.recorded_name, "at": _step_lines(background.steps).index(self), "text": self.text}
+                said = {"name": background.recorded_name, "at": _step_lines(background.steps).index(self), "text": self.words_in_code}
                 return background.parent.rendered_in_code(background.parent.read_path, format, "given_said", said)
-            return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
+            return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.words_in_code})
         if change.operation == "new_continuation":
             return self._continuation_written_in_code(format)
         if change.operation == "remove":
@@ -1644,6 +1661,20 @@ class Step(CodeHeld):
             return self.moved_in_code(format)
         return super().code_edit_written(format, change)
 
+    @property
+    def words_in_code(self) -> str:
+        """What it says, as a story test in code says it (*markup* ``words_in_code``), without its links."""
+        # The markdown of a story map imports the story map's module, which is this one.
+        from cdd_guidance.practices.stories.model.markdown.markup import words_in_code
+
+        return words_in_code(self.text)
+
+    def said_in_code(self) -> "Step":
+        """A copy of it that says its words as a story test in code does (``words_in_code``)."""
+        said = self.clone()
+        said.text = self.words_in_code
+        return said
+
     def _taken_out_of_its_scenario(self, format: str) -> bool:
         """Take its block, and those of the steps chained onto it, out of each scenario block of format that writes
         them, the scenario rendered with those parts taken out (``parts_taken_out_in_code``), so the blank lines that
@@ -1651,8 +1682,8 @@ class Step(CodeHeld):
         scenario block held them, a removal having nothing to write when no story test writes it."""
         blocks = [block for held in self._blocks_held(format)[:1] for block in held]
         written = True
-        for file in dict.fromkeys(block.node.places[format].file for block in blocks):
-            lines = sorted({block.line for block in blocks if block.node.places[format].file == file})
+        for file in dict.fromkeys(block.file for block in blocks):
+            lines = sorted({block.line for block in blocks if block.file == file})
             written = self.parent.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
         return written
 
@@ -2256,10 +2287,10 @@ class Scenario(Grounded):
             return self.steps_put_in_code(format) and (not self.is_outline or self.runs_in(format).step_edited(self, change))
         if change.operation == "remove":
             blocks = [block for held in self._blocks_held(format)[:1] for block in held]
-            files = {block.node.places[format].file for block in blocks}
+            files = {block.file for block in blocks}
             for block in blocks:
                 block_name = change.node_name if block.node.path == change.node_path else block.node.name
-                opened.story_names_in(format).replayed_as(block.node.places[format].file, block_name, "")
+                opened.story_names_in(format).replayed_as(block.file, block_name, "")
             taken_out = self.taken_out_of_code(blocks)
             if self.is_outline:
                 # The scenarios its rows were written as are in no scenarios file, so only a read of the code drops them.
@@ -2319,7 +2350,20 @@ class Scenario(Grounded):
         # A graph opened by names has read no story test of the story yet, and would find none of its rows' scenarios.
         graph.reads.open_path(change.practice, story)
         rows_out = OutlineRuns(graph, change.practice, format, story).outline_taken_out(change)
-        return super().removed_from_code(graph, change, format) and rows_out
+        return super().removed_from_code(graph, cls._taken_first_where_held(graph, change, format), format) and rows_out
+
+    @classmethod
+    def _taken_first_where_held(cls, graph: Any, change: NodeChange, format: str) -> NodeChange:
+        """change, its story tests of format in the order its scenario is taken out of them: first the one the graph
+        holds the scenario read from, since only once that one no longer writes it is it read from the next."""
+        files = change.written_at.code.get(format, [])
+        if len(files) < 2:
+            return change
+        in_graph = graph.practices.named(change.practice).reading.in_graph
+        graph.reads.refresh([str(Path(in_graph.source_root) / file) for file in files], apart=False, checks=False)
+        held_in = {node.source_file for node in in_graph.nodes_at_path(change.node_path)}
+        ordered = sorted(files, key=lambda file: file not in held_in)
+        return replace(change, written_at=replace(change.written_at, code={**change.written_at.code, format: ordered}))
 
     @property
     def test_files(self) -> List[str]:
@@ -2364,7 +2408,7 @@ class Scenario(Grounded):
                 held = opened.lines_holding(part, format, at.file)
                 if not held:
                     after = None if before is None else before - at.line
-                    written = self.put_in_code(holder, at, "step_put", {"step": part, "after": after}, part) and written
+                    written = self.put_in_code(holder, at, "step_put", {"step": part.said_in_code(), "after": after}, part) and written
                     held = opened.lines_holding(part, format, at.file)
                 before = max(held) if held else before
         return written

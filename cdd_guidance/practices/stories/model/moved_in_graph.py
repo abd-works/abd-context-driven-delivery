@@ -392,18 +392,22 @@ class StoryMovedInGraph(MovedInGraph):
         """The steps the graph holds chained onto step, read from this file, in the order the file writes them."""
         return [edge.child for edge in self._nodes.edge_index.from_parent("ands", step) if edge.child.source is not None and edge.child.source.file == self._file]
 
-    def _written_elsewhere(self, nodes: list[Node]) -> list[dict | None]:
+    def _written_elsewhere(self, nodes: list[Node]) -> list[dict]:
         """Where each of nodes is written besides this file, such as a step's block in its story test, as the graph
-        holds it before the nodes are read again."""
-        return [node.data.get(WRITTEN_IN_FACT) for node in nodes]
+        holds it before the nodes are read again: the facts that say so, the one of a second story test that writes it
+        too among them."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 
-    def _keep_written_elsewhere(self, written: list[dict | None], nodes: list[Node | None]) -> None:
+        return [{fact: node.data[fact] for fact in (WRITTEN_IN_FACT, HEADED_IN_FACT) if node.data.get(fact)} for node in nodes]
+
+    def _keep_written_elsewhere(self, written: list[dict], nodes: list[Node | None]) -> None:
         """Give each of nodes, read again from this file, the places its node before was written in besides this file,
         in order, so a story test that writes a step keeps being written there; a node read again past those the
         graph held, such as a step just chained on, is written nowhere else yet."""
         for places, node in zip(written, nodes):
             if places and node is not None:
-                node.data[WRITTEN_IN_FACT] = places
+                node.data.update(places)
                 node.files_changed()
 
     def _step_held_at(self, scenario: str, place: int) -> _HeldStep | None:

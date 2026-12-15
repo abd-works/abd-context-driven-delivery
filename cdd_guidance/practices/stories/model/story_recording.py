@@ -635,7 +635,7 @@ class StoryRecording:
 
     def written_again(self, node: Node, again: "StoryNode", file: str) -> None:
         """Record that node, read from markdown, is written again in code as again, in the story test file
-        (``Node.written_at``): at the lines of file again was read from, else the line that holds its name, moved onto
+        (``Node.written_at``, or ``StoriesReading.keep_written_again`` for a second story test of a format): at the lines of file again was read from, else the line that holds its name, moved onto
         the lines that declare it as a node read from that file is (``_align``)."""
         lines = self.span_of(again, file, fallback_text=getattr(again, "text", "") or again.name)
         placed = Source.from_root(self._in_graph.source_root, Location(lines.file, lines.start_line, lines.end_line or lines.start_line))
@@ -643,7 +643,11 @@ class StoryRecording:
             placed.align_to_label(again.recorded_name)
         else:
             placed.widen_to_call_close()
-        node.written_at(Location(placed.file, placed.start_line, placed.end_line))
+        place = Location(placed.file, placed.start_line, placed.end_line)
+        node.written_at(place)
+        if place.file not in {held.file for held in node.places.values()}:
+            # The graph keeps one place for each format, and another story test of this one writes the node already.
+            node.practice.reading.keep_written_again(node, place)
 
     def source_of(self, file: str) -> StorySource:
         """The file the map was read from at file; an empty one when it was read from none there."""
