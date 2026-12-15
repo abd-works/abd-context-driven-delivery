@@ -619,8 +619,9 @@ html[data-theme="engineering"] .site-nav {
 }
 
 /* The chosen node: its fields, folded away until the person edits them, above its source. */
-.chosen-node { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-xs); min-width: 0; min-height: 0; }
-.chosen-node > .panel { grid-row: 2; }
+.chosen-node { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; min-height: 0; }
+.chosen-node > .panel { flex: 1; min-height: 0; }
+.chosen-node > .node-editor { flex: none; }
 .node-editor { max-height: 40vh; overflow: auto; padding: var(--space-2xs) var(--space-sm); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-sm); }
 .node-editor summary { cursor: pointer; font-weight: 600; }
 .node-editor .cdd-field { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--space-xs); overflow-wrap: anywhere; }
