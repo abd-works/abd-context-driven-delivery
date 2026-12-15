@@ -45,6 +45,7 @@ from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStory
 from .shown_maps import SHOWN_MAPS
 from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .step_terms import StepTerms, TermNotInStep
+from .step_changes_waiting import StepChangesWaiting
 from .story_copies import StoryCopies
 from .story_map_files import source_at
 from .outline_runs import OutlineRuns, scenario_path_of
@@ -454,6 +455,12 @@ class StoryNode(PersistentNode, ABC):
         """The node at the change's path on the story map in its file, as the session's knowledge graph holds it now."""
         return StoryMap.load(change.file, call=call).part_with(change.node_path)
 
+    @classmethod
+    def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
+        """None: a story test that still names a story or a scenario as it was is written as the change is, on every
+        block that names it, its own and a shared story file's (``left_over_written``)."""
+        return []
+
     # -- the edits its kind declares (*DeclaredTools*), made on the part its story map holds and saved as every other edit
     # of the map is, so each format writes them the one way it writes the node
 
@@ -713,9 +720,14 @@ class StoryNode(PersistentNode, ABC):
 
     def step_chains_written_in_code(self, format: str, file: str) -> List[List[int]]:
         """The first line in file, a story test of format, of each step its block there writes, in order, each followed
-        by the first line of each step chained onto it: each part of its block read as a step by the format's kind of
-        step (``span_read``), a continuation, And or But, put in the chain of the step it continues. None when file
-        writes no block of it, or holds it at no line (``span_lines_read``)."""
+        by the first line of each step chained onto it (``steps_written_in_code``)."""
+        return [[line for line, _ in chain] for chain in self.steps_written_in_code(format, file)]
+
+    def steps_written_in_code(self, format: str, file: str) -> List[List[Tuple[int, str]]]:
+        """The first line in file, a story test of format, of each step its block there writes, with its phase, given,
+        when or then, in order, each followed by those of each step chained onto it: each part of its block read as a
+        step by the format's kind of step (``span_read``), a continuation, And or But, put in the chain of the step it
+        continues. None when file writes no block of it, or holds it at no line (``span_lines_read``)."""
         held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file]
         if not held:
             return []
@@ -728,16 +740,16 @@ class StoryNode(PersistentNode, ABC):
             return []
         return self._chains_of(read.span_as_read, lines.location_of(0, 0).line, Step.kind_written_by(adapter), adapter)
 
-    def _chains_of(self, span: Any, top: int, step_kind: Any, adapter: Any) -> List[List[int]]:
-        """The first line, from top, of each part of span its format reads as a step of step_kind, a continuation put in
-        the chain of the step before it."""
-        chains: List[List[int]] = []
+    def _chains_of(self, span: Any, top: int, step_kind: Any, adapter: Any) -> List[List[Tuple[int, str]]]:
+        """The first line, from top, and the phase of each part of span its format reads as a step of step_kind, a
+        continuation put in the chain of the step before it."""
+        chains: List[List[Tuple[int, str]]] = []
         for start, end in span.parts:
             step = step_kind.named("").span_read(span.lines[start:end + 1], adapter)
             if step is not None and step.continuation and chains:
-                chains[-1].append(top + start)
+                chains[-1].append((top + start, step.phase))
             elif step is not None:
-                chains.append([top + start])
+                chains.append([(top + start, step.phase)])
         return chains
 
     def _parts_edited_in_code(self, format: str, file: str, line: int, operation: str, lines: Dict[str, int]) -> bool:
@@ -1650,6 +1662,12 @@ class Step(CodeHeld):
         return (not outline.is_outline or outline.runs_in(format).step_edited(outline, change)) and written
 
     @classmethod
+    def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
+        """A change of a step, written in each story test of format behind on it on the step that stood at its place when
+        it was made (*StepChangesWaiting*)."""
+        return StepChangesWaiting(graph, change, format, call).written()
+
+    @classmethod
     def _block_replayed_out(cls, graph: Any, change: NodeChange, format: str, file: str, call: ToolCall) -> bool:
         """Take the step at the removed step's place among its scenario's steps out of file, a story test of format read
         again, with the steps chained onto it (``parts_taken_out_in_code``); whether it was. The place is the one its
@@ -2225,7 +2243,7 @@ class Scenario(Grounded):
         writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation == "rename":
-            return self._name_written_in_code(format, change)
+            return self.name_written_in_code(format, change)
         if change.operation == "new_step":
             return self.steps_put_in_code(format) and (not self.is_outline or self.runs_in(format).step_edited(self, change))
         if change.operation == "remove":
@@ -2252,7 +2270,13 @@ class Scenario(Grounded):
             return True
         return super().code_edit_written(format, change)
 
-    def _name_written_in_code(self, format: str, change: NodeChange) -> bool:
+    @classmethod
+    def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> List[str]:
+        """A step added to a scenario, written in each story test of format behind on it after the steps it then had
+        (*StepChangesWaiting*); no other change of a scenario."""
+        return StepChangesWaiting(graph, change, format, call).written() if change.operation == "new_step" else []
+
+    def name_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write the scenario's name, which change, its rename, gave it, in each story test of format that writes it, in
         the lists beside them that name it, and in the scenario each row of an outline is written as; whether each was
         written. A story test read with the old name in it, as when the rename is replayed from the change log, holds

@@ -1,4 +1,4 @@
-"""FailedWrite, HandEditConflict, HandEdit, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
+"""NodeLeftAsItWas, FailedWrite, HandEditConflict, HandEdit, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -34,6 +34,15 @@ class EditNotSaved(Exception):
     def __init__(self, failure: FailedWrite) -> None:
         super().__init__(f"{failure.said}; the edit was not saved and nothing changed: fix the cause and make the edit again")
         self.failure = failure
+
+
+class NodeLeftAsItWas(Exception):
+    """A file of a format still holds a node at the path it had before a rename, a removal or a move, after that format
+    was to have written the change: the change is told and waits there, never passed as written."""
+
+    def __init__(self, change: NodeChange, file: str) -> None:
+        super().__init__(f"{file} still holds {change.node_name or change.node_path} as it was before change {change.position}, and nothing there was written")
+        self.file = file
 
 
 @dataclass(frozen=True)

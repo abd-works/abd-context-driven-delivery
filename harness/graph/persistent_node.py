@@ -41,7 +41,7 @@ from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_links import LINK_EDITS, LinkEdit, WrittenLinks
 from harness.graph.node_names import NodeNames
-from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, HandEditConflict, NodeLeftAsItWas
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import DataField, SourceFile, data_field, identity
 from harness.markdown.format import Format
@@ -1021,6 +1021,31 @@ class PersistentNode(ModelNode):
 
     @classmethod
     def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
+    @classmethod
+    def written_where_left_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> list[str]:
+        """Write change in format, behind on it, where a file of format holds the node as it was before the changes
+        waiting, as graph replays its log, and answer the files written, read again; none when no file does, or when
+        change is still to be written on the node as any other is. Read from its files as a server starts, a node renamed
+        in its own file alone stands twice on graph: under its new name there, and under its old one, apart, in the file
+        of format, which a change written on the first never reached: the rename was passed as written with every line of
+        code naming the old name (card d8a4494eed73). So change is written on the one left, as the changes before it left
+        it, and the two are one node again once the last rename waiting is written. A removal finds the node by its path
+        already (``removal_replayed_in``); a kind whose path its place gives, as a step's ``step-2`` (``path_names_it``),
+        says how itself."""
+        left = graph.left_in(change, format) if change.operation != "remove" and not cls.code_shapes else None
+        if left is None:
+            return []
+        file = next(place.file for place in (left.source, *left.places.values()) if Format.from_extension(Path(place.file).suffix).name == format)
+        node, old = cls.from_graph_node(left, left.practice, file), left.name
+        if change.operation == "rename":
+            node.renamed_on_own_lines(node._lines_in_change_file("rename"), change.arguments["name"])
+            node.references_renamed(format, old, change.arguments["name"])
+        elif not node.lines_written_in(format, change):
+            raise OwnLinesNotWritten(node, change.operation)
+        root = Path(left.practice.reading.in_graph.source_root)
+        graph.reads.refresh([str(root / each) for each in (file, change.file)], apart=False, checks=False)
+        return [file]
+
         """Take the declaration of the node change removed out of each file of format that declared it, as the change
         keeps them (``RemovalPlaces.code``), found there by its path once graph reads the file again: the lines its
         declaration spans, as format's kind of the node spans them (``span_lines``), taken out, every other line as it
@@ -1578,6 +1603,7 @@ class PersistentNode(ModelNode):
             written = self._lines_written_taking_hand_edit(format, change)
         except NodeGoneFromFile as gone:
             lost = HandEditConflict(change, format, gone.file, str(gone))
+            self.persisted_on.refuse_left_in(change, format)
             # The file on disk, which the next synch reads again once the person has put the node back in it.
             log.failed(format, lost.said, self._source_root / gone.file, change.position)
             self.persisted_on.failures_told.failed(lost)
@@ -1593,6 +1619,9 @@ class PersistentNode(ModelNode):
             return
         if not written:
             self._told_failed(FailedWrite(change, format, self.file_in(format), f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
+        except NodeLeftAsItWas as left:
+            self._told_failed(FailedWrite(change, format, left.file, str(left)), log)
+            return
             return
         self._passed_in(needing, change.position)
 

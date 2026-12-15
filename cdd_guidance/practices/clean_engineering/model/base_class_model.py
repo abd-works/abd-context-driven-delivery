@@ -297,7 +297,7 @@ class OoadClass(OoadNode):
             if not graph.reads.opened_by_names or not file.endswith(MODEL_DOCUMENT_ENDING):
                 raise
             carded = {path.rsplit("/", 1)[-1] for path in refused.held_at}
-            unread = graph.practices.of(cls.practice_class).reading.code_of_cards(call.session.paths.path_named(file).parent.parent, carded)
+            unread = graph.practices.of(OoadClass.practice_class).reading.code_of_cards(call.session.paths.path_named(file).parent.parent, carded)
             if not unread:
                 raise
             graph.reads.open_files(unread)

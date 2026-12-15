@@ -18,7 +18,7 @@ from harness.graph.graph_reads import GraphLetGo
 from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.node_rename import NodeNotRenamable
-from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, NodeLeftAsItWas, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -136,6 +136,12 @@ class _GraphKept:
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.
         self.held: object | None = None
         self.practices = _Practices()
+        # The file that still holds the node as it was once a format wrote an edit; none by default.
+        self.left_in_file = ""
+
+    def refuse_left_in(self, change, format) -> None:
+        if self.left_in_file:
+            raise NodeLeftAsItWas(change, self.left_in_file)
 
     def node(self, node_id: str) -> None:
         """The node called node_id the graph holds: none, since this part of a graph holds no nodes, so a node edited
@@ -436,6 +442,20 @@ with shared_context("a persistent node of a practice"):
 
         with it("should tell the chat the format failed once it is written after the answer"):
             expect([each.format for each in self.graph.failures_told.told]).to(equal(["drawio"]))
+
+    # Card d8a4494eed73: a rename that found no line to write in a file still holding the old name passed as written.
+    with context("that is renamed into a format whose file holds it by its old name after the write"):
+        with before.each:
+            self.graph.left_in_file = "cart.drawio"
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should keep the change waiting for that format"):
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+
+        with it("should tell the chat which file still holds it"):
+            expect([(each.format, each.file) for each in self.graph.failures_told.told]).to(equal([("drawio", "cart.drawio")]))
 
     # Card 875265a2c6b8: a drawing's write after the answer that raised an error no write names was logged by the
     # thread drawing it and dropped, so no chat heard of it, though no caller was left to catch it.

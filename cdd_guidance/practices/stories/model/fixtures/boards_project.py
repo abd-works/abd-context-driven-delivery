@@ -4,6 +4,7 @@ answered, then written in the other formats before the call returns, as the cdd 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,7 +12,7 @@ from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, NodeChange
 from harness.graph.removal_places import RemovalPlaces
-from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER, WritesAfterAnswer
 from harness.installation.data_class import data_of
 from harness.mcp.mcp_server import ProjectToolsets
 from space.session.spec_support.throwaway_project import ThrowawayProject
@@ -81,9 +82,10 @@ class BoardsProject:
     """A throwaway project holding files, the board map, Open Any Board's scenarios and its shared story file unless
     given, and the changes its session's Change Log keeps, which markdown has written and Python has written up to
     python_passed, whose tools run on a ProjectToolsets as the cdd server answers a chat. shown_first is the file the
-    first call after the start names, whose nodes alone are read before the Change Log is replayed."""
+    first call after the start names, whose nodes alone are read before the Change Log is replayed; toolsets those the
+    server starts with besides the story map's."""
 
-    def __init__(self, files: dict[str, str] = FILES, changes: tuple[NodeChange, ...] = (), python_passed: int = 0, shown_first: str = SCENARIOS_FILE) -> None:
+    def __init__(self, files: dict[str, str] = FILES, changes: tuple[NodeChange, ...] = (), python_passed: int = 0, shown_first: str = SCENARIOS_FILE, toolsets: tuple[str, ...] = ()) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
         # A format no fidelity writes, left at the log's start, keeps every change when the graph is saved, as draw.io
@@ -94,10 +96,36 @@ class BoardsProject:
         for file, text in {".sessions/boards/session.json": json.dumps({"name": "boards"}), **files, **kept}.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")
+        self._toolsets = (*TOOLSETS, *toolsets)
+        self._started(shown_first, create=True)
+
+    def _started(self, shown_first: str, create: bool = False) -> None:
         self.server = ProjectToolsets(project=self.root)
-        self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
-        self.server.invoke("sessions.switch", {"name": "boards", "create": True})
+        self.server.start([ToolsetReference.parsed(text) for text in self._toolsets])
+        self.server.invoke("sessions.switch", {"name": "boards", "create": create})
         self.server.invoke("story-map.show", {"file": shown_first})
+
+    def started_again_after(self, edits: list[tuple[str, dict]]) -> BoardsProject:
+        """The project as a server that starts finds it, its first call showing the story map alone: the files and the
+        Change Log as another server left them, stopped once it answered each of edits, a tool and its arguments, and
+        before it wrote any of them in another format."""
+        add, WritesAfterAnswer.add = WritesAfterAnswer.add, lambda self, write, drawn=None: None
+        try:
+            for tool, arguments in edits:
+                self.call_from_chat(tool, **arguments)
+        finally:
+            WritesAfterAnswer.add = add
+        again = object.__new__(BoardsProject)
+        again.root, again._toolsets = ThrowawayProject().root, self._toolsets
+        shutil.copytree(self.root, again.root, dirs_exist_ok=True)
+        again._started(MAP_FILE)
+        return again
+
+    @property
+    def sources(self) -> dict[str, str]:
+        """Each file of the project but its session's, by its path from the project."""
+        files = [file for file in self.root.rglob("*") if file.is_file() and not {".sessions", ".git"} & set(file.relative_to(self.root).parts)]
+        return {file.relative_to(self.root).as_posix(): file.read_text(encoding="utf-8") for file in files}
 
     def call_from_chat(self, tool: str, **arguments):
         """tool called as an agent in a chat calls it: answered while the call is being answered, and its writes in the
@@ -131,7 +159,15 @@ class BoardsProject:
 
     @property
     def python_failure(self) -> str:
-        return ToolCall({}, self.root).session.graph.changes.failure_of("python")
+        return self.failure_of("python")
+
+    def failure_of(self, format: str) -> str:
+        return ToolCall({}, self.root).session.graph.changes.failure_of(format)
+
+    @property
+    def changes(self) -> tuple[NodeChange, ...]:
+        """Every change its session's Change Log keeps, in the order made."""
+        return tuple(ToolCall({}, self.root).session.graph.changes.after(0))
 
     def synch(self) -> list[str]:
         """Synch the formats from a chat; the failure of each format still waiting after it."""

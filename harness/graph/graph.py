@@ -34,7 +34,7 @@ from harness.markdown.format import Format
 from harness.graph.file_texts import FileTexts
 from harness.graph.files_of_change import held_back
 from harness.graph.render_stamps import RenderStamps
-from harness.graph.write_failures import FailedWrite, HandEditConflict, WriteFailuresLogged, WriteFailuresTold
+from harness.graph.write_failures import FailedWrite, HandEditConflict, NodeLeftAsItWas, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
@@ -2783,6 +2783,14 @@ class Graph(GraphExplorer):
             # Written since the changes waiting were listed, as a replay of an earlier change writes a later one.
             return True
         try:
+            if self._written_where_left(change, format, synch.call):
+                log.wrote(written, change.position)
+                return True
+        except GraphLetGo:
+            raise
+        except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
+            return self._failed_to_write(written, change, FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}"), synch)
+        try:
             node, moved_on = self._found_for(change, synch.call)
         except LookupError as gone:
             try:
@@ -2795,17 +2803,70 @@ class Graph(GraphExplorer):
                 raise
             except Exception as raised:  # noqa: BLE001 - told as the format's failed write, so the synch goes on
                 failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
-            log.failed(format, failed.said, self.file_on_disk(replace(change, file=failed.file)), change.position)
-            self.failures_told.failed(failed)
-            synch.failed.add((written.key, change.position))
-            return False
+            return self._failed_to_write(written, change, failed, synch)
         # A change logged before changes named their practice may have been made on another practice's node.
         if written not in node.fidelity_formats_of(format) or self._held_by_own_file(node, format, change, moved_on):
+            try:
+                self.refuse_left_in(change, format)
+            except NodeLeftAsItWas as left:
+                return self._failed_to_write(written, change, FailedWrite(change, format, left.file, str(left)), synch)
             log.wrote(written, change.position)
             return True
         if not self._written_or_told(node, format, change) or log.failure_covers(format, change.position):
             synch.failed.add((written.key, change.position))
         return log.holds(written, change.position)
+
+    def _failed_to_write(self, written: FidelityFormat, change: NodeChange, failed: FailedWrite, synch: GraphSynch) -> bool:
+        """Keep and tell failed, the failed write of change in a fidelity's format (written), which waits there; false,
+        since the format does not go on past it."""
+        self.changes.failed(written.format, failed.said, self.file_on_disk(replace(change, file=failed.file)), change.position)
+        self.failures_told.failed(failed)
+        synch.failed.add((written.key, change.position))
+        return False
+
+    def _written_where_left(self, change: NodeChange, format: str, call: ToolCall) -> bool:
+        """Write change in format, behind on it, where its files hold the node as it was before the changes waiting
+        (``PersistentNode.written_where_left_in``); whether it was written. A kind whose path is its place among others
+        waits for the file the change names to hold it, since its place is read from there. Each fidelity writing one of
+        those files holds it from then, as a removal's (``_taken_in_files``). A drawing is drawn again from the graph
+        whole."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import DRAWN_FORMATS, PersistentNode
+
+        kind = PersistentNode.kinds.get(change.node_type)
+        if kind is None or format in DRAWN_FORMATS or not change.practice or not (kind.path_names_it or self._held_by_its_file(change)):
+            return False
+        files = kind.written_where_left_in(self, change, format, call)
+        self._taken_in_files(change, format, files)
+        return bool(files)
+
+    def left_in(self, change: NodeChange, format: str) -> Node | None:
+        """The node change was made on as a file of format still holds it, at the path it had before change, apart from
+        the file change was made in, which holds change; none when no file does, or the graph read none of them."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import PersistentNode
+
+        kind = PersistentNode.kinds.get(change.node_type)
+        if kind is None or change.practice not in self.practices.roots_by_key:
+            return None
+        for node in self.practices.named(change.practice).reading.in_graph.nodes_at_path(change.node_path):
+            files = [place.file for place in (node.source, *node.places.values()) if place is not None]
+            if kind.loads_type(node.type) and change.file not in files and any(Format.from_extension(Path(file).suffix).name == format for file in files):
+                return node
+        return None
+
+    def refuse_left_in(self, change: NodeChange, format: str) -> None:
+        """Refuse (*NodeLeftAsItWas*) to count change, a rename, a removal or a move that gives its node another path, as
+        written in format while a file of format still holds the node at the path it had before: an edit that found
+        nothing to write there wrote nothing, and passed as written it was lost with nobody told (card d8a4494eed73).
+        The file is read again first, since the graph may hold it as it was before the write."""
+        if change.path_after(change.node_path) == change.node_path or (left := self.left_in(change, format)) is None:
+            return
+        practice = self.practices.named(change.practice)
+        files = [place.file for place in (left.source, *left.places.values()) if place is not None]
+        self.reads.refresh([str(Path(practice.reading.in_graph.source_root) / file) for file in dict.fromkeys(files)], apart=False, checks=False)
+        if (left := self.left_in(change, format)) is not None:
+            raise NodeLeftAsItWas(change, left.source.file)
 
     def _not_found(self, change: NodeChange, format: str, gone: LookupError, synch: GraphSynch) -> FailedWrite:
         """The failed write of change in format, whose node the graph no longer holds where the change and the changes
@@ -2869,25 +2930,24 @@ class Graph(GraphExplorer):
     def _removal_written(self, change: NodeChange, format: str, call: ToolCall) -> bool:
         """Write change in format when it removed a node the graph no longer holds, as the node's kind writes a removal
         it replays (``PersistentNode.removal_replayed_in``); whether it was written. Each fidelity whose outputs name a
-        file of format it was written in holds it from then (``_removal_taken_in_its_files``)."""
+        file of format it was written in holds it from then (``_taken_in_files``)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
         kind = PersistentNode.kinds.get(change.node_type)
         written = change.operation == "remove" and kind is not None and kind.removal_replayed_in(self, change, format, call)
         if written:
-            self._removal_taken_in_its_files(change, format)
+            self._taken_in_files(change, format, change.written_at.code.get(format, []))
         return written
 
-    def _removal_taken_in_its_files(self, change: NodeChange, format: str) -> None:
-        """Record that each fidelity writing a file of format that change, a removal, was just written in holds it
+    def _taken_in_files(self, change: NodeChange, format: str, files: Iterable[str]) -> None:
+        """Record that each fidelity writing one of files, those of format change was just written in, holds it
         (``ChangeLog.took``), so a synch passes it for every other fidelity writing that file rather than replaying it
         there again: a story test the scenarios and the acceptance tests fidelities both write, whose steps stand at
         the path their place gives them, had the step that moved up into the removed step's place taken out too (card
         d5c47813ab39)."""
-        for file in change.written_at.code.get(format, []):
-            for each in self.fidelity_formats_declaring(file, format):
-                self.changes.took(each, change.position)
+        for each in dict.fromkeys(each for file in files for each in self.fidelity_formats_declaring(file, format)):
+            self.changes.took(each, change.position)
 
     def _removal_held(self, change: NodeChange, format: str) -> bool:
         """Whether change removed a node the graph no longer holds, and format is the format of the file it names, which
@@ -2899,8 +2959,10 @@ class Graph(GraphExplorer):
         written it: the graph holds that file without the node, so the node at the change's path now is another one, as
         the next step moved up to a removed step's place, and the removal is written in the formats behind from where the
         change kept the node (``_removal_written``), never made again on the node standing there (card d5c47813ab39)."""
-        if change.operation != "remove":
-            return False
+        return change.operation == "remove" and self._held_by_its_file(change)
+
+    def _held_by_its_file(self, change: NodeChange) -> bool:
+        """Whether each fidelity writing the file change names, in that file's own format, has written change."""
         holding = self.fidelity_formats_declaring(change.file, Format.from_extension(Path(change.file).suffix).name)
         return bool(holding) and all(self.changes.holds(each, change.position) for each in holding)
 
