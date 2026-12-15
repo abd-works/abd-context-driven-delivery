@@ -36,6 +36,8 @@ _FILES = {
 }
 _CODE = "tools/prompt_queue/prompt_queue.py"
 _DRAWING = "tools/.context/tools-model.drawio"
+# The one drawing a project keeps of its modules.
+_MODULES_DRAWING = ".context/modules.drawio"
 # The path the graph holds the class at: the package of the code that declares it, under the module.
 _QUEUE = "tools/prompt-queue/queue"
 # The path of a class only the card declares: the module the model markdown describes.
@@ -109,7 +111,7 @@ class _ToolsProject:
         (self.root / ".git").mkdir()
         session = self.root / ".sessions" / "main"
         session.mkdir(parents=True)
-        practices = {"clean_engineering": {"enabled": True, "fidelities": {"model": {"formats": list(formats)}}}}
+        practices = {"clean_engineering": {"enabled": True, "fidelities": {"modules": {"formats": [each for each in formats if each != "python"]}, "model": {"formats": list(formats)}}}}
         (session / "session.json").write_text(json.dumps({"name": "main", "workpath": str(self.root), "practices": practices}), encoding="utf-8")
         for relative, text in {**_FILES, _MODEL: _FILES[_MODEL] + (f"\n{more}" if more else ""), **(files or {})}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -166,6 +168,19 @@ class _ToolsProject:
         DrawnAgain(RenderStamps(), drawing, Format("drawio")).drawn_from_graph(practice.formats, graph, [self.root / _MODEL])
         text = drawing.read_text(encoding="utf-8")
         drawing.write_text(re.sub(r'<diagram name="[^"]*" id="[^"]*"', '<diagram name="tools" id="page-tools"', text), encoding="utf-8")
+        session.session_graph.read_again([drawing])
+
+    def modules_drawn(self, cards: list[str]) -> None:
+        """Draw the modules cards describe on the project's modules drawing."""
+        session = ToolCall({}, self.root).session
+        files = [self.root / card for card in cards]
+        session.session_graph.current_of("clean_engineering", files)
+        graph = session.session_graph.graph
+        drawing = self.root / _MODULES_DRAWING
+        drawing.parent.mkdir(exist_ok=True)
+        drawing.write_text("", encoding="utf-8")
+        practice = next(each for each in graph.practices.opened.values() if each.key == "clean_engineering")
+        DrawnAgain(RenderStamps(), drawing, Format("drawio")).drawn_from_graph(practice.formats, graph, files)
         session.session_graph.read_again([drawing])
 
 
@@ -604,6 +619,27 @@ with description("a module its tools name by its folder"):
 
         with it("should write them on its card"):
             expect(self.project.text(_MODULE_CARD)).to(contain("harness/git"))
+
+    with context("that is given the terms of its seam, with a drawing of the project's modules"):
+        with before.all:
+            shelf = "shelf/.context/module-context.md"
+            self.project = _ToolsProject(("markdown", "python", "drawio"), files={
+                _MODULE_CARD: "# tools\n\n- **Purpose:** Queue prompts.\n- **Seam (terms):** Queue, Parcel\n",
+                shelf: "# shelf\n\n- **Purpose:** Hold books.\n- **Seam (terms):** Bookend\n",
+            })
+            self.project.modules_drawn([_MODULE_CARD, shelf])
+            self.project.call("module.edit_field", file="tools", read_path="tools", field="seam_terms", text='["Queue", "Robot"]')
+            self.project.call("graph.synch")
+
+        with after.all:
+            OPEN_PROJECTS.close_all()
+
+        with it("should write them on its card"):
+            expect(self.project.text(_MODULE_CARD)).to(contain("- **Seam (terms):** Queue, Robot\n"))
+
+        with it("should draw them on the drawing, with the other modules as they were"):
+            drawn = self.project.text(_MODULES_DRAWING)
+            expect([term in drawn for term in ("Robot", "Parcel", "Bookend")]).to(equal([True, False, True]))
 
 
 # Card 88e7d1e8f98d: on harness/graph/change_log.py, a class no card declares, ooad-class.remove_member of EditTurn's

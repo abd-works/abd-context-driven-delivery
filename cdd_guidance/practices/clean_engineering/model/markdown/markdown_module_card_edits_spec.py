@@ -9,6 +9,7 @@ from expects import be_empty, equal, expect
 from mamba import after, before, description, it
 
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel, MarkdownModule
+from cdd_guidance.practices.clean_engineering.model.markdown.module_card_lines import ModuleFactNotWritable
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -76,6 +77,31 @@ with description("a module card rendered again for one edit of its module"):
         with it("should take its dependencies bullet out"):
             _before, after = _edited("set_dependencies", dependencies=[])
             expect([line for line in after if "Dependencies" in line]).to(be_empty)
+
+    with description("that writes its language, with prose below its bullets"):
+        with it("should write the lines that open the card, the prose below as it was"):
+            _before, after = _edited("edit_field", card=[*CARD[:6], "", "The shop opened in 1999.", *CARD[6:]], field="language", text="*Cart* is the basket.")
+            expect(after).to(equal(["# src/shop", "", "*Cart* is the basket.", "", *CARD[3:6], "", "The shop opened in 1999.", *CARD[6:]]))
+
+    with description("that writes its constraint on a card that keeps it on a bullet"):
+        with it("should write it on the bullet"):
+            _before, after = _edited("edit_field", card=[*CARD[:6], "- **Constraint:** Use Cart only."], field="constraint", text="Fill one Cart.")
+            expect(after).to(equal([*CARD[:6], "- **Constraint:** Fill one Cart."]))
+
+    with description("whose card keeps the bullets of its parts, and none of its own"):
+        with it("should refuse each edit that would write over a part's bullet"):
+            card = ["# src/shop", "*Shop* sells.", "", "## Till", "", "- **Purpose:** Take money.", "- **Seam (terms):** Till", "- **Dependencies (one-way):** bank"]
+            refused = []
+            for operation, arguments in (
+                ("edit_description", {"description": "Sell books."}),
+                ("edit_field", {"field": "seam_terms", "text": '["Cart"]'}),
+                ("set_dependencies", {"dependencies": ["catalogue"]}),
+            ):
+                try:
+                    _edited(operation, card=card, **arguments)
+                except ModuleFactNotWritable as each:
+                    refused.append(each.fact)
+            expect(refused).to(equal(["description", "seam", "dependencies"]))
 
 
 with description("a module whose card names it otherwise than its folder"):

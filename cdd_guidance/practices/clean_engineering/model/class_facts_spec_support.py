@@ -19,6 +19,7 @@ from space.session.spec_support.spec_folders import SPEC_FOLDERS
 DESK_CARD = "desk/.context/desk-model.md"
 DESK = "desk/desk.py"
 SHOP_CARD = "shop/.context/shop-model.md"
+SHOP_MODULE = "shop/.context/module-context.md"
 TILL_CARD = "till/.context/till-model.md"
 LEDGER = "shop/ledger.py"
 TILL = "till/till.ts"
@@ -260,7 +261,8 @@ class ShopOnGraph(FileOnGraph):
         change = node.change(tool, {name: value if isinstance(value, str) else json.dumps(value) for name, value in arguments.items()})
         change.named_before.update(node.names_before_edit(tool, change.arguments) if hasattr(node, "names_before_edit") else {})
         answered = inspect.unwrap(getattr(kind, tool))(node, **arguments)
-        others = [format for format, place in node._graph_node.places.items() if format != node.lines_format]
+        # A module's folder, which the graph reads it from, is written in no format.
+        others = [format for format, place in node._graph_node.places.items() if format not in (node.lines_format, "graph")]
         # A code file that writes the edit on its own lines as it is made, as it does a rename, has it written already.
         written_after = Format(node.lines_format).is_code and not node._writes_own_lines(tool)
         for format in [*([node.lines_format] if written_after else []), *others]:
@@ -276,7 +278,7 @@ def _held_of(practice: Any) -> list[tuple]:
 
 
 def _said_of(node: Any) -> tuple[str, ...]:
-    facts = ("held_fields", "stereotypes", "bases", "card_purpose", "card_seam_terms", "card_dependencies", "names_constraint") if node.type in ("OoadClass", "Module") else ("card_line", "card_notes", "concept")
+    facts = ("held_fields", "stereotypes", "bases", "card_purpose", "card_seam_terms", "card_dependencies", "names_seam", "names_constraint", "child_parent_in_context") if node.type in ("OoadClass", "Module") else ("card_line", "card_notes", "concept")
     places = sorted((format, place.file, place.line) for format, place in node.places.items())
     held = [node.get_fact(fact) if node.has_fact(fact) else "" for fact in facts]
     return (str(places), *(str(sorted(each.items()) if isinstance(each, dict) else each) for each in held))
@@ -329,14 +331,14 @@ def refusal_of(tool: str, path: str, file: str, files: dict[str, str] = FILES, b
     return (type(refused).__name__, is_as_it_was) if refused is not None else ("", False)
 
 
-def refused_with(tool: str, path: str, file: str, files: dict[str, str] = FILES, by_hand: dict[str, str] | None = None, **arguments: Any) -> tuple[Exception | None, bool]:
-    """The failure tool refuses arguments with, on the class at path of files, once each file of by_hand is written by
-    hand after the graph read them, and whether each file is as it was; no failure when the edit is made."""
+def refused_with(tool: str, path: str, file: str, files: dict[str, str] = FILES, by_hand: dict[str, str] | None = None, kind: type[PersistentNode] = OoadClass, **arguments: Any) -> tuple[Exception | None, bool]:
+    """The failure tool refuses arguments with, on the class, or the node of kind, at path of files, once each file of
+    by_hand is written by hand after the graph read them, and whether each file is as it was; no failure when the edit is made."""
     shop = ShopOnGraph(files)
     for changed, text in (by_hand or {}).items():
         (shop.root / changed).write_text(text, encoding="utf-8", newline="\n")
     try:
-        shop.edited(OoadClass, path, file, tool, arguments)
+        shop.edited(kind, path, file, tool, arguments)
     except Exception as refused:  # noqa: BLE001 - the spec asks which failure it is
         return refused, all(shop.text_of(file) == text for file, text in {**files, **(by_hand or {})}.items())
     finally:

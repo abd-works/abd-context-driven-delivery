@@ -6,11 +6,12 @@ import importlib
 import sys
 from typing import Any
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
-from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, TILL, TILL_CARD, Fact, FILES, FactsEdited, ShopOnGraph, refusal_of, refused_with
+from cdd_guidance.practices.clean_engineering.model.base_class_model import Module, OoadClass
+from cdd_guidance.practices.clean_engineering.model.class_facts_spec_support import DESK, DESK_CARD, LEDGER, SHOP_CARD, SHOP_MODULE, TILL, TILL_CARD, Fact, FILES, FactsEdited, ShopOnGraph, refusal_of, refused_with
+from cdd_guidance.practices.clean_engineering.reading.card_drift import SEAM_TERM_MISSING
 
 _LEDGER, _SHELF, _JOURNAL = "shop/ledger", "shop/shelf", "shop/journal"
 _DESK = "desk/desk"
@@ -251,6 +252,80 @@ with description("a member whose types its class's file does not have"):
         with it("should be refused, naming the files on the way round, with every file as it was"):
             expect((str(self.refused), self.is_as_it_was)).to(equal((
                 "Clerk cannot be given the name _LIMIT: shop/order.py, which gives it, loads desk/clerk.py (shop/order.py, desk/clerk.py), so neither file would load once desk/clerk.py imports it", True)))
+
+# Each fact a module's card says of it, in the order they are edited.
+MODULES = tuple(
+    Fact(says, "shop", "edit_field", {"field": name, "text": text}, {SHOP_MODULE: writes}, {SHOP_MODULE: gone} if gone else {}, Module)
+    for says, name, text, writes, gone in (
+        ("its language", "language", "*Ledger* is the book of the shop.\n\nA sale is written once.",
+         "# shop\n\n*Ledger* is the book of the shop.\n\nA sale is written once.\n\n- **Purpose:** Keep what was sold.\n", ""),
+        ("its language written again", "language", "The book of the shop.", "# shop\n\nThe book of the shop.\n\n- **Purpose:** Keep what was sold.\n- **Seam", "A sale"),
+        ("its seam, in words", "seam", "Ledger (`shop.ledger`: opens the book), Journal", "- **Seam (terms):** Ledger (`shop.ledger`: opens the book), Journal\n- **Dep", ""),
+        ("the terms of its seam", "seam_terms", '["Ledger", "Shelf"]', "- **Seam (terms):** Ledger, Shelf\n- **Dependencies", "Journal"),
+        ("its seam taken off", "seam", "", "- **Purpose:** Keep what was sold.\n- **Dependencies (one-way):** none\n", "Seam"),
+        ("a seam it had none of", "seam_terms", '["Ledger"]', "- **Dependencies (one-way):** none\n- **Seam (terms):** Ledger\n\n## Constraint", ""),
+        ("its constraint", "constraint", "One ledger for a shop.\n\n- Never two.", "## Constraint\n\nOne ledger for a shop.\n\n- Never two.\n", ""),
+        ("its constraint taken off", "constraint", "", "- **Seam (terms):** Ledger\n", "onstraint"),
+        ("a constraint it had none of", "constraint", "Close the book each night.", "- **Seam (terms):** Ledger\n\n## Constraint\n\nClose the book each night.\n", ""),
+        ("its language taken off", "language", "", "# shop\n\n- **Purpose:** Keep what was sold.\n", "The book"),
+    )
+)
+
+
+with description("the facts of a module's card"):
+    with before.all:
+        self.edited = FactsEdited(MODULES, {"shop": SHOP_MODULE})
+
+    with it("should each be written on the card, every other line as it was"):
+        expect(self.edited.unwritten).to(equal({}))
+
+    with it("should leave the graph holding what a read of the files gives"):
+        expect(self.edited.held).to(equal(self.edited.read_afresh))
+
+
+def _card_compared_after(field: str, text: str) -> tuple[list, list]:
+    """How the shop's card differs from its code, as the graph holds it once field of the card is edited and the card is
+    read again, and as a fresh read of the files gives it."""
+    shop = ShopOnGraph()
+    shop.edited(Module, "shop", SHOP_MODULE, "edit_field", {"field": field, "text": text})
+    graph = shop.practice.reading.graph
+    graph.reads.refresh([str(shop.root / SHOP_MODULE)], apart=False, checks=False)
+    held, fresh = (
+        next(node for node in practice.reading.in_graph.nodes("Module") if node.path == "shop").get_fact("card_drift")
+        for practice in (graph.practices.named("clean_engineering"), shop.read())
+    )
+    shop.removed()
+    return held, fresh
+
+
+with description("a module's card whose seam names a class its code does not declare, by an edit"):
+    with before.all:
+        self.held, self.fresh = _card_compared_after("seam_terms", '["Ledger", "Absent"]')
+
+    with it("should say the code declares no such class, as a fresh read does"):
+        expect((self.fresh, self.held)).to(equal(([[SEAM_TERM_MISSING, "Absent"]], self.fresh)))
+
+
+with description("an edit of a module's card it cannot take"):
+    with before.all:
+        self.refused = [
+            refused_with("edit_field", "shop", SHOP_MODULE, kind=Module, field=name, text=text)
+            for name, text in (
+                ("purpose", "Keep."),
+                ("seam_terms", "Ledger"),
+                ("seam_terms", '["Ledger, the book"]'),
+                ("constraint", "One ledger.\n\n## Journal\n\nAnother section."),
+                ("language", "The book.\n\n- **Purpose:** Another purpose."),
+            )
+        ]
+
+    with it("should be refused by name, with the card as it was"):
+        expect([(type(refused).__name__, is_as_it_was) for refused, is_as_it_was in self.refused]).to(equal([
+            ("FieldNotEditable", True), ("FieldTextUnreadable", True), *[("ModuleFactNotWritable", True)] * 3]))
+
+    with it("should name the tool that writes the module's purpose"):
+        expect(str(self.refused[0][0])).to(contain("edit_description"))
+
 
 _RULE, _RULE_FILE, _RULE_CARD = "till/rule", "till/rule.py", "till/.context/till-model.md"
 # A class whose operation takes a number, beside two that hold one and one operation each.

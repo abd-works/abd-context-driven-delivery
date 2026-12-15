@@ -22,6 +22,7 @@ from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_links import LINK_EDITS
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
+from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph, Node
 from harness.guidance.link_target import LinkTarget
@@ -1404,8 +1405,16 @@ class Module(OoadNode):
     code is generated again (*FidelitiesDisagree*)."""
 
     _semantic_type_name = "Module"
-    # The fact of its node each edit its card renders gives a read of the card.
-    _CARD_FACTS = {"edit_description": ("card_purpose", "description"), "set_dependencies": ("card_dependencies", "dependencies")}
+    # What each edit its card renders writes of the module, besides the facts a field edit names.
+    _CARD_FACTS = {"edit_description": "description", "set_dependencies": "dependencies"}
+    # The facts of its card a field edit writes: the lines that open it, its seam in words or as the list of its terms,
+    # and what callers must and must not do.
+    editable_fields = {"language": str, "seam": str, "seam_terms": list, "constraint": str}
+    tool_details = {
+        "edit_field": "They are written on its module card, every other line as it was: language as the lines that open it, seam as its "
+        "**Seam (terms):** bullet word for word, seam_terms as the terms of that bullet, and constraint under its Constraint heading. "
+        "Empty text takes the fact off the card."
+    }
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a module: its card's edits are rendered in each format it is written in, code,
@@ -1418,7 +1427,7 @@ class Module(OoadNode):
     def edit_description(self, description: str) -> Module:
         """Write description as this module's purpose on its card, its `**Purpose:**` bullet, every other line of the
         card as it was, and answer it (``PersistentNode.rendered``)."""
-        return self.rendered("edit_description", description=description.strip())
+        return self.rendered("edit_description", description=" ".join(description.split()))
 
     @mcp
     @agent_tool
@@ -1459,24 +1468,39 @@ class Module(OoadNode):
             FidelitiesDisagree(node).raised("code", folder)
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
-        """Make operation's edit on read, the module as its card was read: its name, purpose or dependencies."""
+        """Make operation's edit on read, the module as its card was read: its name, its purpose, its dependencies, or
+        the fact a field edit names, the blank lines around its text left out."""
         if operation == "rename":
             prefix = read.name.rsplit("/", 1)[0] + "/" if "/" in read.name else ""
             read.name = prefix + arguments["name"]
         elif operation in self._CARD_FACTS:
-            _, field = self._CARD_FACTS[operation]
-            setattr(read, field, arguments[field])
+            setattr(read, self._CARD_FACTS[operation], arguments[self._CARD_FACTS[operation]])
         else:
-            raise OwnLinesNotWritten(self, operation)
+            super().span_edited(read, operation, arguments)
+            for field, held in self.editable_fields.items():
+                setattr(read, field, getattr(read, field).strip() if held is str else [str(each).strip() for each in getattr(read, field)])
 
     def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
-        """Give the module's node the fact a read of its card now gives it."""
-        fact, field = self._CARD_FACTS[operation]
-        moved.fact_given(self._graph_node, fact, arguments[field])
+        """Give the module's node each fact a read of its card now gives it, and have the next read compare the card
+        with the code again (*CardDrift*), since it finds nothing changed of itself."""
+        # The readings read this model, so they are imported once it is.
+        from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
+
+        node = self._graph_node
+        reading = node.practice.reading
+        folder = Path(reading.in_graph.source_root) / node.source.file
+        card = "".join(self.persisted_on.file_texts.of(folder / ".context" / CARD_NAME))
+        now = ModuleContext(folder, card).folder_facts()
+        changed = {fact for fact, value in now.items() if node.get_fact(fact) != value}
+        for fact in changed:
+            moved.fact_given(node, fact, now[fact])
+        if changed:
+            ComparedFacts(reading).left_after(ChangeSoFar([], set(), changed, set(), set(), set()))
+
     # The kind of class this module holds; a format's module names its own.
     class_type: type = OoadClass
     # The schema facts its node tools edit, read by NodeToolCoverage (``node-tools-cover-the-schema``).
-    fact_tools = {"dependsOn": "set_dependencies"}
+    fact_tools = {"dependsOn": "set_dependencies", "purpose": "edit_description", "description": "edit_description", "name": "rename"}
     facts_not_edited = {"usedBy": "derived: read from the modules that depend on it"}
     graph_facts = (
         "has_module_context",

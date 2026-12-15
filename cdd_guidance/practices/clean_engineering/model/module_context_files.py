@@ -44,19 +44,23 @@ def listed_terms(raw: str) -> List[str]:
 
 
 class ModuleMeta:
-    """<<Value Object>> The Purpose, Seam, and Dependencies bullets of a modules-fidelity block, and the prose left
-    beside them."""
+    """<<Value Object>> The Purpose, Seam, Dependencies and Constraint bullets of a modules-fidelity block, and the prose
+    left beside them."""
 
-    _PURPOSE = re.compile(r"^-?\s*\*\*Purpose:\*\*\s*(.+)$", re.IGNORECASE)
-    _SEAM = re.compile(r"^-?\s*\*\*Seam(?:\s*\(terms\))?:\*\*\s*(.+)$", re.IGNORECASE)
-    _DEPENDENCIES = re.compile(r"^-?\s*\*\*Dependencies(?:\s*\(one-way\))?:\*\*\s*(.+)$", re.IGNORECASE)
+    PURPOSE = re.compile(r"^-?\s*\*\*Purpose:\*\*\s*(.+)$", re.IGNORECASE)
+    SEAM = re.compile(r"^-?\s*\*\*Seam(?:\s*\(terms\))?:\*\*\s*(.+)$", re.IGNORECASE)
+    DEPENDENCIES = re.compile(r"^-?\s*\*\*Dependencies(?:\s*\(one-way\))?:\*\*\s*(.+)$", re.IGNORECASE)
+    CONSTRAINT = re.compile(r"^-?\s*\*\*Constraints?:\*\*\s*(.+)$", re.IGNORECASE)
     # Lines that frame the bullets and say nothing of the module: a build order, a nested module's or the block's heading.
     _FRAMING = re.compile(r"^-?\s*\*\*Build order:\*\*|^###\s+Module\s+|^##\s+Modules fidelity", re.IGNORECASE)
 
     def __init__(self, text: str) -> None:
         self.purpose = ""
+        # What the Seam bullet says, word for word, and the terms it lists.
+        self.seam = ""
         self.seam_terms: List[str] = []
         self.dependencies: List[str] = []
+        self.constraint = ""
         leftover: List[str] = []
         for line in text.splitlines():
             if not self._take_bullet(line.strip()):
@@ -68,27 +72,37 @@ class ModuleMeta:
         prose = [line.strip() for line in self.leftover.splitlines() if line.strip() and not line.strip().startswith("- **")]
         self.purpose = self.purpose or (prose[0] if prose else "")
 
+    @classmethod
+    def writes_fact(cls, line: str) -> bool:
+        """True for a line that is one of the bullets, or frames them."""
+        return any(pattern.match(line.strip()) for pattern in (cls.PURPOSE, cls.SEAM, cls.DEPENDENCIES, cls.CONSTRAINT, cls._FRAMING))
+
     def _take_bullet(self, stripped: str) -> bool:
         """Keep the bullet this line is; true when the line is a bullet or framing, false for prose."""
-        purpose, seam, dependencies = (pattern.match(stripped) for pattern in (self._PURPOSE, self._SEAM, self._DEPENDENCIES))
+        purpose, seam, dependencies, constraint = (
+            pattern.match(stripped) for pattern in (self.PURPOSE, self.SEAM, self.DEPENDENCIES, self.CONSTRAINT)
+        )
         if purpose:
             self.purpose = purpose.group(1).strip()
         elif seam:
-            self.seam_terms = listed_terms(seam.group(1))
+            self.seam = seam.group(1).strip()
+            self.seam_terms = listed_terms(self.seam)
         elif dependencies:
             self.dependencies = listed_terms(dependencies.group(1))
-        return bool(purpose or seam or dependencies or self._FRAMING.match(stripped))
+        elif constraint:
+            self.constraint = constraint.group(1).strip()
+        return bool(purpose or seam or dependencies or constraint or self._FRAMING.match(stripped))
 
 
 class ModuleContext:
     """The module card of one code folder. It reads its card once, the first time it is asked, and answers every
-    question about the card from that text."""
+    question about the card from that text, or from text when given, the card as an edit leaves it."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, text: str | None = None) -> None:
         self.folder = folder
         # The folder's module card: `module-context.md` in its `.context`.
         self.path = folder / ".context" / CARD_NAME
-        self._text: str | None = None
+        self._text: str | None = None if text is None else _COMMENT.sub("", text)
 
     def exists(self) -> bool:
         return self.path.is_file()

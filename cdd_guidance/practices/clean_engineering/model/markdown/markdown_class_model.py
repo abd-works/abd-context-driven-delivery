@@ -49,6 +49,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, PROPERTIES, REPOSITORY_IN_ROOT, ClassCard, ClassCardLines, member_declared
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
+from cdd_guidance.practices.clean_engineering.model.markdown.module_card_lines import ModuleCardLines, ModuleFactNotWritable
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import heading_anchor
@@ -309,6 +310,8 @@ class MarkdownModule(Module):
         # for a module no plain document held.
         self._read_text: Optional[str] = None
         self._read_as = ""
+        # Each fact of the module as its own card said it when it was read alone, which an edit is compared with.
+        self._card_read: dict = {}
 
     def start_card(self, heading: str) -> None:
         """Begin the module as a card document writes it, under its heading line."""
@@ -377,63 +380,75 @@ class MarkdownModule(Module):
         text = "\n".join(lines)
         read.read_body(text[len(lines[0]):].lstrip("\n"))
         read.keep_text(text)
-        read._card_read = (read.name, read.description, list(read.dependencies))
+        # On its card a module's language is the lines that open it alone, since the prose below its bullets, which the
+        # model holds with them, stands apart.
+        if read.language:
+            read.language = ModuleCardLines(lines).language
+        read._card_read = read._card_facts()
         return read
 
     def span_render(self, read: "MarkdownModule") -> List[str]:
-        """read's card as it was read, with each of its name, purpose and dependencies the model changed since written
-        in its own line, so every line the model does not hold stays as the person wrote it."""
+        """read's card as it was read, with each of its facts the model changed since written in its own place, so every line the model does not hold stays as the person wrote it."""
         return read.card_kept()
 
     def card_kept(self) -> List[str]:
-        """The card's lines as read, its heading naming the module, its `**Purpose:**` bullet its description and its
-        `**Dependencies (one-way):**` bullet its dependencies, where the model changed them: a bullet the card lacked is
-        put after its other bullets, else after its opening paragraph, and a dependencies bullet left with none is taken
-        out, as a card that names none has none."""
-        lines = (self._read_text or "").rstrip("\n").split("\n")
-        name, description, dependencies = getattr(self, "_card_read", (self.name, self.description, list(self.dependencies)))
-        if self.name != name:
-            at = lines[0].rfind(name)
-            lines[0] = lines[0][:at] + self.name + lines[0][at + len(name):] if at >= 0 else f"# {self.name}"
-        if self.description != description:
-            self._bullet_written(lines, ModuleMeta._PURPOSE, f"- **Purpose:** {self.description}")
-        if self.dependencies != dependencies:
-            self._bullet_written(lines, ModuleMeta._DEPENDENCIES, f"- **Dependencies (one-way):** {', '.join(self.dependencies)}" if self.dependencies else None)
-        return lines
+        """The card's lines as read, with each fact the model changed since written in its place there
+        (*ModuleCardLines*). A fact the card would then read otherwise is refused (*ModuleFactNotWritable*)."""
+        card = ModuleCardLines((self._read_text or "").rstrip("\n").split("\n"))
+        was = self._card_read
+        if self.name != was["name"]:
+            card.rename(was["name"], self.name)
+        if self.language != was["language"]:
+            card.write_language(self.language)
+        if self.description != was["description"]:
+            card.write_purpose(self.description)
+            # A card that wrote its purpose as its opening lines keeps them as its language beside the bullet.
+            self.language = self.language or card.language
+        if self.seam != was["seam"]:
+            card.write_seam(self.seam)
+            self.seam_terms = listed_terms(self.seam)
+        elif self.seam_terms != was["seam_terms"]:
+            self.seam = ", ".join(self.seam_terms)
+            card.write_seam(self.seam)
+        if self.dependencies != was["dependencies"]:
+            card.write_dependencies(self.dependencies)
+        if self.constraint != was["constraint"]:
+            card.write_constraint(self.constraint)
+        self._refused_if_read_otherwise(card.lines)
+        return card.lines
 
-    @staticmethod
-    def _bullet_written(lines: List[str], bullet: "re.Pattern[str]", written: Optional[str]) -> None:
-        """Write written over the line bullet matches in lines, or take that line out when written is none; a bullet the
-        lines lack goes after their last bullet, else after the paragraph under the heading."""
-        found = next((at for at, line in enumerate(lines) if bullet.match(line.strip())), None)
-        if found is not None:
-            lines[found:found + 1] = [written] if written is not None else []
-            return
-        if written is None:
-            return
-        bullets = [at for at, line in enumerate(lines) if line.strip().startswith("- **")]
-        if bullets:
-            lines.insert(bullets[-1] + 1, written)
-            return
-        at = 1
-        while at < len(lines) and not lines[at].strip():
-            at += 1
-        while at < len(lines) and lines[at].strip() and not lines[at].startswith("#"):
-            at += 1
-        # The bullet stands apart from the paragraph above it and from a heading below it, each by one blank line.
-        lines[at:at] = ["", written, ""] if at < len(lines) and lines[at].startswith("#") else ["", written]
+    def _card_facts(self) -> dict:
+        """Each fact of the module its card says, as the module now holds it."""
+        return {
+            "name": self.name,
+            "description": self.description,
+            "language": self.language,
+            "seam": self.seam,
+            "seam_terms": list(self.seam_terms),
+            "dependencies": list(self.dependencies),
+            "constraint": self.constraint,
+        }
+
+    def _refused_if_read_otherwise(self, lines: List[str]) -> None:
+        """Refuse the card, lines, when a read of it does not give a fact as the module holds it. A dependency may say
+        more than the module it names, commas among it, so the dependencies are compared as a card lists them."""
+        held, read = self._card_facts(), self.span_read(lines, type(self))._card_facts()
+        held["dependencies"] = listed_terms(", ".join(self.dependencies))
+        for fact in held:
+            if held[fact] != read[fact]:
+                raise ModuleFactNotWritable(self.name, fact, held[fact], read[fact])
 
     def take_preamble(self, text: str) -> None:
         """The module's description, seam terms, and dependencies, from the prose and bullets under its heading."""
         if not text:
             return
         meta = ModuleMeta(text)
-        self.description = meta.purpose or meta.leftover or text
+        self.description = meta.purpose or meta.leftover
         self.language = meta.language
         self.seam_terms = meta.seam_terms
         self.dependencies = meta.dependencies
-        if meta.seam_terms and not self.seam:
-            self.seam = ", ".join(meta.seam_terms)
+        self.seam = self.seam or meta.seam
+        self.constraint = meta.constraint
 
     def render(self) -> str:
         """The module as its document wrote it while the model has not changed it; otherwise written from the model."""
@@ -559,7 +574,7 @@ class MarkdownModule(Module):
             self.description = meta.purpose
         if meta.seam_terms:
             self.seam_terms = meta.seam_terms
-            self.seam = self.seam or ", ".join(meta.seam_terms)
+            self.seam = self.seam or meta.seam
         if meta.dependencies:
             self.dependencies = meta.dependencies
 
