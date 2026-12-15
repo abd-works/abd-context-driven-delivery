@@ -41,7 +41,7 @@ from cdd_guidance.practices.clean_engineering.model.class_references import Clas
 from cdd_guidance.practices.clean_engineering.model.class_parts import INVARIANT_EDITS, PART_EDITS, ClassPartNotEditable, ClassParts, DependencyLinks, members_called, members_named
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
 from cdd_guidance.practices.clean_engineering.model.field_types import Relationship
-from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval, NewModule
+from cdd_guidance.practices.clean_engineering.model.module_card_files import ModuleRemoval, NewModule, why_no_folder
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, PublicSources
 from cdd_guidance.practices.clean_engineering.model.module_move import ModuleMove, ModuleNotMovable
 from cdd_guidance.practices.clean_engineering.model.module_drawings import ModuleDrawings
@@ -76,7 +76,7 @@ _HANDED_OVER = ("member_read", "member_taken_in", "member_handed_over")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
 # A class moved to another file, which writes every file it changes as it is made (*ClassMove*).
 _MOVE_TO = "move_to"
-_MOVE_UNDER, _NEW_MODULE = "move_under", "new_module"
+_MOVE_UNDER, _NEW_MODULE, _RENAME = "move_under", "new_module", "rename"
 _CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "edit_description", *_MEMBER_EDITS)
 
 
@@ -1705,12 +1705,17 @@ class ClassArrows:
 MODEL_DOCUMENT_ENDING = "-model.md"
 
 
+def _is_same_name(one: str, other: str) -> bool:
+    """Whether one and other, a module's names or a name's and a folder's, are spellings of the same words."""
+    return Name(one).kebab == Name(other).kebab
+
+
 @agent_toolset
 class Module(OoadNode):
     """A named module boundary grouping closely related classes. Its node tools write its module card
     (`.context/module-context.md`) through the markdown format's adapter. A move takes its folder with everything in it
-    under another module (``move_under``). A rename changes the module at the modules fidelity only, and its folder keeps
-    its old name, which the module warns of, until the code is generated again (*FidelitiesDisagree*)."""
+    under another module (``move_under``), and a rename gives the folder its new name where it is (``rename``). A module
+    whose card a person gave another name than its folder's warns of it (*FidelitiesDisagree*)."""
 
     _semantic_type_name = "Module"
     # What each edit its card renders writes of the module, besides the facts a field edit names.
@@ -1726,8 +1731,8 @@ class Module(OoadNode):
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a module: its card's edits are rendered in each format it is written in, code,
-        which declares no module, having none to write. A move rewrites the code as it moves the folder."""
-        if edit == _MOVE_UNDER and Format(format).is_code:
+        which declares no module, having none to write. A move or a rename rewrites the code as it moves the folder."""
+        if (edit == _MOVE_UNDER or self._moves_folder(edit)) and Format(format).is_code:
             return EditWrite.NOTHING
         return self._renders_in(format, edit) if edit in self._CARD_FACTS else super().writes_edit_in(format, edit)
 
@@ -1778,6 +1783,22 @@ class Module(OoadNode):
     @mcp
     @agent_tool
     @persisted
+    def rename(self, name: str) -> Module:
+        """Call this module name, the new name of its folder, and answer it there: the folder, with every module and
+        every file in it, gets that name where it is, its card and each import, link, dependency and setting that names it
+        are rewritten, and each line that still names the old place is named in mentions_left, as ``move_under`` does and
+        is refused (*ModuleNotMovable*), also for a name no folder can have. A folder that has the name already, as one
+        whose card alone a person changed, and the project's own folder stay as they are: the card alone is written."""
+        to = self._folder_named(name)
+        if to == self._folder:
+            return super().rename(name)
+        if why := why_no_folder(name):
+            raise ModuleNotMovable(self._folder, to, why)
+        return self._moved(to)
+
+    @mcp
+    @agent_tool
+    @persisted
     def move_under(self, parent: str) -> Module:
         """Move this module's folder, with every module and every file in it, under parent, and answer the module there.
         parent is a module's path on the graph or a folder's path from the project; empty moves it to the project's root.
@@ -1787,16 +1808,26 @@ class Module(OoadNode):
         written, and a move is refused with every file as it was (*ModuleNotMovable*): under itself or a module in it,
         where a folder of its name is, when an import cannot follow, and when a file of it changed on disk since it was
         read. A write that fails puts back what was moved."""
-        move = ModuleMove(self.persisted_on, self._source_root_read, self._folder, self._folder_under(parent)).checked()
-        move.made(self._read_toward(move.to.rpartition("/")[0]))
+        return self._moved(self._folder_under(parent))
+
+    def _moved(self, to: str) -> Module:
+        """The module once its folder is to, with each line that still names it where it was kept for the answer."""
+        move = ModuleMove(self.persisted_on, self._source_root_read, self._folder, to).checked()
+        move.made(self._read_toward(to.rpartition("/")[0]))
         self._mentions_left = move.mentions_left
-        return self._standing_in(move.to)
+        return self._standing_in(to)
 
     @classmethod
     def _moves_folder(cls, operation: str) -> bool:
-        """Whether operation is this class's move of a module's folder: a kind of module whose ``move_under`` is its own,
-        as an aggregate's, moves as that says."""
-        return operation == _MOVE_UNDER and cls.move_under is Module.move_under
+        """Whether operation is this class's move or rename of a module's folder: a kind of module that has its own, as an
+        aggregate does, moves and is renamed as that says."""
+        return operation in (_MOVE_UNDER, _RENAME) and getattr(cls, operation) is getattr(Module, operation)
+
+    def _folder_named(self, name: str) -> str:
+        """The folder this module has once called name: one of that name beside its own, or its own when that has the name
+        already, in whatever spelling of the same words, and when it is the project's."""
+        holder, _, named = self._folder.rpartition("/")
+        return self._folder if named in ("", ".") or _is_same_name(named, name) else "/".join(each for each in (holder, name) if each)
 
     def _read_toward(self, folder: str) -> list[Path]:
         """The documents of the module in folder, which the answer reads to find the module moved there: read with the
@@ -1856,12 +1887,20 @@ class Module(OoadNode):
 
     @classmethod
     def moved_to_file(cls, change: NodeChange, graph: Graph, file: str) -> tuple[str, str] | None:
-        """The file and the path a move of a module (``move_under``) gives its node: a file in the folder it left is at
-        the same place in the folder it went to, and the path is the one the graph reads from there."""
-        if not cls._moves_folder(change.operation):
-            return None
+        """The file and the path a move or a rename of a module gives its node: a file in the folder it left is at the
+        same place in the folder it went to, and the path is the one the graph reads from there; none for a rename that
+        wrote its card alone."""
         left = change.file.removesuffix(f"/.context/{CARD_NAME}")
-        to = "/".join(each for each in (change.arguments["parent"], PurePosixPath(left).name) if each)
+        if not cls._moves_folder(change.operation) or left == change.file:
+            return None
+        holder, _, named = left.rpartition("/")
+        if change.operation == _MOVE_UNDER:
+            holder = change.arguments["parent"]
+        elif not _is_same_name(named, change.arguments["name"]):
+            named = change.arguments["name"]
+        else:
+            return None
+        to = "/".join(each for each in (holder, named) if each)
         in_graph = graph.practices.of(cls.practice_class).reading.in_graph
         card = Path(in_graph.source_root) / to / ".context" / CARD_NAME
         if card.is_file():
@@ -1879,18 +1918,23 @@ class Module(OoadNode):
         return ModuleDrawings(self._graph_node)
 
     def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
-        """What the drawing beside this module's card draws; before a move, of every module it shows."""
+        """What the drawing beside this module's card draws; before a move or a rename, of every module it shows."""
         drawn = self._drawn_in(format) if self._moves_folder(operation) else None
         return self._module_drawings.modules_before(drawn[0], format) if drawn is not None else super()._drawn_before(format, root, operation)
 
     def other_drawings_before(self, operation: str) -> dict[str, dict[str, DrawnBefore]]:
-        """Before a move, what the drawing beside each model document of the module's folder draws."""
+        """Before a move or a rename, what the drawing beside each model document of the module's folder draws."""
         return self._module_drawings.classes_before() if self._moves_folder(operation) else super().other_drawings_before(operation)
 
     def _drawn_moved_under(self, format: str, change: NodeChange) -> bool:
-        """Draw a move of this module in the modules drawing, and in the drawing beside each model document that moved."""
-        if not self._moves_folder(change.operation):
-            return super()._drawn_moved_under(format, change)
+        return self._drawn_at_its_folder(format, change) if self._moves_folder(change.operation) else super()._drawn_moved_under(format, change)
+
+    def _drawn_renamed(self, format: str, change: NodeChange) -> bool:
+        return self._drawn_at_its_folder(format, change) if self._moves_folder(change.operation) else super()._drawn_renamed(format, change)
+
+    def _drawn_at_its_folder(self, format: str, change: NodeChange) -> bool:
+        """Draw a move or a rename of this module in the modules drawing, and in the drawing beside each model document
+        of its folder."""
         return self._module_drawings.drawn(format, change, change.file.removesuffix(f"/.context/{CARD_NAME}"))
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
@@ -1904,7 +1948,7 @@ class Module(OoadNode):
     def persist(self, change: NodeChange, made: Any, replaying: bool = False) -> Any:
         """Keep change and make it as every node does. A move is kept with the folder it names its parent by, so a change
         found again after the parent's path changed finds the module, and answers the path the graph read there."""
-        if self._moves_folder(change.operation) and not replaying:
+        if change.operation == _MOVE_UNDER and self._moves_folder(_MOVE_UNDER) and not replaying:
             change = replace(change, arguments={**change.arguments, "parent": self._folder_under(change.arguments["parent"]).rpartition("/")[0]})
         self._mentions_left = self._files_left = []
         answer = super().persist(change, made, replaying)
@@ -1932,17 +1976,12 @@ class Module(OoadNode):
 
     def renamed_on_own_lines(self, lines: Any, name: str) -> None:
         """Write name as the module's name on its card, the last part of the path its heading names, by rendering the
-        card through the markdown format's adapter, every other line as it was; then warn that the code keeps the module
-        in a folder of its old name, or stop warning once the names agree. A module named by a file that is no card is
-        not renamed (*OwnLinesNotWritten*)."""
+        card through the markdown format's adapter, every other line as it was; then stop warning that its folder is
+        called something else, which it now is not. A module named by a file that is no card is not renamed
+        (*OwnLinesNotWritten*)."""
         if self.lines_format != "markdown" or not self._span_rendered("markdown", self._own_place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
-        node = self._graph_node
-        folder = node.source.file
-        if Name(PurePosixPath(folder).name).kebab == Name(name).kebab:
-            FidelitiesDisagree(node).cleared("code")
-        else:
-            FidelitiesDisagree(node).raised("code", folder)
+        FidelitiesDisagree(self._graph_node).cleared("code")
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Make operation's edit on read, the module as its card was read: its name, its purpose, its dependencies, or

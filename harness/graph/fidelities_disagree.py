@@ -1,6 +1,6 @@
 """FidelitiesDisagree. The warning a node keeps when its name at one fidelity differs from the folder or file another
 fidelity keeps it in: an epic renamed on the story map whose scenario and test folders keep the old name until the
-scenarios are generated again, or a module renamed on its card whose folder keeps the old name until the code is.
+scenarios are generated again, or a module a person named anew on its card by hand, whose folder keeps the old name.
 A rename changes a node at its own fidelity only, so the next fidelity's folders are never moved by it; the warning
 says where they still are, and is no violation, since generating the next fidelity is the way to bring them in line."""
 

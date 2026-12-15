@@ -974,8 +974,8 @@ class CodeFolders:
 
     def _described_by_card(self, module: Module, folder: Path, relative: str) -> None:
         """Give module what its card says of it: the card it is described in, written as its place in the markdown
-        format, and the name the card gives it, which a rename on the card changes while the folder keeps its own until
-        the code is generated again; the folder then warns that the code fidelity keeps the module under its old name
+        format, and the name the card gives it, which differs from the folder's once a person changes it there by hand;
+        the folder then warns that the code fidelity keeps the module under its old name
         (*FidelitiesDisagree*). A card that writes the folder's name in another case or spelling of the same words
         (`# Shop` for `shop`) leaves the module its folder's name, and so does the project's own folder, as every path
         below it does."""

@@ -118,8 +118,8 @@ class ModuleContext:
     @property
     def name(self) -> str:
         """The module's name as its card writes it: the last part of the path its `#` heading names, such as `ordering`
-        for `# src/ordering`; empty for a card with no such heading. A rename changes it on the card alone, so it can
-        differ from the folder's name until the code is generated again."""
+        for `# src/ordering`; empty for a card with no such heading. A person who changes it on the card by
+        hand leaves the folder its name, so the two can differ until ``module.rename`` gives both one."""
         heading = _CARD_HEADING.search(self.read())
         return heading.group(1).strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip() if heading else ""
 

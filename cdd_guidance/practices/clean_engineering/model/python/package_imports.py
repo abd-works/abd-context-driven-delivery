@@ -24,7 +24,7 @@ class PackageImports:
 
     def __init__(self, file: str, now: str, old: str, new: str, roots: tuple[str, ...] = ()) -> None:
         self._file, self._now = file, now
-        self._old, self._roots = old, sorted((each for each in roots if PurePosixPath(each) in PurePosixPath(old).parents), key=len, reverse=True)
+        self._old, self._new, self._roots = old, new, sorted((each for each in roots if PurePosixPath(each) in PurePosixPath(old).parents), key=len, reverse=True)
         shared = [base for base in PurePosixPath(old).parents if base in PurePosixPath(new).parents and (base != PurePosixPath(old).parent or base == PurePosixPath("."))]
         # The package's name before and after the move, under each root it may be imported from.
         self._names = {_dotted(PurePosixPath(old).relative_to(base)): _dotted(PurePosixPath(new).relative_to(base)) for base in shared}
@@ -81,8 +81,15 @@ class PackageImports:
         if package is not None:
             self._package_taken_apart(lines, statement, package, module)
             return
-        stays = statement.level and self._file != self._now and moved is not None
-        if stays or (moved is None and not (statement.level and self._file != self._now)):
+        if statement.level and self._file != self._now:
+            holder, holder_now = self._reached(statement, self._file), self._reached(statement, self._now)
+            # From inside the package it still reaches what it did, and from a folder that holds the package at both
+            # places all but the package, when the move gave it another name.
+            if holder.is_relative_to(self._old) if moved is not None else holder == holder_now:
+                return
+            if moved is not None and PurePosixPath(self._old).name == PurePosixPath(self._new).name and holder == PurePosixPath(self._old).parent:
+                return
+        elif moved is None:
             return
         lines[at] = re.sub(r"(\bfrom\s+)[.\w]+(\s+import\b)", rf"\g<1>{moved or module}\g<2>", lines[at], count=1)
 
@@ -99,6 +106,11 @@ class PackageImports:
         if kept:
             written.insert(0, f"{indent}from {module} import {', '.join(kept)}{ending}")
         lines[statement.lineno - 1: statement.end_lineno] = written
+
+    def _reached(self, statement: ast.ImportFrom, file: str) -> PurePosixPath:
+        """The folder the dots of statement, a relative import, reach from file."""
+        folder = PurePosixPath(file).parent
+        return PurePosixPath(*folder.parts[: max(0, len(folder.parts) - statement.level + 1)])
 
     def _moved(self, module: str) -> str | None:
         """What module is imported as after the move; none for one outside the package."""

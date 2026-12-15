@@ -25,6 +25,12 @@ with description("the imports of a Python file once a package is moved"):
         with it("should keep a relative import within it, and name in full a module it left behind"):
             expect(_moved("from .page import Page\nfrom ..till import Till\n", "shop/ledger/book.py", "shop/books/ledger/book.py")).to(equal("from .page import Page\nfrom shop.till import Till\n"))
 
+    with context("in a file of a package that gets another name where it is"):
+        with it("should keep each relative import that reaches what it did, and name the package by its new name"):
+            text = "from .page import Page\nfrom ..till import Till\nfrom .. import till\nfrom ..ledger.page import Page as Leaf\n"
+            renamed = PackageImports("shop/ledger/book.py", "shop/accounts/book.py", "shop/ledger", "shop/accounts").rewritten(text)
+            expect(renamed).to(equal(text.replace("..ledger.page", "shop.accounts.page")))
+
     with context("naming the package by its whole name with no `as`"):
         with it("should be refused, naming the file and the line"):
             expect(lambda: _moved("import shop.ledger.page\n")).to(raise_error(ImportCannotFollow, "app.py line 1 imports shop.ledger.page by its whole name, which its other lines spell out; import the class from it first"))

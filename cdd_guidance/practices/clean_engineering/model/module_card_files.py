@@ -43,6 +43,14 @@ class ModuleNotRemovable(ValueError):
         super().__init__(f"{module} cannot be removed: {why}")
 
 
+def why_no_folder(name: str) -> str:
+    """Why no module's folder can be called name: it is no folder's name, or no read of the project enters one called so;
+    empty when one can."""
+    if not _FOLDER_NAME.fullmatch(name) or _DEVICE_NAME.fullmatch(name):
+        return f"{name!r} is not the name of one folder; give a name of letters, digits, _ and -"
+    return f"no read of the project looks in a folder called {name}" if skips_folder(name) else ""
+
+
 class NewModule:
     """The module called name that goes in the folder of that name under holder, a module's folder, by its path from the
     project at root, described by description."""
@@ -56,10 +64,8 @@ class NewModule:
     def checked(self) -> "NewModule":
         """This module, once nothing refuses it (*ModuleNotAddable*): a name that is no folder's, one whose folder no
         read of the project enters, a folder of that name in another casing, and a folder that has a card already."""
-        if not _FOLDER_NAME.fullmatch(self._name) or _DEVICE_NAME.fullmatch(self._name):
-            raise ModuleNotAddable(self.folder, f"{self._name!r} is not the name of one folder; give a name of letters, digits, _ and -")
-        if skips_folder(self._name):
-            raise ModuleNotAddable(self.folder, f"no read of the project looks in a folder called {self._name}")
+        if why := why_no_folder(self._name):
+            raise ModuleNotAddable(self.folder, why)
         holder = (self._root / self.folder).parent
         beside = next((each.name for each in long_path(holder).iterdir() if each.name.casefold() == self._name.casefold()), self._name)
         if beside != self._name:

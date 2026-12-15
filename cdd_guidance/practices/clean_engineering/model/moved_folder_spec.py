@@ -68,6 +68,10 @@ with description("a folder moved a level deeper"):
         with it("should be told by a path from a file's own folder"):
             expect(self.folder.lines_left("shop/notes.txt", "The books are in ledger/book.py.\n")).to(equal([1]))
 
+        with it("should be told by code that joins its name to a folder held elsewhere, and by no other word of that name"):
+            text = "HERE = ROOT / 'shop'\nBOOKS = HERE / \"ledger\"\nRATES = join(HERE, 'ledger', 'rates.json')\nKINDS = ['ledger', 'till']\nOURS = ROOT / 'desk' / 'old' / 'ledger'\n"
+            expect(self.folder.lines_left("desk/where.py", text)).to(equal([2, 3]))
+
         with it("should not be told by a line that names its new place, which ends as the old one"):
             inside = MovedFolder(self.root, "shop/ledger", "old/shop/ledger")
             expect(inside.lines_left("notes.txt", "See old/shop/ledger.\n")).to(be_empty)

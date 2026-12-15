@@ -1,4 +1,4 @@
-"""ModuleDrawings. The drawings a module added or moved draws again: the project's modules drawing, which shows the module,
+"""ModuleDrawings. The drawings a module added, renamed or moved draws again: the project's modules drawing, which shows the module,
 the modules in it and those that depend on it, and, for a move, the drawing beside each model document of its folder
 (card 92a30153e17a)."""
 
@@ -57,7 +57,7 @@ class ModuleDrawings:
         return found
 
     def drawn(self, format: str, change: NodeChange, left: str) -> bool:
-        """Draw change, the move of the module from the folder left, in each drawing in format it kept; whether each
+        """Draw change, the move or the rename of the module from the folder left, in each drawing in format it kept; whether each
         could be drawn."""
         kept = change.written_at.drawings.get(format)
         is_drawn = kept is None or self._modules_drawn(format, DrawnBefore.from_said(kept), left)
@@ -83,7 +83,8 @@ class ModuleDrawings:
         return True
 
     def _modules_drawn(self, format: str, before: DrawnBefore, left: str) -> bool:
-        """Draw the modules drawing again with the modules it drew, each where it is now, and the module moved."""
+        """Draw the modules drawing again with the modules it drew, each where it is now, and the module moved, whose box
+        goes inside its new parent's; renamed, it stays where it stood."""
         drawing = self._root / self._there(before.drawing, left)
         now = before.drawn_now(self._graph.changes, self._node.path)
         shown = _shown_on(drawing.read_text(encoding="utf-8"), now)
@@ -93,7 +94,8 @@ class ModuleDrawings:
         stood = self._graph.render_stamps.as_it_is(drawing)
         if not again.renamed(formats, self._graph, self._cards(modules), before, self._node.path):
             return False
-        self._boxes_placed(drawing, stood, now, again.ids(formats, self._graph, self._cards(modules)), self._node.path)
+        if left.rpartition("/")[0] != self._node.source.file.rpartition("/")[0]:
+            self._boxes_placed(drawing, stood, now, again.ids(formats, self._graph, self._cards(modules)), self._node.path)
         return True
 
     def _boxes_placed(self, drawing: Path, stood: str, was: DrawnKeys, now: DrawnKeys, path: str) -> None:
