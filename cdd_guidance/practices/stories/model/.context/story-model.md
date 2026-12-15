@@ -54,6 +54,8 @@ Every epic, increment, story, background, scenario, step, and example. It keeps 
 + move_before(other: StoryNode): StoryMap
 	// refused (StoryMapEditRefused) when other is of another type, or under this node
 	-> ModelNode.move_before(other)
++ moved_to_end_of(parent: Epic): StoryMap
+	// this epic or story the last of its kind under parent; refused when parent is no epic, or is under it
 + remove(): StoryMap
 	// refused when it is the story map itself
 	-> ModelNode.remove()
@@ -240,7 +242,7 @@ The end-to-end test runs of the stories, read into the knowledge graph only when
 	-> ModelNode.add(story, "decomposedInto")
 + move_under(parent: Epic): StoryMap
 	// tool: this epic, with everything under it, the last sub-epic of parent; refused when parent is under it
-	-> parent.add_sub_epic(self)
+	-> StoryNode.moved_to_end_of(parent)
 
 ## CodeHeld : StoryNode, CodeReadWith
 
@@ -313,6 +315,9 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + add_scenario(scenario: Scenario): None
 	// last among its scenarios
 	-> ModelNode.add(scenario, "decomposedInto")
++ move_under(parent: Epic): StoryMap
+	// tool: this story, with its scenarios and its story tests, the last story of parent, which need hold none yet
+	-> StoryNode.moved_to_end_of(parent)
 
 ## StoryType
 

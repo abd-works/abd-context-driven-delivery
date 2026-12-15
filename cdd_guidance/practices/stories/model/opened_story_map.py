@@ -473,11 +473,12 @@ class OpenedStoryMap(OpenedSections):
         return step.plain_lines_edited(node, Location(node.source.file, node.source.start_line, last), edit)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
-        """Save the move of moved to be the last epic under parent, made on the map last shown, by moving the lines moved
+        """Save the move of moved, an epic or a story, to be the last of its kind under parent, made on the map last shown, by moving the lines moved
         and every node under it are written on in this file to the end of parent's (*OutlineNodeLines* ``moved_under``),
         each heading one level below parent's, every other line left as it was, and having the knowledge graph make the
-        move on its nodes (*MovedInGraph* ``moved_under``), calling moved by the id an epic recorded where it now is
-        takes; answer the map as it then holds it. Refused (``_refused_off_own_lines``) when this file is not a markdown
+        move on its nodes (*MovedInGraph* ``moved_under``), calling moved by the id a node recorded where it now is
+        takes; answer the map as it then holds it. A story's section leaves a scenarios file it shared, as in
+        ``save_moved``. Refused (``_refused_off_own_lines``) when this file is not a markdown
         outline or its graph holds no node of either read from it."""
         if self.refusal:
             raise StoryMapEditRefused(self._model, "save", self.refusal)
@@ -485,8 +486,10 @@ class OpenedStoryMap(OpenedSections):
         if not nodes or not parents or not is_story_map_file(self._path):
             self._refused_off_own_lines()
         old_path, new_path = moved.read_path, self._path_under(parent.read_path, moved)
-        shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_under(parents[0]), lambda in_graph: in_graph.moved_under(nodes[0], parents[0], moved.recorded_id)))
-        return self._shown_as_held() if self.story_folder_moved(old_path, new_path, Format("markdown").extension) else shown
+        self._sections_left_held_at_lines(moved, old_path, new_path)
+        shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_under(parents[0]), lambda in_graph: in_graph.moved_under(nodes[0], parents[0], getattr(moved, "recorded_id", nodes[0].node_id))))
+        folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
+        return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
     def story_folder_moved(self, old_path: str, new_path: str, suffix: str) -> bool:
         """Move each story file ending with suffix from the folder old_path names under the story_tests beside this map

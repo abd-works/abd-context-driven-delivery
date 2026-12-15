@@ -17,6 +17,8 @@ if TYPE_CHECKING:
 
 # The fact a story keeps each heading that names it in a file it is not read from, a file and a line.
 _HEADED_IN_FACT = "headed_in"
+# The fact a file's first story keeps of the front matter the file opens with.
+_FRONT_MATTER_FACT = "front_matter"
 
 
 class StorySectionMovedInGraph:
@@ -42,12 +44,13 @@ class StorySectionMovedInGraph:
         gone = {id(node): node for node in [*self._parts_read_from_shared(story), *self._examples_read_from_shared()]}
         elsewhere = self._written_elsewhere(list(gone.values()))
         for node in gone.values():
-            if self._held_by_another(node, story):
+            if self._held_by_another(node, story, gone):
                 self._nodes.edge_index.drop(lambda edge, node=node: edge.parent is story and edge.child is node)
             else:
                 left._removed(node)
         self._headed_in_own(story)
         self._epic_headed_in_own()
+        self._front_matter_given(story)
         recorded = self._recorded_from_own(story)
         self._kept_written_elsewhere(elsewhere)
         return recorded
@@ -84,17 +87,36 @@ class StorySectionMovedInGraph:
         index = self._nodes.edge_index
         return [child for child in index.direct_children(story) if child.source is not None and child.source.file == self._shared]
 
-    def _held_by_another(self, node: Node, story: Node) -> bool:
-        """Whether a node other than story holds node, as an example of a table two stories of the shared file use."""
-        return any(edge.child is node and edge.parent is not story for edge in self._nodes.edge_index.of("examples"))
+    def _held_by_another(self, node: Node, story: Node, gone: dict[int, Node]) -> bool:
+        """Whether a node other than story, and none of gone, those that leave with it, holds node, as an example of a
+        table two stories of the shared file use."""
+        return any(edge.child is node and edge.parent is not story and id(edge.parent) not in gone for edge in self._nodes.edge_index.of("examples"))
 
     def _examples_read_from_shared(self) -> list[Node]:
         return [node for path in sorted(self._examples) for node in self._nodes.nodes_at_path(path) if node.source is not None and node.source.file == self._shared]
 
     def _headed_in_own(self, story: Node) -> None:
         """Have story headed in own where it was headed in shared, as a read of own would place its heading."""
-        headings = [[file, line] for file, line in story.get_fact(_HEADED_IN_FACT) or [] if file != self._shared]
-        story.set_fact(_HEADED_IN_FACT, [*headings, [self._own, self._own_line]])
+        headings = [[file, line] for file, line in story.get_fact(_HEADED_IN_FACT) or []]
+        own, at = [self._own, self._own_line], next((at for at, heading in enumerate(headings) if heading[0] == self._shared), len(headings))
+        story.set_fact(_HEADED_IN_FACT, [*headings[:at], own, *(heading for heading in headings[at:] if heading[0] != self._shared)])
+
+    def _front_matter_given(self, story: Node) -> None:
+        """Give what each of the two files opens with to the first story it heads now, as a read of it does: in own to
+        story when it heads no other above it, and in shared to the one left first there."""
+        # The story section's module imports the story map's, which imports this one.
+        from cdd_guidance.practices.stories.model.story_section_moved import front_matter_of
+
+        for file in (self._own, self._shared):
+            headed = [(line, node) for node in self._nodes.nodes("Story") for held, line in node.data.get(_HEADED_IN_FACT) or [] if held == file]
+            first = min(headed, key=lambda each: each[0] or 0)[1] if headed else None
+            opening = self._nodes.graph.file_texts.of(Path(self._nodes.source_root) / file) if headed else []
+            front = "\n".join(line.rstrip() for line in front_matter_of(list(opening))[0])
+            given = StoryMovedInGraph(self._nodes, file)
+            if first is not None and (first is story or front):
+                given._fact_or_none(first, _FRONT_MATTER_FACT, front)
+            if file == self._own and first is not story:
+                given._fact_or_none(story, _FRONT_MATTER_FACT, "")
 
     def _epic_headed_in_own(self) -> None:
         """Have the epic or sub-epic own's first heading names (``# Sub-epic: Pay``) headed in own, as a read of own
@@ -115,7 +137,7 @@ class StorySectionMovedInGraph:
 
     def _recorded_from_own(self, story: Node) -> bool:
         """Record under story what own writes of it, as a read of own records it: its Background and the examples of its
-        Examples table (*Story* ``record_backgrounds``), then each scenario, in order, as an addition of each is
+        Examples table (*Story* ``record_backgrounds``), its notes as own writes them, then each scenario, in order, as an addition of each is
         recorded. Whether own writes the story and the graph took every scenario."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Scenario, Story
@@ -130,6 +152,9 @@ class StorySectionMovedInGraph:
         with read.batch_schema_sync():
             part.record_backgrounds(StoryRecording(read, self._practice, None), story)
         added = StoryMovedInGraph(self._nodes, self._own)
+        if part.notes != (story.get_fact("notes") or ""):
+            # own is in another folder, so each domain term the notes link is reached by another path.
+            added.given_notes(self._story_path, part.notes)
         scenarios = [path for each in read.written_parts if isinstance(each, Scenario) and (path := as_read.path_of(each)).startswith(f"{self._story_path}/")]
         taken = all(added.scenario_added(path, self._story_path, self._practice) for path in scenarios)
         # own's File node stands for the lines put in it, and the story counts its scenarios again, none of them too.

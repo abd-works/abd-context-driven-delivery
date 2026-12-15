@@ -290,6 +290,12 @@ class Shop:
         return path.read_text(encoding="utf-8") if path.is_file() else ""
 
     @property
+    def files(self) -> list[str]:
+        """Each file the shop holds now of its map, its model and its story tests, as a move leaves them, the drawings left out."""
+        held = [path for folder in (".context", "story_tests") for path in (self.root / folder).rglob("*") if path.is_file()]
+        return sorted({file for path in held if (file := path.relative_to(self.root).as_posix()).endswith((".md", ".py", ".ts", ".js"))})
+
+    @property
     def graph(self) -> Graph:
         return ToolCall({}, self.root).session.graph
 
@@ -298,7 +304,7 @@ class Shop:
         relation they write leads it to, once it has read every file of the shop: a session's graph opens by names, and
         reads a story's files when the story is opened (card baf9af6cecfc)."""
         self.call("story-map.show", file=MAP)
-        self.graph.reads.open_files([self.root / file for file in FILES])
+        self.graph.reads.open_files([self.root / file for file in self.files])
         stories = self.graph.practices.named("stories").reading.in_graph
         said = []
         for node in stories.nodes():
@@ -310,4 +316,4 @@ class Shop:
     @classmethod
     def read_again_from(cls, shop: "Shop") -> "Shop":
         """A shop of the files shop left, read whole by a server of its own."""
-        return cls({file: shop.text(file) for file in FILES})
+        return cls({file: shop.text(file) for file in shop.files})

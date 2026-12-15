@@ -164,7 +164,8 @@ class HeadingNodeLines(NodeLines):
         nodes under parent, or, with before, a node headed under parent, to just before its heading (``moved_before``),
         each heading one level below parent's; whether it moved, which it does not under a node of its own, when either
         is written as indented lines with no heading marks, when a heading would stand below the last level of marks, or
-        when no blank line parts its lines from those beside them."""
+        when no blank line parts its lines from those beside them. Listed on the lines after another's heading or before
+        one, it goes into parent's list (``_listed_under``)."""
         lines = self._stripped
         start, end = self._span_with_under
         held_start, held_end = self.of(parent)._span_with_under
@@ -174,6 +175,8 @@ class HeadingNodeLines(NodeLines):
         if before is not None:
             return self.moved_before(before)
         follows_blank = start > 1 and not lines[start - 2].strip()
+        if self._listed_above(lines, start) or (lines[end - 1].strip() and end < len(lines)):
+            return self._listed_under(parent, heads[1] + 1 - heads[0])
         ending = self._texts.new_line(self._path)
         block = [f"{self._shifted(line, heads[1] + 1 - heads[0])}{ending}" for line in lines[start - 1:end]]
         if lines[held_end - 1].strip():
@@ -191,6 +194,27 @@ class HeadingNodeLines(NodeLines):
             self._move_block(start - 1, end, held_end, [ending, *block])
             return True
         self._move_block(start, end, held_end + 1, block)
+        return True
+
+    def _listed_under(self, parent: Node, levels: int) -> bool:
+        """Move its heading and the lines under it, each heading levels lower, to just after the last line of parent and
+        the nodes under parent: on the line after it when that is the heading of a node under parent, in the list they
+        stand in, else parted from it by a blank line. The blank lines around its list stay where they are, since they
+        part the list from the nodes beside it. Always moves."""
+        lines, (start, end) = self._stripped, self._span_with_under
+        own = start + len(without_blank_end(lines[start:end]))
+        held_start, held_end = self.of(parent)._span_with_under
+        last = held_start + len(without_blank_end(lines[held_start:held_end]))
+        if last == own:
+            return True
+        ends_list = last > held_start and self.heads_next(lines[last - 1])
+        if not ends_list and (last == len(lines) or not lines[last].strip()):
+            self._replace(last + 1, last, [""])
+            start, own, last = (each + 1 if each > last else each for each in (start, own, last))
+            last += 1
+            lines = self._stripped
+        ending = self._texts.new_line(self._path)
+        self._move_block(start, own, last + 1, [f"{self._shifted(line, levels)}{ending}" for line in lines[start - 1:own]])
         return True
 
     def _deepest_level(self, lines: list[str]) -> int:

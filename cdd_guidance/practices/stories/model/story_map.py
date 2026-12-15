@@ -620,6 +620,21 @@ class StoryNode(PersistentNode, ABC):
         self.leave()
         return followed.saved_with(lambda: story_map.opened.save_removed(self), edited)
 
+    def moved_to_end_of(self, parent: "Epic") -> "StoryMap":
+        """Move this epic or story to be the last of its kind under parent, its ``move_under`` tool; save the map and
+        return it. Refused (*StoryMapEditRefused*) when parent is no epic, or is under it."""
+        holder = self.story_map.part_with(parent.read_path)
+        if not isinstance(holder, Epic):
+            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
+        if self._holds(holder):
+            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is under {self.name}, so {self.name} cannot go under it")
+        followed = self.story_map.opened.links_followed()
+        self.leave()
+        siblings = holder.holding(self)
+        siblings.append(self)
+        _renumber(siblings)
+        return followed.saved_with(lambda: self.story_map.opened.save_moved_under(self, holder))
+
     def _removed_with_code(self, paths: Dict[str, List[str]], with_code: bool, remove: Callable[[], "StoryMap"]) -> "StoryMap":
         """The map remove leaves, its answer naming the code it takes out of the story tests with the scenarios at paths,
         by code format (*ScenarioCodeTaken*). Refused (*StoryMapEditRefused*), unless with_code, when one of them holds a
@@ -3346,6 +3361,17 @@ class Story(Grounded):
     @mcp
     @agent_tool
     @persisted
+    def move_under(self, parent: "Epic") -> "StoryMap":
+        """Move this story, with its scenarios and its story tests, to be the last story of parent, an epic or sub-epic
+        of the same story map that need hold no stories yet; save the map and return it. Its story files move to the
+        folder its new path names, and a file it shares with the stories it leaves gives up its section and its block to
+        files of its own there, as for move_before. Each link from another practice's file to a path the move changed is
+        rewritten to the new path (*LinksFollowed*)."""
+        return self.moved_to_end_of(parent)
+
+    @mcp
+    @agent_tool
+    @persisted
     def new_scenario(self, name: str) -> "StoryMap":
         """Add a scenario called name after this story's scenarios; save its story map and return it. A scenario of that
         name only a story test of the story writes is taken in with its steps and examples, the story test left as it is."""
@@ -3583,12 +3609,12 @@ class Story(Grounded):
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
         left; a move of its scenarios to another scenarios file writes nothing in code either (``writes_edit_in``), since
-        the move itself gives each story test named for the file it leaves its new name. A move before a story of another epic moves the story tests of format in the story's own folder under
+        the move itself gives each story test named for the file it leaves its new name. A move under another epic, or before a story of one, moves the story tests of format in the story's own folder under
         story_tests to the folder its new path names (``OpenedStoryMap.story_folder_moved``), and its block out of a
         story test it shares with its sub-epic's other stories into its own there (``story_blocks_moved``). A story no story test
         writes has nothing to write there; a story test that writes none of its scenarios has no place for a new one,
         and fails loudly."""
-        if change.operation == "move_before":
+        if change.operation in ("move_under", "move_before"):
             self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
             self.story_map.opened.story_blocks_moved(self, change.node_path, self.read_path, format)
             return True
@@ -3620,9 +3646,9 @@ class Story(Grounded):
         return super().code_edit_written(format, change)
 
     def _story_folder_moved_from(self, change: NodeChange) -> str | None:
-        """The story's path before a move before a story of another epic, which moves its own folder; none for any other
-        change. A move among its siblings keeps its path, and moves nothing."""
-        return change.node_path if change.operation == "move_before" else None
+        """The story's path before a move under another epic or before a story of one, which moves its own folder; none
+        for any other change. A move among its siblings keeps its path, and moves nothing."""
+        return change.node_path if change.operation in ("move_under", "move_before") else None
 
     def _missing_put_in_code(self, format: str, scenario: "Scenario") -> bool:
         """Put what the story tests of format lack of scenario in them: the scenario of each row of an outline whose
@@ -3793,17 +3819,7 @@ class Epic(CodeHeld):
         of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
         refused with StoryMapEditRefused. Each link from another practice's file to a path the move changed is rewritten
         to the new path (*LinksFollowed*)."""
-        holder = self.story_map.part_with(parent.read_path)
-        if not isinstance(holder, Epic):
-            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
-        if self._holds(holder):
-            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is under {self.name}, so {self.name} cannot go under it")
-        followed = self.story_map.opened.links_followed()
-        self.leave()
-        siblings = holder.holding(self)
-        siblings.append(self)
-        _renumber(siblings)
-        return followed.saved_with(lambda: self.story_map.opened.save_moved_under(self, holder))
+        return self.moved_to_end_of(parent)
 
     @mcp
     @agent_tool
