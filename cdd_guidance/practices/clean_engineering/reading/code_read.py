@@ -37,12 +37,13 @@ from cdd_guidance.practices.clean_engineering.reading.document_cards import CARD
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Concept
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
+from cdd_guidance.practices.clean_engineering.model.code_names import unclosed_bracket
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext, internal_notes_in
-from cdd_guidance.practices.source_code import ScriptImports
+from cdd_guidance.practices.source_code import SCRIPT_SUFFIXES, ScriptImports
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
@@ -161,7 +162,8 @@ class CodeRead:
 
     def _parsed(self, file: Path, resolved: Path) -> Module | None:
         """The file's module, read by its language's class model from the practice's formats, with its source facts
-        loaded. A file that does not parse is kept with the reason, so the source-parses rule reports it. A saved board
+        loaded. A file that does not parse is kept with the reason, so the source-parses rule reports it, a script with
+        a bracket that has no other among them (``_note_unclosed``). A saved board
         is a drawing, not source: one that draws no module and no class, such as a Stories story map, is another
         practice's, and one that draws Clean Engineering's modules or classes draws the design the code is read for, so
         neither holds a module and neither is kept."""
@@ -169,6 +171,7 @@ class CodeRead:
         if text is None:
             return None
         self._parsed_texts[resolved] = text_digest(text).hex()
+        self._note_unclosed(file, text)
         try:
             parsed = self._reading.practice.formats.for_file(file).parse(text)
         except UnreadableSource as unreadable:
@@ -181,6 +184,13 @@ class CodeRead:
         module = parsed.file_module()
         module.source_facts.load(file, self._root)
         return module
+
+    def _note_unclosed(self, file: Path, text: str) -> None:
+        """Keep text, a script's, as one its language cannot parse when a bracket of it has no other. What its model finds
+        in it is kept too, since the model reads a script by its declarations and takes what it can: without the reason
+        the file counted as checked and clean."""
+        if file.suffix.lower() in SCRIPT_SUFFIXES and (line := unclosed_bracket(text.splitlines())):
+            self._unreadable[file] = f"does not parse at line {line}: a bracket there has no other"
 
     def _text_of(self, file: Path) -> str | None:
         """The file's text, a byte-order mark read as its start and not as text; none for a file the disk cannot give,
@@ -233,6 +243,7 @@ class CodeRead:
         if text is None:
             return ""
         self._parsed_texts[path.resolve()] = text_digest(text).hex()
+        self._note_unclosed(path, text)
         try:
             return self._reading.practice.formats.for_file(path).documentation_in(text)
         except UnreadableSource as unreadable:

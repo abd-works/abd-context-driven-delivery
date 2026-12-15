@@ -260,7 +260,9 @@ class ShopOnGraph(FileOnGraph):
             return getattr(node, tool)(**arguments)
         change = node.change(tool, {name: value if isinstance(value, str) else json.dumps(value) for name, value in arguments.items()})
         change.named_before.update(node.names_before_edit(tool, change.arguments) if hasattr(node, "names_before_edit") else {})
-        answered = inspect.unwrap(getattr(kind, tool))(node, **arguments)
+        # Marked as the change log does, so an edit that calls its base's own is one edit.
+        with node.persisted_on.changes.making():
+            answered = inspect.unwrap(getattr(kind, tool))(node, **arguments)
         # A module's folder, which the graph reads it from, is written in no format.
         others = [format for format, place in node._graph_node.places.items() if format not in (node.lines_format, "graph")]
         # A code file that writes the edit on its own lines as it is made, as it does a rename, has it written already.

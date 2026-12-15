@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T09:53:54.179576+00:00",
+  "prompts": [
+    {
+      "id": "a2eff6c550cb",
+      "text": "graph.batch of 2 edits took 30.31 s and is still running; its limit is 1 s. What slowed it: it waited beside validate.validate. It passed this limit 4 times, at worst 30.31 s since the cdd server started. It ran Python for 3.0 s of 30.3 s. Running beside it: chat.check_in (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), validate.validate (ran Python for 86.6 s), validate.validate (ran Python for 0.0 s), board.show (ran Python for 1.4 s), chat.check_in (ran Python for 0.0 s), failure-fix.of (ran Python for 0.0 s), board.overview (ran Python for 0.2 s), links owed, linking the practices an edit's read left to what it read (ran Python for 0.0 s). Its thread stood in: GraphReads._choose_every_practice (harness/graph/graph_reads.py:997) < GraphReads._made_current_by_names (harness/graph/graph_reads.py:783) < GraphReads.current (harness/graph/graph_reads.py:763) < GraphReads.load_saved (harness/graph/graph_reads.py:539) < Graph.load_json (harness/graph/graph.py:3218) < SessionGraph._made_current (space/session/session_graph.py:418) < SessionGraph.current_of (space/session/session_graph.py:287) < PersistentNode.load (harness/graph/persistent_node.py:399). Server process 32344. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-batch-of-5-node-edits-is-answered-with-its-files-written/step-3, for dataset cdd-stories-250-node-scenarios-file. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: it waited beside validate.validate"
+    }
+  ]
+}

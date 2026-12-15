@@ -171,6 +171,32 @@ class CodeNames:
         the same class."""
         return self._brings_in(name, self._imported_from(files))
 
+    def taken_at(self, new: str, old: str, files: set[str], on_lines: Iterable[int], declaring: set[str]) -> CodePlace | None:
+        """Where the file says something by new already, which the class one of files declares or passes on as old could
+        not be called in it: another import, a declaration or a use of new, a star import of one of declaring, the files
+        that declare a class of that name, or a module of new in the package it is the opening file of. None when there is
+        none, and when the file names the class only through its module, or only to give it a name of its own."""
+        imported = self._imported_from(files)
+        if not self._brings_in(old, imported) and not self._is_one_of(files) and (self._binds(old) or not any(place.line in set(on_lines) for place in self._uses(old))):
+            return None
+        another = next((place for place in self._starred_from(declaring - files)), None)
+        stands = min(self._bound(new) | self._uses(new), default=None)
+        return stands or another or self._beside_module(new, old)
+
+    def _bound(self, name: str) -> set[CodePlace]:
+        """Where the file gives name to something: an import of it here, and a declaration wherever its language has one
+        that is no use of the name."""
+        return {self._place(statement.start()) for statement in self._statements() if statement.group(1) == "import" and any(each.local == name for each in self._names_of(statement))}
+
+    def _starred_from(self, files: set[str]) -> list[CodePlace]:
+        """Where the file takes every name one of files declares, `export * from './journal'`."""
+        return [self._place(each.start()) for each in self._statements() if any(named.name == "*" for named in self._names_of(each)) and self._reads_from(each, files)] if files else []
+
+    def _beside_module(self, new: str, old: str) -> CodePlace | None:
+        """Where the opening file of a package names the class, when a module of the package is called new, which
+        `import shop.ledger as ledger` would then read the class in place of; none in a script."""
+        return None
+
     def class_renamed(self, old: str, new: str, files: set[str], on_lines: Iterable[int] = ()) -> list[str]:
         """The file's lines with the class one of files declares or passes on as old called new. An import of it is
         written with new, and so is each use when the import gives it no other name; each use reached through a module
@@ -266,9 +292,9 @@ class CodeNames:
 
     @cached_property
     def _code(self) -> str:
-        """The text with each character of its comments, strings and regular expressions made a space, so every name
+        """The text with each character of its comments, strings, regular expressions and the words between its tags made a space, so every name
         keeps its place, the names in the code a template string holds among them."""
-        return ScriptProse(self._text).blanked
+        return ScriptProse(self._text, self._file.suffix).blanked
 
     @cached_property
     def _code_lines(self) -> list[str]:
@@ -306,8 +332,9 @@ def unclosed_bracket(lines: list[str]) -> int:
     there is none. A bracket in a comment, a string or a regular expression is none."""
     code = ScriptProse("\n".join(lines)).blanked
     opened: list[tuple[str, int]] = []
+    line, read = 1, 0
     for found in _BRACKETS.finditer(code):
-        bracket, line = found.group(0), code.count("\n", 0, found.start()) + 1
+        bracket, line, read = found.group(0), line + code.count("\n", read, found.start()), found.start()
         if bracket in _CLOSED_BY:
             opened.append((_CLOSED_BY[bracket], line))
         elif not opened or opened.pop()[0] != bracket:

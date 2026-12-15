@@ -26,6 +26,12 @@ from cdd_guidance.practices.source_code.script_paths import aliased, path_aliase
 ON_OUTSIDE_OBJECTS = "on_outside_objects"
 ON_UNTYPED_VALUES = "on_untyped_values"
 OTHERWISE = "otherwise"
+# Two finer answers than *ON_OUTSIDE_OBJECTS*, counted with it: a value that never holds an object of the code, such as a
+# string or a path, with all it gives; and what another outside object holds or answers, an item of a `list` or what
+# `copy()` gives back, which may well be an object of the code (card e8ba6f4fecb3).
+ON_PLAIN_VALUES = "on_plain_values"
+ON_WHAT_OUTSIDE_OBJECTS_GIVE = "on_what_outside_objects_give"
+OUTSIDE_CAUSES = frozenset({ON_OUTSIDE_OBJECTS, ON_PLAIN_VALUES, ON_WHAT_OUTSIDE_OBJECTS_GIVE})
 UNRESOLVED_CALLS_FACTS = {cause: f"unresolved_calls_{cause}" for cause in (ON_OUTSIDE_OBJECTS, ON_UNTYPED_VALUES, OTHERWISE)}
 
 # The hints that say a value may be anything.
@@ -40,6 +46,16 @@ _SCRIPT_TYPES = frozenset({
     "Response", "Request", "Headers", "Partial", "Pick", "Omit", "Required", "ReturnType", "Parameters",
 })
 _OUTSIDE_TYPES = frozenset(dir(builtins)) | frozenset(typing.__all__) | _SCRIPT_TYPES
+# The types whose values never hold an object of the code, whatever their operations answer.
+_PLAIN_TYPES = frozenset({
+    "str", "int", "float", "complex", "bool", "bytes", "bytearray", "range", "Path", "PurePath", "PosixPath", "WindowsPath", "PurePosixPath",
+    "PureWindowsPath", "date", "datetime", "time", "timedelta", "timezone", "Decimal", "Fraction", "Pattern", "Match",
+    "UUID", "StringIO", "BytesIO", "TextIO", "string", "number", "boolean", "bigint", "symbol", "Date", "RegExp", "URL", "Buffer", "String", "Number", "Boolean",
+})
+# The types of a script that are part of the type they name.
+_PARTS_OF_A_TYPE = frozenset({"Partial", "Required", "Pick", "Omit"})
+# The built-in functions that answer such a value.
+_PLAIN_ANSWERS = frozenset({"abs", "ascii", "bin", "chr", "dir", "format", "hash", "hex", "id", "input", "isinstance", "issubclass", "len", "oct", "open", "ord", "repr", "round"})
 _FIRST_NAME = re.compile(r"[A-Za-z_$][\w$.]*")
 _INSIDE_WRAPPER = re.compile(r"^[\w.]+\s*[\[<](.*)[\]>]\s*$")
 # A Python import and the names it brings: `import json`, `import numpy as np`, `from pathlib import Path, PurePath`.
@@ -50,6 +66,17 @@ _SCRIPT_IMPORT = re.compile(r"""\bimport\s+(?:type\s+)?([^;'"]*?)\s+from\s+['"](
 _SCRIPT_NAME = re.compile(r"(?:\bas\s+)?([A-Za-z_$][\w$]*)\s*(?:,|}|$)")
 # Where a value written as a literal starts: a list, a mapping, a string, a number, or a constant.
 _LITERAL = re.compile(r"""\s*(?:[\[{"'`]|f["']|-?\d|(?:True|False|None|null|undefined)\b)""")
+_PLAIN_LITERAL = re.compile(r"""\s*(?:["'`]|[fbr]{1,2}["']|-?\d|(?:True|False|true|false)\b)""")
+_NOTHING = re.compile(r"\s*(?:None|null|undefined)\b")
+# A name a hint writes, which the types it wraps are told by.
+_ONE_OF_TWO = re.compile(r"[\w.$]+\s*\|\s*(?!(?:None|null|undefined)\b)")
+_HINTED_NAME = re.compile(r"[A-Za-z_$][\w$.]*")
+
+
+def given_by(cause: str) -> str:
+    """Why what a value gives, an item or the answer of an operation, has no class, when the value has none for cause: of
+    an outside object the code put there, so it may be one of the code's; of any other, for the same cause."""
+    return ON_WHAT_OUTSIDE_OBJECTS_GIVE if cause == ON_OUTSIDE_OBJECTS else cause
 
 
 class ReceiverCauses:
@@ -77,7 +104,30 @@ class ReceiverCauses:
             return self.of_hint(inside.group(1).split(",")[0])
         if name.rsplit(".", 1)[-1] in _UNTYPED:
             return ON_UNTYPED_VALUES
-        return ON_OUTSIDE_OBJECTS if self.is_outside(name) else OTHERWISE
+        if not self.is_outside(name):
+            return OTHERWISE
+        if self._is_plain(written):
+            return ON_PLAIN_VALUES
+        # `str | Ledger` may be either, and `Partial<Ledger>` is one with less of it.
+        is_of_another = _ONE_OF_TWO.match(written) is not None or name in _PARTS_OF_A_TYPE
+        return ON_WHAT_OUTSIDE_OBJECTS_GIVE if is_of_another else ON_OUTSIDE_OBJECTS
+
+    @staticmethod
+    def _is_plain(written: str) -> bool:
+        """Whether a hint names plain types alone, `str` or `dict[str, int]`; a collection that does not say what it
+        holds may hold an object of the code."""
+        named = [each.rsplit(".", 1)[-1] for each in _HINTED_NAME.findall(written)]
+        inside = named[1:] if len(named) > 1 else named
+        return all(each in _PLAIN_TYPES or each in ("None", "null", "undefined") for each in inside)
+
+    def of_outside_name(self, name: str, called: bool) -> str:
+        """Why what name, from outside the code, opens has no class: the module or the class itself, and, called, an
+        object of that class, or what a function of that name answers, which may be what it was handed."""
+        last = name.rsplit(".", 1)[-1]
+        if called and last in _PLAIN_TYPES | _PLAIN_ANSWERS:
+            return ON_PLAIN_VALUES
+        is_class = last[:1].isupper() or isinstance(getattr(builtins, last, None), type)
+        return ON_OUTSIDE_OBJECTS if is_class or not called else ON_WHAT_OUTSIDE_OBJECTS_GIVE
 
     def is_outside(self, name: str) -> bool:
         """Whether a name the code writes is an object from outside the code read: a built-in, or a name the file
@@ -86,9 +136,14 @@ class ReceiverCauses:
         return head in self.outside_names or name in _OUTSIDE_TYPES or head in _OUTSIDE_TYPES
 
     @staticmethod
-    def is_literal(code: str, start: int) -> bool:
-        """Whether the expression at start is a literal value, which is a built-in object."""
-        return _LITERAL.match(code, start) is not None
+    def of_literal(code: str, start: int) -> str:
+        """Why the expression at start, one that is no chain, has no class: a literal string or number is plain, a list
+        or a mapping a built-in object, and nothing, `None`, stands for an object the code gives later."""
+        if _PLAIN_LITERAL.match(code, start) is not None:
+            return ON_PLAIN_VALUES
+        if _NOTHING.match(code, start) is not None:
+            return ON_WHAT_OUTSIDE_OBJECTS_GIVE
+        return ON_OUTSIDE_OBJECTS if _LITERAL.match(code, start) is not None else OTHERWISE
 
 class _Imported(NamedTuple):
     """The names one file imports from modules outside the code read, and the Python modules it names them from."""
@@ -208,7 +263,7 @@ class UnjoinedCalls:
         if head in self._unknown:
             return self._unknown[head]
         if self._causes.is_outside(head):
-            return ON_OUTSIDE_OBJECTS
+            return self._causes.of_outside_name(head, called)
         if called:
             function = self._file.function_named(head)
             return self._causes.of_hint(function.get_fact("return_type") if function is not None else "")
@@ -229,7 +284,7 @@ class UnjoinedCalls:
             return self._index.file(member.source.file).receiver_causes.of_hint(member.get_fact("value_type"))
         held = {holder.name for holder in holders}
         written = (str(base).split("[")[0].split("<")[0].strip().rsplit(".", 1)[-1] for holder in holders for base in holder.get_fact("bases") or [])
-        return ON_OUTSIDE_OBJECTS if any(base not in held for base in written) else OTHERWISE
+        return ON_WHAT_OUTSIDE_OBJECTS_GIVE if any(base not in held for base in written) else OTHERWISE
 
     def _field_cause(self, holder: "Node", name: str, hint: str) -> str:
         """Why a field of holder has no class: what its hint says, or, with no hint, what is assigned to it."""
@@ -240,4 +295,4 @@ class UnjoinedCalls:
     def count(self, unresolved: dict[str, int], name: str, cause: str) -> None:
         """Count a call of name, on a receiver of no class the read can tell, under its cause."""
         if any(member.type == "Operation" and member.get_fact("owner") != MODULE_FUNCTION_HOLDER for member in self._index.members_named(name)):
-            unresolved[cause] += 1
+            unresolved[ON_OUTSIDE_OBJECTS if cause in OUTSIDE_CAUSES else cause] += 1

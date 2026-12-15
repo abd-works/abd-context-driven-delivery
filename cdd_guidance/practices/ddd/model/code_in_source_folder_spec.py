@@ -45,7 +45,8 @@ def _expected(files: dict[str, str], said: str) -> dict[str, str]:
     there = {}
     for file, text in files.items():
         text = text.replace("Ordering | custom · Basket", place).replace("ordering.basket", folder.replace("/", ".")).replace("ordering/basket/", f"{folder}/")
-        there[file.replace("ordering/basket/", f"{folder}/")] = text.replace("from ..order.order", "from ordering.order.order")
+        # A folder renamed where it is still reaches the one beside it.
+        there[file.replace("ordering/basket/", f"{folder}/")] = text if said == "renamed" else text.replace("from ..order.order", "from ordering.order.order")
     return there
 
 

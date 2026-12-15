@@ -38,19 +38,23 @@ class BuildsAsked:
 
 
 class WholeHeld:
-    """Each time a session's graph is asked to hold the whole working copy (``GraphReads.hold_whole``), counted, and
-    then held as asked."""
+    """Each time a session's graph is asked to hold the whole working copy (``GraphReads.hold_whole``), or has its whole
+    check asked (``WholeCheck.checked_at``), counted, and then answered as asked."""
 
     def __init__(self, session) -> None:
         self.times = 0
         reads = session.graph.reads
-        holds = reads.hold_whole
+        for asked, name in ((reads, "hold_whole"), (reads.whole_check, "checked_at")):
+            self._count(asked, name)
 
-        def hold_whole(apart: bool = False) -> None:
+    def _count(self, asked, name: str) -> None:
+        answers = getattr(asked, name)
+
+        def counted(*given, **named):
             self.times += 1
-            holds(apart)
+            return answers(*given, **named)
 
-        reads.hold_whole = hold_whole
+        setattr(asked, name, counted)
 
 
 class RefreshesJoining:
@@ -62,9 +66,9 @@ class RefreshesJoining:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False) -> None:
+        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
             self.joins.append(joins)
-            refreshes(paths, checked, apart, joins)
+            return refreshes(paths, checked, apart, joins, practices)
 
         reads.refreshed = refreshed
 
@@ -124,10 +128,11 @@ class ChangingAfterFirstRefresh:
         reads = session.graph.reads
         refreshes = reads.refreshed
 
-        def refreshed(paths, checked, apart=False, joins=False) -> None:
-            refreshes(paths, checked, apart, joins)
+        def refreshed(paths, checked, apart=False, joins=False, practices=None) -> int:
+            left = refreshes(paths, checked, apart, joins, practices)
             if self._started is None:
                 self._start(reads.changing)
+            return left
 
         reads.refreshed = refreshed
 
@@ -306,7 +311,7 @@ with description("ChangedArtifact") as self:
             with before.all:
                 story_map_of(self.session).actions.validate(paths=[STORY_MAP])
 
-            with it("should hold the whole working copy, as a validate compares the file with every other"):
+            with it("should ask the whole working copy's graph, as a validate compares the file with every other"):
                 expect(self.whole.times).to(equal(1))
 
             with it("should refresh the file alone, joining no after-edit check's refresh"):
@@ -317,7 +322,7 @@ with description("ChangedArtifact") as self:
                 self.times_before = self.whole.times
                 story_map_of(self.session).actions.validate(paths=[STORY_MAP], judge_all=True)
 
-            with it("should hold the whole working copy"):
+            with it("should ask the whole working copy's graph"):
                 expect(self.whole.times - self.times_before).to(equal(1))
 
     # Defect #121: with four robots editing at once, every after-edit check waited on the graph's changing lock behind

@@ -1,0 +1,22 @@
+{
+  "chat": "7f85934a-648a-47c1-a84c-be5bb21d621e",
+  "taken_off": "2026-12-15T07:15:04.287927+00:00",
+  "prompts": [
+    {
+      "id": "c24a65e219df",
+      "text": "ooad-class.new_member of space/session/session-filter took 30.01 s and is still running; its limit is 1 s. What slowed it: the work of ooad-class.new_member itself. It passed this limit once since the cdd server started. It ran Python for 19.0 s of 30.0 s. Running beside it: chat.check_in (ran Python for 0.0 s), failure-fix.of (ran Python for 0.0 s), chats.list (ran Python for 0.0 s), chat.check_in (ran Python for 0.0 s), board.show (ran Python for 0.8 s), failure-fix.of (ran Python for 0.0 s), board.overview (ran Python for 0.0 s). Its thread stood in: ClassReference.names (cdd_guidance/practices/source_code/script_imports.py:64) < CodeFile.function_of_module (cdd_guidance/practices/clean_engineering/reading/code_file.py:495) < _Heads._module_function (cdd_guidance/practices/clean_engineering/reading/code_file.py:1440) < _Heads._through_module (cdd_guidance/practices/clean_engineering/reading/code_file.py:1430) < _Heads.typed (cdd_guidance/practices/clean_engineering/reading/code_file.py:1369) < _ChainWalk.__init__ (cdd_guidance/practices/clean_engineering/reading/code_file.py:1463) < _SpanCalls.walk (cdd_guidance/practices/clean_engineering/reading/code_file.py:1610) < _Expressions._chain_value (cdd_guidance/practices/clean_engineering/reading/code_file.py:1169). Server process 55404. The limit is written in story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md, at map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/a-single-node-edit-answers-the-person-before-the-formats-files-are-written/step-3, for dataset cdd-stories-every-practice. Find the cause from a profile before changing anything (the Performance overlay's rule targets-watched-while-running): py-spy dump --pid with the server process above shows where each thread stands. Never raise the limit and never only retry.",
+      "steps": [
+        {
+          "text": "Find the cause from a profile, with the smallest example that shows it",
+          "state": "pending"
+        },
+        {
+          "text": "Fix it with a failing example first, and name the profile in the commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Story tests",
+      "title": "Over the limit in node edits: the work of ooad-class.new_member itself"
+    }
+  ]
+}
